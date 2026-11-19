@@ -7,8 +7,4 @@ namespace Identity.Application.Features.Notification.Queries;
 /// <param name="Id">The encrypted target identifier.</param>
 /// <param name="Name">The display name or username of the target.</param>
 /// <param name="Type">The target type (<c>Admin</c> or <c>Role</c>).</param>
-public sealed record NotificationTargetResult(
-    string Id,
-    string Name,
-    string Type
-);
+public sealed record NotificationTargetResult(string Id, string Name, string Type);

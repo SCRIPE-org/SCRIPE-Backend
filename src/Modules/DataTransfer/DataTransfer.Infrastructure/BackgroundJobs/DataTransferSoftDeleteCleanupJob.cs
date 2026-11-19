@@ -22,10 +22,9 @@ public class DataTransferSoftDeleteCleanupJob : SoftDeleteCleanupJob<DataTransfe
     public DataTransferSoftDeleteCleanupJob(
         DataTransferDbContext context,
         IOptions<SoftDeleteCleanupOptions> options,
-        ILogger<DataTransferSoftDeleteCleanupJob> logger)
-        : base(context, options, logger)
-    {
-    }
+        ILogger<DataTransferSoftDeleteCleanupJob> logger
+    )
+        : base(context, options, logger) { }
 
     public override string JobId => "data-transfer-soft-delete-cleanup";
 

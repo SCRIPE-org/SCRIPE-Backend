@@ -36,12 +36,7 @@ public sealed class CrmTenantTeamLookupReader : ICrmTenantTeamLookupReader
 
         var query = _dbContext
             .Teams.AsNoTracking()
-            .Where(t =>
-                t.TenantId != null
-                && t.TenantId == tenantId
-                && !t.IsDeleted
-                && t.IsActive
-            );
+            .Where(t => t.TenantId != null && t.TenantId == tenantId && !t.IsDeleted && t.IsActive);
 
         if (normalizedSearch != null)
         {
@@ -61,17 +56,14 @@ public sealed class CrmTenantTeamLookupReader : ICrmTenantTeamLookupReader
             {
                 t.Id,
                 t.Name,
-                DepartmentName = t.DepartmentNavigation != null ? t.DepartmentNavigation.Name : null,
+                DepartmentName = t.DepartmentNavigation != null
+                    ? t.DepartmentNavigation.Name
+                    : null,
             })
             .ToListAsync(ct);
 
         return matches
-            .Select(t => new CrmAssigneeCandidateDto(
-                t.Id,
-                "team",
-                t.Name,
-                t.DepartmentName
-            ))
+            .Select(t => new CrmAssigneeCandidateDto(t.Id, "team", t.Name, t.DepartmentName))
             .ToList();
     }
 

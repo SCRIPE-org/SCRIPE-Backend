@@ -64,9 +64,14 @@ public static partial class WorkflowPipelineMapper
 
                 var stageProps = ParseRuleParams(s.PropertiesJson);
                 var allowInbound = false;
-                if (stageProps != null && stageProps.TryGetValue("allowInboundFromAny", out var aifaStr))
+                if (
+                    stageProps != null
+                    && stageProps.TryGetValue("allowInboundFromAny", out var aifaStr)
+                )
                 {
-                    allowInbound = string.Equals(aifaStr, "true", StringComparison.OrdinalIgnoreCase) || aifaStr == "1";
+                    allowInbound =
+                        string.Equals(aifaStr, "true", StringComparison.OrdinalIgnoreCase)
+                        || aifaStr == "1";
                 }
 
                 return new WorkflowStageSpec(
@@ -119,14 +124,33 @@ public static partial class WorkflowPipelineMapper
                     }
                 }
 
-                var matchingJson = jsonTransitions.FirstOrDefault(jt =>
-                    !matchedJsonIds.Contains(jt.Id)
-                    && (string.Equals(jt.Id, relTr.Id.ToString(), StringComparison.OrdinalIgnoreCase)
-                        || string.Equals(jt.NameEn, relTr.NameEn, StringComparison.OrdinalIgnoreCase)))
+                var matchingJson =
+                    jsonTransitions.FirstOrDefault(jt =>
+                        !matchedJsonIds.Contains(jt.Id)
+                        && (
+                            string.Equals(
+                                jt.Id,
+                                relTr.Id.ToString(),
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                            || string.Equals(
+                                jt.NameEn,
+                                relTr.NameEn,
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
+                    )
                     ?? jsonTransitions.FirstOrDefault(jt =>
                         !matchedJsonIds.Contains(jt.Id)
-                        && string.Equals(jt.ToStageKey, relTr.ToStageKey, StringComparison.OrdinalIgnoreCase)
-                        && jt.FromStageKeys.Any(fk => fromKeys.Contains(fk, StringComparer.OrdinalIgnoreCase)));
+                        && string.Equals(
+                            jt.ToStageKey,
+                            relTr.ToStageKey,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                        && jt.FromStageKeys.Any(fk =>
+                            fromKeys.Contains(fk, StringComparer.OrdinalIgnoreCase)
+                        )
+                    );
 
                 if (matchingJson != null)
                 {

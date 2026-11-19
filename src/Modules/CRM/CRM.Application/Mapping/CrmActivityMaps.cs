@@ -48,17 +48,29 @@ public static partial class CrmActivityMaps
         {
             ActivityId = idEncryption.Encrypt(activity.Id),
             LeadId = activity.LeadId.HasValue ? idEncryption.Encrypt(activity.LeadId.Value) : null,
-            AccountId = activity.AccountId.HasValue ? idEncryption.Encrypt(activity.AccountId.Value) : null,
-            OpportunityId = activity.OpportunityId.HasValue ? idEncryption.Encrypt(activity.OpportunityId.Value) : null,
-            PartyId = activity.PartyId.HasValue ? idEncryption.Encrypt(activity.PartyId.Value) : null,
+            AccountId = activity.AccountId.HasValue
+                ? idEncryption.Encrypt(activity.AccountId.Value)
+                : null,
+            OpportunityId = activity.OpportunityId.HasValue
+                ? idEncryption.Encrypt(activity.OpportunityId.Value)
+                : null,
+            PartyId = activity.PartyId.HasValue
+                ? idEncryption.Encrypt(activity.PartyId.Value)
+                : null,
             ActivityKind = activity.ActivityKind.ToString(),
             Summary = activity.Summary,
             BodyText = bodyText ?? activity.BodyText,
-            WorkItemRefId = activity.WorkItemRefId.HasValue ? idEncryption.Encrypt(activity.WorkItemRefId.Value) : null,
+            WorkItemRefId = activity.WorkItemRefId.HasValue
+                ? idEncryption.Encrypt(activity.WorkItemRefId.Value)
+                : null,
             WorkItemStatus = workItemStatus,
-            CommunicationRefId = isComm ? idEncryption.Encrypt(activity.CommunicationRefId ?? activity.Id) : null,
+            CommunicationRefId = isComm
+                ? idEncryption.Encrypt(activity.CommunicationRefId ?? activity.Id)
+                : null,
             CommunicationDeliveryStatus = isComm ? "Sent" : null,
-            ActorUserId = activity.ActorUserId.HasValue ? idEncryption.Encrypt(activity.ActorUserId.Value) : null,
+            ActorUserId = activity.ActorUserId.HasValue
+                ? idEncryption.Encrypt(activity.ActorUserId.Value)
+                : null,
             ActorDisplaySnapshot = activity.ActorDisplaySnapshot,
         };
     }

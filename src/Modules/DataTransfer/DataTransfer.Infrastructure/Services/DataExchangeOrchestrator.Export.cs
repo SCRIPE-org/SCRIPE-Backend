@@ -27,7 +27,9 @@ public sealed partial class DataExchangeOrchestrator
     {
         var tenantId = ResolveTenantIdOrEmpty();
         if (tenantId == Guid.Empty)
-            return Result.Failure<DataExchangeBinaryFile>(Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first."));
+            return Result.Failure<DataExchangeBinaryFile>(
+                Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first.")
+            );
 
         var providerResult = ResolveProviderResult(request.EntityKey);
         if (providerResult.IsFailure)
@@ -40,11 +42,18 @@ public sealed partial class DataExchangeOrchestrator
         )
         {
             return Result.Failure<DataExchangeBinaryFile>(
-                Error.Forbidden("FeatureDisabled", "Data Exchange Export is not enabled for this edition.")
+                Error.Forbidden(
+                    "FeatureDisabled",
+                    "Data Exchange Export is not enabled for this edition."
+                )
             );
         }
 
-        var (effectiveDesc, restrictedFields) = await BuildEffectiveDescriptorAsync(tenantId, provider, ct);
+        var (effectiveDesc, restrictedFields) = await BuildEffectiveDescriptorAsync(
+            tenantId,
+            provider,
+            ct
+        );
 
         if (
             !string.IsNullOrWhiteSpace(effectiveDesc.RequiredFeatureKey)
@@ -52,14 +61,23 @@ public sealed partial class DataExchangeOrchestrator
         )
         {
             return Result.Failure<DataExchangeBinaryFile>(
-                Error.Forbidden("FeatureDisabled", $"Feature '{effectiveDesc.RequiredFeatureKey}' is not enabled for this tenant.")
+                Error.Forbidden(
+                    "FeatureDisabled",
+                    $"Feature '{effectiveDesc.RequiredFeatureKey}' is not enabled for this tenant."
+                )
             );
         }
 
-        if (!HasPerm(effectiveDesc.RequiredExportPermission) || !HasPerm(effectiveDesc.RequiredViewPermission))
+        if (
+            !HasPerm(effectiveDesc.RequiredExportPermission)
+            || !HasPerm(effectiveDesc.RequiredViewPermission)
+        )
         {
             return Result.Failure<DataExchangeBinaryFile>(
-                Error.Forbidden("DataTransfer.Forbidden", "Export requires both the entity export and view permissions.")
+                Error.Forbidden(
+                    "DataTransfer.Forbidden",
+                    "Export requires both the entity export and view permissions."
+                )
             );
         }
 
@@ -100,7 +118,15 @@ public sealed partial class DataExchangeOrchestrator
 
         await _auditService.LogSecurityEventAsync(
             "DATA_EXCHANGE_EXPORT",
-            JsonSerializer.Serialize(new { TenantId = tenantId, EntityKey = effectiveDesc.EntityKey, Format = ext, Rows = rowCount }),
+            JsonSerializer.Serialize(
+                new
+                {
+                    TenantId = tenantId,
+                    EntityKey = effectiveDesc.EntityKey,
+                    Format = ext,
+                    Rows = rowCount,
+                }
+            ),
             ct
         );
 
@@ -126,7 +152,9 @@ public sealed partial class DataExchangeOrchestrator
     {
         var tenantId = ResolveTenantIdOrEmpty();
         if (tenantId == Guid.Empty)
-            return Result.Failure<DataTransferJobDto>(Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first."));
+            return Result.Failure<DataTransferJobDto>(
+                Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first.")
+            );
 
         var providerResult = ResolveProviderResult(request.EntityKey);
         if (providerResult.IsFailure)
@@ -139,7 +167,10 @@ public sealed partial class DataExchangeOrchestrator
         )
         {
             return Result.Failure<DataTransferJobDto>(
-                Error.Forbidden("FeatureDisabled", "Data Exchange Export is not enabled for this edition.")
+                Error.Forbidden(
+                    "FeatureDisabled",
+                    "Data Exchange Export is not enabled for this edition."
+                )
             );
         }
 
@@ -151,14 +182,23 @@ public sealed partial class DataExchangeOrchestrator
         )
         {
             return Result.Failure<DataTransferJobDto>(
-                Error.Forbidden("FeatureDisabled", $"Feature '{effectiveDesc.RequiredFeatureKey}' is not enabled for this tenant.")
+                Error.Forbidden(
+                    "FeatureDisabled",
+                    $"Feature '{effectiveDesc.RequiredFeatureKey}' is not enabled for this tenant."
+                )
             );
         }
 
-        if (!HasPerm(effectiveDesc.RequiredExportPermission) || !HasPerm(effectiveDesc.RequiredViewPermission))
+        if (
+            !HasPerm(effectiveDesc.RequiredExportPermission)
+            || !HasPerm(effectiveDesc.RequiredViewPermission)
+        )
         {
             return Result.Failure<DataTransferJobDto>(
-                Error.Forbidden("DataTransfer.Forbidden", "Export requires both the entity export and view permissions.")
+                Error.Forbidden(
+                    "DataTransfer.Forbidden",
+                    "Export requires both the entity export and view permissions."
+                )
             );
         }
 
@@ -179,7 +219,9 @@ public sealed partial class DataExchangeOrchestrator
             TotalRows = 0,
             ProcessedRows = 0,
             CommittedRows = 0,
-            ActorSnapshotJson = actorSnapshot is null ? null : JsonSerializer.Serialize(actorSnapshot, JsonOpts),
+            ActorSnapshotJson = actorSnapshot is null
+                ? null
+                : JsonSerializer.Serialize(actorSnapshot, JsonOpts),
             MappingJson = JsonSerializer.Serialize(canonicalRequest, JsonOpts),
             ExpiresAtUtc = DateTime.UtcNow.AddHours(24),
         };

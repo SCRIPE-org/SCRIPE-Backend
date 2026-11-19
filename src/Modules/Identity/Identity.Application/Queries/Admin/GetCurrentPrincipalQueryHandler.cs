@@ -70,7 +70,8 @@ public sealed class GetCurrentPrincipalQueryHandler
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.notAuthenticated"]);
         }
 
-        var cacheKey = $"admin:principal:{_currentUser.Id}:{_currentUser.TenantId?.ToString() ?? "platform"}";
+        var cacheKey =
+            $"admin:principal:{_currentUser.Id}:{_currentUser.TenantId?.ToString() ?? "platform"}";
 
         if (_cache.TryGetValue(cacheKey, out AdminResponse? cached) && cached != null)
         {
@@ -86,10 +87,7 @@ public sealed class GetCurrentPrincipalQueryHandler
         // Block deactivated, soft-deleted, or non-activated admins from fetching active profile
         if (!admin.IsActive || admin.IsDeleted || !admin.IsAccountActivated)
         {
-            return Error.Unauthorized(
-                ErrorCodes.AccountDeactivated,
-                _l["auth.accountDeactivated"]
-            );
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         }
 
         // Block admins whose tenant has been suspended/canceled/deactivated

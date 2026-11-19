@@ -1,5 +1,5 @@
-using AstraFlow.Mediator;
 using AstraFlow.Assertions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -125,9 +125,7 @@ public sealed class CreateUserSubscriptionCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse();
+        result.IsSuccess.Should().BeFalse();
         await _subs
             .DidNotReceive()
             .AddAsync(Arg.Any<UserSubscription>(), Arg.Any<CancellationToken>());

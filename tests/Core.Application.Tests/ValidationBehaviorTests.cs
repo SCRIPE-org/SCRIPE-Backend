@@ -1,8 +1,7 @@
 using System.Diagnostics.Metrics;
-
-using AstraFlow.Mediator;
 using AstraFlow.Assertions;
 using AstraFlow.FluentValidation;
+using AstraFlow.Mediator;
 using AstraFlow.OpenTelemetry;
 using Core.Application.Behaviors;
 using Core.Application.Common;
@@ -38,14 +37,17 @@ public class ValidationBehaviorTests
     {
         public RecordingValidator(Action onRun, string? errorMessage)
         {
-            RuleFor(command => command.Name).Custom((_, context) =>
-            {
-                onRun();
-                if (errorMessage is not null)
-                {
-                    context.AddFailure(errorMessage);
-                }
-            });
+            RuleFor(command => command.Name)
+                .Custom(
+                    (_, context) =>
+                    {
+                        onRun();
+                        if (errorMessage is not null)
+                        {
+                            context.AddFailure(errorMessage);
+                        }
+                    }
+                );
         }
     }
 
@@ -241,10 +243,7 @@ public class ValidationBehaviorTests
 
         using var telemetry = new AstraFlowTelemetry(
             Microsoft.Extensions.Options.Options.Create(
-                new AstraFlowTelemetryOptions
-            {
-                Enabled = true,
-                }
+                new AstraFlowTelemetryOptions { Enabled = true }
             ),
             new AstraFlowDefaultTelemetryRedactor()
         );

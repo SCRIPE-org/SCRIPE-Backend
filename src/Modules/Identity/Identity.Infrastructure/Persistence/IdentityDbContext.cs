@@ -16,7 +16,10 @@ namespace Identity.Infrastructure.Persistence;
 /// Inherits from <see cref="BaseDbContext"/> for soft-delete handling, audit fields,
 /// concurrency token advancement, and database provider conventions across SQL Server, Oracle, and PostgreSQL.
 /// </summary>
-public abstract partial class IdentityDbContext : BaseDbContext, IAuditDbContext, INotificationDbContext
+public abstract partial class IdentityDbContext
+    : BaseDbContext,
+        IAuditDbContext,
+        INotificationDbContext
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="IdentityDbContext"/> class.

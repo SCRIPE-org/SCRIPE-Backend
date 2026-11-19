@@ -23,7 +23,10 @@ public class DeviceRegistrationRepository
     public async Task<DeviceRegistration?> GetByDeviceIdentifierAsync(
         string deviceIdentifier,
         CancellationToken ct = default
-    ) => await AsQueryable().FirstOrDefaultAsync(d => d.DeviceIdentifier == deviceIdentifier, ct);
+    ) =>
+        await AsQueryable()
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(d => !d.IsDeleted && d.DeviceIdentifier == deviceIdentifier, ct);
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<DeviceRegistration>> GetActiveForAdminAsync(

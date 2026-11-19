@@ -422,9 +422,7 @@ public class ChangeFieldTypeCommandHandlerTests
         reloadedMine.ValueText.Should().Be("mine");
         reloadedMine.ValueLongText.Should().BeNull();
         reloadedTheirs.ValueText.Should().Be("theirs");
-        reloadedTheirs
-            .ValueLongText.Should()
-            .BeNull();
+        reloadedTheirs.ValueLongText.Should().BeNull();
     }
 
     [Fact]
@@ -641,9 +639,7 @@ public class ChangeFieldTypeCommandHandlerTests
         var result = await Handler()
             .Handle(Change(CustomFieldValueType.Select, confirm: true), default);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse();
+        result.IsSuccess.Should().BeFalse();
         _db.FieldValueSnapshots.Should().BeEmpty();
         (await _db.EntityFieldValues.FindAsync(value.Id))!.ValueOptionId.Should().BeNull();
     }

@@ -34,9 +34,18 @@ public sealed partial class DataExchangeOrchestrator
     {
         var tenantId = ResolveTenantIdOrEmpty();
         if (tenantId == Guid.Empty)
-            return Result.Failure<DataExchangeInspectResponseDto>(Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first."));
+            return Result.Failure<DataExchangeInspectResponseDto>(
+                Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first.")
+            );
 
-        var gateCheck = await EnsureImportGateAsync(tenantId, entityKey, DataExchangeImportMode.Upsert, multiSheet, requireWriteModes: false, ct);
+        var gateCheck = await EnsureImportGateAsync(
+            tenantId,
+            entityKey,
+            DataExchangeImportMode.Upsert,
+            multiSheet,
+            requireWriteModes: false,
+            ct
+        );
         if (gateCheck.IsFailure)
             return Result.Failure<DataExchangeInspectResponseDto>(gateCheck.Error);
 
@@ -49,7 +58,8 @@ public sealed partial class DataExchangeOrchestrator
         {
             inspected = await _streamEngine.ValidateAndInspectAsync(buffered, fileName, ct);
         }
-        catch (Exception ex) when (OwaspSpreadsheetSecurityValidator.IsFileParseException(ex) || ex is IOException)
+        catch (Exception ex)
+            when (OwaspSpreadsheetSecurityValidator.IsFileParseException(ex) || ex is IOException)
         {
             return Result.Failure<DataExchangeInspectResponseDto>(
                 Error.Validation("DataTransfer.InvalidFile", ex.Message)
@@ -59,11 +69,16 @@ public sealed partial class DataExchangeOrchestrator
         if (inspected.Sheets.Count == 0 || inspected.Sheets.All(s => s.IsEmpty))
         {
             return Result.Failure<DataExchangeInspectResponseDto>(
-                Error.Validation("DataTransfer.EmptyFile", "Uploaded spreadsheet contains no data sheets or headers.")
+                Error.Validation(
+                    "DataTransfer.EmptyFile",
+                    "Uploaded spreadsheet contains no data sheets or headers."
+                )
             );
         }
 
-        var descriptors = new Dictionary<string, DataExchangeEntityDescriptor>(StringComparer.OrdinalIgnoreCase);
+        var descriptors = new Dictionary<string, DataExchangeEntityDescriptor>(
+            StringComparer.OrdinalIgnoreCase
+        );
         if (TryResolveProvider(entityKey, out var primaryProvider))
         {
             var (d, _) = await BuildEffectiveDescriptorAsync(tenantId, primaryProvider, ct);
@@ -107,9 +122,16 @@ public sealed partial class DataExchangeOrchestrator
         buffered.Position = 0;
         try
         {
-            await _blobStorage.UploadAsync(BlobContainer, stagingKey, buffered, FormatToContentType(inspected.Format), ct);
+            await _blobStorage.UploadAsync(
+                BlobContainer,
+                stagingKey,
+                buffered,
+                FormatToContentType(inspected.Format),
+                ct
+            );
         }
-        catch (Exception ex) when (OwaspSpreadsheetSecurityValidator.IsStorageTransportException(ex))
+        catch (Exception ex)
+            when (OwaspSpreadsheetSecurityValidator.IsStorageTransportException(ex))
         {
             return Result.Failure<DataExchangeInspectResponseDto>(
                 Error.ServiceUnavailable(
@@ -128,7 +150,12 @@ public sealed partial class DataExchangeOrchestrator
         var inspectedSheets = new List<DataExchangeInspectedSheetDto>(inspected.Sheets.Count);
         foreach (var sheet in inspected.Sheets)
         {
-            var matchedEntityKey = ResolveSheetEntityKey(sheet.SheetName, entityKey, descriptors, multiSheet);
+            var matchedEntityKey = ResolveSheetEntityKey(
+                sheet.SheetName,
+                entityKey,
+                descriptors,
+                multiSheet
+            );
             descriptors.TryGetValue(matchedEntityKey, out var sheetDesc);
             var suggested = sheetDesc is null
                 ? []
@@ -210,7 +237,8 @@ public sealed partial class DataExchangeOrchestrator
                 var dot = kv.Key.IndexOf('.');
                 var rawLeaf = dot >= 0 ? kv.Key[(dot + 1)..] : kv.Key;
                 var normLeaf = DataExchangeMappingHelper.NormalizeToken(rawLeaf);
-                return normLeaf == normSheet || SingularizeNormalizedToken(normLeaf) == singularSheet;
+                return normLeaf == normSheet
+                    || SingularizeNormalizedToken(normLeaf) == singularSheet;
             })
             .OrderByDescending(kv => SameModule(kv.Key, fallbackModule))
             .ThenBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
@@ -226,11 +254,16 @@ public sealed partial class DataExchangeOrchestrator
                 return !string.IsNullOrEmpty(normEn)
                     && (
                         normSheet.Contains(normEn, StringComparison.Ordinal)
-                        || (normSheet.Length >= 3 && normEn.Contains(normSheet, StringComparison.Ordinal))
+                        || (
+                            normSheet.Length >= 3
+                            && normEn.Contains(normSheet, StringComparison.Ordinal)
+                        )
                     );
             })
             .OrderByDescending(kv => SameModule(kv.Key, fallbackModule))
-            .ThenByDescending(kv => DataExchangeMappingHelper.NormalizeToken(kv.Value.DisplayNameEn).Length)
+            .ThenByDescending(kv =>
+                DataExchangeMappingHelper.NormalizeToken(kv.Value.DisplayNameEn).Length
+            )
             .ToList();
 
         return containsMatches.Count > 0 ? containsMatches[0].Key : fallbackEntityKey;
@@ -252,7 +285,11 @@ public sealed partial class DataExchangeOrchestrator
         {
             return token[..^2];
         }
-        if (token.Length > 3 && token.EndsWith('s') && !token.EndsWith("ss", StringComparison.Ordinal))
+        if (
+            token.Length > 3
+            && token.EndsWith('s')
+            && !token.EndsWith("ss", StringComparison.Ordinal)
+        )
             return token[..^1];
         return token;
     }
@@ -274,7 +311,9 @@ public sealed partial class DataExchangeOrchestrator
         return [];
     }
 
-    private async Task<Dictionary<string, SavedMappingPreset>> LoadDefaultMappingPresetsByEntityAsync(
+    private async Task<
+        Dictionary<string, SavedMappingPreset>
+    > LoadDefaultMappingPresetsByEntityAsync(
         Guid tenantId,
         IEnumerable<string> entityKeys,
         CancellationToken ct
@@ -285,9 +324,14 @@ public sealed partial class DataExchangeOrchestrator
         if (keyList.Count == 0)
             return result;
 
-        var presets = await _db.MappingPresets
-            .AsNoTracking()
-            .Where(p => !p.IsDeleted && p.TenantId == tenantId && p.IsDefault && keyList.Contains(p.EntityKey))
+        var presets = await _db
+            .MappingPresets.AsNoTracking()
+            .Where(p =>
+                !p.IsDeleted
+                && p.TenantId == tenantId
+                && p.IsDefault
+                && keyList.Contains(p.EntityKey)
+            )
             .OrderByDescending(p => p.ModifiedAt ?? p.CreatedAt)
             .ToListAsync(ct);
 
@@ -322,8 +366,16 @@ public sealed partial class DataExchangeOrchestrator
 
             if (!string.IsNullOrWhiteSpace(templateFingerprint))
             {
-                var currentFingerprint = SpreadsheetStreamEngine.ComputeSchemaFingerprint(sheetDesc.Columns);
-                if (!string.Equals(templateFingerprint.Trim(), currentFingerprint, StringComparison.OrdinalIgnoreCase))
+                var currentFingerprint = SpreadsheetStreamEngine.ComputeSchemaFingerprint(
+                    sheetDesc.Columns
+                );
+                if (
+                    !string.Equals(
+                        templateFingerprint.Trim(),
+                        currentFingerprint,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
                 {
                     warnings.Add(
                         new DataExchangeSchemaWarningDto(
@@ -343,7 +395,10 @@ public sealed partial class DataExchangeOrchestrator
             List<DataExchangeColumnMapping>? presetMappings = null;
             try
             {
-                presetMappings = JsonSerializer.Deserialize<List<DataExchangeColumnMapping>>(defaultPreset.MappingJson, JsonOpts);
+                presetMappings = JsonSerializer.Deserialize<List<DataExchangeColumnMapping>>(
+                    defaultPreset.MappingJson,
+                    JsonOpts
+                );
             }
             catch (JsonException)
             {
@@ -358,9 +413,12 @@ public sealed partial class DataExchangeOrchestrator
 
             if (presetMappings is { Count: > 0 })
             {
-                var colsByKey = sheetDesc.Columns.ToDictionary(c => c.Key, StringComparer.OrdinalIgnoreCase);
-                var headerSet = sheet.Headers
-                    .Where(h => !string.IsNullOrWhiteSpace(h))
+                var colsByKey = sheetDesc.Columns.ToDictionary(
+                    c => c.Key,
+                    StringComparer.OrdinalIgnoreCase
+                );
+                var headerSet = sheet
+                    .Headers.Where(h => !string.IsNullOrWhiteSpace(h))
                     .Select(h => h.Trim())
                     .ToHashSet(StringComparer.OrdinalIgnoreCase);
 

@@ -74,7 +74,14 @@ public sealed class UpdateAccountNotificationsCommandHandler
 
         if (p.CategoryRules is { Count: > 0 })
         {
-            await ApplyCategoryRulesAsync(existingPrefs, adminId, p.CategoryRules, quietStart, quietEnd, ct);
+            await ApplyCategoryRulesAsync(
+                existingPrefs,
+                adminId,
+                p.CategoryRules,
+                quietStart,
+                quietEnd,
+                ct
+            );
         }
         else if (existingPrefs.Count > 0)
         {
@@ -120,16 +127,20 @@ public sealed class UpdateAccountNotificationsCommandHandler
             return (null, null);
 
         var quietStart =
-            !string.IsNullOrWhiteSpace(p.QuietHoursStart) && TimeSpan.TryParse(p.QuietHoursStart, out var qs)
+            !string.IsNullOrWhiteSpace(p.QuietHoursStart)
+            && TimeSpan.TryParse(p.QuietHoursStart, out var qs)
                 ? qs
-                : existingPrefs.FirstOrDefault(static x => x.QuietHoursStart.HasValue)?.QuietHoursStart
-                  ?? new TimeSpan(23, 0, 0);
+                : existingPrefs
+                    .FirstOrDefault(static x => x.QuietHoursStart.HasValue)
+                    ?.QuietHoursStart
+                    ?? new TimeSpan(23, 0, 0);
 
         var quietEnd =
-            !string.IsNullOrWhiteSpace(p.QuietHoursEnd) && TimeSpan.TryParse(p.QuietHoursEnd, out var qe)
+            !string.IsNullOrWhiteSpace(p.QuietHoursEnd)
+            && TimeSpan.TryParse(p.QuietHoursEnd, out var qe)
                 ? qe
                 : existingPrefs.FirstOrDefault(static x => x.QuietHoursEnd.HasValue)?.QuietHoursEnd
-                  ?? new TimeSpan(7, 0, 0);
+                    ?? new TimeSpan(7, 0, 0);
 
         return (quietStart, quietEnd);
     }
@@ -149,10 +160,46 @@ public sealed class UpdateAccountNotificationsCommandHandler
                 continue;
 
             var isSecurity = cat == NotificationCategory.Security;
-            await UpsertChannelPrefAsync(existingPrefs, adminId, cat, NotificationChannel.InApp, isSecurity || rule.InAppEnabled, quietStart, quietEnd, ct);
-            await UpsertChannelPrefAsync(existingPrefs, adminId, cat, NotificationChannel.Email, isSecurity || rule.EmailEnabled, quietStart, quietEnd, ct);
-            await UpsertChannelPrefAsync(existingPrefs, adminId, cat, NotificationChannel.SMS, rule.SmsEnabled, quietStart, quietEnd, ct);
-            await UpsertChannelPrefAsync(existingPrefs, adminId, cat, NotificationChannel.Push, rule.PushEnabled, quietStart, quietEnd, ct);
+            await UpsertChannelPrefAsync(
+                existingPrefs,
+                adminId,
+                cat,
+                NotificationChannel.InApp,
+                isSecurity || rule.InAppEnabled,
+                quietStart,
+                quietEnd,
+                ct
+            );
+            await UpsertChannelPrefAsync(
+                existingPrefs,
+                adminId,
+                cat,
+                NotificationChannel.Email,
+                isSecurity || rule.EmailEnabled,
+                quietStart,
+                quietEnd,
+                ct
+            );
+            await UpsertChannelPrefAsync(
+                existingPrefs,
+                adminId,
+                cat,
+                NotificationChannel.SMS,
+                rule.SmsEnabled,
+                quietStart,
+                quietEnd,
+                ct
+            );
+            await UpsertChannelPrefAsync(
+                existingPrefs,
+                adminId,
+                cat,
+                NotificationChannel.Push,
+                rule.PushEnabled,
+                quietStart,
+                quietEnd,
+                ct
+            );
         }
     }
 

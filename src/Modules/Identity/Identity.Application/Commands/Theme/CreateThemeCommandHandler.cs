@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -17,7 +17,7 @@ namespace Identity.Application.Commands.Theme;
 /// Create a new theme in the marketplace.
 /// All business rules enforced server-side.
 /// </summary>
-public sealed class CreateThemeCommandHandler
+public sealed partial class CreateThemeCommandHandler
     : IRequestHandler<CreateThemeCommand, Result<ThemeDetailDto>>
 {
     private readonly ILoginThemeRepository _themeRepo;
@@ -162,6 +162,8 @@ public sealed class CreateThemeCommandHandler
         );
     }
 
-    private static bool IsValidSlug(string slug) =>
-        System.Text.RegularExpressions.Regex.IsMatch(slug, @"^[a-z0-9]+(-[a-z0-9]+)*$");
+    private static bool IsValidSlug(string slug) => MyRegex().IsMatch(slug);
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^[a-z0-9]+(-[a-z0-9]+)*$")]
+    private static partial System.Text.RegularExpressions.Regex MyRegex();
 }

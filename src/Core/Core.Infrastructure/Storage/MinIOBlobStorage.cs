@@ -35,7 +35,9 @@ public sealed class MinIOBlobStorage : IBlobStorage, IDisposable
     private IMinioClient CreateClient()
     {
         if (string.IsNullOrWhiteSpace(_settings.ConnectionString))
-            throw new InvalidOperationException("MinIO endpoint ConnectionString is not configured.");
+            throw new InvalidOperationException(
+                "MinIO endpoint ConnectionString is not configured."
+            );
 
         var builder = new MinioClient()
             .WithEndpoint(_settings.ConnectionString)

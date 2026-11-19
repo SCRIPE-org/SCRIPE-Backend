@@ -21,10 +21,30 @@ public partial class TenantQuotaService
         if (_cache.TryGetValue(cacheKey, out TenantQuotaStatus? cached) && cached != null)
             return cached;
 
-        var maxAdmins = await GetEffectiveLimitAsync(tenantId, "Identity.Admins.MaxPerTenant", s => s?.MaxAdmins ?? -1, ct);
-        var maxRoles = await GetEffectiveLimitAsync(tenantId, "Identity.Roles.MaxPerTenant", s => s?.MaxRoles ?? -1, ct);
-        var maxSubTenants = await GetEffectiveLimitAsync(tenantId, "Tenancy.MaxDirectChildren", s => s?.MaxSubTenants ?? -1, ct);
-        var maxUserGroups = await GetEffectiveLimitAsync(tenantId, "Identity.UserGroups.MaxPerTenant", _ => -1, ct);
+        var maxAdmins = await GetEffectiveLimitAsync(
+            tenantId,
+            "Identity.Admins.MaxPerTenant",
+            s => s?.MaxAdmins ?? -1,
+            ct
+        );
+        var maxRoles = await GetEffectiveLimitAsync(
+            tenantId,
+            "Identity.Roles.MaxPerTenant",
+            s => s?.MaxRoles ?? -1,
+            ct
+        );
+        var maxSubTenants = await GetEffectiveLimitAsync(
+            tenantId,
+            "Tenancy.MaxDirectChildren",
+            s => s?.MaxSubTenants ?? -1,
+            ct
+        );
+        var maxUserGroups = await GetEffectiveLimitAsync(
+            tenantId,
+            "Identity.UserGroups.MaxPerTenant",
+            _ => -1,
+            ct
+        );
 
         var currentAdmins = await _adminRepository.CountByTenantIdAsync(tenantId, ct);
         var currentRoles = await _roleRepository.CountByTenantIdAsync(tenantId, ct);

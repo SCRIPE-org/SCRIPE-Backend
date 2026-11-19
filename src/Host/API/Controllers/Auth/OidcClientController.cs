@@ -39,6 +39,7 @@ public sealed class OidcClientController : ControllerBase
     /// </summary>
     [HttpGet("providers/admin")]
     [AllowAnonymous]
+    [EnableRateLimiting("read-api")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAdminProviders(
         [FromQuery]
@@ -63,6 +64,7 @@ public sealed class OidcClientController : ControllerBase
     /// </summary>
     [HttpGet("providers/user")]
     [AllowAnonymous]
+    [EnableRateLimiting("read-api")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetUserProviders(
         [FromQuery]
@@ -116,8 +118,9 @@ public sealed class OidcClientController : ControllerBase
     }
 
     /// <summary>
-    /// Handle SSO callback — exchanges the auth code for user information,
-    /// finds or links the admin/user, and generates a JWT session.
+    /// Handle SSO callback — consumes the server-side state ticket, exchanges the auth code for user information,
+    /// finds or links the admin/user, and generates a JWT session (or a pending second-factor ticket).
+    /// Link-purpose tickets (Sudo-gated) attach the identity to the admin recorded in the ticket and issue no tokens.
     /// </summary>
     [HttpPost("callback")]
     [AllowAnonymous]
@@ -140,7 +143,8 @@ public sealed class OidcClientController : ControllerBase
                 request.CodeVerifier,
                 request.State,
                 callbackUrl,
-                ip
+                ip,
+                request.StaySignedIn
             ),
             ct
         );
@@ -178,30 +182,19 @@ public sealed class OidcClientController : ControllerBase
                     email = authResult.Email,
                     providerKey = authResult.ProviderKey,
                     identityProviderId = authResult.IdentityProviderId,
+                    staySignedIn = authResult.StaySignedIn,
                 }
             );
         }
 
-        return this.ToIdempotentOkResult(
-            result,
-            new
-            {
-                type = authResult.Type,
-                accessToken = authResult.AccessToken,
-                refreshToken = authResult.RefreshToken,
-                expiresAt = authResult.ExpiresAt,
-                providerName = authResult.ProviderName,
-                email = authResult.Email,
-                subscriptionStatus = authResult.SubscriptionStatus,
-                gracePhase = authResult.GracePhase,
-                editionName = authResult.EditionName,
-            }
-        );
+        return this.ToIdempotentOkResult(result, ToSessionBody(authResult));
     }
 
     /// <summary>
     /// Complete workspace selection for OIDC login.
-    /// Exchanges a short-lived OIDC session token and selected workspace ID for JWT tokens.
+    /// Exchanges a short-lived, single-use OIDC session token and the selected workspace ID for JWT tokens
+    /// (or a pending second-factor ticket). An empty <c>tenantId</c> selects the Platform workspace;
+    /// a non-empty value that cannot be decrypted is rejected with 422.
     /// </summary>
     [HttpPost("complete-workspace-selection")]
     [AllowAnonymous]
@@ -222,10 +215,25 @@ public sealed class OidcClientController : ControllerBase
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
-        var authResult = result.Value;
-        return this.ToIdempotentOkResult(
-            result,
-            new
+        return this.ToIdempotentOkResult(result, ToSessionBody(result.Value));
+    }
+
+    /// <summary>
+    /// Shapes the session/second-factor/link outcome. <c>refreshToken</c> and <c>staySignedIn</c> are consumed and
+    /// stripped by <c>CookieAuthMiddleware</c> (httpOnly cookie); a pending second factor carries
+    /// <c>twoFactorPendingToken</c> and no tokens; a link carries <c>linked = true</c> and no tokens.
+    /// </summary>
+    private static object ToSessionBody(
+        Identity.Application.Commands.Auth.OidcAuthResult authResult
+    ) =>
+        authResult.Linked
+            ? new
+            {
+                linked = true,
+                providerName = authResult.ProviderName,
+                email = authResult.Email,
+            }
+            : new
             {
                 type = authResult.Type,
                 accessToken = authResult.AccessToken,
@@ -236,7 +244,9 @@ public sealed class OidcClientController : ControllerBase
                 subscriptionStatus = authResult.SubscriptionStatus,
                 gracePhase = authResult.GracePhase,
                 editionName = authResult.EditionName,
-            }
-        );
-    }
+                requires2FA = authResult.Requires2FA,
+                twoFactorPendingToken = authResult.TwoFactorPendingToken,
+                staySignedIn = authResult.StaySignedIn,
+                mustChangePassword = authResult.MustChangePassword,
+            };
 }

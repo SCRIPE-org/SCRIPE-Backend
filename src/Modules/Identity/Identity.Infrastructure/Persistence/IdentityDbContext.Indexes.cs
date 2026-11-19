@@ -14,10 +14,7 @@ public abstract partial class IdentityDbContext
     private static void ConfigureIndexes(ModelBuilder modelBuilder)
     {
         // Entities with IEntityTypeConfiguration classes define their own indexes there.
-        modelBuilder
-            .Entity<Permission>()
-            .HasIndex(p => new { p.Resource, p.Action })
-            .IsUnique();
+        modelBuilder.Entity<Permission>().HasIndex(p => new { p.Resource, p.Action }).IsUnique();
 
         modelBuilder.Entity<RefreshToken>().HasIndex(t => t.Token).IsUnique();
 
@@ -48,8 +45,16 @@ public abstract partial class IdentityDbContext
                 n.CreatedAt,
             });
         modelBuilder.Entity<UserNotification>().HasIndex(n => n.CreatedAt);
-        modelBuilder.Entity<UserNotification>().Property(n => n.Type).HasConversion<string>().HasMaxLength(20);
-        modelBuilder.Entity<UserNotification>().Property(n => n.Category).HasConversion<string>().HasMaxLength(20);
+        modelBuilder
+            .Entity<UserNotification>()
+            .Property(n => n.Type)
+            .HasConversion<string>()
+            .HasMaxLength(20);
+        modelBuilder
+            .Entity<UserNotification>()
+            .Property(n => n.Category)
+            .HasConversion<string>()
+            .HasMaxLength(20);
 
         modelBuilder
             .Entity<TenantMenuOverride>()
@@ -63,7 +68,11 @@ public abstract partial class IdentityDbContext
         modelBuilder.Entity<TenantMenuOverride>().HasIndex(o => o.Scope);
         modelBuilder.Entity<TenantMenuOverride>().HasIndex(o => o.TenantId);
         modelBuilder.Entity<TenantMenuOverride>().HasIndex(o => o.AdminId);
-        modelBuilder.Entity<TenantMenuOverride>().Property(o => o.Scope).HasConversion<string>().HasMaxLength(50);
+        modelBuilder
+            .Entity<TenantMenuOverride>()
+            .Property(o => o.Scope)
+            .HasConversion<string>()
+            .HasMaxLength(50);
 
         modelBuilder.Entity<ExternalLogin>(entity =>
         {

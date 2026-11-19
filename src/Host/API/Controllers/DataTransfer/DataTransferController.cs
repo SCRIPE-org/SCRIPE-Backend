@@ -1,4 +1,4 @@
-using API.Extensions;
+﻿using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
@@ -28,7 +28,10 @@ public sealed class DataTransferController(ISender mediator) : ControllerBase
     /// </summary>
     [HttpGet("entities")]
     [PermissionRequired("datatransfer.jobs.view")]
-    [ProducesResponseType(typeof(IReadOnlyList<DataExchangeEntitySummaryDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(IReadOnlyList<DataExchangeEntitySummaryDto>),
+        StatusCodes.Status200OK
+    )]
     public async Task<IActionResult> ListEntities(CancellationToken ct = default)
     {
         var result = await mediator.Send(new ListDataExchangeEntitiesQuery(), ct);
@@ -65,18 +68,29 @@ public sealed class DataTransferController(ISender mediator) : ControllerBase
         HttpContext.Items[FieldLevelSecurityKeys.SelfEnforced] = true;
         var expandedKeys = entityKeys is { Length: > 0 }
             ? entityKeys
-                .SelectMany(k => k.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                .SelectMany(k =>
+                    k.Split(
+                        ',',
+                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                    )
+                )
                 .ToArray()
             : null;
 
         var result = await mediator.Send(
-            new GenerateDataExchangeTemplateQuery(entityKey, format, locale, multiSheet, expandedKeys),
+            new GenerateDataExchangeTemplateQuery(
+                entityKey,
+                format,
+                locale,
+                multiSheet,
+                expandedKeys
+            ),
             ct
         );
         if (result.IsFailure)
             return this.ErrorResult(result.Error);
 
-        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        Response.Headers.XContentTypeOptions = "nosniff";
         return File(result.Value.Bytes, result.Value.ContentType, result.Value.FileName);
     }
 
@@ -113,7 +127,12 @@ public sealed class DataTransferController(ISender mediator) : ControllerBase
             }
 
             var result = await mediator.Send(
-                new InspectDataExchangeUploadCommand(entityKey, streamToInspect, file.FileName, multiSheet),
+                new InspectDataExchangeUploadCommand(
+                    entityKey,
+                    streamToInspect,
+                    file.FileName,
+                    multiSheet
+                ),
                 ct
             );
             return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -173,7 +192,7 @@ public sealed class DataTransferController(ISender mediator) : ControllerBase
         if (result.IsFailure)
             return this.ErrorResult(result.Error);
 
-        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        Response.Headers.XContentTypeOptions = "nosniff";
         return File(result.Value.Bytes, result.Value.ContentType, result.Value.FileName);
     }
 
@@ -182,7 +201,10 @@ public sealed class DataTransferController(ISender mediator) : ControllerBase
     /// </summary>
     [HttpGet("presets")]
     [PermissionRequired("datatransfer.presets.view")]
-    [ProducesResponseType(typeof(IReadOnlyList<DataExchangeSavedPresetDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(IReadOnlyList<DataExchangeSavedPresetDto>),
+        StatusCodes.Status200OK
+    )]
     public async Task<IActionResult> ListPresets(
         [FromQuery] string? entityKey = null,
         [FromQuery] string? search = null,
@@ -307,11 +329,14 @@ public sealed class DataTransferController(ISender mediator) : ControllerBase
     )
     {
         HttpContext.Items[FieldLevelSecurityKeys.SelfEnforced] = true;
-        var result = await mediator.Send(new DownloadDataExchangeArtifactQuery(jobId, artifactKind), ct);
+        var result = await mediator.Send(
+            new DownloadDataExchangeArtifactQuery(jobId, artifactKind),
+            ct
+        );
         if (result.IsFailure)
             return this.ErrorResult(result.Error);
 
-        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        Response.Headers.XContentTypeOptions = "nosniff";
         return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
     }
 }

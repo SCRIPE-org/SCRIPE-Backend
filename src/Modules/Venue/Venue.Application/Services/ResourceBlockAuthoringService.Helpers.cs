@@ -35,10 +35,7 @@ public sealed partial class ResourceBlockAuthoringService
             && !currentRowVersion.SequenceEqual(requestedRowVersion)
         )
         {
-            return Error.Conflict(
-                ErrorCodes.ConcurrencyConflict,
-                _l["availability.blockStale"]
-            );
+            return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["availability.blockStale"]);
         }
 
         return Result.Success();

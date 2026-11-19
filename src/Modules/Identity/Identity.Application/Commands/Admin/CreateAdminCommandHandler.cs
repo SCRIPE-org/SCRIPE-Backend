@@ -20,7 +20,8 @@ namespace Identity.Application.Commands.Admin;
 /// 1. Email invitation (SendSetupEmail=true): Generates setup token, sends email, blocks login until activated
 /// 2. Manual password (SendSetupEmail=false): Uses provided password, optionally forces change on first login
 /// </summary>
-public sealed partial class CreateAdminCommandHandler : IRequestHandler<CreateAdminCommand, Result<string>>
+public sealed partial class CreateAdminCommandHandler
+    : IRequestHandler<CreateAdminCommand, Result<string>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IRoleRepository _roleRepository;
@@ -138,7 +139,13 @@ public sealed partial class CreateAdminCommandHandler : IRequestHandler<CreateAd
             && !string.IsNullOrWhiteSpace(request.Email)
         )
         {
-            SendSetupEmailInBackground(request.Email, username, admin.Id, rawSetupToken, resolvedTenant);
+            SendSetupEmailInBackground(
+                request.Email,
+                username,
+                admin.Id,
+                rawSetupToken,
+                resolvedTenant
+            );
         }
 
         return encryptedAdminId;

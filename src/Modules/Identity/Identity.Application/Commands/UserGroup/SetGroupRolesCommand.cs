@@ -20,5 +20,6 @@ public sealed record SetGroupRolesCommand(string GroupId, IReadOnlyList<string> 
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when group roles are replaced.</summary>
-    public string[] CachePrefixesToInvalidate => ["UserGroup:", "Admin:", "AuthorizedNavigation:", "Permissions:"];
+    public string[] CachePrefixesToInvalidate =>
+        ["UserGroup:", "Admin:", "AuthorizedNavigation:", "Permissions:"];
 }

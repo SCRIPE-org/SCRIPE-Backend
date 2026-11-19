@@ -365,6 +365,7 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
             dbOrganizationCore.Database.Migrate();
         });
 
+        builder.UseSetting("SeedDatabase:SuperAdminInitialPassword", "IntegrationTest!2026");
         builder.UseEnvironment("Testing");
     }
 

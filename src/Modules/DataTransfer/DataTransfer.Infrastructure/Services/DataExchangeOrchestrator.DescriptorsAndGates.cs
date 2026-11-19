@@ -11,7 +11,10 @@ namespace DataTransfer.Infrastructure.Services;
 /// </summary>
 public sealed partial class DataExchangeOrchestrator
 {
-    private async Task<(DataExchangeEntityDescriptor Descriptor, HashSet<string> RestrictedFields)> BuildEffectiveDescriptorAsync(
+    private async Task<(
+        DataExchangeEntityDescriptor Descriptor,
+        HashSet<string> RestrictedFields
+    )> BuildEffectiveDescriptorAsync(
         Guid tenantId,
         IEntityDataExchangeProvider provider,
         CancellationToken ct
@@ -19,10 +22,19 @@ public sealed partial class DataExchangeOrchestrator
     {
         var baseDesc = await provider.GetDescriptorAsync(tenantId, ct);
         var permissionResource = ResolvePermissionResource(baseDesc);
-        var flsRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(permissionResource, ct);
-        var customCols = await _customFieldBridge.GetCustomFieldColumnsAsync(baseDesc.EntityKey, permissionResource, ct);
+        var flsRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            permissionResource,
+            ct
+        );
+        var customCols = await _customFieldBridge.GetCustomFieldColumnsAsync(
+            baseDesc.EntityKey,
+            permissionResource,
+            ct
+        );
 
-        var filteredColumns = new List<DataExchangeColumnDescriptor>(baseDesc.Columns.Count + customCols.Count);
+        var filteredColumns = new List<DataExchangeColumnDescriptor>(
+            baseDesc.Columns.Count + customCols.Count
+        );
         foreach (var col in baseDesc.Columns.Concat(customCols))
         {
             if (DataExchangeSecurityPolicy.IsHardDeniedField(col.Key))
@@ -79,10 +91,15 @@ public sealed partial class DataExchangeOrchestrator
 
         if (extKeys.Count > 0)
         {
-            var foundExt = await _db.ExternalLegacyKeyMaps
-                .IgnoreQueryFilters()
+            var foundExt = await _db
+                .ExternalLegacyKeyMaps.IgnoreQueryFilters()
                 .AsNoTracking()
-                .Where(m => !m.IsDeleted && m.TenantId == tenantId && m.EntityKey == desc.EntityKey && extKeys.Contains(m.ExternalKey))
+                .Where(m =>
+                    !m.IsDeleted
+                    && m.TenantId == tenantId
+                    && m.EntityKey == desc.EntityKey
+                    && extKeys.Contains(m.ExternalKey)
+                )
                 .Select(m => m.ExternalKey)
                 .ToListAsync(ct);
 
@@ -108,7 +125,11 @@ public sealed partial class DataExchangeOrchestrator
             var foundNat = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var batch in unmatchedNatKeys.Chunk(200))
             {
-                var res = await _entityLookupRegistry.ResolveByNaturalKeysBatchAsync(desc.EntityKey, batch!, ct);
+                var res = await _entityLookupRegistry.ResolveByNaturalKeysBatchAsync(
+                    desc.EntityKey,
+                    batch!,
+                    ct
+                );
                 if (res.IsSuccess)
                 {
                     foreach (var kv in res.Value)
@@ -118,7 +139,11 @@ public sealed partial class DataExchangeOrchestrator
 
             foreach (var r in validRows)
             {
-                if (r.Values.TryGetValue(natCol.Key, out var v) && !string.IsNullOrWhiteSpace(v) && foundNat.Contains(v))
+                if (
+                    r.Values.TryGetValue(natCol.Key, out var v)
+                    && !string.IsNullOrWhiteSpace(v)
+                    && foundNat.Contains(v)
+                )
                     matchedRows.Add(r.RowNumber);
             }
         }
@@ -128,7 +153,13 @@ public sealed partial class DataExchangeOrchestrator
         return (netNew, updates);
     }
 
-    private async Task<(bool IsEnforced, int Used, int Reserved, int MaxLimit, int RemainingSlots)> GetEffectiveQuotaSnapshotAsync(
+    private async Task<(
+        bool IsEnforced,
+        int Used,
+        int Reserved,
+        int MaxLimit,
+        int RemainingSlots
+    )> GetEffectiveQuotaSnapshotAsync(
         Guid tenantId,
         DataExchangeEntityDescriptor desc,
         IEntityDataExchangeProvider provider,
@@ -171,7 +202,11 @@ public sealed partial class DataExchangeOrchestrator
         {
             try
             {
-                var snap = await _quotaCounter.GetQuotaStatusAsync(tenantId, desc.QuotaResourceType, ct);
+                var snap = await _quotaCounter.GetQuotaStatusAsync(
+                    tenantId,
+                    desc.QuotaResourceType,
+                    ct
+                );
                 if (snap.IsEnforced && snap.MaxLimit >= 0)
                 {
                     enforced = true;
@@ -204,7 +239,8 @@ public sealed partial class DataExchangeOrchestrator
             {
                 enforced = true;
                 used = liveUsed.Value;
-                maxLimit = maxLimit >= 0 ? Math.Min(maxLimit, featureLimit.Value) : featureLimit.Value;
+                maxLimit =
+                    maxLimit >= 0 ? Math.Min(maxLimit, featureLimit.Value) : featureLimit.Value;
                 remaining = featureRemaining;
             }
         }
@@ -226,10 +262,7 @@ public sealed partial class DataExchangeOrchestrator
         if (!string.IsNullOrWhiteSpace(desc.QuotaFeatureKey))
         {
             featureLimit = await _featureChecker.GetLimitAsync(tenantId, desc.QuotaFeatureKey, ct);
-            if (
-                !string.IsNullOrWhiteSpace(desc.QuotaResourceType)
-                && featureLimit is >= -1
-            )
+            if (!string.IsNullOrWhiteSpace(desc.QuotaResourceType) && featureLimit is >= -1)
             {
                 liveUsed = Math.Max(0, await provider.GetCurrentUsageCountAsync(tenantId, ct));
                 try
@@ -283,17 +316,35 @@ public sealed partial class DataExchangeOrchestrator
             || !await IsFeatureEnabledAsync(tenantId, "DataTransfer.Import", ct)
         )
         {
-            return Result.Failure(Error.Forbidden("FeatureDisabled", "Data Exchange Import is not enabled for this edition."));
+            return Result.Failure(
+                Error.Forbidden(
+                    "FeatureDisabled",
+                    "Data Exchange Import is not enabled for this edition."
+                )
+            );
         }
 
-        if (multiSheet && !await IsFeatureEnabledAsync(tenantId, "DataTransfer.MultiSheetMigration", ct))
+        if (
+            multiSheet
+            && !await IsFeatureEnabledAsync(tenantId, "DataTransfer.MultiSheetMigration", ct)
+        )
         {
-            return Result.Failure(Error.Forbidden("FeatureDisabled", "Multi-Sheet Migration Workbooks are not enabled for this edition."));
+            return Result.Failure(
+                Error.Forbidden(
+                    "FeatureDisabled",
+                    "Multi-Sheet Migration Workbooks are not enabled for this edition."
+                )
+            );
         }
 
         if (multiSheet && !HasPerm("datatransfer.migrations.execute"))
         {
-            return Result.Failure(Error.Forbidden("DataTransfer.Forbidden", "Missing permission datatransfer.migrations.execute."));
+            return Result.Failure(
+                Error.Forbidden(
+                    "DataTransfer.Forbidden",
+                    "Missing permission datatransfer.migrations.execute."
+                )
+            );
         }
 
         var desc = await provider.GetDescriptorAsync(tenantId, ct);
@@ -303,7 +354,12 @@ public sealed partial class DataExchangeOrchestrator
             && !await IsFeatureEnabledAsync(tenantId, desc.RequiredFeatureKey, ct)
         )
         {
-            return Result.Failure(Error.Forbidden("FeatureDisabled", $"Feature '{desc.RequiredFeatureKey}' is not enabled for this tenant."));
+            return Result.Failure(
+                Error.Forbidden(
+                    "FeatureDisabled",
+                    $"Feature '{desc.RequiredFeatureKey}' is not enabled for this tenant."
+                )
+            );
         }
 
         if (
@@ -311,19 +367,45 @@ public sealed partial class DataExchangeOrchestrator
             && !await IsFeatureEnabledAsync(tenantId, desc.ModuleImportFeatureKey, ct)
         )
         {
-            return Result.Failure(Error.Forbidden("FeatureDisabled", $"Bulk import feature '{desc.ModuleImportFeatureKey}' is not enabled for this tenant."));
+            return Result.Failure(
+                Error.Forbidden(
+                    "FeatureDisabled",
+                    $"Bulk import feature '{desc.ModuleImportFeatureKey}' is not enabled for this tenant."
+                )
+            );
         }
 
         if (!HasPerm(desc.RequiredImportPermission))
-            return Result.Failure(Error.Forbidden("DataTransfer.Forbidden", $"Missing required import permission '{desc.RequiredImportPermission}'."));
+            return Result.Failure(
+                Error.Forbidden(
+                    "DataTransfer.Forbidden",
+                    $"Missing required import permission '{desc.RequiredImportPermission}'."
+                )
+            );
 
         if (requireWriteModes)
         {
-            if (mode is DataExchangeImportMode.Insert or DataExchangeImportMode.Upsert && !HasPerm(desc.RequiredCreatePermission))
-                return Result.Failure(Error.Forbidden("DataTransfer.Forbidden", $"Mode '{mode}' requires permission '{desc.RequiredCreatePermission}'."));
+            if (
+                mode is DataExchangeImportMode.Insert or DataExchangeImportMode.Upsert
+                && !HasPerm(desc.RequiredCreatePermission)
+            )
+                return Result.Failure(
+                    Error.Forbidden(
+                        "DataTransfer.Forbidden",
+                        $"Mode '{mode}' requires permission '{desc.RequiredCreatePermission}'."
+                    )
+                );
 
-            if (mode is DataExchangeImportMode.Update or DataExchangeImportMode.Upsert && !HasPerm(desc.RequiredUpdatePermission))
-                return Result.Failure(Error.Forbidden("DataTransfer.Forbidden", $"Mode '{mode}' requires permission '{desc.RequiredUpdatePermission}'."));
+            if (
+                mode is DataExchangeImportMode.Update or DataExchangeImportMode.Upsert
+                && !HasPerm(desc.RequiredUpdatePermission)
+            )
+                return Result.Failure(
+                    Error.Forbidden(
+                        "DataTransfer.Forbidden",
+                        $"Mode '{mode}' requires permission '{desc.RequiredUpdatePermission}'."
+                    )
+                );
         }
 
         try
@@ -366,8 +448,13 @@ public sealed partial class DataExchangeOrchestrator
         !string.IsNullOrWhiteSpace(permission)
         && (_currentUser.IsSystemProtectedAdmin || _currentUser.HasPermission(permission));
 
-    private async Task<bool> IsFeatureEnabledAsync(Guid tenantId, string featureKey, CancellationToken ct) =>
-        _currentUser.IsSystemProtectedAdmin || await _featureChecker.IsEnabledAsync(tenantId, featureKey, ct);
+    private async Task<bool> IsFeatureEnabledAsync(
+        Guid tenantId,
+        string featureKey,
+        CancellationToken ct
+    ) =>
+        _currentUser.IsSystemProtectedAdmin
+        || await _featureChecker.IsEnabledAsync(tenantId, featureKey, ct);
 
     private string ResolvePermissionResource(DataExchangeEntityDescriptor desc)
     {

@@ -37,13 +37,24 @@ public sealed partial class DataExchangeOrchestrator
     {
         var tenantId = ResolveTenantIdOrEmpty();
         if (tenantId == Guid.Empty)
-            return Result.Failure<PagedResult<DataTransferJobDto>>(Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first."));
+            return Result.Failure<PagedResult<DataTransferJobDto>>(
+                Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first.")
+            );
 
         if (!HasPerm("datatransfer.jobs.view"))
-            return Result.Failure<PagedResult<DataTransferJobDto>>(Error.Forbidden("DataTransfer.Forbidden", "Missing permission datatransfer.jobs.view."));
+            return Result.Failure<PagedResult<DataTransferJobDto>>(
+                Error.Forbidden(
+                    "DataTransfer.Forbidden",
+                    "Missing permission datatransfer.jobs.view."
+                )
+            );
 
         var clampedPage = Math.Max(1, page);
-        var clampedSize = Math.Clamp(pageSize, 1, Math.Min(100, PagedResult<DataTransferJobDto>.MaxPageSize));
+        var clampedSize = Math.Clamp(
+            pageSize,
+            1,
+            Math.Min(100, PagedResult<DataTransferJobDto>.MaxPageSize)
+        );
 
         var query = _db.Jobs.AsNoTracking().Where(j => !j.IsDeleted && j.TenantId == tenantId);
         if (!string.IsNullOrWhiteSpace(entityKey))
@@ -77,7 +88,12 @@ public sealed partial class DataExchangeOrchestrator
             .ToListAsync(ct);
 
         return Result.Success(
-            new PagedResult<DataTransferJobDto>(rows.Select(MapJob).ToList(), total, clampedPage, clampedSize)
+            new PagedResult<DataTransferJobDto>(
+                rows.Select(MapJob).ToList(),
+                total,
+                clampedPage,
+                clampedSize
+            )
         );
     }
 
@@ -87,21 +103,32 @@ public sealed partial class DataExchangeOrchestrator
     /// <param name="jobId">Job identifier.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Job status DTO or not-found/forbidden failure result.</returns>
-    public async Task<Result<DataTransferJobDto>> GetJobAsync(Guid jobId, CancellationToken ct = default)
+    public async Task<Result<DataTransferJobDto>> GetJobAsync(
+        Guid jobId,
+        CancellationToken ct = default
+    )
     {
         var tenantId = ResolveTenantIdOrEmpty();
         if (tenantId == Guid.Empty)
-            return Result.Failure<DataTransferJobDto>(Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first."));
+            return Result.Failure<DataTransferJobDto>(
+                Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first.")
+            );
 
         if (!HasPerm("datatransfer.jobs.view"))
-            return Result.Failure<DataTransferJobDto>(Error.Forbidden("DataTransfer.Forbidden", "Missing permission datatransfer.jobs.view."));
+            return Result.Failure<DataTransferJobDto>(
+                Error.Forbidden(
+                    "DataTransfer.Forbidden",
+                    "Missing permission datatransfer.jobs.view."
+                )
+            );
 
-        var job = await _db.Jobs.AsNoTracking().FirstOrDefaultAsync(
-            j => j.Id == jobId && !j.IsDeleted && j.TenantId == tenantId,
-            ct
-        );
+        var job = await _db
+            .Jobs.AsNoTracking()
+            .FirstOrDefaultAsync(j => j.Id == jobId && !j.IsDeleted && j.TenantId == tenantId, ct);
         return job is null
-            ? Result.Failure<DataTransferJobDto>(Error.NotFound("DataTransfer.JobNotFound", "Data transfer job not found."))
+            ? Result.Failure<DataTransferJobDto>(
+                Error.NotFound("DataTransfer.JobNotFound", "Data transfer job not found.")
+            )
             : Result.Success(MapJob(job));
     }
 
@@ -120,24 +147,39 @@ public sealed partial class DataExchangeOrchestrator
     {
         var tenantId = ResolveTenantIdOrEmpty();
         if (tenantId == Guid.Empty)
-            return Result.Failure<DataExchangeStreamFile>(Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first."));
+            return Result.Failure<DataExchangeStreamFile>(
+                Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first.")
+            );
 
         if (!HasPerm("datatransfer.jobs.view"))
-            return Result.Failure<DataExchangeStreamFile>(Error.Forbidden("DataTransfer.Forbidden", "Missing permission datatransfer.jobs.view."));
+            return Result.Failure<DataExchangeStreamFile>(
+                Error.Forbidden(
+                    "DataTransfer.Forbidden",
+                    "Missing permission datatransfer.jobs.view."
+                )
+            );
 
-        var job = await _db.Jobs.AsNoTracking().FirstOrDefaultAsync(
-            j => j.Id == jobId && !j.IsDeleted && j.TenantId == tenantId,
-            ct
-        );
+        var job = await _db
+            .Jobs.AsNoTracking()
+            .FirstOrDefaultAsync(j => j.Id == jobId && !j.IsDeleted && j.TenantId == tenantId, ct);
         if (job is null)
-            return Result.Failure<DataExchangeStreamFile>(Error.NotFound("DataTransfer.JobNotFound", "Data transfer job not found."));
+            return Result.Failure<DataExchangeStreamFile>(
+                Error.NotFound("DataTransfer.JobNotFound", "Data transfer job not found.")
+            );
 
-        var isRejected = string.Equals(artifactKind, "rejected", StringComparison.OrdinalIgnoreCase);
+        var isRejected = string.Equals(
+            artifactKind,
+            "rejected",
+            StringComparison.OrdinalIgnoreCase
+        );
         var isExport = string.Equals(artifactKind, "export", StringComparison.OrdinalIgnoreCase);
         if (!isRejected && !isExport)
         {
             return Result.Failure<DataExchangeStreamFile>(
-                Error.Validation("DataTransfer.InvalidArtifactKind", $"Unsupported artifact kind '{artifactKind}'. Expected 'rejected' or 'export'.")
+                Error.Validation(
+                    "DataTransfer.InvalidArtifactKind",
+                    $"Unsupported artifact kind '{artifactKind}'. Expected 'rejected' or 'export'."
+                )
             );
         }
 
@@ -145,7 +187,10 @@ public sealed partial class DataExchangeOrchestrator
         if (!await IsFeatureEnabledAsync(tenantId, requiredFeature, ct))
         {
             return Result.Failure<DataExchangeStreamFile>(
-                Error.Forbidden("DataTransfer.FeatureDisabled", $"Feature '{requiredFeature}' is not enabled for this edition.")
+                Error.Forbidden(
+                    "DataTransfer.FeatureDisabled",
+                    $"Feature '{requiredFeature}' is not enabled for this edition."
+                )
             );
         }
 
@@ -154,20 +199,29 @@ public sealed partial class DataExchangeOrchestrator
             if (!await IsFeatureEnabledAsync(tenantId, "DataTransfer.MultiSheetMigration", ct))
             {
                 return Result.Failure<DataExchangeStreamFile>(
-                    Error.Forbidden("DataTransfer.FeatureDisabled", "Multi-sheet migration feature is not enabled for this edition.")
+                    Error.Forbidden(
+                        "DataTransfer.FeatureDisabled",
+                        "Multi-sheet migration feature is not enabled for this edition."
+                    )
                 );
             }
 
             if (!HasPerm("datatransfer.migrations.execute"))
             {
                 return Result.Failure<DataExchangeStreamFile>(
-                    Error.Forbidden("DataTransfer.Forbidden", "Missing permission datatransfer.migrations.execute.")
+                    Error.Forbidden(
+                        "DataTransfer.Forbidden",
+                        "Missing permission datatransfer.migrations.execute."
+                    )
                 );
             }
         }
 
         var (parsedSheets, _) = ParseJobPlanAndLeases(job);
-        var entityKeysToVerify = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { job.EntityKey };
+        var entityKeysToVerify = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            job.EntityKey,
+        };
         foreach (var sheet in parsedSheets)
         {
             if (!string.IsNullOrWhiteSpace(sheet.EntityKey))
@@ -187,22 +241,33 @@ public sealed partial class DataExchangeOrchestrator
             )
             {
                 return Result.Failure<DataExchangeStreamFile>(
-                    Error.Forbidden("DataTransfer.FeatureDisabled", $"Feature '{desc.RequiredFeatureKey}' is not enabled for this tenant.")
+                    Error.Forbidden(
+                        "DataTransfer.FeatureDisabled",
+                        $"Feature '{desc.RequiredFeatureKey}' is not enabled for this tenant."
+                    )
                 );
             }
 
             if (!HasPerm(desc.RequiredViewPermission))
             {
                 return Result.Failure<DataExchangeStreamFile>(
-                    Error.Forbidden("DataTransfer.Forbidden", $"Missing entity view permission '{desc.RequiredViewPermission}'.")
+                    Error.Forbidden(
+                        "DataTransfer.Forbidden",
+                        $"Missing entity view permission '{desc.RequiredViewPermission}'."
+                    )
                 );
             }
 
-            var actionPerm = isRejected ? desc.RequiredImportPermission : desc.RequiredExportPermission;
+            var actionPerm = isRejected
+                ? desc.RequiredImportPermission
+                : desc.RequiredExportPermission;
             if (!HasPerm(actionPerm))
             {
                 return Result.Failure<DataExchangeStreamFile>(
-                    Error.Forbidden("DataTransfer.Forbidden", $"Missing entity permission '{actionPerm}'.")
+                    Error.Forbidden(
+                        "DataTransfer.Forbidden",
+                        $"Missing entity permission '{actionPerm}'."
+                    )
                 );
             }
         }
@@ -223,14 +288,20 @@ public sealed partial class DataExchangeOrchestrator
 
         var blobKey = isRejected ? job.RejectedBlobKey : job.ExportBlobKey;
         if (string.IsNullOrWhiteSpace(blobKey))
-            return Result.Failure<DataExchangeStreamFile>(Error.NotFound("DataTransfer.ArtifactUnavailable", "Requested artifact is unavailable or expired."));
+            return Result.Failure<DataExchangeStreamFile>(
+                Error.NotFound(
+                    "DataTransfer.ArtifactUnavailable",
+                    "Requested artifact is unavailable or expired."
+                )
+            );
 
         Stream? stream;
         try
         {
             stream = await _blobStorage.DownloadAsync(BlobContainer, blobKey, ct);
         }
-        catch (Exception ex) when (OwaspSpreadsheetSecurityValidator.IsStorageTransportException(ex))
+        catch (Exception ex)
+            when (OwaspSpreadsheetSecurityValidator.IsStorageTransportException(ex))
         {
             return Result.Failure<DataExchangeStreamFile>(
                 Error.ServiceUnavailable(
@@ -241,13 +312,24 @@ public sealed partial class DataExchangeOrchestrator
         }
 
         if (stream is null)
-            return Result.Failure<DataExchangeStreamFile>(Error.NotFound("DataTransfer.ArtifactUnavailable", "Requested artifact could not be loaded from storage."));
+            return Result.Failure<DataExchangeStreamFile>(
+                Error.NotFound(
+                    "DataTransfer.ArtifactUnavailable",
+                    "Requested artifact could not be loaded from storage."
+                )
+            );
 
         var fileName = isRejected
             ? $"{job.EntityKey.Replace('.', '-')}-rejected-{job.Id:N}.xlsx"
             : $"{job.EntityKey.Replace('.', '-')}-export-{job.Id:N}.{job.FileFormat}";
 
-        return Result.Success(new DataExchangeStreamFile(stream, FormatToContentType(ParseFormat(isRejected ? "xlsx" : job.FileFormat)), fileName));
+        return Result.Success(
+            new DataExchangeStreamFile(
+                stream,
+                FormatToContentType(ParseFormat(isRejected ? "xlsx" : job.FileFormat)),
+                fileName
+            )
+        );
     }
 
     private async Task<Result> ValidateDownloadArtifactFieldClearanceAsync(
@@ -264,7 +346,10 @@ public sealed partial class DataExchangeOrchestrator
         {
             try
             {
-                creatorSnapshot = JsonSerializer.Deserialize<DataTransferActorSnapshot>(job.ActorSnapshotJson, JsonOpts);
+                creatorSnapshot = JsonSerializer.Deserialize<DataTransferActorSnapshot>(
+                    job.ActorSnapshotJson,
+                    JsonOpts
+                );
             }
             catch (JsonException)
             {
@@ -279,9 +364,14 @@ public sealed partial class DataExchangeOrchestrator
         {
             try
             {
-                var exportReq = JsonSerializer.Deserialize<DataExchangeExportRequestDto>(job.MappingJson, JsonOpts);
+                var exportReq = JsonSerializer.Deserialize<DataExchangeExportRequestDto>(
+                    job.MappingJson,
+                    JsonOpts
+                );
                 if (exportReq?.SelectedColumns is { Count: > 0 })
-                    selectedExportCols = exportReq.SelectedColumns.ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    selectedExportCols = exportReq.SelectedColumns.ToHashSet(
+                        StringComparer.OrdinalIgnoreCase
+                    );
             }
             catch (JsonException)
             {
@@ -290,7 +380,9 @@ public sealed partial class DataExchangeOrchestrator
         }
         else if (isRejected)
         {
-            mappedImportColsByEntity = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+            mappedImportColsByEntity = new Dictionary<string, HashSet<string>>(
+                StringComparer.OrdinalIgnoreCase
+            );
             foreach (var sheet in parsedSheets)
             {
                 if (!mappedImportColsByEntity.TryGetValue(sheet.EntityKey, out var set))
@@ -309,7 +401,9 @@ public sealed partial class DataExchangeOrchestrator
             {
                 try
                 {
-                    var singleMappings = JsonSerializer.Deserialize<List<DataExchangeColumnMapping>>(job.MappingJson, JsonOpts);
+                    var singleMappings = JsonSerializer.Deserialize<
+                        List<DataExchangeColumnMapping>
+                    >(job.MappingJson, JsonOpts);
                     if (singleMappings is { Count: > 0 })
                     {
                         mappedImportColsByEntity[job.EntityKey] = singleMappings
@@ -347,10 +441,15 @@ public sealed partial class DataExchangeOrchestrator
                 Roles: [],
                 Permissions: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
                 IsMembershipContext: false,
-                RestrictedFields: new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase),
+                RestrictedFields: new Dictionary<string, List<string>>(
+                    StringComparer.OrdinalIgnoreCase
+                ),
                 PermissionScopes: new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
                 CanViewSensitiveCustomFields: true,
-                EffectivePermissions: new HashSet<string>(["custom-fields.view-sensitive"], StringComparer.OrdinalIgnoreCase)
+                EffectivePermissions: new HashSet<string>(
+                    ["custom-fields.view-sensitive"],
+                    StringComparer.OrdinalIgnoreCase
+                )
             );
 
         static bool HasRestrictedFieldMatch(IReadOnlySet<string> set, string field)
@@ -371,8 +470,17 @@ public sealed partial class DataExchangeOrchestrator
 
             var rawDesc = await providerResult.Value.GetDescriptorAsync(tenantId, ct);
             var permissionResource = ResolvePermissionResource(rawDesc);
-            var callerRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(permissionResource, ct);
-            var callerAllowedCfKeys = (await _customFieldBridge.GetCustomFieldColumnsAsync(entityKey, permissionResource, ct))
+            var callerRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+                permissionResource,
+                ct
+            );
+            var callerAllowedCfKeys = (
+                await _customFieldBridge.GetCustomFieldColumnsAsync(
+                    entityKey,
+                    permissionResource,
+                    ct
+                )
+            )
                 .Select(c => c.Key)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -381,7 +489,10 @@ public sealed partial class DataExchangeOrchestrator
             {
                 artifactFields = selectedExportCols;
             }
-            else if (mappedImportColsByEntity is not null && mappedImportColsByEntity.TryGetValue(entityKey, out var mappedSet))
+            else if (
+                mappedImportColsByEntity is not null
+                && mappedImportColsByEntity.TryGetValue(entityKey, out var mappedSet)
+            )
             {
                 artifactFields = mappedSet;
             }
@@ -393,9 +504,17 @@ public sealed partial class DataExchangeOrchestrator
                 {
                     foreach (var kv in creatorSnapshot.RestrictedFields)
                     {
-                        if (string.Equals(kv.Key, permissionResource, StringComparison.OrdinalIgnoreCase))
+                        if (
+                            string.Equals(
+                                kv.Key,
+                                permissionResource,
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
                         {
-                            creatorRestricted = kv.Value.ToHashSet(StringComparer.OrdinalIgnoreCase);
+                            creatorRestricted = kv.Value.ToHashSet(
+                                StringComparer.OrdinalIgnoreCase
+                            );
                             break;
                         }
                     }
@@ -407,7 +526,10 @@ public sealed partial class DataExchangeOrchestrator
                     {
                         if (
                             HasRestrictedFieldMatch(callerRestricted, field)
-                            && (creatorRestricted is null || !HasRestrictedFieldMatch(creatorRestricted, field))
+                            && (
+                                creatorRestricted is null
+                                || !HasRestrictedFieldMatch(creatorRestricted, field)
+                            )
                         )
                         {
                             return Result.Failure(
@@ -421,14 +543,19 @@ public sealed partial class DataExchangeOrchestrator
                 }
                 else
                 {
-                    var exportableStandardCols = rawDesc.Columns
-                        .Where(c => isRejected || c.Direction != DataExchangeFieldDirection.ImportOnly)
+                    var exportableStandardCols = rawDesc
+                        .Columns.Where(c =>
+                            isRejected || c.Direction != DataExchangeFieldDirection.ImportOnly
+                        )
                         .Select(c => c.Key);
                     foreach (var field in exportableStandardCols)
                     {
                         if (
                             HasRestrictedFieldMatch(callerRestricted, field)
-                            && (creatorRestricted is null || !HasRestrictedFieldMatch(creatorRestricted, field))
+                            && (
+                                creatorRestricted is null
+                                || !HasRestrictedFieldMatch(creatorRestricted, field)
+                            )
                         )
                         {
                             return Result.Failure(
@@ -443,15 +570,22 @@ public sealed partial class DataExchangeOrchestrator
                     // Standard ImportOnly columns are never exported, so ignore restrictions scoped strictly to them
                     var importOnlyCols = isRejected
                         ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-                        : rawDesc.Columns
-                            .Where(c => c.Direction == DataExchangeFieldDirection.ImportOnly)
+                        : rawDesc
+                            .Columns.Where(c =>
+                                c.Direction == DataExchangeFieldDirection.ImportOnly
+                            )
                             .Select(c => c.Key)
                             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
                     foreach (var restrictedKey in callerRestricted)
                     {
-                        if (!importOnlyCols.Contains(restrictedKey)
-                            && (creatorRestricted is null || !HasRestrictedFieldMatch(creatorRestricted, restrictedKey)))
+                        if (
+                            !importOnlyCols.Contains(restrictedKey)
+                            && (
+                                creatorRestricted is null
+                                || !HasRestrictedFieldMatch(creatorRestricted, restrictedKey)
+                            )
+                        )
                         {
                             return Result.Failure(
                                 Error.Forbidden(
@@ -467,7 +601,13 @@ public sealed partial class DataExchangeOrchestrator
             HashSet<string> creatorCfKeys;
             using (DataExchangeAmbientContext.Begin(effectiveCreatorSnapshot))
             {
-                creatorCfKeys = (await _customFieldBridge.GetCustomFieldColumnsAsync(entityKey, permissionResource, ct))
+                creatorCfKeys = (
+                    await _customFieldBridge.GetCustomFieldColumnsAsync(
+                        entityKey,
+                        permissionResource,
+                        ct
+                    )
+                )
                     .Select(c => c.Key)
                     .ToHashSet(StringComparer.OrdinalIgnoreCase);
             }
@@ -491,7 +631,9 @@ public sealed partial class DataExchangeOrchestrator
                     creatorCouldViewSensitive
                     && !callerCanViewSensitive
                     && artifactFields is not null
-                    && artifactFields.Any(k => k.StartsWith("cf:", StringComparison.OrdinalIgnoreCase))
+                    && artifactFields.Any(k =>
+                        k.StartsWith("cf:", StringComparison.OrdinalIgnoreCase)
+                    )
                 )
                 {
                     return Result.Failure(
@@ -504,7 +646,11 @@ public sealed partial class DataExchangeOrchestrator
             }
             else if (artifactFields is not null)
             {
-                if (creatorCfKeys.Where(artifactFields.Contains).Any(k => !callerAllowedCfKeys.Contains(k)))
+                if (
+                    creatorCfKeys
+                        .Where(artifactFields.Contains)
+                        .Any(k => !callerAllowedCfKeys.Contains(k))
+                )
                 {
                     return Result.Failure(
                         Error.Forbidden(
@@ -517,7 +663,9 @@ public sealed partial class DataExchangeOrchestrator
                 if (
                     creatorCouldViewSensitive
                     && !callerCanViewSensitive
-                    && artifactFields.Any(k => k.StartsWith("cf:", StringComparison.OrdinalIgnoreCase))
+                    && artifactFields.Any(k =>
+                        k.StartsWith("cf:", StringComparison.OrdinalIgnoreCase)
+                    )
                 )
                 {
                     return Result.Failure(
@@ -539,21 +687,33 @@ public sealed partial class DataExchangeOrchestrator
     /// <param name="jobId">Target job identifier.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Updated job DTO or validation/not-found/forbidden failure result.</returns>
-    public async Task<Result<DataTransferJobDto>> CancelJobAsync(Guid jobId, CancellationToken ct = default)
+    public async Task<Result<DataTransferJobDto>> CancelJobAsync(
+        Guid jobId,
+        CancellationToken ct = default
+    )
     {
         var tenantId = ResolveTenantIdOrEmpty();
         if (tenantId == Guid.Empty)
-            return Result.Failure<DataTransferJobDto>(Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first."));
+            return Result.Failure<DataTransferJobDto>(
+                Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first.")
+            );
 
         if (!HasPerm("datatransfer.jobs.manage"))
-            return Result.Failure<DataTransferJobDto>(Error.Forbidden("DataTransfer.Forbidden", "Missing permission datatransfer.jobs.manage."));
+            return Result.Failure<DataTransferJobDto>(
+                Error.Forbidden(
+                    "DataTransfer.Forbidden",
+                    "Missing permission datatransfer.jobs.manage."
+                )
+            );
 
         var job = await _db.Jobs.FirstOrDefaultAsync(
             j => j.Id == jobId && !j.IsDeleted && j.TenantId == tenantId,
             ct
         );
         if (job is null)
-            return Result.Failure<DataTransferJobDto>(Error.NotFound("DataTransfer.JobNotFound", "Data transfer job not found."));
+            return Result.Failure<DataTransferJobDto>(
+                Error.NotFound("DataTransfer.JobNotFound", "Data transfer job not found.")
+            );
 
         var wasQueued = false;
         for (var attempt = 0; attempt < 3; attempt++)
@@ -567,7 +727,10 @@ public sealed partial class DataExchangeOrchestrator
             if (job.Status is not (DataTransferJobStatus.Queued or DataTransferJobStatus.Running))
             {
                 return Result.Failure<DataTransferJobDto>(
-                    Error.Validation("DataTransfer.JobNotCancellable", $"Job in status '{job.Status}' cannot be cancelled.")
+                    Error.Validation(
+                        "DataTransfer.JobNotCancellable",
+                        $"Job in status '{job.Status}' cannot be cancelled."
+                    )
                 );
             }
 
@@ -596,12 +759,26 @@ public sealed partial class DataExchangeOrchestrator
         if (wasQueued)
         {
             var (_, leaseSpecs) = ParseJobPlanAndLeases(job);
-            await ReconcileJobLeasesAsync(leaseSpecs, job, state: null, useZeroConfirmedCount: true, ct);
+            await ReconcileJobLeasesAsync(
+                leaseSpecs,
+                job,
+                state: null,
+                useZeroConfirmedCount: true,
+                ct
+            );
         }
 
         await _auditService.LogSecurityEventAsync(
             "DATA_EXCHANGE_JOB_CANCELLED",
-            JsonSerializer.Serialize(new { TenantId = tenantId, JobId = job.Id, EntityKey = job.EntityKey, WasQueued = wasQueued }),
+            JsonSerializer.Serialize(
+                new
+                {
+                    TenantId = tenantId,
+                    JobId = job.Id,
+                    EntityKey = job.EntityKey,
+                    WasQueued = wasQueued,
+                }
+            ),
             ct
         );
 
@@ -610,7 +787,10 @@ public sealed partial class DataExchangeOrchestrator
 
     private static DataTransferJobDto MapJob(DataTransferJob job) => job.ToJobDto();
 
-    private static DataExchangeExecuteImportResponseDto BuildJobResult(DataTransferJob job, int cascadeDeferredRows) =>
+    private static DataExchangeExecuteImportResponseDto BuildJobResult(
+        DataTransferJob job,
+        int cascadeDeferredRows
+    ) =>
         new(
             JobId: job.Id,
             Status: job.Status,

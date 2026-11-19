@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Application.Validation;
 using Identity.Domain.Interfaces;
 
@@ -43,17 +44,29 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
     /// <summary>
     /// Updates configuration and branding settings for the current administrator's tenant or system defaults.
     /// </summary>
-    public async Task<Result> Handle(UpdateCurrentTenantSettingsCommand request, CancellationToken ct)
+    public async Task<Result> Handle(
+        UpdateCurrentTenantSettingsCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue)
         {
+            if (
+                _currentUser.ContextTenantId.HasValue
+                || !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+                || !AccountScopePolicyHelper.HasPermission(_currentUser, "system_settings.update")
+            )
+            {
+                return AccountScopePolicyHelper.Forbidden(_l);
+            }
+
             // System admin → route saves to system settings
             return await HandleSystemSettingsUpdate(request, ct);
         }
 
         // Fetch tenant with settings
-        var tenant = await _tenantRepository.GetByIdAsync(tenantId.Value, ["Settings"], ct);
+        var tenant = await _tenantRepository.GetByIdWithSettingsAsync(tenantId.Value, ct);
         if (tenant == null || tenant.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
@@ -69,9 +82,28 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
             var conflictMsg = _l["entity.concurrencyConflict"];
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
-                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
                     ? "The tenant settings were modified by another operation. Please refresh and retry."
                     : conflictMsg
+            );
+        }
+
+        // Quota / audit controls are platform-owned: a tenant may not change its own.
+        if (
+            TenantSettingsSelfEditGuard.ChangesPlatformOwnedFields(
+                tenant.Settings,
+                request.MaxAdmins,
+                request.MaxRoles,
+                request.MaxSubTenants,
+                request.AuditEnabled,
+                request.AuditRetentionDays
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Quota and audit settings can only be changed by a platform administrator or a parent tenant."
             );
         }
 
@@ -184,7 +216,8 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
             var conflictMsg = _l["entity.concurrencyConflict"];
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
-                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
                     ? "The tenant settings were modified by another operation. Please refresh and retry."
                     : conflictMsg
             );
@@ -192,5 +225,4 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
 
         return Result.Success();
     }
-
 }

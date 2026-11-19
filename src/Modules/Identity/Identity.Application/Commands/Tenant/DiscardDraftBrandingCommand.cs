@@ -7,10 +7,7 @@ namespace Identity.Application.Commands.Tenant;
 /// <summary>
 /// Discard the current draft branding (tenant or system level).
 /// </summary>
-public sealed record DiscardDraftBrandingCommand()
-    : ICommand,
-        IInvalidatesCache,
-        IIdempotentCommand
+public sealed record DiscardDraftBrandingCommand() : ICommand, IInvalidatesCache, IIdempotentCommand
 {
     /// <summary>Gets or sets the idempotency key for deduplicating duplicate requests.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

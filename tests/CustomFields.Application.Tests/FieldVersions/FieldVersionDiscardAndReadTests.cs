@@ -329,8 +329,7 @@ public class FieldVersionDiscardAndReadTests
             .SingleAsync(v => v.Id == draft.Value!.DraftVersionId);
 
         row.Status.Should().Be(FieldVersionStatus.Archived);
-        row.IsDeleted.Should()
-            .BeFalse();
+        row.IsDeleted.Should().BeFalse();
         row.PublishedAtUtc.Should().BeNull();
     }
 

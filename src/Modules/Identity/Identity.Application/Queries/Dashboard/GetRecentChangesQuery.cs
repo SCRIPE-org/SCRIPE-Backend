@@ -7,7 +7,8 @@ namespace Identity.Application.Queries.Dashboard;
 /// Get recent entity changes for the activity feed.
 /// </summary>
 public sealed record GetRecentChangesQuery(int Limit = 10)
-    : IQuery<Result<IReadOnlyList<AuditLogListResponse>>>, IRequireFeature
+    : IQuery<Result<IReadOnlyList<AuditLogListResponse>>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Identity.Dashboard.Enabled";
 }

@@ -22,7 +22,8 @@ public sealed record SetAdminActiveCommand(string Id, bool IsActive)
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when an administrator active state changes.</summary>
-    public string[] CachePrefixesToInvalidate => ["Admin:", "AccountDossier:", "AuthorizedNavigation:"];
+    public string[] CachePrefixesToInvalidate =>
+        ["Admin:", "AccountDossier:", "AuthorizedNavigation:"];
 
     /// <summary>Resolves the webhook event type for activation vs deactivation.</summary>
     public string ResolveWebhookEventType() => IsActive ? "admin.unblocked" : "admin.blocked";

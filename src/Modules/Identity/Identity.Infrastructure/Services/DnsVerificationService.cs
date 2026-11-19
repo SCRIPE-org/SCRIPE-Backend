@@ -154,7 +154,10 @@ public sealed class DnsVerificationService : IDnsVerificationService
             }
         }
 
-        var firstCname = response.Answer.FirstOrDefault(a => a.Type == 5)?.Data?.Trim().TrimEnd('.');
+        var firstCname = response
+            .Answer.FirstOrDefault(a => a.Type == 5)
+            ?.Data?.Trim()
+            .TrimEnd('.');
         return (false, firstCname);
     }
 

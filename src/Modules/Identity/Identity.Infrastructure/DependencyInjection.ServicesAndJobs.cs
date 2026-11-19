@@ -26,6 +26,8 @@ public static partial class DependencyInjection
     )
     {
         services.AddIdentityWebhooks();
+        services.AddIdpConnectionProbe(configuration);
+        services.AddIdentityRuntimeSecurity();
 
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         services.Configure<SecurityOptions>(configuration.GetSection(SecurityOptions.SectionName));
@@ -47,7 +49,9 @@ public static partial class DependencyInjection
         services.AddScoped<ITenantUrlResolver, TenantUrlResolver>();
 
         services.AddHttpClient<IExternalAuthService, ExternalAuthService>();
-        services.AddHttpClient<IOidcClientService, OidcClientService>();
+        services
+            .AddHttpClient<IOidcClientService, OidcClientService>()
+            .ConfigurePrimaryHttpMessageHandler(CreateSsrfSafeHandler);
         services.AddHttpClient<IDnsVerificationService, DnsVerificationService>();
         services.AddScoped<ISamlClientService, SamlClientService>();
         services.AddScoped<ISamlServerService, SamlServerService>();

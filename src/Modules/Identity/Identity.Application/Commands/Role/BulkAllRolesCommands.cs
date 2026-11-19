@@ -18,5 +18,6 @@ public sealed record BulkDeleteAllRolesCommand(BulkRolesFilterRequest Filter)
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated by bulk role deletion.</summary>
-    public string[] CachePrefixesToInvalidate => ["Roles:", "Permissions:", "AuthorizedNavigation:"];
+    public string[] CachePrefixesToInvalidate =>
+        ["Roles:", "Permissions:", "AuthorizedNavigation:"];
 }

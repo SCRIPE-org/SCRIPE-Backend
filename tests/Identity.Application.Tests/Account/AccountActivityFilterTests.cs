@@ -76,7 +76,12 @@ public sealed class AccountActivityFilterTests
 
         var repo = new AuditLogRepository(db);
         _ctx.CurrentUser.Id.Returns(userId);
-        var handler = new GetAccountActivityQueryHandler(_ctx.CurrentUser, repo, _ctx.IdEncryption, _ctx.Localizer);
+        var handler = new GetAccountActivityQueryHandler(
+            _ctx.CurrentUser,
+            repo,
+            _ctx.IdEncryption,
+            _ctx.Localizer
+        );
 
         var result = await handler.Handle(
             new GetAccountActivityQuery(Search: "Password", Category: "Security", PageSize: 5),
@@ -91,7 +96,14 @@ public sealed class AccountActivityFilterTests
         // Verify pageSize > 100 is clamped to 100 when forwarded to IAuditLogRepository.
         var mockRepo = Substitute.For<IAuditLogRepository>();
         mockRepo
-            .GetSecurityEventsForUserAsync(userId, 1, 100, "Sudo", "Security", Arg.Any<CancellationToken>())
+            .GetSecurityEventsForUserAsync(
+                userId,
+                1,
+                100,
+                "Sudo",
+                "Security",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Array.Empty<AuditLog>());
         var forwardingHandler = new GetAccountActivityQueryHandler(
             _ctx.CurrentUser,
@@ -99,10 +111,20 @@ public sealed class AccountActivityFilterTests
             _ctx.IdEncryption,
             _ctx.Localizer
         );
-        await forwardingHandler.Handle(new GetAccountActivityQuery("Sudo", "Security", 500), CancellationToken.None);
+        await forwardingHandler.Handle(
+            new GetAccountActivityQuery("Sudo", "Security", 500),
+            CancellationToken.None
+        );
         await mockRepo
             .Received(1)
-            .GetSecurityEventsForUserAsync(userId, 1, 100, "Sudo", "Security", Arg.Any<CancellationToken>());
+            .GetSecurityEventsForUserAsync(
+                userId,
+                1,
+                100,
+                "Sudo",
+                "Security",
+                Arg.Any<CancellationToken>()
+            );
     }
 
     /// <summary>
@@ -173,7 +195,12 @@ public sealed class AccountActivityFilterTests
 
         var repo = new AuditLogRepository(db);
         _ctx.CurrentUser.Id.Returns(userId);
-        var handler = new GetAccountActivityQueryHandler(_ctx.CurrentUser, repo, _ctx.IdEncryption, _ctx.Localizer);
+        var handler = new GetAccountActivityQueryHandler(
+            _ctx.CurrentUser,
+            repo,
+            _ctx.IdEncryption,
+            _ctx.Localizer
+        );
 
         var page1 = await handler.Handle(
             new GetAccountActivityQuery(

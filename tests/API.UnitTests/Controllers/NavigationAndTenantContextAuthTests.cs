@@ -34,18 +34,18 @@ public sealed class NavigationAndTenantContextAuthTests
     [InlineData(nameof(MenusController.ToggleWorkspacePin))]
     public void MenusController_NavigationEndpoints_RequireAdminOnly(string methodName)
     {
-        var method = typeof(MenusController).GetMethod(methodName);
+        var method = typeof(MenusController).GetMethod(methodName)!;
         method.Should().NotBeNull();
-        method!.GetCustomAttribute<AdminOnlyAttribute>().Should().NotBeNull();
+        method.GetCustomAttribute<AdminOnlyAttribute>().Should().NotBeNull();
     }
 
     [Fact]
     public void WorkspacesController_GetAll_RequiresAdminOnlyAndMenusView()
     {
         typeof(WorkspacesController).GetCustomAttribute<AdminOnlyAttribute>().Should().NotBeNull();
-        var method = typeof(WorkspacesController).GetMethod(nameof(WorkspacesController.GetAll));
+        var method = typeof(WorkspacesController).GetMethod(nameof(WorkspacesController.GetAll))!;
         method.Should().NotBeNull();
-        method!.GetCustomAttribute<AdminOnlyAttribute>().Should().NotBeNull();
+        method.GetCustomAttribute<AdminOnlyAttribute>().Should().NotBeNull();
         var perm = method.GetCustomAttribute<PermissionRequiredAttribute>();
         perm.Should().NotBeNull();
         perm!.Permission.Should().Be("menus.view");
@@ -54,11 +54,16 @@ public sealed class NavigationAndTenantContextAuthTests
     [Fact]
     public void TenantsController_GetSwitchableTenants_RequiresAdminOnlyAndDrillDownOnly()
     {
-        var method = typeof(TenantsController).GetMethod(nameof(TenantsController.GetSwitchableTenants));
+        var method = typeof(TenantsController).GetMethod(
+            nameof(TenantsController.GetSwitchableTenants)
+        )!;
         method.Should().NotBeNull();
-        method!.GetCustomAttribute<HttpGetAttribute>()!.Template.Should().Be("switchable");
+        method.GetCustomAttribute<HttpGetAttribute>()!.Template.Should().Be("switchable");
         method.GetCustomAttribute<AdminOnlyAttribute>().Should().NotBeNull();
-        var perms = method.GetCustomAttributes<PermissionRequiredAttribute>().Select(a => a.Permission).ToList();
+        var perms = method
+            .GetCustomAttributes<PermissionRequiredAttribute>()
+            .Select(a => a.Permission)
+            .ToList();
         perms.Should().Equal(["tenants.drill_down"]);
     }
 
@@ -72,9 +77,7 @@ public sealed class NavigationAndTenantContextAuthTests
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo.IsActiveTenantAsync(targetTenantId, Arg.Any<CancellationToken>()).Returns(false);
 
-        var services = new ServiceCollection()
-            .AddSingleton(tenantRepo)
-            .BuildServiceProvider();
+        var services = new ServiceCollection().AddSingleton(tenantRepo).BuildServiceProvider();
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(adminId);
@@ -82,10 +85,15 @@ public sealed class NavigationAndTenantContextAuthTests
         currentUser.HasPermission("tenants.drill_down").Returns(true);
 
         var hierarchy = Substitute.For<ITenantHierarchyService>();
-        hierarchy.IsDescendantOrSameAsync(callerTenantId, targetTenantId, Arg.Any<CancellationToken>()).Returns(true);
+        hierarchy
+            .IsDescendantOrSameAsync(callerTenantId, targetTenantId, Arg.Any<CancellationToken>())
+            .Returns(true);
 
         var next = Substitute.For<Func<HttpContext, Task>>();
-        var middleware = new TenantContextMiddleware(ctx => next(ctx), NullLogger<TenantContextMiddleware>.Instance);
+        var middleware = new TenantContextMiddleware(
+            ctx => next(ctx),
+            NullLogger<TenantContextMiddleware>.Instance
+        );
 
         var context = new DefaultHttpContext { RequestServices = services };
         context.Request.Headers["X-Tenant-Context"] = _idEncryption.Encrypt(targetTenantId);
@@ -129,7 +137,10 @@ public sealed class NavigationAndTenantContextAuthTests
         currentUser.HasPermission("tenants.drill_down").Returns(true);
 
         var next = Substitute.For<Func<HttpContext, Task>>();
-        var middleware = new TenantContextMiddleware(ctx => next(ctx), NullLogger<TenantContextMiddleware>.Instance);
+        var middleware = new TenantContextMiddleware(
+            ctx => next(ctx),
+            NullLogger<TenantContextMiddleware>.Instance
+        );
 
         var context = new DefaultHttpContext { RequestServices = services };
         context.Request.Headers["X-Tenant-Context"] = _idEncryption.Encrypt(targetTenantId);
@@ -144,7 +155,10 @@ public sealed class NavigationAndTenantContextAuthTests
 
         await next.Received(1).Invoke(context);
         context.Items[TenantContextRequestItemKeys.ValidatedTenantId].Should().Be(targetTenantId);
-        context.Items[TenantContextRequestItemKeys.ValidatedContextMode].Should().Be(TenantContextRequestItemKeys.DrillDownMode);
+        context
+            .Items[TenantContextRequestItemKeys.ValidatedContextMode]
+            .Should()
+            .Be(TenantContextRequestItemKeys.DrillDownMode);
     }
 
     [Fact]
@@ -159,10 +173,12 @@ public sealed class NavigationAndTenantContextAuthTests
         var membershipResolver = Substitute.For<ITenantMembershipContextResolver>();
         membershipResolver
             .ResolveAsync(adminId, targetTenantId, Arg.Any<CancellationToken>())
-            .Returns(new TenantMembershipSecurityContext(
-                ["TENANT_SUPPORT"],
-                new HashSet<string>(["venues.view"], StringComparer.OrdinalIgnoreCase)
-            ));
+            .Returns(
+                new TenantMembershipSecurityContext(
+                    ["TENANT_SUPPORT"],
+                    new HashSet<string>(["venues.view"], StringComparer.OrdinalIgnoreCase)
+                )
+            );
 
         var services = new ServiceCollection()
             .AddSingleton(tenantRepo)
@@ -170,22 +186,34 @@ public sealed class NavigationAndTenantContextAuthTests
             .BuildServiceProvider();
 
         var permCache = Substitute.For<IAdminPermissionCache>();
-        permCache.TryGetCachedRoles(adminId, out Arg.Any<IReadOnlyList<string>?>()).Returns(ci =>
-        {
-            ci[1] = (IReadOnlyList<string>)["SUPER_ADMIN"];
-            return true;
-        });
-        permCache.TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>?>()).Returns(ci =>
-        {
-            ci[1] = new HashSet<string>(["identity_context.switch", "tenants.view"], StringComparer.OrdinalIgnoreCase);
-            return true;
-        });
+        permCache
+            .TryGetCachedRoles(adminId, out Arg.Any<IReadOnlyList<string>?>())
+            .Returns(ci =>
+            {
+                ci[1] = (IReadOnlyList<string>)["SUPER_ADMIN"];
+                return true;
+            });
+        permCache
+            .TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>?>())
+            .Returns(ci =>
+            {
+                ci[1] = new HashSet<string>(
+                    ["identity_context.switch", "tenants.view"],
+                    StringComparer.OrdinalIgnoreCase
+                );
+                return true;
+            });
 
         var context = new DefaultHttpContext { RequestServices = services };
-        context.User = new ClaimsPrincipal(new ClaimsIdentity([
-            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
-            new Claim("admin", "true"),
-        ], "Bearer"));
+        context.User = new ClaimsPrincipal(
+            new ClaimsIdentity(
+                [
+                    new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+                    new Claim("admin", "true"),
+                ],
+                "Bearer"
+            )
+        );
         context.Request.Headers["X-Tenant-Context"] = _idEncryption.Encrypt(targetTenantId);
 
         var accessor = Substitute.For<IHttpContextAccessor>();
@@ -198,7 +226,14 @@ public sealed class NavigationAndTenantContextAuthTests
         );
 
         var nextCalled = false;
-        var middleware = new TenantContextMiddleware(_ => { nextCalled = true; return Task.CompletedTask; }, NullLogger<TenantContextMiddleware>.Instance);
+        var middleware = new TenantContextMiddleware(
+            _ =>
+            {
+                nextCalled = true;
+                return Task.CompletedTask;
+            },
+            NullLogger<TenantContextMiddleware>.Instance
+        );
 
         await middleware.InvokeAsync(
             context,

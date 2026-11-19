@@ -16,7 +16,8 @@ namespace DataTransfer.Infrastructure.Migrations.SqlServer
                 table: "data_transfer_jobs",
                 type: "int",
                 nullable: false,
-                defaultValue: 0);
+                defaultValue: 0
+            );
         }
 
         /// <inheritdoc />
@@ -25,7 +26,8 @@ namespace DataTransfer.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropColumn(
                 name: "ProcessedRows",
                 schema: "datatransfer",
-                table: "data_transfer_jobs");
+                table: "data_transfer_jobs"
+            );
         }
     }
 }

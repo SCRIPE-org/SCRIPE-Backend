@@ -21,7 +21,9 @@ public class DataTransferModuleSeeder : IModuleSeeder
 
     public async Task SeedAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DataTransferSeeder");
+        var logger = serviceProvider
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("DataTransferSeeder");
 
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<DataTransferDbContext>();

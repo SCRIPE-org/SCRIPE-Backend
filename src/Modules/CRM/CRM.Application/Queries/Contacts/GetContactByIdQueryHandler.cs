@@ -73,8 +73,7 @@ public sealed class GetContactByIdQueryHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
-            && !_currentUser.HasPermission("crm.contacts.read")
+            !_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.contacts.read")
         )
         {
             return Error.Forbidden(
@@ -143,15 +142,11 @@ public sealed class GetContactByIdQueryHandler
             StringComparer.OrdinalIgnoreCase
         );
         var isJobTitleRestricted =
-            contactRestrictedFields.Contains(
-                "jobTitleSnapshot",
-                StringComparer.OrdinalIgnoreCase
-            ) || contactRestrictedFields.Contains("jobTitle", StringComparer.OrdinalIgnoreCase);
+            contactRestrictedFields.Contains("jobTitleSnapshot", StringComparer.OrdinalIgnoreCase)
+            || contactRestrictedFields.Contains("jobTitle", StringComparer.OrdinalIgnoreCase);
         var isDeptRestricted =
-            contactRestrictedFields.Contains(
-                "departmentName",
-                StringComparer.OrdinalIgnoreCase
-            ) || contactRestrictedFields.Contains("department", StringComparer.OrdinalIgnoreCase);
+            contactRestrictedFields.Contains("departmentName", StringComparer.OrdinalIgnoreCase)
+            || contactRestrictedFields.Contains("department", StringComparer.OrdinalIgnoreCase);
 
         CrmPartyMaskedSummaryDto? personSummary = null;
         string? email = null;
@@ -255,7 +250,8 @@ public sealed class GetContactByIdQueryHandler
                     Status: o.Status.ToString(),
                     EstimatedAmount: isFinancialsRestricted ? null : o.EstimatedAmount,
                     CurrencyCode: o.CurrencyCode,
-                    TargetCloseDate: o.TargetCloseDate.HasValue && o.TargetCloseDate.Value.Year > 1900
+                    TargetCloseDate: o.TargetCloseDate.HasValue
+                    && o.TargetCloseDate.Value.Year > 1900
                         ? o.TargetCloseDate
                         : null
                 )

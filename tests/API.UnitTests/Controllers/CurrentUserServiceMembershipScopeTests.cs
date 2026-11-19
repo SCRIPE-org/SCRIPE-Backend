@@ -14,7 +14,9 @@ public sealed class CurrentUserServiceMembershipScopeTests
 {
     private readonly Guid _homeTenantId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private readonly Guid _memberTenantId = Guid.Parse("22222222-2222-2222-2222-222222222222");
-    private readonly Guid _childOfMemberTenantId = Guid.Parse("33333333-3333-3333-3333-333333333333");
+    private readonly Guid _childOfMemberTenantId = Guid.Parse(
+        "33333333-3333-3333-3333-333333333333"
+    );
 
     [Fact]
     public async Task MembershipMode_SuppressesIncludeChildTenants_AndBlocksDescendantAccessAcrossCurrentUserAndDataScope()

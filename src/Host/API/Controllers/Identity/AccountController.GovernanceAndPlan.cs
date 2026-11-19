@@ -24,7 +24,10 @@ public sealed partial class AccountController
     /// (or platform scope for Platform Sovereign administrators) for authority delegation.
     /// </summary>
     [HttpGet("colleagues")]
-    [ProducesResponseType(typeof(IReadOnlyList<AccountColleagueOptionDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(IReadOnlyList<AccountColleagueOptionDto>),
+        StatusCodes.Status200OK
+    )]
     public Task<IActionResult> SearchColleagues(
         [FromQuery(Name = "q")] string? q = null,
         [FromQuery] string? search = null,
@@ -52,10 +55,7 @@ public sealed partial class AccountController
     public async Task<IActionResult> RevokeDelegation(string delegationId, CancellationToken ct)
     {
         var result = await _sender.Send(new RevokeAccountDelegationCommand(delegationId), ct);
-        return this.ToIdempotentOkResult(
-            result,
-            new { message = "Authority delegation revoked." }
-        );
+        return this.ToIdempotentOkResult(result, new { message = "Authority delegation revoked." });
     }
 
     /// <summary>

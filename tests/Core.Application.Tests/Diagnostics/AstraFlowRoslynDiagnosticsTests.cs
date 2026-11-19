@@ -1,9 +1,9 @@
 using System.Collections.Immutable;
 using System.Reflection;
 using System.Xml.Linq;
+using AstraFlow.Assertions;
 using AstraFlow.Mapper;
 using AstraFlow.Security;
-using AstraFlow.Assertions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -47,7 +47,8 @@ public sealed class AstraFlowRoslynDiagnosticsTests
             Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..")
         );
         var propsPath = Path.Combine(backendRoot, "Directory.Packages.props");
-        var version = XDocument.Load(propsPath)
+        var version = XDocument
+            .Load(propsPath)
             .Descendants("PackageVersion")
             .Single(element =>
                 string.Equals(
@@ -56,11 +57,14 @@ public sealed class AstraFlowRoslynDiagnosticsTests
                     StringComparison.Ordinal
                 )
             )
-            .Attribute("Version")?.Value;
+            .Attribute("Version")
+            ?.Value;
 
         if (string.IsNullOrWhiteSpace(version))
         {
-            throw new InvalidOperationException($"No central package version was found for {packageName}.");
+            throw new InvalidOperationException(
+                $"No central package version was found for {packageName}."
+            );
         }
 
         return Path.Combine(
@@ -153,12 +157,10 @@ public sealed class AstraFlowRoslynDiagnosticsTests
         var generator = CreateMapperGenerator();
         GeneratorDriver driver = CSharpGeneratorDriver.Create(generator);
 
-        driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics);
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics);
 
         var afm001 = diagnostics.FirstOrDefault(d => d.Id == "AFM001");
-        afm001
-            .Should()
-            .NotBeNull();
+        afm001.Should().NotBeNull();
         afm001!.Severity.Should().Be(DiagnosticSeverity.Error);
         afm001
             .GetMessage()
@@ -207,7 +209,7 @@ public sealed class AstraFlowRoslynDiagnosticsTests
     }
 
     [Fact]
-    public void AFM001_WhenDestinationHasInheritance_EmitsErrorDiagnostic()
+    public void AFM001_WhenSourceHasInheritedProperty_GeneratesMappingWithoutDiagnostic()
     {
         const string source = """
             using AstraFlow.Mapper;
@@ -226,6 +228,7 @@ public sealed class AstraFlowRoslynDiagnosticsTests
 
             public class CourtDto
             {
+                public string Id { get; set; } = string.Empty;
                 public string Name { get; set; } = string.Empty;
             }
 
@@ -247,12 +250,18 @@ public sealed class AstraFlowRoslynDiagnosticsTests
         var generator = CreateMapperGenerator();
         GeneratorDriver driver = CSharpGeneratorDriver.Create(generator);
 
-        driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics);
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics);
 
-        var afm001 = diagnostics.FirstOrDefault(d => d.Id == "AFM001");
-        afm001.Should().NotBeNull();
-        afm001!.Severity.Should().Be(DiagnosticSeverity.Error);
-        afm001.GetMessage().Should().Contain("without inheritance");
+        diagnostics
+            .Where(diagnostic => diagnostic.Id == "AFM001")
+            .Should()
+            .BeEmpty("AstraFlow 2.4.7 maps public scalar properties inherited by the source type.");
+
+        driver
+            .GetRunResult()
+            .GeneratedTrees.Select(tree => tree.ToString())
+            .Should()
+            .Contain(source => source.Contains("entity.Id", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -350,9 +359,7 @@ public sealed class AstraFlowRoslynDiagnosticsTests
         var diagnostics = await compilationWithAnalyzers.GetAnalyzerDiagnosticsAsync();
 
         var afan0302 = diagnostics.FirstOrDefault(d => d.Id == "AFAN0302");
-        afan0302
-            .Should()
-            .NotBeNull();
+        afan0302.Should().NotBeNull();
         afan0302!.Severity.Should().Be(DiagnosticSeverity.Warning);
         afan0302.GetMessage().Should().Contain("inside a query projection expression");
     }

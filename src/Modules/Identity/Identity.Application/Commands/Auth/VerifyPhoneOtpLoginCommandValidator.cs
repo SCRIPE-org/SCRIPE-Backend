@@ -13,7 +13,8 @@ public sealed class VerifyPhoneOtpLoginCommandValidator
     /// </summary>
     public VerifyPhoneOtpLoginCommandValidator()
     {
-        RuleFor(v => v.Identifier).NotEmpty();
+        RuleFor(v => v.Identifier).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.TenantId).MaximumLength(200).When(v => v.TenantId != null);
         RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
         RuleFor(v => v.IpAddress).MaximumLength(200).When(v => v.IpAddress != null);
     }

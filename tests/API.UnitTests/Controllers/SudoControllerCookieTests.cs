@@ -1,6 +1,6 @@
 using API.Controllers;
-using AstraFlow.Mediator;
 using AstraFlow.Assertions;
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using global::Identity.Application.Commands.Auth;
 using global::Identity.Application.Commands.Passkey;
@@ -39,7 +39,9 @@ public sealed class SudoControllerCookieTests
             );
         mediator
             .Send(Arg.Any<LockSudoCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result<SudoLockResponseDto>.Success(new SudoLockResponseDto(true, DateTime.UtcNow)));
+            .Returns(
+                Result<SudoLockResponseDto>.Success(new SudoLockResponseDto(true, DateTime.UtcNow))
+            );
 
         var httpContext = new DefaultHttpContext();
         var controller = new SudoController(mediator)

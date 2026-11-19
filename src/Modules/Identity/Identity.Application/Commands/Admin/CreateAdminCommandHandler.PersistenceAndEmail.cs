@@ -23,7 +23,13 @@ public sealed partial class CreateAdminCommandHandler
     /// <summary>
     /// Re-verifies tenant quota inside a transaction and persists the new admin with roles and groups.
     /// </summary>
-    private async Task<Result<(string EncryptedAdminId, Identity.Domain.Entities.Admin Admin, string? RawSetupToken)>> PersistAdminInTransactionAsync(
+    private async Task<
+        Result<(
+            string EncryptedAdminId,
+            Identity.Domain.Entities.Admin Admin,
+            string? RawSetupToken
+        )>
+    > PersistAdminInTransactionAsync(
         CreateAdminCommand request,
         List<Guid> roleIds,
         List<Guid> groupIds,
@@ -146,7 +152,6 @@ public sealed partial class CreateAdminCommandHandler
         if (txResult.IsFailure)
             return txResult.Error;
 
-
         return (txResult.Value, admin, rawSetupToken);
     }
 
@@ -166,8 +171,7 @@ public sealed partial class CreateAdminCommandHandler
             {
                 try
                 {
-                    var setupPath =
-                        $"setup-account?token={Uri.EscapeDataString(rawSetupToken)}";
+                    var setupPath = $"setup-account?token={Uri.EscapeDataString(rawSetupToken)}";
                     string accountSetupUrl;
 
                     if (resolvedTenant != null)
@@ -209,10 +213,7 @@ public sealed partial class CreateAdminCommandHandler
                             CancellationToken.None
                         );
 
-                    _logger.LogInformation(
-                        "Sent account setup email for admin {AdminId}",
-                        adminId
-                    );
+                    _logger.LogInformation("Sent account setup email for admin {AdminId}", adminId);
                 }
                 catch (Exception ex)
                 {

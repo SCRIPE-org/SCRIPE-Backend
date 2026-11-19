@@ -91,7 +91,11 @@ public class ComplianceConsentController(
         var decryptedSubjectId = idEnc.TryDecrypt(subjectId) ?? Guid.Empty;
         if (decryptedSubjectId == Guid.Empty)
             return this.BadRequestError("Invalid subject ID format.");
-        var query = new GetCurrentSubjectConsentQuery(decryptedSubjectId, SubjectType.Admin, tenantId);
+        var query = new GetCurrentSubjectConsentQuery(
+            decryptedSubjectId,
+            SubjectType.Admin,
+            tenantId
+        );
         var result = await mediator.Send(query, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }

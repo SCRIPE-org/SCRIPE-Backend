@@ -7,7 +7,8 @@ namespace DataTransfer.Infrastructure.Persistence.Configurations;
 /// <summary>
 /// EF Core entity configuration for <see cref="ExternalLegacyKeyMap"/> in schema <c>datatransfer</c>.
 /// </summary>
-public sealed class ExternalLegacyKeyMapConfiguration : IEntityTypeConfiguration<ExternalLegacyKeyMap>
+public sealed class ExternalLegacyKeyMapConfiguration
+    : IEntityTypeConfiguration<ExternalLegacyKeyMap>
 {
     /// <summary>Configures columns and lookup indexes for <see cref="ExternalLegacyKeyMap"/>.</summary>
     /// <param name="builder">Entity type builder for <see cref="ExternalLegacyKeyMap"/>.</param>
@@ -19,7 +20,19 @@ public sealed class ExternalLegacyKeyMapConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.EntityKey).HasMaxLength(120).IsRequired();
         builder.Property(x => x.ExternalKey).HasMaxLength(200).IsRequired();
 
-        builder.HasIndex(x => new { x.TenantId, x.EntityKey, x.ExternalKey }).IsUnique();
-        builder.HasIndex(x => new { x.TenantId, x.EntityKey, x.InternalEntityId });
+        builder
+            .HasIndex(x => new
+            {
+                x.TenantId,
+                x.EntityKey,
+                x.ExternalKey,
+            })
+            .IsUnique();
+        builder.HasIndex(x => new
+        {
+            x.TenantId,
+            x.EntityKey,
+            x.InternalEntityId,
+        });
     }
 }

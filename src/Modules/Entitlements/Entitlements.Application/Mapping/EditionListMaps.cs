@@ -108,7 +108,8 @@ public static partial class EditionListMaps
             RecommendationLabels = entity.RecommendationLabels,
             IsSystem = entity.IsSystem,
             IsRetired = entity.IsRetired,
-            FallbackEditionName = entity.FallbackEdition != null ? entity.FallbackEdition.Name : null,
+            FallbackEditionName =
+                entity.FallbackEdition != null ? entity.FallbackEdition.Name : null,
             FeatureCount =
                 entity.Features != null
                     ? entity.Features.Count(ef =>

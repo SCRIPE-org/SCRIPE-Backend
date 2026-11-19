@@ -146,7 +146,10 @@ public sealed class GrantOperationalScopeCommandHandler
         return _ids.Encrypt(grant.Id);
     }
 
-    private async Task<bool> IsEligibleForTenantContextGrantAsync(AdminEntity targetAdmin, CancellationToken ct)
+    private async Task<bool> IsEligibleForTenantContextGrantAsync(
+        AdminEntity targetAdmin,
+        CancellationToken ct
+    )
     {
         if (targetAdmin.IsSuperAdmin)
         {
@@ -173,8 +176,16 @@ public sealed class GrantOperationalScopeCommandHandler
             && !ar.IsDeleted
             && ar.Role.RolePermissions.Any(rp =>
                 !rp.IsDeleted
-                && string.Equals(rp.Permission.Resource, "tenants", StringComparison.OrdinalIgnoreCase)
-                && string.Equals(rp.Permission.Action, "drill_down", StringComparison.OrdinalIgnoreCase)
+                && string.Equals(
+                    rp.Permission.Resource,
+                    "tenants",
+                    StringComparison.OrdinalIgnoreCase
+                )
+                && string.Equals(
+                    rp.Permission.Action,
+                    "drill_down",
+                    StringComparison.OrdinalIgnoreCase
+                )
             )
         );
     }

@@ -75,8 +75,7 @@ public sealed partial class QualifyLeadCommandHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
-            && !_currentUser.HasPermission("crm.leads.qualify")
+            !_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.leads.qualify")
         )
         {
             return Error.Forbidden(
@@ -190,7 +189,12 @@ public sealed partial class QualifyLeadCommandHandler
 
         if (lead.Status == LeadStatus.Converted)
         {
-            var revertError = await HandleRevertConversionAsync(lead, request, callerUserId.Value, ct);
+            var revertError = await HandleRevertConversionAsync(
+                lead,
+                request,
+                callerUserId.Value,
+                ct
+            );
             if (revertError != null)
             {
                 return revertError;

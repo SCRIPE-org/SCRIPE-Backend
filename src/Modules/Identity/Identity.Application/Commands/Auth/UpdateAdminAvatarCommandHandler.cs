@@ -63,7 +63,8 @@ public sealed class UpdateAdminAvatarCommandHandler
             var conflictMsg = _l["entity.concurrencyConflict"];
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
-                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
                     ? "The administrator record was modified by another operation. Please refresh and retry."
                     : conflictMsg
             );

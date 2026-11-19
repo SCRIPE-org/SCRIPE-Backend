@@ -1,6 +1,6 @@
 using System.Reflection;
-using AstraFlow.Security;
 using AstraFlow.Assertions;
+using AstraFlow.Security;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using CRM.Application.DTOs.Contacts;
@@ -259,15 +259,39 @@ public class CrmContactMapsTests
     public void AstraFlowSecurity_SensitiveFields_DecoratedWithAstraSensitiveAttribute()
     {
         // Assert - ContactResponse PII/Sensitive fields
-        typeof(ContactResponse).GetProperty("Email")!.GetCustomAttribute<AstraSensitiveAttribute>().Should().NotBeNull();
-        typeof(ContactResponse).GetProperty("Phone")!.GetCustomAttribute<AstraSensitiveAttribute>().Should().NotBeNull();
-        typeof(ContactResponse).GetProperty("CommercialNotes")!.GetCustomAttribute<AstraSensitiveAttribute>().Should().NotBeNull();
+        typeof(ContactResponse)
+            .GetProperty("Email")!
+            .GetCustomAttribute<AstraSensitiveAttribute>()
+            .Should()
+            .NotBeNull();
+        typeof(ContactResponse)
+            .GetProperty("Phone")!
+            .GetCustomAttribute<AstraSensitiveAttribute>()
+            .Should()
+            .NotBeNull();
+        typeof(ContactResponse)
+            .GetProperty("CommercialNotes")!
+            .GetCustomAttribute<AstraSensitiveAttribute>()
+            .Should()
+            .NotBeNull();
 
         // Assert - ContactListResponse PII fields
-        typeof(ContactListResponse).GetProperty("Email")!.GetCustomAttribute<AstraSensitiveAttribute>().Should().NotBeNull();
-        typeof(ContactListResponse).GetProperty("Phone")!.GetCustomAttribute<AstraSensitiveAttribute>().Should().NotBeNull();
+        typeof(ContactListResponse)
+            .GetProperty("Email")!
+            .GetCustomAttribute<AstraSensitiveAttribute>()
+            .Should()
+            .NotBeNull();
+        typeof(ContactListResponse)
+            .GetProperty("Phone")!
+            .GetCustomAttribute<AstraSensitiveAttribute>()
+            .Should()
+            .NotBeNull();
 
         // Assert - CrmContactDto CommercialNotes
-        typeof(CrmContactDto).GetProperty("CommercialNotes")!.GetCustomAttribute<AstraSensitiveAttribute>().Should().NotBeNull();
+        typeof(CrmContactDto)
+            .GetProperty("CommercialNotes")!
+            .GetCustomAttribute<AstraSensitiveAttribute>()
+            .Should()
+            .NotBeNull();
     }
 }

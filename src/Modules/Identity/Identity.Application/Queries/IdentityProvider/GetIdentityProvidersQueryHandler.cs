@@ -1,6 +1,8 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
+using Identity.Application.Commands.IdentityProvider;
 using Identity.Application.DTOs.IdentityProvider;
 using Identity.Domain.Interfaces;
 
@@ -44,7 +46,16 @@ public sealed class GetIdentityProvidersQueryHandler
         CancellationToken ct
     )
     {
-        var tenantId = _currentUser.TenantId;
+        var (scopeAllowed, tenantId) = IdentityProviderScope.Resolve(
+            _currentUser,
+            request.TargetTenantId
+        );
+        if (!scopeAllowed)
+        {
+            return Result.Failure<PagedResult<IdentityProviderListResponse>>(
+                Error.Forbidden(ErrorCodes.Forbidden, "Platform administrator scope is required.")
+            );
+        }
 
         var (items, totalCount) = await _repository.GetPagedAsync(
             request.Page,
@@ -66,7 +77,8 @@ public sealed class GetIdentityProvidersQueryHandler
                 DisplayOrder: p.DisplayOrder,
                 IconUrl: p.IconUrl,
                 ButtonColor: p.ButtonColor,
-                CreatedAt: p.CreatedAt
+                CreatedAt: p.CreatedAt,
+                TrustIdpMfa: p.TrustIdpMfa
             ))
             .ToList();
 

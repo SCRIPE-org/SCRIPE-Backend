@@ -17,7 +17,10 @@ public sealed class GetEmploymentRecordsQueryHandler
     private readonly IEmploymentRecordRepository _repository;
     private readonly SecureIdMapper _ids;
 
-    public GetEmploymentRecordsQueryHandler(IEmploymentRecordRepository repository, SecureIdMapper ids)
+    public GetEmploymentRecordsQueryHandler(
+        IEmploymentRecordRepository repository,
+        SecureIdMapper ids
+    )
     {
         _repository = repository;
         _ids = ids;

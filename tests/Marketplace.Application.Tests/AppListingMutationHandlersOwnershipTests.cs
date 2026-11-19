@@ -256,9 +256,7 @@ public sealed class AppListingMutationHandlersOwnershipTests
 
             result.IsSuccess.Should().BeFalse();
             result.Error.Type.Should().Be(ErrorType.Forbidden);
-            listing
-                .IsPublished.Should()
-                .BeTrue();
+            listing.IsPublished.Should().BeTrue();
             await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
         }
 

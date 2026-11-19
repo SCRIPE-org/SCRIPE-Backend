@@ -61,7 +61,8 @@ public interface ICrmAccountPartyRefRepository : IRepository<CrmAccountPartyRef,
     Task<IReadOnlyDictionary<Guid, CrmAccountPartyRef>> GetByIdsAsync(
         IReadOnlyCollection<Guid> ids,
         CancellationToken ct = default
-    ) => Task.FromResult<IReadOnlyDictionary<Guid, CrmAccountPartyRef>>(
-        new Dictionary<Guid, CrmAccountPartyRef>()
-    );
+    ) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, CrmAccountPartyRef>>(
+            new Dictionary<Guid, CrmAccountPartyRef>()
+        );
 }

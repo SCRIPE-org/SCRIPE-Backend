@@ -37,7 +37,9 @@ internal static class PartyProvisioningPermissionPolicy
         if (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin)
             return true;
 
-        var capabilities = isPerson ? PersonCapabilityPermissions : OrganizationCapabilityPermissions;
+        var capabilities = isPerson
+            ? PersonCapabilityPermissions
+            : OrganizationCapabilityPermissions;
         foreach (var permission in capabilities)
         {
             if (currentUser.HasPermission(permission))

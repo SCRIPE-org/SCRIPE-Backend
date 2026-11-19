@@ -1,6 +1,6 @@
 using API.Controllers;
-using AstraFlow.Mediator;
 using AstraFlow.Assertions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -412,7 +412,10 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
             genericRequest,
             CancellationToken.None
         );
-        var genericObjectResult = genericResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
+        var genericObjectResult = genericResult
+            .Should()
+            .BeAssignableToAndWhich<ObjectResult>()
+            .Subject;
 
         // Both reject with the same status code and the same machine-readable ErrorCode --
         // the whole point of this proof is that they do NOT share the same human-readable

@@ -2,8 +2,8 @@ using System.Runtime.CompilerServices;
 using ClosedXML.Excel;
 using Core.Application.Abstractions;
 using Core.Application.DataExchange;
-using Core.Infrastructure.DataExchange;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.DataExchange;
 using DataTransfer.Application.DTOs;
 using DataTransfer.Domain.Enums;
 using DataTransfer.Infrastructure.Persistence;
@@ -22,7 +22,15 @@ public sealed class DataExchangeOrchestratorExecutionTests
         var quotaCounter = Substitute.For<IQuotaCounterService>();
         quotaCounter
             .GetQuotaStatusAsync(tenantId, "Players", Arg.Any<CancellationToken>())
-            .Returns(new QuotaStatusSnapshot(IsEnforced: true, Used: 8, Reserved: 0, MaxLimit: 10, RemainingSlots: 2));
+            .Returns(
+                new QuotaStatusSnapshot(
+                    IsEnforced: true,
+                    Used: 8,
+                    Reserved: 0,
+                    MaxLimit: 10,
+                    RemainingSlots: 2
+                )
+            );
 
         var playerProvider = new RecordingPlayerProvider();
         var (orchestrator, _, _) = BuildHarness(tenantId, quotaCounter, [playerProvider]);
@@ -37,7 +45,12 @@ public sealed class DataExchangeOrchestratorExecutionTests
             ]
         );
 
-        var inspect = await orchestrator.InspectUploadAsync("test.player", xlsx, "players.xlsx", multiSheet: false);
+        var inspect = await orchestrator.InspectUploadAsync(
+            "test.player",
+            xlsx,
+            "players.xlsx",
+            multiSheet: false
+        );
         inspect.IsSuccess.Should().BeTrue();
 
         DataExchangeColumnMapping[] mappings =
@@ -96,10 +109,34 @@ public sealed class DataExchangeOrchestratorExecutionTests
         var quotaCounter = Substitute.For<IQuotaCounterService>();
         quotaCounter
             .GetQuotaStatusAsync(tenantId, "Players", Arg.Any<CancellationToken>())
-            .Returns(new QuotaStatusSnapshot(IsEnforced: true, Used: 5, Reserved: 0, MaxLimit: 10, RemainingSlots: 5));
+            .Returns(
+                new QuotaStatusSnapshot(
+                    IsEnforced: true,
+                    Used: 5,
+                    Reserved: 0,
+                    MaxLimit: 10,
+                    RemainingSlots: 5
+                )
+            );
         quotaCounter
-            .TryReserveSlotsAsync(tenantId, "Players", 2, Arg.Any<TimeSpan>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new QuotaReservationLeaseResult(false, null, 0, 0, 10, "Concurrent reservation exhausted remaining quota."));
+            .TryReserveSlotsAsync(
+                tenantId,
+                "Players",
+                2,
+                Arg.Any<TimeSpan>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new QuotaReservationLeaseResult(
+                    false,
+                    null,
+                    0,
+                    0,
+                    10,
+                    "Concurrent reservation exhausted remaining quota."
+                )
+            );
 
         var playerProvider = new RecordingPlayerProvider();
         var (orchestrator, _, _) = BuildHarness(tenantId, quotaCounter, [playerProvider]);
@@ -113,7 +150,12 @@ public sealed class DataExchangeOrchestratorExecutionTests
             ]
         );
 
-        var inspect = await orchestrator.InspectUploadAsync("test.player", xlsx, "players.xlsx", multiSheet: false);
+        var inspect = await orchestrator.InspectUploadAsync(
+            "test.player",
+            xlsx,
+            "players.xlsx",
+            multiSheet: false
+        );
         inspect.IsSuccess.Should().BeTrue();
 
         DataExchangeColumnMapping[] mappings =
@@ -163,7 +205,12 @@ public sealed class DataExchangeOrchestratorExecutionTests
             ]
         );
 
-        var inspect = await orchestrator.InspectUploadAsync("test.player", xlsx, "players.xlsx", multiSheet: false);
+        var inspect = await orchestrator.InspectUploadAsync(
+            "test.player",
+            xlsx,
+            "players.xlsx",
+            multiSheet: false
+        );
         inspect.IsSuccess.Should().BeTrue();
 
         DataExchangeColumnMapping[] mappings =
@@ -210,7 +257,15 @@ public sealed class DataExchangeOrchestratorExecutionTests
         {
             var ws = wb.Worksheet(1);
             var headers = Enumerable.Range(1, 8).Select(c => ws.Cell(1, c).GetString()).ToList();
-            headers.Should().Contain(["_RowNumber", "_ErrorCode", "_ErrorColumn", "_ErrorMessage", "_CascadeParentRef"]);
+            headers
+                .Should()
+                .Contain([
+                    "_RowNumber",
+                    "_ErrorCode",
+                    "_ErrorColumn",
+                    "_ErrorMessage",
+                    "_CascadeParentRef",
+                ]);
 
             var errorCodes = new[] { ws.Cell(2, 5).GetString(), ws.Cell(3, 5).GetString() };
             errorCodes.Should().Contain("INVALID_EMAIL");
@@ -228,11 +283,20 @@ public sealed class DataExchangeOrchestratorExecutionTests
 
         reinspect.IsSuccess.Should().BeTrue();
         var sheet = reinspect.Value.Sheets.Should().ContainSingle().Subject;
-        string[] diagnosticNames = ["_RowNumber", "_ErrorCode", "_ErrorColumn", "_ErrorMessage", "_CascadeParentRef"];
+        string[] diagnosticNames =
+        [
+            "_RowNumber",
+            "_ErrorCode",
+            "_ErrorColumn",
+            "_ErrorMessage",
+            "_CascadeParentRef",
+        ];
 
         foreach (var diag in diagnosticNames)
         {
-            var suggestion = sheet.SuggestedMappings.FirstOrDefault(m => m.SourceColumnHeader == diag);
+            var suggestion = sheet.SuggestedMappings.FirstOrDefault(m =>
+                m.SourceColumnHeader == diag
+            );
             suggestion.Should().NotBeNull();
             suggestion!.IsDiagnosticColumn.Should().BeTrue();
             suggestion.TargetFieldKey.Should().BeNull();
@@ -248,16 +312,45 @@ public sealed class DataExchangeOrchestratorExecutionTests
         var quotaCounter = Substitute.For<IQuotaCounterService>();
         quotaCounter
             .GetQuotaStatusAsync(tenantId, "Players", Arg.Any<CancellationToken>())
-            .Returns(new QuotaStatusSnapshot(IsEnforced: true, Used: 0, Reserved: 0, MaxLimit: 100, RemainingSlots: 100));
+            .Returns(
+                new QuotaStatusSnapshot(
+                    IsEnforced: true,
+                    Used: 0,
+                    Reserved: 0,
+                    MaxLimit: 100,
+                    RemainingSlots: 100
+                )
+            );
         quotaCounter
-            .TryReserveSlotsAsync(tenantId, "Players", Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(ci => new QuotaReservationLeaseResult(true, leaseId, ci.ArgAt<int>(2), 100, 100, null));
+            .TryReserveSlotsAsync(
+                tenantId,
+                "Players",
+                Arg.Any<int>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => new QuotaReservationLeaseResult(
+                true,
+                leaseId,
+                ci.ArgAt<int>(2),
+                100,
+                100,
+                null
+            ));
 
         var executionLog = new List<string>();
-        var deptProvider = new RecordingDepartmentProvider(executionLog, failExternalKeys: ["DEPT-BAD"]);
+        var deptProvider = new RecordingDepartmentProvider(
+            executionLog,
+            failExternalKeys: ["DEPT-BAD"]
+        );
         var playerProvider = new RecordingPlayerProvider(executionLog: executionLog);
 
-        var (orchestrator, _, _) = BuildHarness(tenantId, quotaCounter, [playerProvider, deptProvider]);
+        var (orchestrator, _, _) = BuildHarness(
+            tenantId,
+            quotaCounter,
+            [playerProvider, deptProvider]
+        );
 
         // Build multi-sheet workbook with Child sheet FIRST and Parent sheet SECOND to prove DAG sorting
         using var ms = new MemoryStream();
@@ -289,7 +382,12 @@ public sealed class DataExchangeOrchestratorExecutionTests
         }
         ms.Position = 0;
 
-        var inspect = await orchestrator.InspectUploadAsync("test.player", ms, "migration.xlsx", multiSheet: true);
+        var inspect = await orchestrator.InspectUploadAsync(
+            "test.player",
+            ms,
+            "migration.xlsx",
+            multiSheet: true
+        );
         inspect.IsSuccess.Should().BeTrue();
 
         // Intentionally submit Child sheet mapping BEFORE Parent sheet mapping
@@ -310,10 +408,7 @@ public sealed class DataExchangeOrchestratorExecutionTests
                 "Departments",
                 "test.department",
                 DataExchangeImportMode.Insert,
-                [
-                    new("ExternalKey", "ExternalKey"),
-                    new("Name", "Name"),
-                ]
+                [new("ExternalKey", "ExternalKey"), new("Name", "Name")]
             ),
         ];
 
@@ -347,7 +442,10 @@ public sealed class DataExchangeOrchestratorExecutionTests
         // Valid child received resolved parent GUID from sessionResolvedKeys
         var committedChild = playerProvider.CommittedPayloads.Should().ContainSingle().Subject;
         committedChild.ExternalKey.Should().Be("P-GOOD");
-        committedChild.ResolvedLookups["DepartmentRef"].Should().Be(deptProvider.CreatedIdsByKey["DEPT-1"]);
+        committedChild
+            .ResolvedLookups["DepartmentRef"]
+            .Should()
+            .Be(deptProvider.CreatedIdsByKey["DEPT-1"]);
 
         // Rejected workbook contains child row with PARENT_ROW_FAILED and _CascadeParentRef
         var download = await orchestrator.DownloadArtifactAsync(execute.Value.JobId, "rejected");
@@ -367,8 +465,17 @@ public sealed class DataExchangeOrchestratorExecutionTests
         // and reconciled with the 1 confirmed Player insert (not Department rows).
         await quotaCounter
             .Received(1)
-            .TryReserveSlotsAsync(tenantId, "Players", 2, Arg.Any<TimeSpan>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await quotaCounter.Received(1).ReconcileReservationLeaseAsync(leaseId, 1, Arg.Any<CancellationToken>());
+            .TryReserveSlotsAsync(
+                tenantId,
+                "Players",
+                2,
+                Arg.Any<TimeSpan>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            );
+        await quotaCounter
+            .Received(1)
+            .ReconcileReservationLeaseAsync(leaseId, 1, Arg.Any<CancellationToken>());
     }
 
     private static (
@@ -392,8 +499,12 @@ public sealed class DataExchangeOrchestratorExecutionTests
         );
 
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
-        featureChecker.GetLimitAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+        featureChecker
+            .IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        featureChecker
+            .GetLimitAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
 
         var flsResolver = Substitute.For<IRestrictedFieldsResolver>();
         flsResolver
@@ -433,8 +544,22 @@ public sealed class DataExchangeOrchestratorExecutionTests
             .GetQuotaStatusAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new QuotaStatusSnapshot(false, 0, 0, -1, -1));
         quotaCounter
-            .TryReserveSlotsAsync(tenantId, Arg.Any<string>(), Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(ci => new QuotaReservationLeaseResult(true, Guid.NewGuid(), ci.ArgAt<int>(2), 1000, -1, null));
+            .TryReserveSlotsAsync(
+                tenantId,
+                Arg.Any<string>(),
+                Arg.Any<int>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => new QuotaReservationLeaseResult(
+                true,
+                Guid.NewGuid(),
+                ci.ArgAt<int>(2),
+                1000,
+                -1,
+                null
+            ));
         return quotaCounter;
     }
 
@@ -468,12 +593,17 @@ public sealed class DataExchangeOrchestratorExecutionTests
         IEnumerable<string>? failExternalKeys = null
     ) : IEntityDataExchangeProvider
     {
-        private readonly HashSet<string> _failKeys = failExternalKeys?.ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
+        private readonly HashSet<string> _failKeys =
+            failExternalKeys?.ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
 
         public string EntityKey => "test.department";
-        public Dictionary<string, Guid> CreatedIdsByKey { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, Guid> CreatedIdsByKey { get; } =
+            new(StringComparer.OrdinalIgnoreCase);
 
-        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(Guid tenantId, CancellationToken ct = default) =>
+        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(
+            Guid tenantId,
+            CancellationToken ct = default
+        ) =>
             ValueTask.FromResult(
                 new DataExchangeEntityDescriptor(
                     EntityKey: EntityKey,
@@ -496,8 +626,21 @@ public sealed class DataExchangeOrchestratorExecutionTests
                     ParentEntityKeys: [],
                     Columns:
                     [
-                        new DataExchangeColumnDescriptor("ExternalKey", "External Key", "المفتاح الخارجي", DataExchangeColumnType.String, IsRequired: true),
-                        new DataExchangeColumnDescriptor("Name", "Name", "الاسم", DataExchangeColumnType.String, IsRequired: true, IsNaturalKey: true),
+                        new DataExchangeColumnDescriptor(
+                            "ExternalKey",
+                            "External Key",
+                            "المفتاح الخارجي",
+                            DataExchangeColumnType.String,
+                            IsRequired: true
+                        ),
+                        new DataExchangeColumnDescriptor(
+                            "Name",
+                            "Name",
+                            "الاسم",
+                            DataExchangeColumnType.String,
+                            IsRequired: true,
+                            IsNaturalKey: true
+                        ),
                     ]
                 )
             );
@@ -520,7 +663,18 @@ public sealed class DataExchangeOrchestratorExecutionTests
             {
                 if (r.ExternalKey is not null && _failKeys.Contains(r.ExternalKey))
                 {
-                    outcomes.Add(new DataExchangeRowOutcome(r.RowNumber, false, null, false, r.ExternalKey, "DEPT_REJECTED", "ExternalKey", "Department rejected in chunk."));
+                    outcomes.Add(
+                        new DataExchangeRowOutcome(
+                            r.RowNumber,
+                            false,
+                            null,
+                            false,
+                            r.ExternalKey,
+                            "DEPT_REJECTED",
+                            "ExternalKey",
+                            "Department rejected in chunk."
+                        )
+                    );
                 }
                 else
                 {
@@ -528,7 +682,18 @@ public sealed class DataExchangeOrchestratorExecutionTests
                     if (r.ExternalKey is not null)
                         CreatedIdsByKey[r.ExternalKey] = id;
                     created++;
-                    outcomes.Add(new DataExchangeRowOutcome(r.RowNumber, true, id, true, r.ExternalKey, null, null, null));
+                    outcomes.Add(
+                        new DataExchangeRowOutcome(
+                            r.RowNumber,
+                            true,
+                            id,
+                            true,
+                            r.ExternalKey,
+                            null,
+                            null,
+                            null
+                        )
+                    );
                 }
             }
 
@@ -550,14 +715,18 @@ public sealed class DataExchangeOrchestratorExecutionTests
         List<string>? executionLog = null
     ) : IEntityDataExchangeProvider
     {
-        private readonly HashSet<string> _failKeys = failExternalKeys?.ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
+        private readonly HashSet<string> _failKeys =
+            failExternalKeys?.ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
 
         public string EntityKey => "test.player";
         public int ExecuteChunkCallCount { get; private set; }
         public List<string> CommittedExternalKeys { get; } = [];
         public List<DataExchangeRowPayload> CommittedPayloads { get; } = [];
 
-        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(Guid tenantId, CancellationToken ct = default) =>
+        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(
+            Guid tenantId,
+            CancellationToken ct = default
+        ) =>
             ValueTask.FromResult(
                 new DataExchangeEntityDescriptor(
                     EntityKey: EntityKey,
@@ -576,14 +745,44 @@ public sealed class DataExchangeOrchestratorExecutionTests
                     QuotaResourceType: "Players",
                     SupportsBulkAutoCreateLookup: false,
                     SupportsIdentityOnboardingModes: false,
-                    SupportedModes: [DataExchangeImportMode.Insert, DataExchangeImportMode.Update, DataExchangeImportMode.Upsert],
+                    SupportedModes:
+                    [
+                        DataExchangeImportMode.Insert,
+                        DataExchangeImportMode.Update,
+                        DataExchangeImportMode.Upsert,
+                    ],
                     ParentEntityKeys: ["test.department"],
                     Columns:
                     [
-                        new DataExchangeColumnDescriptor("ExternalKey", "External Key", "المفتاح الخارجي", DataExchangeColumnType.String, IsRequired: true),
-                        new DataExchangeColumnDescriptor("FullName", "Full Name", "الاسم الكامل", DataExchangeColumnType.String, IsRequired: true),
-                        new DataExchangeColumnDescriptor("Email", "Email", "البريد الإلكتروني", DataExchangeColumnType.Email, IsRequired: true, IsNaturalKey: true),
-                        new DataExchangeColumnDescriptor("DepartmentRef", "Department", "القسم", DataExchangeColumnType.Lookup, LookupEntityKey: "test.department"),
+                        new DataExchangeColumnDescriptor(
+                            "ExternalKey",
+                            "External Key",
+                            "المفتاح الخارجي",
+                            DataExchangeColumnType.String,
+                            IsRequired: true
+                        ),
+                        new DataExchangeColumnDescriptor(
+                            "FullName",
+                            "Full Name",
+                            "الاسم الكامل",
+                            DataExchangeColumnType.String,
+                            IsRequired: true
+                        ),
+                        new DataExchangeColumnDescriptor(
+                            "Email",
+                            "Email",
+                            "البريد الإلكتروني",
+                            DataExchangeColumnType.Email,
+                            IsRequired: true,
+                            IsNaturalKey: true
+                        ),
+                        new DataExchangeColumnDescriptor(
+                            "DepartmentRef",
+                            "Department",
+                            "القسم",
+                            DataExchangeColumnType.Lookup,
+                            LookupEntityKey: "test.department"
+                        ),
                     ]
                 )
             );
@@ -608,7 +807,18 @@ public sealed class DataExchangeOrchestratorExecutionTests
             {
                 if (r.ExternalKey is not null && _failKeys.Contains(r.ExternalKey))
                 {
-                    outcomes.Add(new DataExchangeRowOutcome(r.RowNumber, false, null, false, r.ExternalKey, "COMMIT_FAILED", "ExternalKey", "Simulated commit failure."));
+                    outcomes.Add(
+                        new DataExchangeRowOutcome(
+                            r.RowNumber,
+                            false,
+                            null,
+                            false,
+                            r.ExternalKey,
+                            "COMMIT_FAILED",
+                            "ExternalKey",
+                            "Simulated commit failure."
+                        )
+                    );
                 }
                 else
                 {
@@ -617,7 +827,18 @@ public sealed class DataExchangeOrchestratorExecutionTests
                     if (r.ExternalKey is not null)
                         CommittedExternalKeys.Add(r.ExternalKey);
                     CommittedPayloads.Add(r);
-                    outcomes.Add(new DataExchangeRowOutcome(r.RowNumber, true, id, true, r.ExternalKey, null, null, null));
+                    outcomes.Add(
+                        new DataExchangeRowOutcome(
+                            r.RowNumber,
+                            true,
+                            id,
+                            true,
+                            r.ExternalKey,
+                            null,
+                            null,
+                            null
+                        )
+                    );
                 }
             }
 
@@ -661,15 +882,23 @@ public sealed class DataExchangeOrchestratorExecutionTests
         public Guid? EffectiveTenantId => tenantId;
         public IEnumerable<string> Roles => ["Admin"];
         public IEnumerable<string> Permissions => AllTestPerms;
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } = new Dictionary<string, List<string>>();
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } = new Dictionary<string, string>();
+        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
+            new Dictionary<string, List<string>>();
+        public IReadOnlyDictionary<string, string> PermissionScopes { get; } =
+            new Dictionary<string, string>();
         public string? IpAddress => "127.0.0.1";
         public string? UserAgent => "UnitTest";
 
         public bool HasPermission(string permission) => AllTestPerms.Contains(permission);
-        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => AllTestPerms.Contains(permission) && targetTenantId == tenantId;
+
+        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) =>
+            AllTestPerms.Contains(permission) && targetTenantId == tenantId;
+
         public bool CanAccessTenant(Guid? targetTenantId) => targetTenantId == tenantId;
-        public bool HasRole(string role) => role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+
+        public bool HasRole(string role) =>
+            role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+
         public string? GetClaim(string claimType) => null;
     }
 
@@ -691,20 +920,34 @@ public sealed class DataExchangeOrchestratorExecutionTests
             return $"{container}/{fileName}";
         }
 
-        public Task<Stream?> DownloadAsync(string container, string fileName, CancellationToken ct = default)
+        public Task<Stream?> DownloadAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        )
         {
             if (_store.TryGetValue((container, fileName), out var bytes))
                 return Task.FromResult<Stream?>(new MemoryStream(bytes, writable: false));
             return Task.FromResult<Stream?>(null);
         }
 
-        public Task<bool> DeleteAsync(string container, string fileName, CancellationToken ct = default) =>
-            Task.FromResult(_store.Remove((container, fileName)));
+        public Task<bool> DeleteAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        ) => Task.FromResult(_store.Remove((container, fileName)));
 
-        public Task<string> GetUrlAsync(string container, string fileName, TimeSpan? expiry = null, CancellationToken ct = default) =>
-            Task.FromResult($"memory://{container}/{fileName}");
+        public Task<string> GetUrlAsync(
+            string container,
+            string fileName,
+            TimeSpan? expiry = null,
+            CancellationToken ct = default
+        ) => Task.FromResult($"memory://{container}/{fileName}");
 
-        public Task<bool> ExistsAsync(string container, string fileName, CancellationToken ct = default) =>
-            Task.FromResult(_store.ContainsKey((container, fileName)));
+        public Task<bool> ExistsAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        ) => Task.FromResult(_store.ContainsKey((container, fileName)));
     }
 }

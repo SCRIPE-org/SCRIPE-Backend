@@ -18,10 +18,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
         CancellationToken ct
     )
     {
-        var contactRoles = await _opportunityRepository.GetContactRolesAsync(
-            opportunity.Id,
-            ct
-        );
+        var contactRoles = await _opportunityRepository.GetContactRolesAsync(opportunity.Id, ct);
         var committeeRoles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (!string.IsNullOrWhiteSpace(opportunity.PrimaryContactRole))
         {
@@ -40,10 +37,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
 
         var recordFields = BuildOpportunityRecordFields(opportunity);
 
-        var stageHistory = await _opportunityRepository.GetStageHistoryAsync(
-            opportunity.Id,
-            ct
-        );
+        var stageHistory = await _opportunityRepository.GetStageHistoryAsync(opportunity.Id, ct);
         var lastTransitionActorUserId = stageHistory
             ?.OrderByDescending(h => h.OccurredAtUtc)
             .FirstOrDefault()

@@ -61,7 +61,9 @@ public partial class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     }
 
     /// <summary>
-    /// Retrieves a tracked administrator by email, prioritizing platform accounts when no tenant is specified.
+    /// Retrieves a tracked administrator by email within an explicit scope: the given tenant, or the platform
+    /// scope (<c>TenantId == null</c>) when <paramref name="tenantId"/> is null. Ambient tenant query filters are
+    /// bypassed (anonymous SSO callbacks carry no tenant context) and soft-deleted rows are excluded explicitly.
     /// </summary>
     public async Task<Admin?> GetByEmailAsync(
         string email,
@@ -69,24 +71,36 @@ public partial class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         CancellationToken ct = default
     )
     {
-        var query = AsQueryable().Include(a => a.Tenant);
+        var query = AsQueryable()
+            .IgnoreQueryFilters()
+            .Include(a => a.Tenant)
+            .Where(a => !a.IsDeleted && a.Email == email);
 
-        if (tenantId.HasValue)
-        {
-            return await query.FirstOrDefaultAsync(
-                a => a.TenantId == tenantId.Value && a.Email == email,
-                ct
-            );
-        }
+        query = tenantId.HasValue
+            ? query.Where(a => a.TenantId == tenantId.Value)
+            : query.Where(a => a.TenantId == null);
 
-        return await query
-            .Where(a => a.Email == email)
-            .OrderBy(a => a.TenantId == null ? 0 : 1)
-            .FirstOrDefaultAsync(ct);
+        return await query.FirstOrDefaultAsync(ct);
     }
 
     /// <summary>
-    /// Checks whether a username is already taken, optionally excluding an administrator ID.
+    /// Stamps <c>LastLoginAt</c> with a single set-based UPDATE so the synthetic role graph loaded for token
+    /// issuance (<c>Guid.Empty</c> AdminRoles) is never attached to the change tracker.
+    /// </summary>
+    public async Task UpdateLastLoginAtAsync(
+        Guid adminId,
+        DateTime utcNow,
+        CancellationToken ct = default
+    )
+    {
+        await DbSet
+            .IgnoreQueryFilters()
+            .Where(a => a.Id == adminId && !a.IsDeleted)
+            .ExecuteUpdateAsync(s => s.SetProperty(a => a.LastLoginAt, utcNow), ct);
+    }
+
+    /// <summary>
+    /// Checks whether a username is already taken globally across all tenants, optionally excluding an administrator ID.
     /// </summary>
     public async Task<bool> UsernameExistsAsync(
         string username,
@@ -94,9 +108,15 @@ public partial class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         CancellationToken ct = default
     )
     {
-        return await AsNoTracking()
+        // IX_Admins_Username is globally unique across tenants; bypass ambient tenant filters.
+        return await DbSet
+            .IgnoreQueryFilters()
+            .AsNoTracking()
             .AnyAsync(
-                a => a.Username == username && (!excludeId.HasValue || a.Id != excludeId.Value),
+                a =>
+                    !a.IsDeleted
+                    && a.Username == username
+                    && (!excludeId.HasValue || a.Id != excludeId.Value),
                 ct
             );
     }

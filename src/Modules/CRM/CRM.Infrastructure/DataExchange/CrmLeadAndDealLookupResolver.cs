@@ -27,17 +27,33 @@ internal static class CrmLeadAndDealLookupResolver
             return;
 
         var q = db.Leads.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null);
-        if (tenantIds is not null) q = q.Where(x => tenantIds.Contains(x.TenantId!.Value));
+        if (tenantIds is not null)
+            q = q.Where(x => tenantIds.Contains(x.TenantId!.Value));
 
-        var matches = new List<(Guid Id, string? Title, string? Email, string? CompanyName, Guid? TenantId)>();
+        var matches =
+            new List<(
+                Guid Id,
+                string? Title,
+                string? Email,
+                string? CompanyName,
+                Guid? TenantId
+            )>();
         foreach (var variantChunk in caseVariants.Chunk(200))
         {
             var variantList = variantChunk.ToList();
-            var foundRows = await q
-                .Where(x => (canSearchEmail && x.Email != null && variantList.Contains(x.Email))
-                         || (canSearchTitle && x.Title != null && variantList.Contains(x.Title)))
+            var foundRows = await q.Where(x =>
+                    (canSearchEmail && x.Email != null && variantList.Contains(x.Email))
+                    || (canSearchTitle && x.Title != null && variantList.Contains(x.Title))
+                )
                 .OrderByDescending(x => x.CreatedAt)
-                .Select(x => new { x.Id, x.Title, x.Email, x.CompanyName, x.TenantId })
+                .Select(x => new
+                {
+                    x.Id,
+                    x.Title,
+                    x.Email,
+                    x.CompanyName,
+                    x.TenantId,
+                })
                 .ToListAsync(ct);
             foreach (var row in foundRows)
                 matches.Add((row.Id, row.Title, row.Email, row.CompanyName, row.TenantId));
@@ -48,20 +64,53 @@ internal static class CrmLeadAndDealLookupResolver
         var unresolvedLeads = cleanKeys.Where(k => !result.ContainsKey(k)).ToList();
         if (unresolvedLeads.Count > 0)
         {
-            var fallbackMatches = new List<(Guid Id, string? Title, string? Email, string? CompanyName, Guid? TenantId)>();
-            foreach (var lowerChunk in unresolvedLeads.Select(k => k.ToLowerInvariant()).Distinct(StringComparer.Ordinal).Chunk(200))
+            var fallbackMatches =
+                new List<(
+                    Guid Id,
+                    string? Title,
+                    string? Email,
+                    string? CompanyName,
+                    Guid? TenantId
+                )>();
+            foreach (
+                var lowerChunk in unresolvedLeads
+                    .Select(k => k.ToLowerInvariant())
+                    .Distinct(StringComparer.Ordinal)
+                    .Chunk(200)
+            )
             {
                 var lowerList = lowerChunk.ToList();
-                var foundRows = await q
-                    .Where(x => (canSearchEmail && x.Email != null && lowerList.Contains(x.Email.ToLower()))
-                             || (canSearchTitle && x.Title != null && lowerList.Contains(x.Title.ToLower())))
+                var foundRows = await q.Where(x =>
+                        (canSearchEmail && x.Email != null && lowerList.Contains(x.Email.ToLower()))
+                        || (
+                            canSearchTitle
+                            && x.Title != null
+                            && lowerList.Contains(x.Title.ToLower())
+                        )
+                    )
                     .OrderByDescending(x => x.CreatedAt)
-                    .Select(x => new { x.Id, x.Title, x.Email, x.CompanyName, x.TenantId })
+                    .Select(x => new
+                    {
+                        x.Id,
+                        x.Title,
+                        x.Email,
+                        x.CompanyName,
+                        x.TenantId,
+                    })
                     .ToListAsync(ct);
                 foreach (var row in foundRows)
-                    fallbackMatches.Add((row.Id, row.Title, row.Email, row.CompanyName, row.TenantId));
+                    fallbackMatches.Add(
+                        (row.Id, row.Title, row.Email, row.CompanyName, row.TenantId)
+                    );
             }
-            MapLeadKeys(unresolvedLeads, fallbackMatches, fls, canSearchEmail, canSearchTitle, result);
+            MapLeadKeys(
+                unresolvedLeads,
+                fallbackMatches,
+                fls,
+                canSearchEmail,
+                canSearchTitle,
+                result
+            );
         }
     }
 
@@ -80,19 +129,35 @@ internal static class CrmLeadAndDealLookupResolver
             return;
 
         var q = db.Opportunities.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null);
-        if (tenantIds is not null) q = q.Where(x => tenantIds.Contains(x.TenantId!.Value));
+        if (tenantIds is not null)
+            q = q.Where(x => tenantIds.Contains(x.TenantId!.Value));
 
-        var matches = new List<(Guid Id, string Title, string? StageLabelEnSnapshot, Domain.Enums.OpportunityStatus Status, Guid? TenantId)>();
+        var matches =
+            new List<(
+                Guid Id,
+                string Title,
+                string? StageLabelEnSnapshot,
+                Domain.Enums.OpportunityStatus Status,
+                Guid? TenantId
+            )>();
         foreach (var variantChunk in caseVariants.Chunk(200))
         {
             var variantList = variantChunk.ToList();
-            var foundRows = await q
-                .Where(x => variantList.Contains(x.Title))
+            var foundRows = await q.Where(x => variantList.Contains(x.Title))
                 .OrderByDescending(x => x.CreatedAt)
-                .Select(x => new { x.Id, x.Title, x.StageLabelEnSnapshot, x.Status, x.TenantId })
+                .Select(x => new
+                {
+                    x.Id,
+                    x.Title,
+                    x.StageLabelEnSnapshot,
+                    x.Status,
+                    x.TenantId,
+                })
                 .ToListAsync(ct);
             foreach (var row in foundRows)
-                matches.Add((row.Id, row.Title, row.StageLabelEnSnapshot, row.Status, row.TenantId));
+                matches.Add(
+                    (row.Id, row.Title, row.StageLabelEnSnapshot, row.Status, row.TenantId)
+                );
         }
 
         MapOpportunityKeys(cleanKeys, matches, result);
@@ -100,17 +165,37 @@ internal static class CrmLeadAndDealLookupResolver
         var unresolvedOpps = cleanKeys.Where(k => !result.ContainsKey(k)).ToList();
         if (unresolvedOpps.Count > 0)
         {
-            var fallbackMatches = new List<(Guid Id, string Title, string? StageLabelEnSnapshot, Domain.Enums.OpportunityStatus Status, Guid? TenantId)>();
-            foreach (var lowerChunk in unresolvedOpps.Select(k => k.ToLowerInvariant()).Distinct(StringComparer.Ordinal).Chunk(200))
+            var fallbackMatches =
+                new List<(
+                    Guid Id,
+                    string Title,
+                    string? StageLabelEnSnapshot,
+                    Domain.Enums.OpportunityStatus Status,
+                    Guid? TenantId
+                )>();
+            foreach (
+                var lowerChunk in unresolvedOpps
+                    .Select(k => k.ToLowerInvariant())
+                    .Distinct(StringComparer.Ordinal)
+                    .Chunk(200)
+            )
             {
                 var lowerList = lowerChunk.ToList();
-                var foundRows = await q
-                    .Where(x => lowerList.Contains(x.Title.ToLower()))
+                var foundRows = await q.Where(x => lowerList.Contains(x.Title.ToLower()))
                     .OrderByDescending(x => x.CreatedAt)
-                    .Select(x => new { x.Id, x.Title, x.StageLabelEnSnapshot, x.Status, x.TenantId })
+                    .Select(x => new
+                    {
+                        x.Id,
+                        x.Title,
+                        x.StageLabelEnSnapshot,
+                        x.Status,
+                        x.TenantId,
+                    })
                     .ToListAsync(ct);
                 foreach (var row in foundRows)
-                    fallbackMatches.Add((row.Id, row.Title, row.StageLabelEnSnapshot, row.Status, row.TenantId));
+                    fallbackMatches.Add(
+                        (row.Id, row.Title, row.StageLabelEnSnapshot, row.Status, row.TenantId)
+                    );
             }
             MapOpportunityKeys(unresolvedOpps, fallbackMatches, result);
         }
@@ -123,7 +208,8 @@ internal static class CrmLeadAndDealLookupResolver
         foreach (var raw in inputs)
         {
             var s = raw.Trim();
-            if (s.Length == 0) continue;
+            if (s.Length == 0)
+                continue;
             set.Add(s);
             var lower = s.ToLowerInvariant();
             set.Add(lower);
@@ -144,17 +230,30 @@ internal static class CrmLeadAndDealLookupResolver
     {
         foreach (var k in keys)
         {
-            var emailMatch = canSearchEmail ? matches.FirstOrDefault(m => string.Equals(m.Email, k, StringComparison.OrdinalIgnoreCase)) : default;
-            var found = emailMatch.Id != Guid.Empty
-                ? emailMatch
-                : (canSearchTitle ? matches.FirstOrDefault(m => string.Equals(m.Title, k, StringComparison.OrdinalIgnoreCase)) : default);
+            var emailMatch = canSearchEmail
+                ? matches.FirstOrDefault(m =>
+                    string.Equals(m.Email, k, StringComparison.OrdinalIgnoreCase)
+                )
+                : default;
+            var found =
+                emailMatch.Id != Guid.Empty
+                    ? emailMatch
+                    : (
+                        canSearchTitle
+                            ? matches.FirstOrDefault(m =>
+                                string.Equals(m.Title, k, StringComparison.OrdinalIgnoreCase)
+                            )
+                            : default
+                    );
 
             if (found.Id != Guid.Empty)
             {
                 result[k] = new EntityLookupRow(
                     new EntityLookupItem(
                         found.Id,
-                        (canSearchTitle ? found.Title : null) ?? (canSearchEmail ? found.Email : null) ?? found.Id.ToString(),
+                        (canSearchTitle ? found.Title : null)
+                            ?? (canSearchEmail ? found.Email : null)
+                            ?? found.Id.ToString(),
                         fls.Contains("CompanyName") ? null : found.CompanyName,
                         true
                     ),
@@ -166,17 +265,30 @@ internal static class CrmLeadAndDealLookupResolver
 
     private static void MapOpportunityKeys(
         IReadOnlyList<string> keys,
-        List<(Guid Id, string Title, string? StageLabelEnSnapshot, Domain.Enums.OpportunityStatus Status, Guid? TenantId)> matches,
+        List<(
+            Guid Id,
+            string Title,
+            string? StageLabelEnSnapshot,
+            Domain.Enums.OpportunityStatus Status,
+            Guid? TenantId
+        )> matches,
         Dictionary<string, EntityLookupRow> result
     )
     {
         foreach (var k in keys)
         {
-            var found = matches.FirstOrDefault(m => string.Equals(m.Title, k, StringComparison.OrdinalIgnoreCase));
+            var found = matches.FirstOrDefault(m =>
+                string.Equals(m.Title, k, StringComparison.OrdinalIgnoreCase)
+            );
             if (found.Id != Guid.Empty)
             {
                 result[k] = new EntityLookupRow(
-                    new EntityLookupItem(found.Id, found.Title, found.StageLabelEnSnapshot, found.Status == Domain.Enums.OpportunityStatus.Open),
+                    new EntityLookupItem(
+                        found.Id,
+                        found.Title,
+                        found.StageLabelEnSnapshot,
+                        found.Status == Domain.Enums.OpportunityStatus.Open
+                    ),
                     found.TenantId
                 );
             }

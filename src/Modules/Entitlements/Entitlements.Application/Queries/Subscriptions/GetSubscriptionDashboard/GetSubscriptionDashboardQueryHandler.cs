@@ -40,9 +40,7 @@ public sealed class GetSubscriptionDashboardQueryHandler
     )
     {
         Guid? resolvedTenantId =
-            _currentUser.ContextTenantId
-            ?? _currentUser.EffectiveTenantId
-            ?? _currentUser.TenantId;
+            _currentUser.ContextTenantId ?? _currentUser.EffectiveTenantId ?? _currentUser.TenantId;
 
         if (
             !resolvedTenantId.HasValue
@@ -74,10 +72,9 @@ public sealed class GetSubscriptionDashboardQueryHandler
                     "dashboard.view",
                     ct
                 );
-                IReadOnlyCollection<Guid> scopedIds =
-                    accessibleTenantIds is { Count: > 0 }
-                        ? accessibleTenantIds
-                        : [resolvedTenantId.Value];
+                IReadOnlyCollection<Guid> scopedIds = accessibleTenantIds is { Count: > 0 }
+                    ? accessibleTenantIds
+                    : [resolvedTenantId.Value];
                 allActive = await _subscriptionRepo.GetActiveByTenantIdsAsync(scopedIds, ct);
             }
         }

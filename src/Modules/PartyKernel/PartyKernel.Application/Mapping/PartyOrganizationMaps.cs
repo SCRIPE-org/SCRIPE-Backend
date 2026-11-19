@@ -28,10 +28,16 @@ public sealed class PartyOrganizationDto
     public string LegalName { get; set; } = string.Empty;
     public string? TaxId { get; set; }
 
-    [AstraValueConverter(typeof(PartyOrganizationMaps), nameof(PartyOrganizationMaps.IdentityDateTime))]
+    [AstraValueConverter(
+        typeof(PartyOrganizationMaps),
+        nameof(PartyOrganizationMaps.IdentityDateTime)
+    )]
     public DateTime CreatedAt { get; set; }
 
-    [AstraValueConverter(typeof(PartyOrganizationMaps), nameof(PartyOrganizationMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(PartyOrganizationMaps),
+        nameof(PartyOrganizationMaps.IdentityNullableDateTime)
+    )]
     public DateTime? ModifiedAt { get; set; }
 }
 
@@ -45,7 +51,10 @@ public sealed class PartyOrganizationListDto
     public string LegalName { get; set; } = string.Empty;
     public string? TaxId { get; set; }
 
-    [AstraValueConverter(typeof(PartyOrganizationMaps), nameof(PartyOrganizationMaps.IdentityDateTime))]
+    [AstraValueConverter(
+        typeof(PartyOrganizationMaps),
+        nameof(PartyOrganizationMaps.IdentityDateTime)
+    )]
     public DateTime CreatedAt { get; set; }
 }
 
@@ -69,10 +78,7 @@ public static partial class PartyOrganizationMaps
     public static DateTime? IdentityNullableDateTime(DateTime? value) => value;
 
     /// <summary>Converts a domain <see cref="PartyOrganization"/> entity into a flat <see cref="PartyOrganizationModel"/>.</summary>
-    public static PartyOrganizationModel ToModel(
-        this PartyOrganization entity,
-        SecureIdMapper ids
-    )
+    public static PartyOrganizationModel ToModel(this PartyOrganization entity, SecureIdMapper ids)
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ids);

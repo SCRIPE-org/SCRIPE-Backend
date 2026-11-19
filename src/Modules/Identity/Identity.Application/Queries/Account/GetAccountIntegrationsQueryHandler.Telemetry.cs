@@ -27,8 +27,14 @@ public sealed partial class GetAccountIntegrationsQueryHandler
         var oneHourAgo = utcNow.AddHours(-1);
         var twentyFourHoursAgo = utcNow.AddHours(-24);
 
-        var (hourlyRequestsUsed, dailyRequestsUsed, patDailyCounts) =
-            await QueryAuditUsageAsync(adminId, pats, utcNow, oneHourAgo, twentyFourHoursAgo, ct);
+        var (hourlyRequestsUsed, dailyRequestsUsed, patDailyCounts) = await QueryAuditUsageAsync(
+            adminId,
+            pats,
+            utcNow,
+            oneHourAgo,
+            twentyFourHoursAgo,
+            ct
+        );
 
         var patsUsedLastHour = pats.Count(p =>
             p.LastUsedAtUtc.HasValue && p.LastUsedAtUtc.Value >= oneHourAgo
@@ -75,7 +81,9 @@ public sealed partial class GetAccountIntegrationsQueryHandler
 
         var rateLimitingEnabled =
             hasRateLimitingSection
-            && (!bool.TryParse(rateLimitingSection!["Enabled"], out var enabledFlag) || enabledFlag);
+            && (
+                !bool.TryParse(rateLimitingSection!["Enabled"], out var enabledFlag) || enabledFlag
+            );
 
         int? configuredPerUserRpm = null;
         if (hasRateLimitingSection)

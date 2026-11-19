@@ -83,10 +83,7 @@ public sealed partial class UpdateLeadCommandHandler
             );
         }
 
-        if (
-            !_currentUser.IsSystemProtectedAdmin
-            && !_currentUser.HasPermission("crm.leads.update")
-        )
+        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.leads.update"))
         {
             return Error.Forbidden(
                 "CRM_FORBIDDEN",

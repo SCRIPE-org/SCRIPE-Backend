@@ -31,18 +31,20 @@ public sealed class QuotaEnsureCounterLiveReconciliationTests
         await using (var schemaCtx = CreateContext(connStr, tenantId))
         {
             await schemaCtx.Database.EnsureCreatedAsync();
-            schemaCtx.Set<QuotaCounter>().Add(
-                new QuotaCounter
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = tenantId,
-                    ResourceType = ResourceType,
-                    Used = 25,
-                    Reserved = 0,
-                    Max = 100,
-                    PoolMax = -1,
-                }
-            );
+            schemaCtx
+                .Set<QuotaCounter>()
+                .Add(
+                    new QuotaCounter
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = tenantId,
+                        ResourceType = ResourceType,
+                        Used = 25,
+                        Reserved = 0,
+                        Max = 100,
+                        PoolMax = -1,
+                    }
+                );
             await schemaCtx.SaveChangesAsync();
         }
 
@@ -55,7 +57,9 @@ public sealed class QuotaEnsureCounterLiveReconciliationTests
 
         await using (var verifyCtx = CreateContext(connStr, tenantId))
         {
-            var afterDelete = await verifyCtx.Set<QuotaCounter>().AsNoTracking()
+            var afterDelete = await verifyCtx
+                .Set<QuotaCounter>()
+                .AsNoTracking()
                 .SingleAsync(c => c.TenantId == tenantId && c.ResourceType == ResourceType);
             afterDelete.Used.Should().Be(7);
             afterDelete.Reserved.Should().Be(0);
@@ -70,7 +74,9 @@ public sealed class QuotaEnsureCounterLiveReconciliationTests
 
         await using (var verifyCtx = CreateContext(connStr, tenantId))
         {
-            var afterSeed = await verifyCtx.Set<QuotaCounter>().AsNoTracking()
+            var afterSeed = await verifyCtx
+                .Set<QuotaCounter>()
+                .AsNoTracking()
                 .SingleAsync(c => c.TenantId == tenantId && c.ResourceType == ResourceType);
             afterSeed.Used.Should().Be(12);
             afterSeed.Max.Should().Be(150);
@@ -88,18 +94,20 @@ public sealed class QuotaEnsureCounterLiveReconciliationTests
         await using (var schemaCtx = CreateContext(connStr, tenantId))
         {
             await schemaCtx.Database.EnsureCreatedAsync();
-            schemaCtx.Set<QuotaCounter>().Add(
-                new QuotaCounter
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = tenantId,
-                    ResourceType = ResourceType,
-                    Used = 20,
-                    Reserved = 4,
-                    Max = 100,
-                    PoolMax = -1,
-                }
-            );
+            schemaCtx
+                .Set<QuotaCounter>()
+                .Add(
+                    new QuotaCounter
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = tenantId,
+                        ResourceType = ResourceType,
+                        Used = 20,
+                        Reserved = 4,
+                        Max = 100,
+                        PoolMax = -1,
+                    }
+                );
             await schemaCtx.SaveChangesAsync();
         }
 
@@ -111,7 +119,9 @@ public sealed class QuotaEnsureCounterLiveReconciliationTests
 
         await using (var verifyCtx = CreateContext(connStr, tenantId))
         {
-            var counter = await verifyCtx.Set<QuotaCounter>().AsNoTracking()
+            var counter = await verifyCtx
+                .Set<QuotaCounter>()
+                .AsNoTracking()
                 .SingleAsync(c => c.TenantId == tenantId && c.ResourceType == ResourceType);
             counter.Max.Should().Be(250);
             counter.Reserved.Should().Be(4);
@@ -146,13 +156,18 @@ public sealed class QuotaEnsureCounterLiveReconciliationTests
 
         var standardValues = EditionSeeder.GetStandardFeatureValues(catalog);
         var crmEnabled = standardValues.Single(f => f.FeatureId == catalog["CRM.Enabled"].Id).Value;
-        var crmDataImport = standardValues.Single(f => f.FeatureId == catalog["CRM.DataImport"].Id).Value;
+        var crmDataImport = standardValues
+            .Single(f => f.FeatureId == catalog["CRM.DataImport"].Id)
+            .Value;
 
         crmEnabled.Should().Be("false");
         crmDataImport.Should().Be("false");
     }
 
-    private static PostgreSqlEntitlementsDbContext CreateContext(string connectionString, Guid tenantId)
+    private static PostgreSqlEntitlementsDbContext CreateContext(
+        string connectionString,
+        Guid tenantId
+    )
     {
         var options = new DbContextOptionsBuilder<PostgreSqlEntitlementsDbContext>()
             .UseSqlite(connectionString)

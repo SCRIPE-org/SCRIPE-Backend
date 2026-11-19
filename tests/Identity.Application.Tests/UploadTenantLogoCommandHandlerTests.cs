@@ -103,9 +103,7 @@ public sealed class UploadTenantLogoCommandHandlerTests
         tenant.Settings.Should().NotBeNull();
         tenant.Settings!.LogoUrl.Should().Be(logoUrl);
 
-        captured
-            .Should()
-            .NotBeNull();
+        captured.Should().NotBeNull();
         captured!.PublicUrl.Should().Be(logoUrl);
         captured.FileName.Should().Be($"{tenantId:N}_logo.png");
         captured.FileName.Should().NotContain("..");

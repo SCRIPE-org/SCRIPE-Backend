@@ -36,9 +36,9 @@ public sealed class SovereignAccountPlanAndPurityTests
             PasswordHash = "hash",
         };
 
-        _ctx.AdminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(platformAdmin);
-        _ctx.SovereignRepo
-            .GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+        _ctx.AdminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(platformAdmin);
+        _ctx.SovereignRepo.GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
                 new AdminSecurityProfile
                 {
@@ -47,8 +47,11 @@ public sealed class SovereignAccountPlanAndPurityTests
                     SupportVerificationPin = "991-204",
                 }
             );
-        _ctx.SovereignRepo
-            .GetResourceUsageCountsAsync(adminId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+        _ctx.SovereignRepo.GetResourceUsageCountsAsync(
+                adminId,
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new TenantResourceUsageCounts(4, 6, 3, 2));
 
         var handler = new GetAccountPlanQueryHandler(
@@ -65,7 +68,10 @@ public sealed class SovereignAccountPlanAndPurityTests
         Assert.True(result.Value.IsPlatformSovereign);
         Assert.Equal("Platform Sovereign Control Plane", result.Value.EditionDisplayName);
         Assert.Null(result.Value.SupportVerificationPin);
-        Assert.Contains(result.Value.Quotas, q => q.QuotaCode == "Identity.Admins.MaxPerTenant" && q.IsUnlimited);
+        Assert.Contains(
+            result.Value.Quotas,
+            q => q.QuotaCode == "Identity.Admins.MaxPerTenant" && q.IsUnlimited
+        );
         await _ctx.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -77,13 +83,25 @@ public sealed class SovereignAccountPlanAndPurityTests
     {
         var adminId = Guid.NewGuid();
         _ctx.CurrentUser.Id.Returns(adminId);
-        var admin = new Admin { Id = adminId, Username = "ops", Email = "ops@scripe.org", PasswordHash = "h" };
+        var admin = new Admin
+        {
+            Id = adminId,
+            Username = "ops",
+            Email = "ops@scripe.org",
+            PasswordHash = "h",
+        };
         _ctx.AdminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _ctx.AdminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _ctx.SovereignRepo.GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>()).Returns((AdminPreference?)null);
-        _ctx.SovereignRepo.GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>()).Returns((AdminSecurityProfile?)null);
+        _ctx.SovereignRepo.GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns((AdminPreference?)null);
+        _ctx.SovereignRepo.GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns((AdminSecurityProfile?)null);
 
-        var prefHandler = new GetAccountPreferencesQueryHandler(_ctx.CurrentUser, _ctx.SovereignRepo, _ctx.Localizer);
+        var prefHandler = new GetAccountPreferencesQueryHandler(
+            _ctx.CurrentUser,
+            _ctx.SovereignRepo,
+            _ctx.Localizer
+        );
         var secHandler = new GetAccountSecurityQueryHandler(
             _ctx.CurrentUser,
             _ctx.AdminRepo,
@@ -95,16 +113,34 @@ public sealed class SovereignAccountPlanAndPurityTests
             _ctx.Localizer
         );
 
-        var prefResult = await prefHandler.Handle(new GetAccountPreferencesQuery(), CancellationToken.None);
-        var secResult = await secHandler.Handle(new GetAccountSecurityQuery(), CancellationToken.None);
+        var prefResult = await prefHandler.Handle(
+            new GetAccountPreferencesQuery(),
+            CancellationToken.None
+        );
+        var secResult = await secHandler.Handle(
+            new GetAccountSecurityQuery(),
+            CancellationToken.None
+        );
 
         Assert.True(prefResult.IsSuccess);
         Assert.Null(prefResult.Value.RowVersion);
         Assert.Equal("top-right", prefResult.Value.ToastPosition);
         Assert.True(secResult.IsSuccess);
         Assert.Null(secResult.Value.RowVersion);
-        await _ctx.SovereignRepo.DidNotReceive().GetOrCreatePreferenceAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
-        await _ctx.SovereignRepo.DidNotReceive().GetOrCreateSecurityProfileAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+        await _ctx
+            .SovereignRepo.DidNotReceive()
+            .GetOrCreatePreferenceAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            );
+        await _ctx
+            .SovereignRepo.DidNotReceive()
+            .GetOrCreateSecurityProfileAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            );
         await _ctx.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

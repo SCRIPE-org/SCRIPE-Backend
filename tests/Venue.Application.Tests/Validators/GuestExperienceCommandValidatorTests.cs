@@ -46,7 +46,10 @@ public sealed class GuestExperienceCommandValidatorTests
     public void GenerateGuestAccess_WithValidCommand_ShouldPass()
     {
         var validator = new GenerateGuestAccessCommandValidator();
-        var command = new GenerateGuestAccessCommand("enc-resv-1") { IdempotencyKey = MaxLengthKey };
+        var command = new GenerateGuestAccessCommand("enc-resv-1")
+        {
+            IdempotencyKey = MaxLengthKey,
+        };
 
         var result = validator.TestValidate(command);
 

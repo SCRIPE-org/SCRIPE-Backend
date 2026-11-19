@@ -74,9 +74,7 @@ public sealed class UploadEmailAttachmentCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Url.Should().Be(url);
 
-        captured
-            .Should()
-            .NotBeNull();
+        captured.Should().NotBeNull();
         captured!.PublicUrl.Should().Be(url);
         captured.ContentType.Should().Be("application/pdf");
         captured.Size.Should().Be(4096);

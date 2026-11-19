@@ -2,7 +2,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Domain.Interfaces;
-
 // Identity.Application.Commands.Role (the CreateRoleCommandHandler folder/namespace) is a
 // sibling namespace of this file's own -- from inside Identity.Application.Commands, a bare
 // `Role` token resolves to that namespace, not the entity type, so an explicit alias is needed

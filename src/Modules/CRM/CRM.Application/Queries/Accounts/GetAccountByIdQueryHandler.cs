@@ -73,8 +73,7 @@ public sealed class GetAccountByIdQueryHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
-            && !_currentUser.HasPermission("crm.accounts.read")
+            !_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.accounts.read")
         )
         {
             return Error.Forbidden(
@@ -179,15 +178,11 @@ public sealed class GetAccountByIdQueryHandler
             StringComparer.OrdinalIgnoreCase
         );
         var isJobTitleRestricted =
-            contactRestrictedFields.Contains(
-                "jobTitleSnapshot",
-                StringComparer.OrdinalIgnoreCase
-            ) || contactRestrictedFields.Contains("jobTitle", StringComparer.OrdinalIgnoreCase);
+            contactRestrictedFields.Contains("jobTitleSnapshot", StringComparer.OrdinalIgnoreCase)
+            || contactRestrictedFields.Contains("jobTitle", StringComparer.OrdinalIgnoreCase);
         var isDeptRestricted =
-            contactRestrictedFields.Contains(
-                "departmentName",
-                StringComparer.OrdinalIgnoreCase
-            ) || contactRestrictedFields.Contains("department", StringComparer.OrdinalIgnoreCase);
+            contactRestrictedFields.Contains("departmentName", StringComparer.OrdinalIgnoreCase)
+            || contactRestrictedFields.Contains("department", StringComparer.OrdinalIgnoreCase);
 
         var personPartyIds = contactItems
             .Where(c => c.PersonPartyId != Guid.Empty)
@@ -310,7 +305,8 @@ public sealed class GetAccountByIdQueryHandler
                     Status: o.Status.ToString(),
                     EstimatedAmount: isFinancialsRestricted ? null : o.EstimatedAmount,
                     CurrencyCode: o.CurrencyCode,
-                    TargetCloseDate: o.TargetCloseDate.HasValue && o.TargetCloseDate.Value.Year > 1900
+                    TargetCloseDate: o.TargetCloseDate.HasValue
+                    && o.TargetCloseDate.Value.Year > 1900
                         ? o.TargetCloseDate
                         : null
                 )

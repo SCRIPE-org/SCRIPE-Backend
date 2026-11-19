@@ -1,7 +1,7 @@
 using System.Reflection;
 using API.Controllers.CRM;
-using AstraFlow.Mediator;
 using AstraFlow.Assertions;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using CRM.Application.Commands.Pipelines;

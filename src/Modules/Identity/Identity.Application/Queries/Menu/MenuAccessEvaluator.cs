@@ -52,11 +52,7 @@ public sealed partial class MenuAccessEvaluator : IMenuAccessEvaluator
             .GroupBy(e => e.OwningWorkspace!.Id)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<EvaluatedMenuItem>)g.ToList());
 
-        var evaluatedWorkspaces = EvaluateWorkspaces(
-            context,
-            unlockedFlags,
-            itemsByWorkspace
-        );
+        var evaluatedWorkspaces = EvaluateWorkspaces(context, unlockedFlags, itemsByWorkspace);
         var evaluatedWorkspaceById = evaluatedWorkspaces.ToDictionary(w => w.Workspace.Id);
 
         var (authorizedRoutes, workspaceRouteMap, routeDescriptors) = BuildRouteOutputs(
@@ -88,9 +84,7 @@ public sealed partial class MenuAccessEvaluator : IMenuAccessEvaluator
     )
     {
         var allItemNormalizedRoutes = new HashSet<string>(
-            context.ActiveMenuItems
-                .Select(m => NormalizeRoute(m.Href))
-                .Where(r => r is not null)!,
+            context.ActiveMenuItems.Select(m => NormalizeRoute(m.Href)).Where(r => r is not null)!,
             StringComparer.OrdinalIgnoreCase
         );
 
@@ -155,8 +149,7 @@ public sealed partial class MenuAccessEvaluator : IMenuAccessEvaluator
                 : (wsEval.Workspace.PlatformHomeRoute ?? wsEval.Workspace.HomeRoute);
             var landingRoute = NormalizeRoute(landingRaw);
             if (
-                string.IsNullOrEmpty(landingRoute)
-                || allItemNormalizedRoutes.Contains(landingRoute)
+                string.IsNullOrEmpty(landingRoute) || allItemNormalizedRoutes.Contains(landingRoute)
             )
             {
                 continue;
@@ -175,8 +168,8 @@ public sealed partial class MenuAccessEvaluator : IMenuAccessEvaluator
             AddWorkspaceRoute(workspaceRoutesBuilder, wsEval.Workspace.Key, landingRoute);
         }
 
-        var descriptors = descriptorsByRoute.Values
-            .OrderBy(d => d.Route, StringComparer.OrdinalIgnoreCase)
+        var descriptors = descriptorsByRoute
+            .Values.OrderBy(d => d.Route, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
         var authorizedRoutes = descriptors
@@ -188,7 +181,9 @@ public sealed partial class MenuAccessEvaluator : IMenuAccessEvaluator
             .Where(kv => kv.Value.Count > 0)
             .ToDictionary(
                 kv => kv.Key,
-                kv => (IReadOnlyList<string>)kv.Value.OrderBy(r => r, StringComparer.OrdinalIgnoreCase).ToList(),
+                kv =>
+                    (IReadOnlyList<string>)
+                        kv.Value.OrderBy(r => r, StringComparer.OrdinalIgnoreCase).ToList(),
                 StringComparer.OrdinalIgnoreCase
             );
 
@@ -206,7 +201,10 @@ public sealed partial class MenuAccessEvaluator : IMenuAccessEvaluator
             return;
         }
 
-        if (GetAccessStatePriority(candidate.AccessState) > GetAccessStatePriority(existing.AccessState))
+        if (
+            GetAccessStatePriority(candidate.AccessState)
+            > GetAccessStatePriority(existing.AccessState)
+        )
         {
             map[candidate.Route] = candidate;
         }

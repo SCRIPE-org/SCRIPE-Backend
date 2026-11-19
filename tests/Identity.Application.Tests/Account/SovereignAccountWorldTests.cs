@@ -33,8 +33,7 @@ public sealed class SovereignAccountWorldTests
     )
     {
         var adminId = Guid.NewGuid();
-        _ctx.SovereignRepo
-            .GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+        _ctx.SovereignRepo.GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
                 new AdminSecurityProfile
                 {
@@ -70,8 +69,11 @@ public sealed class SovereignAccountWorldTests
         _ctx.CurrentUser.Id.Returns(adminId);
         _ctx.CurrentUser.IpAddress.Returns("127.0.0.1");
 
-        _ctx.SudoService
-            .ValidateCurrentSessionElevationAsync(adminId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+        _ctx.SudoService.ValidateCurrentSessionElevationAsync(
+                adminId,
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 new SudoValidationOutcome(
                     IsValid: false,
@@ -99,8 +101,11 @@ public sealed class SovereignAccountWorldTests
         Assert.True(blockedResult.IsFailure);
         Assert.Equal("Identity.SudoRequired", blockedResult.Error.Code);
 
-        _ctx.SudoService
-            .ValidateCurrentSessionElevationAsync(adminId, "valid-hmac-ticket", Arg.Any<CancellationToken>())
+        _ctx.SudoService.ValidateCurrentSessionElevationAsync(
+                adminId,
+                "valid-hmac-ticket",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 new SudoValidationOutcome(
                     IsValid: true,
@@ -140,8 +145,7 @@ public sealed class SovereignAccountWorldTests
             PasswordHash = "hash",
         };
         _ctx.AdminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _ctx.SovereignRepo
-            .GetOrCreateSecurityProfileAsync(
+        _ctx.SovereignRepo.GetOrCreateSecurityProfileAsync(
                 adminId,
                 Arg.Any<Guid?>(),
                 Arg.Any<CancellationToken>()
@@ -179,16 +183,15 @@ public sealed class SovereignAccountWorldTests
         );
 
         Assert.True(badResult.IsFailure);
-        await _ctx.RefreshTokenRepo
-            .DidNotReceive()
+        await _ctx
+            .RefreshTokenRepo.DidNotReceive()
             .RevokeAllForAdminAsync(
                 Arg.Any<Guid>(),
                 Arg.Any<string>(),
                 Arg.Any<CancellationToken>()
             );
 
-        _ctx.Sender
-            .Send(Arg.Any<GetAccountSecurityQuery>(), Arg.Any<CancellationToken>())
+        _ctx.Sender.Send(Arg.Any<GetAccountSecurityQuery>(), Arg.Any<CancellationToken>())
             .Returns(
                 Result.Success(
                     new AccountSecurityDto(
@@ -219,15 +222,15 @@ public sealed class SovereignAccountWorldTests
         );
 
         Assert.True(validResult.IsSuccess);
-        await _ctx.RefreshTokenRepo
-            .Received(1)
+        await _ctx
+            .RefreshTokenRepo.Received(1)
             .RevokeAllForAdminAsync(
                 adminId,
                 Arg.Is<string>(s => s.Contains("Emergency Account Lockdown")),
                 Arg.Any<CancellationToken>()
             );
-        await _ctx.NotificationService
-            .Received(1)
+        await _ctx
+            .NotificationService.Received(1)
             .SendAsync(
                 Arg.Is<string>(s => s.Contains("Emergency Account Lockdown")),
                 Arg.Any<string>(),
@@ -253,8 +256,18 @@ public sealed class SovereignAccountWorldTests
         _ctx.CurrentUser.Id.Returns(adminId);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
 
-        var permAdminsView = new Permission { Id = Guid.NewGuid(), Resource = "admins", Action = "view" };
-        var permCrmRead = new Permission { Id = Guid.NewGuid(), Resource = "crm", Action = "read" };
+        var permAdminsView = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "admins",
+            Action = "view",
+        };
+        var permCrmRead = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "crm",
+            Action = "read",
+        };
         var role = new Role
         {
             Id = Guid.NewGuid(),
@@ -263,8 +276,18 @@ public sealed class SovereignAccountWorldTests
             Code = "OPERATOR",
             RolePermissions =
             [
-                new RolePermission { Id = Guid.NewGuid(), PermissionId = permAdminsView.Id, Permission = permAdminsView },
-                new RolePermission { Id = Guid.NewGuid(), PermissionId = permCrmRead.Id, Permission = permCrmRead },
+                new RolePermission
+                {
+                    Id = Guid.NewGuid(),
+                    PermissionId = permAdminsView.Id,
+                    Permission = permAdminsView,
+                },
+                new RolePermission
+                {
+                    Id = Guid.NewGuid(),
+                    PermissionId = permCrmRead.Id,
+                    Permission = permCrmRead,
+                },
             ],
         };
         var admin = new Admin
@@ -274,19 +297,28 @@ public sealed class SovereignAccountWorldTests
             Username = "pat.operator",
             Email = "pat@scripe.org",
             PasswordHash = "hash",
-            AdminRoles = [new AdminRole { AdminId = adminId, RoleId = role.Id, Role = role, IsActive = true }],
+            AdminRoles =
+            [
+                new AdminRole
+                {
+                    AdminId = adminId,
+                    RoleId = role.Id,
+                    Role = role,
+                    IsActive = true,
+                },
+            ],
         };
         _ctx.AdminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _ctx.PermissionRepo
-            .GetFilteredAsync(null, null, Arg.Any<CancellationToken>())
+        _ctx.PermissionRepo.GetFilteredAsync(null, null, Arg.Any<CancellationToken>())
             .Returns([permAdminsView, permCrmRead]);
-        _ctx.TenantPermissionRepo
-            .GetPermissionIdsForTenantAsync(tenantId, Arg.Any<CancellationToken>())
+        _ctx.TenantPermissionRepo.GetPermissionIdsForTenantAsync(
+                tenantId,
+                Arg.Any<CancellationToken>()
+            )
             .Returns([permAdminsView.Id, permCrmRead.Id]);
 
         PersonalAccessToken? capturedPat = null;
-        _ctx.SovereignRepo
-            .AddPersonalAccessTokenAsync(
+        _ctx.SovereignRepo.AddPersonalAccessTokenAsync(
                 Arg.Do<PersonalAccessToken>(p => capturedPat = p),
                 Arg.Any<CancellationToken>()
             )
@@ -328,8 +360,8 @@ public sealed class SovereignAccountWorldTests
             capturedPat.TokenHash
         );
 
-        await _ctx.NotificationService
-            .Received(1)
+        await _ctx
+            .NotificationService.Received(1)
             .SendAsync(
                 Arg.Is<string>(t => t.Contains("Personal Access Token")),
                 Arg.Any<string>(),

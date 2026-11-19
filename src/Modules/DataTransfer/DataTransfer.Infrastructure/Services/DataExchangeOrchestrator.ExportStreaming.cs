@@ -21,8 +21,8 @@ public sealed partial class DataExchangeOrchestrator
         CancellationToken ct
     )
     {
-        var exportCols = effectiveDesc.Columns
-            .Where(c => c.Direction != DataExchangeFieldDirection.ImportOnly)
+        var exportCols = effectiveDesc
+            .Columns.Where(c => c.Direction != DataExchangeFieldDirection.ImportOnly)
             .ToList();
 
         if (request.SelectedColumns is { Count: > 0 })
@@ -33,7 +33,9 @@ public sealed partial class DataExchangeOrchestrator
                 exportCols = filtered;
         }
 
-        var cfColumns = exportCols.Where(c => c.Key.StartsWith("cf:", StringComparison.OrdinalIgnoreCase)).ToList();
+        var cfColumns = exportCols
+            .Where(c => c.Key.StartsWith("cf:", StringComparison.OrdinalIgnoreCase))
+            .ToList();
         var permissionResource = ResolvePermissionResource(effectiveDesc);
 
         var rowsStream = StreamMergedExportRowsAsync(
@@ -68,7 +70,9 @@ public sealed partial class DataExchangeOrchestrator
         return counter.Count;
     }
 
-    private async IAsyncEnumerable<IReadOnlyDictionary<string, string?>> StreamMergedExportRowsAsync(
+    private async IAsyncEnumerable<
+        IReadOnlyDictionary<string, string?>
+    > StreamMergedExportRowsAsync(
         IEntityDataExchangeProvider provider,
         DataExchangeExportQuery query,
         string entityKey,
@@ -84,7 +88,14 @@ public sealed partial class DataExchangeOrchestrator
             batch.Add(row);
             if (batch.Count >= 250)
             {
-                await EnrichCustomFieldsBatchAsync(batch, entityKey, permissionResource, includeCustomFields, restrictedFields, ct);
+                await EnrichCustomFieldsBatchAsync(
+                    batch,
+                    entityKey,
+                    permissionResource,
+                    includeCustomFields,
+                    restrictedFields,
+                    ct
+                );
                 foreach (var enriched in batch)
                     yield return enriched;
                 batch.Clear();
@@ -93,7 +104,14 @@ public sealed partial class DataExchangeOrchestrator
 
         if (batch.Count > 0)
         {
-            await EnrichCustomFieldsBatchAsync(batch, entityKey, permissionResource, includeCustomFields, restrictedFields, ct);
+            await EnrichCustomFieldsBatchAsync(
+                batch,
+                entityKey,
+                permissionResource,
+                includeCustomFields,
+                restrictedFields,
+                ct
+            );
             foreach (var enriched in batch)
                 yield return enriched;
         }
@@ -131,10 +149,16 @@ public sealed partial class DataExchangeOrchestrator
 
         for (var i = 0; i < batch.Count; i++)
         {
-            if (!idByRowIndex.TryGetValue(i, out var ownerId) || !cfValues.TryGetValue(ownerId, out var dict))
+            if (
+                !idByRowIndex.TryGetValue(i, out var ownerId)
+                || !cfValues.TryGetValue(ownerId, out var dict)
+            )
                 continue;
 
-            var merged = new Dictionary<string, string?>(batch[i], StringComparer.OrdinalIgnoreCase);
+            var merged = new Dictionary<string, string?>(
+                batch[i],
+                StringComparer.OrdinalIgnoreCase
+            );
             foreach (var kv in dict)
                 merged[kv.Key] = kv.Value;
             batch[i] = merged;

@@ -55,7 +55,13 @@ internal static class PartyBatchDeduplicationMatcher
         CancellationToken cancellationToken
     )
     {
-        var map = await FindPartiesByNamesBatchAsync(dbContext, tenantId, partyType, [cleanName], cancellationToken);
+        var map = await FindPartiesByNamesBatchAsync(
+            dbContext,
+            tenantId,
+            partyType,
+            [cleanName],
+            cancellationToken
+        );
         return map.TryGetValue(cleanName, out var partyId) ? partyId : null;
     }
 
@@ -72,7 +78,14 @@ internal static class PartyBatchDeduplicationMatcher
             return result;
 
         var variants = BuildCaseVariants(names);
-        await QueryByExactVariantsAsync(dbContext, tenantId, partyType, variants, result, cancellationToken);
+        await QueryByExactVariantsAsync(
+            dbContext,
+            tenantId,
+            partyType,
+            variants,
+            result,
+            cancellationToken
+        );
 
         var unresolved = names.Where(n => !result.ContainsKey(n)).ToList();
         if (unresolved.Count == 0)
@@ -113,9 +126,14 @@ internal static class PartyBatchDeduplicationMatcher
         {
             foreach (var chunk in variants.Chunk(200))
             {
-                var found = await dbContext.PartyPeople
-                    .AsNoTracking()
-                    .Where(p => p.TenantId == tenantId && !p.IsDeleted && p.FullName != null && chunk.Contains(p.FullName))
+                var found = await dbContext
+                    .PartyPeople.AsNoTracking()
+                    .Where(p =>
+                        p.TenantId == tenantId
+                        && !p.IsDeleted
+                        && p.FullName != null
+                        && chunk.Contains(p.FullName)
+                    )
                     .Select(p => new { p.FullName, p.PartyId })
                     .ToListAsync(cancellationToken);
                 foreach (var f in found)
@@ -129,9 +147,11 @@ internal static class PartyBatchDeduplicationMatcher
         {
             foreach (var chunk in variants.Chunk(200))
             {
-                var found = await dbContext.PartyOrganizations
-                    .AsNoTracking()
-                    .Where(o => o.TenantId == tenantId && !o.IsDeleted && chunk.Contains(o.LegalName))
+                var found = await dbContext
+                    .PartyOrganizations.AsNoTracking()
+                    .Where(o =>
+                        o.TenantId == tenantId && !o.IsDeleted && chunk.Contains(o.LegalName)
+                    )
                     .Select(o => new { o.LegalName, o.PartyId })
                     .ToListAsync(cancellationToken);
                 foreach (var f in found)
@@ -141,9 +161,14 @@ internal static class PartyBatchDeduplicationMatcher
 
         foreach (var chunk in variants.Chunk(200))
         {
-            var foundParties = await dbContext.Parties
-                .AsNoTracking()
-                .Where(p => p.TenantId == tenantId && !p.IsDeleted && p.Type == partyType && chunk.Contains(p.DisplayName))
+            var foundParties = await dbContext
+                .Parties.AsNoTracking()
+                .Where(p =>
+                    p.TenantId == tenantId
+                    && !p.IsDeleted
+                    && p.Type == partyType
+                    && chunk.Contains(p.DisplayName)
+                )
                 .Select(p => new { p.DisplayName, p.Id })
                 .ToListAsync(cancellationToken);
             foreach (var p in foundParties)
@@ -162,7 +187,12 @@ internal static class PartyBatchDeduplicationMatcher
         var searchTerms = new HashSet<string>(StringComparer.Ordinal);
         foreach (var name in unresolved)
         {
-            foreach (var (_, tokenTerms) in PartyLookupSearchCandidateTerms.BuildVersionedQueryTokenTerms(name))
+            foreach (
+                var (
+                    _,
+                    tokenTerms
+                ) in PartyLookupSearchCandidateTerms.BuildVersionedQueryTokenTerms(name)
+            )
             {
                 if (tokenTerms.Count == 0)
                     continue;
@@ -177,9 +207,11 @@ internal static class PartyBatchDeduplicationMatcher
 
         foreach (var termChunk in searchTerms.Chunk(200))
         {
-            var ids = await dbContext.PartyLookupSearchTerms
-                .AsNoTracking()
-                .Where(t => t.TenantId == tenantId && t.PartyType == partyType && termChunk.Contains(t.Term))
+            var ids = await dbContext
+                .PartyLookupSearchTerms.AsNoTracking()
+                .Where(t =>
+                    t.TenantId == tenantId && t.PartyType == partyType && termChunk.Contains(t.Term)
+                )
                 .Select(t => t.PartyId)
                 .Distinct()
                 .ToListAsync(cancellationToken);
@@ -203,9 +235,14 @@ internal static class PartyBatchDeduplicationMatcher
         {
             if (partyType == PartyType.Person)
             {
-                var found = await dbContext.PartyPeople
-                    .AsNoTracking()
-                    .Where(p => p.TenantId == tenantId && !p.IsDeleted && idChunk.Contains(p.PartyId) && p.FullName != null)
+                var found = await dbContext
+                    .PartyPeople.AsNoTracking()
+                    .Where(p =>
+                        p.TenantId == tenantId
+                        && !p.IsDeleted
+                        && idChunk.Contains(p.PartyId)
+                        && p.FullName != null
+                    )
                     .Select(p => new { p.FullName, p.PartyId })
                     .ToListAsync(cancellationToken);
                 foreach (var f in found)
@@ -213,18 +250,25 @@ internal static class PartyBatchDeduplicationMatcher
             }
             else
             {
-                var found = await dbContext.PartyOrganizations
-                    .AsNoTracking()
-                    .Where(o => o.TenantId == tenantId && !o.IsDeleted && idChunk.Contains(o.PartyId))
+                var found = await dbContext
+                    .PartyOrganizations.AsNoTracking()
+                    .Where(o =>
+                        o.TenantId == tenantId && !o.IsDeleted && idChunk.Contains(o.PartyId)
+                    )
                     .Select(o => new { o.LegalName, o.PartyId })
                     .ToListAsync(cancellationToken);
                 foreach (var f in found)
                     result.TryAdd(f.LegalName, f.PartyId);
             }
 
-            var parties = await dbContext.Parties
-                .AsNoTracking()
-                .Where(p => p.TenantId == tenantId && !p.IsDeleted && p.Type == partyType && idChunk.Contains(p.Id))
+            var parties = await dbContext
+                .Parties.AsNoTracking()
+                .Where(p =>
+                    p.TenantId == tenantId
+                    && !p.IsDeleted
+                    && p.Type == partyType
+                    && idChunk.Contains(p.Id)
+                )
                 .Select(p => new { p.DisplayName, p.Id })
                 .ToListAsync(cancellationToken);
             foreach (var p in parties)

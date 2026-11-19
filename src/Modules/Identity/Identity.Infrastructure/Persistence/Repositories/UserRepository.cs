@@ -30,7 +30,10 @@ public partial class UserRepository : Repository<User, Guid>, IUserRepository
         return await AsQueryable()
             .IgnoreQueryFilters()
             .Include(u => u.Tenant)
-            .FirstOrDefaultAsync(u => u.Username == identifier || u.Email == identifier, ct);
+            .FirstOrDefaultAsync(
+                u => !u.IsDeleted && (u.Username == identifier || u.Email == identifier),
+                ct
+            );
     }
 
     /// <summary>
@@ -42,7 +45,9 @@ public partial class UserRepository : Repository<User, Guid>, IUserRepository
         CancellationToken ct = default
     )
     {
-        var query = AsNoTracking().IgnoreQueryFilters().Where(u => u.Email == email);
+        var query = AsNoTracking()
+            .IgnoreQueryFilters()
+            .Where(u => !u.IsDeleted && u.Email == email);
 
         if (tenantId.HasValue)
         {
@@ -52,6 +57,38 @@ public partial class UserRepository : Repository<User, Guid>, IUserRepository
         return await query.FirstOrDefaultAsync(ct);
     }
 
+    /// <inheritdoc />
+    public async Task<User?> GetByIdIgnoreFiltersAsync(Guid id, CancellationToken ct = default)
+    {
+        return await AsQueryable()
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Include(u => u.Tenant)
+            .FirstOrDefaultAsync(u => u.Id == id && !u.IsDeleted, ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<User?> GetByIdTrackedWithTenantAsync(Guid id, CancellationToken ct = default)
+    {
+        return await AsQueryableIgnoreFilters()
+            .Include(u => u.Tenant)
+            .FirstOrDefaultAsync(u => u.Id == id && !u.IsDeleted, ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<User>> FindByEmailAcrossTenantsAsync(
+        string email,
+        CancellationToken ct = default
+    )
+    {
+        var normalized = email.Trim().ToLowerInvariant();
+        return await AsQueryable()
+            .IgnoreQueryFilters()
+            .Include(u => u.Tenant)
+            .Where(u => !u.IsDeleted && u.Email != null && u.Email.ToLower() == normalized)
+            .ToListAsync(ct);
+    }
+
     /// <summary>
     /// Retrieves a user by phone number without tracking, bypassing ambient tenant filters.
     /// </summary>
@@ -59,7 +96,7 @@ public partial class UserRepository : Repository<User, Guid>, IUserRepository
     {
         return await AsNoTracking()
             .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(u => u.PhoneNumber == phone, ct);
+            .FirstOrDefaultAsync(u => !u.IsDeleted && u.PhoneNumber == phone, ct);
     }
 
     /// <summary>
@@ -82,7 +119,10 @@ public partial class UserRepository : Repository<User, Guid>, IUserRepository
         return await AsNoTracking()
             .IgnoreQueryFilters()
             .AnyAsync(
-                u => u.Username == username && (!excludeId.HasValue || u.Id != excludeId.Value),
+                u =>
+                    !u.IsDeleted
+                    && u.Username == username
+                    && (!excludeId.HasValue || u.Id != excludeId.Value),
                 ct
             );
     }
@@ -99,7 +139,10 @@ public partial class UserRepository : Repository<User, Guid>, IUserRepository
         return await AsNoTracking()
             .IgnoreQueryFilters()
             .AnyAsync(
-                u => u.Email == email && (!excludeId.HasValue || u.Id != excludeId.Value),
+                u =>
+                    !u.IsDeleted
+                    && u.Email == email
+                    && (!excludeId.HasValue || u.Id != excludeId.Value),
                 ct
             );
     }

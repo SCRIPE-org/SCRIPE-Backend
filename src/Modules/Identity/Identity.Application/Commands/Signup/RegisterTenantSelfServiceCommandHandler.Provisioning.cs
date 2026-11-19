@@ -27,7 +27,9 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
     /// <summary>
     /// Provisions the tenant, default subdomain, settings, system roles, and pre-activated owner admin in one transaction.
     /// </summary>
-    private async Task<Result<(Guid TenantId, string TenantCode, Guid AdminId, AdminEntity SuperAdminUser)>> ProvisionTenantWorkspaceAsync(
+    private async Task<
+        Result<(Guid TenantId, string TenantCode, Guid AdminId, AdminEntity SuperAdminUser)>
+    > ProvisionTenantWorkspaceAsync(
         RegisterTenantSelfServiceCommand request,
         string email,
         string subdomain,
@@ -209,7 +211,6 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
                 "This subdomain is already taken. Please choose another."
             );
         }
-
 
         return (tenantId, tenantCode, adminId, superAdminUser);
     }

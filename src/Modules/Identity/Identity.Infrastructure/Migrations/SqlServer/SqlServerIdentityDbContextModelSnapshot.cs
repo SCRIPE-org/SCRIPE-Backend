@@ -1768,8 +1768,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnName("ButtonLabel");
 
                     b.Property<string>("ClaimMappingJson")
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
                         .HasColumnName("ClaimMappingJson");
 
                     b.Property<string>("ClientId")
@@ -1892,6 +1892,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("TokenEndpoint");
+
+                    b.Property<bool>("TrustIdpMfa")
+                        .HasColumnType("bit")
+                        .HasColumnName("TrustIdpMfa");
 
                     b.Property<string>("UserInformationEndpoint")
                         .HasMaxLength(500)

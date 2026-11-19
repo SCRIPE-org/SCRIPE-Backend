@@ -25,6 +25,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
     private readonly IEmailSender _emailSender;
     private readonly ILogger<ResetPasswordWithOtpCommandHandler> _logger;
     private readonly ILocalizer _l;
+    private readonly ITenantPasswordValidator? _passwordValidator;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ResetPasswordWithOtpCommandHandler"/> class.
@@ -38,7 +39,8 @@ public sealed class ResetPasswordWithOtpCommandHandler
         IAccountRevocationCache revocationCache,
         IEmailSender emailSender,
         ILogger<ResetPasswordWithOtpCommandHandler> logger,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ITenantPasswordValidator? passwordValidator = null
     )
     {
         _otpService = otpService;
@@ -50,6 +52,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
         _emailSender = emailSender;
         _logger = logger;
         _l = localizer;
+        _passwordValidator = passwordValidator;
     }
 
     /// <summary>
@@ -79,7 +82,20 @@ public sealed class ResetPasswordWithOtpCommandHandler
             return Result.Failure(Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user")));
         }
 
-        // Update password
+        if (_passwordValidator is not null)
+        {
+            var policyResult = await _passwordValidator.ValidateAsync(
+                request.NewPassword,
+                user.TenantId,
+                ct
+            );
+            if (policyResult.IsFailure)
+            {
+                return policyResult.Error;
+            }
+        }
+
+        // Update password and explicitly attach modified AsNoTracking() user entity
         user.PasswordHash = _passwordHasher.Hash(request.NewPassword);
 
         // Invalidate all password reset OTPs
@@ -88,6 +104,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
         // Reset failed login attempts
         user.FailedLoginAttempts = 0;
         user.LockoutEnd = null;
+        _userRepository.Update(user);
 
         // OWASP ASVS V3.3.3: invalidate ALL active sessions after a successful password
         // reset — mirrors AdminResetPasswordWithOtpCommandHandler. Password reset is the

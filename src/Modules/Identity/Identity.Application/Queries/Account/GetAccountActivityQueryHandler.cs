@@ -118,8 +118,14 @@ public sealed class GetAccountActivityQueryHandler
             if (
                 !string.IsNullOrWhiteSpace(request.Search)
                 && !log.EventType.Contains(request.Search, StringComparison.OrdinalIgnoreCase)
-                && !(log.Endpoint?.Contains(request.Search, StringComparison.OrdinalIgnoreCase) ?? false)
-                && !(log.CorrelationId?.Contains(request.Search, StringComparison.OrdinalIgnoreCase) ?? false)
+                && !(
+                    log.Endpoint?.Contains(request.Search, StringComparison.OrdinalIgnoreCase)
+                    ?? false
+                )
+                && !(
+                    log.CorrelationId?.Contains(request.Search, StringComparison.OrdinalIgnoreCase)
+                    ?? false
+                )
             )
             {
                 continue;
@@ -208,13 +214,14 @@ public sealed class GetAccountActivityQueryHandler
     private static bool IsFailureEvent(AuditLog log) =>
         (log.StatusCode is int code && code >= 400)
         || !log.IsSuccess
-        || log.EventType is AuditEventTypes.LoginFailed
-            or AuditEventTypes.AccessDenied
-            or AuditEventTypes.AccountLocked
-            or AuditEventTypes.PrivilegeEscalationAttempt
-            or "Account.SudoVerificationFailed"
-            or "Account.SudoPolicyDowngradeRefused"
-            or "Account.SudoBruteForceLockout";
+        || log.EventType
+            is AuditEventTypes.LoginFailed
+                or AuditEventTypes.AccessDenied
+                or AuditEventTypes.AccountLocked
+                or AuditEventTypes.PrivilegeEscalationAttempt
+                or "Account.SudoVerificationFailed"
+                or "Account.SudoPolicyDowngradeRefused"
+                or "Account.SudoBruteForceLockout";
 
     private static bool MatchesOutcomeFilter(bool isFailure, string? outcomeFilter)
     {

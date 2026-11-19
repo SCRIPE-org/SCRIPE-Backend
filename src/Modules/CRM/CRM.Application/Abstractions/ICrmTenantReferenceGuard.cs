@@ -8,7 +8,11 @@ namespace CRM.Application.Abstractions;
 /// </summary>
 public interface ICrmTenantReferenceGuard
 {
-    Task<Result<Guid>> VerifyPartyAsync(Guid tenantId, Guid partyOrRefId, CancellationToken ct = default);
+    Task<Result<Guid>> VerifyPartyAsync(
+        Guid tenantId,
+        Guid partyOrRefId,
+        CancellationToken ct = default
+    );
     Task<Error?> VerifyLeadAsync(Guid tenantId, Guid leadId, CancellationToken ct = default);
     Task<Error?> VerifyActiveUserAsync(Guid tenantId, Guid userId, CancellationToken ct = default);
     Task<Error?> VerifyActiveTeamAsync(Guid tenantId, Guid teamId, CancellationToken ct = default);

@@ -59,7 +59,7 @@ public static partial class CourtMaps
             HourlyRate = court.HourlyRate,
             IsIndoor = court.IsIndoor,
             Capacity = court.Capacity,
-            IsActive = court.IsActive
+            IsActive = court.IsActive,
         };
     }
 
@@ -76,7 +76,7 @@ public static partial class CourtMaps
             Id = cluster.Id,
             Name = cluster.Name,
             SurfaceTypes = [.. cluster.SurfaceTypes],
-            Courts = cluster.Courts.Select(ToMapModel).ToList()
+            Courts = cluster.Courts.Select(ToMapModel).ToList(),
         };
     }
 
@@ -102,5 +102,6 @@ public static partial class CourtMaps
     /// </summary>
     /// <param name="cluster">The source court cluster domain entity.</param>
     /// <returns>A mapped <see cref="CourtClusterDto"/> instance.</returns>
-    public static CourtClusterDto ToClusterDto(this CourtCluster cluster) => cluster.ToMapModel().ToClusterDto();
+    public static CourtClusterDto ToClusterDto(this CourtCluster cluster) =>
+        cluster.ToMapModel().ToClusterDto();
 }

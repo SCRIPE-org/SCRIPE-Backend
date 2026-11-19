@@ -266,9 +266,7 @@ public sealed class SyncAdminRolesCommandHandlerTests
             CancellationToken.None
         );
 
-        result
-            .IsFailure.Should()
-            .BeTrue();
+        result.IsFailure.Should().BeTrue();
         await _adminRepository
             .DidNotReceive()
             .RemoveRolesByScopeAsync(

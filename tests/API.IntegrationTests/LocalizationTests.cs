@@ -61,9 +61,7 @@ public class LocalizationTests
             var localizedString = localizer["auth.invalidCredentials"];
 
             // Assert
-            localizedString
-                .ResourceNotFound.Should()
-                .BeFalse();
+            localizedString.ResourceNotFound.Should().BeFalse();
             localizedString.Value.Should().Be(expectedTranslation);
         }
         finally
@@ -119,9 +117,7 @@ public class LocalizationTests
 
             // Assert
             // Since the dummy path doesn't exist, it must have resolved via AppContext.BaseDirectory (Tier 1)
-            localizedString
-                .ResourceNotFound.Should()
-                .BeFalse();
+            localizedString.ResourceNotFound.Should().BeFalse();
             localizedString.Value.Should().Be("Invalid username or password");
         }
         finally
@@ -195,9 +191,7 @@ public class LocalizationTests
                 var localizedString = localizer["test.key"];
 
                 // Assert
-                localizedString
-                    .ResourceNotFound.Should()
-                    .BeFalse();
+                localizedString.ResourceNotFound.Should().BeFalse();
                 localizedString.Value.Should().Be("Hello Tier 2");
             }
             finally

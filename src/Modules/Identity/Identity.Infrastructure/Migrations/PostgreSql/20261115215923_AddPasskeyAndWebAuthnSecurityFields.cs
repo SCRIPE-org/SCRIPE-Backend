@@ -20,7 +20,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 oldClrType: typeof(string),
                 oldType: "character varying(200)",
                 oldMaxLength: 200,
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "challenge_token",
@@ -28,7 +29,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "web_authn_challenges",
                 type: "character varying(128)",
                 maxLength: 128,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "options_json",
@@ -36,7 +38,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "web_authn_challenges",
                 type: "character varying(50000)",
                 maxLength: 50000,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "allowed_cidrs_json",
@@ -44,7 +47,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "personal_access_tokens",
                 type: "character varying(2048)",
                 maxLength: 2048,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "transports",
@@ -56,7 +60,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 oldClrType: typeof(string),
                 oldType: "character varying(100)",
                 oldMaxLength: 100,
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "device_name",
@@ -67,7 +72,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 nullable: false,
                 oldClrType: typeof(string),
                 oldType: "character varying(100)",
-                oldMaxLength: 100);
+                oldMaxLength: 100
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "attestation_type",
@@ -78,7 +84,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 nullable: false,
                 oldClrType: typeof(string),
                 oldType: "character varying(20)",
-                oldMaxLength: 20);
+                oldMaxLength: 20
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "attachment_mode",
@@ -86,7 +93,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "admin_passkeys",
                 type: "character varying(32)",
                 maxLength: 32,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "device_type",
@@ -94,7 +102,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "admin_passkeys",
                 type: "character varying(32)",
                 maxLength: 32,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<bool>(
                 name: "is_backed_up",
@@ -102,7 +111,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "admin_passkeys",
                 type: "boolean",
                 nullable: false,
-                defaultValue: false);
+                defaultValue: false
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "user_handle",
@@ -110,19 +120,22 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "admin_passkeys",
                 type: "bytea",
                 maxLength: 256,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_web_authn_challenges_challenge_ceremony_type",
                 schema: "identity",
                 table: "web_authn_challenges",
-                columns: new[] { "challenge", "ceremony_type" });
+                columns: new[] { "challenge", "ceremony_type" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_web_authn_challenges_challenge_token",
                 schema: "identity",
                 table: "web_authn_challenges",
-                column: "challenge_token");
+                column: "challenge_token"
+            );
         }
 
         /// <inheritdoc />
@@ -131,47 +144,56 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
             migrationBuilder.DropIndex(
                 name: "IX_web_authn_challenges_challenge_ceremony_type",
                 schema: "identity",
-                table: "web_authn_challenges");
+                table: "web_authn_challenges"
+            );
 
             migrationBuilder.DropIndex(
                 name: "IX_web_authn_challenges_challenge_token",
                 schema: "identity",
-                table: "web_authn_challenges");
+                table: "web_authn_challenges"
+            );
 
             migrationBuilder.DropColumn(
                 name: "challenge_token",
                 schema: "identity",
-                table: "web_authn_challenges");
+                table: "web_authn_challenges"
+            );
 
             migrationBuilder.DropColumn(
                 name: "options_json",
                 schema: "identity",
-                table: "web_authn_challenges");
+                table: "web_authn_challenges"
+            );
 
             migrationBuilder.DropColumn(
                 name: "allowed_cidrs_json",
                 schema: "identity",
-                table: "personal_access_tokens");
+                table: "personal_access_tokens"
+            );
 
             migrationBuilder.DropColumn(
                 name: "attachment_mode",
                 schema: "identity",
-                table: "admin_passkeys");
+                table: "admin_passkeys"
+            );
 
             migrationBuilder.DropColumn(
                 name: "device_type",
                 schema: "identity",
-                table: "admin_passkeys");
+                table: "admin_passkeys"
+            );
 
             migrationBuilder.DropColumn(
                 name: "is_backed_up",
                 schema: "identity",
-                table: "admin_passkeys");
+                table: "admin_passkeys"
+            );
 
             migrationBuilder.DropColumn(
                 name: "user_handle",
                 schema: "identity",
-                table: "admin_passkeys");
+                table: "admin_passkeys"
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "origin",
@@ -183,7 +205,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 oldClrType: typeof(string),
                 oldType: "character varying(300)",
                 oldMaxLength: 300,
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "transports",
@@ -195,7 +218,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 oldClrType: typeof(string),
                 oldType: "character varying(200)",
                 oldMaxLength: 200,
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "device_name",
@@ -206,7 +230,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 nullable: false,
                 oldClrType: typeof(string),
                 oldType: "character varying(200)",
-                oldMaxLength: 200);
+                oldMaxLength: 200
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "attestation_type",
@@ -217,7 +242,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 nullable: false,
                 oldClrType: typeof(string),
                 oldType: "character varying(64)",
-                oldMaxLength: 64);
+                oldMaxLength: 64
+            );
         }
     }
 }

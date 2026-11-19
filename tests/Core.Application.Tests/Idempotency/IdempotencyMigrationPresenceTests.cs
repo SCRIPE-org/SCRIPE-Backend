@@ -7,6 +7,7 @@ using Core.Infrastructure.Architecture;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
 using CustomFields.Infrastructure.Persistence;
+using DataTransfer.Infrastructure.Persistence;
 using Entitlements.Infrastructure.Persistence;
 using Finance.Infrastructure.Persistence;
 using Hrms.Infrastructure.Persistence;
@@ -47,6 +48,7 @@ public sealed partial class IdempotencyMigrationPresenceTests
         services.AddModuleReceiptContext<ComplianceDbContext>("Compliance");
         services.AddModuleReceiptContext<CoreDbContext>("Core");
         services.AddModuleReceiptContext<CustomFieldsDbContext>("CustomFields");
+        services.AddModuleReceiptContext<DataTransferDbContext>("DataTransfer");
         services.AddModuleReceiptContext<EntitlementsDbContext>("Entitlements");
         services.AddModuleReceiptContext<FinanceDbContext>("Finance");
         services.AddModuleReceiptContext<HrmsDbContext>("Hrms");
@@ -64,18 +66,18 @@ public sealed partial class IdempotencyMigrationPresenceTests
     }
 
     /// <summary>
-    /// Verifies that all 18 registered receipt DbContexts have idempotency receipt migrations
+    /// Verifies that all 19 registered receipt DbContexts have idempotency receipt schema migrations
     /// across SQL Server, Oracle, and PostgreSQL with required table and index definitions.
     /// </summary>
     [Fact]
-    public void EveryRegisteredDbContext_HasAddIdempotencyReceiptsMigration_OnDisk_ForAllThreeProviders()
+    public void EveryRegisteredDbContext_HasIdempotencyReceiptSchema_OnDisk_ForAllThreeProviders()
     {
         var services = CreateRegisteredModuleServices();
         var sp = services.BuildServiceProvider();
 
         var registrations = sp.GetServices<ModuleReceiptRegistration>().ToList();
         Assert.NotEmpty(registrations);
-        Assert.Equal(18, registrations.Count); // 17 modules + Core
+        Assert.Equal(19, registrations.Count); // 18 modules + Core
 
         var backendRoot = FindBackendRootDirectory();
         var failureReports = new List<string>();
@@ -114,31 +116,38 @@ public sealed partial class IdempotencyMigrationPresenceTests
                     continue;
                 }
 
-                // Look for *IdempotencyReceipts.cs (excluding *.Designer.cs)
+                // A receipt table can be created by its own migration or the module's initial migration.
                 var migrationFiles = Directory
-                    .GetFiles(migrationsDir, "*IdempotencyReceipts.cs")
+                    .GetFiles(migrationsDir, "*.cs")
                     .Where(f => !f.EndsWith(".Designer.cs", StringComparison.OrdinalIgnoreCase))
+                    .Where(f =>
+                        !f.EndsWith("DbContextModelSnapshot.cs", StringComparison.OrdinalIgnoreCase)
+                    )
                     .ToList();
 
-                if (migrationFiles.Count == 0)
+                var receiptMigrationContent = string.Join(
+                    Environment.NewLine,
+                    migrationFiles.Select(File.ReadAllText)
+                );
+                var normalizedMigrationContent = new string(
+                    receiptMigrationContent.Where(char.IsLetterOrDigit).ToArray()
+                );
+
+                if (
+                    !normalizedMigrationContent.Contains(
+                        "IdempotencyReceipts",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
                 {
                     failureReports.Add(
-                        $"[{moduleName} - {contextType.Name}] Missing AddIdempotencyReceipts migration file for provider '{provider}' in {migrationsDir}"
+                        $"[{moduleName} - {contextType.Name}] No migration creates the IdempotencyReceipts table for provider '{provider}' in {migrationsDir}"
                     );
                     continue;
                 }
 
-                // Verify file content includes idempotency receipts table & index definitions
-                var content = File.ReadAllText(migrationFiles[0]);
-                if (!content.Contains("IdempotencyReceipts", StringComparison.OrdinalIgnoreCase))
-                {
-                    failureReports.Add(
-                        $"[{moduleName} - {provider}] Migration file {Path.GetFileName(migrationFiles[0])} does not create IdempotencyReceipts table."
-                    );
-                }
-
                 if (
-                    !content.Contains(
+                    !receiptMigrationContent.Contains(
                         "IX_idemp_rcpt_ten_act_op_key",
                         StringComparison.OrdinalIgnoreCase
                     )
@@ -150,7 +159,7 @@ public sealed partial class IdempotencyMigrationPresenceTests
                 }
 
                 if (
-                    !content.Contains(
+                    !receiptMigrationContent.Contains(
                         "IX_idemp_rcpt_expires_at",
                         StringComparison.OrdinalIgnoreCase
                     )
@@ -165,9 +174,9 @@ public sealed partial class IdempotencyMigrationPresenceTests
             }
         }
 
-        // Assert zero missing migration files across all 18 contexts * 3 providers = 54 migrations
+        // Assert zero missing receipt schemas across all 19 contexts * 3 providers = 57 providers
         Assert.Empty(failureReports);
-        Assert.Equal(18 * 3, verifiedMigrationsCount); // Exactly 54 verified provider migrations
+        Assert.Equal(19 * 3, verifiedMigrationsCount); // Exactly 57 verified provider migrations
     }
 
     /// <summary>

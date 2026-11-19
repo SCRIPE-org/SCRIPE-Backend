@@ -59,7 +59,11 @@ internal static class PartyDataExchangeHelpers
     public static bool TryParseBool(string? raw, out bool value) =>
         SpreadsheetValueNormalizer.TryParseBooleanStrict(raw, out value);
 
-    public static bool TryParseUtcDateTime(string? raw, string? timeZoneId, out DateTime utcValue) =>
+    public static bool TryParseUtcDateTime(
+        string? raw,
+        string? timeZoneId,
+        out DateTime utcValue
+    ) =>
         SpreadsheetValueNormalizer.TryParseDateTimeUtcStrict(
             raw,
             explicitFormat: null,
@@ -89,10 +93,13 @@ internal static class PartyDataExchangeHelpers
 
         foreach (var candidate in Enum.GetValues<TEnum>())
         {
-            if (string.Equals(
+            if (
+                string.Equals(
                     SpreadsheetValueNormalizer.NormalizeTokenKey(candidate.ToString()),
                     normalizedKey,
-                    StringComparison.Ordinal))
+                    StringComparison.Ordinal
+                )
+            )
             {
                 value = candidate;
                 return true;
@@ -174,9 +181,15 @@ internal static class PartyDataExchangeHelpers
         if (type == ContactPointType.Email)
         {
             var normalizedEmail = NormalizeContactValue(ContactPointType.Email, raw);
-            if (string.IsNullOrWhiteSpace(normalizedEmail)
+            if (
+                string.IsNullOrWhiteSpace(normalizedEmail)
                 || !System.Net.Mail.MailAddress.TryCreate(normalizedEmail, out var parsed)
-                || !string.Equals(parsed.Address, normalizedEmail, StringComparison.OrdinalIgnoreCase))
+                || !string.Equals(
+                    parsed.Address,
+                    normalizedEmail,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
             {
                 errorCode = "INVALID_EMAIL";
                 errorMessage = $"Email '{raw}' is invalid.";
@@ -220,24 +233,34 @@ internal static class PartyDataExchangeHelpers
 
     public static string? NormalizeContactValue(ContactPointType type, string? rawValue)
     {
-        if (string.IsNullOrWhiteSpace(rawValue) || SpreadsheetValueNormalizer.IsNullPlaceholder(rawValue))
+        if (
+            string.IsNullOrWhiteSpace(rawValue)
+            || SpreadsheetValueNormalizer.IsNullPlaceholder(rawValue)
+        )
             return null;
 
         return type switch
         {
-            ContactPointType.Email => SpreadsheetValueNormalizer.NormalizeEmailAddress(rawValue)?.ToLowerInvariant() is { Length: > 0 } e ? e : null,
-            ContactPointType.Phone or ContactPointType.Fax => SpreadsheetValueNormalizer.NormalizePhoneNumber(rawValue) is { Length: > 0 } p ? p : null,
+            ContactPointType.Email => SpreadsheetValueNormalizer
+                .NormalizeEmailAddress(rawValue)
+                ?.ToLowerInvariant()
+                is { Length: > 0 } e
+                ? e
+                : null,
+            ContactPointType.Phone or ContactPointType.Fax =>
+                SpreadsheetValueNormalizer.NormalizePhoneNumber(rawValue) is { Length: > 0 } p
+                    ? p
+                    : null,
             _ => rawValue.Trim(),
         };
     }
 
     public static string FormatUtcTimestamp(DateTime value)
     {
-        var utc = value.Kind == DateTimeKind.Utc
-            ? value
-            : value.Kind == DateTimeKind.Local
-                ? value.ToUniversalTime()
-                : DateTime.SpecifyKind(value, DateTimeKind.Utc);
+        var utc =
+            value.Kind == DateTimeKind.Utc ? value
+            : value.Kind == DateTimeKind.Local ? value.ToUniversalTime()
+            : DateTime.SpecifyKind(value, DateTimeKind.Utc);
         return utc.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
     }
 
@@ -263,8 +286,10 @@ internal static class PartyDataExchangeHelpers
         if (normalized is null)
             return;
 
-        var localContacts = db.ContactPoints.Local
-            .Where(c => !c.IsDeleted && c.TenantId == tenantId && c.PartyId == partyId && c.Type == type)
+        var localContacts = db
+            .ContactPoints.Local.Where(c =>
+                !c.IsDeleted && c.TenantId == tenantId && c.PartyId == partyId && c.Type == type
+            )
             .ToList();
 
         List<ContactPoint> candidates;
@@ -274,8 +299,10 @@ internal static class PartyDataExchangeHelpers
         }
         else
         {
-            var dbContacts = await db.ContactPoints
-                .Where(c => !c.IsDeleted && c.TenantId == tenantId && c.PartyId == partyId && c.Type == type)
+            var dbContacts = await db
+                .ContactPoints.Where(c =>
+                    !c.IsDeleted && c.TenantId == tenantId && c.PartyId == partyId && c.Type == type
+                )
                 .ToListAsync(ct);
 
             candidates = [.. dbContacts];
@@ -287,22 +314,29 @@ internal static class PartyDataExchangeHelpers
         }
 
         var utcNow = DateTime.UtcNow;
-        var comparer = type == ContactPointType.Email
-            ? StringComparison.OrdinalIgnoreCase
-            : StringComparison.Ordinal;
+        var comparer =
+            type == ContactPointType.Email
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
 
         var matchingValue = candidates.FirstOrDefault(c =>
-            string.Equals(NormalizeContactValue(type, c.Value) ?? c.Value, normalized, comparer));
+            string.Equals(NormalizeContactValue(type, c.Value) ?? c.Value, normalized, comparer)
+        );
         if (matchingValue is not null)
         {
-            foreach (var otherPrimary in candidates.Where(c => c.IsPrimary && c.Id != matchingValue.Id))
+            foreach (
+                var otherPrimary in candidates.Where(c => c.IsPrimary && c.Id != matchingValue.Id)
+            )
             {
                 otherPrimary.IsPrimary = false;
                 otherPrimary.ModifiedAt = utcNow;
                 otherPrimary.ModifiedBy = actorUserId;
             }
 
-            if (!matchingValue.IsPrimary || !string.Equals(matchingValue.Value, normalized, StringComparison.Ordinal))
+            if (
+                !matchingValue.IsPrimary
+                || !string.Equals(matchingValue.Value, normalized, StringComparison.Ordinal)
+            )
             {
                 matchingValue.Value = normalized;
                 matchingValue.IsPrimary = true;
@@ -372,7 +406,12 @@ internal static class PartyDataExchangeHelpers
         var searchTerms = new HashSet<string>(StringComparer.Ordinal);
         foreach (var name in names)
         {
-            foreach (var (_, tokenTerms) in PartyLookupSearchCandidateTerms.BuildVersionedQueryTokenTerms(name))
+            foreach (
+                var (
+                    _,
+                    tokenTerms
+                ) in PartyLookupSearchCandidateTerms.BuildVersionedQueryTokenTerms(name)
+            )
             {
                 if (tokenTerms.Count == 0)
                     continue;
@@ -386,8 +425,8 @@ internal static class PartyDataExchangeHelpers
 
         foreach (var chunk in searchTerms.Chunk(200))
         {
-            var query = db.PartyLookupSearchTerms
-                .AsNoTracking()
+            var query = db
+                .PartyLookupSearchTerms.AsNoTracking()
                 .Where(t => t.TenantId == tenantId && chunk.Contains(t.Term));
             if (partyType.HasValue)
                 query = query.Where(t => t.PartyType == partyType.Value);
@@ -399,7 +438,9 @@ internal static class PartyDataExchangeHelpers
         return candidateIds;
     }
 
-    public static async Task<Dictionary<Guid, List<ContactPoint>>> PreloadExistingContactPointsAsync(
+    public static async Task<
+        Dictionary<Guid, List<ContactPoint>>
+    > PreloadExistingContactPointsAsync(
         PartyKernelDbContext db,
         Guid tenantId,
         IReadOnlyCollection<Guid> partyIds,
@@ -412,9 +453,13 @@ internal static class PartyDataExchangeHelpers
 
         foreach (var chunk in partyIds.Where(id => id != Guid.Empty).Distinct().Chunk(200))
         {
-            var contacts = await db.ContactPoints
-                .Where(c => !c.IsDeleted && c.TenantId == tenantId && chunk.Contains(c.PartyId)
-                    && (c.Type == ContactPointType.Email || c.Type == ContactPointType.Phone))
+            var contacts = await db
+                .ContactPoints.Where(c =>
+                    !c.IsDeleted
+                    && c.TenantId == tenantId
+                    && chunk.Contains(c.PartyId)
+                    && (c.Type == ContactPointType.Email || c.Type == ContactPointType.Phone)
+                )
                 .ToListAsync(ct);
 
             foreach (var c in contacts)
@@ -452,13 +497,15 @@ internal static class PartyDataExchangeHelpers
         }
 
         var utcNow = DateTime.UtcNow;
-        var comparer = type == ContactPointType.Email
-            ? StringComparison.OrdinalIgnoreCase
-            : StringComparison.Ordinal;
+        var comparer =
+            type == ContactPointType.Email
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
         var ofType = partyContacts.Where(c => c.Type == type && !c.IsDeleted).ToList();
 
         var matchingValue = ofType.FirstOrDefault(c =>
-            string.Equals(NormalizeContactValue(type, c.Value) ?? c.Value, normalized, comparer));
+            string.Equals(NormalizeContactValue(type, c.Value) ?? c.Value, normalized, comparer)
+        );
         if (matchingValue is not null)
         {
             foreach (var otherPrimary in ofType.Where(c => c.IsPrimary && c.Id != matchingValue.Id))
@@ -468,7 +515,10 @@ internal static class PartyDataExchangeHelpers
                 otherPrimary.ModifiedBy = actorUserId;
             }
 
-            if (!matchingValue.IsPrimary || !string.Equals(matchingValue.Value, normalized, StringComparison.Ordinal))
+            if (
+                !matchingValue.IsPrimary
+                || !string.Equals(matchingValue.Value, normalized, StringComparison.Ordinal)
+            )
             {
                 matchingValue.Value = normalized;
                 matchingValue.IsPrimary = true;

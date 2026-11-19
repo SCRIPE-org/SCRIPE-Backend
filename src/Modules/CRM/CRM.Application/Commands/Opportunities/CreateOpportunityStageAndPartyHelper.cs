@@ -15,7 +15,9 @@ internal static class CreateOpportunityStageAndPartyHelper
     )
     {
         var hasExplicitTargetStage = !string.IsNullOrWhiteSpace(rawTargetStageKey);
-        var targetStageKey = hasExplicitTargetStage ? rawTargetStageKey!.Trim() : "default.discovery";
+        var targetStageKey = hasExplicitTargetStage
+            ? rawTargetStageKey!.Trim()
+            : "default.discovery";
 
         if (targetStageKey is "default.closed_won" or "default.closed_lost")
         {
@@ -50,7 +52,11 @@ internal static class CreateOpportunityStageAndPartyHelper
     )
     {
         var proposalStage = pipeline.Stages.FirstOrDefault(s => s.StageKey == "default.proposal");
-        if (proposalStage != null && stage.SortOrder >= proposalStage.SortOrder && !partyId.HasValue)
+        if (
+            proposalStage != null
+            && stage.SortOrder >= proposalStage.SortOrder
+            && !partyId.HasValue
+        )
         {
             return Error.Validation(
                 "CRM_OPPORTUNITY_PARTY_REQUIRED",
@@ -70,7 +76,11 @@ internal static class CreateOpportunityStageAndPartyHelper
     {
         if (featureChecker is not null)
         {
-            var maxOpportunities = await featureChecker.GetLimitAsync(tenantId, "CRM.MaxOpportunities", ct);
+            var maxOpportunities = await featureChecker.GetLimitAsync(
+                tenantId,
+                "CRM.MaxOpportunities",
+                ct
+            );
             if (maxOpportunities == 0)
             {
                 return Error.Validation(

@@ -54,8 +54,10 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
     {
         return source switch
         {
-            Edition edition when destinationType == typeof(EditionResponse) =>
-                edition.ToResponse(_ids, mapper),
+            Edition edition when destinationType == typeof(EditionResponse) => edition.ToResponse(
+                _ids,
+                mapper
+            ),
             Edition edition when destinationType == typeof(EditionListResponse) =>
                 edition.ToListResponse(_ids),
             TenantSubscription subscription when destinationType == typeof(SubscriptionResponse) =>
@@ -66,8 +68,10 @@ public sealed class EntitlementsMappingRule : IDeclaredObjectMappingRule
             TenantFeatureOverride featureOverride
                 when destinationType == typeof(FeatureOverrideResponse) =>
                 featureOverride.ToResponse(_ids),
-            Invoice invoice when destinationType == typeof(InvoiceResponse) =>
-                invoice.ToResponse(_ids, mapper),
+            Invoice invoice when destinationType == typeof(InvoiceResponse) => invoice.ToResponse(
+                _ids,
+                mapper
+            ),
             _ => throw new InvalidOperationException(
                 $"No Entitlements mapping from '{source?.GetType().FullName}' to '{destinationType.FullName}'."
             ),

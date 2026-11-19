@@ -12,8 +12,14 @@ namespace CRM.Infrastructure.Persistence.Seeding;
 /// </summary>
 public static class CrmPipelineSeeder
 {
-    private static readonly HashSet<string> LegacyInstantBackwardTransitionIds =
-        new(StringComparer.OrdinalIgnoreCase) { "tr-deal-qual-disc", "tr-deal-neg-prop", "tr-ft-2-1" };
+    private static readonly HashSet<string> LegacyInstantBackwardTransitionIds = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        "tr-deal-qual-disc",
+        "tr-deal-neg-prop",
+        "tr-ft-2-1",
+    };
 
     /// <summary>
     /// Idempotently ensures the default commercial pipeline with 5 canonical stages and the 8-workflow catalog exist for a tenant.
@@ -63,17 +69,31 @@ public static class CrmPipelineSeeder
             var disqStage = existingLeadDefault.Stages.FirstOrDefault(s =>
                 string.Equals(s.StageKey, "lead.disqualified", StringComparison.OrdinalIgnoreCase)
             );
-            if (disqStage != null && (!string.Equals(disqStage.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase)
-                || string.IsNullOrWhiteSpace(disqStage.RequiredExitFieldsJson)))
+            if (
+                disqStage != null
+                && (
+                    !string.Equals(
+                        disqStage.StatusCategory,
+                        "lost",
+                        StringComparison.OrdinalIgnoreCase
+                    ) || string.IsNullOrWhiteSpace(disqStage.RequiredExitFieldsJson)
+                )
+            )
             {
                 disqStage.StatusCategory = "lost";
                 disqStage.RequiredExitFieldsJson = "[\"disqualificationReasonCode\"]";
                 addedAny = true;
             }
-            if (string.IsNullOrWhiteSpace(existingLeadDefault.TransitionsJson) || existingLeadDefault.TransitionsJson == "[]")
+            if (
+                string.IsNullOrWhiteSpace(existingLeadDefault.TransitionsJson)
+                || existingLeadDefault.TransitionsJson == "[]"
+            )
             {
-                var seedLead = CrmPipelineSeedCatalog.BuildLeadWorkflowCatalog(tenantId)
-                    .FirstOrDefault(p => string.Equals(p.Key, "lead.default", StringComparison.OrdinalIgnoreCase));
+                var seedLead = CrmPipelineSeedCatalog
+                    .BuildLeadWorkflowCatalog(tenantId)
+                    .FirstOrDefault(p =>
+                        string.Equals(p.Key, "lead.default", StringComparison.OrdinalIgnoreCase)
+                    );
                 if (seedLead != null && !string.IsNullOrWhiteSpace(seedLead.TransitionsJson))
                 {
                     existingLeadDefault.TransitionsJson = seedLead.TransitionsJson;
@@ -86,12 +106,24 @@ public static class CrmPipelineSeeder
             {
                 if (!stg.CanvasX.HasValue || !stg.CanvasY.HasValue || stg.CanvasX.Value < 300)
                 {
-                    if (string.Equals(stg.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase))
+                    if (
+                        string.Equals(
+                            stg.StatusCategory,
+                            "lost",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
                     {
                         stg.CanvasX = 80 + (3 * 460);
                         stg.CanvasY = 360;
                     }
-                    else if (string.Equals(stg.StatusCategory, "done", StringComparison.OrdinalIgnoreCase))
+                    else if (
+                        string.Equals(
+                            stg.StatusCategory,
+                            "done",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
                     {
                         stg.CanvasX = 80 + (3 * 460);
                         stg.CanvasY = 60;
@@ -125,9 +157,17 @@ public static class CrmPipelineSeeder
                 addedAny = true;
             }
 
-            if (CrmPipelineSeedCatalog.TryGetCanonicalPipelineNameAr(existing.Key, out var canonPipeNameAr))
+            if (
+                CrmPipelineSeedCatalog.TryGetCanonicalPipelineNameAr(
+                    existing.Key,
+                    out var canonPipeNameAr
+                )
+            )
             {
-                if (string.IsNullOrWhiteSpace(existing.NameAr) || existing.NameAr == existing.NameEn)
+                if (
+                    string.IsNullOrWhiteSpace(existing.NameAr)
+                    || existing.NameAr == existing.NameEn
+                )
                 {
                     existing.NameAr = canonPipeNameAr;
                     addedAny = true;
@@ -136,7 +176,12 @@ public static class CrmPipelineSeeder
 
             foreach (var stg in existing.Stages)
             {
-                if (CrmPipelineSeedCatalog.TryGetCanonicalStageLabelAr(stg.StageKey, out var canonStgLabelAr))
+                if (
+                    CrmPipelineSeedCatalog.TryGetCanonicalStageLabelAr(
+                        stg.StageKey,
+                        out var canonStgLabelAr
+                    )
+                )
                 {
                     if (string.IsNullOrWhiteSpace(stg.LabelAr) || stg.LabelAr == stg.LabelEn)
                     {
@@ -158,34 +203,56 @@ public static class CrmPipelineSeeder
     /// </summary>
     internal static bool SyncLegacyBackwardTransitions(CrmPipeline pipeline)
     {
-        var isTarget = string.Equals(pipeline.Key, "default", StringComparison.OrdinalIgnoreCase)
+        var isTarget =
+            string.Equals(pipeline.Key, "default", StringComparison.OrdinalIgnoreCase)
             || string.Equals(pipeline.Key, "deal.fast_track", StringComparison.OrdinalIgnoreCase);
-        if (!isTarget || string.IsNullOrWhiteSpace(pipeline.TransitionsJson)) { return false; }
+        if (!isTarget || string.IsNullOrWhiteSpace(pipeline.TransitionsJson))
+        {
+            return false;
+        }
 
         try
         {
-            if (JsonNode.Parse(pipeline.TransitionsJson) is not JsonArray arr) { return false; }
+            if (JsonNode.Parse(pipeline.TransitionsJson) is not JsonArray arr)
+            {
+                return false;
+            }
 
             var modified = false;
             foreach (var trObj in arr.OfType<JsonObject>())
             {
-                if (trObj["id"] is not JsonValue idVal || !idVal.TryGetValue<string>(out var trId)
-                    || !LegacyInstantBackwardTransitionIds.Contains(trId)) { continue; }
+                if (
+                    trObj["id"] is not JsonValue idVal
+                    || !idVal.TryGetValue<string>(out var trId)
+                    || !LegacyInstantBackwardTransitionIds.Contains(trId)
+                )
+                {
+                    continue;
+                }
 
-                if (trObj["rules"] is JsonObject rulesObj
+                if (
+                    trObj["rules"] is JsonObject rulesObj
                     && rulesObj["promptForComment"] is JsonValue pfcVal
-                    && pfcVal.TryGetValue<bool>(out var promptForComment) && promptForComment)
+                    && pfcVal.TryGetValue<bool>(out var promptForComment)
+                    && promptForComment
+                )
                 {
                     rulesObj["promptForComment"] = false;
                     modified = true;
                 }
             }
 
-            if (!modified) { return false; }
+            if (!modified)
+            {
+                return false;
+            }
             pipeline.TransitionsJson = arr.ToJsonString();
             pipeline.AdvanceRowVersion();
             return true;
         }
-        catch (JsonException) { return false; }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 }

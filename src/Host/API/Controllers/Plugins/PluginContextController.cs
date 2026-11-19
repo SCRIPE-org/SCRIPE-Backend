@@ -79,9 +79,7 @@ public class PluginContextController(ICurrentUser currentUser, IFeatureChecker f
     )
     {
         Guid? tenantId =
-            currentUser.ContextTenantId
-            ?? currentUser.EffectiveTenantId
-            ?? currentUser.TenantId;
+            currentUser.ContextTenantId ?? currentUser.EffectiveTenantId ?? currentUser.TenantId;
         if (tenantId is null || tenantId == Guid.Empty)
         {
             return (

@@ -67,9 +67,7 @@ public sealed class UpdateDataInventoryCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse();
+        result.IsSuccess.Should().BeFalse();
         item.ModuleName.Should().Be("Shared");
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -89,9 +87,7 @@ public sealed class UpdateDataInventoryCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeTrue();
+        result.IsSuccess.Should().BeTrue();
         item.ModuleName.Should().Be("Identity");
     }
 

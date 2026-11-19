@@ -104,8 +104,7 @@ public sealed class CRMMenuProviderTests
         foreach (var item in items)
         {
             item.Resource.Should().NotBeNullOrWhiteSpace();
-            item.Resource.Should()
-                .NotEndWith(".view");
+            item.Resource.Should().NotEndWith(".view");
         }
     }
 }

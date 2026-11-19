@@ -93,7 +93,8 @@ public sealed class DataTransferImmediateWorker(
             try
             {
                 using var scope = serviceProvider.CreateScope();
-                var orchestrator = scope.ServiceProvider.GetRequiredService<IDataExchangeOrchestrator>();
+                var orchestrator =
+                    scope.ServiceProvider.GetRequiredService<IDataExchangeOrchestrator>();
                 await orchestrator.ProcessSingleJobAsync(jobId, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -102,7 +103,11 @@ public sealed class DataTransferImmediateWorker(
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Immediate background processing failed for DataTransfer job {JobId}.", jobId);
+                logger.LogError(
+                    ex,
+                    "Immediate background processing failed for DataTransfer job {JobId}.",
+                    jobId
+                );
             }
         }
     }

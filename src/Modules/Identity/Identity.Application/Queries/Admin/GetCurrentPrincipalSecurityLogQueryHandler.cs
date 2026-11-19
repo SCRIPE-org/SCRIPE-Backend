@@ -10,10 +10,7 @@ namespace Identity.Application.Queries.Admin;
 /// Reads from AuditLog filtered by the admin's ID.
 /// </summary>
 public sealed class GetCurrentPrincipalSecurityLogQueryHandler
-    : IRequestHandler<
-        GetCurrentPrincipalSecurityLogQuery,
-        Result<IReadOnlyList<SecurityLogEntry>>
-    >
+    : IRequestHandler<GetCurrentPrincipalSecurityLogQuery, Result<IReadOnlyList<SecurityLogEntry>>>
 {
     private readonly IAuditLogRepository _auditLogRepository;
 

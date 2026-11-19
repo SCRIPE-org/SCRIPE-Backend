@@ -16,7 +16,10 @@ namespace Identity.Application.Queries.UserGroup;
 /// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
 public sealed class GetCurrentTenantUserGroupsQueryHandler
-    : IRequestHandler<GetCurrentTenantUserGroupsQuery, Result<PagedResult<UserGroupListItemResponse>>>
+    : IRequestHandler<
+        GetCurrentTenantUserGroupsQuery,
+        Result<PagedResult<UserGroupListItemResponse>>
+    >
 {
     private readonly IUserGroupRepository _repo;
     private readonly ICurrentUser _currentUser;

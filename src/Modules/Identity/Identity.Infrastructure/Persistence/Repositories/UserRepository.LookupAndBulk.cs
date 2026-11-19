@@ -30,7 +30,7 @@ public partial class UserRepository
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
         var query = AsNoTrackingIgnoreFilters()
-            .Where(user => accessibleTenantIds.Contains(user.TenantId));
+            .Where(user => !user.IsDeleted && accessibleTenantIds.Contains(user.TenantId));
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -69,7 +69,7 @@ public partial class UserRepository
         }
 
         return await AsNoTrackingIgnoreFilters()
-            .Where(user => accessibleTenantIds.Contains(user.TenantId))
+            .Where(user => !user.IsDeleted && accessibleTenantIds.Contains(user.TenantId))
             .FirstOrDefaultAsync(user => user.Id == userId, ct);
     }
 
@@ -100,7 +100,8 @@ public partial class UserRepository
 
         return await AsNoTrackingIgnoreFilters()
             .Where(user =>
-                accessibleTenantIds.Contains(user.TenantId)
+                !user.IsDeleted
+                && accessibleTenantIds.Contains(user.TenantId)
                 && (
                     (user.Email != null && lowered.Contains(user.Email.ToLower()))
                     || lowered.Contains(user.Username.ToLower())
@@ -122,10 +123,32 @@ public partial class UserRepository
     )
     {
         var query = BuildBulkTargetQuery(ids, allowedTenantIds, search, currentStatus);
-        return await query.ExecuteUpdateAsync(
+        var targetUserIds = !isActive ? await query.Select(u => u.Id).ToListAsync(ct) : [];
+        var count = await query.ExecuteUpdateAsync(
             setters => setters.SetProperty(u => u.IsActive, isActive),
             ct
         );
+
+        if (count > 0 && !isActive && targetUserIds.Count > 0)
+        {
+            var context = (IdentityDbContext)Context;
+            var now = DateTime.UtcNow;
+            await context
+                .RefreshTokens.Where(rt =>
+                    rt.UserId.HasValue
+                    && targetUserIds.Contains(rt.UserId.Value)
+                    && rt.RevokedAt == null
+                )
+                .ExecuteUpdateAsync(
+                    setters =>
+                        setters
+                            .SetProperty(rt => rt.RevokedAt, now)
+                            .SetProperty(rt => rt.RevokedReason, "User bulk deactivated"),
+                    ct
+                );
+        }
+
+        return count;
     }
 
     /// <summary>
@@ -140,10 +163,39 @@ public partial class UserRepository
     )
     {
         var query = BuildBulkTargetQuery(ids, allowedTenantIds, search, isActive);
-        return await query.ExecuteUpdateAsync(
-            setters => setters.SetProperty(u => u.IsDeleted, true),
+        var targetUserIds = await query.Select(u => u.Id).ToListAsync(ct);
+        if (targetUserIds.Count == 0)
+            return 0;
+
+        var now = DateTime.UtcNow;
+        var count = await query.ExecuteUpdateAsync(
+            setters =>
+                setters
+                    .SetProperty(u => u.IsDeleted, true)
+                    .SetProperty(u => u.IsActive, false)
+                    .SetProperty(u => u.DeletedAt, now),
             ct
         );
+
+        if (count > 0)
+        {
+            var context = (IdentityDbContext)Context;
+            await context
+                .RefreshTokens.Where(rt =>
+                    rt.UserId.HasValue
+                    && targetUserIds.Contains(rt.UserId.Value)
+                    && rt.RevokedAt == null
+                )
+                .ExecuteUpdateAsync(
+                    setters =>
+                        setters
+                            .SetProperty(rt => rt.RevokedAt, now)
+                            .SetProperty(rt => rt.RevokedReason, "User bulk deleted"),
+                    ct
+                );
+        }
+
+        return count;
     }
 
     /// <summary>
@@ -183,12 +235,16 @@ public partial class UserRepository
         if (allowedTenantIds != null)
         {
             var allowedSet = allowedTenantIds.ToList();
+            if (allowedSet.Count == 0)
+                return query.Where(_ => false);
             query = query.Where(new UserByTenantScopeSpec(allowedSet));
         }
 
-        if (ids != null && ids.Any())
+        if (ids != null)
         {
-            var idList = ids.ToList();
+            var idList = ids.Distinct().ToList();
+            if (idList.Count == 0)
+                return query.Where(_ => false);
             query = query.Where(new ByIdsSpec<User>(idList));
         }
         else

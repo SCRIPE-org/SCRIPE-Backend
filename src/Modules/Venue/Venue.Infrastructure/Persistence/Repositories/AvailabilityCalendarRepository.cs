@@ -108,8 +108,8 @@ public class AvailabilityCalendarRepository
                 ModifiedBy = e.ModifiedBy,
                 IsDeleted = e.IsDeleted,
                 IsActive = e.IsActive,
-                Windows = e.Windows
-                    .Select(w => new AvailabilityWindow
+                Windows = e
+                    .Windows.Select(w => new AvailabilityWindow
                     {
                         Id = w.Id,
                         TenantId = w.TenantId,
@@ -218,8 +218,8 @@ public class AvailabilityCalendarRepository
                 CreatedAt = c.CreatedAt,
                 IsDeleted = c.IsDeleted,
                 IsActive = c.IsActive,
-                Windows = c.Windows
-                    .Select(w => new AvailabilityWindow
+                Windows = c
+                    .Windows.Select(w => new AvailabilityWindow
                     {
                         Id = w.Id,
                         TenantId = w.TenantId,

@@ -217,7 +217,12 @@ public sealed class CustomFieldsDsrParticipationTests
         var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User);
 
         section.Data.Should().ContainKey("coverage");
-        section.Data["coverage"].Should().BeOfTypeAndWhich<string>().Which.Should().NotBeNullOrWhiteSpace();
+        section
+            .Data["coverage"]
+            .Should()
+            .BeOfTypeAndWhich<string>()
+            .Which.Should()
+            .NotBeNullOrWhiteSpace();
     }
 
     [Fact]

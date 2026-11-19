@@ -525,6 +525,61 @@ public sealed class AuthorizationRefusalCoverageTests
         [typeof(PartyKernel.Application.Commands.BackfillPartyLookupSearchTermsCommandHandler)] =
             "tests/PartyKernel.Application.Tests/Commands/BackfillPartyLookupSearchTermsCommandHandlerTests.cs::Backfill_requires_platform_operator",
 
+        // CRM PBAC denials. These point either to a dedicated refusal test or to a direct
+        // no-permission handler assertion in the shared CRM hardening suite.
+        [typeof(CRM.Application.Commands.Accounts.CreateAccountCommandHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::RemainingCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
+        [typeof(CRM.Application.Commands.Accounts.UpdateAccountCommandHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::RemainingCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
+        [typeof(CRM.Application.Commands.Activities.CreateActivityFollowUpCommandHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::RemainingCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
+        [typeof(CRM.Application.Commands.Activities.CreateSalesActivityCommandHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::RemainingCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
+        [typeof(CRM.Application.Commands.Contacts.CreateContactCommandHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::RemainingCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
+        [typeof(CRM.Application.Commands.Contacts.UpdateContactCommandHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::RemainingCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
+        [typeof(CRM.Application.Commands.Leads.AssignLeadOwnerCommandHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::AssignLeadOwner_RejectsRawGuidMissingPermForeignLeadAndCrossTenantOwner_AndHydratesOwnerDisplayNameOnSuccess",
+        [typeof(CRM.Application.Commands.Leads.CreateLeadCommandHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::RemainingCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
+        [typeof(CRM.Application.Commands.Leads.LinkPartyToLeadCommandHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::RemainingCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
+        [typeof(CRM.Application.Commands.Leads.QualifyLeadCommandHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::RemainingCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
+        [typeof(CRM.Application.Commands.Leads.UpdateLeadCommandHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::RemainingCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
+        [typeof(CRM.Application.Commands.Settings.UpdateCrmUserPreferencesCommandHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::CoreCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
+        [typeof(CRM.Application.Queries.Accounts.GetAccountByIdQueryHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::RemainingCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
+        [typeof(CRM.Application.Queries.Accounts.GetAccountsQueryHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::CoreCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
+        [typeof(CRM.Application.Queries.Accounts.LookupCandidatePartiesQueryHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::RemainingCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
+        [typeof(CRM.Application.Queries.Activities.GetSalesActivitiesQueryHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::CoreCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
+        [typeof(CRM.Application.Queries.Contacts.GetContactByIdQueryHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::RemainingCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
+        [typeof(CRM.Application.Queries.Contacts.GetContactsQueryHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::CoreCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
+        [typeof(CRM.Application.Queries.Leads.GetLeadByIdQueryHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::RemainingCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
+        [typeof(CRM.Application.Queries.Leads.GetLeadsQueryHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::RemainingCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
+        [typeof(CRM.Application.Queries.Opportunities.GetOpportunitiesQueryHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::RemainingCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
+        [typeof(CRM.Application.Queries.Opportunities.GetOpportunityByIdQueryHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::RemainingCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
+        [typeof(CRM.Application.Queries.Reports.GetPipelineReportQueryHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::CoreCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
+        [typeof(CRM.Application.Queries.Settings.GetCrmGovernanceCatalogQueryHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::CoreCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
+        [typeof(CRM.Application.Queries.Settings.GetCrmSettingsQueryHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::RemainingCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
+        [typeof(CRM.Application.Queries.Settings.LookupCrmAssigneesQueryHandler)] =
+            "tests/CRM.Application.Tests/CrmSecurityAndPhaseAHardeningTests.cs::LookupCrmAssignees_WithoutCrmPermissions_ReturnsForbidden",
+
         // Newly covered refusal handlers across CRM, Communication/Core, Venue, and Identity:
         [typeof(CRM.Application.Commands.Pipelines.UpdateDefaultPipelineCommandHandler)] =
             "tests/CRM.Application.Tests/CrmDefaultPipelineAdministrationTests.cs::UpdateDefaultPipeline_WithoutManagePermission_ShouldReturnForbidden",
@@ -552,7 +607,9 @@ public sealed class AuthorizationRefusalCoverageTests
             "tests/Identity.Application.Tests/UserGroupBulkAuthorizationTests.cs::BulkUpdate_DeniesTenantlessNonProtectedCallerBeforeRepositoryWrite",
         [typeof(Identity.Application.Commands.UserGroup.CreateUserGroupCommandHandler)] =
             "tests/Identity.Application.Tests/CreateUserGroupCommandHandlerTests.cs::Handle_TenantOutsideCallerScope_Rejected",
-        [typeof(Identity.Application.Commands.UserGroup.CreateCurrentTenantUserGroupCommandHandler)] =
+        [
+            typeof(Identity.Application.Commands.UserGroup.CreateCurrentTenantUserGroupCommandHandler)
+        ] =
             "tests/Identity.Application.Tests/CreateCurrentTenantUserGroupCommandHandlerTests.cs::Handle_TenantlessNonProtectedCaller_CannotCreateSystemGroup",
         [typeof(Identity.Application.Queries.Role.GetRolesQueryHandler)] =
             "tests/Identity.Application.Tests/RoleTenantAuthorizationTests.cs::RoleList_DeniesTenantlessNonProtectedCallerFromPlatformRoles",
@@ -821,8 +878,6 @@ public sealed class AuthorizationRefusalCoverageTests
             "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant settings lookup.",
         [typeof(Identity.Application.Queries.Tenant.GetTenantStatsQueryHandler)] =
             "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant stats lookup.",
-        [typeof(Identity.Application.Commands.Tenant.UpdateTenantSettingsCommandHandler)] =
-            "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant settings update. Covered by tests/Identity.Application.Tests/Queries/Tenant/TenantDrilldownTenantAccessTests.cs::UpdateTenantSettings_RejectsTenantlessCallerBeforeReadingTenant.",
         [typeof(Identity.Application.Queries.UserGroup.GetUserGroupByIdQueryHandler)] =
             "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized user group detail lookup.",
         [typeof(Identity.Application.Queries.UserGroup.GetUserGroupsByTenantQueryHandler)] =
@@ -892,9 +947,7 @@ public sealed class AuthorizationRefusalCoverageTests
             directory = directory.Parent;
         }
 
-        directory
-            .Should()
-            .NotBeNull();
+        directory.Should().NotBeNull();
         return directory!.FullName;
     }
 }

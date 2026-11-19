@@ -152,7 +152,7 @@ public sealed class TenantDrilldownTenantAccessTests
         result.IsSuccess.Should().BeFalse();
         await tenantRepository
             .DidNotReceive()
-            .GetByIdAsync(TenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>());
+            .GetByIdWithSettingsAsync(TenantId, Arg.Any<CancellationToken>());
     }
 
     [Fact]

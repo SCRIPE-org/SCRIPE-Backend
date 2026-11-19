@@ -212,4 +212,3 @@ public sealed partial class CheckSubdomainAvailabilityQueryHandler
     [GeneratedRegex(@"^[a-z0-9]([a-z0-9-]{1,28}[a-z0-9])?$")]
     private static partial Regex SubdomainPattern();
 }
-

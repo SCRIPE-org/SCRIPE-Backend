@@ -11,7 +11,11 @@ namespace CRM.Application.Commands.Opportunities;
 /// </summary>
 public sealed partial class UpdateOpportunityCommandHandler
 {
-    private async Task<(Guid? AccountId, Guid? PartyId, Error? Error)> ResolveAccountAndPartyLinksAsync(
+    private async Task<(
+        Guid? AccountId,
+        Guid? PartyId,
+        Error? Error
+    )> ResolveAccountAndPartyLinksAsync(
         UpdateOpportunityCommand request,
         CrmOpportunity opportunity,
         bool requiresPartyInCurrentStage,
@@ -113,11 +117,7 @@ public sealed partial class UpdateOpportunityCommandHandler
                     decryptedAcc.Value,
                     ct
                 );
-                if (
-                    accountRef == null
-                    || accountRef.IsDeleted
-                    || accountRef.TenantId != tenantId
-                )
+                if (accountRef == null || accountRef.IsDeleted || accountRef.TenantId != tenantId)
                 {
                     return (
                         null,

@@ -205,7 +205,8 @@ public sealed partial class MoveOpportunityStageCommandHandler
             ResolveStages(pipeline, opportunity, request.TargetStageKey);
         if (stageResolutionError is not null || targetStage is null)
         {
-            return stageResolutionError ?? Error.Validation("CRM_VALIDATION_FAILED", "Target stage is invalid.");
+            return stageResolutionError
+                ?? Error.Validation("CRM_VALIDATION_FAILED", "Target stage is invalid.");
         }
 
         var fieldMutationError = await ApplyAndSnapshotStageGateFieldsAsync(
@@ -239,13 +240,19 @@ public sealed partial class MoveOpportunityStageCommandHandler
 
         var userProvidedReason = !string.IsNullOrWhiteSpace(request.Reason)
             ? request.Reason.Trim()
-            : (!string.IsNullOrWhiteSpace(request.StageTransitionNote)
-                ? request.StageTransitionNote.Trim()
-                : (!string.IsNullOrWhiteSpace(request.CloseNotes)
-                    ? request.CloseNotes.Trim()
-                    : (!string.IsNullOrWhiteSpace(request.LossReasonCode)
-                        ? request.LossReasonCode.Trim()
-                        : null)));
+            : (
+                !string.IsNullOrWhiteSpace(request.StageTransitionNote)
+                    ? request.StageTransitionNote.Trim()
+                    : (
+                        !string.IsNullOrWhiteSpace(request.CloseNotes)
+                            ? request.CloseNotes.Trim()
+                            : (
+                                !string.IsNullOrWhiteSpace(request.LossReasonCode)
+                                    ? request.LossReasonCode.Trim()
+                                    : null
+                            )
+                    )
+            );
 
         var effectiveReason = userProvidedReason ?? "Moved stage via Kanban drag-and-drop";
 
@@ -269,7 +276,8 @@ public sealed partial class MoveOpportunityStageCommandHandler
         }
 
         var fromStageKey = opportunity.StageKey;
-        var fromStageLabelEn = opportunity.StageLabelEnSnapshot ?? currentStage?.LabelEn ?? fromStageKey;
+        var fromStageLabelEn =
+            opportunity.StageLabelEnSnapshot ?? currentStage?.LabelEn ?? fromStageKey;
         var fromStageLabelAr = opportunity.StageLabelArSnapshot ?? currentStage?.LabelAr;
         var utcNow = DateTime.UtcNow;
         var fromStatus = opportunity.Status;

@@ -1,5 +1,5 @@
-using Core.Infrastructure.Architecture;
 using Core.Domain.Primitives;
+using Core.Infrastructure.Architecture;
 
 namespace Venue.Infrastructure.Persistence.Seeding;
 
@@ -22,7 +22,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "City Match Pitch 1 (Hybrid Natural Turf)",
                 KindCode = "Football",
                 TimeZone = "Europe/London",
-                ImageUrl = "https://images.unsplash.com/photo-1529900748604-07564a03e7a6?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1529900748604-07564a03e7a6?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -37,7 +38,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "City Reserve Match Pitch 2",
                 KindCode = "Football",
                 TimeZone = "Europe/London",
-                ImageUrl = "https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -52,7 +54,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Indoor 4G Synthetic Match Turf",
                 KindCode = "Football",
                 TimeZone = "Europe/London",
-                ImageUrl = "https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -67,7 +70,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Etihad 5-a-side Pro Cage 1",
                 KindCode = "5-a-side",
                 TimeZone = "Europe/London",
-                ImageUrl = "https://images.unsplash.com/photo-1575361204480-aadea25e6e68?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1575361204480-aadea25e6e68?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -82,7 +86,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "City Speed & Biomechanics Sprint Straight",
                 KindCode = "Running/Athletics",
                 TimeZone = "Europe/London",
-                ImageUrl = "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -97,7 +102,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "First Team High-Performance Strength Suite",
                 KindCode = "CrossFit/Gym",
                 TimeZone = "Europe/London",
-                ImageUrl = "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -112,7 +118,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Etihad Academy Panoramic Padel Court",
                 KindCode = "Padel",
                 TimeZone = "Europe/London",
-                ImageUrl = "https://images.unsplash.com/photo-1626248801379-51a0748a5f96?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1626248801379-51a0748a5f96?auto=format&fit=crop&w=1200&q=80",
             },
             // ── DESERT FALCONS CLUB (Dubai) ──
             new()
@@ -128,7 +135,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Padel Panoramic Center Court 1 (Gold Series)",
                 KindCode = "Padel",
                 TimeZone = "Asia/Dubai",
-                ImageUrl = "https://images.unsplash.com/photo-1626248801379-51a0748a5f96?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1626248801379-51a0748a5f96?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -143,7 +151,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Padel Panoramic Court 2 (Silver Series)",
                 KindCode = "Padel",
                 TimeZone = "Asia/Dubai",
-                ImageUrl = "https://images.unsplash.com/photo-1599474924187-334a4ae5bd3c?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1599474924187-334a4ae5bd3c?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -158,7 +167,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Padel Club Court 3",
                 KindCode = "Padel",
                 TimeZone = "Asia/Dubai",
-                ImageUrl = "https://images.unsplash.com/photo-1626248801379-51a0748a5f96?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1626248801379-51a0748a5f96?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -173,7 +183,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Red Clay Championship Court 1",
                 KindCode = "Tennis",
                 TimeZone = "Asia/Dubai",
-                ImageUrl = "https://images.unsplash.com/photo-1595435934249-5df7ed86e1c0?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1595435934249-5df7ed86e1c0?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -188,7 +199,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Hard Championship Tennis Court 2",
                 KindCode = "Tennis",
                 TimeZone = "Asia/Dubai",
-                ImageUrl = "https://images.unsplash.com/photo-1554068865-24cecd4e34b8?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1554068865-24cecd4e34b8?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -203,7 +215,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Falcons Luxury 25m Heated Swimming Pool",
                 KindCode = "Swimming",
                 TimeZone = "Asia/Dubai",
-                ImageUrl = "https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -218,7 +231,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Falcons Beach Volleyball Sand Court",
                 KindCode = "Volleyball",
                 TimeZone = "Asia/Dubai",
-                ImageUrl = "https://images.unsplash.com/photo-1612872087720-bb876e2e67d1?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1612872087720-bb876e2e67d1?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -233,7 +247,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Desert Falcons CrossFit & Conditioning Box",
                 KindCode = "CrossFit/Gym",
                 TimeZone = "Asia/Dubai",
-                ImageUrl = "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=1200&q=80",
             },
         ];
 }

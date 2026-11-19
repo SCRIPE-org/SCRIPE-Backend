@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text.RegularExpressions;
 using Core.Application.Emails;
 using static Core.Application.Emails.ScripeEmailTheme;
@@ -9,22 +9,13 @@ namespace Communication.Infrastructure.Services;
 /// Thread-safe singleton/scoped service that renders SCRIPE's transactional email templates
 /// with full dark/light adaptive styling, RTL support, and plain-text alternatives.
 /// </summary>
-public sealed class ScripeEmailTemplateService : IScripeEmailTemplateService
+public sealed partial class ScripeEmailTemplateService : IScripeEmailTemplateService
 {
-    private static readonly Regex HeadRx = new(
-        "<head[\\s\\S]*?</head>",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled
-    );
-    private static readonly Regex CommentRx = new("<!--[\\s\\S]*?-->", RegexOptions.Compiled);
-    private static readonly Regex BlockBreakRx = new(
-        "</(p|div|tr|table|h1|h2|h3|li)>|<br\\s*/?>",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled
-    );
-    private static readonly Regex TagRx = new("<[^>]+>", RegexOptions.Compiled);
-    private static readonly Regex BlankRunRx = new(
-        @"[ \t]*\n[ \t]*(\n[ \t]*)+",
-        RegexOptions.Compiled
-    );
+    private static readonly Regex HeadRx = MyRegex();
+    private static readonly Regex CommentRx = MyRegex1();
+    private static readonly Regex BlockBreakRx = MyRegex2();
+    private static readonly Regex TagRx = MyRegex3();
+    private static readonly Regex BlankRunRx = MyRegex4();
 
     public string BuildPlainTextAlternative(string html)
     {
@@ -595,4 +586,27 @@ public sealed class ScripeEmailTemplateService : IScripeEmailTemplateService
             )
         );
     }
+
+    [GeneratedRegex(
+        "<head[\\s\\S]*?</head>",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex MyRegex();
+
+    [GeneratedRegex("<!--[\\s\\S]*?-->", RegexOptions.Compiled)]
+    private static partial Regex MyRegex1();
+
+    [GeneratedRegex(
+        "</(p|div|tr|table|h1|h2|h3|li)>|<br\\s*/?>",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex MyRegex2();
+
+    [GeneratedRegex("<[^>]+>", RegexOptions.Compiled)]
+    private static partial Regex MyRegex3();
+
+    [GeneratedRegex(@"[ \t]*\n[ \t]*(\n[ \t]*)+", RegexOptions.Compiled)]
+    private static partial Regex MyRegex4();
 }

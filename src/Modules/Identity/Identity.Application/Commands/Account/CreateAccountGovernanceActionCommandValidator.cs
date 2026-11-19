@@ -20,9 +20,7 @@ public sealed class CreateAccountGovernanceActionCommandValidator
             .NotEmpty()
             .MaximumLength(32)
             .When(v => v.Payload is not null);
-        RuleFor(v => v.Payload.Justification)
-            .MaximumLength(500)
-            .When(v => v.Payload is not null);
+        RuleFor(v => v.Payload.Justification).MaximumLength(500).When(v => v.Payload is not null);
         RuleFor(v => v.Payload.EndsAtUtc)
             .GreaterThan(v => v.Payload.StartsAtUtc!.Value)
             .WithMessage("Delegation end timestamp must be after the start timestamp.")

@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -14,25 +12,43 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Application.Commands.QrLogin;
 
 /// <summary>
-/// Approve a QR login session from an authenticated mobile device.
-/// Issues new JWT tokens for the initiating desktop device.
-/// Refuses to approve when the approving admin has 2FA enabled (SF-2) — see the
-/// IsTwoFactorEnabled check in Handle for why this can't simply return a Requires2FA
-/// challenge the way password/magic-link/passkey login do.
+/// Approve a QR login session from an authenticated mobile device (the "approver").
 /// </summary>
+/// <remarks>
+/// <para>
+/// <b>What approval does.</b> It only marks the session <c>Approved</c> for the approving admin
+/// (one conditional UPDATE — two approvers racing can never both win). No token is minted or stored
+/// here: the initiating device's access + refresh tokens are issued at the moment it collects the
+/// approved session, exactly once (<see cref="CheckQrSessionStatusCommandHandler"/>). Consequently there
+/// are no session-bound secrets at rest and nothing to clean up for abandoned/expired sessions.
+/// </para>
+/// <para>
+/// <b>Tenant isolation.</b> The session lookup bypasses the ambient tenant filter (the session may belong
+/// to another tenant than the caller's context). The session's tenant must equal the approver's own
+/// tenant: a tenant admin may approve sessions of THEIR tenant, a platform admin (<c>TenantId == null</c>)
+/// only platform sessions (<c>TenantId == null</c>). Cross-tenant approval is always refused (403).
+/// </para>
+/// <para>
+/// <b>Account health &amp; 2FA (SF-2 decision).</b> The approver must be active, activated and not locked
+/// out (<c>LockoutEnd</c>); the same checks run again when the device collects. Approving is an
+/// action taken from an already-authenticated session of that admin, which — for an account with 2FA enabled —
+/// can only exist because the admin completed the second factor (password/SSO/magic link/OTP all park a
+/// 2FA-enabled account behind <c>Requires2FA</c> before any JWT exists). The approval is therefore
+/// itself a strong, deliberate authenticated action, so a 2FA-enabled approver is NOT blocked and no
+/// <c>Requires2FA</c> challenge is attempted on the initiating device (it has no way to present one: the
+/// desktop only polls). The initiating device receives its tokens on the poll that follows the approval.
+/// The approval prompt shows the initiator's IP/browser/OS so the admin can refuse look-alike requests.
+/// </para>
+/// </remarks>
 public sealed partial class ApproveQrSessionCommandHandler
     : IRequestHandler<ApproveQrSessionCommand, Result<QrApprovalConfirmation>>
 {
     private readonly ICurrentUser _currentUser;
     private readonly IQrLoginSessionRepository _sessionRepository;
     private readonly IAdminRepository _adminRepository;
-    private readonly IRefreshTokenRepository _refreshTokenRepository;
-    private readonly IIdentityUnitOfWork _unitOfWork;
-    private readonly IJwtService _jwtService;
-    private readonly IAdminSecurityService _adminSecurityService;
-    private readonly IAdminPermissionCache _permissionCache;
     private readonly IAuditService _auditService;
     private readonly IIdEncryptionService _idEncryptionService;
+    private readonly ILocalizer _l;
     private readonly ILogger<ApproveQrSessionCommandHandler> _logger;
 
     /// <summary>
@@ -42,26 +58,18 @@ public sealed partial class ApproveQrSessionCommandHandler
         ICurrentUser currentUser,
         IQrLoginSessionRepository sessionRepository,
         IAdminRepository adminRepository,
-        IRefreshTokenRepository refreshTokenRepository,
-        IIdentityUnitOfWork unitOfWork,
-        IJwtService jwtService,
-        IAdminSecurityService adminSecurityService,
-        IAdminPermissionCache permissionCache,
         IAuditService auditService,
         IIdEncryptionService idEncryptionService,
+        ILocalizer localizer,
         ILogger<ApproveQrSessionCommandHandler> logger
     )
     {
         _currentUser = currentUser;
         _sessionRepository = sessionRepository;
         _adminRepository = adminRepository;
-        _refreshTokenRepository = refreshTokenRepository;
-        _unitOfWork = unitOfWork;
-        _jwtService = jwtService;
-        _adminSecurityService = adminSecurityService;
-        _permissionCache = permissionCache;
         _auditService = auditService;
         _idEncryptionService = idEncryptionService;
+        _l = localizer;
         _logger = logger;
     }
 
@@ -75,119 +83,59 @@ public sealed partial class ApproveQrSessionCommandHandler
     {
         var approverId = _currentUser.Id;
         if (!approverId.HasValue)
-            return Error.Unauthorized(ErrorCodes.Unauthorized, "Authentication required");
+            return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
-        // Find the session by token
+        // Live (unexpired, not deleted) session by token — tenant filter bypassed on purpose.
         var session = await _sessionRepository.GetBySessionTokenAsync(request.SessionToken, ct);
         if (session is null)
-            return Error.NotFound(ErrorCodes.NotFound, "QR login session not found");
-
-        // Validate session state
-        if (session.ExpiresAt < DateTime.UtcNow)
-        {
-            await _sessionRepository.TryUpdateStatusAsync(
-                session.Id,
-                session.Status,
-                QrSessionStatus.Expired,
-                ct
-            );
-            await _unitOfWork.SaveChangesAsync(ct);
-            return Result.Failure<QrApprovalConfirmation>(
-                Error.Validation(ErrorCodes.SessionExpired, "QR login session has expired")
-            );
-        }
+            return Error.NotFound(ErrorCodes.NotFound, _l["qrLogin.sessionNotFound"]);
 
         if (session.Status != QrSessionStatus.Pending && session.Status != QrSessionStatus.Scanned)
         {
             return Result.Failure<QrApprovalConfirmation>(
-                Error.Validation(
-                    ErrorCodes.ValidationFailed,
-                    $"QR session cannot be approved in current state: {session.Status}"
-                )
+                Error.Validation(ErrorCodes.ValidationFailed, _l["qrLogin.invalidState"])
             );
         }
 
-        // Load the approving admin's data for token generation
-        var adminWithRoles = await _adminRepository.GetWithRolesAsync(approverId.Value, ct);
-        if (adminWithRoles is null)
-            return Error.NotFound(ErrorCodes.NotFound, "Approver admin not found");
+        // Approver identity + health (read-only, filters bypassed: tenant admins carry a tenant context
+        // that must not hide — or be confused with — the session's tenant). GetWithRolesAsync also loads
+        // Tenant so we can enforce tenant deactivation/suspension right at approval time.
+        var approver = await _adminRepository.GetWithRolesAsync(approverId.Value, ct);
+        if (approver is null || approver.IsDeleted)
+            return Error.NotFound(ErrorCodes.NotFound, _l["qrLogin.approverUnavailable"]);
 
-        // SF-2: this mints a brand-new, independent access+refresh token pair for a SECOND
-        // device (the desktop) purely from the mobile's currently-valid JWT. That JWT proves
-        // the mobile session is authenticated, but not that a 2FA challenge was completed for
-        // THIS approval — so a 2FA-enabled account's already-open mobile session could hand a
-        // fresh, fully-privileged session to a brand-new, unverified device with no second
-        // factor at all. This command has no field to collect a fresh TOTP/backup code, and
-        // this handler returns approval metadata to the mobile device rather than a
-        // TokenResponse to the device being logged in, so there is no existing "Requires2FA"
-        // contract to hand off to here the way password/magic-link/passkey login do. Fail
-        // closed instead of guessing at a new step-up flow: block the approval and require the
-        // new device to complete login directly (password + 2FA, or one of the fixed
-        // magic-link/passkey/phone-OTP paths).
-        if (adminWithRoles.IsTwoFactorEnabled)
+        if (approver.Tenant is { IsActive: false })
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"]);
+
+        if (approver.Tenant?.IsSuspended == true)
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
+
+        if (!approver.IsActive || !approver.IsAccountActivated)
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
+
+        if (approver.LockoutEnd.HasValue && approver.LockoutEnd > DateTime.UtcNow)
+            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
+
+        // Never cross-tenant: tenant admin ⇄ own tenant's sessions only; platform admin ⇄ platform sessions only.
+        if (session.TenantId != approver.TenantId)
+        {
+            _logger.LogWarning(
+                "QR session {SessionId} approval refused: session tenant {SessionTenant} != approver tenant {ApproverTenant}",
+                session.Id,
+                session.TenantId,
+                approver.TenantId
+            );
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["qrLogin.tenantMismatch"]);
+        }
+
+        // Atomic decision: only one approve/reject/expiry wins.
+        var approved = await _sessionRepository.TryApproveAsync(session.Id, approverId.Value, ct);
+        if (!approved)
         {
             return Result.Failure<QrApprovalConfirmation>(
-                Error.Validation(
-                    ErrorCodes.TwoFactorCodeRequired,
-                    "Two-factor authentication is enabled on this account. QR sign-in approval isn't available for this account — please log in on the new device directly with your password and 2FA code."
-                )
+                Error.Validation(ErrorCodes.ValidationFailed, _l["qrLogin.invalidState"])
             );
         }
-
-        var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
-
-        // Prime permission cache for the approver
-        _permissionCache.PrimeCache(
-            approverId.Value,
-            tokenData.Roles,
-            tokenData.Permissions,
-            tokenData.RestrictedFields,
-            tokenData.PermissionScopes,
-            tokenData.IsSystemProtectedAdmin
-        );
-
-        // Generate tokens for the desktop device
-        var accessToken = _jwtService.GenerateAdminToken(
-            approverId.Value,
-            adminWithRoles.Username,
-            tokenData.TenantId,
-            tokenData.HierarchyPath,
-            adminWithRoles.MustChangePassword
-        );
-        var refreshTokenValue = _jwtService.GenerateRefreshToken();
-
-        // Keep QR's plain-text device description within the refresh-token metadata column.
-        var qrDeviceInfo = $"QR Login: {session.InitiatorUserAgent}";
-        if (qrDeviceInfo.Length > RefreshToken.MaxDeviceInfoLength)
-            qrDeviceInfo = qrDeviceInfo[..RefreshToken.MaxDeviceInfoLength];
-
-        // Store refresh token for the desktop session
-        var refreshToken = new RefreshToken
-        {
-            Id = Guid.NewGuid(),
-            AdminId = approverId.Value,
-            Token = refreshTokenValue,
-            CreatedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddDays(7),
-            DeviceInfo = qrDeviceInfo,
-            IpAddress = session.InitiatorIp,
-        };
-        await _refreshTokenRepository.AddAsync(refreshToken, ct);
-
-        // Update session with tokens
-        session.ApprovedByAdminId = approverId.Value;
-        session.ApprovedAt = DateTime.UtcNow;
-        session.AccessToken = accessToken;
-        session.RefreshTokenValue = refreshTokenValue;
-        session.TokenExpiresAt = DateTime.UtcNow.AddHours(1);
-
-        await _sessionRepository.TryUpdateStatusAsync(
-            session.Id,
-            session.Status,
-            QrSessionStatus.Approved,
-            ct
-        );
-        await _unitOfWork.SaveChangesAsync(ct);
 
         // Audit
         await _auditService.LogSecurityEventAsync(

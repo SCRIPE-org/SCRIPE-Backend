@@ -38,7 +38,9 @@ public sealed class LinkUserExternalAccountCommandHandler(
                 return Error.NotFound("User not found");
 
             if (user.TenantId != idp.TenantId.Value)
-                return Error.Forbidden("Cannot link an identity provider belonging to another tenant");
+                return Error.Forbidden(
+                    "Cannot link an identity provider belonging to another tenant"
+                );
         }
 
         var existing = await externalLoginRepo.GetByProviderAsync(

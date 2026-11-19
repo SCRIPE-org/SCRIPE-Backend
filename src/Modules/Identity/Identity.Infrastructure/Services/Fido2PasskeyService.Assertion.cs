@@ -13,7 +13,10 @@ namespace Identity.Infrastructure.Services;
 public sealed partial class Fido2PasskeyService
 {
     /// <inheritdoc />
-    public async Task<(AuthenticationOptionsDto Options, byte[] Challenge)> BeginAuthenticationAsync(
+    public async Task<(
+        AuthenticationOptionsDto Options,
+        byte[] Challenge
+    )> BeginAuthenticationAsync(
         IReadOnlyList<(byte[] CredentialId, string? Transports)>? allowedCredentials
     )
     {
@@ -30,14 +33,16 @@ public sealed partial class Fido2PasskeyService
     {
         var fido2 = CreateFido2Client(origin, out var resolvedOrigin, out var resolvedRpId);
 
-        var allowDescriptors = allowedCredentials
-            ?.Where(ac => ac.CredentialId.Length > 0)
-            .Select(ac => new PublicKeyCredentialDescriptor(
-                PublicKeyCredentialType.PublicKey,
-                ac.CredentialId,
-                ParseTransports(WebAuthnChallengeHelper.ParseTransportsCsv(ac.Transports))
-            ))
-            .ToList() ?? new List<PublicKeyCredentialDescriptor>();
+        var allowDescriptors =
+            allowedCredentials
+                ?.Where(ac => ac.CredentialId.Length > 0)
+                .Select(ac => new PublicKeyCredentialDescriptor(
+                    PublicKeyCredentialType.PublicKey,
+                    ac.CredentialId,
+                    ParseTransports(WebAuthnChallengeHelper.ParseTransportsCsv(ac.Transports))
+                ))
+                .ToList()
+            ?? new List<PublicKeyCredentialDescriptor>();
 
         var ao = fido2.GetAssertionOptions(
             new GetAssertionOptionsParams
@@ -66,7 +71,11 @@ public sealed partial class Fido2PasskeyService
     }
 
     /// <inheritdoc />
-    public async Task<(byte[] CredentialId, uint NewSignCount, byte[]? UserHandle)> VerifyAssertionAsync(
+    public async Task<(
+        byte[] CredentialId,
+        uint NewSignCount,
+        byte[]? UserHandle
+    )> VerifyAssertionAsync(
         byte[] challenge,
         byte[] credentialId,
         byte[] publicKey,
@@ -139,15 +148,18 @@ public sealed partial class Fido2PasskeyService
         // Explicitly require User Presence (UP) and User Verification (UV) per WebAuthn security policy.
         var parsedAuthData = AuthenticatorData.Parse(authenticatorDataBytes);
         if (!parsedAuthData.UserPresent)
-            throw new InvalidOperationException("Authenticator user presence (UP) flag is not set.");
+            throw new InvalidOperationException(
+                "Authenticator user presence (UP) flag is not set."
+            );
 
         if (!parsedAuthData.UserVerified)
-            throw new InvalidOperationException("Authenticator user verification (UV) flag is required.");
+            throw new InvalidOperationException(
+                "Authenticator user verification (UV) flag is required."
+            );
 
-        var effectiveExpectedOrigin =
-            !string.IsNullOrWhiteSpace(expectedOrigin)
-                ? expectedOrigin
-                : WebAuthnChallengeHelper.GetOriginFromClientDataJson(clientDataJsonBase64, _logger);
+        var effectiveExpectedOrigin = !string.IsNullOrWhiteSpace(expectedOrigin)
+            ? expectedOrigin
+            : WebAuthnChallengeHelper.GetOriginFromClientDataJson(clientDataJsonBase64, _logger);
 
         var fido2 = CreateFido2Client(effectiveExpectedOrigin, out _, out _);
 

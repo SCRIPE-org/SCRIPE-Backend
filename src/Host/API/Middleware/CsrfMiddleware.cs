@@ -1,4 +1,4 @@
-using System.IdentityModel.Tokens.Jwt;
+﻿using System.IdentityModel.Tokens.Jwt;
 using System.Security.Cryptography;
 using System.Text;
 using API.Extensions;
@@ -79,17 +79,26 @@ public class CsrfOptions
     public HashSet<string> TrustedOrigins { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
+    /// When true (Development / Testing), also trusts <c>http(s)://localhost:3000</c> and
+    /// <c>http(s)://*.localhost:3000</c> to stay aligned with the Development CORS policy.
+    /// </summary>
+    public bool AllowDevelopmentLocalhostOrigins { get; set; }
+
+    /// <summary>
     /// Path prefixes to skip CSRF validation entirely.
-    /// These paths use their own CSRF mechanisms (OIDC state param, SAML RelayState, etc.)
-    /// or are server-to-server calls that cannot include CSRF headers.
+    /// Only endpoints with their own cryptographic CSRF / signature mechanism or external
+    /// cross-site IdP/SP browser form POSTs belong here; SPA endpoints such as
+    /// <c>/api/v1/auth/oidc/callback</c>, <c>/api/v1/auth/oidc/complete-workspace-selection</c>,
+    /// and <c>/api/v1/auth/admin/external-logins/initiate-link</c> MUST remain CSRF-protected.
     /// </summary>
     public string[] ExcludedPathPrefixes { get; set; } =
     [
         "/hubs/", // SignalR — uses connection negotiation
-        "/api/v1/oidc/", // OIDC — uses `state` parameter for CSRF
-        "/api/v1/saml/", // SAML — uses RelayState for CSRF
+        "/api/v1/auth/saml/acs/", // SAML ACS — external IdP cross-site form POST; RelayState is single-use server ticket
+        "/api/v1/auth/saml/sso", // SAML IdP SSO — external SP HTTP-POST AuthnRequest
+        "/api/v1/auth/saml/slo", // SAML SLO — external IdP/SP cross-site logout POST
         "/.well-known/", // OpenID discovery (GET-only, excluded for safety)
-        "/connect/", // OpenIddict — uses consent_ticket for CSRF
+        "/connect/", // OpenIddict — /connect/authorize uses consent_ticket; /connect/token is OAuth2 client/PKCE
         "/api/v1/webhooks/incoming/", // Incoming webhooks — use HMAC signature auth
     ];
 
@@ -290,6 +299,19 @@ public sealed class CsrfMiddleware
             return;
         }
 
+        // Programmatic X-API-Key clients attach a custom request header (not ambient browser cookies).
+        if (
+            string.Equals(
+                context.User.Identity?.AuthenticationType,
+                "ApiKeyAuthentication",
+                StringComparison.Ordinal
+            )
+        )
+        {
+            await _next(context);
+            return;
+        }
+
         // ── Layer 2.5: Unauthenticated requests bypass ─────────────────────
         // If the request is not authenticated (no session cookie, no Bearer token),
         // there is no authenticated session for an attacker to exploit via CSRF.
@@ -348,43 +370,17 @@ public sealed class CsrfMiddleware
     // ── Origin Validation ───────────────────────────────────────────────────
 
     /// <summary>
-    /// Checks if the given origin is in the Cors:AllowedOrigins whitelist.
-    /// Supports exact matches and wildcard patterns (e.g., https://*.admin.scripe.org).
-    /// This mirrors the logic in CorsConfiguration.cs for consistency.
+    /// Checks if the given origin is trusted by the active CORS policy.
+    /// Uses <see cref="API.Security.CorsOriginValidator"/> so lookalike/userinfo/scheme
+    /// protections match CORS identically and Development supports <c>*.localhost:3000</c>.
     /// </summary>
-    private bool IsOriginTrusted(string origin)
-    {
-        if (_options.TrustedOrigins.Count == 0)
-            return false;
-
-        // Check exact match first (fast path via HashSet)
-        if (_options.TrustedOrigins.Contains(origin))
-            return true;
-
-        // Check wildcard patterns (e.g., "https://*.admin.scripe.org")
-        foreach (var trusted in _options.TrustedOrigins)
-        {
-            if (trusted.Contains('*'))
-            {
-                var parts = trusted.Split('*');
-                if (parts.Length == 2)
-                {
-                    var prefix = parts[0]; // e.g., "https://"
-                    var suffix = parts[1]; // e.g., ".admin.scripe.org"
-                    if (
-                        origin.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-                        && origin.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
-                        && origin.Length > prefix.Length + suffix.Length
-                    )
-                    {
-                        return true;
-                    }
-                }
-            }
-        }
-
-        return false;
-    }
+    private bool IsOriginTrusted(string origin) =>
+        _options.AllowDevelopmentLocalhostOrigins
+            ? API.Security.CorsOriginValidator.IsDevelopmentOriginAllowed(
+                origin,
+                _options.TrustedOrigins
+            )
+            : API.Security.CorsOriginValidator.IsAllowed(origin, _options.TrustedOrigins);
 
     // ── Token Issuance ──────────────────────────────────────────────────────
 
@@ -430,10 +426,10 @@ public sealed class CsrfMiddleware
 
         // Expose the header via CORS so the browser allows JS to read it
         // (Access-Control-Expose-Headers is set in CORS policy, but we add it here as backup)
-        var existingExpose = context.Response.Headers["Access-Control-Expose-Headers"].ToString();
+        var existingExpose = context.Response.Headers.AccessControlExposeHeaders.ToString();
         if (!existingExpose.Contains("X-CSRF-Token", StringComparison.OrdinalIgnoreCase))
         {
-            context.Response.Headers["Access-Control-Expose-Headers"] = string.IsNullOrEmpty(
+            context.Response.Headers.AccessControlExposeHeaders = string.IsNullOrEmpty(
                 existingExpose
             )
                 ? "X-CSRF-Token"
@@ -575,10 +571,13 @@ public static class CsrfMiddlewareExtensions
             }
         }
 
+        var env = app.ApplicationServices.GetService<IWebHostEnvironment>();
         var options = new CsrfOptions
         {
             HmacSecret = csrfConfig.Secret,
             TrustedOrigins = trustedOrigins,
+            AllowDevelopmentLocalhostOrigins =
+                env is not null && (env.IsDevelopment() || env.IsEnvironment("Testing")),
         };
 
         configure?.Invoke(options);

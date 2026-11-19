@@ -62,7 +62,13 @@ public class FieldVisibilityRuleRepositoryTests
 
         var result = await repo.GetByVersionIdsAsync([VersionId]);
 
-        result.Select(r => r.Id).Should().BeEquivalentTo([globalRule.Id, ownRule.Id]);
+        result
+            .Select(r => r.Id)
+            .Should()
+            .BeEquivalentTo(
+                [globalRule.Id, ownRule.Id],
+                options => options.IgnoringCollectionOrder()
+            );
         result.Should().NotContain(r => r.Id == foreignRule.Id);
     }
 

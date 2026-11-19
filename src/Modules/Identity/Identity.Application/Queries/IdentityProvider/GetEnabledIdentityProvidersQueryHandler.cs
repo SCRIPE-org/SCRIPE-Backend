@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 
@@ -23,6 +24,7 @@ public sealed class GetEnabledIdentityProvidersQueryHandler
     private static readonly TimeSpan IconSessionExpiration = TimeSpan.FromHours(24);
 
     private readonly IIdentityProviderRepository _idpRepository;
+    private readonly ITenantRepository? _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDownloadService _downloadService;
     private readonly ILogger<GetEnabledIdentityProvidersQueryHandler> _logger;
@@ -31,6 +33,7 @@ public sealed class GetEnabledIdentityProvidersQueryHandler
     /// Initializes a new instance of <see cref="GetEnabledIdentityProvidersQueryHandler"/>.
     /// </summary>
     /// <param name="idpRepository">Repository for querying configured external identity providers.</param>
+    /// <param name="tenantRepository">Repository used to validate the tenant and read its server-side IdP mode.</param>
     /// <param name="idEncryption">Service for encrypting internal entity identifiers.</param>
     /// <param name="downloadService">Service for generating secure download session URLs.</param>
     /// <param name="logger">Logger for diagnostic telemetry.</param>
@@ -38,10 +41,12 @@ public sealed class GetEnabledIdentityProvidersQueryHandler
         IIdentityProviderRepository idpRepository,
         IIdEncryptionService idEncryption,
         IDownloadService downloadService,
-        ILogger<GetEnabledIdentityProvidersQueryHandler> logger
+        ILogger<GetEnabledIdentityProvidersQueryHandler> logger,
+        ITenantRepository? tenantRepository = null
     )
     {
         _idpRepository = idpRepository;
+        _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
         _downloadService = downloadService;
         _logger = logger;
@@ -58,9 +63,29 @@ public sealed class GetEnabledIdentityProvidersQueryHandler
         CancellationToken ct
     )
     {
+        // BAM-04: the caller-supplied Mode is NEVER trusted (this endpoint is anonymous). The tenant
+        // must exist and be active, and its identityProviderMode is read server-side. An unknown or
+        // inactive tenant is an error, never a silent fallback to the platform provider list.
+        var mode = "inherit";
+        if (request.TenantId.HasValue)
+        {
+            if (_tenantRepository is null)
+                return Error.NotFound(ErrorCodes.NotFound, "Tenant not found");
+            var tenant = await _tenantRepository.GetByIdWithSettingsAsync(
+                request.TenantId.Value,
+                ct
+            );
+            if (tenant is null || tenant.IsDeleted || !tenant.IsActive || tenant.IsSuspended)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, "Tenant not found");
+            }
+
+            mode = tenant.Settings?.IdentityProviderMode ?? "inherit";
+        }
+
         var providers = request.IsAdminFlow
-            ? await _idpRepository.GetEnabledForAdminsAsync(request.TenantId, request.Mode, ct)
-            : await _idpRepository.GetEnabledForUsersAsync(request.TenantId, request.Mode, ct);
+            ? await _idpRepository.GetEnabledForAdminsAsync(request.TenantId, mode, ct)
+            : await _idpRepository.GetEnabledForUsersAsync(request.TenantId, mode, ct);
 
         var result = await Task.WhenAll(
             providers.Select(async p => new EnabledIdentityProviderDto(
@@ -77,7 +102,10 @@ public sealed class GetEnabledIdentityProvidersQueryHandler
                 ),
                 ButtonColor: p.ButtonColor,
                 ButtonLabel: p.ButtonLabel,
-                DisplayOrder: p.DisplayOrder
+                DisplayOrder: p.DisplayOrder,
+                IsActive: p.IsActive,
+                TrustIdpMfa: p.TrustIdpMfa,
+                Scope: p.TenantId.HasValue ? "Organization" : "Global"
             ))
         );
 

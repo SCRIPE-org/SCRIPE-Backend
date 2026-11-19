@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
-using AstraFlow.Security;
 using AstraFlow.Mapper;
+using AstraFlow.Security;
 using Core.Application.DataExchange;
 using DataTransfer.Application.Mapping;
 using DataTransfer.Domain.Enums;
@@ -202,7 +202,8 @@ public sealed record DataExchangeExecuteImportResponseDto(
     bool HasRejectedWorkbook,
     string? RejectedDownloadPath,
     string? ErrorSummary,
-    [property: AstraSensitive] IReadOnlyList<DataExchangeGeneratedCredential>? EphemeralCredentials = null,
+    [property: AstraSensitive]
+        IReadOnlyList<DataExchangeGeneratedCredential>? EphemeralCredentials = null,
     int ProcessedRows = 0
 );
 
@@ -290,10 +291,16 @@ public sealed class DataTransferJobDto
     [AstraValueConverter(typeof(DataTransferMaps), nameof(DataTransferMaps.IdentityDateTime))]
     public DateTime CreatedAt { get; set; }
 
-    [AstraValueConverter(typeof(DataTransferMaps), nameof(DataTransferMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(DataTransferMaps),
+        nameof(DataTransferMaps.IdentityNullableDateTime)
+    )]
     public DateTime? StartedAtUtc { get; set; }
 
-    [AstraValueConverter(typeof(DataTransferMaps), nameof(DataTransferMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(DataTransferMaps),
+        nameof(DataTransferMaps.IdentityNullableDateTime)
+    )]
     public DateTime? CompletedAtUtc { get; set; }
 
     [AstraValueConverter(typeof(DataTransferMaps), nameof(DataTransferMaps.IdentityDateTime))]
@@ -303,11 +310,7 @@ public sealed class DataTransferJobDto
 /// <summary>
 /// In-memory generated workbook or delimited file payload.
 /// </summary>
-public sealed record DataExchangeBinaryFile(
-    byte[] Bytes,
-    string ContentType,
-    string FileName
-);
+public sealed record DataExchangeBinaryFile(byte[] Bytes, string ContentType, string FileName);
 
 /// <summary>
 /// Streamed artifact download payload for rejected-row or exported workbooks.

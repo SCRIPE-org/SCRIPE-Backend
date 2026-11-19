@@ -46,7 +46,33 @@ public sealed partial class AdminPermissionCache
         bool isSystemProtectedAdmin = false
     )
     {
-        var cacheOptions = CreateCacheOptions();
+        PendingDelegationBoundaries.TryRemove(adminId, out var recordedBoundary);
+        PrimeCacheWithBoundary(
+            adminId,
+            roles,
+            permissions,
+            restrictedFields,
+            permissionScopes,
+            isSystemProtectedAdmin,
+            recordedBoundary == default ? null : recordedBoundary
+        );
+    }
+
+    /// <summary>
+    /// Primes the permission cache for an admin while clamping entry TTL to an upcoming
+    /// delegation or break-glass boundary timestamp.
+    /// </summary>
+    public void PrimeCacheWithBoundary(
+        Guid adminId,
+        IReadOnlyList<string> roles,
+        IReadOnlyList<string> permissions,
+        IReadOnlyDictionary<string, List<string>>? restrictedFields = null,
+        IReadOnlyDictionary<string, string>? permissionScopes = null,
+        bool isSystemProtectedAdmin = false,
+        DateTime? nearestDelegationBoundaryUtc = null
+    )
+    {
+        var cacheOptions = CreateCacheOptions(nearestDelegationBoundaryUtc);
 
         _cache.Set(
             PermissionsKey(adminId),
@@ -128,25 +154,34 @@ public sealed partial class AdminPermissionCache
                 return;
             }
 
-            if (!admin.IsActive || admin.IsDeleted)
+            var tenantInactive =
+                admin.TenantId.HasValue
+                && (
+                    admin.Tenant == null
+                    || !admin.Tenant.IsActive
+                    || admin.Tenant.IsSuspended
+                    || admin.Tenant.IsDeleted
+                );
+
+            if (!admin.IsActive || admin.IsDeleted || tenantInactive)
             {
                 _logger.LogWarning(
-                    "Cache miss for admin {AdminId} — admin is {Status}, caching empty permissions",
-                    adminId,
-                    admin.IsDeleted ? "deleted" : "deactivated"
+                    "Cache miss for admin {AdminId} — admin or tenant is inactive/deleted, caching empty permissions",
+                    adminId
                 );
                 PrimeCache(adminId, [], []);
                 return;
             }
 
             var tokenData = securityService.ExtractTokenData(admin);
-            PrimeCache(
+            PrimeCacheWithBoundary(
                 adminId,
                 tokenData.Roles,
                 tokenData.Permissions,
                 tokenData.RestrictedFields,
                 tokenData.PermissionScopes,
-                tokenData.IsSystemProtectedAdmin
+                tokenData.IsSystemProtectedAdmin,
+                admin.NearestDelegationBoundaryUtc
             );
 
             _logger.LogDebug(

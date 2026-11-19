@@ -48,7 +48,9 @@ public static class DataExchangeAmbientContext
         if (!currentUser.Id.HasValue || !currentUser.IsAuthenticated)
             return null;
 
-        var effectivePermissions = currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var effectivePermissions = currentUser.Permissions.ToHashSet(
+            StringComparer.OrdinalIgnoreCase
+        );
         var restrictedFields = currentUser.RestrictedFields.ToDictionary(
             kv => kv.Key,
             kv => kv.Value.ToList(),
@@ -82,7 +84,10 @@ public static class DataExchangeAmbientContext
             RestrictedFields: restrictedFields,
             PermissionScopes: permissionScopes,
             CanViewSensitiveCustomFields: canViewSensitive,
-            EffectivePermissions: new HashSet<string>(effectivePermissions, StringComparer.OrdinalIgnoreCase)
+            EffectivePermissions: new HashSet<string>(
+                effectivePermissions,
+                StringComparer.OrdinalIgnoreCase
+            )
         );
     }
 

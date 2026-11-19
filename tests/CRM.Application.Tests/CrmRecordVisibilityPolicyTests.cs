@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using AstraFlow.Assertions;
 using CRM.Application.Authorization;
 using CRM.Application.Tests.TestDoubles;
 using CRM.Domain.Entities;
@@ -6,7 +7,6 @@ using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
 using CRM.Infrastructure.Services;
 using Xunit;
-using AstraFlow.Assertions;
 
 namespace CRM.Application.Tests;
 

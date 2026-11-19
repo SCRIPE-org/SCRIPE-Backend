@@ -19,32 +19,36 @@ namespace Identity.Application.Commands.Auth;
 ///
 /// Security invariants:
 ///   - Token compared via SHA256 hash (SHA256 is preimage-resistant).
-///   - Single-use: token hash is cleared immediately on ALL admin records on success.
+///   - Single-use: the hash is cleared on ALL admin records by ONE atomic conditional UPDATE
+///     (<see cref="IAdminRepository.TryConsumeMagicLinkTokenAsync"/>); of N concurrent redemptions
+///     exactly one wins, the rest get the generic invalid-link error (anti-replay).
 ///   - Expired tokens rejected regardless of hash match.
-///   - All failure paths return the same generic error (enumeration-safe).
-///   - All account-health checks are identical to password login — no weaker path.
+///   - Token-state failures return the same generic error (enumeration-safe).
+///   - All account-health checks are identical to password login — no weaker path:
+///     active, activated, tenant not suspended, and <c>LockoutEnd</c> (locked ⇒ <c>AUTH_ACCOUNT_LOCKED</c>).
+///     A locked account does NOT consume the link (the owner may retry once the lock expires).
+///   - 2FA: admins that must pass a second factor (<see cref="HybridMfaPolicy"/>) never receive
+///     tokens here; they get <c>Requires2FA</c> + a single-use 5-minute <c>TwoFactorPendingToken</c>
+///     (source <c>"magic-link"</c>) redeemed via <c>Verify2FACommand</c> without a password.
+///   - A malformed (undecryptable) non-empty <c>TenantId</c> is rejected (422) — it is never widened
+///     to platform-wide discovery.
 ///
 /// Multi-workspace flow:
 ///   1. GetAllByMagicLinkTokenHashAsync returns ALL admin records with this hash.
 ///   2. If 1 valid admin → issue JWT directly (existing single-workspace behaviour).
 ///   3. If multiple valid admins → return RequiresWorkspaceSelection + workspace list.
 ///      Frontend shows workspace picker; user selects one and calls
-///      POST /auth/magic-link/select-workspace with the token + chosen tenantId.
-///   4. The "select-workspace" endpoint re-validates the token (still valid)
-///      and issues JWT for the selected workspace only.
+///      POST /auth/magic-link/verify again with the token + chosen (encrypted) tenantId.
+///   4. The second call re-validates the token (still valid — not consumed by the picker step)
+///      and issues JWT for the selected workspace only, consuming the token for all workspaces.
 /// </summary>
 public sealed partial class VerifyMagicLinkLoginCommandHandler
     : IRequestHandler<VerifyMagicLinkLoginCommand, Result<TokenResponse>>
 {
     private readonly IAdminRepository _adminRepository;
-    private readonly IRefreshTokenRepository _refreshTokenRepository;
-    private readonly IJwtService _jwtService;
-    private readonly IIdentityUnitOfWork _unitOfWork;
-    private readonly IAdminSecurityService _adminSecurityService;
-    private readonly IAdminPermissionCache _permissionCache;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
-    private readonly IMapper _mapper;
+    private readonly PasswordlessSessionIssuer _sessionIssuer;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="VerifyMagicLinkLoginCommandHandler"/> class.
@@ -58,18 +62,24 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
         IAdminPermissionCache permissionCache,
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
-        IMapper mapper
+        IMapper mapper,
+        ITwoFactorPendingTicketService twoFactorTickets
     )
     {
         _adminRepository = adminRepository;
-        _refreshTokenRepository = refreshTokenRepository;
-        _jwtService = jwtService;
-        _unitOfWork = unitOfWork;
-        _adminSecurityService = adminSecurityService;
-        _permissionCache = permissionCache;
         _idEncryption = idEncryption;
         _l = localizer;
-        _mapper = mapper;
+        _sessionIssuer = new PasswordlessSessionIssuer(
+            adminRepository,
+            refreshTokenRepository,
+            jwtService,
+            unitOfWork,
+            adminSecurityService,
+            permissionCache,
+            mapper,
+            twoFactorTickets,
+            localizer
+        );
     }
 
     /// <summary>
@@ -89,21 +99,30 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
         // Compute SHA256 hash of the raw token for lookup
         var tokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(request.Token)));
 
-        // Resolve tenantId if provided — frontend passes this when user picks a workspace
+        // Resolve tenantId if provided — frontend passes this when user picks a workspace.
+        // Empty/null = platform / discovery. A non-empty value that fails to decrypt is a client
+        // error (never silently treated as "no tenant").
         Guid? tenantId = null;
+        var explicitPlatformScope = request.IsPlatformAdmin;
         if (!string.IsNullOrWhiteSpace(request.TenantId))
         {
             tenantId = _idEncryption.TryDecrypt(request.TenantId);
+            if (tenantId is null)
+                return Error.Validation(ErrorCodes.InvalidId, _l["auth.invalidTenantId"]);
+
             if (tenantId == Guid.Empty)
+            {
                 tenantId = null;
+                explicitPlatformScope = true;
+            }
         }
 
-        // ── Tenant-scoped login (from a tenant login page) ────────────────────────
-        // When tenantId is specified, validate only that specific workspace.
-        // This is the "select-workspace" second-step call OR a tenant-domain magic link.
-        if (tenantId.HasValue)
+        // ── Tenant-scoped (or explicitly selected platform) login ────────────────
+        // When tenantId is specified or the user picked Platform Administration from the picker,
+        // validate only that specific workspace.
+        if (tenantId.HasValue || explicitPlatformScope)
         {
-            return await VerifyForSingleTenantAsync(tokenHash, tenantId.Value, request, ct);
+            return await VerifyForSingleTenantAsync(tokenHash, tenantId, request, ct);
         }
 
         // ── Platform login: multi-workspace discovery ──────────────────────────────
@@ -118,9 +137,13 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
             );
         }
 
-        // Filter to healthy accounts (active + activated + tenant not suspended)
+        // Filter to healthy accounts (active + activated + tenant active and not suspended)
         var validAdmins = allAdmins
-            .Where(a => a.IsActive && a.IsAccountActivated && a.Tenant?.IsSuspended != true)
+            .Where(a =>
+                a.IsActive
+                && a.IsAccountActivated
+                && (a.Tenant is null || (a.Tenant.IsActive && !a.Tenant.IsSuspended))
+            )
             .ToList();
 
         if (validAdmins.Count == 0)
@@ -132,28 +155,17 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
         // ── Single valid workspace → authenticate directly ─────────────────────────
         if (validAdmins.Count == 1)
         {
-            return await AuthenticateAdminAsync(validAdmins[0], allAdmins, request, ct);
+            return await AuthenticateAdminAsync(validAdmins[0], tokenHash, request, ct);
         }
 
         // ── Multiple valid workspaces → return workspace picker ───────────────────
         // Token stays valid — frontend will call verify again with a chosen tenantId.
         // We do NOT consume the token here; it's consumed on the second call.
+        var now = DateTime.UtcNow;
         var workspaces = validAdmins
             .Select(a =>
             {
-                var isDisabled = false;
-                string? disabledReason = null;
-                if (!a.IsActive)
-                {
-                    isDisabled = true;
-                    disabledReason = _l["auth.accountDeactivated"];
-                }
-                else if (a.Tenant?.IsSuspended == true)
-                {
-                    isDisabled = true;
-                    disabledReason = _l["auth.tenantSuspended"];
-                }
-
+                var isLocked = a.LockoutEnd.HasValue && a.LockoutEnd > now;
                 return new WorkspaceChoiceDto(
                     TenantId: a.TenantId.HasValue ? _idEncryption.Encrypt(a.TenantId.Value) : "",
                     TenantCode: a.Tenant?.Code ?? "",
@@ -162,20 +174,22 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
                     LogoUrl: a.Tenant?.Settings?.LogoUrl,
                     IsPlatformAdmin: a.TenantId == null,
                     IsActivated: a.IsAccountActivated,
-                    IsDisabled: isDisabled,
-                    DisabledReason: disabledReason,
-                    IsPasswordVerified: true // Magic link = credentials already verified
+                    IsDisabled: isLocked,
+                    DisabledReason: isLocked ? _l["auth.accountLocked"] : null,
+                    IsPasswordVerified: true, // Magic link = credentials already verified
+                    IsLocked: isLocked,
+                    LockedUntil: isLocked ? a.LockoutEnd : null
                 );
             })
             .ToList();
 
         return new TokenResponse(
-            AccessToken: null!,
-            RefreshToken: null!,
+            AccessToken: string.Empty,
+            RefreshToken: string.Empty,
             ExpiresAt: DateTime.MinValue,
+            StaySignedIn: request.StaySignedIn,
             RequiresWorkspaceSelection: true,
             AvailableWorkspaces: workspaces
         );
     }
-
 }

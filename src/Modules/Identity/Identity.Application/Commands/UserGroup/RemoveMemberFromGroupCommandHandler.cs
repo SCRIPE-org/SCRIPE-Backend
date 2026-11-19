@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.UserGroup;
@@ -24,6 +25,7 @@ public sealed class RemoveMemberFromGroupCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly IAdminPermissionCache? _permissionCache;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RemoveMemberFromGroupCommandHandler"/> class.
@@ -33,7 +35,8 @@ public sealed class RemoveMemberFromGroupCommandHandler
         IAdminRepository adminRepository,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IAdminPermissionCache? permissionCache = null
     )
     {
         _repo = repo;
@@ -41,6 +44,7 @@ public sealed class RemoveMemberFromGroupCommandHandler
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _l = localizer;
+        _permissionCache = permissionCache;
     }
 
     /// <summary>
@@ -94,12 +98,27 @@ public sealed class RemoveMemberFromGroupCommandHandler
             }
         }
 
+        if (
+            !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+            && _currentUser.Id.HasValue
+            && _currentUser.Id.Value == adminId
+        )
+        {
+            var groupDetails = await _repo.GetByIdWithDetailsAsync(groupId, ct);
+            if (groupDetails?.UserGroupRestrictions is { Count: > 0 })
+            {
+                return AccountScopePolicyHelper.Forbidden(_l);
+            }
+        }
+
         var removed = await _repo.RemoveMemberAsync(groupId, adminId, ct);
         if (!removed)
             return Error.NotFound(
                 ErrorCodes.NotFound,
                 _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
             );
+
+        _permissionCache?.InvalidateAdmin(adminId);
 
         return Result.Success();
     }

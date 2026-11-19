@@ -120,7 +120,6 @@ public partial class VenueDevDataSeeder
                     CreatedAt = startUtc.AddDays(-7),
                 };
 
-
                 ApplyTargetReservationStatus(res, status);
 
                 newReservations.Add(res);

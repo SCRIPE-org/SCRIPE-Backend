@@ -38,7 +38,11 @@ public sealed partial class UniversalWorkflowEngine
         }
 
         var promptFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var isLostTransition = string.Equals(toStage.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase);
+        var isLostTransition = string.Equals(
+            toStage.StatusCategory,
+            "lost",
+            StringComparison.OrdinalIgnoreCase
+        );
         // Exiting fields are only prompted/required when moving forward to an active stage (not on backward rollback or lost transitions)
         if (!isBackward && !isLostTransition && fromStage?.RequiredExitFields is { Count: > 0 })
         {

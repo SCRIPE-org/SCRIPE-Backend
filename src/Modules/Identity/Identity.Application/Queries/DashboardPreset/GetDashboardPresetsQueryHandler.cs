@@ -71,4 +71,3 @@ public sealed class GetDashboardPresetsQueryHandler
         return result;
     }
 }
-

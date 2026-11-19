@@ -74,9 +74,23 @@ public partial class IdentityDevDataSeeder
         }
 
         await ProvisionDepartmentalPersonasAsync(
-            context, tenantId, tenantCode, hashedPassword, tenantEligiblePerms, personas, logger, ct
+            context,
+            tenantId,
+            tenantCode,
+            hashedPassword,
+            tenantEligiblePerms,
+            personas,
+            logger,
+            ct
         );
-        await SeedSuspendedPersonaAdminAsync(context, tenantId, tenantCode, hashedPassword, logger, ct);
+        await SeedSuspendedPersonaAdminAsync(
+            context,
+            tenantId,
+            tenantCode,
+            hashedPassword,
+            logger,
+            ct
+        );
     }
 
     private static (Guid AdminId, Guid RoleId) ResolvePersonaIds(
@@ -86,129 +100,129 @@ public partial class IdentityDevDataSeeder
         int index
     )
     {
-            Guid adminId;
-            Guid roleId;
+        Guid adminId;
+        Guid roleId;
 
-            if (suffix == "BOOKING" && tenantCode == "AHLY")
-            {
-                adminId = DevSeedConstants.AhlyBookingCoordinatorAdminId;
-                roleId = DevSeedConstants.AhlyBookingCoordinatorRoleId;
-            }
-            else if (suffix == "BOOKING" && tenantCode == "CITY")
-            {
-                adminId = DevSeedConstants.CityBookingCoordinatorAdminId;
-                roleId = DevSeedConstants.CityBookingCoordinatorRoleId;
-            }
-            else if (suffix == "BOOKING" && tenantCode == "FALCON")
-            {
-                adminId = DevSeedConstants.FalconBookingCoordinatorAdminId;
-                roleId = DevSeedConstants.FalconBookingCoordinatorRoleId;
-            }
-            else if (suffix == "BOOKING" && tenantCode == "APEX")
-            {
-                adminId = DevSeedConstants.ApexBookingCoordinatorAdminId;
-                roleId = DevSeedConstants.ApexBookingCoordinatorRoleId;
-            }
-            else if (suffix == "BOOKING" && tenantCode == "ACFC")
-            {
-                adminId = DevSeedConstants.ArabContractorsBookingCoordinatorAdminId;
-                roleId = DevSeedConstants.ArabContractorsBookingCoordinatorRoleId;
-            }
-            else if (suffix == "FINANCE" && tenantCode == "AHLY")
-            {
-                adminId = DevSeedConstants.AhlyFinanceOfficerAdminId;
-                roleId = DevSeedConstants.AhlyFinanceOfficerRoleId;
-            }
-            else if (suffix == "FINANCE" && tenantCode == "CITY")
-            {
-                adminId = DevSeedConstants.CityFinanceOfficerAdminId;
-                roleId = DevSeedConstants.CityFinanceOfficerRoleId;
-            }
-            else if (suffix == "FINANCE" && tenantCode == "FALCON")
-            {
-                adminId = DevSeedConstants.FalconFinanceOfficerAdminId;
-                roleId = DevSeedConstants.FalconFinanceOfficerRoleId;
-            }
-            else if (suffix == "FINANCE" && tenantCode == "APEX")
-            {
-                adminId = DevSeedConstants.ApexFinanceOfficerAdminId;
-                roleId = DevSeedConstants.ApexFinanceOfficerRoleId;
-            }
-            else if (suffix == "FINANCE" && tenantCode == "ACFC")
-            {
-                adminId = DevSeedConstants.ArabContractorsFinanceOfficerAdminId;
-                roleId = DevSeedConstants.ArabContractorsFinanceOfficerRoleId;
-            }
-            else if (suffix == "FRONT_DESK" && tenantCode == "AHLY")
-            {
-                adminId = DevSeedConstants.AhlyFrontDeskAdminId;
-                roleId = DevSeedConstants.AhlyFrontDeskRoleId;
-            }
-            else if (suffix == "FRONT_DESK" && tenantCode == "FALCON")
-            {
-                adminId = DevSeedConstants.FalconFrontDeskAdminId;
-                roleId = DevSeedConstants.FalconFrontDeskRoleId;
-            }
-            else if (suffix == "FRONT_DESK" && tenantCode == "ACFC")
-            {
-                adminId = DevSeedConstants.ArabContractorsFrontDeskAdminId;
-                roleId = DevSeedConstants.ArabContractorsFrontDeskRoleId;
-            }
-            else if (suffix == "HEAD_COACH" && tenantCode == "AHLY")
-            {
-                adminId = DevSeedConstants.AhlyHeadCoachAdminId;
-                roleId = DevSeedConstants.AhlyHeadCoachRoleId;
-            }
-            else if (suffix == "HEAD_COACH" && tenantCode == "CITY")
-            {
-                adminId = DevSeedConstants.CityHeadCoachAdminId;
-                roleId = DevSeedConstants.CityHeadCoachRoleId;
-            }
-            else if (suffix == "HEAD_COACH" && tenantCode == "ACFC")
-            {
-                adminId = DevSeedConstants.ArabContractorsHeadCoachAdminId;
-                roleId = DevSeedConstants.ArabContractorsHeadCoachRoleId;
-            }
-            else if (suffix == "DPO" && tenantCode == "AHLY")
-            {
-                adminId = DevSeedConstants.AhlyComplianceOfficerAdminId;
-                roleId = DevSeedConstants.AhlyComplianceOfficerRoleId;
-            }
-            else if (suffix == "DPO" && tenantCode == "FALCON")
-            {
-                adminId = DevSeedConstants.FalconComplianceOfficerAdminId;
-                roleId = DevSeedConstants.FalconComplianceOfficerRoleId;
-            }
-            else if (suffix == "DPO" && tenantCode == "ACFC")
-            {
-                adminId = DevSeedConstants.ArabContractorsComplianceOfficerAdminId;
-                roleId = DevSeedConstants.ArabContractorsComplianceOfficerRoleId;
-            }
-            else if (suffix == "CRM_MANAGER" && tenantCode == "AHLY")
-            {
-                adminId = DevSeedConstants.AhlyCrmManagerAdminId;
-                roleId = DevSeedConstants.AhlyCrmManagerRoleId;
-            }
-            else if (suffix == "CRM_MANAGER" && tenantCode == "ACFC")
-            {
-                adminId = DevSeedConstants.ArabContractorsCrmManagerAdminId;
-                roleId = DevSeedConstants.ArabContractorsCrmManagerRoleId;
-            }
-            else if (suffix == "CRM_SALES_REP" && tenantCode == "AHLY")
-            {
-                adminId = DevSeedConstants.AhlyCrmSalesRepAdminId;
-                roleId = DevSeedConstants.AhlyCrmSalesRepRoleId;
-            }
-            else if (suffix == "CRM_SALES_REP" && tenantCode == "ACFC")
-            {
-                adminId = DevSeedConstants.ArabContractorsCrmSalesRepAdminId;
-                roleId = DevSeedConstants.ArabContractorsCrmSalesRepRoleId;
-            }
-            else
-            {
-                adminId = DevSeedConstants.CreateDeterministicGuid(tenantId, "admin", index + 10);
-                roleId = DevSeedConstants.CreateDeterministicGuid(tenantId, "role", index + 10);
-            }
+        if (suffix == "BOOKING" && tenantCode == "AHLY")
+        {
+            adminId = DevSeedConstants.AhlyBookingCoordinatorAdminId;
+            roleId = DevSeedConstants.AhlyBookingCoordinatorRoleId;
+        }
+        else if (suffix == "BOOKING" && tenantCode == "CITY")
+        {
+            adminId = DevSeedConstants.CityBookingCoordinatorAdminId;
+            roleId = DevSeedConstants.CityBookingCoordinatorRoleId;
+        }
+        else if (suffix == "BOOKING" && tenantCode == "FALCON")
+        {
+            adminId = DevSeedConstants.FalconBookingCoordinatorAdminId;
+            roleId = DevSeedConstants.FalconBookingCoordinatorRoleId;
+        }
+        else if (suffix == "BOOKING" && tenantCode == "APEX")
+        {
+            adminId = DevSeedConstants.ApexBookingCoordinatorAdminId;
+            roleId = DevSeedConstants.ApexBookingCoordinatorRoleId;
+        }
+        else if (suffix == "BOOKING" && tenantCode == "ACFC")
+        {
+            adminId = DevSeedConstants.ArabContractorsBookingCoordinatorAdminId;
+            roleId = DevSeedConstants.ArabContractorsBookingCoordinatorRoleId;
+        }
+        else if (suffix == "FINANCE" && tenantCode == "AHLY")
+        {
+            adminId = DevSeedConstants.AhlyFinanceOfficerAdminId;
+            roleId = DevSeedConstants.AhlyFinanceOfficerRoleId;
+        }
+        else if (suffix == "FINANCE" && tenantCode == "CITY")
+        {
+            adminId = DevSeedConstants.CityFinanceOfficerAdminId;
+            roleId = DevSeedConstants.CityFinanceOfficerRoleId;
+        }
+        else if (suffix == "FINANCE" && tenantCode == "FALCON")
+        {
+            adminId = DevSeedConstants.FalconFinanceOfficerAdminId;
+            roleId = DevSeedConstants.FalconFinanceOfficerRoleId;
+        }
+        else if (suffix == "FINANCE" && tenantCode == "APEX")
+        {
+            adminId = DevSeedConstants.ApexFinanceOfficerAdminId;
+            roleId = DevSeedConstants.ApexFinanceOfficerRoleId;
+        }
+        else if (suffix == "FINANCE" && tenantCode == "ACFC")
+        {
+            adminId = DevSeedConstants.ArabContractorsFinanceOfficerAdminId;
+            roleId = DevSeedConstants.ArabContractorsFinanceOfficerRoleId;
+        }
+        else if (suffix == "FRONT_DESK" && tenantCode == "AHLY")
+        {
+            adminId = DevSeedConstants.AhlyFrontDeskAdminId;
+            roleId = DevSeedConstants.AhlyFrontDeskRoleId;
+        }
+        else if (suffix == "FRONT_DESK" && tenantCode == "FALCON")
+        {
+            adminId = DevSeedConstants.FalconFrontDeskAdminId;
+            roleId = DevSeedConstants.FalconFrontDeskRoleId;
+        }
+        else if (suffix == "FRONT_DESK" && tenantCode == "ACFC")
+        {
+            adminId = DevSeedConstants.ArabContractorsFrontDeskAdminId;
+            roleId = DevSeedConstants.ArabContractorsFrontDeskRoleId;
+        }
+        else if (suffix == "HEAD_COACH" && tenantCode == "AHLY")
+        {
+            adminId = DevSeedConstants.AhlyHeadCoachAdminId;
+            roleId = DevSeedConstants.AhlyHeadCoachRoleId;
+        }
+        else if (suffix == "HEAD_COACH" && tenantCode == "CITY")
+        {
+            adminId = DevSeedConstants.CityHeadCoachAdminId;
+            roleId = DevSeedConstants.CityHeadCoachRoleId;
+        }
+        else if (suffix == "HEAD_COACH" && tenantCode == "ACFC")
+        {
+            adminId = DevSeedConstants.ArabContractorsHeadCoachAdminId;
+            roleId = DevSeedConstants.ArabContractorsHeadCoachRoleId;
+        }
+        else if (suffix == "DPO" && tenantCode == "AHLY")
+        {
+            adminId = DevSeedConstants.AhlyComplianceOfficerAdminId;
+            roleId = DevSeedConstants.AhlyComplianceOfficerRoleId;
+        }
+        else if (suffix == "DPO" && tenantCode == "FALCON")
+        {
+            adminId = DevSeedConstants.FalconComplianceOfficerAdminId;
+            roleId = DevSeedConstants.FalconComplianceOfficerRoleId;
+        }
+        else if (suffix == "DPO" && tenantCode == "ACFC")
+        {
+            adminId = DevSeedConstants.ArabContractorsComplianceOfficerAdminId;
+            roleId = DevSeedConstants.ArabContractorsComplianceOfficerRoleId;
+        }
+        else if (suffix == "CRM_MANAGER" && tenantCode == "AHLY")
+        {
+            adminId = DevSeedConstants.AhlyCrmManagerAdminId;
+            roleId = DevSeedConstants.AhlyCrmManagerRoleId;
+        }
+        else if (suffix == "CRM_MANAGER" && tenantCode == "ACFC")
+        {
+            adminId = DevSeedConstants.ArabContractorsCrmManagerAdminId;
+            roleId = DevSeedConstants.ArabContractorsCrmManagerRoleId;
+        }
+        else if (suffix == "CRM_SALES_REP" && tenantCode == "AHLY")
+        {
+            adminId = DevSeedConstants.AhlyCrmSalesRepAdminId;
+            roleId = DevSeedConstants.AhlyCrmSalesRepRoleId;
+        }
+        else if (suffix == "CRM_SALES_REP" && tenantCode == "ACFC")
+        {
+            adminId = DevSeedConstants.ArabContractorsCrmSalesRepAdminId;
+            roleId = DevSeedConstants.ArabContractorsCrmSalesRepRoleId;
+        }
+        else
+        {
+            adminId = DevSeedConstants.CreateDeterministicGuid(tenantId, "admin", index + 10);
+            roleId = DevSeedConstants.CreateDeterministicGuid(tenantId, "role", index + 10);
+        }
         return (adminId, roleId);
     }
 }

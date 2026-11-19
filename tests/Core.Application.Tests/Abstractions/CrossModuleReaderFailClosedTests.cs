@@ -65,9 +65,7 @@ public sealed class CrossModuleReaderFailClosedTests
         candidates
             .Should()
             .Contain(t => t == typeof(Analytics.Infrastructure.Recording.AnalyticsRecorder));
-        candidates
-            .Should()
-            .HaveCount(2);
+        candidates.Should().HaveCount(2);
     }
 
     private static void AssertExactlyOneRealImplementation<TReader>(Type knownRealImplementation)

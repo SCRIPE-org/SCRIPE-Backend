@@ -100,7 +100,10 @@ public sealed class EnterpriseSecurityAndQuotaTests
         var missingKeyErrors = await bridge.ApplyBatchPatchAsync(
             entityTypeKey: "crm.lead",
             permissionResource: "crm.leads",
-            mappedCustomFieldKeys: new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "cf:passport_number" },
+            mappedCustomFieldKeys: new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "cf:passport_number",
+            },
             rows:
             [
                 new CustomFieldBatchRowInput(
@@ -113,27 +116,33 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 ),
             ]
         );
-        missingKeyErrors.Should().ContainSingle(e => e.ErrorCode == "CUSTOM_FIELDS_ENCRYPTION_KEY_REQUIRED");
+        missingKeyErrors
+            .Should()
+            .ContainSingle(e => e.ErrorCode == "CUSTOM_FIELDS_ENCRYPTION_KEY_REQUIRED");
 
         // Provision active tenant BYOK key -> encryption and export decryption succeed
         const string rawTenantSecret = "tenant-secret-key-for-confidential-cf-test";
-        cfDb.Set<CustomFieldTenantEncryptionKey>().Add(
-            new CustomFieldTenantEncryptionKey
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                TenantCode = "TENANT_BYOK",
-                Status = EncryptionKeyStatus.Active,
-                ActiveVersion = 1,
-                EncryptedTenantSecret = fieldEncryption.EncryptTenantSecret(rawTenantSecret),
-            }
-        );
+        cfDb.Set<CustomFieldTenantEncryptionKey>()
+            .Add(
+                new CustomFieldTenantEncryptionKey
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    TenantCode = "TENANT_BYOK",
+                    Status = EncryptionKeyStatus.Active,
+                    ActiveVersion = 1,
+                    EncryptedTenantSecret = fieldEncryption.EncryptTenantSecret(rawTenantSecret),
+                }
+            );
         await cfDb.SaveChangesAsync();
 
         var errors = await bridge.ApplyBatchPatchAsync(
             entityTypeKey: "crm.lead",
             permissionResource: "crm.leads",
-            mappedCustomFieldKeys: new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "cf:passport_number" },
+            mappedCustomFieldKeys: new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "cf:passport_number",
+            },
             rows:
             [
                 new CustomFieldBatchRowInput(
@@ -149,7 +158,8 @@ public sealed class EnterpriseSecurityAndQuotaTests
 
         errors.Should().BeEmpty();
 
-        var persisted = await cfDb.CustomFieldValues.AsNoTracking()
+        var persisted = await cfDb
+            .CustomFieldValues.AsNoTracking()
             .SingleAsync(v => v.OwnerEntityId == ownerId && v.CustomFieldId == fieldDef.Id);
 
         persisted.ValueText.Should().NotBeNullOrWhiteSpace();
@@ -157,7 +167,14 @@ public sealed class EnterpriseSecurityAndQuotaTests
         persisted.ValueText.Should().NotContain("SECRET-PASS-99");
         fieldEncryption.IsEncrypted(persisted.ValueText).Should().BeTrue();
         fieldEncryption
-            .Decrypt(persisted.ValueText!, tenantId, "TENANT_BYOK", ownerId, fieldDef.Id, customTenantSecret: rawTenantSecret)
+            .Decrypt(
+                persisted.ValueText!,
+                tenantId,
+                "TENANT_BYOK",
+                ownerId,
+                fieldDef.Id,
+                customTenantSecret: rawTenantSecret
+            )
             .Should()
             .Be("SECRET-PASS-99");
 
@@ -271,7 +288,10 @@ public sealed class EnterpriseSecurityAndQuotaTests
         );
 
         // 1. Unauthorized caller (no custom-fields.view-sensitive) -> confidential field omitted
-        var unauthorizedUser = new ConfigurableCurrentUser(tenantId, permissions: ["crm.leads.view"]);
+        var unauthorizedUser = new ConfigurableCurrentUser(
+            tenantId,
+            permissions: ["crm.leads.view"]
+        );
         await using (var cfDbUnauthorized = CreateCustomFieldsDb(tenantId, unauthorizedUser))
         {
             cfDbUnauthorized.CustomFields.Add(fieldDef);
@@ -289,18 +309,28 @@ public sealed class EnterpriseSecurityAndQuotaTests
             );
             await cfDbUnauthorized.SaveChangesAsync();
 
-            var bridgeUnauthorized = CreateRealCustomFieldBridge(cfDbUnauthorized, unauthorizedUser, realEncryption);
+            var bridgeUnauthorized = CreateRealCustomFieldBridge(
+                cfDbUnauthorized,
+                unauthorizedUser,
+                realEncryption
+            );
             var exportedUnauthorized = await bridgeUnauthorized.GetExportValuesBatchAsync(
                 "crm.lead",
                 "crm.leads",
                 [ownerId],
                 new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             );
-            exportedUnauthorized.GetValueOrDefault(ownerId)?.Should().NotContainKey("cf:passport_number");
+            exportedUnauthorized
+                .GetValueOrDefault(ownerId)
+                ?.Should()
+                .NotContainKey("cf:passport_number");
         }
 
         // 2. Authorized caller, but decryption throws -> catches gracefully and omits unreadable confidential field
-        var authorizedUser = new ConfigurableCurrentUser(tenantId, permissions: ["custom-fields.view-sensitive"]);
+        var authorizedUser = new ConfigurableCurrentUser(
+            tenantId,
+            permissions: ["custom-fields.view-sensitive"]
+        );
         await using var cfDbFailing = CreateCustomFieldsDb(tenantId, authorizedUser);
         cfDbFailing.CustomFields.Add(
             new CustomField
@@ -346,7 +376,11 @@ public sealed class EnterpriseSecurityAndQuotaTests
             )
             .Do(_ => throw new InvalidOperationException("Simulated keyring failure"));
 
-        var bridgeFailing = CreateRealCustomFieldBridge(cfDbFailing, authorizedUser, failingEncryption);
+        var bridgeFailing = CreateRealCustomFieldBridge(
+            cfDbFailing,
+            authorizedUser,
+            failingEncryption
+        );
         var exportedFailing = await bridgeFailing.GetExportValuesBatchAsync(
             "crm.lead",
             "crm.leads",
@@ -392,17 +426,18 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 IsDeleted = false,
             }
         );
-        cfDb.Set<CustomFieldTenantEncryptionKey>().Add(
-            new CustomFieldTenantEncryptionKey
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                TenantCode = "TENANT_FAIL",
-                Status = EncryptionKeyStatus.Active,
-                ActiveVersion = 1,
-                EncryptedTenantSecret = "encrypted-tenant-secret",
-            }
-        );
+        cfDb.Set<CustomFieldTenantEncryptionKey>()
+            .Add(
+                new CustomFieldTenantEncryptionKey
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    TenantCode = "TENANT_FAIL",
+                    Status = EncryptionKeyStatus.Active,
+                    ActiveVersion = 1,
+                    EncryptedTenantSecret = "encrypted-tenant-secret",
+                }
+            );
         await cfDb.SaveChangesAsync();
 
         var failingEncryption = Substitute.For<IFieldEncryptionService>();
@@ -444,10 +479,17 @@ public sealed class EnterpriseSecurityAndQuotaTests
         using var xlsx = BuildSingleSheetXlsx(
             "Leads",
             ["Title", "Email", "Passport Number"],
-            [["VIP Expansion Deal", "vip.lead@club.test", rawSecret]]
+            [
+                ["VIP Expansion Deal", "vip.lead@club.test", rawSecret],
+            ]
         );
 
-        var inspect = await orchestrator.InspectUploadAsync("crm.lead", xlsx, "leads-cf-fail.xlsx", multiSheet: false);
+        var inspect = await orchestrator.InspectUploadAsync(
+            "crm.lead",
+            xlsx,
+            "leads-cf-fail.xlsx",
+            multiSheet: false
+        );
         inspect.IsSuccess.Should().BeTrue(inspect.Error?.Message);
 
         var mappings = new[]
@@ -488,16 +530,25 @@ public sealed class EnterpriseSecurityAndQuotaTests
         var lastRow = sheet.LastRowUsed()!.RowNumber();
         lastRow.Should().BeGreaterThanOrEqualTo(2);
 
-        var headers = Enumerable.Range(1, lastCol)
-            .ToDictionary(c => sheet.Cell(1, c).GetString(), c => c, StringComparer.OrdinalIgnoreCase);
+        var headers = Enumerable
+            .Range(1, lastCol)
+            .ToDictionary(
+                c => sheet.Cell(1, c).GetString(),
+                c => c,
+                StringComparer.OrdinalIgnoreCase
+            );
 
         headers.Should().ContainKeys("_ErrorCode", "Passport Number");
         var errCol = headers["_ErrorCode"];
         var secretCol = headers["Passport Number"];
 
         var dataRows = Enumerable.Range(2, lastRow - 1).ToList();
-        dataRows.Should().Contain(r => sheet.Cell(r, errCol).GetString() == "CUSTOM_FIELD_PERSISTENCE_FAILED");
-        dataRows.Should().AllSatisfy(r => sheet.Cell(r, secretCol).GetString().Should().Be(RedactedSentinel));
+        dataRows
+            .Should()
+            .Contain(r => sheet.Cell(r, errCol).GetString() == "CUSTOM_FIELD_PERSISTENCE_FAILED");
+        dataRows
+            .Should()
+            .AllSatisfy(r => sheet.Cell(r, secretCol).GetString().Should().Be(RedactedSentinel));
 
         foreach (var ws in rejectedWorkbook.Worksheets)
         {
@@ -515,21 +566,23 @@ public sealed class EnterpriseSecurityAndQuotaTests
     [Fact]
     public async Task QuotaCounterProvisioner_And_DataExchangeProviders_CoverCanonicalResourcesAndFeatureKeys()
     {
-        QuotaCounterProvisioner.QuotaFeatureMap.Should().BeEquivalentTo(
-            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            {
-                ["Identity.Admins.MaxPerTenant"] = QuotaResourceTypes.Admin,
-                ["Identity.Users.MaxPerTenant"] = QuotaResourceTypes.User,
-                ["Identity.Roles.MaxPerTenant"] = QuotaResourceTypes.Role,
-                ["Tenancy.MaxDirectChildren"] = QuotaResourceTypes.SubTenant,
-                ["Identity.UserGroups.MaxPerTenant"] = QuotaResourceTypes.UserGroup,
-                ["CRM.MaxLeads"] = QuotaResourceTypes.CrmLead,
-                ["CRM.MaxOpportunities"] = QuotaResourceTypes.CrmOpportunity,
-                ["PartyKernel.Parties.MaxPerTenant"] = QuotaResourceTypes.Party,
-                ["Integrations.ApiKeys.MaxPerTenant"] = QuotaResourceTypes.ApiKey,
-                ["Venue.MaxReservationsPerMonth"] = QuotaResourceTypes.Reservation,
-            }
-        );
+        QuotaCounterProvisioner
+            .QuotaFeatureMap.Should()
+            .BeEquivalentTo(
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["Identity.Admins.MaxPerTenant"] = QuotaResourceTypes.Admin,
+                    ["Identity.Users.MaxPerTenant"] = QuotaResourceTypes.User,
+                    ["Identity.Roles.MaxPerTenant"] = QuotaResourceTypes.Role,
+                    ["Tenancy.MaxDirectChildren"] = QuotaResourceTypes.SubTenant,
+                    ["Identity.UserGroups.MaxPerTenant"] = QuotaResourceTypes.UserGroup,
+                    ["CRM.MaxLeads"] = QuotaResourceTypes.CrmLead,
+                    ["CRM.MaxOpportunities"] = QuotaResourceTypes.CrmOpportunity,
+                    ["PartyKernel.Parties.MaxPerTenant"] = QuotaResourceTypes.Party,
+                    ["Integrations.ApiKeys.MaxPerTenant"] = QuotaResourceTypes.ApiKey,
+                    ["Venue.MaxReservationsPerMonth"] = QuotaResourceTypes.Reservation,
+                }
+            );
 
         var tenantId = Guid.NewGuid();
         var currentUser = new ConfigurableCurrentUser(tenantId);
@@ -569,14 +622,16 @@ public sealed class EnterpriseSecurityAndQuotaTests
         // Shared resource pool invariant across Party siblings
         personDesc.QuotaResourceType.Should().Be(orgDesc.QuotaResourceType);
 
-        foreach (var resource in new[]
-        {
-            userDesc.QuotaResourceType!,
-            leadDesc.QuotaResourceType!,
-            oppDesc.QuotaResourceType!,
-            personDesc.QuotaResourceType!,
-            orgDesc.QuotaResourceType!,
-        })
+        foreach (
+            var resource in new[]
+            {
+                userDesc.QuotaResourceType!,
+                leadDesc.QuotaResourceType!,
+                oppDesc.QuotaResourceType!,
+                personDesc.QuotaResourceType!,
+                orgDesc.QuotaResourceType!,
+            }
+        )
         {
             QuotaCounterProvisioner.QuotaFeatureMap.Values.Should().Contain(resource);
         }
@@ -589,7 +644,12 @@ public sealed class EnterpriseSecurityAndQuotaTests
         await using var quotaHarness = new InMemoryQuotaHarness(tenantId);
 
         // 1. Initial provisioning creates row with Max=5, Used=2, Reserved=0
-        await quotaHarness.Service.EnsureCounterAsync(tenantId, QuotaResourceTypes.Party, maxLimit: 5, currentUsed: 2);
+        await quotaHarness.Service.EnsureCounterAsync(
+            tenantId,
+            QuotaResourceTypes.Party,
+            maxLimit: 5,
+            currentUsed: 2
+        );
         var initial = await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.Party);
         initial.Should().NotBeNull();
         initial!.Max.Should().Be(5);
@@ -597,7 +657,12 @@ public sealed class EnterpriseSecurityAndQuotaTests
         initial.Reserved.Should().Be(0);
 
         // 2. Re-provisioning updates ceiling (Max=8) while preserving non-zero existing Used=2
-        await quotaHarness.Service.EnsureCounterAsync(tenantId, QuotaResourceTypes.Party, maxLimit: 8, currentUsed: 99);
+        await quotaHarness.Service.EnsureCounterAsync(
+            tenantId,
+            QuotaResourceTypes.Party,
+            maxLimit: 8,
+            currentUsed: 99
+        );
         var updated = await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.Party);
         updated.Should().NotBeNull();
         updated!.Max.Should().Be(8);
@@ -605,9 +670,24 @@ public sealed class EnterpriseSecurityAndQuotaTests
         updated.Reserved.Should().Be(0);
 
         // 3. Provisioning another resource at Used=0 then supplying currentUsed=3 backfills initial usage once
-        await quotaHarness.Service.EnsureCounterAsync(tenantId, QuotaResourceTypes.CrmLead, maxLimit: 10, currentUsed: 0);
-        await quotaHarness.Service.EnsureCounterAsync(tenantId, QuotaResourceTypes.CrmLead, maxLimit: 12, currentUsed: 3);
-        await quotaHarness.Service.EnsureCounterAsync(tenantId, QuotaResourceTypes.CrmLead, maxLimit: 12, currentUsed: 44);
+        await quotaHarness.Service.EnsureCounterAsync(
+            tenantId,
+            QuotaResourceTypes.CrmLead,
+            maxLimit: 10,
+            currentUsed: 0
+        );
+        await quotaHarness.Service.EnsureCounterAsync(
+            tenantId,
+            QuotaResourceTypes.CrmLead,
+            maxLimit: 12,
+            currentUsed: 3
+        );
+        await quotaHarness.Service.EnsureCounterAsync(
+            tenantId,
+            QuotaResourceTypes.CrmLead,
+            maxLimit: 12,
+            currentUsed: 44
+        );
         var leadCounter = await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.CrmLead);
         leadCounter.Should().NotBeNull();
         leadCounter!.Max.Should().Be(12);
@@ -625,12 +705,26 @@ public sealed class EnterpriseSecurityAndQuotaTests
             new DatabaseOptions { Mode = "Single", Provider = "PostgreSql" },
             currentUser
         );
-        var realRepo = new QuotaCounterRepository(entitlementsDb, NullLogger<QuotaCounterRepository>.Instance);
-        await realRepo.EnsureCounterAsync(tenantId, QuotaResourceTypes.User, maxLimit: 25, currentUsed: 7);
+        var realRepo = new QuotaCounterRepository(
+            entitlementsDb,
+            NullLogger<QuotaCounterRepository>.Instance
+        );
+        await realRepo.EnsureCounterAsync(
+            tenantId,
+            QuotaResourceTypes.User,
+            maxLimit: 25,
+            currentUsed: 7
+        );
         // When Reserved == 0, EnsureCounterAsync reconciles Used to live currentUsed (99)
-        await realRepo.EnsureCounterAsync(tenantId, QuotaResourceTypes.User, maxLimit: 25, currentUsed: 99);
+        await realRepo.EnsureCounterAsync(
+            tenantId,
+            QuotaResourceTypes.User,
+            maxLimit: 25,
+            currentUsed: 99
+        );
 
-        var efCounter = await entitlementsDb.QuotaCounters.AsNoTracking()
+        var efCounter = await entitlementsDb
+            .QuotaCounters.AsNoTracking()
             .IgnoreQueryFilters()
             .SingleAsync(c => c.TenantId == tenantId && c.ResourceType == QuotaResourceTypes.User);
         efCounter.Max.Should().Be(25);
@@ -645,7 +739,12 @@ public sealed class EnterpriseSecurityAndQuotaTests
         var tenantId = Guid.NewGuid();
         var currentUser = new ConfigurableCurrentUser(tenantId);
         await using var quotaHarness = new InMemoryQuotaHarness(tenantId);
-        await quotaHarness.Service.EnsureCounterAsync(tenantId, QuotaResourceTypes.Party, maxLimit: 3, currentUsed: 0);
+        await quotaHarness.Service.EnsureCounterAsync(
+            tenantId,
+            QuotaResourceTypes.Party,
+            maxLimit: 3,
+            currentUsed: 0
+        );
 
         await using var dtDb = CreateDataTransferDb(tenantId, currentUser);
         await using var partyDb = CreatePartyDb(tenantId, currentUser);
@@ -661,21 +760,51 @@ public sealed class EnterpriseSecurityAndQuotaTests
             registeredEntityTypes:
             [
                 new EntityTypeItem("party.person", "PartyKernel", "Person", "شخص", "party.persons"),
-                new EntityTypeItem("party.organization", "PartyKernel", "Organization", "منظمة", "party.organizations"),
+                new EntityTypeItem(
+                    "party.organization",
+                    "PartyKernel",
+                    "Organization",
+                    "منظمة",
+                    "party.organizations"
+                ),
             ]
         );
-        featureChecker.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", Arg.Any<CancellationToken>()).Returns(3);
+        featureChecker
+            .GetLimitAsync(
+                tenantId,
+                "PartyKernel.Parties.MaxPerTenant",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(3);
 
         // A. Over combined pool limit: 2 Organizations + 2 People = 4 > ceiling 3
-        using (var overLimitWb = BuildPartyMultiSheetWorkbook(
-            orgRows: [["Ahly Holding", "org1@ahly.test"], ["Zamalek Sports Co", "org2@ahly.test"]],
-            personRows: [["Kareem Ali", "p1@ahly.test"], ["Tarek Said", "p2@ahly.test"]]
-        ))
+        using (
+            var overLimitWb = BuildPartyMultiSheetWorkbook(
+                orgRows:
+                [
+                    ["Ahly Holding", "org1@ahly.test"],
+                    ["Zamalek Sports Co", "org2@ahly.test"],
+                ],
+                personRows:
+                [
+                    ["Kareem Ali", "p1@ahly.test"],
+                    ["Tarek Said", "p2@ahly.test"],
+                ]
+            )
+        )
         {
-            var inspectOver = await orchestrator.InspectUploadAsync("party.organization", overLimitWb, "party-over.xlsx", multiSheet: true);
+            var inspectOver = await orchestrator.InspectUploadAsync(
+                "party.organization",
+                overLimitWb,
+                "party-over.xlsx",
+                multiSheet: true
+            );
             inspectOver.IsSuccess.Should().BeTrue(inspectOver.Error?.Message);
 
-            var overMappings = BuildMappingsFromInspect(inspectOver.Value.Sheets, DataExchangeImportMode.Insert);
+            var overMappings = BuildMappingsFromInspect(
+                inspectOver.Value.Sheets,
+                DataExchangeImportMode.Insert
+            );
             var dryRunOver = await orchestrator.DryRunAsync(
                 new DataExchangeDryRunRequestDto(
                     UploadId: inspectOver.Value.UploadId,
@@ -694,7 +823,9 @@ public sealed class EnterpriseSecurityAndQuotaTests
             dryRunOver.Value.CanExecute.Should().BeFalse();
             dryRunOver.Value.QuotaPassed.Should().BeFalse();
             dryRunOver.Value.QuotaDenialReason.Should().NotBeNullOrWhiteSpace();
-            dryRunOver.Value.SheetSummaries.Should().AllSatisfy(s => s.QuotaDenialReason.Should().NotBeNullOrWhiteSpace());
+            dryRunOver
+                .Value.SheetSummaries.Should()
+                .AllSatisfy(s => s.QuotaDenialReason.Should().NotBeNullOrWhiteSpace());
 
             var execOver = await orchestrator.ExecuteImportAsync(
                 new DataExchangeExecuteImportRequestDto(
@@ -714,21 +845,41 @@ public sealed class EnterpriseSecurityAndQuotaTests
             execOver.IsFailure.Should().BeTrue();
             execOver.Error!.Code.Should().Be("DataTransfer.QuotaExceeded");
 
-            var counterAfterBlocked = await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.Party);
+            var counterAfterBlocked = await quotaHarness.ReadCounterAsync(
+                tenantId,
+                QuotaResourceTypes.Party
+            );
             counterAfterBlocked!.Used.Should().Be(0);
             counterAfterBlocked.Reserved.Should().Be(0);
         }
 
         // B. Within combined pool limit: 1 Organization + 2 People = 3 == ceiling 3
-        using (var withinLimitWb = BuildPartyMultiSheetWorkbook(
-            orgRows: [["Ahly Holding", "org1@ahly.test"]],
-            personRows: [["Kareem Ali", "p1@ahly.test"], ["Tarek Said", "p2@ahly.test"]]
-        ))
+        using (
+            var withinLimitWb = BuildPartyMultiSheetWorkbook(
+                orgRows:
+                [
+                    ["Ahly Holding", "org1@ahly.test"],
+                ],
+                personRows:
+                [
+                    ["Kareem Ali", "p1@ahly.test"],
+                    ["Tarek Said", "p2@ahly.test"],
+                ]
+            )
+        )
         {
-            var inspectWithin = await orchestrator.InspectUploadAsync("party.organization", withinLimitWb, "party-within.xlsx", multiSheet: true);
+            var inspectWithin = await orchestrator.InspectUploadAsync(
+                "party.organization",
+                withinLimitWb,
+                "party-within.xlsx",
+                multiSheet: true
+            );
             inspectWithin.IsSuccess.Should().BeTrue(inspectWithin.Error?.Message);
 
-            var withinMappings = BuildMappingsFromInspect(inspectWithin.Value.Sheets, DataExchangeImportMode.Insert);
+            var withinMappings = BuildMappingsFromInspect(
+                inspectWithin.Value.Sheets,
+                DataExchangeImportMode.Insert
+            );
             var dryRunWithin = await orchestrator.DryRunAsync(
                 new DataExchangeDryRunRequestDto(
                     UploadId: inspectWithin.Value.UploadId,
@@ -766,7 +917,10 @@ public sealed class EnterpriseSecurityAndQuotaTests
             execWithin.IsSuccess.Should().BeTrue(execWithin.Error?.Message);
             execWithin.Value.CommittedRows.Should().Be(3);
 
-            var counterAfterCommit = await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.Party);
+            var counterAfterCommit = await quotaHarness.ReadCounterAsync(
+                tenantId,
+                QuotaResourceTypes.Party
+            );
             counterAfterCommit!.Used.Should().Be(3);
             counterAfterCommit.Reserved.Should().Be(0);
 
@@ -783,15 +937,29 @@ public sealed class EnterpriseSecurityAndQuotaTests
         await using var quotaHarness = new InMemoryQuotaHarness(tenantId);
 
         // Pool 1 (crm_lead): plenty of room; Pool 2 (crm_opportunity): 0 remaining
-        await quotaHarness.Service.EnsureCounterAsync(tenantId, QuotaResourceTypes.CrmLead, maxLimit: 5, currentUsed: 0);
-        await quotaHarness.Service.EnsureCounterAsync(tenantId, QuotaResourceTypes.CrmOpportunity, maxLimit: 1, currentUsed: 1);
+        await quotaHarness.Service.EnsureCounterAsync(
+            tenantId,
+            QuotaResourceTypes.CrmLead,
+            maxLimit: 5,
+            currentUsed: 0
+        );
+        await quotaHarness.Service.EnsureCounterAsync(
+            tenantId,
+            QuotaResourceTypes.CrmOpportunity,
+            maxLimit: 1,
+            currentUsed: 1
+        );
 
         await using var dtDb = CreateDataTransferDb(tenantId, currentUser);
         await using var crmDb = CreateCrmDb(tenantId, currentUser);
         SeedDefaultPipeline(crmDb, tenantId, out var pipelineRepo);
 
         var leadProvider = new CrmLeadDataExchangeProvider(crmDb);
-        var oppProvider = new CrmOpportunityDataExchangeProvider(crmDb, pipelineRepo, Substitute.For<ICrmPartyReadService>());
+        var oppProvider = new CrmOpportunityDataExchangeProvider(
+            crmDb,
+            pipelineRepo,
+            Substitute.For<ICrmPartyReadService>()
+        );
 
         var (orchestrator, featureChecker, _) = BuildOrchestrator(
             tenantId: tenantId,
@@ -802,29 +970,49 @@ public sealed class EnterpriseSecurityAndQuotaTests
             registeredEntityTypes:
             [
                 new EntityTypeItem("crm.lead", "CRM", "Lead", "العميل المحتمل", "crm.leads"),
-                new EntityTypeItem("crm.opportunity", "CRM", "Opportunity", "الفرصة البيعية", "crm.opportunities"),
+                new EntityTypeItem(
+                    "crm.opportunity",
+                    "CRM",
+                    "Opportunity",
+                    "الفرصة البيعية",
+                    "crm.opportunities"
+                ),
             ]
         );
-        featureChecker.GetLimitAsync(tenantId, "CRM.MaxLeads", Arg.Any<CancellationToken>()).Returns(5);
-        featureChecker.GetLimitAsync(tenantId, "CRM.MaxOpportunities", Arg.Any<CancellationToken>()).Returns(1);
+        featureChecker
+            .GetLimitAsync(tenantId, "CRM.MaxLeads", Arg.Any<CancellationToken>())
+            .Returns(5);
+        featureChecker
+            .GetLimitAsync(tenantId, "CRM.MaxOpportunities", Arg.Any<CancellationToken>())
+            .Returns(1);
 
         // 1. Second-pool reserve failure rolls back first lease to Reserved=0, Used=0
-        using (var wbBlocked = BuildLeadAndOpportunityWorkbook(
-            leadRows:
-            [
-                ["Lead Alpha", "alpha@club.test", "Alpha Co", "New"],
-                ["Lead Beta", "beta@club.test", "Beta Co", "New"],
-            ],
-            oppRows:
-            [
-                ["Opp Overflow", "NewBusiness", "15000", "USD"],
-            ]
-        ))
+        using (
+            var wbBlocked = BuildLeadAndOpportunityWorkbook(
+                leadRows:
+                [
+                    ["Lead Alpha", "alpha@club.test", "Alpha Co", "New"],
+                    ["Lead Beta", "beta@club.test", "Beta Co", "New"],
+                ],
+                oppRows:
+                [
+                    ["Opp Overflow", "NewBusiness", "15000", "USD"],
+                ]
+            )
+        )
         {
-            var inspect = await orchestrator.InspectUploadAsync("crm.lead", wbBlocked, "multi-pool-fail.xlsx", multiSheet: true);
+            var inspect = await orchestrator.InspectUploadAsync(
+                "crm.lead",
+                wbBlocked,
+                "multi-pool-fail.xlsx",
+                multiSheet: true
+            );
             inspect.IsSuccess.Should().BeTrue(inspect.Error?.Message);
 
-            var sheetMappings = BuildMappingsFromInspect(inspect.Value.Sheets, DataExchangeImportMode.Insert);
+            var sheetMappings = BuildMappingsFromInspect(
+                inspect.Value.Sheets,
+                DataExchangeImportMode.Insert
+            );
             var failedExec = await orchestrator.ExecuteImportAsync(
                 new DataExchangeExecuteImportRequestDto(
                     UploadId: inspect.Value.UploadId,
@@ -843,11 +1031,17 @@ public sealed class EnterpriseSecurityAndQuotaTests
             failedExec.IsFailure.Should().BeTrue();
             failedExec.Error!.Code.Should().Be("DataTransfer.QuotaExceeded");
 
-            var leadAfterRollback = await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.CrmLead);
+            var leadAfterRollback = await quotaHarness.ReadCounterAsync(
+                tenantId,
+                QuotaResourceTypes.CrmLead
+            );
             leadAfterRollback!.Used.Should().Be(0);
             leadAfterRollback.Reserved.Should().Be(0);
 
-            var oppAfterRollback = await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.CrmOpportunity);
+            var oppAfterRollback = await quotaHarness.ReadCounterAsync(
+                tenantId,
+                QuotaResourceTypes.CrmOpportunity
+            );
             oppAfterRollback!.Used.Should().Be(1);
             oppAfterRollback.Reserved.Should().Be(0);
         }
@@ -855,8 +1049,15 @@ public sealed class EnterpriseSecurityAndQuotaTests
         // 2. Raise opportunity ceiling and test partial commit settlement across BOTH pools:
         //    Leads: 2 valid + 1 invalid email (= 3 estimated, 2 confirmed)
         //    Opportunities: 1 valid + 1 invalid money (= 2 estimated, 1 confirmed)
-        await quotaHarness.Service.EnsureCounterAsync(tenantId, QuotaResourceTypes.CrmOpportunity, maxLimit: 5, currentUsed: 1);
-        featureChecker.GetLimitAsync(tenantId, "CRM.MaxOpportunities", Arg.Any<CancellationToken>()).Returns(5);
+        await quotaHarness.Service.EnsureCounterAsync(
+            tenantId,
+            QuotaResourceTypes.CrmOpportunity,
+            maxLimit: 5,
+            currentUsed: 1
+        );
+        featureChecker
+            .GetLimitAsync(tenantId, "CRM.MaxOpportunities", Arg.Any<CancellationToken>())
+            .Returns(5);
 
         using var wbPartial = BuildLeadAndOpportunityWorkbook(
             leadRows:
@@ -872,10 +1073,18 @@ public sealed class EnterpriseSecurityAndQuotaTests
             ]
         );
 
-        var inspectPartial = await orchestrator.InspectUploadAsync("crm.lead", wbPartial, "multi-pool-partial.xlsx", multiSheet: true);
+        var inspectPartial = await orchestrator.InspectUploadAsync(
+            "crm.lead",
+            wbPartial,
+            "multi-pool-partial.xlsx",
+            multiSheet: true
+        );
         inspectPartial.IsSuccess.Should().BeTrue(inspectPartial.Error?.Message);
 
-        var partialMappings = BuildMappingsFromInspect(inspectPartial.Value.Sheets, DataExchangeImportMode.Insert);
+        var partialMappings = BuildMappingsFromInspect(
+            inspectPartial.Value.Sheets,
+            DataExchangeImportMode.Insert
+        );
         var partialExec = await orchestrator.ExecuteImportAsync(
             new DataExchangeExecuteImportRequestDto(
                 UploadId: inspectPartial.Value.UploadId,
@@ -897,11 +1106,17 @@ public sealed class EnterpriseSecurityAndQuotaTests
         partialExec.Value.RejectedRows.Should().Be(2);
 
         // Both pools settle exact confirmed counts and release all unused reserved slots
-        var finalLeadCounter = await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.CrmLead);
+        var finalLeadCounter = await quotaHarness.ReadCounterAsync(
+            tenantId,
+            QuotaResourceTypes.CrmLead
+        );
         finalLeadCounter!.Used.Should().Be(2);
         finalLeadCounter.Reserved.Should().Be(0);
 
-        var finalOppCounter = await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.CrmOpportunity);
+        var finalOppCounter = await quotaHarness.ReadCounterAsync(
+            tenantId,
+            QuotaResourceTypes.CrmOpportunity
+        );
         finalOppCounter!.Used.Should().Be(2); // initial 1 + 1 newly committed
         finalOppCounter.Reserved.Should().Be(0);
     }
@@ -912,8 +1127,18 @@ public sealed class EnterpriseSecurityAndQuotaTests
         var tenantId = Guid.NewGuid();
         var currentUser = new ConfigurableCurrentUser(tenantId);
         await using var quotaHarness = new InMemoryQuotaHarness(tenantId);
-        await quotaHarness.Service.EnsureCounterAsync(tenantId, QuotaResourceTypes.CrmLead, maxLimit: 1000, currentUsed: 0);
-        await quotaHarness.Service.EnsureCounterAsync(tenantId, QuotaResourceTypes.CrmOpportunity, maxLimit: 1000, currentUsed: 0);
+        await quotaHarness.Service.EnsureCounterAsync(
+            tenantId,
+            QuotaResourceTypes.CrmLead,
+            maxLimit: 1000,
+            currentUsed: 0
+        );
+        await quotaHarness.Service.EnsureCounterAsync(
+            tenantId,
+            QuotaResourceTypes.CrmOpportunity,
+            maxLimit: 1000,
+            currentUsed: 0
+        );
 
         // Scenario A: Real queued >250 row multi-lease job whose staging blob goes missing before execution
         await using (var dtDb = CreateDataTransferDb(tenantId, currentUser))
@@ -921,7 +1146,11 @@ public sealed class EnterpriseSecurityAndQuotaTests
         {
             SeedDefaultPipeline(crmDb, tenantId, out var pipelineRepo);
             var leadProvider = new CrmLeadDataExchangeProvider(crmDb);
-            var oppProvider = new CrmOpportunityDataExchangeProvider(crmDb, pipelineRepo, Substitute.For<ICrmPartyReadService>());
+            var oppProvider = new CrmOpportunityDataExchangeProvider(
+                crmDb,
+                pipelineRepo,
+                Substitute.For<ICrmPartyReadService>()
+            );
 
             var (orchestrator, featureChecker, blobStorage) = BuildOrchestrator(
                 tenantId: tenantId,
@@ -932,17 +1161,35 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 registeredEntityTypes:
                 [
                     new EntityTypeItem("crm.lead", "CRM", "Lead", "العميل المحتمل", "crm.leads"),
-                    new EntityTypeItem("crm.opportunity", "CRM", "Opportunity", "الفرصة البيعية", "crm.opportunities"),
+                    new EntityTypeItem(
+                        "crm.opportunity",
+                        "CRM",
+                        "Opportunity",
+                        "الفرصة البيعية",
+                        "crm.opportunities"
+                    ),
                 ]
             );
-            featureChecker.GetLimitAsync(tenantId, "CRM.MaxLeads", Arg.Any<CancellationToken>()).Returns(1000);
-            featureChecker.GetLimitAsync(tenantId, "CRM.MaxOpportunities", Arg.Any<CancellationToken>()).Returns(1000);
+            featureChecker
+                .GetLimitAsync(tenantId, "CRM.MaxLeads", Arg.Any<CancellationToken>())
+                .Returns(1000);
+            featureChecker
+                .GetLimitAsync(tenantId, "CRM.MaxOpportunities", Arg.Any<CancellationToken>())
+                .Returns(1000);
 
             using var largeWb = BuildLargeLeadAndOpportunityWorkbook(leadCount: 251, oppCount: 5);
-            var inspect = await orchestrator.InspectUploadAsync("crm.lead", largeWb, "queued-missing-blob.xlsx", multiSheet: true);
+            var inspect = await orchestrator.InspectUploadAsync(
+                "crm.lead",
+                largeWb,
+                "queued-missing-blob.xlsx",
+                multiSheet: true
+            );
             inspect.IsSuccess.Should().BeTrue(inspect.Error?.Message);
 
-            var mappings = BuildMappingsFromInspect(inspect.Value.Sheets, DataExchangeImportMode.Insert);
+            var mappings = BuildMappingsFromInspect(
+                inspect.Value.Sheets,
+                DataExchangeImportMode.Insert
+            );
             var enqueue = await orchestrator.ExecuteImportAsync(
                 new DataExchangeExecuteImportRequestDto(
                     UploadId: inspect.Value.UploadId,
@@ -962,20 +1209,33 @@ public sealed class EnterpriseSecurityAndQuotaTests
             enqueue.Value.Status.Should().Be(DataTransferJobStatus.Queued);
 
             // Confirm BOTH pools hold active reservations before worker execution
-            (await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.CrmLead))!.Reserved.Should().Be(251);
-            (await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.CrmOpportunity))!.Reserved.Should().Be(5);
+            (await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.CrmLead))!
+                .Reserved.Should()
+                .Be(251);
+            (await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.CrmOpportunity))!
+                .Reserved.Should()
+                .Be(5);
 
-            var queuedJob = await dtDb.Jobs.IgnoreQueryFilters().SingleAsync(j => j.Id == enqueue.Value.JobId);
+            var queuedJob = await dtDb
+                .Jobs.IgnoreQueryFilters()
+                .SingleAsync(j => j.Id == enqueue.Value.JobId);
             await blobStorage.DeleteAsync("data-transfer", queuedJob.SourceBlobKey!);
 
             var processed = await orchestrator.ProcessSingleJobAsync(queuedJob.Id);
             processed.Should().BeTrue(); // Claimed & transitioned to Failed (not Cancelled)
 
-            var failedJob = await dtDb.Jobs.AsNoTracking().IgnoreQueryFilters().SingleAsync(j => j.Id == queuedJob.Id);
+            var failedJob = await dtDb
+                .Jobs.AsNoTracking()
+                .IgnoreQueryFilters()
+                .SingleAsync(j => j.Id == queuedJob.Id);
             failedJob.Status.Should().Be(DataTransferJobStatus.Failed);
 
-            (await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.CrmLead))!.Reserved.Should().Be(0);
-            (await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.CrmOpportunity))!.Reserved.Should().Be(0);
+            (await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.CrmLead))!
+                .Reserved.Should()
+                .Be(0);
+            (await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.CrmOpportunity))!
+                .Reserved.Should()
+                .Be(0);
         }
 
         // Scenario B: Mid-run cancellation cancels linked token before commits -> BOTH leases roll back to 0
@@ -991,7 +1251,11 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 innerLeadProvider,
                 () => cancelRegistry.RequestCancel(targetJobId)
             );
-            var oppProvider = new CrmOpportunityDataExchangeProvider(crmDb, pipelineRepo, Substitute.For<ICrmPartyReadService>());
+            var oppProvider = new CrmOpportunityDataExchangeProvider(
+                crmDb,
+                pipelineRepo,
+                Substitute.For<ICrmPartyReadService>()
+            );
 
             var (orchestrator, featureChecker, _) = BuildOrchestrator(
                 tenantId: tenantId,
@@ -1003,17 +1267,35 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 registeredEntityTypes:
                 [
                     new EntityTypeItem("crm.lead", "CRM", "Lead", "العميل المحتمل", "crm.leads"),
-                    new EntityTypeItem("crm.opportunity", "CRM", "Opportunity", "الفرصة البيعية", "crm.opportunities"),
+                    new EntityTypeItem(
+                        "crm.opportunity",
+                        "CRM",
+                        "Opportunity",
+                        "الفرصة البيعية",
+                        "crm.opportunities"
+                    ),
                 ]
             );
-            featureChecker.GetLimitAsync(tenantId, "CRM.MaxLeads", Arg.Any<CancellationToken>()).Returns(1000);
-            featureChecker.GetLimitAsync(tenantId, "CRM.MaxOpportunities", Arg.Any<CancellationToken>()).Returns(1000);
+            featureChecker
+                .GetLimitAsync(tenantId, "CRM.MaxLeads", Arg.Any<CancellationToken>())
+                .Returns(1000);
+            featureChecker
+                .GetLimitAsync(tenantId, "CRM.MaxOpportunities", Arg.Any<CancellationToken>())
+                .Returns(1000);
 
             using var largeWb = BuildLargeLeadAndOpportunityWorkbook(leadCount: 251, oppCount: 5);
-            var inspect = await orchestrator.InspectUploadAsync("crm.lead", largeWb, "queued-cancel.xlsx", multiSheet: true);
+            var inspect = await orchestrator.InspectUploadAsync(
+                "crm.lead",
+                largeWb,
+                "queued-cancel.xlsx",
+                multiSheet: true
+            );
             inspect.IsSuccess.Should().BeTrue(inspect.Error?.Message);
 
-            var mappings = BuildMappingsFromInspect(inspect.Value.Sheets, DataExchangeImportMode.Insert);
+            var mappings = BuildMappingsFromInspect(
+                inspect.Value.Sheets,
+                DataExchangeImportMode.Insert
+            );
             var enqueue = await orchestrator.ExecuteImportAsync(
                 new DataExchangeExecuteImportRequestDto(
                     UploadId: inspect.Value.UploadId,
@@ -1032,17 +1314,28 @@ public sealed class EnterpriseSecurityAndQuotaTests
             enqueue.IsSuccess.Should().BeTrue(enqueue.Error?.Message);
             targetJobId = enqueue.Value.JobId;
 
-            (await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.CrmLead))!.Reserved.Should().Be(251);
-            (await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.CrmOpportunity))!.Reserved.Should().Be(5);
+            (await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.CrmLead))!
+                .Reserved.Should()
+                .Be(251);
+            (await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.CrmOpportunity))!
+                .Reserved.Should()
+                .Be(5);
 
             var processed = await orchestrator.ProcessSingleJobAsync(targetJobId);
             processed.Should().BeFalse();
 
-            var cancelledJob = await dtDb.Jobs.AsNoTracking().IgnoreQueryFilters().SingleAsync(j => j.Id == targetJobId);
+            var cancelledJob = await dtDb
+                .Jobs.AsNoTracking()
+                .IgnoreQueryFilters()
+                .SingleAsync(j => j.Id == targetJobId);
             cancelledJob.Status.Should().Be(DataTransferJobStatus.Cancelled);
 
-            (await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.CrmLead))!.Reserved.Should().Be(0);
-            (await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.CrmOpportunity))!.Reserved.Should().Be(0);
+            (await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.CrmLead))!
+                .Reserved.Should()
+                .Be(0);
+            (await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.CrmOpportunity))!
+                .Reserved.Should()
+                .Be(0);
         }
     }
 
@@ -1065,10 +1358,16 @@ public sealed class EnterpriseSecurityAndQuotaTests
             .ToList();
 
         queryTypes.Should().HaveCount(8);
-        queryTypes.Should().AllSatisfy(t =>
-            typeof(IRequireFeature).IsAssignableFrom(t)
-                .Should().BeTrue($"{t.Name} must implement IRequireFeature so FeatureCheckBehavior enforces tenant entitlements")
-        );
+        queryTypes
+            .Should()
+            .AllSatisfy(t =>
+                typeof(IRequireFeature)
+                    .IsAssignableFrom(t)
+                    .Should()
+                    .BeTrue(
+                        $"{t.Name} must implement IRequireFeature so FeatureCheckBehavior enforces tenant entitlements"
+                    )
+            );
 
         IRequireFeature[] instances =
         [
@@ -1095,13 +1394,22 @@ public sealed class EnterpriseSecurityAndQuotaTests
             new DownloadDataExchangeArtifactQuery(Guid.NewGuid(), "rejected"),
         ];
 
-        instances.Select(q => q.GetType().FullName!).OrderBy(n => n, StringComparer.Ordinal).ToArray()
+        instances
+            .Select(q => q.GetType().FullName!)
+            .OrderBy(n => n, StringComparer.Ordinal)
+            .ToArray()
             .Should()
-            .Equal(queryTypes.Select(t => t.FullName!).OrderBy(n => n, StringComparer.Ordinal).ToArray());
+            .Equal(
+                queryTypes
+                    .Select(t => t.FullName!)
+                    .OrderBy(n => n, StringComparer.Ordinal)
+                    .ToArray()
+            );
 
         foreach (var q in instances)
         {
-            var expectedFeature = q is DryRunDataExchangeQuery ? "DataTransfer.Import" : "DataTransfer.Access";
+            var expectedFeature =
+                q is DryRunDataExchangeQuery ? "DataTransfer.Import" : "DataTransfer.Access";
             q.RequiredFeatureName.Should().Be(expectedFeature);
         }
     }
@@ -1179,17 +1487,25 @@ public sealed class EnterpriseSecurityAndQuotaTests
 
         // 4. Disabled feature gates (DataTransfer.Export / DataTransfer.Import)
         activeUser.SetAllPermissions();
-        featureChecker.IsEnabledAsync(tenantA, "DataTransfer.Export", Arg.Any<CancellationToken>()).Returns(false);
+        featureChecker
+            .IsEnabledAsync(tenantA, "DataTransfer.Export", Arg.Any<CancellationToken>())
+            .Returns(false);
         var exportDisabled = await orchestrator.DownloadArtifactAsync(exportJob.Id, "export");
         exportDisabled.IsFailure.Should().BeTrue();
         exportDisabled.Error!.Code.Should().Be("DataTransfer.FeatureDisabled");
-        featureChecker.IsEnabledAsync(tenantA, "DataTransfer.Export", Arg.Any<CancellationToken>()).Returns(true);
+        featureChecker
+            .IsEnabledAsync(tenantA, "DataTransfer.Export", Arg.Any<CancellationToken>())
+            .Returns(true);
 
-        featureChecker.IsEnabledAsync(tenantA, "DataTransfer.Import", Arg.Any<CancellationToken>()).Returns(false);
+        featureChecker
+            .IsEnabledAsync(tenantA, "DataTransfer.Import", Arg.Any<CancellationToken>())
+            .Returns(false);
         var importDisabled = await orchestrator.DownloadArtifactAsync(rejectedJob.Id, "rejected");
         importDisabled.IsFailure.Should().BeTrue();
         importDisabled.Error!.Code.Should().Be("DataTransfer.FeatureDisabled");
-        featureChecker.IsEnabledAsync(tenantA, "DataTransfer.Import", Arg.Any<CancellationToken>()).Returns(true);
+        featureChecker
+            .IsEnabledAsync(tenantA, "DataTransfer.Import", Arg.Any<CancellationToken>())
+            .Returns(true);
 
         // 5. Entity PBAC missing: test.view / test.export / test.import
         activeUser.SetPermissions(["datatransfer.jobs.view", "test.export", "test.import"]);
@@ -1202,19 +1518,30 @@ public sealed class EnterpriseSecurityAndQuotaTests
         missingExportPerm.IsFailure.Should().BeTrue();
         missingExportPerm.Error!.Code.Should().Be("DataTransfer.Forbidden");
 
-        var missingImportPerm = await orchestrator.DownloadArtifactAsync(rejectedJob.Id, "rejected");
+        var missingImportPerm = await orchestrator.DownloadArtifactAsync(
+            rejectedJob.Id,
+            "rejected"
+        );
         missingImportPerm.IsFailure.Should().BeTrue();
         missingImportPerm.Error!.Code.Should().Be("DataTransfer.Forbidden");
 
         // 6. Traversal artifactKind inputs are rejected fail-closed and never touch blob storage
         activeUser.SetAllPermissions();
-        var traversalResult = await orchestrator.DownloadArtifactAsync(rejectedJob.Id, "../../etc/passwd");
+        var traversalResult = await orchestrator.DownloadArtifactAsync(
+            rejectedJob.Id,
+            "../../etc/passwd"
+        );
         traversalResult.IsFailure.Should().BeTrue();
         traversalResult.Error!.Code.Should().Be("DataTransfer.InvalidArtifactKind");
-        blobStorage.RequestedKeys.Should().NotContain(k => k.Contains("..", StringComparison.Ordinal));
+        blobStorage
+            .RequestedKeys.Should()
+            .NotContain(k => k.Contains("..", StringComparison.Ordinal));
 
         // 7. Physical LocalBlobStorage rejects traversal paths fail-closed and preserves tenant sub-path isolation
-        var tempRoot = Path.Combine(Path.GetTempPath(), $"scripe-blob-traversal-{Guid.NewGuid():N}");
+        var tempRoot = Path.Combine(
+            Path.GetTempPath(),
+            $"scripe-blob-traversal-{Guid.NewGuid():N}"
+        );
         Directory.CreateDirectory(tempRoot);
         try
         {
@@ -1230,7 +1557,8 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 NullLogger<LocalBlobStorage>.Instance
             );
 
-            var outsideReadAct = async () => await localStorage.DownloadAsync("data-transfer", "../../etc/passwd");
+            var outsideReadAct = async () =>
+                await localStorage.DownloadAsync("data-transfer", "../../etc/passwd");
             await outsideReadAct.Should().ThrowAsync<System.Security.SecurityException>();
 
             var uploadTraversalAct = async () =>
@@ -1241,18 +1569,49 @@ public sealed class EnterpriseSecurityAndQuotaTests
             await uploadTraversalAct.Should().ThrowAsync<System.Security.SecurityException>();
             File.Exists(Path.Combine(tempRoot, "secret.txt")).Should().BeFalse();
 
-            var emptySegmentAct = async () => await localStorage.DownloadAsync("data-transfer", "../../");
+            var emptySegmentAct = async () =>
+                await localStorage.DownloadAsync("data-transfer", "../../");
             await emptySegmentAct.Should().ThrowAsync<System.Security.SecurityException>();
 
             var tenantAId = Guid.NewGuid();
             var tenantBId = Guid.NewGuid();
             await using (var msA = new MemoryStream([10, 20]))
-                await localStorage.UploadAsync("data-transfer", $"staging/{tenantAId:N}/file.xlsx", msA);
+                await localStorage.UploadAsync(
+                    "data-transfer",
+                    $"staging/{tenantAId:N}/file.xlsx",
+                    msA
+                );
             await using (var msB = new MemoryStream([30, 40]))
-                await localStorage.UploadAsync("data-transfer", $"staging/{tenantBId:N}/file.xlsx", msB);
+                await localStorage.UploadAsync(
+                    "data-transfer",
+                    $"staging/{tenantBId:N}/file.xlsx",
+                    msB
+                );
 
-            File.Exists(Path.Combine(tempRoot, "blobs", "data-transfer", "staging", tenantAId.ToString("N"), "file.xlsx")).Should().BeTrue();
-            File.Exists(Path.Combine(tempRoot, "blobs", "data-transfer", "staging", tenantBId.ToString("N"), "file.xlsx")).Should().BeTrue();
+            File.Exists(
+                    Path.Combine(
+                        tempRoot,
+                        "blobs",
+                        "data-transfer",
+                        "staging",
+                        tenantAId.ToString("N"),
+                        "file.xlsx"
+                    )
+                )
+                .Should()
+                .BeTrue();
+            File.Exists(
+                    Path.Combine(
+                        tempRoot,
+                        "blobs",
+                        "data-transfer",
+                        "staging",
+                        tenantBId.ToString("N"),
+                        "file.xlsx"
+                    )
+                )
+                .Should()
+                .BeTrue();
         }
         finally
         {
@@ -1295,7 +1654,10 @@ public sealed class EnterpriseSecurityAndQuotaTests
         return new CustomFieldBatchDataExchangeBridge(
             new CustomFieldRepository(cfDb),
             new CustomFieldValueRepository(cfDb),
-            new CustomFieldRestrictionResolver(currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            new CustomFieldRestrictionResolver(
+                currentUser,
+                NullLogger<CustomFieldRestrictionResolver>.Instance
+            ),
             registry,
             new CustomFieldsUnitOfWork(cfDb),
             currentUser,
@@ -1305,7 +1667,10 @@ public sealed class EnterpriseSecurityAndQuotaTests
         );
     }
 
-    private static PostgreSqlCustomFieldsDbContext CreateCustomFieldsDb(Guid tenantId, ICurrentUser? currentUser = null) =>
+    private static PostgreSqlCustomFieldsDbContext CreateCustomFieldsDb(
+        Guid tenantId,
+        ICurrentUser? currentUser = null
+    ) =>
         new(
             new DbContextOptionsBuilder<PostgreSqlCustomFieldsDbContext>()
                 .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
@@ -1314,7 +1679,10 @@ public sealed class EnterpriseSecurityAndQuotaTests
             currentUser ?? new ConfigurableCurrentUser(tenantId)
         );
 
-    private static PostgreSqlDataTransferDbContext CreateDataTransferDb(Guid tenantId, ICurrentUser currentUser) =>
+    private static PostgreSqlDataTransferDbContext CreateDataTransferDb(
+        Guid tenantId,
+        ICurrentUser currentUser
+    ) =>
         new(
             new DbContextOptionsBuilder<PostgreSqlDataTransferDbContext>()
                 .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
@@ -1332,7 +1700,10 @@ public sealed class EnterpriseSecurityAndQuotaTests
             currentUser
         );
 
-    private static PostgreSqlPartyKernelDbContext CreatePartyDb(Guid tenantId, ICurrentUser currentUser) =>
+    private static PostgreSqlPartyKernelDbContext CreatePartyDb(
+        Guid tenantId,
+        ICurrentUser currentUser
+    ) =>
         new(
             new DbContextOptionsBuilder<PostgreSqlPartyKernelDbContext>()
                 .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
@@ -1341,7 +1712,10 @@ public sealed class EnterpriseSecurityAndQuotaTests
             currentUser
         );
 
-    private static PostgreSqlIdentityDbContext CreateIdentityDb(Guid tenantId, ICurrentUser currentUser) =>
+    private static PostgreSqlIdentityDbContext CreateIdentityDb(
+        Guid tenantId,
+        ICurrentUser currentUser
+    ) =>
         new(
             new DbContextOptionsBuilder<PostgreSqlIdentityDbContext>()
                 .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
@@ -1401,13 +1775,18 @@ public sealed class EnterpriseSecurityAndQuotaTests
     )
     {
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
-        featureChecker.GetLimitAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+        featureChecker
+            .IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        featureChecker
+            .GetLimitAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
 
         var defaultQuota = quotaCounter ?? Substitute.For<IQuotaCounterService>();
         if (quotaCounter is null)
         {
-            defaultQuota.GetQuotaStatusAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            defaultQuota
+                .GetQuotaStatusAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(new QuotaStatusSnapshot(false, 0, 0, -1, -1));
             defaultQuota
                 .TryReserveSlotsAsync(
@@ -1418,11 +1797,19 @@ public sealed class EnterpriseSecurityAndQuotaTests
                     Arg.Any<string>(),
                     Arg.Any<CancellationToken>()
                 )
-                .Returns(ci => new QuotaReservationLeaseResult(true, Guid.NewGuid(), ci.ArgAt<int>(2), 1000, -1, null));
+                .Returns(ci => new QuotaReservationLeaseResult(
+                    true,
+                    Guid.NewGuid(),
+                    ci.ArgAt<int>(2),
+                    1000,
+                    -1,
+                    null
+                ));
         }
 
         var flsResolver = Substitute.For<IRestrictedFieldsResolver>();
-        flsResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        flsResolver
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
         var entityTypeRegistry = Substitute.For<IEntityTypeRegistry>();
@@ -1468,9 +1855,14 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 sheet.SheetName,
                 sheet.SuggestedEntityKey!,
                 mode,
-                sheet.SuggestedMappings
-                    .Where(m => !m.IsDiagnosticColumn && !string.IsNullOrWhiteSpace(m.TargetFieldKey))
-                    .Select(m => new DataExchangeColumnMapping(m.SourceColumnHeader, m.TargetFieldKey!))
+                sheet
+                    .SuggestedMappings.Where(m =>
+                        !m.IsDiagnosticColumn && !string.IsNullOrWhiteSpace(m.TargetFieldKey)
+                    )
+                    .Select(m => new DataExchangeColumnMapping(
+                        m.SourceColumnHeader,
+                        m.TargetFieldKey!
+                    ))
                     .ToList()
             ))
             .ToList();
@@ -1511,7 +1903,11 @@ public sealed class EnterpriseSecurityAndQuotaTests
     {
         var ms = new MemoryStream();
         using var wb = new XLWorkbook();
-        WriteSheetRows(wb.Worksheets.Add("Leads"), ["Title", "Email", "CompanyName", "Status"], leadRows);
+        WriteSheetRows(
+            wb.Worksheets.Add("Leads"),
+            ["Title", "Email", "CompanyName", "Status"],
+            leadRows
+        );
         WriteSheetRows(
             wb.Worksheets.Add("Opportunities"),
             ["Title", "DealKind", "EstimatedAmount", "CurrencyCode"],
@@ -1524,10 +1920,15 @@ public sealed class EnterpriseSecurityAndQuotaTests
 
     private static MemoryStream BuildLargeLeadAndOpportunityWorkbook(int leadCount, int oppCount)
     {
-        var leadRows = Enumerable.Range(1, leadCount)
-            .Select(i => (IReadOnlyList<string>)[$"Queued Lead {i}", $"qlead{i}@club.test", $"Club {i}", "New"])
+        var leadRows = Enumerable
+            .Range(1, leadCount)
+            .Select(i =>
+                (IReadOnlyList<string>)
+                    [$"Queued Lead {i}", $"qlead{i}@club.test", $"Club {i}", "New"]
+            )
             .ToList();
-        var oppRows = Enumerable.Range(1, oppCount)
+        var oppRows = Enumerable
+            .Range(1, oppCount)
             .Select(i => (IReadOnlyList<string>)[$"Queued Opp {i}", "NewBusiness", "5000", "EGP"])
             .ToList();
         return BuildLeadAndOpportunityWorkbook(leadRows, oppRows);
@@ -1563,7 +1964,10 @@ public sealed class EnterpriseSecurityAndQuotaTests
             var services = new ServiceCollection();
             services.AddScoped<IQuotaCounterRepository>(_ => _repo);
             _rootProvider = services.BuildServiceProvider();
-            Service = new QuotaCounterService(_rootProvider, NullLogger<QuotaCounterService>.Instance);
+            Service = new QuotaCounterService(
+                _rootProvider,
+                NullLogger<QuotaCounterService>.Instance
+            );
         }
 
         public Task<QuotaCounter?> ReadCounterAsync(Guid tenantId, string resourceType) =>
@@ -1572,8 +1976,10 @@ public sealed class EnterpriseSecurityAndQuotaTests
         public Task<int> CountCountersAsync(Guid tenantId, string resourceType) =>
             _repo.CountAsync(tenantId, resourceType);
 
-        public Task<List<QuotaReservationLease>> ReadLeasesAsync(Guid tenantId, string resourceType) =>
-            _repo.ListLeasesAsync(tenantId, resourceType);
+        public Task<List<QuotaReservationLease>> ReadLeasesAsync(
+            Guid tenantId,
+            string resourceType
+        ) => _repo.ListLeasesAsync(tenantId, resourceType);
 
         public ValueTask DisposeAsync() => _rootProvider.DisposeAsync();
     }
@@ -1581,10 +1987,15 @@ public sealed class EnterpriseSecurityAndQuotaTests
     private sealed class InMemoryAtomicQuotaRepository : IQuotaCounterRepository
     {
         private readonly Lock _gate = new();
-        private readonly Dictionary<(Guid TenantId, string ResourceType), QuotaCounter> _counters = new();
+        private readonly Dictionary<(Guid TenantId, string ResourceType), QuotaCounter> _counters =
+            new();
         private readonly Dictionary<Guid, QuotaReservationLease> _leases = new();
 
-        public Task<QuotaCounter?> GetAsync(Guid tenantId, string resourceType, CancellationToken ct = default)
+        public Task<QuotaCounter?> GetAsync(
+            Guid tenantId,
+            string resourceType,
+            CancellationToken ct = default
+        )
         {
             lock (_gate)
             {
@@ -1608,38 +2019,55 @@ public sealed class EnterpriseSecurityAndQuotaTests
         {
             lock (_gate)
             {
-                var list = _leases.Values
-                    .Where(l => l.TenantId == tenantId && string.Equals(l.ResourceType, resourceType, StringComparison.Ordinal))
+                var list = _leases
+                    .Values.Where(l =>
+                        l.TenantId == tenantId
+                        && string.Equals(l.ResourceType, resourceType, StringComparison.Ordinal)
+                    )
                     .Select(CloneLease)
                     .ToList();
                 return Task.FromResult(list);
             }
         }
 
-        public Task<IReadOnlyList<QuotaCounter>> GetByTenantAsync(Guid tenantId, CancellationToken ct = default)
+        public Task<IReadOnlyList<QuotaCounter>> GetByTenantAsync(
+            Guid tenantId,
+            CancellationToken ct = default
+        )
         {
             lock (_gate)
             {
-                IReadOnlyList<QuotaCounter> list = _counters.Values
-                    .Where(c => c.TenantId == tenantId)
+                IReadOnlyList<QuotaCounter> list = _counters
+                    .Values.Where(c => c.TenantId == tenantId)
                     .Select(CloneCounter)
                     .ToList();
                 return Task.FromResult(list);
             }
         }
 
-        public Task<int> GetPoolUsageAsync(Guid poolRootTenantId, string resourceType, CancellationToken ct = default)
+        public Task<int> GetPoolUsageAsync(
+            Guid poolRootTenantId,
+            string resourceType,
+            CancellationToken ct = default
+        )
         {
             lock (_gate)
             {
-                var total = _counters.Values
-                    .Where(c => c.PoolRootTenantId == poolRootTenantId && string.Equals(c.ResourceType, resourceType, StringComparison.Ordinal))
+                var total = _counters
+                    .Values.Where(c =>
+                        c.PoolRootTenantId == poolRootTenantId
+                        && string.Equals(c.ResourceType, resourceType, StringComparison.Ordinal)
+                    )
                     .Sum(c => c.Used + c.Reserved);
                 return Task.FromResult(total);
             }
         }
 
-        public Task<bool> TryReserveSlotAsync(Guid tenantId, string resourceType, CancellationToken ct = default)
+        public Task<bool> TryReserveSlotAsync(
+            Guid tenantId,
+            string resourceType,
+            CancellationToken ct = default
+        )
         {
             lock (_gate)
             {
@@ -1652,7 +2080,11 @@ public sealed class EnterpriseSecurityAndQuotaTests
             }
         }
 
-        public Task ConfirmReservationAsync(Guid tenantId, string resourceType, CancellationToken ct = default)
+        public Task ConfirmReservationAsync(
+            Guid tenantId,
+            string resourceType,
+            CancellationToken ct = default
+        )
         {
             lock (_gate)
             {
@@ -1665,7 +2097,11 @@ public sealed class EnterpriseSecurityAndQuotaTests
             }
         }
 
-        public Task ReleaseReservationAsync(Guid tenantId, string resourceType, CancellationToken ct = default)
+        public Task ReleaseReservationAsync(
+            Guid tenantId,
+            string resourceType,
+            CancellationToken ct = default
+        )
         {
             lock (_gate)
             {
@@ -1675,7 +2111,11 @@ public sealed class EnterpriseSecurityAndQuotaTests
             }
         }
 
-        public Task IncrementUsedAsync(Guid tenantId, string resourceType, CancellationToken ct = default)
+        public Task IncrementUsedAsync(
+            Guid tenantId,
+            string resourceType,
+            CancellationToken ct = default
+        )
         {
             lock (_gate)
             {
@@ -1685,7 +2125,11 @@ public sealed class EnterpriseSecurityAndQuotaTests
             }
         }
 
-        public Task DecrementUsedAsync(Guid tenantId, string resourceType, CancellationToken ct = default)
+        public Task DecrementUsedAsync(
+            Guid tenantId,
+            string resourceType,
+            CancellationToken ct = default
+        )
         {
             lock (_gate)
             {
@@ -1695,7 +2139,11 @@ public sealed class EnterpriseSecurityAndQuotaTests
             }
         }
 
-        public Task<int> SetMaxForTenantAsync(Guid tenantId, int max, CancellationToken ct = default)
+        public Task<int> SetMaxForTenantAsync(
+            Guid tenantId,
+            int max,
+            CancellationToken ct = default
+        )
         {
             lock (_gate)
             {
@@ -1786,7 +2234,9 @@ public sealed class EnterpriseSecurityAndQuotaTests
                         ExpiresAtUtc = DateTime.UtcNow.Add(ttl),
                     };
                     _leases[lease.Id] = lease;
-                    return Task.FromResult(new QuotaLeaseOutcome(true, lease.Id, count, int.MaxValue, -1, null));
+                    return Task.FromResult(
+                        new QuotaLeaseOutcome(true, lease.Id, count, int.MaxValue, -1, null)
+                    );
                 }
 
                 var isLimited = c.Max >= 0 && c.Max != int.MaxValue;
@@ -1818,12 +2268,20 @@ public sealed class EnterpriseSecurityAndQuotaTests
                     ExpiresAtUtc = DateTime.UtcNow.Add(ttl),
                 };
                 _leases[activeLease.Id] = activeLease;
-                var remainingAfter = isLimited ? Math.Max(0, c.Max - c.Used - c.Reserved) : int.MaxValue;
-                return Task.FromResult(new QuotaLeaseOutcome(true, activeLease.Id, count, remainingAfter, c.Max, null));
+                var remainingAfter = isLimited
+                    ? Math.Max(0, c.Max - c.Used - c.Reserved)
+                    : int.MaxValue;
+                return Task.FromResult(
+                    new QuotaLeaseOutcome(true, activeLease.Id, count, remainingAfter, c.Max, null)
+                );
             }
         }
 
-        public Task ReconcileReservationLeaseAsync(Guid leaseId, int actualConfirmedCount, CancellationToken ct = default)
+        public Task ReconcileReservationLeaseAsync(
+            Guid leaseId,
+            int actualConfirmedCount,
+            CancellationToken ct = default
+        )
         {
             lock (_gate)
             {
@@ -1835,7 +2293,10 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 lease.ConfirmedCount = confirmed;
                 lease.ReconciledAtUtc = DateTime.UtcNow;
 
-                if (lease.TenantId.HasValue && _counters.TryGetValue((lease.TenantId.Value, lease.ResourceType), out var c))
+                if (
+                    lease.TenantId.HasValue
+                    && _counters.TryGetValue((lease.TenantId.Value, lease.ResourceType), out var c)
+                )
                 {
                     c.Reserved = Math.Max(0, c.Reserved - lease.ReservedCount);
                     c.Used += confirmed;
@@ -1850,11 +2311,21 @@ public sealed class EnterpriseSecurityAndQuotaTests
             {
                 var now = DateTime.UtcNow;
                 var released = 0;
-                foreach (var lease in _leases.Values.Where(l => l.Status == "Active" && l.ExpiresAtUtc <= now).ToList())
+                foreach (
+                    var lease in _leases
+                        .Values.Where(l => l.Status == "Active" && l.ExpiresAtUtc <= now)
+                        .ToList()
+                )
                 {
                     lease.Status = "Expired";
                     lease.ReconciledAtUtc = now;
-                    if (lease.TenantId.HasValue && _counters.TryGetValue((lease.TenantId.Value, lease.ResourceType), out var c))
+                    if (
+                        lease.TenantId.HasValue
+                        && _counters.TryGetValue(
+                            (lease.TenantId.Value, lease.ResourceType),
+                            out var c
+                        )
+                    )
                         c.Reserved = Math.Max(0, c.Reserved - lease.ReservedCount);
                     released++;
                 }
@@ -1875,7 +2346,9 @@ public sealed class EnterpriseSecurityAndQuotaTests
 
                 var enforced = c.Max >= 0 && c.Max != int.MaxValue;
                 var remaining = enforced ? Math.Max(0, c.Max - c.Used - c.Reserved) : -1;
-                return Task.FromResult(new QuotaCounterSnapshot(enforced, c.Used, c.Reserved, c.Max, remaining));
+                return Task.FromResult(
+                    new QuotaCounterSnapshot(enforced, c.Used, c.Reserved, c.Max, remaining)
+                );
             }
         }
 
@@ -2015,7 +2488,8 @@ public sealed class EnterpriseSecurityAndQuotaTests
 
     private sealed class RecordingBlobStorage : IBlobStorage
     {
-        private readonly ConcurrentDictionary<(string Container, string FileName), byte[]> _store = new();
+        private readonly ConcurrentDictionary<(string Container, string FileName), byte[]> _store =
+            new();
         public ConcurrentBag<string> RequestedKeys { get; } = new();
 
         public async Task<string> UploadAsync(
@@ -2032,7 +2506,11 @@ public sealed class EnterpriseSecurityAndQuotaTests
             return $"{container}/{fileName}";
         }
 
-        public Task<Stream?> DownloadAsync(string container, string fileName, CancellationToken ct = default)
+        public Task<Stream?> DownloadAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        )
         {
             RequestedKeys.Add(fileName);
             return _store.TryGetValue((container, fileName), out var bytes)
@@ -2040,8 +2518,11 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 : Task.FromResult<Stream?>(null);
         }
 
-        public Task<bool> DeleteAsync(string container, string fileName, CancellationToken ct = default) =>
-            Task.FromResult(_store.TryRemove((container, fileName), out _));
+        public Task<bool> DeleteAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        ) => Task.FromResult(_store.TryRemove((container, fileName), out _));
 
         public Task<string> GetUrlAsync(
             string container,
@@ -2050,8 +2531,11 @@ public sealed class EnterpriseSecurityAndQuotaTests
             CancellationToken ct = default
         ) => Task.FromResult($"memory://{container}/{fileName}");
 
-        public Task<bool> ExistsAsync(string container, string fileName, CancellationToken ct = default) =>
-            Task.FromResult(_store.ContainsKey((container, fileName)));
+        public Task<bool> ExistsAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        ) => Task.FromResult(_store.ContainsKey((container, fileName)));
     }
 
     private sealed class TestCancellationRegistry : IDataTransferCancellationRegistry
@@ -2090,8 +2574,10 @@ public sealed class EnterpriseSecurityAndQuotaTests
         private bool _triggered;
         public string EntityKey => inner.EntityKey;
 
-        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(Guid tenantId, CancellationToken ct = default) =>
-            inner.GetDescriptorAsync(tenantId, ct);
+        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(
+            Guid tenantId,
+            CancellationToken ct = default
+        ) => inner.GetDescriptorAsync(tenantId, ct);
 
         public ValueTask<IReadOnlyList<DataExchangeRowValidationError>> ValidateRowAsync(
             DataExchangeRowPayload row,
@@ -2122,7 +2608,10 @@ public sealed class EnterpriseSecurityAndQuotaTests
     {
         public string EntityKey => "test.player";
 
-        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(Guid tenantId, CancellationToken ct = default) =>
+        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(
+            Guid tenantId,
+            CancellationToken ct = default
+        ) =>
             ValueTask.FromResult(
                 new DataExchangeEntityDescriptor(
                     EntityKey: EntityKey,
@@ -2145,7 +2634,12 @@ public sealed class EnterpriseSecurityAndQuotaTests
                     ParentEntityKeys: [],
                     Columns:
                     [
-                        new DataExchangeColumnDescriptor("FullName", "Full Name", "الاسم", DataExchangeColumnType.String),
+                        new DataExchangeColumnDescriptor(
+                            "FullName",
+                            "Full Name",
+                            "الاسم",
+                            DataExchangeColumnType.String
+                        ),
                     ]
                 )
             );

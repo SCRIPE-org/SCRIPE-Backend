@@ -8,10 +8,13 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// </summary>
 public static partial class LoginThemeSeeder
 {
-    private static void AddAdditionalStarterPart1(List<LoginTheme> themes, ref int order, DateTime now)
+    private static void AddAdditionalStarterPart1(
+        List<LoginTheme> themes,
+        ref int order,
+        DateTime now
+    )
     {
-        themes.AddRange(
-            [
+        themes.AddRange([
             // ═══════════════════════════════════════════════════════════
             // ADDITIONAL STARTER TIER (6 more = 12 total)
             // ═══════════════════════════════════════════════════════════
@@ -211,7 +214,6 @@ public static partial class LoginThemeSeeder
                     ),
                 }
             ),
-            ]
-        );
+        ]);
     }
 }

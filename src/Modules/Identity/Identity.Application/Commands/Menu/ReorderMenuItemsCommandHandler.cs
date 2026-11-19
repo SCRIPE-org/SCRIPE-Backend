@@ -62,7 +62,8 @@ public sealed class ReorderMenuItemsCommandHandler
             var conflictMsg = _l["entity.concurrencyConflict"];
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
-                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
                     ? "One or more menu items were modified by another operation. Please refresh and retry."
                     : conflictMsg
             );

@@ -215,10 +215,7 @@ public sealed class CustomFieldPropertyForwardingTests
             }
         )
         {
-            PublicProps(type)
-                .Select(p => p.Name)
-                .Should()
-                .Contain("ReferenceTargetEntityTypeKey");
+            PublicProps(type).Select(p => p.Name).Should().Contain("ReferenceTargetEntityTypeKey");
         }
     }
 

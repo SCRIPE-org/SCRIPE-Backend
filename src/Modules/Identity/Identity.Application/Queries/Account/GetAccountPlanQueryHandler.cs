@@ -77,8 +77,10 @@ public sealed partial class GetAccountPlanQueryHandler
         var mapped = _mapper.Map<AdminResponse>(admin);
         var effectivePermissions =
             mapped?.Permissions
-            ?? admin.AdminRoles
-                .Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role is not null && !ar.Role.IsDeleted)
+            ?? admin
+                .AdminRoles.Where(ar =>
+                    ar.IsActive && !ar.IsDeleted && ar.Role is not null && !ar.Role.IsDeleted
+                )
                 .SelectMany(ar => ar.Role?.RolePermissions ?? [])
                 .Select(rp => rp.Permission?.PermissionCode)
                 .Where(static code => !string.IsNullOrWhiteSpace(code))
@@ -111,7 +113,11 @@ public sealed partial class GetAccountPlanQueryHandler
             ? "platform-sovereign"
             : (admin.Tenant?.EditionName ?? "unassigned");
 
-        if (!isPlatformSovereign && admin.TenantId.HasValue && _subscriptionStatusProvider is not null)
+        if (
+            !isPlatformSovereign
+            && admin.TenantId.HasValue
+            && _subscriptionStatusProvider is not null
+        )
         {
             var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
                 admin.TenantId.Value,
@@ -144,10 +150,14 @@ public sealed partial class GetAccountPlanQueryHandler
         if (!isPlatformSovereign)
         {
             var rawPin = secProfile?.SupportVerificationPin;
-            if (!string.IsNullOrWhiteSpace(rawPin) && !string.Equals(rawPin, "842-910", StringComparison.Ordinal))
+            if (
+                !string.IsNullOrWhiteSpace(rawPin)
+                && !string.Equals(rawPin, "842-910", StringComparison.Ordinal)
+            )
             {
                 supportPin = rawPin;
-                supportPinExpiresAtUtc = secProfile?.SupportPinExpiresAtUtc ?? DateTime.UtcNow.AddMinutes(15);
+                supportPinExpiresAtUtc =
+                    secProfile?.SupportPinExpiresAtUtc ?? DateTime.UtcNow.AddMinutes(15);
             }
             else
             {
@@ -210,7 +220,12 @@ public sealed partial class GetAccountPlanQueryHandler
         CancellationToken ct
     )
     {
-        if (isPlatformSovereign || _featureChecker is null || tenantId is not Guid tid || tid == Guid.Empty)
+        if (
+            isPlatformSovereign
+            || _featureChecker is null
+            || tenantId is not Guid tid
+            || tid == Guid.Empty
+        )
             return true;
 
         return await _featureChecker.IsEnabledAsync(tid, featureName, ct);

@@ -100,7 +100,9 @@ public sealed class ResendEmailSender : IEmailSender
             return settings.Resend.ApiKey.Trim();
         }
 
-        if (settings.Pass?.TrimStart().StartsWith("re_", StringComparison.OrdinalIgnoreCase) == true)
+        if (
+            settings.Pass?.TrimStart().StartsWith("re_", StringComparison.OrdinalIgnoreCase) == true
+        )
         {
             return settings.Pass.Trim();
         }

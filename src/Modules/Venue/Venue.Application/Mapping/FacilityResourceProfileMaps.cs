@@ -27,8 +27,9 @@ public static partial class FacilityResourceProfileMaps
     );
 
     /// <summary>Identity converter for <see cref="OperatingPolicyResponse"/> properties.</summary>
-    public static OperatingPolicyResponse? IdentityOperatingPolicy(OperatingPolicyResponse? value) =>
-        value;
+    public static OperatingPolicyResponse? IdentityOperatingPolicy(
+        OperatingPolicyResponse? value
+    ) => value;
 
     /// <summary>Identity converter for <see cref="UsageTypeInput"/> collections.</summary>
     public static IReadOnlyList<UsageTypeInput> IdentityUsageTypes(
@@ -54,20 +55,22 @@ public static partial class FacilityResourceProfileMaps
         return new FacilityResourceProfileModel
         {
             Id = ids is not null ? ids.Encrypt(entity.Id) : entity.Id.ToString("D"),
-            FacilityId =
-                ids is not null
-                    ? ids.Encrypt(entity.FacilityId)
-                    : entity.FacilityId.ToString("D"),
+            FacilityId = ids is not null
+                ? ids.Encrypt(entity.FacilityId)
+                : entity.FacilityId.ToString("D"),
             Code = entity.Code,
             Name = entity.Name,
             Description = entity.Description,
             ResourceKindCode = entity.ResourceKindCode,
             OperatingPolicy = MapOperatingPolicy(entity),
-            UsageTypes = entity.UsageTypes.Select(u => new UsageTypeInput(u.Code, u.Label)).ToList(),
+            UsageTypes = entity
+                .UsageTypes.Select(u => new UsageTypeInput(u.Code, u.Label))
+                .ToList(),
             CreatedAt = entity.CreatedAt,
             ModifiedAt = entity.ModifiedAt,
-            RowVersionBase64 =
-                entity.RowVersion is not null ? Convert.ToBase64String(entity.RowVersion) : null,
+            RowVersionBase64 = entity.RowVersion is not null
+                ? Convert.ToBase64String(entity.RowVersion)
+                : null,
         };
     }
 

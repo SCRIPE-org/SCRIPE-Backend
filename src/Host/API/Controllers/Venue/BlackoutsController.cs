@@ -33,10 +33,7 @@ public sealed class BlackoutsController(ISender mediator) : ControllerBase
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
-        var result = await mediator.Send(
-            new GetBlackoutsQuery(resourceId, page, pageSize),
-            ct
-        );
+        var result = await mediator.Send(new GetBlackoutsQuery(resourceId, page, pageSize), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 

@@ -20,9 +20,7 @@ public static partial class VenueProfileMaps
     /// Maps a <see cref="VenueProfileModel"/> to a <see cref="VenueProfileListProjection"/> at compile time.
     /// </summary>
     [AstraGenerateMapping]
-    public static partial VenueProfileListProjection ToListProjection(
-        this VenueProfileModel model
-    );
+    public static partial VenueProfileListProjection ToListProjection(this VenueProfileModel model);
 
     /// <summary>Identity converter for <see cref="DateTime"/> properties.</summary>
     public static DateTime IdentityDateTime(DateTime value) => value;
@@ -33,10 +31,7 @@ public static partial class VenueProfileMaps
     /// <summary>
     /// Converts a domain <see cref="VenueProfile"/> entity into a flat <see cref="VenueProfileModel"/>.
     /// </summary>
-    public static VenueProfileModel ToModel(
-        this VenueProfile entity,
-        SecureIdMapper? ids = null
-    )
+    public static VenueProfileModel ToModel(this VenueProfile entity, SecureIdMapper? ids = null)
     {
         ArgumentNullException.ThrowIfNull(entity);
 
@@ -53,8 +48,9 @@ public static partial class VenueProfileMaps
             SiteName = null,
             EnableGuestExperience = entity.EnableGuestExperience,
             ExposeCancellationToGuests = entity.ExposeCancellationToGuests,
-            RowVersionBase64 =
-                entity.RowVersion is not null ? Convert.ToBase64String(entity.RowVersion) : null,
+            RowVersionBase64 = entity.RowVersion is not null
+                ? Convert.ToBase64String(entity.RowVersion)
+                : null,
         };
     }
 

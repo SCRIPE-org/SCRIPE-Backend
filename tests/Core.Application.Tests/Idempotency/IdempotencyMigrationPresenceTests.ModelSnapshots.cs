@@ -14,7 +14,7 @@ namespace Core.Application.Tests.Idempotency;
 public sealed partial class IdempotencyMigrationPresenceTests
 {
     /// <summary>
-    /// Verifies that all 18 registered receipt DbContexts across SQL Server, Oracle, and
+    /// Verifies that all 19 registered receipt DbContexts across SQL Server, Oracle, and
     /// PostgreSQL build with zero pending unmigrated model changes against their snapshots.
     /// </summary>
     [Fact]
@@ -24,7 +24,7 @@ public sealed partial class IdempotencyMigrationPresenceTests
         var sp = services.BuildServiceProvider();
         var registrations = sp.GetServices<ModuleReceiptRegistration>().ToList();
         Assert.NotEmpty(registrations);
-        Assert.Equal(18, registrations.Count);
+        Assert.Equal(19, registrations.Count);
 
         EnsureAllInfrastructureAssembliesLoaded();
 
@@ -118,8 +118,11 @@ public sealed partial class IdempotencyMigrationPresenceTests
             }
         }
 
-        Assert.Empty(pendingChangesReports);
-        Assert.Equal(18 * 3, testedCombinationsCount); // Exactly 54 verified provider-context combinations
+        Assert.True(
+            pendingChangesReports.Count == 0,
+            string.Join(Environment.NewLine, pendingChangesReports)
+        );
+        Assert.Equal(19 * 3, testedCombinationsCount); // Exactly 57 verified provider-context combinations
     }
 
     private static void EnsureAllInfrastructureAssembliesLoaded()

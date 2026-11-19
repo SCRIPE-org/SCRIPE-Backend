@@ -6,6 +6,7 @@ using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
+using Identity.Domain.ValueObjects;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -17,7 +18,6 @@ public sealed class RegenerateBackupCodesCommandHandler
 {
     private readonly IAdminRepository _adminRepository;
     private readonly ITfaService _tfaService;
-    private readonly IPasswordHasher _passwordHasher;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
@@ -28,7 +28,6 @@ public sealed class RegenerateBackupCodesCommandHandler
     public RegenerateBackupCodesCommandHandler(
         IAdminRepository adminRepository,
         ITfaService tfaService,
-        IPasswordHasher passwordHasher,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         ILocalizer localizer
@@ -36,7 +35,6 @@ public sealed class RegenerateBackupCodesCommandHandler
     {
         _adminRepository = adminRepository;
         _tfaService = tfaService;
-        _passwordHasher = passwordHasher;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _l = localizer;
@@ -61,23 +59,22 @@ public sealed class RegenerateBackupCodesCommandHandler
             return Error.Validation(ErrorCodes.TwoFactorNotEnabled, _l["twoFactor.notEnabled"]);
         }
 
-        // Verify identity with current 2FA code
-        if (!_tfaService.VerifyCode(admin.TwoFactorSecret, request.TwoFactorCode))
+        // Verify identity with current 2FA code and prevent same-window TOTP replay
+        if (
+            !_tfaService.VerifyCode(admin.TwoFactorSecret, request.TwoFactorCode)
+            || !admin.CheckAndTrackTotpReplay(request.TwoFactorCode, _tfaService.HashCode)
+        )
         {
             return Error.Validation(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"]);
         }
 
-        // Generate new backup codes
-        var backupCodes = Enumerable
-            .Range(0, 10)
-            .Select(_ => Guid.NewGuid().ToString("N")[..8].ToUpperInvariant())
-            .ToList();
+        // Generate new backup codes using the exact same BackupCodes/SHA-256 format Verify2FA checks
+        var backupCodes = _tfaService.GenerateBackupCodes(10);
+        var hashedCodes = backupCodes.Select(_tfaService.HashBackupCode).ToList();
 
-        // Hash and store
-        var hashedCodes = backupCodes.Select(code => _passwordHasher.Hash(code)).ToList();
-
-        admin.BackupCodesJson = System.Text.Json.JsonSerializer.Serialize(hashedCodes);
+        admin.BackupCodesJson = BackupCodes.Create(hashedCodes).Serialize();
         admin.AdvanceRowVersion();
+        _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);
 
         await _auditService.LogSecurityEventAsync(

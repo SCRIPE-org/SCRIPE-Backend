@@ -2,8 +2,8 @@ using System.Runtime.CompilerServices;
 using ClosedXML.Excel;
 using Core.Application.Abstractions;
 using Core.Application.DataExchange;
-using Core.Infrastructure.DataExchange;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.DataExchange;
 using DataTransfer.Application.DTOs;
 using DataTransfer.Application.Queries;
 using DataTransfer.Application.Validators;
@@ -22,7 +22,9 @@ public sealed class DataExchangeNormalizationAndWorkerTests
     [Fact]
     public void ValidateAndNormalizeRow_CurrencyAccountingAndArabicNumbers_RespectsTransformRules()
     {
-        var columnsByKey = new Dictionary<string, DataExchangeColumnDescriptor>(StringComparer.OrdinalIgnoreCase)
+        var columnsByKey = new Dictionary<string, DataExchangeColumnDescriptor>(
+            StringComparer.OrdinalIgnoreCase
+        )
         {
             ["Amount"] = new(
                 "Amount",
@@ -96,7 +98,9 @@ public sealed class DataExchangeNormalizationAndWorkerTests
     [Fact]
     public void ValidateAndNormalizeRow_NullPlaceholders_FlowAsNullForOptionalAndRejectForRequired()
     {
-        var columnsByKey = new Dictionary<string, DataExchangeColumnDescriptor>(StringComparer.OrdinalIgnoreCase)
+        var columnsByKey = new Dictionary<string, DataExchangeColumnDescriptor>(
+            StringComparer.OrdinalIgnoreCase
+        )
         {
             ["RequiredName"] = new(
                 "RequiredName",
@@ -168,7 +172,9 @@ public sealed class DataExchangeNormalizationAndWorkerTests
     [Fact]
     public void ValidateAndNormalizeRow_PhoneAndEmailTransforms_NormalizeAndEnforceValidationAndPostNormalizedLength()
     {
-        var columnsByKey = new Dictionary<string, DataExchangeColumnDescriptor>(StringComparer.OrdinalIgnoreCase)
+        var columnsByKey = new Dictionary<string, DataExchangeColumnDescriptor>(
+            StringComparer.OrdinalIgnoreCase
+        )
         {
             ["Phone"] = new(
                 "Phone",
@@ -236,7 +242,9 @@ public sealed class DataExchangeNormalizationAndWorkerTests
             out var shortPhoneNormalized
         );
 
-        shortPhoneErrors.Should().ContainSingle(e => e.ColumnKey == "Phone" && e.ErrorCode == "INVALID_PHONE");
+        shortPhoneErrors
+            .Should()
+            .ContainSingle(e => e.ColumnKey == "Phone" && e.ErrorCode == "INVALID_PHONE");
         shortPhoneNormalized["Email"].Should().Be("captain@club.eg");
 
         // Scientific notation Excel corruption remains blocked
@@ -256,14 +264,22 @@ public sealed class DataExchangeNormalizationAndWorkerTests
             out _
         );
 
-        sciErrors.Should().Contain(e => e.ColumnKey == "Phone" && e.ErrorCode == "SCIENTIFIC_NOTATION_CORRUPTION");
-        sciErrors.Should().Contain(e => e.ColumnKey == "Email" && e.ErrorCode == "MAX_LENGTH_EXCEEDED");
+        sciErrors
+            .Should()
+            .Contain(e =>
+                e.ColumnKey == "Phone" && e.ErrorCode == "SCIENTIFIC_NOTATION_CORRUPTION"
+            );
+        sciErrors
+            .Should()
+            .Contain(e => e.ColumnKey == "Email" && e.ErrorCode == "MAX_LENGTH_EXCEEDED");
     }
 
     [Fact]
     public void ValidateAndNormalizeRow_EnumTokenKeyAndMultiValueDelimiter_NormalizeAndDeduplicate()
     {
-        var columnsByKey = new Dictionary<string, DataExchangeColumnDescriptor>(StringComparer.OrdinalIgnoreCase)
+        var columnsByKey = new Dictionary<string, DataExchangeColumnDescriptor>(
+            StringComparer.OrdinalIgnoreCase
+        )
         {
             ["Stage"] = new(
                 "Stage",
@@ -328,7 +344,11 @@ public sealed class DataExchangeNormalizationAndWorkerTests
         );
 
         emptyNormalized["Stage"].Should().Be("OnHold");
-        emptyErrors.Should().ContainSingle(e => e.ColumnKey == "AgeGroups" && e.ErrorCode == "REQUIRED_VALUE_MISSING");
+        emptyErrors
+            .Should()
+            .ContainSingle(e =>
+                e.ColumnKey == "AgeGroups" && e.ErrorCode == "REQUIRED_VALUE_MISSING"
+            );
     }
 
     [Fact]
@@ -482,7 +502,9 @@ public sealed class DataExchangeNormalizationAndWorkerTests
         var searchJobs = await orchA.ListJobsAsync(1, 20, entityKey: null, search: "AHLY");
         searchJobs.IsSuccess.Should().BeTrue();
         searchJobs.Value.Items.Should().HaveCount(2);
-        searchJobs.Value.Items.Should().NotContain(j => j.OriginalFileName != null && j.OriginalFileName.Contains("secret"));
+        searchJobs
+            .Value.Items.Should()
+            .NotContain(j => j.OriginalFileName != null && j.OriginalFileName.Contains("secret"));
 
         var statusAndEntityJobs = await orchA.ListJobsAsync(
             1,
@@ -492,23 +514,59 @@ public sealed class DataExchangeNormalizationAndWorkerTests
             status: DataTransferJobStatus.Cancelled
         );
         statusAndEntityJobs.IsSuccess.Should().BeTrue();
-        statusAndEntityJobs.Value.Items.Should().ContainSingle()
-            .Which.OriginalFileName.Should().Be("ahly-cancelled-batch.csv");
+        statusAndEntityJobs
+            .Value.Items.Should()
+            .ContainSingle()
+            .Which.OriginalFileName.Should()
+            .Be("ahly-cancelled-batch.csv");
 
         var searchPresets = await orchA.ListPresetsAsync(entityKey: null, search: "QUARTERLY");
         searchPresets.IsSuccess.Should().BeTrue();
-        searchPresets.Value.Should().ContainSingle()
-            .Which.Name.Should().Be("Quarterly Ahly Intake");
+        searchPresets
+            .Value.Should()
+            .ContainSingle()
+            .Which.Name.Should()
+            .Be("Quarterly Ahly Intake");
 
         // Validator boundaries for Search and Status
         var jobsValidator = new ListDataTransferJobsQueryValidator();
-        (await jobsValidator.ValidateAsync(new ListDataTransferJobsQuery(1, 20, null, "ok", DataTransferJobStatus.Cancelled))).IsValid.Should().BeTrue();
-        (await jobsValidator.ValidateAsync(new ListDataTransferJobsQuery(1, 20, null, new string('a', 129)))).IsValid.Should().BeFalse();
-        (await jobsValidator.ValidateAsync(new ListDataTransferJobsQuery(1, 20, null, null, (DataTransferJobStatus)999))).IsValid.Should().BeFalse();
+        (
+            await jobsValidator.ValidateAsync(
+                new ListDataTransferJobsQuery(1, 20, null, "ok", DataTransferJobStatus.Cancelled)
+            )
+        )
+            .IsValid.Should()
+            .BeTrue();
+        (
+            await jobsValidator.ValidateAsync(
+                new ListDataTransferJobsQuery(1, 20, null, new string('a', 129))
+            )
+        )
+            .IsValid.Should()
+            .BeFalse();
+        (
+            await jobsValidator.ValidateAsync(
+                new ListDataTransferJobsQuery(1, 20, null, null, (DataTransferJobStatus)999)
+            )
+        )
+            .IsValid.Should()
+            .BeFalse();
 
         var presetsValidator = new ListDataExchangePresetsQueryValidator();
-        (await presetsValidator.ValidateAsync(new ListDataExchangePresetsQuery("crm.lead", "valid"))).IsValid.Should().BeTrue();
-        (await presetsValidator.ValidateAsync(new ListDataExchangePresetsQuery("crm.lead", new string('x', 129)))).IsValid.Should().BeFalse();
+        (
+            await presetsValidator.ValidateAsync(
+                new ListDataExchangePresetsQuery("crm.lead", "valid")
+            )
+        )
+            .IsValid.Should()
+            .BeTrue();
+        (
+            await presetsValidator.ValidateAsync(
+                new ListDataExchangePresetsQuery("crm.lead", new string('x', 129))
+            )
+        )
+            .IsValid.Should()
+            .BeFalse();
     }
 
     [Fact]
@@ -527,11 +585,17 @@ public sealed class DataExchangeNormalizationAndWorkerTests
         );
 
         // 251 rows > SyncRowThreshold (250) queues the job automatically instead of running synchronously
-        var rows251 = Enumerable.Range(1, 251)
-            .Select(i => (IReadOnlyList<string>)[$"P-{i:D3}", $"Player {i}", $"player{i}@club.test"])
+        var rows251 = Enumerable
+            .Range(1, 251)
+            .Select(i =>
+                (IReadOnlyList<string>)[$"P-{i:D3}", $"Player {i}", $"player{i}@club.test"]
+            )
             .ToList();
-        var rows251Batch2 = Enumerable.Range(252, 251)
-            .Select(i => (IReadOnlyList<string>)[$"P-{i:D3}", $"Player {i}", $"player{i}@club.test"])
+        var rows251Batch2 = Enumerable
+            .Range(252, 251)
+            .Select(i =>
+                (IReadOnlyList<string>)[$"P-{i:D3}", $"Player {i}", $"player{i}@club.test"]
+            )
             .ToList();
 
         Guid fallbackJobId;
@@ -539,9 +603,16 @@ public sealed class DataExchangeNormalizationAndWorkerTests
 
         using (var xlsx1 = BuildPlayersWorkbook(rows251))
         {
-            var inspect1 = await tenantOrch.InspectUploadAsync("test.player", xlsx1, "batch1.xlsx", multiSheet: false);
+            var inspect1 = await tenantOrch.InspectUploadAsync(
+                "test.player",
+                xlsx1,
+                "batch1.xlsx",
+                multiSheet: false
+            );
             inspect1.IsSuccess.Should().BeTrue();
-            var exec1 = await tenantOrch.ExecuteImportAsync(CreateExecuteRequest(inspect1.Value.UploadId, "batch1.xlsx"));
+            var exec1 = await tenantOrch.ExecuteImportAsync(
+                CreateExecuteRequest(inspect1.Value.UploadId, "batch1.xlsx")
+            );
             exec1.IsSuccess.Should().BeTrue();
             exec1.Value.Status.Should().Be(DataTransferJobStatus.Queued);
             fallbackJobId = exec1.Value.JobId;
@@ -555,9 +626,16 @@ public sealed class DataExchangeNormalizationAndWorkerTests
 
         using (var xlsx2 = BuildPlayersWorkbook(rows251Batch2))
         {
-            var inspect2 = await tenantOrch.InspectUploadAsync("test.player", xlsx2, "batch2.xlsx", multiSheet: false);
+            var inspect2 = await tenantOrch.InspectUploadAsync(
+                "test.player",
+                xlsx2,
+                "batch2.xlsx",
+                multiSheet: false
+            );
             inspect2.IsSuccess.Should().BeTrue();
-            var exec2 = await tenantOrch.ExecuteImportAsync(CreateExecuteRequest(inspect2.Value.UploadId, "batch2.xlsx"));
+            var exec2 = await tenantOrch.ExecuteImportAsync(
+                CreateExecuteRequest(inspect2.Value.UploadId, "batch2.xlsx")
+            );
             exec2.IsSuccess.Should().BeTrue();
             exec2.Value.Status.Should().Be(DataTransferJobStatus.Queued);
             queuedJobId = exec2.Value.JobId;
@@ -602,10 +680,32 @@ public sealed class DataExchangeNormalizationAndWorkerTests
         var quotaCounter = Substitute.For<IQuotaCounterService>();
         quotaCounter
             .GetQuotaStatusAsync(tenantId, "Players", Arg.Any<CancellationToken>())
-            .Returns(new QuotaStatusSnapshot(IsEnforced: true, Used: 0, Reserved: 0, MaxLimit: 1000, RemainingSlots: 1000));
+            .Returns(
+                new QuotaStatusSnapshot(
+                    IsEnforced: true,
+                    Used: 0,
+                    Reserved: 0,
+                    MaxLimit: 1000,
+                    RemainingSlots: 1000
+                )
+            );
         quotaCounter
-            .TryReserveSlotsAsync(tenantId, "Players", Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(ci => new QuotaReservationLeaseResult(true, leaseId, ci.ArgAt<int>(2), 1000, 1000, null));
+            .TryReserveSlotsAsync(
+                tenantId,
+                "Players",
+                Arg.Any<int>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => new QuotaReservationLeaseResult(
+                true,
+                leaseId,
+                ci.ArgAt<int>(2),
+                1000,
+                1000,
+                null
+            ));
 
         var (tenantOrch, tenantDb, _) = BuildOrchestrator(
             dbName,
@@ -616,16 +716,24 @@ public sealed class DataExchangeNormalizationAndWorkerTests
         );
 
         // 300 rows = Chunk 1 (250 rows) + Chunk 2 (50 rows)
-        var rows300 = Enumerable.Range(1, 300)
+        var rows300 = Enumerable
+            .Range(1, 300)
             .Select(i => (IReadOnlyList<string>)[$"P-{i:D3}", $"Player {i}", $"p{i}@club.test"])
             .ToList();
 
         Guid jobId;
         using (var xlsx = BuildPlayersWorkbook(rows300))
         {
-            var inspect = await tenantOrch.InspectUploadAsync("test.player", xlsx, "players-300.xlsx", multiSheet: false);
+            var inspect = await tenantOrch.InspectUploadAsync(
+                "test.player",
+                xlsx,
+                "players-300.xlsx",
+                multiSheet: false
+            );
             inspect.IsSuccess.Should().BeTrue();
-            var exec = await tenantOrch.ExecuteImportAsync(CreateExecuteRequest(inspect.Value.UploadId, "players-300.xlsx"));
+            var exec = await tenantOrch.ExecuteImportAsync(
+                CreateExecuteRequest(inspect.Value.UploadId, "players-300.xlsx")
+            );
             exec.IsSuccess.Should().BeTrue();
             exec.Value.Status.Should().Be(DataTransferJobStatus.Queued);
             jobId = exec.Value.JobId;
@@ -633,13 +741,15 @@ public sealed class DataExchangeNormalizationAndWorkerTests
 
         // Cancel on the SEPARATE tenant context right inside Chunk 1 so worker SaveChanges hits DbUpdateConcurrencyException
         var cancelSucceeded = false;
-        var workerProvider = new RecordingBatchPlayerProvider(async (_, ct) =>
-        {
-            var cancelRes = await tenantOrch.CancelJobAsync(jobId, ct);
-            cancelRes.IsSuccess.Should().BeTrue();
-            cancelRes.Value.Status.Should().Be(DataTransferJobStatus.Cancelled);
-            cancelSucceeded = true;
-        });
+        var workerProvider = new RecordingBatchPlayerProvider(
+            async (_, ct) =>
+            {
+                var cancelRes = await tenantOrch.CancelJobAsync(jobId, ct);
+                cancelRes.IsSuccess.Should().BeTrue();
+                cancelRes.Value.Status.Should().Be(DataTransferJobStatus.Cancelled);
+                cancelSucceeded = true;
+            }
+        );
 
         var (workerOrch, _, _) = BuildOrchestrator(
             dbName,
@@ -661,7 +771,9 @@ public sealed class DataExchangeNormalizationAndWorkerTests
         finalJob.CommittedRows.Should().Be(250);
         finalJob.CreatedRows.Should().Be(250);
 
-        await quotaCounter.Received(1).ReconcileReservationLeaseAsync(leaseId, 250, Arg.Any<CancellationToken>());
+        await quotaCounter
+            .Received(1)
+            .ReconcileReservationLeaseAsync(leaseId, 250, Arg.Any<CancellationToken>());
         processed.Should().BeFalse();
     }
 
@@ -703,14 +815,24 @@ public sealed class DataExchangeNormalizationAndWorkerTests
         );
         await tenantDb.SaveChangesAsync();
 
-        var (workerOrch, _, _) = BuildOrchestrator(dbName, new UnauthenticatedWorkerUserStub(), sharedBlobs);
+        var (workerOrch, _, _) = BuildOrchestrator(
+            dbName,
+            new UnauthenticatedWorkerUserStub(),
+            sharedBlobs
+        );
 
         var cleaned = await workerOrch.CleanupExpiredArtifactsAsync();
 
         cleaned.Should().Be(1);
-        (await sharedBlobs.ExistsAsync("data-transfer", $"{tenantId}/source/{jobId}.xlsx")).Should().BeFalse();
-        (await sharedBlobs.ExistsAsync("data-transfer", $"{tenantId}/rejected/{jobId}.xlsx")).Should().BeFalse();
-        (await sharedBlobs.ExistsAsync("data-transfer", $"{tenantId}/export/{jobId}.xlsx")).Should().BeFalse();
+        (await sharedBlobs.ExistsAsync("data-transfer", $"{tenantId}/source/{jobId}.xlsx"))
+            .Should()
+            .BeFalse();
+        (await sharedBlobs.ExistsAsync("data-transfer", $"{tenantId}/rejected/{jobId}.xlsx"))
+            .Should()
+            .BeFalse();
+        (await sharedBlobs.ExistsAsync("data-transfer", $"{tenantId}/export/{jobId}.xlsx"))
+            .Should()
+            .BeFalse();
 
         tenantDb.ChangeTracker.Clear();
         var cleanedJob = await tenantDb.Jobs.FirstAsync(j => j.Id == jobId);
@@ -719,7 +841,10 @@ public sealed class DataExchangeNormalizationAndWorkerTests
         cleanedJob.ExportBlobKey.Should().BeNull();
     }
 
-    private static DataExchangeExecuteImportRequestDto CreateExecuteRequest(Guid uploadId, string fileName) =>
+    private static DataExchangeExecuteImportRequestDto CreateExecuteRequest(
+        Guid uploadId,
+        string fileName
+    ) =>
         new(
             uploadId,
             "xlsx",
@@ -785,8 +910,12 @@ public sealed class DataExchangeNormalizationAndWorkerTests
         var effectiveQuota = quotaCounter ?? CreateUnlimitedQuotaMock();
 
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
-        featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+        featureChecker
+            .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        featureChecker
+            .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
 
         var flsResolver = Substitute.For<IRestrictedFieldsResolver>();
         flsResolver
@@ -822,8 +951,22 @@ public sealed class DataExchangeNormalizationAndWorkerTests
             .GetQuotaStatusAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new QuotaStatusSnapshot(false, 0, 0, -1, -1));
         quotaCounter
-            .TryReserveSlotsAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(ci => new QuotaReservationLeaseResult(true, Guid.NewGuid(), ci.ArgAt<int>(2), 1000, -1, null));
+            .TryReserveSlotsAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<int>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => new QuotaReservationLeaseResult(
+                true,
+                Guid.NewGuid(),
+                ci.ArgAt<int>(2),
+                1000,
+                -1,
+                null
+            ));
         return quotaCounter;
     }
 
@@ -836,7 +979,10 @@ public sealed class DataExchangeNormalizationAndWorkerTests
         public int TotalCommittedRows { get; private set; }
         public List<Guid?> ObservedAmbientTenants { get; } = [];
 
-        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(Guid tenantId, CancellationToken ct = default) =>
+        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(
+            Guid tenantId,
+            CancellationToken ct = default
+        ) =>
             ValueTask.FromResult(
                 new DataExchangeEntityDescriptor(
                     EntityKey: EntityKey,
@@ -855,13 +1001,37 @@ public sealed class DataExchangeNormalizationAndWorkerTests
                     QuotaResourceType: "Players",
                     SupportsBulkAutoCreateLookup: false,
                     SupportsIdentityOnboardingModes: false,
-                    SupportedModes: [DataExchangeImportMode.Insert, DataExchangeImportMode.Update, DataExchangeImportMode.Upsert],
+                    SupportedModes:
+                    [
+                        DataExchangeImportMode.Insert,
+                        DataExchangeImportMode.Update,
+                        DataExchangeImportMode.Upsert,
+                    ],
                     ParentEntityKeys: [],
                     Columns:
                     [
-                        new DataExchangeColumnDescriptor("ExternalKey", "External Key", "المفتاح الخارجي", DataExchangeColumnType.String, IsRequired: true),
-                        new DataExchangeColumnDescriptor("FullName", "Full Name", "الاسم الكامل", DataExchangeColumnType.String, IsRequired: true),
-                        new DataExchangeColumnDescriptor("Email", "Email", "البريد الإلكتروني", DataExchangeColumnType.Email, IsRequired: true, IsNaturalKey: true),
+                        new DataExchangeColumnDescriptor(
+                            "ExternalKey",
+                            "External Key",
+                            "المفتاح الخارجي",
+                            DataExchangeColumnType.String,
+                            IsRequired: true
+                        ),
+                        new DataExchangeColumnDescriptor(
+                            "FullName",
+                            "Full Name",
+                            "الاسم الكامل",
+                            DataExchangeColumnType.String,
+                            IsRequired: true
+                        ),
+                        new DataExchangeColumnDescriptor(
+                            "Email",
+                            "Email",
+                            "البريد الإلكتروني",
+                            DataExchangeColumnType.Email,
+                            IsRequired: true,
+                            IsNaturalKey: true
+                        ),
                     ]
                 )
             );
@@ -887,7 +1057,18 @@ public sealed class DataExchangeNormalizationAndWorkerTests
             foreach (var r in rows)
             {
                 TotalCommittedRows++;
-                outcomes.Add(new DataExchangeRowOutcome(r.RowNumber, true, Guid.NewGuid(), true, r.ExternalKey, null, null, null));
+                outcomes.Add(
+                    new DataExchangeRowOutcome(
+                        r.RowNumber,
+                        true,
+                        Guid.NewGuid(),
+                        true,
+                        r.ExternalKey,
+                        null,
+                        null,
+                        null
+                    )
+                );
             }
 
             return new DataExchangeChunkResult(outcomes, rows.Count);
@@ -932,14 +1113,23 @@ public sealed class DataExchangeNormalizationAndWorkerTests
         public Guid? EffectiveTenantId => tenantId;
         public IEnumerable<string> Roles => ["Admin"];
         public IEnumerable<string> Permissions => AllPerms;
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } = new Dictionary<string, List<string>>();
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } = new Dictionary<string, string>();
+        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
+            new Dictionary<string, List<string>>();
+        public IReadOnlyDictionary<string, string> PermissionScopes { get; } =
+            new Dictionary<string, string>();
         public string? IpAddress => "127.0.0.1";
         public string? UserAgent => "UnitTest";
+
         public bool HasPermission(string permission) => AllPerms.Contains(permission);
-        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => AllPerms.Contains(permission) && targetTenantId == tenantId;
+
+        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) =>
+            AllPerms.Contains(permission) && targetTenantId == tenantId;
+
         public bool CanAccessTenant(Guid? targetTenantId) => targetTenantId == tenantId;
-        public bool HasRole(string role) => role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+
+        public bool HasRole(string role) =>
+            role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+
         public string? GetClaim(string claimType) => null;
     }
 
@@ -959,14 +1149,21 @@ public sealed class DataExchangeNormalizationAndWorkerTests
         public Guid? EffectiveTenantId => null;
         public IEnumerable<string> Roles => [];
         public IEnumerable<string> Permissions => [];
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } = new Dictionary<string, List<string>>();
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } = new Dictionary<string, string>();
+        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
+            new Dictionary<string, List<string>>();
+        public IReadOnlyDictionary<string, string> PermissionScopes { get; } =
+            new Dictionary<string, string>();
         public string? IpAddress => null;
         public string? UserAgent => null;
+
         public bool HasPermission(string permission) => false;
+
         public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => false;
+
         public bool CanAccessTenant(Guid? targetTenantId) => false;
+
         public bool HasRole(string role) => false;
+
         public string? GetClaim(string claimType) => null;
     }
 
@@ -988,20 +1185,34 @@ public sealed class DataExchangeNormalizationAndWorkerTests
             return $"{container}/{fileName}";
         }
 
-        public Task<Stream?> DownloadAsync(string container, string fileName, CancellationToken ct = default)
+        public Task<Stream?> DownloadAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        )
         {
             if (_store.TryGetValue((container, fileName), out var bytes))
                 return Task.FromResult<Stream?>(new MemoryStream(bytes, writable: false));
             return Task.FromResult<Stream?>(null);
         }
 
-        public Task<bool> DeleteAsync(string container, string fileName, CancellationToken ct = default) =>
-            Task.FromResult(_store.Remove((container, fileName)));
+        public Task<bool> DeleteAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        ) => Task.FromResult(_store.Remove((container, fileName)));
 
-        public Task<string> GetUrlAsync(string container, string fileName, TimeSpan? expiry = null, CancellationToken ct = default) =>
-            Task.FromResult($"memory://{container}/{fileName}");
+        public Task<string> GetUrlAsync(
+            string container,
+            string fileName,
+            TimeSpan? expiry = null,
+            CancellationToken ct = default
+        ) => Task.FromResult($"memory://{container}/{fileName}");
 
-        public Task<bool> ExistsAsync(string container, string fileName, CancellationToken ct = default) =>
-            Task.FromResult(_store.ContainsKey((container, fileName)));
+        public Task<bool> ExistsAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        ) => Task.FromResult(_store.ContainsKey((container, fileName)));
     }
 }

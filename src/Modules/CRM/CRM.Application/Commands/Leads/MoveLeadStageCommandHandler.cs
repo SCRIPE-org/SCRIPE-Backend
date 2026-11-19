@@ -147,51 +147,19 @@ public sealed partial class MoveLeadStageCommandHandler
             }
         }
 
-        var inputError = await ApplyDynamicInputsAndVerifyPartiesAsync(lead, request, tenantId.Value, ct);
+        var inputError = await ApplyDynamicInputsAndVerifyPartiesAsync(
+            lead,
+            request,
+            tenantId.Value,
+            ct
+        );
         if (inputError != null)
         {
             return inputError;
         }
 
-        var pipeline = lead.PipelineId.HasValue
-            ? await _pipelineRepository.GetByIdWithStagesAsync(lead.PipelineId.Value, ct)
-            : null;
-        pipeline ??= await _pipelineRepository.GetActivePipelineAsync("lead", ct);
-        var stages =
-            pipeline?.Stages.OrderBy(s => s.SortOrder).ToList() ?? new List<CrmPipelineStage>();
-
-        var currentStageKey = !string.IsNullOrWhiteSpace(lead.StageKey)
-            ? lead.StageKey
-            : MapStatusToStageKey(lead.Status);
-
-        var currentStage = stages.FirstOrDefault(s =>
-            string.Equals(s.StageKey, currentStageKey, StringComparison.OrdinalIgnoreCase)
-        );
-
-        var targetStageKey = request.TargetStageKey.Trim();
-        var targetStage = stages.FirstOrDefault(s =>
-            string.Equals(s.StageKey, targetStageKey, StringComparison.OrdinalIgnoreCase)
-        );
-
-        if (targetStage is null && stages.Count > 0)
-        {
-            if (string.Equals(targetStageKey, "lead.disqualified", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(targetStageKey, "disqualified", StringComparison.OrdinalIgnoreCase))
-            {
-                targetStage = stages.FirstOrDefault(s =>
-                    string.Equals(s.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase)
-                    || s.StageKey.EndsWith(".disqualified", StringComparison.OrdinalIgnoreCase)
-                );
-            }
-            else if (string.Equals(targetStageKey, "lead.converted", StringComparison.OrdinalIgnoreCase)
-                     || string.Equals(targetStageKey, "converted", StringComparison.OrdinalIgnoreCase))
-            {
-                targetStage = stages.FirstOrDefault(s =>
-                    string.Equals(s.StatusCategory, "done", StringComparison.OrdinalIgnoreCase)
-                    || s.StageKey.EndsWith(".converted", StringComparison.OrdinalIgnoreCase)
-                );
-            }
-        }
+        var (pipeline, stages, currentStageKey, currentStage, targetStage) =
+            await ResolveLeadPipelineStagesAsync(lead, request.TargetStageKey, ct);
 
         if (targetStage is null && stages.Count > 0)
         {
@@ -202,7 +170,13 @@ public sealed partial class MoveLeadStageCommandHandler
         }
 
         // Validate exit gates on currentStage when advancing forward to a non-lost stage
-        var isTargetLost = targetStage != null && string.Equals(targetStage.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase);
+        var isTargetLost =
+            targetStage != null
+            && string.Equals(
+                targetStage.StatusCategory,
+                "lost",
+                StringComparison.OrdinalIgnoreCase
+            );
         if (
             currentStage is not null
             && targetStage is not null
@@ -224,9 +198,7 @@ public sealed partial class MoveLeadStageCommandHandler
 
         var userProvidedReason = !string.IsNullOrWhiteSpace(request.Reason)
             ? request.Reason.Trim()
-            : (!string.IsNullOrWhiteSpace(request.AuditNote)
-                ? request.AuditNote.Trim()
-                : null);
+            : (!string.IsNullOrWhiteSpace(request.AuditNote) ? request.AuditNote.Trim() : null);
 
         var evalResult = await EvaluateLeadWorkflowTransitionAsync(
             lead,
@@ -248,7 +220,11 @@ public sealed partial class MoveLeadStageCommandHandler
             (workflowEvaluation?.TriggersDealConversion ?? false)
             || (targetStage?.TriggerDealConversion ?? false);
 
-        if (triggersDealConversion && !lead.ConvertedOpportunityId.HasValue && _opportunityRepository != null)
+        if (
+            triggersDealConversion
+            && !lead.ConvertedOpportunityId.HasValue
+            && _opportunityRepository != null
+        )
         {
             if (
                 !_currentUser.IsSystemProtectedAdmin
@@ -262,7 +238,12 @@ public sealed partial class MoveLeadStageCommandHandler
                 );
             }
 
-            var dealError = await ExecuteAtomicDealConversionAsync(lead, request, tenantId.Value, ct);
+            var dealError = await ExecuteAtomicDealConversionAsync(
+                lead,
+                request,
+                tenantId.Value,
+                ct
+            );
             if (dealError != null)
             {
                 return dealError;
@@ -293,32 +274,6 @@ public sealed partial class MoveLeadStageCommandHandler
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
-            "crm.leads",
-            ct
-        );
-        var displayNames = await CRM.Application.Common.CrmDisplayNameResolutionHelper.ResolveForLeadsAsync(
-            tenantId.Value,
-            [lead],
-            _partyReadService,
-            _accountPartyRefRepository,
-            _tenantUserLookupReader,
-            null,
-            ct
-        );
-        var dto = CrmLeadDtoMapper.MapToDto(
-            lead,
-            restrictedFields,
-            _idEncryption,
-            isReplay: false,
-            displayNames.GetValueOrDefault(lead.Id)
-        );
-        return dto with
-        {
-            TriggerDealConversion = triggersDealConversion,
-            ConvertedOpportunityId = lead.ConvertedOpportunityId.HasValue
-                ? _idEncryption.Encrypt(lead.ConvertedOpportunityId.Value)
-                : null
-        };
+        return await MapUpdatedLeadDtoAsync(lead, tenantId.Value, triggersDealConversion, ct);
     }
 }

@@ -14,8 +14,6 @@ public sealed class CreateHoldCommandValidator : AbstractValidator<CreateHoldCom
     public CreateHoldCommandValidator()
     {
         RuleFor(v => v.ReservationId).NotEmpty();
-        RuleFor(v => v.IdempotencyKey)
-            .NotEmpty()
-            .MaximumLength(IdempotencyConstants.MaxKeyLength);
+        RuleFor(v => v.IdempotencyKey).NotEmpty().MaximumLength(IdempotencyConstants.MaxKeyLength);
     }
 }

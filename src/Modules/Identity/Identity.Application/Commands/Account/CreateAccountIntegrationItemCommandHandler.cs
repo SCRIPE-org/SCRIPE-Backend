@@ -129,11 +129,7 @@ public sealed class CreateAccountIntegrationItemCommandHandler
             }
 
             var maxLimit = _featureChecker is not null
-                ? await _featureChecker.GetLimitAsync(
-                    tid,
-                    "Integrations.ApiKeys.MaxPerTenant",
-                    ct
-                )
+                ? await _featureChecker.GetLimitAsync(tid, "Integrations.ApiKeys.MaxPerTenant", ct)
                 : -1;
             QuotaStatusSnapshot? snapshot = null;
             if (_quotaCounterService is not null)
@@ -229,7 +225,8 @@ public sealed class CreateAccountIntegrationItemCommandHandler
             TokenPrefix = prefix,
             TokenHash = SovereignAccountSecurityEvaluator.HashSha256(rawPat),
             ScopesJson = JsonSerializer.Serialize(scopes),
-            AllowedCidrsJson = allowedCidrs.Count > 0 ? JsonSerializer.Serialize(allowedCidrs) : null,
+            AllowedCidrsJson =
+                allowedCidrs.Count > 0 ? JsonSerializer.Serialize(allowedCidrs) : null,
             ExpiresAtUtc = DateTime.UtcNow.AddDays(Math.Clamp(p.ExpiresInDays, 1, 365)),
         };
 
@@ -238,11 +235,7 @@ public sealed class CreateAccountIntegrationItemCommandHandler
 
         if (tenantId is Guid savedTid && savedTid != Guid.Empty && _quotaCounterService is not null)
         {
-            await _quotaCounterService.IncrementUsedAsync(
-                savedTid,
-                QuotaResourceTypes.ApiKey,
-                ct
-            );
+            await _quotaCounterService.IncrementUsedAsync(savedTid, QuotaResourceTypes.ApiKey, ct);
         }
 
         await _auditService.LogSecurityEventAsync(

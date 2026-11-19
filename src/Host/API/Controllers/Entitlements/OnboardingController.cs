@@ -190,7 +190,7 @@ public class OnboardingController : ControllerBase
 
     private string GetLang()
     {
-        var acceptLang = Request.Headers["Accept-Language"].ToString();
+        var acceptLang = Request.Headers.AcceptLanguage.ToString();
         return acceptLang.StartsWith("ar", StringComparison.OrdinalIgnoreCase) ? "ar" : "en";
     }
 }

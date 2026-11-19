@@ -69,8 +69,7 @@ public sealed class GetContactsQueryHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
-            && !_currentUser.HasPermission("crm.contacts.read")
+            !_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.contacts.read")
         )
         {
             return Error.Forbidden(
@@ -175,20 +174,24 @@ public sealed class GetContactsQueryHandler
         var restrictedFields = _restrictedFieldsResolver is not null
             ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.contacts", ct)
             : (IReadOnlyCollection<string>)Array.Empty<string>();
-        var isEmailRestricted = restrictedFields.Contains("email", StringComparer.OrdinalIgnoreCase);
-        var isPhoneRestricted = restrictedFields.Contains("phone", StringComparer.OrdinalIgnoreCase);
+        var isEmailRestricted = restrictedFields.Contains(
+            "email",
+            StringComparer.OrdinalIgnoreCase
+        );
+        var isPhoneRestricted = restrictedFields.Contains(
+            "phone",
+            StringComparer.OrdinalIgnoreCase
+        );
         var isNotesRestricted = restrictedFields.Contains(
             "commercialNotes",
             StringComparer.OrdinalIgnoreCase
         );
-        var isJobTitleRestricted = restrictedFields.Contains(
-            "jobTitleSnapshot",
-            StringComparer.OrdinalIgnoreCase
-        ) || restrictedFields.Contains("jobTitle", StringComparer.OrdinalIgnoreCase);
-        var isDeptRestricted = restrictedFields.Contains(
-            "departmentName",
-            StringComparer.OrdinalIgnoreCase
-        ) || restrictedFields.Contains("department", StringComparer.OrdinalIgnoreCase);
+        var isJobTitleRestricted =
+            restrictedFields.Contains("jobTitleSnapshot", StringComparer.OrdinalIgnoreCase)
+            || restrictedFields.Contains("jobTitle", StringComparer.OrdinalIgnoreCase);
+        var isDeptRestricted =
+            restrictedFields.Contains("departmentName", StringComparer.OrdinalIgnoreCase)
+            || restrictedFields.Contains("department", StringComparer.OrdinalIgnoreCase);
 
         var accountIds = items
             .Where(c => c.PrimaryAccountId.HasValue && c.PrimaryAccountId.Value != Guid.Empty)

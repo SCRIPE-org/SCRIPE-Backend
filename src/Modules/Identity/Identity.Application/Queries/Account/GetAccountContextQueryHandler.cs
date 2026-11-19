@@ -148,7 +148,10 @@ public sealed class GetAccountContextQueryHandler
         if (!isPlatformAdmin)
         {
             var rawPin = secProfile?.SupportVerificationPin;
-            if (!string.IsNullOrWhiteSpace(rawPin) && !string.Equals(rawPin, "842-910", StringComparison.Ordinal))
+            if (
+                !string.IsNullOrWhiteSpace(rawPin)
+                && !string.Equals(rawPin, "842-910", StringComparison.Ordinal)
+            )
             {
                 supportPin = rawPin;
             }
@@ -192,20 +195,8 @@ public sealed class GetAccountContextQueryHandler
             ClubAffiliation = isPlatformAdmin ? null : principalContext.ActiveTenantName,
         };
 
-        var configuredExternalIdpCount = 0;
-        if (isPlatformAdmin)
-        {
-            var idps = await _sovereignRepository.GetIdentityProvidersWithLinksAsync(
-                adminId,
-                null,
-                ct
-            );
-            configuredExternalIdpCount = idps?.Count ?? 0;
-        }
-
         var featureFlags = await AccountFeatureGateEvaluator.ResolveAccountFeatureFlagsAsync(
             isPlatformAdmin,
-            configuredExternalIdpCount,
             admin.TenantId,
             _featureChecker,
             ct

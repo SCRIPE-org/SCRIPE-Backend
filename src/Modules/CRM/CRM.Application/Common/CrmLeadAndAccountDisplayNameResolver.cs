@@ -30,12 +30,17 @@ internal static class CrmLeadAndAccountDisplayNameResolver
             .Distinct()
             .ToList();
 
-        var accountsById = accountRepository != null && accountIds.Count > 0
-            ? await accountRepository.GetByIdsAsync(accountIds, ct)
-            : new Dictionary<Guid, CrmAccountPartyRef>();
+        var accountsById =
+            accountRepository != null && accountIds.Count > 0
+                ? await accountRepository.GetByIdsAsync(accountIds, ct)
+                : new Dictionary<Guid, CrmAccountPartyRef>();
 
         var partyIds = CollectLeadPartyIds(leads, accountsById, tenantId);
-        var partySummaries = await CrmDisplayNameResolutionHelper.BatchResolvePartiesAsync(partyReadService, partyIds, ct);
+        var partySummaries = await CrmDisplayNameResolutionHelper.BatchResolvePartiesAsync(
+            partyReadService,
+            partyIds,
+            ct
+        );
 
         var ownerUserIds = leads
             .Where(l => l.OwnerUserId.HasValue && l.OwnerUserId.Value != Guid.Empty)
@@ -48,16 +53,25 @@ internal static class CrmLeadAndAccountDisplayNameResolver
             .Distinct()
             .ToList();
 
-        var userNames = userLookupReader != null && ownerUserIds.Count > 0
-            ? await userLookupReader.GetUserDisplayNamesAsync(tenantId, ownerUserIds, ct)
-            : new Dictionary<Guid, string>();
-        var teamNames = teamLookupReader != null && ownerTeamIds.Count > 0
-            ? await teamLookupReader.GetTeamDisplayNamesAsync(tenantId, ownerTeamIds, ct)
-            : new Dictionary<Guid, string>();
+        var userNames =
+            userLookupReader != null && ownerUserIds.Count > 0
+                ? await userLookupReader.GetUserDisplayNamesAsync(tenantId, ownerUserIds, ct)
+                : new Dictionary<Guid, string>();
+        var teamNames =
+            teamLookupReader != null && ownerTeamIds.Count > 0
+                ? await teamLookupReader.GetTeamDisplayNamesAsync(tenantId, ownerTeamIds, ct)
+                : new Dictionary<Guid, string>();
 
         foreach (var lead in leads)
         {
-            results[lead.Id] = BuildLeadDisplayNames(lead, tenantId, accountsById, partySummaries, userNames, teamNames);
+            results[lead.Id] = BuildLeadDisplayNames(
+                lead,
+                tenantId,
+                accountsById,
+                partySummaries,
+                userNames,
+                teamNames
+            );
         }
 
         return results;
@@ -98,12 +112,19 @@ internal static class CrmLeadAndAccountDisplayNameResolver
     {
         string? accountName = null;
         var accId = lead.AccountId ?? lead.ConvertedAccountId;
-        if (accId.HasValue && accountsById.TryGetValue(accId.Value, out var accRef)
-            && accRef.TenantId == tenantId && partySummaries.TryGetValue(accRef.PartyId, out var accParty))
+        if (
+            accId.HasValue
+            && accountsById.TryGetValue(accId.Value, out var accRef)
+            && accRef.TenantId == tenantId
+            && partySummaries.TryGetValue(accRef.PartyId, out var accParty)
+        )
         {
             accountName = accParty.LegalNameEn;
         }
-        else if (lead.OrganizationPartyId.HasValue && partySummaries.TryGetValue(lead.OrganizationPartyId.Value, out var orgParty))
+        else if (
+            lead.OrganizationPartyId.HasValue
+            && partySummaries.TryGetValue(lead.OrganizationPartyId.Value, out var orgParty)
+        )
         {
             accountName = orgParty.LegalNameEn;
         }
@@ -117,28 +138,42 @@ internal static class CrmLeadAndAccountDisplayNameResolver
         }
 
         string? contactName;
-        if (lead.PersonPartyId.HasValue && partySummaries.TryGetValue(lead.PersonPartyId.Value, out var personParty))
+        if (
+            lead.PersonPartyId.HasValue
+            && partySummaries.TryGetValue(lead.PersonPartyId.Value, out var personParty)
+        )
         {
             contactName = personParty.LegalNameEn;
         }
         else
         {
             var full = $"{lead.FirstName} {lead.LastName}".Trim();
-            contactName = !string.IsNullOrWhiteSpace(full) ? full
-                : !string.IsNullOrWhiteSpace(lead.SubmissionContactName) ? lead.SubmissionContactName.Trim()
+            contactName =
+                !string.IsNullOrWhiteSpace(full) ? full
+                : !string.IsNullOrWhiteSpace(lead.SubmissionContactName)
+                    ? lead.SubmissionContactName.Trim()
                 : !string.IsNullOrWhiteSpace(lead.ContactName) ? lead.ContactName.Trim()
                 : null;
         }
 
         string? partyName = null;
-        if (lead.VerifiedPartyId.HasValue && partySummaries.TryGetValue(lead.VerifiedPartyId.Value, out var verified))
+        if (
+            lead.VerifiedPartyId.HasValue
+            && partySummaries.TryGetValue(lead.VerifiedPartyId.Value, out var verified)
+        )
             partyName = verified.LegalNameEn;
         partyName ??= accountName ?? contactName;
 
         string? ownerName = null;
-        if (lead.OwnerUserId.HasValue && userNames.TryGetValue(lead.OwnerUserId.Value, out var resolvedUser))
+        if (
+            lead.OwnerUserId.HasValue
+            && userNames.TryGetValue(lead.OwnerUserId.Value, out var resolvedUser)
+        )
             ownerName = resolvedUser;
-        else if (lead.OwnerTeamId.HasValue && teamNames.TryGetValue(lead.OwnerTeamId.Value, out var resolvedTeam))
+        else if (
+            lead.OwnerTeamId.HasValue
+            && teamNames.TryGetValue(lead.OwnerTeamId.Value, out var resolvedTeam)
+        )
             ownerName = resolvedTeam;
 
         return new CrmRecordDisplayNames(

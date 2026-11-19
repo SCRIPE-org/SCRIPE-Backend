@@ -17,7 +17,9 @@ public static class DevSeedConstants
     public static readonly Guid FalconTenantId = new("1f4d4c15-076b-48f2-be34-de96868bddfc");
     public static readonly Guid ApexTenantId = new("7633dc6d-66d7-433b-ad6b-62a3c375a31c");
     public static readonly Guid CommunityTenantId = new("7f79f6b4-9395-48b4-9cb2-227dca68761e");
-    public static readonly Guid ArabContractorsTenantId = new("8b4f2c91-6e1a-4d3b-9c7e-2a5f8b1d4e60");
+    public static readonly Guid ArabContractorsTenantId = new(
+        "8b4f2c91-6e1a-4d3b-9c7e-2a5f8b1d4e60"
+    );
 
     public static readonly IReadOnlyList<Guid> AllTenantIds =
     [
@@ -411,12 +413,8 @@ public static class DevSeedConstants
         "2e8b5f93-0d4a-420f-9567-8f9c4d2a0b16"
     );
     public static readonly Guid CoachOmarStaffId = new("3f9c6a04-1e5b-4310-a678-9a0d5e3b1c27");
-    public static readonly Guid CoachKarimAcfcStaffId = new(
-        "4a0d7b15-2f6c-4421-b789-0b1e6f4c2d38"
-    );
-    public static readonly Guid CoachTarekAcfcStaffId = new(
-        "5b1e8c26-3a7d-4532-889a-1c2f7a5d3e49"
-    );
+    public static readonly Guid CoachKarimAcfcStaffId = new("4a0d7b15-2f6c-4421-b789-0b1e6f4c2d38");
+    public static readonly Guid CoachTarekAcfcStaffId = new("5b1e8c26-3a7d-4532-889a-1c2f7a5d3e49");
 
     // ── Well-Known Work Item IDs (WorkManagement) ──
     public static readonly Guid AhlyTurfWorkItemId = new("0ce69c42-aefe-4334-8b93-812132a9a974");

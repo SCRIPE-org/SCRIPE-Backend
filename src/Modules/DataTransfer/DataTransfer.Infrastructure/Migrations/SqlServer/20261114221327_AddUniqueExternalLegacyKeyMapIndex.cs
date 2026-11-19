@@ -13,7 +13,8 @@ namespace DataTransfer.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropIndex(
                 name: "IX_external_legacy_key_maps_TenantId_EntityKey_ExternalKey",
                 schema: "datatransfer",
-                table: "external_legacy_key_maps");
+                table: "external_legacy_key_maps"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_external_legacy_key_maps_TenantId_EntityKey_ExternalKey",
@@ -21,7 +22,8 @@ namespace DataTransfer.Infrastructure.Migrations.SqlServer
                 table: "external_legacy_key_maps",
                 columns: new[] { "TenantId", "EntityKey", "ExternalKey" },
                 unique: true,
-                filter: "[TenantId] IS NOT NULL");
+                filter: "[TenantId] IS NOT NULL"
+            );
         }
 
         /// <inheritdoc />
@@ -30,13 +32,15 @@ namespace DataTransfer.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropIndex(
                 name: "IX_external_legacy_key_maps_TenantId_EntityKey_ExternalKey",
                 schema: "datatransfer",
-                table: "external_legacy_key_maps");
+                table: "external_legacy_key_maps"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_external_legacy_key_maps_TenantId_EntityKey_ExternalKey",
                 schema: "datatransfer",
                 table: "external_legacy_key_maps",
-                columns: new[] { "TenantId", "EntityKey", "ExternalKey" });
+                columns: new[] { "TenantId", "EntityKey", "ExternalKey" }
+            );
         }
     }
 }

@@ -69,4 +69,3 @@ public sealed class GetPublicCategoriesQueryHandler
         return await _editionProvider.GetPublicCategoriesAsync(currency, request.Lang, ct);
     }
 }
-

@@ -36,7 +36,9 @@ public sealed class AzureBlobStorage : IBlobStorage
     private BlobServiceClient CreateClient()
     {
         if (string.IsNullOrWhiteSpace(_settings.ConnectionString))
-            throw new InvalidOperationException("Azure Blob Storage ConnectionString is not configured.");
+            throw new InvalidOperationException(
+                "Azure Blob Storage ConnectionString is not configured."
+            );
 
         return new BlobServiceClient(_settings.ConnectionString);
     }
@@ -160,7 +162,10 @@ public sealed class AzureBlobStorage : IBlobStorage
         var containerClient = _client.Value.GetBlobContainerClient(resolved);
         if (createIfMissing && !_ensuredContainers.ContainsKey(resolved))
         {
-            await containerClient.CreateIfNotExistsAsync(PublicAccessType.None, cancellationToken: ct);
+            await containerClient.CreateIfNotExistsAsync(
+                PublicAccessType.None,
+                cancellationToken: ct
+            );
             _ensuredContainers.TryAdd(resolved, true);
         }
         return containerClient;

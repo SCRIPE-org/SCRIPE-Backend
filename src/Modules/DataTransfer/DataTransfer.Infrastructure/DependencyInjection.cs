@@ -1,5 +1,5 @@
-using Core.Domain.Abstractions;
 using Core.Application.Abstractions.Seeding;
+using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.BackgroundJobs;
@@ -8,8 +8,8 @@ using Core.Infrastructure.Persistence;
 using DataTransfer.Application;
 using DataTransfer.Application.Abstractions;
 using DataTransfer.Infrastructure.BackgroundJobs;
-using DataTransfer.Infrastructure.Providers;
 using DataTransfer.Infrastructure.Persistence;
+using DataTransfer.Infrastructure.Providers;
 using DataTransfer.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,7 +28,8 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddDataTransferModule(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration
+    )
     {
         // Register Application services (mapping rules)
         services.AddDataTransferApplication();
@@ -50,13 +51,14 @@ public static class DependencyInjection
         // Register UnitOfWork for DataTransfer context
         services.AddScoped<IDataTransferUnitOfWork, DataTransferUnitOfWork>();
 
-
         // Register immediate channel worker + cooperative cancellation registry
         services.AddSingleton<DataTransferImmediateWorker>();
         services.AddSingleton<IDataTransferJobWakeupSignal>(sp =>
-            sp.GetRequiredService<DataTransferImmediateWorker>());
+            sp.GetRequiredService<DataTransferImmediateWorker>()
+        );
         services.AddSingleton<IDataTransferCancellationRegistry>(sp =>
-            sp.GetRequiredService<DataTransferImmediateWorker>());
+            sp.GetRequiredService<DataTransferImmediateWorker>()
+        );
         services.AddHostedService(sp => sp.GetRequiredService<DataTransferImmediateWorker>());
 
         // Register Data Exchange orchestrator
@@ -65,13 +67,16 @@ public static class DependencyInjection
         // Register background jobs (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<DataTransferSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<DataTransferSoftDeleteCleanupJob>());
+            sp.GetRequiredService<DataTransferSoftDeleteCleanupJob>()
+        );
         services.AddScoped<DataTransferJobProcessorJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<DataTransferJobProcessorJob>());
+            sp.GetRequiredService<DataTransferJobProcessorJob>()
+        );
         services.AddScoped<DataTransferArtifactCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<DataTransferArtifactCleanupJob>());
+            sp.GetRequiredService<DataTransferArtifactCleanupJob>()
+        );
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new DataTransferModuleRegistration());

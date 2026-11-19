@@ -69,7 +69,10 @@ public sealed class OidcLoginController : ControllerBase
         if (!string.IsNullOrEmpty(refreshTokenValue))
         {
             // Execute CQRS Query to validate token and fetch claims
-            var result = await _mediator.Send(new GetOidcIdentityQuery(refreshTokenValue));
+            var result = await _mediator.Send(
+                new GetOidcIdentityQuery(refreshTokenValue),
+                HttpContext.RequestAborted
+            );
 
             if (result.IsSuccess && result.Value != null)
             {
@@ -119,8 +122,10 @@ public sealed class OidcLoginController : ControllerBase
         //   /oidc/login → creates OidcSession cookie → /connect/authorize?... (success)
 
         var backendHost = $"{Request.Scheme}://{Request.Host}";
+        var safeReturnUrl =
+            !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? returnUrl : "/";
         var oidcLoginCallback =
-            $"{backendHost}/oidc/login?returnUrl={Uri.EscapeDataString(returnUrl ?? "/")}";
+            $"{backendHost}/oidc/login?returnUrl={Uri.EscapeDataString(safeReturnUrl)}";
         var spaLoginUrl = $"{frontendUrl}/login?redirect={Uri.EscapeDataString(oidcLoginCallback)}";
 
         return Redirect(spaLoginUrl);

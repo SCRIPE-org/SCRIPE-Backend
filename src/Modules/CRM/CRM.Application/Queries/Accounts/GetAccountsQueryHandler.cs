@@ -71,8 +71,7 @@ public sealed class GetAccountsQueryHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
-            && !_currentUser.HasPermission("crm.accounts.read")
+            !_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.accounts.read")
         )
         {
             return Error.Forbidden(
@@ -191,11 +190,7 @@ public sealed class GetAccountsQueryHandler
             oppGrants
         );
 
-        var accountIds = items
-            .Select(a => a.Id)
-            .Where(id => id != Guid.Empty)
-            .Distinct()
-            .ToList();
+        var accountIds = items.Select(a => a.Id).Where(id => id != Guid.Empty).Distinct().ToList();
 
         IReadOnlyDictionary<Guid, int> contactCountsByAccount = new Dictionary<Guid, int>();
         IReadOnlyDictionary<Guid, int> oppCountsByAccount = new Dictionary<Guid, int>();

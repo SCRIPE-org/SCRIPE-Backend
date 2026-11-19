@@ -81,26 +81,34 @@ public sealed class GetAdminRolesQueryHandler
         );
         if (accessibleTenantIds != null)
         {
-            var adminTenantIds = admin
-                .AdminRoles.Where(ar => ar.TenantId.HasValue)
-                .Select(ar => ar.TenantId.GetValueOrDefault())
-                .ToList();
-
-            if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
+            if (accessibleTenantIds.Count == 0)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
             }
 
+            var adminTenantIds = admin
+                .AdminRoles.Where(ar => !ar.IsDeleted && ar.TenantId.HasValue)
+                .Select(ar => ar.TenantId!.Value)
+                .ToList();
+
             if (
-                adminTenantIds.Count > 0
-                && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid))
+                adminTenantIds.Count == 0
+                || !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid))
             )
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
             }
         }
 
-        var activeRoles = admin.AdminRoles.Where(ar => !ar.IsDeleted).ToList();
+        var activeRoles = admin
+            .AdminRoles.Where(ar =>
+                !ar.IsDeleted
+                && (
+                    accessibleTenantIds == null
+                    || (ar.TenantId.HasValue && accessibleTenantIds.Contains(ar.TenantId.Value))
+                )
+            )
+            .ToList();
         return _mapper.Map<List<AdminRoleResponse>>(activeRoles);
     }
 }

@@ -51,7 +51,8 @@ public sealed class UpdateMenuItemCommandHandler : IRequestHandler<UpdateMenuIte
             var conflictMsg = _l["entity.concurrencyConflict"];
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
-                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
                     ? "The menu item record was modified by another operation. Please refresh and retry."
                     : conflictMsg
             );
@@ -92,7 +93,8 @@ public sealed class UpdateMenuItemCommandHandler : IRequestHandler<UpdateMenuIte
             var conflictMsg = _l["entity.concurrencyConflict"];
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
-                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
                     ? "The menu item record was modified by another operation. Please refresh and retry."
                     : conflictMsg
             );

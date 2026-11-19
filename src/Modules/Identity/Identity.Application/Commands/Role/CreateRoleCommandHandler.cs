@@ -144,8 +144,8 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
         }
         var code = $"{prefix}_{request.Code}".ToUpperInvariant();
 
-        // Check for duplicate code AFTER prefix is applied
-        if (await _roleRepository.CodeExistsAsync(code, null, ct))
+        // Check for duplicate code AFTER prefix is applied, scoped explicitly to target tenantId
+        if (await _roleRepository.CodeExistsAsync(code, tenantId, excludeId: null, ct))
         {
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("role"));
         }

@@ -71,8 +71,9 @@ public static partial class AvailabilityCalendarMaps
         return new AvailabilityCalendarModel
         {
             Id = ids is not null ? ids.Encrypt(entity.Id) : entity.Id.ToString("D"),
-            ResourceId =
-                ids is not null ? ids.Encrypt(entity.ResourceId) : entity.ResourceId.ToString("D"),
+            ResourceId = ids is not null
+                ? ids.Encrypt(entity.ResourceId)
+                : entity.ResourceId.ToString("D"),
             TimeZoneId = entity.TimeZoneId,
             EffectiveFrom = entity.EffectiveFrom,
             EffectiveTo = entity.EffectiveTo,
@@ -81,10 +82,9 @@ public static partial class AvailabilityCalendarMaps
             Version = entity.Version,
             CreatedAt = entity.CreatedAt,
             ModifiedAt = entity.ModifiedAt,
-            RowVersionBase64 =
-                entity.RowVersion is { Length: > 0 }
-                    ? Convert.ToBase64String(entity.RowVersion)
-                    : null,
+            RowVersionBase64 = entity.RowVersion is { Length: > 0 }
+                ? Convert.ToBase64String(entity.RowVersion)
+                : null,
         };
     }
 

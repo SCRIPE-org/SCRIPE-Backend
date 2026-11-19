@@ -19,7 +19,11 @@ internal static partial class IdentityDataExchangeHelpers
     /// <summary>
     /// Strictly parses a date-time value and normalizes it to UTC using the supplied time zone.
     /// </summary>
-    public static bool TryParseUtcDateTime(string? raw, string? timeZoneId, out DateTime utcValue) =>
+    public static bool TryParseUtcDateTime(
+        string? raw,
+        string? timeZoneId,
+        out DateTime utcValue
+    ) =>
         SpreadsheetValueNormalizer.TryParseDateTimeUtcStrict(
             raw,
             explicitFormat: null,
@@ -52,10 +56,13 @@ internal static partial class IdentityDataExchangeHelpers
 
         foreach (var candidate in Enum.GetValues<TEnum>())
         {
-            if (string.Equals(
+            if (
+                string.Equals(
                     SpreadsheetValueNormalizer.NormalizeTokenKey(candidate.ToString()),
                     normalizedKey,
-                    StringComparison.Ordinal))
+                    StringComparison.Ordinal
+                )
+            )
             {
                 value = candidate;
                 return true;
@@ -152,8 +159,7 @@ internal static partial class IdentityDataExchangeHelpers
     /// <summary>
     /// Parses delimited role codes into a distinct case-insensitive list.
     /// </summary>
-    public static IReadOnlyList<string> ParseRoleCodes(string? raw) =>
-        ParseDelimitedCodes(raw);
+    public static IReadOnlyList<string> ParseRoleCodes(string? raw) => ParseDelimitedCodes(raw);
 
     /// <summary>
     /// Parses comma, semicolon, or pipe-delimited codes into a distinct case-insensitive list.
@@ -163,8 +169,10 @@ internal static partial class IdentityDataExchangeHelpers
         if (string.IsNullOrWhiteSpace(raw))
             return [];
 
-        return raw
-            .Split([',', ';', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        return raw.Split(
+                [',', ';', '|'],
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+            )
             .Where(s => !string.IsNullOrWhiteSpace(s))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -175,11 +183,10 @@ internal static partial class IdentityDataExchangeHelpers
     /// </summary>
     public static string FormatUtcTimestamp(DateTime value)
     {
-        var utc = value.Kind == DateTimeKind.Utc
-            ? value
-            : value.Kind == DateTimeKind.Local
-                ? value.ToUniversalTime()
-                : DateTime.SpecifyKind(value, DateTimeKind.Utc);
+        var utc =
+            value.Kind == DateTimeKind.Utc ? value
+            : value.Kind == DateTimeKind.Local ? value.ToUniversalTime()
+            : DateTime.SpecifyKind(value, DateTimeKind.Utc);
         return utc.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
     }
 

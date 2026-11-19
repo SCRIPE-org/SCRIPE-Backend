@@ -9,8 +9,7 @@ public static partial class LoginThemeSeeder
 {
     private static void AddFreeCoreThemes(List<LoginTheme> themes, ref int order, DateTime now)
     {
-        themes.AddRange(
-            [
+        themes.AddRange([
             // ═══════════════════════════════════════════════════════════
             // FREE TIER (6 themes)
             // ═══════════════════════════════════════════════════════════
@@ -214,7 +213,6 @@ public static partial class LoginThemeSeeder
                     ),
                 }
             ),
-            ]
-        );
+        ]);
     }
 }

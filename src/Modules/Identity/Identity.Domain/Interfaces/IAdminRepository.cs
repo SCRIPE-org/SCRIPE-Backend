@@ -13,14 +13,21 @@ public partial interface IAdminRepository : IRepository<Admin, Guid>
     Task<Admin?> GetByUsernameOrEmailAsync(string identifier, CancellationToken ct = default);
 
     /// <summary>
-    /// Get admin by email. When tenantId is provided, filters to that tenant only.
-    /// When tenantId is null, returns the first match (platform admin first).
+    /// Get admin by email within an explicit scope: the given tenant, or the platform scope
+    /// (<c>TenantId == null</c>) when <paramref name="tenantId"/> is null. Bypasses ambient tenant query filters
+    /// (anonymous SSO callbacks have no tenant context) and excludes soft-deleted rows.
     /// </summary>
     Task<Admin?> GetByEmailAsync(
         string email,
         Guid? tenantId = null,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Sets <c>LastLoginAt</c> via a set-based UPDATE (no change-tracker involvement).
+    /// Use instead of <c>Update(admin)</c> for admins loaded with <see cref="GetWithRolesAsync"/>.
+    /// </summary>
+    Task UpdateLastLoginAtAsync(Guid adminId, DateTime utcNow, CancellationToken ct = default);
 
     /// <summary>Checks whether the username is already claimed by another admin.</summary>
     Task<bool> UsernameExistsAsync(

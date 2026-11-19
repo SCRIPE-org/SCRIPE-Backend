@@ -167,7 +167,10 @@ public sealed partial class MoveOpportunityStageCommandHandler
             request.ActualAmount,
             WinReasonCode = request.WinReasonCode?.Trim(),
             CustomFields = request.CustomFields != null
-                ? request.CustomFields.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key}:{kv.Value}").ToArray()
+                ? request
+                    .CustomFields.OrderBy(kv => kv.Key, StringComparer.Ordinal)
+                    .Select(kv => $"{kv.Key}:{kv.Value}")
+                    .ToArray()
                 : null,
         };
         var json = JsonSerializer.Serialize(canonical);

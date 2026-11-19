@@ -18,6 +18,22 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         CancellationToken ct
     )
     {
+        Guid? expectedTenantId = null;
+        if (!string.IsNullOrWhiteSpace(request.TenantId))
+        {
+            expectedTenantId = _idEncryption is not null
+                ? _idEncryption.TryDecrypt(request.TenantId)
+                : (Guid.TryParse(request.TenantId, out var parsed) ? parsed : null);
+
+            if (expectedTenantId is null || expectedTenantId == Guid.Empty)
+            {
+                return Error.Validation(
+                    ErrorCodes.InvalidId,
+                    _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+                );
+            }
+        }
+
         var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(passkey.AdminId, ct);
         if (admin is null)
         {
@@ -25,6 +41,16 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
                 "Passkey authentication rejected: admin {AdminId} linked to passkey {PasskeyId} not found.",
                 passkey.AdminId,
                 passkey.Id
+            );
+            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
+        }
+
+        if (expectedTenantId.HasValue && admin.TenantId != expectedTenantId.Value)
+        {
+            _logger.LogWarning(
+                "Passkey authentication rejected: admin {AdminId} does not belong to requested tenant {TenantId}.",
+                admin.Id,
+                expectedTenantId.Value
             );
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }

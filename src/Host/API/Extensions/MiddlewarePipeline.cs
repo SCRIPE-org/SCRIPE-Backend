@@ -226,6 +226,19 @@ public static class MiddlewarePipeline
                             RequestPath = "/api/files",
                             ContentTypeProvider = contentTypeProvider,
                             // S0.13: Removed ServeUnknownFileTypes — only known MIME types served
+                            OnPrepareResponse = ctx =>
+                            {
+                                if (
+                                    ctx.File.Name.EndsWith(
+                                        ".svg",
+                                        StringComparison.OrdinalIgnoreCase
+                                    )
+                                )
+                                {
+                                    ctx.Context.Response.Headers["Content-Security-Policy"] =
+                                        "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+                                }
+                            },
                         }
                     )
         );
@@ -245,9 +258,6 @@ public static class MiddlewarePipeline
         // Register discovered recurring jobs for providers that need explicit scheduling.
         app.RegisterRecurringJobs(configuration);
 
-        // Rate Limiting middleware
-        app.UseRateLimitingConfiguration(configuration);
-
         // Response caching (supports VaryByQueryKeys in [ResponseCache] attributes)
         app.UseResponseCaching();
 
@@ -257,9 +267,13 @@ public static class MiddlewarePipeline
         // P5.2: httpOnly cookie middleware — intercepts auth responses to set refresh token as httpOnly cookie
         app.UseCookieAuth();
 
+        app.UseAuthentication();
+
+        // X-API-Key runs AFTER UseAuthentication() so the ApiKey principal is not overwritten.
         app.UseMiddleware<ApiKeyUsageMiddleware>();
 
-        app.UseAuthentication();
+        // Rate Limiting middleware runs after authentication & API key resolution so per-user/tenant partitions are populated
+        app.UseRateLimitingConfiguration(configuration);
 
         // S0.15: CSRF protection — validates double-submit cookie on all mutations
         app.UseCsrfProtection();
@@ -268,6 +282,9 @@ public static class MiddlewarePipeline
         app.UseInputSanitization();
 
         app.UseAuthorization();
+
+        // Global Trusted CIDR allowlist enforcement across ALL backend modules
+        app.UseMiddleware<TrustedCidrEnforcementMiddleware>();
 
         // S0.21: Force password change enforcement — blocks all API requests except
         // change-password/principal/refresh/logout when JWT contains the "mcp" claim

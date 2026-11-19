@@ -40,6 +40,8 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
     private readonly IOptions<SecurityOptions> _securityOptions;
     private readonly IMemoryCache? _cache;
     private readonly IDistributedCache? _distributedCache;
+    private readonly IIdEncryptionService? _idEncryption;
+    private readonly ITwoFactorPendingTicketService? _twoFactorTickets;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="VerifyPasskeyAuthenticationHandler"/> class.
@@ -61,7 +63,9 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         ILogger<VerifyPasskeyAuthenticationHandler> logger,
         IOptions<SecurityOptions> securityOptions,
         IMemoryCache? cache = null,
-        IDistributedCache? distributedCache = null
+        IDistributedCache? distributedCache = null,
+        IIdEncryptionService? idEncryption = null,
+        ITwoFactorPendingTicketService? twoFactorTickets = null
     )
     {
         _adminRepository = adminRepository;
@@ -81,6 +85,8 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         _securityOptions = securityOptions;
         _cache = cache;
         _distributedCache = distributedCache;
+        _idEncryption = idEncryption;
+        _twoFactorTickets = twoFactorTickets;
     }
 
     /// <summary>
@@ -166,7 +172,10 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             }
         }
 
-        if (consumedChallenge.AdminId.HasValue && consumedChallenge.AdminId.Value != passkey.AdminId)
+        if (
+            consumedChallenge.AdminId.HasValue
+            && consumedChallenge.AdminId.Value != passkey.AdminId
+        )
         {
             _logger.LogWarning(
                 "Passkey authentication rejected for passkey {PasskeyId}: challenge bound to admin {ChallengeAdminId} does not match passkey owner {OwnerAdminId}.",

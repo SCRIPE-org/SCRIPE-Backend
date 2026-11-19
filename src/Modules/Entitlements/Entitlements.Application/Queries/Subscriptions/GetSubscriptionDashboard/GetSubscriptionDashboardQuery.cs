@@ -13,7 +13,8 @@ namespace Entitlements.Application.Queries.Subscriptions.GetSubscriptionDashboar
 /// Represents the GetSubscriptionDashboardQuery type.
 /// </summary>
 public sealed record GetSubscriptionDashboardQuery()
-    : IQuery<Result<SubscriptionDashboardResponse>>, IRequireFeature
+    : IQuery<Result<SubscriptionDashboardResponse>>,
+        IRequireFeature
 {
     /// <inheritdoc />
     public string RequiredFeatureName => "Identity.Dashboard.Enabled";

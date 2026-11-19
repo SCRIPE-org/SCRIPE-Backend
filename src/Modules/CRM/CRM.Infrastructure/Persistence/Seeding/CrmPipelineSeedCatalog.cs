@@ -157,26 +157,56 @@ public static partial class CrmPipelineSeedCatalog
         var modified = false;
 
         // Ensure 7 canonical stages exist (add closed_won and closed_lost if missing)
-        if (!pipeline.Stages.Any(s => string.Equals(s.StageKey, "default.closed_won", StringComparison.OrdinalIgnoreCase)))
+        if (
+            !pipeline.Stages.Any(s =>
+                string.Equals(s.StageKey, "default.closed_won", StringComparison.OrdinalIgnoreCase)
+            )
+        )
         {
-            pipeline.Stages.Add(new CrmPipelineStage
-            {
-                Id = Guid.NewGuid(), TenantId = pipeline.TenantId, PipelineId = pipeline.Id,
-                StageKey = "default.closed_won", SortOrder = 6, LabelEn = "Closed Won", LabelAr = "إغلاق ناجح",
-                ProbabilityPercent = 100, StatusCategory = "done", SlaTargetDays = 0, CanvasX = 2380, CanvasY = 60,
-            });
+            pipeline.Stages.Add(
+                new CrmPipelineStage
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = pipeline.TenantId,
+                    PipelineId = pipeline.Id,
+                    StageKey = "default.closed_won",
+                    SortOrder = 6,
+                    LabelEn = "Closed Won",
+                    LabelAr = "إغلاق ناجح",
+                    ProbabilityPercent = 100,
+                    StatusCategory = "done",
+                    SlaTargetDays = 0,
+                    CanvasX = 2380,
+                    CanvasY = 60,
+                }
+            );
             modified = true;
         }
 
-        if (!pipeline.Stages.Any(s => string.Equals(s.StageKey, "default.closed_lost", StringComparison.OrdinalIgnoreCase)))
+        if (
+            !pipeline.Stages.Any(s =>
+                string.Equals(s.StageKey, "default.closed_lost", StringComparison.OrdinalIgnoreCase)
+            )
+        )
         {
-            pipeline.Stages.Add(new CrmPipelineStage
-            {
-                Id = Guid.NewGuid(), TenantId = pipeline.TenantId, PipelineId = pipeline.Id,
-                StageKey = "default.closed_lost", SortOrder = 7, LabelEn = "Closed Lost", LabelAr = "إغلاق خاسر",
-                ProbabilityPercent = 0, StatusCategory = "lost", SlaTargetDays = 0, CanvasX = 2380, CanvasY = 360,
-                PropertiesJson = "{\"allowInboundFromAny\":true}",
-            });
+            pipeline.Stages.Add(
+                new CrmPipelineStage
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = pipeline.TenantId,
+                    PipelineId = pipeline.Id,
+                    StageKey = "default.closed_lost",
+                    SortOrder = 7,
+                    LabelEn = "Closed Lost",
+                    LabelAr = "إغلاق خاسر",
+                    ProbabilityPercent = 0,
+                    StatusCategory = "lost",
+                    SlaTargetDays = 0,
+                    CanvasX = 2380,
+                    CanvasY = 360,
+                    PropertiesJson = "{\"allowInboundFromAny\":true}",
+                }
+            );
             modified = true;
         }
 
@@ -186,13 +216,18 @@ public static partial class CrmPipelineSeedCatalog
             modified = true;
         }
 
-        if (string.IsNullOrWhiteSpace(pipeline.TransitionsJson) || !pipeline.TransitionsJson.Contains("default.closed_won"))
+        if (
+            string.IsNullOrWhiteSpace(pipeline.TransitionsJson)
+            || !pipeline.TransitionsJson.Contains("default.closed_won")
+        )
         {
             pipeline.TransitionsJson = BuildDefaultDealPipelineTransitionsJson();
             modified = true;
         }
 
-        var canonicalCoords = new Dictionary<string, (int X, int Y)>(StringComparer.OrdinalIgnoreCase)
+        var canonicalCoords = new Dictionary<string, (int X, int Y)>(
+            StringComparer.OrdinalIgnoreCase
+        )
         {
             ["default.discovery"] = (80, 120),
             ["default.qualification"] = (540, 120),
@@ -270,7 +305,11 @@ public static partial class CrmPipelineSeedCatalog
 
             if (canonicalCoords.TryGetValue(stage.StageKey, out var coords))
             {
-                if (!stage.CanvasX.HasValue || !stage.CanvasY.HasValue || (stage.CanvasX.Value <= 1300 && stage.StageKey == "default.negotiation"))
+                if (
+                    !stage.CanvasX.HasValue
+                    || !stage.CanvasY.HasValue
+                    || (stage.CanvasX.Value <= 1300 && stage.StageKey == "default.negotiation")
+                )
                 {
                     stage.CanvasX = coords.X;
                     stage.CanvasY = coords.Y;

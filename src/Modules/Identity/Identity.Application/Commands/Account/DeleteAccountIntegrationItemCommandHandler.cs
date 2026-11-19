@@ -68,7 +68,11 @@ public sealed class DeleteAccountIntegrationItemCommandHandler
             return Error.Validation(ErrorCodes.ValidationFailed, "Invalid integration item ID.");
 
         var existing = await _sovereignRepository.GetPersonalAccessTokenByIdAsync(id, ct);
-        if (existing is null || existing.AdminId != adminId || existing.TenantId != _currentUser.TenantId)
+        if (
+            existing is null
+            || existing.AdminId != adminId
+            || existing.TenantId != _currentUser.TenantId
+        )
             return Error.NotFound(ErrorCodes.NotFound, "Personal Access Token not found.");
 
         var removed = await _sovereignRepository.RevokePersonalAccessTokenAsync(adminId, id, ct);
@@ -79,11 +83,7 @@ public sealed class DeleteAccountIntegrationItemCommandHandler
 
         if (existing.TenantId is Guid tid && tid != Guid.Empty && _quotaCounterService is not null)
         {
-            await _quotaCounterService.DecrementUsedAsync(
-                tid,
-                QuotaResourceTypes.ApiKey,
-                ct
-            );
+            await _quotaCounterService.DecrementUsedAsync(tid, QuotaResourceTypes.ApiKey, ct);
         }
 
         await _auditService.LogSecurityEventAsync(

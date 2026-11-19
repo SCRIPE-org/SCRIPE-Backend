@@ -199,6 +199,20 @@ public partial class Admin : AggregateRoot<Guid>, IConcurrencyAwareEntity
     )> GroupRestrictions { get; set; } = [];
 
     /// <summary>
+    /// Active, non-revoked, non-expired temporary permission codes granted via Vacation Delegation
+    /// or emergency Break-Glass elevation, populated during role-graph hydration.
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public IReadOnlyList<string> ActiveDelegatedPermissions { get; set; } = [];
+
+    /// <summary>
+    /// Earliest future UTC boundary at which an active delegation expires or a scheduled delegation
+    /// starts, used to cap permission-cache TTL so temporary grants never outlive their window.
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public DateTime? NearestDelegationBoundaryUtc { get; set; }
+
+    /// <summary>
     /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.
     /// </summary>
     public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();

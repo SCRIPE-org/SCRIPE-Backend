@@ -32,7 +32,10 @@ public sealed class DataTransferJobProcessorJob : IAutoRegisteredJob
         var processed = await orchestrator.ProcessPendingJobsAsync(ct);
         if (processed > 0)
         {
-            _logger.LogInformation("Processed {Count} queued DataTransfer import job(s).", processed);
+            _logger.LogInformation(
+                "Processed {Count} queued DataTransfer import job(s).",
+                processed
+            );
         }
     }
 }

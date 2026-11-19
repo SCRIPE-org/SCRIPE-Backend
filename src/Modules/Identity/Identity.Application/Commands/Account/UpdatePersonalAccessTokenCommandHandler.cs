@@ -68,7 +68,10 @@ public sealed class UpdatePersonalAccessTokenCommandHandler
         if (_currentUser.Id is not Guid adminId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
-        if (_idEncryption.TryDecrypt(request.EncryptedPatId) is not Guid patId || patId == Guid.Empty)
+        if (
+            _idEncryption.TryDecrypt(request.EncryptedPatId) is not Guid patId
+            || patId == Guid.Empty
+        )
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
@@ -168,10 +171,9 @@ public sealed class UpdatePersonalAccessTokenCommandHandler
         pat.Name = p.Name.Trim();
         pat.Description = string.IsNullOrWhiteSpace(p.Description) ? null : p.Description.Trim();
         pat.ScopesJson = JsonSerializer.Serialize(validatedScopes);
-        pat.AllowedCidrsJson =
-            p.AllowedCidrs is null
-                ? pat.AllowedCidrsJson
-                : (allowedCidrs.Count > 0 ? JsonSerializer.Serialize(allowedCidrs) : null);
+        pat.AllowedCidrsJson = p.AllowedCidrs is null
+            ? pat.AllowedCidrsJson
+            : (allowedCidrs.Count > 0 ? JsonSerializer.Serialize(allowedCidrs) : null);
         if (p.ExpiresInDays is int days)
             pat.ExpiresAtUtc = DateTime.UtcNow.AddDays(Math.Clamp(days, 1, 365));
 

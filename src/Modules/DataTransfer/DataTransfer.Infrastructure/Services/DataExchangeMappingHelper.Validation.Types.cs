@@ -20,28 +20,78 @@ internal static partial class DataExchangeMappingHelper
         switch (col.DataType)
         {
             case DataExchangeColumnType.Int:
-                if (!SpreadsheetValueNormalizer.TryParseInt64Strict(cleanValue, mapping.Transform, out var intVal))
+                if (
+                    !SpreadsheetValueNormalizer.TryParseInt64Strict(
+                        cleanValue,
+                        mapping.Transform,
+                        out var intVal
+                    )
+                )
                 {
-                    errors.Add(new DataExchangeRowValidationError(rowNumber, sheetName, col.Key, "INVALID_INTEGER", $"Value '{cleanValue}' in '{col.DisplayNameEn}' is not a valid whole number."));
+                    errors.Add(
+                        new DataExchangeRowValidationError(
+                            rowNumber,
+                            sheetName,
+                            col.Key,
+                            "INVALID_INTEGER",
+                            $"Value '{cleanValue}' in '{col.DisplayNameEn}' is not a valid whole number."
+                        )
+                    );
                     return false;
                 }
-                if ((col.MinValue.HasValue && intVal < col.MinValue.Value) || (col.MaxValue.HasValue && intVal > col.MaxValue.Value))
+                if (
+                    (col.MinValue.HasValue && intVal < col.MinValue.Value)
+                    || (col.MaxValue.HasValue && intVal > col.MaxValue.Value)
+                )
                 {
-                    errors.Add(new DataExchangeRowValidationError(rowNumber, sheetName, col.Key, "OUT_OF_RANGE", $"Value '{intVal}' in '{col.DisplayNameEn}' is outside allowed range [{col.MinValue}..{col.MaxValue}]."));
+                    errors.Add(
+                        new DataExchangeRowValidationError(
+                            rowNumber,
+                            sheetName,
+                            col.Key,
+                            "OUT_OF_RANGE",
+                            $"Value '{intVal}' in '{col.DisplayNameEn}' is outside allowed range [{col.MinValue}..{col.MaxValue}]."
+                        )
+                    );
                     return false;
                 }
                 normalizedValues[col.Key] = intVal.ToString(CultureInfo.InvariantCulture);
                 return true;
 
             case DataExchangeColumnType.Decimal:
-                if (!SpreadsheetValueNormalizer.TryParseDecimalStrict(cleanValue, mapping.Transform, out var decVal))
+                if (
+                    !SpreadsheetValueNormalizer.TryParseDecimalStrict(
+                        cleanValue,
+                        mapping.Transform,
+                        out var decVal
+                    )
+                )
                 {
-                    errors.Add(new DataExchangeRowValidationError(rowNumber, sheetName, col.Key, "INVALID_DECIMAL", $"Value '{cleanValue}' in '{col.DisplayNameEn}' is not a valid decimal number."));
+                    errors.Add(
+                        new DataExchangeRowValidationError(
+                            rowNumber,
+                            sheetName,
+                            col.Key,
+                            "INVALID_DECIMAL",
+                            $"Value '{cleanValue}' in '{col.DisplayNameEn}' is not a valid decimal number."
+                        )
+                    );
                     return false;
                 }
-                if ((col.MinValue.HasValue && decVal < col.MinValue.Value) || (col.MaxValue.HasValue && decVal > col.MaxValue.Value))
+                if (
+                    (col.MinValue.HasValue && decVal < col.MinValue.Value)
+                    || (col.MaxValue.HasValue && decVal > col.MaxValue.Value)
+                )
                 {
-                    errors.Add(new DataExchangeRowValidationError(rowNumber, sheetName, col.Key, "OUT_OF_RANGE", $"Value '{decVal}' in '{col.DisplayNameEn}' is outside allowed range [{col.MinValue}..{col.MaxValue}]."));
+                    errors.Add(
+                        new DataExchangeRowValidationError(
+                            rowNumber,
+                            sheetName,
+                            col.Key,
+                            "OUT_OF_RANGE",
+                            $"Value '{decVal}' in '{col.DisplayNameEn}' is outside allowed range [{col.MinValue}..{col.MaxValue}]."
+                        )
+                    );
                     return false;
                 }
                 normalizedValues[col.Key] = decVal.ToString(CultureInfo.InvariantCulture);
@@ -50,7 +100,15 @@ internal static partial class DataExchangeMappingHelper
             case DataExchangeColumnType.Bool:
                 if (!SpreadsheetValueNormalizer.TryParseBooleanStrict(cleanValue, out var boolVal))
                 {
-                    errors.Add(new DataExchangeRowValidationError(rowNumber, sheetName, col.Key, "INVALID_BOOLEAN", $"Value '{cleanValue}' in '{col.DisplayNameEn}' is not a recognized boolean (true/false/yes/no/1/0)."));
+                    errors.Add(
+                        new DataExchangeRowValidationError(
+                            rowNumber,
+                            sheetName,
+                            col.Key,
+                            "INVALID_BOOLEAN",
+                            $"Value '{cleanValue}' in '{col.DisplayNameEn}' is not a recognized boolean (true/false/yes/no/1/0)."
+                        )
+                    );
                     return false;
                 }
                 normalizedValues[col.Key] = boolVal ? "true" : "false";
@@ -58,34 +116,91 @@ internal static partial class DataExchangeMappingHelper
 
             case DataExchangeColumnType.Date:
             case DataExchangeColumnType.DateTime:
-                if (!SpreadsheetValueNormalizer.TryParseDateTimeUtcStrict(cleanValue, mapping.Transform?.DateFormat, mapping.Transform?.SourceTimeZoneId, out var utcDt))
+                if (
+                    !SpreadsheetValueNormalizer.TryParseDateTimeUtcStrict(
+                        cleanValue,
+                        mapping.Transform?.DateFormat,
+                        mapping.Transform?.SourceTimeZoneId,
+                        out var utcDt
+                    )
+                )
                 {
-                    errors.Add(new DataExchangeRowValidationError(rowNumber, sheetName, col.Key, "INVALID_DATE", $"Value '{cleanValue}' in '{col.DisplayNameEn}' is not a valid date/timestamp."));
+                    errors.Add(
+                        new DataExchangeRowValidationError(
+                            rowNumber,
+                            sheetName,
+                            col.Key,
+                            "INVALID_DATE",
+                            $"Value '{cleanValue}' in '{col.DisplayNameEn}' is not a valid date/timestamp."
+                        )
+                    );
                     return false;
                 }
                 normalizedValues[col.Key] = utcDt.ToString("O");
                 return true;
 
             case DataExchangeColumnType.Enum:
-                return TryValidateEnum(sheetName, rowNumber, col, cleanValue, normalizedValues, errors);
+                return TryValidateEnum(
+                    sheetName,
+                    rowNumber,
+                    col,
+                    cleanValue,
+                    normalizedValues,
+                    errors
+                );
 
             case DataExchangeColumnType.Email:
-                return TryValidateEmail(sheetName, rowNumber, col, mapping, cleanValue, normalizedValues, errors);
+                return TryValidateEmail(
+                    sheetName,
+                    rowNumber,
+                    col,
+                    mapping,
+                    cleanValue,
+                    normalizedValues,
+                    errors
+                );
 
             case DataExchangeColumnType.Phone:
-                return TryValidatePhone(sheetName, rowNumber, col, mapping, cleanValue, normalizedValues, errors);
+                return TryValidatePhone(
+                    sheetName,
+                    rowNumber,
+                    col,
+                    mapping,
+                    cleanValue,
+                    normalizedValues,
+                    errors
+                );
 
             case DataExchangeColumnType.Lookup:
                 if (SpreadsheetValueNormalizer.LooksLikeRawGuid(cleanValue))
                 {
-                    errors.Add(new DataExchangeRowValidationError(rowNumber, sheetName, col.Key, "RAW_GUID_NOT_ALLOWED", $"Lookup '{col.DisplayNameEn}' must reference a natural key (name, code, or external key), never a raw internal GUID."));
+                    errors.Add(
+                        new DataExchangeRowValidationError(
+                            rowNumber,
+                            sheetName,
+                            col.Key,
+                            "RAW_GUID_NOT_ALLOWED",
+                            $"Lookup '{col.DisplayNameEn}' must reference a natural key (name, code, or external key), never a raw internal GUID."
+                        )
+                    );
                     return false;
                 }
-                normalizedValues[col.Key] = SpreadsheetValueNormalizer.NormalizeDigits(cleanValue).Trim();
+                normalizedValues[col.Key] = SpreadsheetValueNormalizer
+                    .NormalizeDigits(cleanValue)
+                    .Trim();
                 return true;
 
             default:
-                return TryValidateStringOrMultiValue(sheetName, rowNumber, col, mapping, cleanValue, mode, normalizedValues, errors);
+                return TryValidateStringOrMultiValue(
+                    sheetName,
+                    rowNumber,
+                    col,
+                    mapping,
+                    cleanValue,
+                    mode,
+                    normalizedValues,
+                    errors
+                );
         }
     }
 
@@ -113,14 +228,26 @@ internal static partial class DataExchangeMappingHelper
             if (!string.IsNullOrEmpty(normalizedTokenKey))
             {
                 matchedEnum = col.AllowedValues.FirstOrDefault(v =>
-                    string.Equals(SpreadsheetValueNormalizer.NormalizeTokenKey(v), normalizedTokenKey, StringComparison.Ordinal)
+                    string.Equals(
+                        SpreadsheetValueNormalizer.NormalizeTokenKey(v),
+                        normalizedTokenKey,
+                        StringComparison.Ordinal
+                    )
                 );
             }
         }
 
         if (matchedEnum is null)
         {
-            errors.Add(new DataExchangeRowValidationError(rowNumber, sheetName, col.Key, "INVALID_ENUM_VALUE", $"Value '{cleanValue}' in '{col.DisplayNameEn}' must be one of: {string.Join(", ", col.AllowedValues)}."));
+            errors.Add(
+                new DataExchangeRowValidationError(
+                    rowNumber,
+                    sheetName,
+                    col.Key,
+                    "INVALID_ENUM_VALUE",
+                    $"Value '{cleanValue}' in '{col.DisplayNameEn}' must be one of: {string.Join(", ", col.AllowedValues)}."
+                )
+            );
             return false;
         }
 
@@ -146,10 +273,22 @@ internal static partial class DataExchangeMappingHelper
         if (
             string.IsNullOrEmpty(candidateEmail)
             || !MailAddress.TryCreate(candidateEmail, out var parsedMail)
-            || !string.Equals(parsedMail.Address, candidateEmail, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(
+                parsedMail.Address,
+                candidateEmail,
+                StringComparison.OrdinalIgnoreCase
+            )
         )
         {
-            errors.Add(new DataExchangeRowValidationError(rowNumber, sheetName, col.Key, "INVALID_EMAIL", $"Value '{cleanValue}' in '{col.DisplayNameEn}' is not a valid email address."));
+            errors.Add(
+                new DataExchangeRowValidationError(
+                    rowNumber,
+                    sheetName,
+                    col.Key,
+                    "INVALID_EMAIL",
+                    $"Value '{cleanValue}' in '{col.DisplayNameEn}' is not a valid email address."
+                )
+            );
             return false;
         }
 
@@ -170,13 +309,29 @@ internal static partial class DataExchangeMappingHelper
         var phoneDigits = SpreadsheetValueNormalizer.NormalizeDigits(cleanValue);
         if (SpreadsheetValueNormalizer.LooksLikeScientificNotation(phoneDigits))
         {
-            errors.Add(new DataExchangeRowValidationError(rowNumber, sheetName, col.Key, "SCIENTIFIC_NOTATION_CORRUPTION", $"Phone value '{cleanValue}' appears corrupted into scientific notation by Excel."));
+            errors.Add(
+                new DataExchangeRowValidationError(
+                    rowNumber,
+                    sheetName,
+                    col.Key,
+                    "SCIENTIFIC_NOTATION_CORRUPTION",
+                    $"Phone value '{cleanValue}' appears corrupted into scientific notation by Excel."
+                )
+            );
             return false;
         }
 
         if (phoneDigits.Count(char.IsDigit) < 6)
         {
-            errors.Add(new DataExchangeRowValidationError(rowNumber, sheetName, col.Key, "INVALID_PHONE", $"Phone value '{cleanValue}' must contain at least 6 digits."));
+            errors.Add(
+                new DataExchangeRowValidationError(
+                    rowNumber,
+                    sheetName,
+                    col.Key,
+                    "INVALID_PHONE",
+                    $"Phone value '{cleanValue}' must contain at least 6 digits."
+                )
+            );
             return false;
         }
 

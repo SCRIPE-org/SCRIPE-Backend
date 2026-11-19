@@ -67,8 +67,12 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
             }
         }
 
-        var allModulePermSet = new HashSet<Guid>(await _permissionRepo.GetAllModuleTaggedIdsAsync(ct));
-        var currentSet = new HashSet<Guid>(await _tenantPermRepo.GetPermissionIdsForTenantAsync(tenantId, ct));
+        var allModulePermSet = new HashSet<Guid>(
+            await _permissionRepo.GetAllModuleTaggedIdsAsync(ct)
+        );
+        var currentSet = new HashSet<Guid>(
+            await _tenantPermRepo.GetPermissionIdsForTenantAsync(tenantId, ct)
+        );
 
         var toAdd = targetPermissionIds.Except(currentSet).ToList();
         var toRemove = currentSet
@@ -115,7 +119,9 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
             grantIds.ExceptWith(grantPermissions.Where(p => p.PlatformOnly).Select(p => p.Id));
         }
 
-        var currentSet = new HashSet<Guid>(await _tenantPermRepo.GetPermissionIdsForTenantAsync(tenantId, ct));
+        var currentSet = new HashSet<Guid>(
+            await _tenantPermRepo.GetPermissionIdsForTenantAsync(tenantId, ct)
+        );
         var toAdd = grantIds.Except(currentSet).ToList();
         var toRemove = denyIds.Intersect(currentSet).ToList();
 
@@ -143,7 +149,10 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
     {
         if (toAdd.Count > 0)
         {
-            var allIncludingDeleted = await _tenantPermRepo.GetAllIncludingDeletedAsync(tenantId, ct);
+            var allIncludingDeleted = await _tenantPermRepo.GetAllIncludingDeletedAsync(
+                tenantId,
+                ct
+            );
             var deletedMap = allIncludingDeleted
                 .Where(tp => tp.IsDeleted)
                 .ToDictionary(tp => tp.PermissionId);

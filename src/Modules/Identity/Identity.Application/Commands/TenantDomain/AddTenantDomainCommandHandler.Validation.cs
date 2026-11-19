@@ -17,10 +17,9 @@ public sealed partial class AddTenantDomainCommandHandler
     /// <summary>
     /// Normalizes the domain string, enforces format/platform guards, and checks active uniqueness.
     /// </summary>
-    private async Task<Result<(string Domain, Identity.Domain.Entities.TenantDomain? ExistingDomain)>> ValidateDomainAsync(
-        string rawDomain,
-        CancellationToken ct
-    )
+    private async Task<
+        Result<(string Domain, Identity.Domain.Entities.TenantDomain? ExistingDomain)>
+    > ValidateDomainAsync(string rawDomain, CancellationToken ct)
     {
         // Domain input normalization (strip protocol, trailing slash/path, trailing dots)
         var domain = rawDomain.Trim().ToLowerInvariant();
@@ -68,7 +67,6 @@ public sealed partial class AddTenantDomainCommandHandler
                 ErrorCodes.AlreadyExists,
                 _l["domain.alreadyInUse", new { domain }]
             );
-
 
         return (domain, existingDomain);
     }

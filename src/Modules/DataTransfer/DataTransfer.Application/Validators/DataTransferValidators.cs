@@ -35,7 +35,9 @@ internal static class DataTransferValidationHelpers
         return TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId.Trim(), out _);
     }
 
-    public static void ConfigureMappingRules(IRuleBuilderInitial<DataExchangeColumnMapping, DataExchangeColumnMapping> rule)
+    public static void ConfigureMappingRules(
+        IRuleBuilderInitial<DataExchangeColumnMapping, DataExchangeColumnMapping> rule
+    )
     {
         rule.ChildRules(m =>
         {
@@ -77,8 +79,12 @@ public sealed class GenerateDataExchangeTemplateQueryValidator
             .Must(DataTransferValidationHelpers.IsSupportedLocale)
             .WithMessage("Locale must be 'en' or 'ar'.");
         RuleFor(x => x.EntityKeys)
-            .Must(keys => keys is null || keys.Count <= DataTransferValidationHelpers.MaxSheetsPerWorkbook)
-            .WithMessage($"At most {DataTransferValidationHelpers.MaxSheetsPerWorkbook} entity keys may be requested.");
+            .Must(keys =>
+                keys is null || keys.Count <= DataTransferValidationHelpers.MaxSheetsPerWorkbook
+            )
+            .WithMessage(
+                $"At most {DataTransferValidationHelpers.MaxSheetsPerWorkbook} entity keys may be requested."
+            );
         RuleForEach(x => x.EntityKeys)
             .NotEmpty()
             .MaximumLength(128)
@@ -127,8 +133,12 @@ public sealed class DryRunDataExchangeQueryValidator : AbstractValidator<DryRunD
                     .When(x => !string.IsNullOrWhiteSpace(x.Request.TimeZoneId))
                     .WithMessage("TimeZoneId must be a valid IANA or Windows timezone identifier.");
                 RuleFor(x => x.Request.Mappings)
-                    .Must(m => m is null || m.Count <= DataTransferValidationHelpers.MaxMappingsPerSheet)
-                    .WithMessage($"At most {DataTransferValidationHelpers.MaxMappingsPerSheet} column mappings are permitted per sheet.");
+                    .Must(m =>
+                        m is null || m.Count <= DataTransferValidationHelpers.MaxMappingsPerSheet
+                    )
+                    .WithMessage(
+                        $"At most {DataTransferValidationHelpers.MaxMappingsPerSheet} column mappings are permitted per sheet."
+                    );
                 RuleForEach(x => x.Request.Mappings)
                     .ChildRules(m =>
                     {
@@ -137,8 +147,12 @@ public sealed class DryRunDataExchangeQueryValidator : AbstractValidator<DryRunD
                     })
                     .When(x => x.Request.Mappings is not null);
                 RuleFor(x => x.Request.SheetMappings)
-                    .Must(s => s is null || s.Count <= DataTransferValidationHelpers.MaxSheetsPerWorkbook)
-                    .WithMessage($"At most {DataTransferValidationHelpers.MaxSheetsPerWorkbook} sheets are permitted per workbook.");
+                    .Must(s =>
+                        s is null || s.Count <= DataTransferValidationHelpers.MaxSheetsPerWorkbook
+                    )
+                    .WithMessage(
+                        $"At most {DataTransferValidationHelpers.MaxSheetsPerWorkbook} sheets are permitted per workbook."
+                    );
                 RuleForEach(x => x.Request.SheetMappings)
                     .ChildRules(s =>
                     {
@@ -147,7 +161,9 @@ public sealed class DryRunDataExchangeQueryValidator : AbstractValidator<DryRunD
                         s.RuleFor(sh => sh.Mode).IsInEnum();
                         s.RuleFor(sh => sh.Mappings)
                             .NotNull()
-                            .Must(m => m.Count <= DataTransferValidationHelpers.MaxMappingsPerSheet);
+                            .Must(m =>
+                                m.Count <= DataTransferValidationHelpers.MaxMappingsPerSheet
+                            );
                         s.RuleForEach(sh => sh.Mappings)
                             .ChildRules(m =>
                             {
@@ -190,11 +206,23 @@ public sealed class ExecuteDataExchangeImportCommandValidator
                     .When(x => !string.IsNullOrWhiteSpace(x.Request.TimeZoneId))
                     .WithMessage("TimeZoneId must be a valid IANA or Windows timezone identifier.");
                 RuleFor(x => x)
-                    .Must(x => !(x.Request.RunInBackground && x.Request.OnboardingMode == DataExchangeIdentityOnboardingMode.OneTimeAutoPassword))
-                    .WithMessage("OneTimeAutoPassword onboarding cannot be executed in background mode.");
+                    .Must(x =>
+                        !(
+                            x.Request.RunInBackground
+                            && x.Request.OnboardingMode
+                                == DataExchangeIdentityOnboardingMode.OneTimeAutoPassword
+                        )
+                    )
+                    .WithMessage(
+                        "OneTimeAutoPassword onboarding cannot be executed in background mode."
+                    );
                 RuleFor(x => x.Request.Mappings)
-                    .Must(m => m is null || m.Count <= DataTransferValidationHelpers.MaxMappingsPerSheet)
-                    .WithMessage($"At most {DataTransferValidationHelpers.MaxMappingsPerSheet} column mappings are permitted per sheet.");
+                    .Must(m =>
+                        m is null || m.Count <= DataTransferValidationHelpers.MaxMappingsPerSheet
+                    )
+                    .WithMessage(
+                        $"At most {DataTransferValidationHelpers.MaxMappingsPerSheet} column mappings are permitted per sheet."
+                    );
                 RuleForEach(x => x.Request.Mappings)
                     .ChildRules(m =>
                     {
@@ -203,8 +231,12 @@ public sealed class ExecuteDataExchangeImportCommandValidator
                     })
                     .When(x => x.Request.Mappings is not null);
                 RuleFor(x => x.Request.SheetMappings)
-                    .Must(s => s is null || s.Count <= DataTransferValidationHelpers.MaxSheetsPerWorkbook)
-                    .WithMessage($"At most {DataTransferValidationHelpers.MaxSheetsPerWorkbook} sheets are permitted per workbook.");
+                    .Must(s =>
+                        s is null || s.Count <= DataTransferValidationHelpers.MaxSheetsPerWorkbook
+                    )
+                    .WithMessage(
+                        $"At most {DataTransferValidationHelpers.MaxSheetsPerWorkbook} sheets are permitted per workbook."
+                    );
                 RuleForEach(x => x.Request.SheetMappings)
                     .ChildRules(s =>
                     {
@@ -213,7 +245,9 @@ public sealed class ExecuteDataExchangeImportCommandValidator
                         s.RuleFor(sh => sh.Mode).IsInEnum();
                         s.RuleFor(sh => sh.Mappings)
                             .NotNull()
-                            .Must(m => m.Count <= DataTransferValidationHelpers.MaxMappingsPerSheet);
+                            .Must(m =>
+                                m.Count <= DataTransferValidationHelpers.MaxMappingsPerSheet
+                            );
                         s.RuleForEach(sh => sh.Mappings)
                             .ChildRules(m =>
                             {
@@ -255,8 +289,13 @@ public sealed class ExecuteDataExchangeExportCommandValidator
                     .MaximumLength(200)
                     .When(x => !string.IsNullOrEmpty(x.Request.Search));
                 RuleFor(x => x.Request.SelectedColumns)
-                    .Must(cols => cols is null || cols.Count <= DataTransferValidationHelpers.MaxSelectedColumns)
-                    .WithMessage($"At most {DataTransferValidationHelpers.MaxSelectedColumns} selected columns may be specified.");
+                    .Must(cols =>
+                        cols is null
+                        || cols.Count <= DataTransferValidationHelpers.MaxSelectedColumns
+                    )
+                    .WithMessage(
+                        $"At most {DataTransferValidationHelpers.MaxSelectedColumns} selected columns may be specified."
+                    );
                 RuleForEach(x => x.Request.SelectedColumns)
                     .NotEmpty()
                     .MaximumLength(128)
@@ -274,12 +313,8 @@ public sealed class ListDataExchangePresetsQueryValidator
 {
     public ListDataExchangePresetsQueryValidator()
     {
-        RuleFor(x => x.EntityKey)
-            .MaximumLength(128)
-            .When(x => !string.IsNullOrEmpty(x.EntityKey));
-        RuleFor(x => x.Search)
-            .MaximumLength(128)
-            .When(x => !string.IsNullOrEmpty(x.Search));
+        RuleFor(x => x.EntityKey).MaximumLength(128).When(x => !string.IsNullOrEmpty(x.EntityKey));
+        RuleFor(x => x.Search).MaximumLength(128).When(x => !string.IsNullOrEmpty(x.Search));
     }
 }
 
@@ -302,7 +337,9 @@ public sealed class SaveDataExchangePresetCommandValidator
                 RuleFor(x => x.Request.Mappings)
                     .NotNull()
                     .Must(m => m.Count <= DataTransferValidationHelpers.MaxMappingsPerSheet)
-                    .WithMessage($"At most {DataTransferValidationHelpers.MaxMappingsPerSheet} column mappings are permitted.");
+                    .WithMessage(
+                        $"At most {DataTransferValidationHelpers.MaxMappingsPerSheet} column mappings are permitted."
+                    );
                 RuleForEach(x => x.Request.Mappings)
                     .ChildRules(m =>
                     {
@@ -342,21 +379,16 @@ public sealed class DeleteDataExchangePresetCommandValidator
 /// <summary>
 /// Validates <see cref="ListDataTransferJobsQuery"/>.
 /// </summary>
-public sealed class ListDataTransferJobsQueryValidator : AbstractValidator<ListDataTransferJobsQuery>
+public sealed class ListDataTransferJobsQueryValidator
+    : AbstractValidator<ListDataTransferJobsQuery>
 {
     public ListDataTransferJobsQueryValidator()
     {
         RuleFor(x => x.Page).GreaterThanOrEqualTo(1);
         RuleFor(x => x.PageSize).InclusiveBetween(1, 100);
-        RuleFor(x => x.EntityKey)
-            .MaximumLength(128)
-            .When(x => !string.IsNullOrEmpty(x.EntityKey));
-        RuleFor(x => x.Search)
-            .MaximumLength(128)
-            .When(x => !string.IsNullOrEmpty(x.Search));
-        RuleFor(x => x.Status)
-            .IsInEnum()
-            .When(x => x.Status.HasValue);
+        RuleFor(x => x.EntityKey).MaximumLength(128).When(x => !string.IsNullOrEmpty(x.EntityKey));
+        RuleFor(x => x.Search).MaximumLength(128).When(x => !string.IsNullOrEmpty(x.Search));
+        RuleFor(x => x.Status).IsInEnum().When(x => x.Status.HasValue);
     }
 }
 
@@ -419,8 +451,13 @@ public sealed class EnqueueDataExchangeExportCommandValidator
                     .MaximumLength(200)
                     .When(x => !string.IsNullOrEmpty(x.Request.Search));
                 RuleFor(x => x.Request.SelectedColumns)
-                    .Must(cols => cols is null || cols.Count <= DataTransferValidationHelpers.MaxSelectedColumns)
-                    .WithMessage($"At most {DataTransferValidationHelpers.MaxSelectedColumns} selected columns may be specified.");
+                    .Must(cols =>
+                        cols is null
+                        || cols.Count <= DataTransferValidationHelpers.MaxSelectedColumns
+                    )
+                    .WithMessage(
+                        $"At most {DataTransferValidationHelpers.MaxSelectedColumns} selected columns may be specified."
+                    );
                 RuleForEach(x => x.Request.SelectedColumns)
                     .NotEmpty()
                     .MaximumLength(128)

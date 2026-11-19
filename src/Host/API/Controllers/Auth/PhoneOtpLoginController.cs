@@ -1,7 +1,6 @@
 using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
-using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Identity.Application.Commands.Auth;
 using Identity.Application.DTOs.Auth;
@@ -15,10 +14,16 @@ namespace API.Controllers;
 /// Phone OTP login endpoints (passwordless via SMS).
 ///
 /// Flow:
-///   1. POST /request  → Resolve admin, send 6-digit OTP to registered phone
-///   2. POST /verify   → Verify OTP, issue JWT (same shape as password login)
+///   1. POST /request  → Resolve admin, send 6-digit OTP to registered phone (always 200, enumeration-safe,
+///      identical body for every outcome).
+///   2. POST /verify   → Verify OTP (single-use, attempt-capped), then either
+///      - issue a session (same shape as password login),
+///      - return <c>requiresWorkspaceSelection</c> + <c>availableWorkspaces</c> (OTP only peeked; call /verify again
+///        with the chosen encrypted <c>tenantId</c> and the same code), or
+///      - return <c>requires2FA</c> + <c>twoFactorPendingToken</c> (redeem via the 2FA verify endpoint, no password).
 ///
-/// Rate limits: Login policy (10/5min).
+/// Rate limits: request = "phone-otp-send" (3 / 15 min per IP, SMS-bombing guard) + per-mailbox resend caps in
+/// the OTP service; verify = "Login" policy + per-OTP attempt cap.
 /// Phone must be registered on the admin account.
 /// </summary>
 [ApiController]
@@ -41,6 +46,7 @@ public sealed class PhoneOtpLoginController : ControllerBase
     [AllowAnonymous]
     [EnableRateLimiting("phone-otp-send")]
     [ProducesResponseType(typeof(PhoneOtpRequestResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> RequestOtp(
         [FromBody] RequestPhoneOtpLoginRequest body,
         CancellationToken ct
@@ -51,8 +57,18 @@ public sealed class PhoneOtpLoginController : ControllerBase
             ct
         );
 
-        // Always 200 — enumeration-safe
-        return result.IsSuccess ? this.ToIdempotentOkResult(result) : Ok(result.Value);
+        // Always 200 with the uniform body — a failed pipeline step (e.g. validation) must not
+        // become an oracle either.
+        return result.IsSuccess
+            ? this.ToIdempotentOkResult(result)
+            : Ok(
+                new PhoneOtpRequestResponse(
+                    Sent: true,
+                    MaskedPhone: null,
+                    RetryAfterSeconds: RequestPhoneOtpLoginCommandHandler.RetryAfterSeconds,
+                    Error: null
+                )
+            );
     }
 
     /// <summary>
@@ -63,6 +79,8 @@ public sealed class PhoneOtpLoginController : ControllerBase
     [EnableRateLimiting("Login")]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> VerifyOtp(
         [FromBody] VerifyPhoneOtpLoginRequest body,
         CancellationToken ct
@@ -75,11 +93,14 @@ public sealed class PhoneOtpLoginController : ControllerBase
                 body.Code,
                 body.TenantId,
                 body.DeviceInfo,
-                ip
+                ip,
+                body.StaySignedIn,
+                body.IsPlatformAdmin
             ),
             ct
         );
 
+        // CookieAuthMiddleware moves refreshToken into the httpOnly cookie and strips it from the body.
         return this.ToIdempotentOkResult(result);
     }
 }

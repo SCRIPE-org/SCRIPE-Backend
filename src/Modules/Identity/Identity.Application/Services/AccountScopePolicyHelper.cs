@@ -75,15 +75,57 @@ internal static partial class AccountScopePolicyHelper
 
         if (admin is not null)
         {
-            var rolePermissions = admin
-                .AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role is not null && !ar.Role.IsDeleted)
+            var now = DateTime.UtcNow;
+            var activeRolePermissions = admin
+                .AdminRoles.Where(ar =>
+                    ar.IsActive
+                    && !ar.IsDeleted
+                    && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
+                    && ar.Role is not null
+                    && !ar.Role.IsDeleted
+                )
                 .SelectMany(ar => ar.Role!.RolePermissions)
                 .Where(rp => !rp.IsDeleted && rp.Permission is not null && !rp.Permission.IsDeleted)
-                .Select(rp => rp.Permission!);
+                .ToList();
 
-            foreach (var perm in rolePermissions)
+            var restrictedResources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var rp in activeRolePermissions)
             {
-                if (!isPlatformAdmin && (perm.PlatformOnly || platformOnlyCodes.Contains(perm.PermissionCode)))
+                if (ParseStringListJson(rp.RestrictedFieldsJson).Count > 0)
+                {
+                    restrictedResources.Add(rp.Permission!.Resource);
+                }
+            }
+
+            if (admin.GroupRestrictions is { Count: > 0 })
+            {
+                foreach (var (codeKey, fieldsJson) in admin.GroupRestrictions)
+                {
+                    if (ParseStringListJson(fieldsJson).Count == 0)
+                        continue;
+                    var dot = codeKey.IndexOf('.');
+                    var res = dot > 0 ? codeKey[..dot] : codeKey;
+                    restrictedResources.Add(res);
+                }
+            }
+
+            var ownScopedCodes = activeRolePermissions
+                .GroupBy(rp => rp.Permission!.PermissionCode, StringComparer.OrdinalIgnoreCase)
+                .Where(g =>
+                    g.All(rp =>
+                        string.Equals(rp.ScopeOverride, "own", StringComparison.OrdinalIgnoreCase)
+                    )
+                )
+                .Select(g => g.Key)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var rp in activeRolePermissions)
+            {
+                var perm = rp.Permission!;
+                if (
+                    !isPlatformAdmin
+                    && (perm.PlatformOnly || platformOnlyCodes.Contains(perm.PermissionCode))
+                )
                     continue;
 
                 if (
@@ -95,30 +137,39 @@ internal static partial class AccountScopePolicyHelper
                     continue;
                 }
 
+                // Restrictive role/group field restrictions or "own" scope overrides cannot be
+                // exported into unscoped PATs or delegated tokens without boundary enforcement.
+                if (
+                    ownScopedCodes.Contains(perm.PermissionCode)
+                    || restrictedResources.Contains(perm.Resource)
+                    || currentUser.RestrictedFields.ContainsKey(perm.Resource)
+                )
+                {
+                    continue;
+                }
+
                 effectiveCodes.Add(perm.PermissionCode);
                 catalogMap.TryAdd(perm.PermissionCode, perm);
                 if (perm.PlatformOnly)
                     platformOnlyCodes.Add(perm.PermissionCode);
             }
 
-            if (isPlatformAdmin && (admin.IsSuperAdmin || admin.IsProtected || currentUser.IsSystemProtectedAdmin))
+            if (
+                isPlatformAdmin
+                && (admin.IsSuperAdmin || admin.IsProtected || currentUser.IsSystemProtectedAdmin)
+            )
             {
                 foreach (var perm in catalogMap.Values)
                 {
-                    effectiveCodes.Add(perm.PermissionCode);
+                    if (
+                        !ownScopedCodes.Contains(perm.PermissionCode)
+                        && !restrictedResources.Contains(perm.Resource)
+                        && !currentUser.RestrictedFields.ContainsKey(perm.Resource)
+                    )
+                    {
+                        effectiveCodes.Add(perm.PermissionCode);
+                    }
                 }
-            }
-        }
-
-        if (effectiveCodes.Count == 0 && currentUser.Permissions is not null)
-        {
-            foreach (var code in currentUser.Permissions)
-            {
-                if (string.IsNullOrWhiteSpace(code))
-                    continue;
-                if (!isPlatformAdmin && platformOnlyCodes.Contains(code))
-                    continue;
-                effectiveCodes.Add(code);
             }
         }
 
@@ -132,9 +183,15 @@ internal static partial class AccountScopePolicyHelper
 
                 var moduleKey = !string.IsNullOrWhiteSpace(perm.RequiredModule)
                     ? perm.RequiredModule!
-                    : (!string.IsNullOrWhiteSpace(perm.Category) ? perm.Category! : ExtractModulePrefix(code));
+                    : (
+                        !string.IsNullOrWhiteSpace(perm.Category)
+                            ? perm.Category!
+                            : ExtractModulePrefix(code)
+                    );
 
-                var nameEn = !string.IsNullOrWhiteSpace(perm.NameEn) ? perm.NameEn! : perm.PermissionCode;
+                var nameEn = !string.IsNullOrWhiteSpace(perm.NameEn)
+                    ? perm.NameEn!
+                    : perm.PermissionCode;
                 var nameAr = !string.IsNullOrWhiteSpace(perm.NameAr) ? perm.NameAr! : nameEn;
 
                 scopeOptions.Add(
@@ -198,98 +255,30 @@ internal static partial class AccountScopePolicyHelper
         );
     }
 
-    internal static bool TryValidateRequestedPermissions(
-        IReadOnlyList<string>? requested,
-        CallerCapabilityContext capability,
-        bool defaultToReadOnlyWhenNull,
-        out List<string> normalized,
-        out Error? error
-    )
-    {
-        normalized = [];
-        error = null;
+    internal static Error Forbidden(ILocalizer l, string? code = null, string? key = null) =>
+        Error.Forbidden(code ?? ErrorCodes.Forbidden, l[key ?? "auth.forbidden"]);
 
-        if (requested is null || requested.Count == 0)
+    internal static bool IsSystemProtectedAdmin(ICurrentUser user) => user.IsSystemProtectedAdmin;
+
+    internal static bool HasPermission(ICurrentUser user, string permission) =>
+        user.HasPermission(permission);
+
+    internal static bool HasPermissionForTenant(
+        ICurrentUser user,
+        string permission,
+        Guid? tenantId
+    ) => user.HasPermissionForTenant(permission, tenantId);
+
+    internal static bool CanAccessTenant(ICurrentUser user, Guid tenantId) =>
+        user.CanAccessTenant(tenantId);
+
+    internal static int ScopeRank(string? scope) =>
+        scope?.Trim().ToLowerInvariant() switch
         {
-            if (defaultToReadOnlyWhenNull)
-            {
-                normalized = capability
-                    .EffectivePermissions.Where(static c =>
-                        c.EndsWith(".view", StringComparison.OrdinalIgnoreCase)
-                        || c.EndsWith(".read", StringComparison.OrdinalIgnoreCase)
-                    )
-                    .OrderBy(static c => c, StringComparer.OrdinalIgnoreCase)
-                    .Take(5)
-                    .ToList();
-
-                if (normalized.Count == 0)
-                {
-                    normalized = capability
-                        .EffectivePermissions.OrderBy(static c => c, StringComparer.OrdinalIgnoreCase)
-                        .Take(3)
-                        .ToList();
-                }
-            }
-
-            if (normalized.Count == 0)
-            {
-                error = Error.Validation(
-                    ErrorCodes.ValidationFailed,
-                    "At least one authorized permission scope is required."
-                );
-                return false;
-            }
-
-            return true;
-        }
-
-        foreach (var raw in requested)
-        {
-            var code = raw?.Trim();
-            if (string.IsNullOrWhiteSpace(code))
-                continue;
-
-            if (code == "*" || code.EndsWith(".*", StringComparison.Ordinal))
-            {
-                error = Error.Forbidden(
-                    "Identity.InsufficientPermissions",
-                    "Wildcard permission scopes are prohibited; select explicit least-privilege permissions."
-                );
-                return false;
-            }
-
-            if (!capability.IsPlatformAdmin && capability.PlatformOnlyCodes.Contains(code))
-            {
-                error = Error.Forbidden(
-                    "Identity.PlatformScopeDenied",
-                    $"Scope '{code}' belongs to the Platform Control Plane and cannot be requested by a Tenant administrator."
-                );
-                return false;
-            }
-
-            if (!capability.EffectivePermissions.Contains(code))
-            {
-                error = Error.Forbidden(
-                    "Identity.InsufficientPermissions",
-                    $"Least-privilege violation: caller does not hold permission '{code}'."
-                );
-                return false;
-            }
-
-            if (!normalized.Contains(code, StringComparer.OrdinalIgnoreCase))
-                normalized.Add(code);
-        }
-
-        if (normalized.Count == 0)
-        {
-            error = Error.Validation(
-                ErrorCodes.ValidationFailed,
-                "At least one valid permission scope is required."
-            );
-            return false;
-        }
-
-        return true;
-    }
-
+            "own" => 0,
+            "own_tenant" => 1,
+            "hierarchy" or "context_tenant" => 2,
+            "all_tenants" or "all" or "global" => 3,
+            _ => 1,
+        };
 }

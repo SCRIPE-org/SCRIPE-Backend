@@ -11,4 +11,5 @@ public sealed record GuestSessionData(
     Guid GuestAccessId,
     Guid TenantId,
     Guid ReservationId,
-    DateTime ExpiresAtUtc);
+    DateTime ExpiresAtUtc
+);

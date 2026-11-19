@@ -115,7 +115,10 @@ internal static class PartyFuzzySearchMatcher
 
         foreach (var qTok in normQuery.Tokens)
         {
-            var maxDist = qTok.Length >= 6 ? 2 : qTok.Length >= 3 ? 1 : 0;
+            var maxDist =
+                qTok.Length >= 6 ? 2
+                : qTok.Length >= 3 ? 1
+                : 0;
             var tokenMatched = false;
 
             foreach (var cTok in normCandidate.Tokens)

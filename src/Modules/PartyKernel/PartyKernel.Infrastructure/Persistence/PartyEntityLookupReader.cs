@@ -995,9 +995,7 @@ public sealed class PartyEntityLookupReader(PartyKernelDbContext context) : IPar
                 cp.TenantId.HasValue && scope.TenantIds.Contains(cp.TenantId.Value)
             );
 
-        var cpMatches = await cpQuery
-            .Select(cp => new { cp.PartyId, cp.Value })
-            .ToListAsync(ct);
+        var cpMatches = await cpQuery.Select(cp => new { cp.PartyId, cp.Value }).ToListAsync(ct);
         var cpPartyIds = cpMatches.Select(c => c.PartyId).Distinct().ToArray();
 
         if (type == PartyType.Person)
@@ -1005,8 +1003,15 @@ public sealed class PartyEntityLookupReader(PartyKernelDbContext context) : IPar
             var people = await CoherentPeople(scope)
                 .Where(person =>
                     cpPartyIds.Contains(person.PartyId)
-                    || (visibility.FullName && person.FullName != null && lowered.Contains(person.FullName.ToLower()))
-                    || (visibility.DisplayName && lowered.Contains(person.PartyNavigation.DisplayName.ToLower()))
+                    || (
+                        visibility.FullName
+                        && person.FullName != null
+                        && lowered.Contains(person.FullName.ToLower())
+                    )
+                    || (
+                        visibility.DisplayName
+                        && lowered.Contains(person.PartyNavigation.DisplayName.ToLower())
+                    )
                 )
                 .Select(person => new
                 {
@@ -1036,8 +1041,22 @@ public sealed class PartyEntityLookupReader(PartyKernelDbContext context) : IPar
 
                 var found = people.FirstOrDefault(p =>
                     matchedPartyIds.Contains(p.PartyId)
-                    || (p.Projection.FullName is not null && string.Equals(p.Projection.FullName, key, StringComparison.OrdinalIgnoreCase))
-                    || (p.Projection.DisplayName is not null && string.Equals(p.Projection.DisplayName, key, StringComparison.OrdinalIgnoreCase))
+                    || (
+                        p.Projection.FullName is not null
+                        && string.Equals(
+                            p.Projection.FullName,
+                            key,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
+                    || (
+                        p.Projection.DisplayName is not null
+                        && string.Equals(
+                            p.Projection.DisplayName,
+                            key,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
                 );
 
                 if (found is not null)
@@ -1063,7 +1082,10 @@ public sealed class PartyEntityLookupReader(PartyKernelDbContext context) : IPar
                 .Where(organization =>
                     cpPartyIds.Contains(organization.PartyId)
                     || (visibility.LegalName && lowered.Contains(organization.LegalName.ToLower()))
-                    || (visibility.DisplayName && lowered.Contains(organization.PartyNavigation.DisplayName.ToLower()))
+                    || (
+                        visibility.DisplayName
+                        && lowered.Contains(organization.PartyNavigation.DisplayName.ToLower())
+                    )
                 )
                 .Select(organization => new
                 {
@@ -1088,8 +1110,22 @@ public sealed class PartyEntityLookupReader(PartyKernelDbContext context) : IPar
 
                 var found = orgs.FirstOrDefault(o =>
                     matchedPartyIds.Contains(o.PartyId)
-                    || (o.Projection.LegalName is not null && string.Equals(o.Projection.LegalName, key, StringComparison.OrdinalIgnoreCase))
-                    || (o.Projection.DisplayName is not null && string.Equals(o.Projection.DisplayName, key, StringComparison.OrdinalIgnoreCase))
+                    || (
+                        o.Projection.LegalName is not null
+                        && string.Equals(
+                            o.Projection.LegalName,
+                            key,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
+                    || (
+                        o.Projection.DisplayName is not null
+                        && string.Equals(
+                            o.Projection.DisplayName,
+                            key,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
                 );
 
                 if (found is not null)
@@ -1097,7 +1133,11 @@ public sealed class PartyEntityLookupReader(PartyKernelDbContext context) : IPar
                     result[key] = new EntityLookupRow(
                         new EntityLookupItem(
                             found.Projection.Id,
-                            FirstName(found.Projection.DisplayName, found.Projection.LegalName, "Unnamed organization"),
+                            FirstName(
+                                found.Projection.DisplayName,
+                                found.Projection.LegalName,
+                                "Unnamed organization"
+                            ),
                             Secondary: null,
                             IsActive: found.Projection.IsActive
                         ),

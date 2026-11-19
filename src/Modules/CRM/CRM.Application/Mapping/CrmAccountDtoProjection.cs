@@ -28,10 +28,7 @@ public class CrmAccountDtoProjection
     public int ActiveOpportunitiesCount { get; set; }
     public string RowVersion { get; set; } = string.Empty;
 
-    [AstraValueConverter(
-        typeof(CrmAccountDtoMapper),
-        nameof(CrmAccountDtoMapper.IdentityDateTime)
-    )]
+    [AstraValueConverter(typeof(CrmAccountDtoMapper), nameof(CrmAccountDtoMapper.IdentityDateTime))]
     public DateTime CreatedAt { get; set; }
 
     [AstraValueConverter(

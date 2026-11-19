@@ -86,9 +86,7 @@ public partial class IdentityDevDataSeeder
                     ct
                 );
             }
-            else if (
-                target.TenantId == null && existingProfile.SupportVerificationPin is not null
-            )
+            else if (target.TenantId == null && existingProfile.SupportVerificationPin is not null)
             {
                 existingProfile.SupportVerificationPin = null;
                 existingProfile.SupportPinExpiresAtUtc = null;
@@ -227,8 +225,6 @@ public partial class IdentityDevDataSeeder
         }
 
         await context.SaveChangesAsync(ct);
-        logger.LogInformation(
-            "Seeded Enterprise Account Console entities for dev administrators"
-        );
+        logger.LogInformation("Seeded Enterprise Account Console entities for dev administrators");
     }
 }

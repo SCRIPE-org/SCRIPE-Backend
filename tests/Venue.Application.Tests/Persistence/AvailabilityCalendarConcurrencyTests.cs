@@ -15,9 +15,7 @@ public sealed class AvailabilityCalendarConcurrencyTests
         var entityType = context.Model.FindEntityType(typeof(AvailabilityCalendar));
         var version = entityType!.FindProperty("Version");
 
-        version
-            .Should()
-            .NotBeNull();
+        version.Should().NotBeNull();
         version!.ClrType.Should().Be(typeof(long));
         version.IsConcurrencyToken.Should().BeTrue();
     }
@@ -40,7 +38,7 @@ public sealed class AvailabilityCalendarConcurrencyTests
 
         var results = await Task.WhenAll(AttemptAsync(), AttemptAsync());
 
-        results.Should().BeEquivalentTo([0, 1]);
+        results.Should().BeEquivalentTo([0, 1], options => options.IgnoringCollectionOrder());
         (await harness.ReadCalendarAsync(tenantId, calendarId))!.Version.Should().Be(2);
     }
 

@@ -4,6 +4,7 @@ using API.Controllers;
 using API.Controllers.Marketplace;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Seeding;
 using Core.Application.Authorization;
 using global::Identity.Application.Queries.Dashboard;
 using global::Identity.Infrastructure.Persistence.Seeding;
@@ -75,7 +76,10 @@ public sealed class SecurityHardeningContractTests
     [Fact]
     public void AppFinancialsController_ShouldHaveAdminOnly_AndQueriesShouldRequireMarketplaceFeature()
     {
-        typeof(AppFinancialsController).GetCustomAttribute<AdminOnlyAttribute>().Should().NotBeNull();
+        typeof(AppFinancialsController)
+            .GetCustomAttribute<AdminOnlyAttribute>()
+            .Should()
+            .NotBeNull();
         ((IRequireFeature)new GetAppPurchasesQuery(1, 20, null))
             .RequiredFeatureName.Should()
             .Be("Marketplace.Enabled");
@@ -106,24 +110,54 @@ public sealed class SecurityHardeningContractTests
     {
         var identityItems = new IdentityMenuProvider()
             .GetMenuItems()
-            .SelectMany(g => new[] { g }.Concat(g.Children))
+            .SelectMany(g =>
+                ((IEnumerable<MenuItemDefinition>)new[] { g }).Concat(
+                    (g.Children as IEnumerable<MenuItemDefinition>)
+                        ?? Enumerable.Empty<MenuItemDefinition>()
+                )
+            )
             .ToList();
         identityItems.Single(i => i.Slug == "overview").Resource.Should().Be("dashboard.view");
 
         var analyticsItems = new AnalyticsMenuProvider()
             .GetMenuItems()
-            .SelectMany(g => new[] { g }.Concat(g.Children))
+            .SelectMany(g =>
+                ((IEnumerable<MenuItemDefinition>)new[] { g }).Concat(
+                    (g.Children as IEnumerable<MenuItemDefinition>)
+                        ?? Enumerable.Empty<MenuItemDefinition>()
+                )
+            )
             .ToList();
-        analyticsItems.Single(i => i.Slug == "analytics-group").FeatureFlag.Should().Be("Analytics.Enabled");
-        analyticsItems.Single(i => i.Slug == "analytics-events").FeatureFlag.Should().Be("Analytics.Enabled");
+        analyticsItems
+            .Single(i => i.Slug == "analytics-group")
+            .FeatureFlag.Should()
+            .Be("Analytics.Enabled");
+        analyticsItems
+            .Single(i => i.Slug == "analytics-events")
+            .FeatureFlag.Should()
+            .Be("Analytics.Enabled");
 
         var venueItems = new VenueMenuProvider()
             .GetMenuItems()
-            .SelectMany(g => new[] { g }.Concat(g.Children))
+            .SelectMany(g =>
+                ((IEnumerable<MenuItemDefinition>)new[] { g }).Concat(
+                    (g.Children as IEnumerable<MenuItemDefinition>)
+                        ?? Enumerable.Empty<MenuItemDefinition>()
+                )
+            )
             .ToList();
         venueItems.Single(i => i.Slug == "venue-money").FeatureFlag.Should().Be("Finance.Enabled");
-        venueItems.Single(i => i.Slug == "venue-receivables").FeatureFlag.Should().Be("Finance.Enabled");
-        venueItems.Single(i => i.Slug == "venue-payments").FeatureFlag.Should().Be("Finance.Enabled");
-        venueItems.Single(i => i.Slug == "venue-pricing").FeatureFlag.Should().Be("CatalogPricing.Enabled");
+        venueItems
+            .Single(i => i.Slug == "venue-receivables")
+            .FeatureFlag.Should()
+            .Be("Finance.Enabled");
+        venueItems
+            .Single(i => i.Slug == "venue-payments")
+            .FeatureFlag.Should()
+            .Be("Finance.Enabled");
+        venueItems
+            .Single(i => i.Slug == "venue-pricing")
+            .FeatureFlag.Should()
+            .Be("CatalogPricing.Enabled");
     }
 }

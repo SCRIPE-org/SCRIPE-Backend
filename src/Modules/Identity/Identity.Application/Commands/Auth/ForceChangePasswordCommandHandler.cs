@@ -34,6 +34,7 @@ public sealed partial class ForceChangePasswordCommandHandler
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
     private readonly ILogger<ForceChangePasswordCommandHandler> _logger;
+    private readonly IAccountRevocationCache? _accountRevocationCache;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ForceChangePasswordCommandHandler"/> class.
@@ -52,7 +53,8 @@ public sealed partial class ForceChangePasswordCommandHandler
         IAuditService auditService,
         IMapper mapper,
         ILocalizer l,
-        ILogger<ForceChangePasswordCommandHandler> logger
+        ILogger<ForceChangePasswordCommandHandler> logger,
+        IAccountRevocationCache? accountRevocationCache = null
     )
     {
         _currentUser = currentUser;
@@ -69,6 +71,7 @@ public sealed partial class ForceChangePasswordCommandHandler
         _mapper = mapper;
         _l = l;
         _logger = logger;
+        _accountRevocationCache = accountRevocationCache;
     }
 
     /// <summary>
@@ -82,10 +85,7 @@ public sealed partial class ForceChangePasswordCommandHandler
     {
         if (!_currentUser.Id.HasValue || _currentUser.Id.Value == Guid.Empty)
         {
-            return Error.Unauthorized(
-                ErrorCodes.NotAuthenticated,
-                _l["auth.notAuthenticated"]
-            );
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.notAuthenticated"]);
         }
 
         var admin = await _adminRepository.GetByIdAsync(_currentUser.Id.Value, ct);
@@ -96,10 +96,7 @@ public sealed partial class ForceChangePasswordCommandHandler
 
         if (!admin.IsActive)
         {
-            return Error.Unauthorized(
-                ErrorCodes.InvalidCredentials,
-                _l["auth.accountDeactivated"]
-            );
+            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.accountDeactivated"]);
         }
 
         if (!admin.IsAccountActivated)
@@ -108,6 +105,11 @@ public sealed partial class ForceChangePasswordCommandHandler
                 ErrorCodes.InvalidCredentials,
                 _l["auth.accountNotActivated"]
             );
+        }
+
+        if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+        {
+            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
         }
 
         if (!admin.MustChangePassword)
@@ -141,6 +143,20 @@ public sealed partial class ForceChangePasswordCommandHandler
         if (adminWithRoles is null)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        }
+
+        if (adminWithRoles.Tenant is { IsActive: false } or { IsDeleted: true })
+        {
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"]);
+        }
+
+        if (adminWithRoles.Tenant is { IsSuspended: true })
+        {
+            var locKey =
+                adminWithRoles.Tenant.SuspensionType == "Canceled"
+                    ? "auth.tenantCanceled"
+                    : "auth.tenantSuspended";
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
         }
 
         var policyTenantId =

@@ -4,7 +4,8 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
-public sealed class QuotaReservationLeaseConfiguration : IEntityTypeConfiguration<QuotaReservationLease>
+public sealed class QuotaReservationLeaseConfiguration
+    : IEntityTypeConfiguration<QuotaReservationLease>
 {
     public void Configure(EntityTypeBuilder<QuotaReservationLease> builder)
     {

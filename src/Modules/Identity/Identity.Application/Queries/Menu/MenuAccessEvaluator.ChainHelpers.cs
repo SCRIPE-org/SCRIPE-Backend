@@ -75,7 +75,10 @@ public sealed partial class MenuAccessEvaluator
 
             if (
                 !bypassesPbac
-                && !MenuPermissionEvaluator.HasResourceViewPermission(node.Resource, effectivePermissions)
+                && !MenuPermissionEvaluator.HasResourceViewPermission(
+                    node.Resource,
+                    effectivePermissions
+                )
             )
             {
                 return false;
@@ -85,7 +88,10 @@ public sealed partial class MenuAccessEvaluator
         return true;
     }
 
-    private static bool EvaluateChainTenantScope(IReadOnlyList<MenuItem> chain, Guid? effectiveTenantId)
+    private static bool EvaluateChainTenantScope(
+        IReadOnlyList<MenuItem> chain,
+        Guid? effectiveTenantId
+    )
     {
         foreach (var node in chain)
         {
@@ -99,7 +105,10 @@ public sealed partial class MenuAccessEvaluator
                 var scopedTenants = JsonSerializer.Deserialize<List<Guid>>(node.TenantScopeJson);
                 if (scopedTenants is { Count: > 0 })
                 {
-                    if (!effectiveTenantId.HasValue || !scopedTenants.Contains(effectiveTenantId.Value))
+                    if (
+                        !effectiveTenantId.HasValue
+                        || !scopedTenants.Contains(effectiveTenantId.Value)
+                    )
                     {
                         return false;
                     }
@@ -149,10 +158,7 @@ public sealed partial class MenuAccessEvaluator
     {
         foreach (var node in chain)
         {
-            if (
-                context.OverridesByMenuItemId.TryGetValue(node.Id, out var ov)
-                && ov.IsHidden
-            )
+            if (context.OverridesByMenuItemId.TryGetValue(node.Id, out var ov) && ov.IsHidden)
             {
                 return true;
             }

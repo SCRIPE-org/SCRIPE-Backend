@@ -28,8 +28,7 @@ public sealed class SovereignAccountTestContext
     public IAdminRepository AdminRepo { get; } = Substitute.For<IAdminRepository>();
 
     /// <summary>Gets the substituted passkey repository.</summary>
-    public IAdminPasskeyRepository PasskeyRepo { get; } =
-        Substitute.For<IAdminPasskeyRepository>();
+    public IAdminPasskeyRepository PasskeyRepo { get; } = Substitute.For<IAdminPasskeyRepository>();
 
     /// <summary>Gets the substituted WebAuthn challenge repository.</summary>
     public IWebAuthnChallengeRepository ChallengeRepo { get; } =
@@ -39,8 +38,7 @@ public sealed class SovereignAccountTestContext
     public ITenantRepository TenantRepo { get; } = Substitute.For<ITenantRepository>();
 
     /// <summary>Gets the substituted permission repository.</summary>
-    public IPermissionRepository PermissionRepo { get; } =
-        Substitute.For<IPermissionRepository>();
+    public IPermissionRepository PermissionRepo { get; } = Substitute.For<IPermissionRepository>();
 
     /// <summary>Gets the substituted tenant permission repository.</summary>
     public ITenantPermissionRepository TenantPermissionRepo { get; } =

@@ -36,21 +36,41 @@ public sealed partial class UniversalWorkflowEngine : IWorkflowEngine
         var isBackward = fromStage is not null && toStage.SortOrder < fromStage.SortOrder;
 
         // 0. Explicit Transition Selection (by TransitionId or Name if provided by caller)
-        var explicitTransitionId = context.TransitionId
-            ?? (context.RecordFields != null && context.RecordFields.TryGetValue("transitionId", out var tid1) ? tid1 : null)
-            ?? (context.RecordFields != null && context.RecordFields.TryGetValue("transition_id", out var tid2) ? tid2 : null);
+        var explicitTransitionId =
+            context.TransitionId
+            ?? (
+                context.RecordFields != null
+                && context.RecordFields.TryGetValue("transitionId", out var tid1)
+                    ? tid1
+                    : null
+            )
+            ?? (
+                context.RecordFields != null
+                && context.RecordFields.TryGetValue("transition_id", out var tid2)
+                    ? tid2
+                    : null
+            );
 
         if (!string.IsNullOrWhiteSpace(explicitTransitionId))
         {
             var explicitMatch = workflow.Transitions.FirstOrDefault(t =>
                 string.Equals(t.Id, explicitTransitionId.Trim(), StringComparison.OrdinalIgnoreCase)
-                || string.Equals(t.NameEn, explicitTransitionId.Trim(), StringComparison.OrdinalIgnoreCase)
+                || string.Equals(
+                    t.NameEn,
+                    explicitTransitionId.Trim(),
+                    StringComparison.OrdinalIgnoreCase
+                )
             );
 
             if (explicitMatch is not null)
             {
-                var targetMatches = IsWildcard(explicitMatch.ToStageKey)
-                    || string.Equals(explicitMatch.ToStageKey, context.TargetStageKey, StringComparison.OrdinalIgnoreCase);
+                var targetMatches =
+                    IsWildcard(explicitMatch.ToStageKey)
+                    || string.Equals(
+                        explicitMatch.ToStageKey,
+                        context.TargetStageKey,
+                        StringComparison.OrdinalIgnoreCase
+                    );
                 var sourceMatches = explicitMatch.FromStageKeys.Any(f =>
                     IsWildcard(f)
                     || string.Equals(f, context.CurrentStageKey, StringComparison.OrdinalIgnoreCase)
@@ -58,43 +78,63 @@ public sealed partial class UniversalWorkflowEngine : IWorkflowEngine
 
                 if (targetMatches && sourceMatches)
                 {
-                    return EvaluateSingleTransition(workflow, fromStage, toStage, explicitMatch, isBackward, context);
+                    return EvaluateSingleTransition(
+                        workflow,
+                        fromStage,
+                        toStage,
+                        explicitMatch,
+                        isBackward,
+                        context
+                    );
                 }
             }
         }
 
         // Specific-Wins Precedence with Multi-Parallel Transition Preservation:
         // Tier 1: All Exact Direct transitions (CurrentStageKey -> TargetStageKey, neither is wildcard)
-        var exactTransitions = workflow.Transitions.Where(t =>
-            !IsWildcard(t.ToStageKey)
-            && string.Equals(t.ToStageKey, context.TargetStageKey, StringComparison.OrdinalIgnoreCase)
-            && t.FromStageKeys.Any(f =>
-                !IsWildcard(f)
-                && string.Equals(f, context.CurrentStageKey, StringComparison.OrdinalIgnoreCase)
+        var exactTransitions = workflow
+            .Transitions.Where(t =>
+                !IsWildcard(t.ToStageKey)
+                && string.Equals(
+                    t.ToStageKey,
+                    context.TargetStageKey,
+                    StringComparison.OrdinalIgnoreCase
+                )
+                && t.FromStageKeys.Any(f =>
+                    !IsWildcard(f)
+                    && string.Equals(f, context.CurrentStageKey, StringComparison.OrdinalIgnoreCase)
+                )
             )
-        ).ToList();
+            .ToList();
 
         // Tier 2: All Outbound wildcard transitions (CurrentStageKey -> *)
-        var outboundWildcardTransitions = workflow.Transitions.Where(t =>
-            IsWildcard(t.ToStageKey)
-            && t.FromStageKeys.Any(f =>
-                !IsWildcard(f)
-                && string.Equals(f, context.CurrentStageKey, StringComparison.OrdinalIgnoreCase)
+        var outboundWildcardTransitions = workflow
+            .Transitions.Where(t =>
+                IsWildcard(t.ToStageKey)
+                && t.FromStageKeys.Any(f =>
+                    !IsWildcard(f)
+                    && string.Equals(f, context.CurrentStageKey, StringComparison.OrdinalIgnoreCase)
+                )
             )
-        ).ToList();
+            .ToList();
 
         // Tier 3: All Global Inbound wildcard transitions (* -> TargetStageKey)
-        var inboundWildcardTransitions = workflow.Transitions.Where(t =>
-            !IsWildcard(t.ToStageKey)
-            && string.Equals(t.ToStageKey, context.TargetStageKey, StringComparison.OrdinalIgnoreCase)
-            && t.FromStageKeys.Any(IsWildcard)
-        ).ToList();
+        var inboundWildcardTransitions = workflow
+            .Transitions.Where(t =>
+                !IsWildcard(t.ToStageKey)
+                && string.Equals(
+                    t.ToStageKey,
+                    context.TargetStageKey,
+                    StringComparison.OrdinalIgnoreCase
+                )
+                && t.FromStageKeys.Any(IsWildcard)
+            )
+            .ToList();
 
         // Tier 4: All Global wildcard transitions (* -> *)
-        var globalWildcardTransitions = workflow.Transitions.Where(t =>
-            IsWildcard(t.ToStageKey)
-            && t.FromStageKeys.Any(IsWildcard)
-        ).ToList();
+        var globalWildcardTransitions = workflow
+            .Transitions.Where(t => IsWildcard(t.ToStageKey) && t.FromStageKeys.Any(IsWildcard))
+            .ToList();
 
         // Tier 5: Synthesized inbound transition if target stage has allowInboundFromAny configured
         List<WorkflowTransitionSpec> candidates;
@@ -126,7 +166,7 @@ public sealed partial class UniversalWorkflowEngine : IWorkflowEngine
                     ToStageKey: toStage.StageKey,
                     DomainEventKey: "StageTransitioned",
                     AllowRollback: true
-                )
+                ),
             };
         }
         else
@@ -147,7 +187,14 @@ public sealed partial class UniversalWorkflowEngine : IWorkflowEngine
 
         if (candidates.Count == 1)
         {
-            return EvaluateSingleTransition(workflow, fromStage, toStage, candidates[0], isBackward, context);
+            return EvaluateSingleTransition(
+                workflow,
+                fromStage,
+                toStage,
+                candidates[0],
+                isBackward,
+                context
+            );
         }
 
         // Multiple parallel transitions exist at the highest precedence tier!
@@ -155,7 +202,14 @@ public sealed partial class UniversalWorkflowEngine : IWorkflowEngine
         WorkflowEvaluationResult? firstFailure = null;
         foreach (var candidate in candidates)
         {
-            var res = EvaluateSingleTransition(workflow, fromStage, toStage, candidate, isBackward, context);
+            var res = EvaluateSingleTransition(
+                workflow,
+                fromStage,
+                toStage,
+                candidate,
+                isBackward,
+                context
+            );
             if (res.IsAllowed)
             {
                 return res;

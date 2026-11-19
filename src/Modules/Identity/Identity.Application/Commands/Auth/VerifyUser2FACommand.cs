@@ -7,13 +7,16 @@ using Identity.Application.DTOs.Auth;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Verifies 2FA during login flow for Users. Returns JWT token if successful.
+/// Verifies 2FA during login flow for Users (both password-authenticated and passwordless
+/// pending-ticket flows). Returns JWT tokens if successful.
 /// </summary>
-public sealed record VerifyUser2FACommand(string Username, string Password, string Code)
-    : ICommand<TokenResponse>,
-        IInvalidatesCache,
-        IIdempotentCommand,
-        IContainsSecretsInResponse
+public sealed record VerifyUser2FACommand(
+    string Username,
+    string? Password,
+    string Code,
+    string? TwoFactorPendingToken = null,
+    bool StaySignedIn = false
+) : ICommand<TokenResponse>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

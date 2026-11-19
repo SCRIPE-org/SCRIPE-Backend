@@ -57,11 +57,7 @@ public sealed partial class TenantsController
                 request.RedirectStatusCode
             )
         );
-        return this.ToIdempotentCreatedAtActionResult(
-            result,
-            nameof(GetTenantDomains),
-            new { id }
-        );
+        return this.ToIdempotentCreatedAtActionResult(result, nameof(GetTenantDomains), new { id });
     }
 
     /// <summary>

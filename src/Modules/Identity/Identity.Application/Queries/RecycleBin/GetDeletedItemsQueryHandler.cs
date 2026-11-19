@@ -1,7 +1,9 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Identity.Application.DTOs.RecycleBin;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Configuration;
 
@@ -18,24 +20,28 @@ public sealed class GetDeletedItemsQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly int _retentionDays;
+    private readonly IDataScopeService? _dataScopeService;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="GetDeletedItemsQueryHandler"/>.
+    /// Initializes a new instance of the <see cref="GetDeletedItemsQueryHandler"/>.
     /// </summary>
     /// <param name="recycleBinRepository">Repository for retrieving soft-deleted entities in the recycle bin.</param>
     /// <param name="idEncryption">Service for encrypting internal entity identifiers.</param>
     /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     /// <param name="configuration">Application configuration provider for retention policy settings.</param>
+    /// <param name="dataScopeService">Optional data-scope service for multi-tenant recycle-bin scoping.</param>
     public GetDeletedItemsQueryHandler(
         IRecycleBinRepository recycleBinRepository,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
-        IConfiguration configuration
+        IConfiguration configuration,
+        IDataScopeService? dataScopeService = null
     )
     {
         _recycleBinRepository = recycleBinRepository;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
+        _dataScopeService = dataScopeService;
         _retentionDays = configuration.GetValue(
             "BackgroundJobs:SoftDeleteCleanup:RetentionDays",
             30
@@ -59,11 +65,32 @@ public sealed class GetDeletedItemsQueryHandler
         // Tenants themselves have no tenant to scope by and are platform-admin only.
         // See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-9.
         var callerTenantId = _currentUser.TenantId;
+        var isProtected = AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser);
+
+        if (!callerTenantId.HasValue && !isProtected)
+        {
+            if (_dataScopeService == null)
+            {
+                return Error.Forbidden(ErrorCodes.Forbidden, "Access denied.");
+            }
+
+            var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+                "recycle_bin.view",
+                ct
+            );
+            if (accessibleTenantIds == null || accessibleTenantIds.Count == 0)
+            {
+                return Error.Forbidden(ErrorCodes.Forbidden, "Access denied.");
+            }
+
+            callerTenantId = accessibleTenantIds[0];
+        }
 
         // Fetch all deleted items sequentially (DbContext is not thread-safe)
-        var deletedTenants = callerTenantId.HasValue
-            ? []
-            : await _recycleBinRepository.GetDeletedTenantsAsync(ct);
+        var deletedTenants =
+            callerTenantId.HasValue || !isProtected
+                ? []
+                : await _recycleBinRepository.GetDeletedTenantsAsync(ct);
         var deletedAdmins = await _recycleBinRepository.GetDeletedAdminsAsync(callerTenantId, ct);
         var deletedUsers = await _recycleBinRepository.GetDeletedUsersAsync(callerTenantId, ct);
         var deletedRoles = await _recycleBinRepository.GetDeletedRolesAsync(callerTenantId, ct);

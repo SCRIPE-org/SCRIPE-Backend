@@ -1,7 +1,7 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
+using Core.Application.Common;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Behaviors;
@@ -30,45 +30,22 @@ public sealed class SovereignAccountSecurityEvaluator : ISovereignAccountSecurit
         CancellationToken ct = default
     )
     {
-        var profile = await _repository.GetSecurityProfileReadOnlyAsync(adminId, ct);
-        if (profile is null)
-            return (true, null);
-
-        if (
-            string.IsNullOrWhiteSpace(profile.AllowedCidrsJson)
-            || string.IsNullOrWhiteSpace(clientIpAddress)
-        )
-            return (true, null);
-
-        List<string>? cidrs;
-        try
-        {
-            cidrs = JsonSerializer.Deserialize<List<string>>(profile.AllowedCidrsJson);
-        }
-        catch (JsonException)
-        {
-            return (true, null);
-        }
-
-        if (
-            cidrs is null
-            || cidrs.Count == 0
-            || cidrs.Contains("0.0.0.0/0")
-            || cidrs.Contains("::/0")
-        )
-            return (true, null);
-
-        if (!IPAddress.TryParse(clientIpAddress, out var clientIp))
+        if (!CidrAllowlistMatcher.TryParseClientIp(clientIpAddress, out var clientIp))
             return (true, null);
 
         if (IPAddress.IsLoopback(clientIp))
             return (true, null);
 
-        foreach (var cidr in cidrs)
-        {
-            if (IsIpInCidr(clientIp, cidr))
-                return (true, null);
-        }
+        var profile = await _repository.GetSecurityProfileReadOnlyAsync(adminId, ct);
+        if (profile is null)
+            return (true, null);
+
+        var cidrs = CidrAllowlistMatcher.ParseJson(profile.AllowedCidrsJson);
+        if (CidrAllowlistMatcher.IsUnrestricted(cidrs))
+            return (true, null);
+
+        if (CidrAllowlistMatcher.MatchesAny(clientIp, cidrs))
+            return (true, null);
 
         return (
             false,
@@ -89,60 +66,5 @@ public sealed class SovereignAccountSecurityEvaluator : ISovereignAccountSecurit
     /// Validates whether a CIDR or bare IP entry is syntactically well-formed.
     /// Supports optional friendly labels appended with '#'.
     /// </summary>
-    public static bool IsValidCidrEntry(string? cidr)
-    {
-        if (string.IsNullOrWhiteSpace(cidr))
-            return false;
-
-        var cleanCidr = cidr.Trim();
-        var hashIndex = cleanCidr.IndexOf('#');
-        if (hashIndex >= 0)
-        {
-            cleanCidr = cleanCidr[..hashIndex].Trim();
-        }
-
-        if (string.IsNullOrWhiteSpace(cleanCidr))
-            return false;
-
-        if (!cleanCidr.Contains('/'))
-        {
-            return IPAddress.TryParse(cleanCidr, out _);
-        }
-
-        return IPNetwork.TryParse(cleanCidr, out _);
-    }
-
-    private static bool IsIpInCidr(IPAddress ip, string cidr)
-    {
-        if (string.IsNullOrWhiteSpace(cidr))
-            return false;
-
-        // Strip friendly label if present (e.g. "10.0.0.0/24#Office" -> "10.0.0.0/24")
-        var cleanCidr = cidr.Trim();
-        var hashIndex = cleanCidr.IndexOf('#');
-        if (hashIndex >= 0)
-        {
-            cleanCidr = cleanCidr[..hashIndex].Trim();
-        }
-
-        if (string.IsNullOrWhiteSpace(cleanCidr))
-            return false;
-
-        // Auto-append /32 or /128 if bare IP
-        if (!cleanCidr.Contains('/'))
-        {
-            if (IPAddress.TryParse(cleanCidr, out var singleIp))
-            {
-                return ip.Equals(singleIp);
-            }
-            return false;
-        }
-
-        if (IPNetwork.TryParse(cleanCidr, out var network))
-        {
-            return network.Contains(ip);
-        }
-
-        return false;
-    }
+    public static bool IsValidCidrEntry(string? cidr) => CidrAllowlistMatcher.IsValidEntry(cidr);
 }

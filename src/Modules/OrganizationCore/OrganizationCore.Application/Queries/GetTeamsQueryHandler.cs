@@ -2,8 +2,8 @@ using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using OrganizationCore.Application.Mapping;
 using OrganizationCore.Application.DTOs;
+using OrganizationCore.Application.Mapping;
 using OrganizationCore.Domain.Interfaces;
 
 namespace OrganizationCore.Application.Queries;

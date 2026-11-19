@@ -52,13 +52,15 @@ public sealed class PasskeyController : ControllerBase
     [HttpPost("registration/begin")]
     [AdminOnly]
     [ProducesResponseType(typeof(PasskeyRegistrationOptions), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> BeginRegistration(
         [FromBody] BeginPasskeyRegistrationRequest? body,
-        CancellationToken ct
+        [FromHeader(Name = "X-Sudo-Token")] string? sudoToken = null,
+        CancellationToken ct = default
     )
     {
         var result = await _mediator.Send(
-            new BeginPasskeyRegistrationCommand(body?.DeviceName, body?.Mode),
+            new BeginPasskeyRegistrationCommand(body?.DeviceName, body?.Mode, sudoToken),
             ct
         );
 
@@ -72,9 +74,11 @@ public sealed class PasskeyController : ControllerBase
     [AdminOnly]
     [ProducesResponseType(typeof(PasskeyRegistrationResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CompleteRegistration(
         [FromBody] CompletePasskeyRegistrationRequest body,
-        CancellationToken ct
+        [FromHeader(Name = "X-Sudo-Token")] string? sudoToken = null,
+        CancellationToken ct = default
     )
     {
         var result = await _mediator.Send(
@@ -86,7 +90,8 @@ public sealed class PasskeyController : ControllerBase
                 body.ClientExtensionResults,
                 body.ChallengeToken,
                 body.AttestationMode,
-                body.CredentialIdBase64
+                body.CredentialIdBase64,
+                sudoToken
             ),
             ct
         );
@@ -184,6 +189,7 @@ public sealed class PasskeyController : ControllerBase
     /// </summary>
     [HttpPost("sudo-verify")]
     [AdminOnly]
+    [EnableRateLimiting("passkey-auth")]
     [ProducesResponseType(typeof(SudoVerifyResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> SudoVerify(

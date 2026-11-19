@@ -133,7 +133,8 @@ public static partial class CrmOpportunityDtoMapper
             EstimatedAmount = estimatedAmount,
             CurrencyCode = baseModel.CurrencyCode,
             TargetCloseDate =
-                opportunity.TargetCloseDate.HasValue && opportunity.TargetCloseDate.Value.Year > 1900
+                opportunity.TargetCloseDate.HasValue
+                && opportunity.TargetCloseDate.Value.Year > 1900
                     ? opportunity.TargetCloseDate
                     : null,
             Status = opportunity.Status,

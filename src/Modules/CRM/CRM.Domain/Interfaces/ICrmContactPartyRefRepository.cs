@@ -64,9 +64,10 @@ public interface ICrmContactPartyRefRepository : IRepository<CrmContactPartyRef,
     Task<IReadOnlyDictionary<Guid, CrmContactPartyRef>> GetByIdsAsync(
         IReadOnlyCollection<Guid> ids,
         CancellationToken ct = default
-    ) => Task.FromResult<IReadOnlyDictionary<Guid, CrmContactPartyRef>>(
-        new Dictionary<Guid, CrmContactPartyRef>()
-    );
+    ) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, CrmContactPartyRef>>(
+            new Dictionary<Guid, CrmContactPartyRef>()
+        );
 
     /// <summary>
     /// Batch-retrieves commercial contact projections keyed by canonical <c>PersonPartyId</c>.
@@ -74,9 +75,10 @@ public interface ICrmContactPartyRefRepository : IRepository<CrmContactPartyRef,
     Task<IReadOnlyDictionary<Guid, CrmContactPartyRef>> GetByPersonPartyIdsAsync(
         IReadOnlyCollection<Guid> personPartyIds,
         CancellationToken ct = default
-    ) => Task.FromResult<IReadOnlyDictionary<Guid, CrmContactPartyRef>>(
-        new Dictionary<Guid, CrmContactPartyRef>()
-    );
+    ) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, CrmContactPartyRef>>(
+            new Dictionary<Guid, CrmContactPartyRef>()
+        );
 
     /// <summary>
     /// Batch-counts contacts grouped by <c>PrimaryAccountId</c> under an optional visibility predicate.

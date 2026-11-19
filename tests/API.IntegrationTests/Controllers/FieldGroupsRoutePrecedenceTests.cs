@@ -57,12 +57,8 @@ public class FieldGroupsRoutePrecedenceTests : BaseIntegrationTest
                 is { ControllerName: "FieldGroups", ActionName: "UpdateFieldGroup" }
         );
 
-        reorderEndpoint
-            .Should()
-            .NotBeNull();
-        updateEndpoint
-            .Should()
-            .NotBeNull();
+        reorderEndpoint.Should().NotBeNull();
+        updateEndpoint.Should().NotBeNull();
 
         var reorderLastSegment = reorderEndpoint!.RoutePattern.PathSegments[^1];
         var updateLastSegment = updateEndpoint!.RoutePattern.PathSegments[^1];

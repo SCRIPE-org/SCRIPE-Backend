@@ -52,10 +52,16 @@ public sealed class SubscriptionListMapDto
     public string Type { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
 
-    [AstraValueConverter(typeof(SubscriptionListMaps), nameof(SubscriptionListMaps.IdentityDateTime))]
+    [AstraValueConverter(
+        typeof(SubscriptionListMaps),
+        nameof(SubscriptionListMaps.IdentityDateTime)
+    )]
     public DateTime StartDate { get; set; }
 
-    [AstraValueConverter(typeof(SubscriptionListMaps), nameof(SubscriptionListMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(SubscriptionListMaps),
+        nameof(SubscriptionListMaps.IdentityNullableDateTime)
+    )]
     public DateTime? EndDate { get; set; }
 
     public string ExpiryBehavior { get; set; } = string.Empty;
@@ -64,40 +70,70 @@ public sealed class SubscriptionListMapDto
     public string? DowngradedFromEditionName { get; set; }
     public string? DowngradedFromType { get; set; }
 
-    [AstraValueConverter(typeof(SubscriptionListMaps), nameof(SubscriptionListMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(SubscriptionListMaps),
+        nameof(SubscriptionListMaps.IdentityNullableDateTime)
+    )]
     public DateTime? DowngradedAt { get; set; }
 
-    [AstraValueConverter(typeof(SubscriptionListMaps), nameof(SubscriptionListMaps.IdentityDateTime))]
+    [AstraValueConverter(
+        typeof(SubscriptionListMaps),
+        nameof(SubscriptionListMaps.IdentityDateTime)
+    )]
     public DateTime CreatedAt { get; set; }
 
     public string Currency { get; set; } = string.Empty;
 
-    [AstraValueConverter(typeof(SubscriptionListMaps), nameof(SubscriptionListMaps.IdentityDecimal))]
+    [AstraValueConverter(
+        typeof(SubscriptionListMaps),
+        nameof(SubscriptionListMaps.IdentityDecimal)
+    )]
     public decimal BaseAmount { get; set; }
 
-    [AstraValueConverter(typeof(SubscriptionListMaps), nameof(SubscriptionListMaps.IdentityDecimal))]
+    [AstraValueConverter(
+        typeof(SubscriptionListMaps),
+        nameof(SubscriptionListMaps.IdentityDecimal)
+    )]
     public decimal AdjustmentAmount { get; set; }
 
-    [AstraValueConverter(typeof(SubscriptionListMaps), nameof(SubscriptionListMaps.IdentityDecimal))]
+    [AstraValueConverter(
+        typeof(SubscriptionListMaps),
+        nameof(SubscriptionListMaps.IdentityDecimal)
+    )]
     public decimal TotalAmount { get; set; }
 
-    [AstraValueConverter(typeof(SubscriptionListMaps), nameof(SubscriptionListMaps.IdentityDecimal))]
+    [AstraValueConverter(
+        typeof(SubscriptionListMaps),
+        nameof(SubscriptionListMaps.IdentityDecimal)
+    )]
     public decimal TotalAmountUsd { get; set; }
 
-    [AstraValueConverter(typeof(SubscriptionListMaps), nameof(SubscriptionListMaps.IdentityDecimal))]
+    [AstraValueConverter(
+        typeof(SubscriptionListMaps),
+        nameof(SubscriptionListMaps.IdentityDecimal)
+    )]
     public decimal ExchangeRateToUsd { get; set; }
 
     public string? AppliedPromotionName { get; set; }
 
-    [AstraValueConverter(typeof(SubscriptionListMaps), nameof(SubscriptionListMaps.IdentityDecimal))]
+    [AstraValueConverter(
+        typeof(SubscriptionListMaps),
+        nameof(SubscriptionListMaps.IdentityDecimal)
+    )]
     public decimal PromotionDiscount { get; set; }
 
     public string RefundType { get; set; } = string.Empty;
 
-    [AstraValueConverter(typeof(SubscriptionListMaps), nameof(SubscriptionListMaps.IdentityDecimal))]
+    [AstraValueConverter(
+        typeof(SubscriptionListMaps),
+        nameof(SubscriptionListMaps.IdentityDecimal)
+    )]
     public decimal RefundAmount { get; set; }
 
-    [AstraValueConverter(typeof(SubscriptionListMaps), nameof(SubscriptionListMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(SubscriptionListMaps),
+        nameof(SubscriptionListMaps.IdentityNullableDateTime)
+    )]
     public DateTime? RefundedAt { get; set; }
 
     public string? RefundReason { get; set; }

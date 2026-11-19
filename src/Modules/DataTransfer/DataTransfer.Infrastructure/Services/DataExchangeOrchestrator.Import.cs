@@ -28,7 +28,9 @@ public sealed partial class DataExchangeOrchestrator
     {
         var tenantId = ResolveTenantIdOrEmpty();
         if (tenantId == Guid.Empty)
-            return Result.Failure<DataExchangeExecuteImportResponseDto>(Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first."));
+            return Result.Failure<DataExchangeExecuteImportResponseDto>(
+                Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first.")
+            );
 
         if (
             request.RunInBackground
@@ -51,11 +53,23 @@ public sealed partial class DataExchangeOrchestrator
             request.SheetMappings
         );
         if (sheetSpecs.Count == 0)
-            return Result.Failure<DataExchangeExecuteImportResponseDto>(Error.Validation("DataTransfer.MissingMappings", "Map at least one column before importing."));
+            return Result.Failure<DataExchangeExecuteImportResponseDto>(
+                Error.Validation(
+                    "DataTransfer.MissingMappings",
+                    "Map at least one column before importing."
+                )
+            );
 
         foreach (var spec in sheetSpecs)
         {
-            var gate = await EnsureImportGateAsync(tenantId, spec.EntityKey, spec.Mode, request.IsMultiSheet, requireWriteModes: true, ct);
+            var gate = await EnsureImportGateAsync(
+                tenantId,
+                spec.EntityKey,
+                spec.Mode,
+                request.IsMultiSheet,
+                requireWriteModes: true,
+                ct
+            );
             if (gate.IsFailure)
                 return Result.Failure<DataExchangeExecuteImportResponseDto>(gate.Error);
         }
@@ -84,7 +98,8 @@ public sealed partial class DataExchangeOrchestrator
             return Result.Failure<DataExchangeExecuteImportResponseDto>(
                 Error.Validation(
                     "DataTransfer.QuotaExceeded",
-                    dryRun.Value.QuotaDenialReason ?? "Tenant quota exceeded for requested new records."
+                    dryRun.Value.QuotaDenialReason
+                        ?? "Tenant quota exceeded for requested new records."
                 )
             );
         }
@@ -106,10 +121,18 @@ public sealed partial class DataExchangeOrchestrator
         var stagingKey = BuildStagingBlobKey(tenantId, request.UploadId, ext);
         var primaryProviderResult = ResolveProviderResult(request.EntityKey);
         if (primaryProviderResult.IsFailure)
-            return Result.Failure<DataExchangeExecuteImportResponseDto>(primaryProviderResult.Error);
+            return Result.Failure<DataExchangeExecuteImportResponseDto>(
+                primaryProviderResult.Error
+            );
 
-        var (primaryDesc, _) = await BuildEffectiveDescriptorAsync(tenantId, primaryProviderResult.Value, ct);
-        var sheetDescriptors = new Dictionary<string, DataExchangeEntityDescriptor>(StringComparer.OrdinalIgnoreCase)
+        var (primaryDesc, _) = await BuildEffectiveDescriptorAsync(
+            tenantId,
+            primaryProviderResult.Value,
+            ct
+        );
+        var sheetDescriptors = new Dictionary<string, DataExchangeEntityDescriptor>(
+            StringComparer.OrdinalIgnoreCase
+        )
         {
             [request.EntityKey] = primaryDesc,
         };
@@ -119,9 +142,15 @@ public sealed partial class DataExchangeOrchestrator
             {
                 var specProviderResult = ResolveProviderResult(spec.EntityKey);
                 if (specProviderResult.IsFailure)
-                    return Result.Failure<DataExchangeExecuteImportResponseDto>(specProviderResult.Error);
+                    return Result.Failure<DataExchangeExecuteImportResponseDto>(
+                        specProviderResult.Error
+                    );
 
-                var (specDesc, _) = await BuildEffectiveDescriptorAsync(tenantId, specProviderResult.Value, ct);
+                var (specDesc, _) = await BuildEffectiveDescriptorAsync(
+                    tenantId,
+                    specProviderResult.Value,
+                    ct
+                );
                 sheetDescriptors[spec.EntityKey] = specDesc;
             }
         }
@@ -150,21 +179,29 @@ public sealed partial class DataExchangeOrchestrator
                 var rt = sDesc.QuotaResourceType.Trim();
                 if (!requestedByResource.ContainsKey(rt))
                     resourceOrder.Add(rt);
-                requestedByResource[rt] = requestedByResource.GetValueOrDefault(rt) + summary.EstimatedNewInserts;
+                requestedByResource[rt] =
+                    requestedByResource.GetValueOrDefault(rt) + summary.EstimatedNewInserts;
             }
         }
 
         if (!string.IsNullOrWhiteSpace(primaryDesc.QuotaResourceType))
         {
             var primaryRt = primaryDesc.QuotaResourceType.Trim();
-            if (requestedByResource.TryGetValue(primaryRt, out var primaryCount) && primaryCount > 0)
+            if (
+                requestedByResource.TryGetValue(primaryRt, out var primaryCount)
+                && primaryCount > 0
+            )
                 resourceRequests.Add((primaryRt, primaryCount));
         }
 
         foreach (var rt in resourceOrder)
         {
             if (
-                !string.Equals(rt, primaryDesc.QuotaResourceType?.Trim(), StringComparison.OrdinalIgnoreCase)
+                !string.Equals(
+                    rt,
+                    primaryDesc.QuotaResourceType?.Trim(),
+                    StringComparison.OrdinalIgnoreCase
+                )
                 && requestedByResource[rt] > 0
             )
             {
@@ -175,9 +212,10 @@ public sealed partial class DataExchangeOrchestrator
         var reservedLeases = new List<DataTransferQuotaLeaseSpec>(resourceRequests.Count);
         foreach (var (resourceType, estimatedInserts) in resourceRequests)
         {
-            var leaseKey = resourceRequests.Count == 1
-                ? $"datatransfer:{request.UploadId:N}"
-                : $"datatransfer:{request.UploadId:N}:{resourceType}";
+            var leaseKey =
+                resourceRequests.Count == 1
+                    ? $"datatransfer:{request.UploadId:N}"
+                    : $"datatransfer:{request.UploadId:N}:{resourceType}";
 
             var lease = await _quotaCounter.TryReserveSlotsAsync(
                 tenantId,
@@ -190,7 +228,11 @@ public sealed partial class DataExchangeOrchestrator
             if (!lease.Allowed)
             {
                 foreach (var held in reservedLeases)
-                    await _quotaCounter.ReconcileReservationLeaseAsync(held.LeaseId, 0, CancellationToken.None);
+                    await _quotaCounter.ReconcileReservationLeaseAsync(
+                        held.LeaseId,
+                        0,
+                        CancellationToken.None
+                    );
 
                 return Result.Failure<DataExchangeExecuteImportResponseDto>(
                     Error.Validation(
@@ -203,32 +245,42 @@ public sealed partial class DataExchangeOrchestrator
             if (lease.LeaseId.HasValue)
             {
                 reservedLeases.Add(
-                    new DataTransferQuotaLeaseSpec(resourceType, lease.LeaseId.Value, lease.ReservedCount)
+                    new DataTransferQuotaLeaseSpec(
+                        resourceType,
+                        lease.LeaseId.Value,
+                        lease.ReservedCount
+                    )
                 );
             }
         }
 
-        var targetQuotaResourceType = reservedLeases.Count > 0
-            ? reservedLeases[0].ResourceType
+        var targetQuotaResourceType =
+            reservedLeases.Count > 0 ? reservedLeases[0].ResourceType
             : !string.IsNullOrWhiteSpace(primaryDesc.QuotaResourceType)
                 ? primaryDesc.QuotaResourceType.Trim()
-                : sheetSpecs
-                    .Select(s => sheetDescriptors[s.EntityKey].QuotaResourceType)
-                    .FirstOrDefault(r => !string.IsNullOrWhiteSpace(r));
+            : sheetSpecs
+                .Select(s => sheetDescriptors[s.EntityKey].QuotaResourceType)
+                .FirstOrDefault(r => !string.IsNullOrWhiteSpace(r));
 
         Guid? quotaLeaseId = reservedLeases.Count > 0 ? reservedLeases[0].LeaseId : null;
         var reservedSlots = reservedLeases.Sum(l => l.ReservedSlots);
 
-        var serializedSheetPlan = reservedLeases.Count > 1
-            ? JsonSerializer.Serialize(new DataTransferJobPlanEnvelope(sheetSpecs, reservedLeases), JsonOpts)
-            : JsonSerializer.Serialize(sheetSpecs, JsonOpts);
+        var serializedSheetPlan =
+            reservedLeases.Count > 1
+                ? JsonSerializer.Serialize(
+                    new DataTransferJobPlanEnvelope(sheetSpecs, reservedLeases),
+                    JsonOpts
+                )
+                : JsonSerializer.Serialize(sheetSpecs, JsonOpts);
 
         var actorSnapshot = DataExchangeAmbientContext.Capture(_currentUser);
         var job = new DataTransferJob
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            Kind = request.IsMultiSheet ? DataTransferJobKind.MultiSheetMigration : DataTransferJobKind.Import,
+            Kind = request.IsMultiSheet
+                ? DataTransferJobKind.MultiSheetMigration
+                : DataTransferJobKind.Import,
             EntityKey = request.EntityKey,
             IsMultiSheet = request.IsMultiSheet,
             ImportMode = request.Mode.ToString(),
@@ -243,8 +295,12 @@ public sealed partial class DataExchangeOrchestrator
             QuotaLeaseId = quotaLeaseId,
             ReservedQuotaSlots = reservedSlots,
             SourceBlobKey = stagingKey,
-            ActorSnapshotJson = actorSnapshot is null ? null : JsonSerializer.Serialize(actorSnapshot, JsonOpts),
-            MappingJson = request.Mappings is null ? null : JsonSerializer.Serialize(request.Mappings, JsonOpts),
+            ActorSnapshotJson = actorSnapshot is null
+                ? null
+                : JsonSerializer.Serialize(actorSnapshot, JsonOpts),
+            MappingJson = request.Mappings is null
+                ? null
+                : JsonSerializer.Serialize(request.Mappings, JsonOpts),
             SheetMappingsJson = serializedSheetPlan,
             TimeZoneId = request.TimeZoneId,
             ExpiresAtUtc = DateTime.UtcNow.AddHours(24),
@@ -258,7 +314,11 @@ public sealed partial class DataExchangeOrchestrator
         catch
         {
             foreach (var held in reservedLeases)
-                await _quotaCounter.ReconcileReservationLeaseAsync(held.LeaseId, 0, CancellationToken.None);
+                await _quotaCounter.ReconcileReservationLeaseAsync(
+                    held.LeaseId,
+                    0,
+                    CancellationToken.None
+                );
             throw;
         }
 
@@ -269,7 +329,10 @@ public sealed partial class DataExchangeOrchestrator
             {
                 var (executedResult, ephemeralCredentials) = await ExecuteJobCoreAsync(job, ct);
                 return Result.Success(
-                    executedResult with { EphemeralCredentials = ephemeralCredentials }
+                    executedResult with
+                    {
+                        EphemeralCredentials = ephemeralCredentials,
+                    }
                 );
             }
             catch (Exception ex) when (OwaspSpreadsheetSecurityValidator.IsFileParseException(ex))
@@ -278,7 +341,8 @@ public sealed partial class DataExchangeOrchestrator
                     Error.Validation("DataTransfer.InvalidFile", ex.Message)
                 );
             }
-            catch (Exception ex) when (OwaspSpreadsheetSecurityValidator.IsStorageTransportException(ex))
+            catch (Exception ex)
+                when (OwaspSpreadsheetSecurityValidator.IsStorageTransportException(ex))
             {
                 return Result.Failure<DataExchangeExecuteImportResponseDto>(
                     Error.ServiceUnavailable(

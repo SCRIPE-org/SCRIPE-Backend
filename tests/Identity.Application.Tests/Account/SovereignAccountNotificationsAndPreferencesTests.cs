@@ -52,7 +52,10 @@ public sealed class SovereignAccountNotificationsAndPreferencesTests
             },
         };
 
-        var actual = NotificationService.IsWithinQuietHours(prefs, new TimeSpan(nowHour, nowMin, 0));
+        var actual = NotificationService.IsWithinQuietHours(
+            prefs,
+            new TimeSpan(nowHour, nowMin, 0)
+        );
         Assert.Equal(expectedQuiet, actual);
     }
 
@@ -102,9 +105,10 @@ public sealed class SovereignAccountNotificationsAndPreferencesTests
             _ctx.IdEncryption,
             _ctx.Localizer
         );
-        _ctx.Sender
-            .Send(Arg.Any<GetAccountNotificationsQuery>(), Arg.Any<CancellationToken>())
-            .Returns(ci => queryHandler.Handle(ci.Arg<GetAccountNotificationsQuery>(), CancellationToken.None));
+        _ctx.Sender.Send(Arg.Any<GetAccountNotificationsQuery>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+                queryHandler.Handle(ci.Arg<GetAccountNotificationsQuery>(), CancellationToken.None)
+            );
 
         var updateHandler = new UpdateAccountNotificationsCommandHandler(
             _ctx.CurrentUser,
@@ -157,8 +161,8 @@ public sealed class SovereignAccountNotificationsAndPreferencesTests
         );
 
         Assert.True(testResult.IsSuccess);
-        await _ctx.NotificationService
-            .Received(1)
+        await _ctx
+            .NotificationService.Received(1)
             .SendAsync(
                 Arg.Any<string>(),
                 Arg.Any<string>(),
@@ -193,8 +197,14 @@ public sealed class SovereignAccountNotificationsAndPreferencesTests
             ThemeMode = "dark",
         };
 
-        _ctx.SovereignRepo.GetOrCreatePreferenceAsync(adminId, tenantId, Arg.Any<CancellationToken>()).Returns(pref);
-        _ctx.SovereignRepo.GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>()).Returns(pref);
+        _ctx.SovereignRepo.GetOrCreatePreferenceAsync(
+                adminId,
+                tenantId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(pref);
+        _ctx.SovereignRepo.GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(pref);
 
         var getHandler = new GetAccountPreferencesQueryHandler(
             _ctx.CurrentUser,
@@ -202,9 +212,10 @@ public sealed class SovereignAccountNotificationsAndPreferencesTests
             _ctx.Localizer
         );
 
-        _ctx.Sender
-            .Send(Arg.Any<GetAccountPreferencesQuery>(), Arg.Any<CancellationToken>())
-            .Returns(ci => getHandler.Handle(ci.Arg<GetAccountPreferencesQuery>(), CancellationToken.None));
+        _ctx.Sender.Send(Arg.Any<GetAccountPreferencesQuery>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+                getHandler.Handle(ci.Arg<GetAccountPreferencesQuery>(), CancellationToken.None)
+            );
 
         var updateHandler = new UpdateAccountPreferencesCommandHandler(
             _ctx.CurrentUser,
@@ -216,7 +227,10 @@ public sealed class SovereignAccountNotificationsAndPreferencesTests
 
         var result = await updateHandler.Handle(
             new UpdateAccountPreferencesCommand(
-                new UpdateAccountPreferencesRequest(ThemeMode: "light", ToastPosition: "bottom-center")
+                new UpdateAccountPreferencesRequest(
+                    ThemeMode: "light",
+                    ToastPosition: "bottom-center"
+                )
             ),
             CancellationToken.None
         );
@@ -270,11 +284,17 @@ public sealed class SovereignAccountNotificationsAndPreferencesTests
     {
         IInvalidatesCache[] commands =
         [
-            new CreateAccountGovernanceActionCommand(new CreateAccountGovernanceActionRequest("DelegateAuthority")),
+            new CreateAccountGovernanceActionCommand(
+                new CreateAccountGovernanceActionRequest("DelegateAuthority")
+            ),
             new RevokeAccountDelegationCommand("enc_1"),
-            new CreateAccountIntegrationItemCommand(new CreateAccountIntegrationItemRequest("PAT", "CLI")),
+            new CreateAccountIntegrationItemCommand(
+                new CreateAccountIntegrationItemRequest("PAT", "CLI")
+            ),
             new DeleteAccountIntegrationItemCommand("PAT", "enc_1"),
-            new CreateAccountPlanActionCommand(new CreateAccountPlanActionRequest("RotateSupportPin")),
+            new CreateAccountPlanActionCommand(
+                new CreateAccountPlanActionRequest("RotateSupportPin")
+            ),
             new SendTestAccountNotificationCommand("Security"),
             new UpdateAccountNotificationsCommand(new UpdateAccountNotificationsRequest()),
             new UpdateAccountPreferencesCommand(new UpdateAccountPreferencesRequest()),

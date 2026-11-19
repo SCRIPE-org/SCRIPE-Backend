@@ -14,6 +14,7 @@ public sealed class VerifyMagicLinkLoginCommandValidator
     public VerifyMagicLinkLoginCommandValidator()
     {
         RuleFor(v => v.Token).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.TenantId).MaximumLength(200).When(v => v.TenantId != null);
         RuleFor(v => v.IpAddress).MaximumLength(200).When(v => v.IpAddress != null);
     }
 }

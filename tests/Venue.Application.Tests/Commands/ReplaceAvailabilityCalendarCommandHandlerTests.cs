@@ -247,7 +247,10 @@ public sealed class ReplaceAvailabilityCalendarCommandHandlerTests
             .Returns(snapshot);
 
         var result = await _handler.Handle(
-            Command() with { RowVersion = [9, 9, 9, 9] },
+            Command() with
+            {
+                RowVersion = [9, 9, 9, 9],
+            },
             CancellationToken.None
         );
 

@@ -97,22 +97,10 @@ public class UserMapsTests
         dto.IsEmailVerified.Should().BeTrue();
 
         // CRITICAL: Verify sensitive properties do not exist on UserDto
-        typeof(UserDto)
-            .GetProperty("PasswordHash")
-            .Should()
-            .BeNull();
-        typeof(UserDto)
-            .GetProperty("TwoFactorSecret")
-            .Should()
-            .BeNull();
-        typeof(UserDto)
-            .GetProperty("BackupCodesJson")
-            .Should()
-            .BeNull();
-        typeof(UserDto)
-            .GetProperty("LastTwoFactorCodeUsed")
-            .Should()
-            .BeNull();
+        typeof(UserDto).GetProperty("PasswordHash").Should().BeNull();
+        typeof(UserDto).GetProperty("TwoFactorSecret").Should().BeNull();
+        typeof(UserDto).GetProperty("BackupCodesJson").Should().BeNull();
+        typeof(UserDto).GetProperty("LastTwoFactorCodeUsed").Should().BeNull();
     }
 
     [Fact]

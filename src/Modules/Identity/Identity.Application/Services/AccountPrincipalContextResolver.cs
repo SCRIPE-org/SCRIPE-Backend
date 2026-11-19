@@ -66,15 +66,15 @@ public sealed class AccountPrincipalContextResolver : IAccountPrincipalContextRe
 
         var activeTenantName = isPlatformAdmin
             ? null
-            : (!string.IsNullOrWhiteSpace(admin.Tenant?.Name)
-                ? admin.Tenant.Name
-                : activeMembership?.TenantName ?? admin.ClubAffiliation);
+            : (
+                !string.IsNullOrWhiteSpace(admin.Tenant?.Name)
+                    ? admin.Tenant.Name
+                    : activeMembership?.TenantName ?? admin.ClubAffiliation
+            );
 
         var activeBranchName = isPlatformAdmin
             ? null
-            : (!string.IsNullOrWhiteSpace(admin.ActiveBranchName)
-                ? admin.ActiveBranchName
-                : null);
+            : (!string.IsNullOrWhiteSpace(admin.ActiveBranchName) ? admin.ActiveBranchName : null);
 
         var availableBranches = isPlatformAdmin
             ? Array.Empty<AccountBranchOptionDto>()
@@ -90,8 +90,7 @@ public sealed class AccountPrincipalContextResolver : IAccountPrincipalContextRe
         var isSolePrimaryOwner = false;
         if (hasStandingRootAuthority)
         {
-            isSolePrimaryOwner =
-                await _sovereignRepo.CountActivePlatformSuperAdminsAsync(ct) <= 1;
+            isSolePrimaryOwner = await _sovereignRepo.CountActivePlatformSuperAdminsAsync(ct) <= 1;
         }
         else if (!isPlatformAdmin && activeTenantGuid.HasValue)
         {
@@ -109,9 +108,9 @@ public sealed class AccountPrincipalContextResolver : IAccountPrincipalContextRe
 
         var controlPlaneLabel = isPlatformAdmin
             ? "Platform Sovereign"
-            : (!string.IsNullOrWhiteSpace(activeTenantName)
-                ? activeTenantName
-                : "Tenant Workspace");
+            : (
+                !string.IsNullOrWhiteSpace(activeTenantName) ? activeTenantName : "Tenant Workspace"
+            );
 
         return new AccountPrincipalContextDto(
             PrincipalKind: principalKind,

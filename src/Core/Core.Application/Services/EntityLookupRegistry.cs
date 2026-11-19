@@ -200,7 +200,9 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
             : Result.Success(row.Item);
     }
 
-    public async Task<Result<IReadOnlyDictionary<string, EntityLookupItem>>> ResolveByNaturalKeysBatchAsync(
+    public async Task<
+        Result<IReadOnlyDictionary<string, EntityLookupItem>>
+    > ResolveByNaturalKeysBatchAsync(
         string entityTypeKey,
         IReadOnlyList<string> naturalKeys,
         CancellationToken ct = default

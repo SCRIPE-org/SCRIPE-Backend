@@ -9,7 +9,9 @@ namespace Core.Application.DataExchange;
 /// </summary>
 public static class DeterministicGuid
 {
-    public static readonly Guid DataExchangeNamespace = Guid.Parse("7d59c9c8-4f6a-4c3e-9a4e-1b2c3d4e5f6a");
+    public static readonly Guid DataExchangeNamespace = Guid.Parse(
+        "7d59c9c8-4f6a-4c3e-9a4e-1b2c3d4e5f6a"
+    );
 
     public static Guid CreateV5(Guid namespaceId, string name)
     {

@@ -21,5 +21,6 @@ public sealed record RemovePasskeyCommand(string PasskeyId, string? StepUpToken 
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when a passkey is removed.</summary>
-    public string[] CachePrefixesToInvalidate => ["Passkeys:", "Auth:", "Admin:", "AccountDossier:"];
+    public string[] CachePrefixesToInvalidate =>
+        ["Passkeys:", "Auth:", "Admin:", "AccountDossier:"];
 }

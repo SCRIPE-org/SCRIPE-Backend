@@ -1,5 +1,6 @@
 using Core.Application.Common;
 using Core.Application.Localization;
+using Identity.Application.Services;
 using Identity.Application.Validation;
 using Identity.Domain.Entities;
 
@@ -19,6 +20,16 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
         CancellationToken ct
     )
     {
+        if (
+            _currentUser.TenantId.HasValue
+            || _currentUser.ContextTenantId.HasValue
+            || !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+            || !AccountScopePolicyHelper.HasPermission(_currentUser, "system_settings.update")
+        )
+        {
+            return AccountScopePolicyHelper.Forbidden(_l);
+        }
+
         var existingSys = await _customizationRepo.GetSystemSettingsAsync(ct);
         if (
             existingSys != null
@@ -30,15 +41,15 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
             var conflictMsg = _l["entity.concurrencyConflict"];
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
-                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
                     ? "System settings were modified by another operation. Please refresh and retry."
                     : conflictMsg
             );
         }
 
         var sysSettings =
-            existingSys
-            ?? new Identity.Domain.Entities.SystemSettings { Id = Guid.NewGuid() };
+            existingSys ?? new Identity.Domain.Entities.SystemSettings { Id = Guid.NewGuid() };
 
         // Map tenant branding fields → system default fields
         if (request.LogoUrl != null)
@@ -94,7 +105,8 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
             var conflictMsg = _l["entity.concurrencyConflict"];
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
-                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
                     ? "System settings were modified by another operation. Please refresh and retry."
                     : conflictMsg
             );

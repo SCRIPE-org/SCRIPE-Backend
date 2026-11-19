@@ -25,21 +25,23 @@ public class AdminPasskeyRepository : Repository<AdminPasskey, Guid>, IAdminPass
         if (string.IsNullOrWhiteSpace(credentialId))
             return null;
 
-        var (b64Url, standardPadded, standardUnpadded, b64UrlPadded, raw) =
-            NormalizeCredentialId(credentialId);
-
-        return await AsQueryable().FirstOrDefaultAsync(
-            p =>
-                !p.IsDeleted
-                && (
-                    p.CredentialId == raw
-                    || p.CredentialId == b64Url
-                    || p.CredentialId == standardPadded
-                    || p.CredentialId == standardUnpadded
-                    || p.CredentialId == b64UrlPadded
-                ),
-            ct
+        var (b64Url, standardPadded, standardUnpadded, b64UrlPadded, raw) = NormalizeCredentialId(
+            credentialId
         );
+
+        return await AsQueryable()
+            .FirstOrDefaultAsync(
+                p =>
+                    !p.IsDeleted
+                    && (
+                        p.CredentialId == raw
+                        || p.CredentialId == b64Url
+                        || p.CredentialId == standardPadded
+                        || p.CredentialId == standardUnpadded
+                        || p.CredentialId == b64UrlPadded
+                    ),
+                ct
+            );
     }
 
     /// <inheritdoc />
@@ -63,21 +65,23 @@ public class AdminPasskeyRepository : Repository<AdminPasskey, Guid>, IAdminPass
         if (string.IsNullOrWhiteSpace(credentialId))
             return false;
 
-        var (b64Url, standardPadded, standardUnpadded, b64UrlPadded, raw) =
-            NormalizeCredentialId(credentialId);
-
-        return await AsNoTracking().AnyAsync(
-            p =>
-                !p.IsDeleted
-                && (
-                    p.CredentialId == raw
-                    || p.CredentialId == b64Url
-                    || p.CredentialId == standardPadded
-                    || p.CredentialId == standardUnpadded
-                    || p.CredentialId == b64UrlPadded
-                ),
-            ct
+        var (b64Url, standardPadded, standardUnpadded, b64UrlPadded, raw) = NormalizeCredentialId(
+            credentialId
         );
+
+        return await AsNoTracking()
+            .AnyAsync(
+                p =>
+                    !p.IsDeleted
+                    && (
+                        p.CredentialId == raw
+                        || p.CredentialId == b64Url
+                        || p.CredentialId == standardPadded
+                        || p.CredentialId == standardUnpadded
+                        || p.CredentialId == b64UrlPadded
+                    ),
+                ct
+            );
     }
 
     private static (
@@ -99,8 +103,7 @@ public class AdminPasskeyRepository : Repository<AdminPasskey, Guid>, IAdminPass
             rem > 0
                 ? standardUnpadded.PadRight(standardUnpadded.Length + (4 - rem), '=')
                 : standardUnpadded;
-        var b64UrlPadded =
-            rem > 0 ? b64Url.PadRight(b64Url.Length + (4 - rem), '=') : b64Url;
+        var b64UrlPadded = rem > 0 ? b64Url.PadRight(b64Url.Length + (4 - rem), '=') : b64Url;
 
         return (b64Url, standardPadded, standardUnpadded, b64UrlPadded, raw);
     }

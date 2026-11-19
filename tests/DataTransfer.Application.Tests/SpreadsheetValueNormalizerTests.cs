@@ -193,10 +193,7 @@ public sealed class SpreadsheetValueNormalizerTests
     [InlineData("**", false)]
     [InlineData("Real Value", false)]
     [InlineData(null, false)]
-    public void LooksLikeMaskedSentinel_DetectsRedactedSentinelsOnly(
-        string? value,
-        bool expected
-    )
+    public void LooksLikeMaskedSentinel_DetectsRedactedSentinelsOnly(string? value, bool expected)
     {
         SpreadsheetValueNormalizer.LooksLikeMaskedSentinel(value).Should().Be(expected);
     }

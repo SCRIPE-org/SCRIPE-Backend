@@ -16,7 +16,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "personal_access_tokens",
                 type: "character varying(500)",
                 maxLength: 500,
-                nullable: true);
+                nullable: true
+            );
         }
 
         /// <inheritdoc />
@@ -25,7 +26,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
             migrationBuilder.DropColumn(
                 name: "description",
                 schema: "identity",
-                table: "personal_access_tokens");
+                table: "personal_access_tokens"
+            );
         }
     }
 }

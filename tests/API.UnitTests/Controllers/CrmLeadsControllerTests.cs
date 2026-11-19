@@ -1,6 +1,6 @@
 using API.Controllers.CRM;
-using AstraFlow.Mediator;
 using AstraFlow.Assertions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using CRM.Application.Commands.Leads;
@@ -465,26 +465,11 @@ public sealed class CrmLeadsControllerTests
     }
 
     [Fact]
-    public async Task AdminAuthController_LinkExternalAccount_DispatchesCommandAndEmitsReplayHeaderOnReplay()
+    public async Task AdminAuthController_Verify2FA_DispatchesCommandAndEmitsReplayHeaderOnReplay()
     {
-        var adminId = Guid.NewGuid();
-        var idpId = Guid.NewGuid();
-        var httpContext = new DefaultHttpContext
-        {
-            User = new System.Security.Claims.ClaimsPrincipal(
-                new System.Security.Claims.ClaimsIdentity(
-                    [
-                        new System.Security.Claims.Claim(
-                            System.Security.Claims.ClaimTypes.NameIdentifier,
-                            adminId.ToString()
-                        ),
-                    ],
-                    "TestAuth"
-                )
-            ),
-        };
+        var httpContext = new DefaultHttpContext();
         var ambient = new Core.Application.Idempotency.IdempotencyContext();
-        ambient.SetIdempotencyKey("idem-ext-link-1");
+        ambient.SetIdempotencyKey("idem-verify-2fa-1");
         using var _ = Core.Application.Idempotency.IdempotencyContext.BeginAmbientScope(ambient);
 
         var controller = new API.Controllers.AdminAuthController(_mediator)
@@ -492,33 +477,31 @@ public sealed class CrmLeadsControllerTests
             ControllerContext = new ControllerContext { HttpContext = httpContext },
         };
 
-        var linkedDto = new global::Identity.Application.Commands.Auth.LinkedExternalLoginDto(
-            Guid.NewGuid(),
-            "google",
-            "admin@example.test"
+        var verifyResult = new global::Identity.Application.Commands.Auth.Verify2FAResult(
+            "jwt-1",
+            "refresh-1",
+            DateTime.UtcNow.AddHours(1)
         );
 
         _mediator
             .Send(
-                Arg.Is<global::Identity.Application.Commands.Auth.LinkAdminExternalAccountCommand>(
-                    c =>
-                        c.AdminId == adminId
-                        && c.IdentityProviderId == idpId
-                        && c.IdempotencyKey == "idem-ext-link-1"
+                Arg.Is<global::Identity.Application.Commands.Auth.Verify2FACommand>(c =>
+                    c.TwoFactorPendingToken == "pending-tok-1"
+                    && c.TwoFactorCode == "123456"
+                    && c.IdempotencyKey == "idem-verify-2fa-1"
                 ),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(Result.Replay(linkedDto));
+            .Returns(Result.Replay(verifyResult));
 
-        var response = await controller.LinkExternalAccount(
-            new API.Controllers.LinkExternalAccountRequest(
-                idpId,
-                "google",
-                "sub-123",
-                "admin@example.test",
-                "Admin"
-            ),
-            CancellationToken.None
+        var response = await controller.Verify2FA(
+            new global::Identity.Application.DTOs.Auth.Verify2FARequest(
+                "",
+                null,
+                "123456",
+                TwoFactorPendingToken: "pending-tok-1",
+                StaySignedIn: true
+            )
         );
 
         response.Should().BeOfType<OkObjectResult>();

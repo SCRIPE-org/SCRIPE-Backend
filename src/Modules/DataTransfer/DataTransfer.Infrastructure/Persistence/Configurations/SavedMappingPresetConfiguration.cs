@@ -22,6 +22,11 @@ public sealed class SavedMappingPresetConfiguration : IEntityTypeConfiguration<S
         builder.Property(x => x.MappingJson).IsRequired();
         builder.Property(x => x.RowVersion).IsConcurrencyToken();
 
-        builder.HasIndex(x => new { x.TenantId, x.EntityKey, x.Name });
+        builder.HasIndex(x => new
+        {
+            x.TenantId,
+            x.EntityKey,
+            x.Name,
+        });
     }
 }

@@ -18,6 +18,7 @@ public sealed class UpdateIdentityProviderCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateIdentityProviderCommandHandler"/>.
@@ -26,13 +27,15 @@ public sealed class UpdateIdentityProviderCommandHandler
         IIdentityProviderRepository repository,
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ICurrentUser currentUser
     )
     {
         _repository = repository;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
     /// <summary>
@@ -45,8 +48,15 @@ public sealed class UpdateIdentityProviderCommandHandler
             return Result.Failure(Error.NotFound("NotFound", _l.NotFound("identityProvider")));
         var id = idDecrypted.Value;
 
+        var (scopeAllowed, scopeTenantId) = IdentityProviderScope.Resolve(
+            _currentUser,
+            request.TargetTenantId
+        );
+        if (!scopeAllowed)
+            return Result.Failure(Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]));
+
         var provider = await _repository.GetByIdAsync(id, ct);
-        if (provider == null)
+        if (provider == null || !IdentityProviderScope.OwnsProvider(provider, scopeTenantId))
             return Result.Failure(Error.NotFound("NotFound", _l.NotFound("identityProvider")));
 
         if (
@@ -58,7 +68,8 @@ public sealed class UpdateIdentityProviderCommandHandler
             var conflictMsg = _l["entity.concurrencyConflict"];
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
-                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
                     ? "The identity provider record was modified by another operation. Please refresh and retry."
                     : conflictMsg
             );
@@ -92,7 +103,8 @@ public sealed class UpdateIdentityProviderCommandHandler
             provider.UserInformationEndpoint = request.UserInformationEndpoint;
         if (request.ClientId != null)
             provider.ClientId = request.ClientId;
-        if (request.ClientSecret != null)
+        // null/blank = keep the stored secret (never encrypt an empty string); otherwise re-encrypt.
+        if (!string.IsNullOrWhiteSpace(request.ClientSecret))
             provider.ClientSecretEncrypted = _idEncryption.EncryptString(request.ClientSecret);
         if (request.Scopes != null)
             provider.Scopes = request.Scopes;
@@ -118,6 +130,10 @@ public sealed class UpdateIdentityProviderCommandHandler
             provider.ButtonLabel = request.ButtonLabel;
         if (request.DisplayOrder.HasValue)
             provider.DisplayOrder = request.DisplayOrder.Value;
+        if (request.IsActive.HasValue)
+            provider.IsActive = request.IsActive.Value;
+        if (request.TrustIdpMfa.HasValue)
+            provider.TrustIdpMfa = request.TrustIdpMfa.Value;
 
         _repository.Update(provider);
         provider.AdvanceRowVersion();
@@ -130,7 +146,8 @@ public sealed class UpdateIdentityProviderCommandHandler
             var conflictMsg = _l["entity.concurrencyConflict"];
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
-                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
                     ? "The identity provider record was modified by another operation. Please refresh and retry."
                     : conflictMsg
             );

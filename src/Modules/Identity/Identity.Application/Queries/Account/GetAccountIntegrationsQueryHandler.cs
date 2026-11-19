@@ -79,13 +79,8 @@ public sealed partial class GetAccountIntegrationsQueryHandler
         var tenantId = admin?.TenantId ?? _currentUser.TenantId;
 
         var ssoLinks =
-            (
-                await _sovereignRepository.GetIdentityProvidersWithLinksAsync(
-                    adminId,
-                    tenantId,
-                    ct
-                )
-            ) ?? [];
+            (await _sovereignRepository.GetIdentityProvidersWithLinksAsync(adminId, tenantId, ct))
+            ?? [];
         var pats = (await _sovereignRepository.GetPersonalAccessTokensAsync(adminId, ct)) ?? [];
 
         var (telemetry, patDailyCounts) = await BuildTelemetryAsync(adminId, pats, ct);
@@ -133,10 +128,7 @@ public sealed partial class GetAccountIntegrationsQueryHandler
                         p.LastUsedAtUtc.HasValue && p.LastUsedAtUtc.Value >= twentyFourHoursAgo;
                     dailyCount = usedToday ? Math.Max(auditedCount, 1) : auditedCount;
                 }
-                else if (
-                    p.LastUsedAtUtc.HasValue
-                    && p.LastUsedAtUtc.Value >= twentyFourHoursAgo
-                )
+                else if (p.LastUsedAtUtc.HasValue && p.LastUsedAtUtc.Value >= twentyFourHoursAgo)
                 {
                     dailyCount = 1;
                 }

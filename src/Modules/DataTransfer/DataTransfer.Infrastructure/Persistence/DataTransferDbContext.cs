@@ -6,19 +6,18 @@ using Microsoft.EntityFrameworkCore;
 namespace DataTransfer.Infrastructure.Persistence;
 
 /// <summary>
-    /// /// DataTransfer module database context.
-    /// /// NOTE: Audit logs and notifications are centralized in the Identity module.
-    /// /// This DbContext does NOT implement IAuditDbContext or INotificationDbContext.
-    /// /// </summary>
+/// /// DataTransfer module database context.
+/// /// NOTE: Audit logs and notifications are centralized in the Identity module.
+/// /// This DbContext does NOT implement IAuditDbContext or INotificationDbContext.
+/// /// </summary>
 public abstract class DataTransferDbContext : BaseDbContext
 {
-public DataTransferDbContext(
-DbContextOptions options,
-DatabaseOptions databaseOptions,
-ICurrentUser? currentUser = null)
-: base(options, databaseOptions, currentUser)
-{
-}
+    public DataTransferDbContext(
+        DbContextOptions options,
+        DatabaseOptions databaseOptions,
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 
     /// <summary>
     /// The logical module name used for schema and connection resolution.
@@ -40,11 +39,11 @@ ICurrentUser? currentUser = null)
     public DbSet<SavedMappingPreset> MappingPresets => Set<SavedMappingPreset>();
     public DbSet<ExternalLegacyKeyMap> ExternalLegacyKeyMaps => Set<ExternalLegacyKeyMap>();
 
-                protected override void OnModelCreating(ModelBuilder modelBuilder)
-                {
-                base.OnModelCreating(modelBuilder);
-                modelBuilder.ApplyConfigurationsFromAssembly(typeof(DataTransferDbContext).Assembly);
-                ApplyTenantFilters(modelBuilder);
-                ApplyRowSecurityFilters(modelBuilder);
-                }
-                }
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(DataTransferDbContext).Assembly);
+        ApplyTenantFilters(modelBuilder);
+        ApplyRowSecurityFilters(modelBuilder);
+    }
+}

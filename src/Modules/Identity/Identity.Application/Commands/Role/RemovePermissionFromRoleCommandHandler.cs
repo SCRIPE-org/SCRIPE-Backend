@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Role;
@@ -21,6 +22,8 @@ public sealed class RemovePermissionFromRoleCommandHandler
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly ITenantGuardianService? _guardianService;
+    private readonly IAdminRepository? _adminRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RemovePermissionFromRoleCommandHandler"/> class.
@@ -32,7 +35,9 @@ public sealed class RemovePermissionFromRoleCommandHandler
         IDataScopeService dataScopeService,
         IAdminPermissionCache permissionCache,
         ILocalizer localizer,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        ITenantGuardianService? guardianService = null,
+        IAdminRepository? adminRepository = null
     )
     {
         _roleRepository = roleRepository;
@@ -42,6 +47,8 @@ public sealed class RemovePermissionFromRoleCommandHandler
         _permissionCache = permissionCache;
         _l = localizer;
         _currentUser = currentUser;
+        _guardianService = guardianService;
+        _adminRepository = adminRepository;
     }
 
     /// <summary>
@@ -92,6 +99,52 @@ public sealed class RemovePermissionFromRoleCommandHandler
             if (!accessibleTenantIds.Contains(role.TenantId.Value))
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
+            }
+        }
+
+        if (role.IsSystem || role.IsPermissionLocked)
+        {
+            return Error.Validation(ErrorCodes.RoleSystemProtected, _l["role.cannotModifySystem"]);
+        }
+
+        if (_guardianService != null)
+        {
+            var guardianResult = await _guardianService.ValidateRolePermissionChange(roleId, ct);
+            if (guardianResult.IsFailure)
+            {
+                return guardianResult;
+            }
+        }
+
+        if (
+            !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+            && _adminRepository != null
+            && _currentUser.Id.HasValue
+        )
+        {
+            var now = DateTime.UtcNow;
+            var caller = await _adminRepository.GetWithRolesAsync(_currentUser.Id.Value, ct);
+            if (caller != null)
+            {
+                var callerBestPriority = caller
+                    .AdminRoles.Where(ar =>
+                        ar.IsActive
+                        && !ar.IsDeleted
+                        && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
+                        && ar.Role != null
+                        && !ar.Role.IsDeleted
+                    )
+                    .Select(ar => ar.Role!.Priority)
+                    .DefaultIfEmpty(int.MaxValue)
+                    .Min();
+                if (role.Priority <= callerBestPriority)
+                {
+                    return AccountScopePolicyHelper.Forbidden(
+                        _l,
+                        ErrorCodes.RoleInsufficientPriority,
+                        "role.insufficientPriority"
+                    );
+                }
             }
         }
 

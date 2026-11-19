@@ -9,6 +9,7 @@ using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Identity.Infrastructure.DataExchange;
 using Identity.Infrastructure.Persistence;
+using Identity.Infrastructure.Persistence.Queries;
 using Identity.Infrastructure.Persistence.Repositories;
 using Identity.Infrastructure.Persistence.Seeding;
 using Identity.Infrastructure.Providers;
@@ -67,6 +68,7 @@ public static partial class DependencyInjection
     {
         services.AddScoped<IAdminRepository, AdminRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IPermissionListProjectionQuery, PermissionListProjectionQuery>();
 
         // Cross-module read contracts (D-12/D-25): mandatory, no permissive no-op default.
         services.AddScoped<IAdminReader, AdminReader>();

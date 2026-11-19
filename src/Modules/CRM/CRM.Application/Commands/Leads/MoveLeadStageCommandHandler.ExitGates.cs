@@ -188,7 +188,9 @@ public sealed partial class MoveLeadStageCommandHandler
         return null;
     }
 
-    private static readonly HashSet<string> ReservedWorkflowEvaluationKeys = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> ReservedWorkflowEvaluationKeys = new(
+        StringComparer.OrdinalIgnoreCase
+    )
     {
         "userRoles",
         "approvedByRoles",
@@ -201,7 +203,7 @@ public sealed partial class MoveLeadStageCommandHandler
         "lastTransitionActorUserId",
         "__proto__",
         "constructor",
-        "prototype"
+        "prototype",
     };
 
     private static Dictionary<string, string?> BuildLeadRecordFields(
@@ -220,7 +222,9 @@ public sealed partial class MoveLeadStageCommandHandler
             ["qualificationNotes"] = !string.IsNullOrWhiteSpace(lead.QualificationNotes)
                 ? lead.QualificationNotes
                 : lead.Notes,
-            ["partyId"] = (lead.VerifiedPartyId ?? lead.OrganizationPartyId ?? lead.PersonPartyId)?.ToString(),
+            ["partyId"] = (
+                lead.VerifiedPartyId ?? lead.OrganizationPartyId ?? lead.PersonPartyId
+            )?.ToString(),
             ["accountId"] = lead.AccountId?.ToString(),
             ["contactId"] = (lead.PersonPartyId ?? lead.ConvertedContactId)?.ToString(),
             ["ownerUserId"] = lead.OwnerUserId?.ToString(),

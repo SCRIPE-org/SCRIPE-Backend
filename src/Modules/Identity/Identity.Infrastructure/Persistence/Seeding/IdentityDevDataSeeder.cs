@@ -1,7 +1,9 @@
+using Core.Application.Abstractions;
 using Core.Infrastructure.Architecture;
 using Identity.Application.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using OpenIddict.Abstractions;
 
 namespace Identity.Infrastructure.Persistence.Seeding;
 
@@ -55,10 +57,20 @@ public partial class IdentityDevDataSeeder : IModuleDevDataSeeder
         await SeedAuditLogsAsync(context, logger, ct);
 
         // ── 6. Identity Providers (OIDC / OAuth2 SSO) ─────────────────────────
-        await SeedIdentityProvidersAsync(context, logger, ct);
+        await SeedIdentityProvidersAsync(
+            context,
+            scope.ServiceProvider.GetRequiredService<IIdEncryptionService>(),
+            logger,
+            ct
+        );
 
         // ── 7. OAuth Applications (Mobile App & Client Portals) ───────────────
-        await SeedOAuthApplicationsAsync(context, logger, ct);
+        await SeedOAuthApplicationsAsync(
+            context,
+            scope.ServiceProvider.GetService<IOpenIddictApplicationManager>(),
+            logger,
+            ct
+        );
 
         // ── 8. Sovereign Account World v3.0 Bounded Entities ─────────────────
         await SeedSovereignAccountWorldDataAsync(context, logger, ct);

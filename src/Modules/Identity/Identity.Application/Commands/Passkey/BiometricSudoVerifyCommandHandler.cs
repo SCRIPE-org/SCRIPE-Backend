@@ -160,12 +160,12 @@ public sealed class BiometricSudoVerifyHandler
                 isUserHandleOwner: (_, handle, _) =>
                     Task.FromResult(
                         handle is null
-                        || handle.Length == 0
-                        || (
-                            passkey.UserHandle is { Length: > 0 }
-                                ? passkey.UserHandle.SequenceEqual(handle)
-                                : handle.Length == 16 && new Guid(handle) == adminId.Value
-                        )
+                            || handle.Length == 0
+                            || (
+                                passkey.UserHandle is { Length: > 0 }
+                                    ? passkey.UserHandle.SequenceEqual(handle)
+                                    : handle.Length == 16 && new Guid(handle) == adminId.Value
+                            )
                     ),
                 expectedOrigin: consumedChallenge.Origin,
                 ct: ct
@@ -199,11 +199,7 @@ public sealed class BiometricSudoVerifyHandler
         SudoVerifyResponseDto ticket;
         try
         {
-            ticket = await _sudoService.IssueElevationTicketAsync(
-                adminId.Value,
-                "passkey",
-                ct
-            );
+            ticket = await _sudoService.IssueElevationTicketAsync(adminId.Value, "passkey", ct);
         }
         catch (InvalidOperationException ex)
         {

@@ -10,7 +10,9 @@ namespace CRM.Infrastructure.DataExchange;
 /// </summary>
 internal static class CrmDataExchangePartyBatchHelper
 {
-    public static async Task<Dictionary<Guid, CrmPartyMaskedSummaryDto>> BatchResolvePartySummariesAsync(
+    public static async Task<
+        Dictionary<Guid, CrmPartyMaskedSummaryDto>
+    > BatchResolvePartySummariesAsync(
         ICrmPartyReadService? partyReadService,
         IEnumerable<Guid> partyIds,
         CancellationToken ct
@@ -77,8 +79,8 @@ internal static class CrmDataExchangePartyBatchHelper
         if (distinctAccountIds.Count == 0)
             return result;
 
-        var accountParties = await db.AccountPartyRefs
-            .AsNoTracking()
+        var accountParties = await db
+            .AccountPartyRefs.AsNoTracking()
             .Where(a => a.TenantId == tenantId && !a.IsDeleted && distinctAccountIds.Contains(a.Id))
             .Select(a => new { a.Id, a.PartyId })
             .ToListAsync(ct);
@@ -86,7 +88,11 @@ internal static class CrmDataExchangePartyBatchHelper
         if (accountParties.Count == 0)
             return result;
 
-        var partyNames = await BatchResolvePartyNamesAsync(partyReadService, accountParties.Select(a => a.PartyId), ct);
+        var partyNames = await BatchResolvePartyNamesAsync(
+            partyReadService,
+            accountParties.Select(a => a.PartyId),
+            ct
+        );
         foreach (var item in accountParties)
         {
             if (partyNames.TryGetValue(item.PartyId, out var name))
@@ -96,7 +102,9 @@ internal static class CrmDataExchangePartyBatchHelper
         return result;
     }
 
-    public static async Task<Dictionary<Guid, (string? Email, string? Phone)>> BatchResolvePartyPrimaryContactsAsync(
+    public static async Task<
+        Dictionary<Guid, (string? Email, string? Phone)>
+    > BatchResolvePartyPrimaryContactsAsync(
         ICrmPartyReadService? partyReadService,
         IEnumerable<Guid> partyIds,
         CancellationToken ct
@@ -140,17 +148,29 @@ internal static class CrmDataExchangePartyBatchHelper
         if (distinctLeadIds.Count == 0)
             return new Dictionary<Guid, string>();
 
-        var rows = await db.Leads
-            .AsNoTracking()
+        var rows = await db
+            .Leads.AsNoTracking()
             .Where(l => l.TenantId == tenantId && !l.IsDeleted && distinctLeadIds.Contains(l.Id))
-            .Select(l => new { l.Id, l.Title, l.CompanyName, l.FirstName, l.LastName, l.Email })
+            .Select(l => new
+            {
+                l.Id,
+                l.Title,
+                l.CompanyName,
+                l.FirstName,
+                l.LastName,
+                l.Email,
+            })
             .ToListAsync(ct);
 
         var result = new Dictionary<Guid, string>(rows.Count);
         foreach (var l in rows)
         {
-            var fullName = string.Join(" ", new[] { l.FirstName, l.LastName }.Where(s => !string.IsNullOrWhiteSpace(s)));
-            var display = !string.IsNullOrWhiteSpace(l.Title) ? l.Title
+            var fullName = string.Join(
+                " ",
+                new[] { l.FirstName, l.LastName }.Where(s => !string.IsNullOrWhiteSpace(s))
+            );
+            var display =
+                !string.IsNullOrWhiteSpace(l.Title) ? l.Title
                 : !string.IsNullOrWhiteSpace(l.CompanyName) ? l.CompanyName
                 : !string.IsNullOrWhiteSpace(fullName) ? fullName
                 : l.Email;
@@ -162,15 +182,19 @@ internal static class CrmDataExchangePartyBatchHelper
         return result;
     }
 
-    private static (string? Email, string? Phone) ExtractPrimaryEmailAndPhone(IReadOnlyList<CrmPartyContactPointDto> cps)
+    private static (string? Email, string? Phone) ExtractPrimaryEmailAndPhone(
+        IReadOnlyList<CrmPartyContactPointDto> cps
+    )
     {
-        var email = cps
-            .Where(cp => string.Equals(cp.Kind, "Email", StringComparison.OrdinalIgnoreCase))
+        var email = cps.Where(cp =>
+                string.Equals(cp.Kind, "Email", StringComparison.OrdinalIgnoreCase)
+            )
             .OrderByDescending(cp => cp.IsPrimary)
             .FirstOrDefault()
             ?.Value;
-        var phone = cps
-            .Where(cp => string.Equals(cp.Kind, "Phone", StringComparison.OrdinalIgnoreCase))
+        var phone = cps.Where(cp =>
+                string.Equals(cp.Kind, "Phone", StringComparison.OrdinalIgnoreCase)
+            )
             .OrderByDescending(cp => cp.IsPrimary)
             .FirstOrDefault()
             ?.Value;

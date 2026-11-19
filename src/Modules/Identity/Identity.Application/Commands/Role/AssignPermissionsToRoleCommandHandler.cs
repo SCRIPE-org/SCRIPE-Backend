@@ -30,6 +30,7 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
     private readonly ICacheService _cacheService;
     private readonly ILocalizer _l;
     private readonly ICustomFieldRequiredFieldsQuery _requiredFields;
+    private readonly IAdminRepository? _adminRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AssignPermissionsToRoleCommandHandler"/> class.
@@ -47,7 +48,8 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
         IAdminPermissionCache permissionCache,
         ICacheService cacheService,
         ILocalizer localizer,
-        ICustomFieldRequiredFieldsQuery requiredFields
+        ICustomFieldRequiredFieldsQuery requiredFields,
+        IAdminRepository? adminRepository = null
     )
     {
         _roleRepository = roleRepository;
@@ -63,6 +65,7 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
         _cacheService = cacheService;
         _l = localizer;
         _requiredFields = requiredFields;
+        _adminRepository = adminRepository;
     }
 
     /// <summary>
@@ -99,6 +102,40 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
         if (guardianResult.IsFailure)
         {
             return Result.Failure<bool>(guardianResult.Error);
+        }
+
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && _adminRepository != null
+            && _currentUser.Id.HasValue
+        )
+        {
+            var now = DateTime.UtcNow;
+            var caller = await _adminRepository.GetWithRolesAsync(_currentUser.Id.Value, ct);
+            if (caller != null)
+            {
+                var callerBestPriority = caller
+                    .AdminRoles.Where(ar =>
+                        ar.IsActive
+                        && !ar.IsDeleted
+                        && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
+                        && ar.Role != null
+                        && !ar.Role.IsDeleted
+                    )
+                    .Select(ar => ar.Role!.Priority)
+                    .DefaultIfEmpty(int.MaxValue)
+                    .Min();
+                if (role.Priority <= callerBestPriority)
+                {
+                    return Error.Forbidden(
+                        ErrorCodes.RoleInsufficientPriority,
+                        _l[
+                            "role.insufficientPriority",
+                            new { priority = role.Priority, minPriority = callerBestPriority }
+                        ]
+                    );
+                }
+            }
         }
 
         var validationResult = await ParseAndValidateAssignmentsAsync(role, request, ct);

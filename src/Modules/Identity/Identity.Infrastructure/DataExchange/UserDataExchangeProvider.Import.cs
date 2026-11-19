@@ -28,13 +28,21 @@ public sealed partial class UserDataExchangeProvider
     {
         var outcomes = new List<DataExchangeRowOutcome>(rows.Count);
         var credentials = new List<DataExchangeGeneratedCredential>();
-        var pendingInviteEmails = new List<(Guid UserId, string Email, string Username, string RawToken)>();
+        var pendingInviteEmails =
+            new List<(Guid UserId, string Email, string Username, string RawToken)>();
         var createdCount = 0;
 
-        var tenant = await db.Tenants.AsNoTracking()
-            .FirstOrDefaultAsync(t => !t.IsDeleted && t.Id == context.TenantId, context.CancellationToken);
+        var tenant = await db
+            .Tenants.AsNoTracking()
+            .FirstOrDefaultAsync(
+                t => !t.IsDeleted && t.Id == context.TenantId,
+                context.CancellationToken
+            );
 
-        var (collidingUsers, byId, byUsername, byEmail) = await LoadImportLookupsAsync(rows, context);
+        var (collidingUsers, byId, byUsername, byEmail) = await LoadImportLookupsAsync(
+            rows,
+            context
+        );
 
         foreach (var row in rows)
         {
@@ -56,7 +64,11 @@ public sealed partial class UserDataExchangeProvider
 
         await db.SaveChangesAsync(context.CancellationToken);
 
-        await DispatchPendingInviteEmailsAsync(tenant, pendingInviteEmails, context.CancellationToken);
+        await DispatchPendingInviteEmailsAsync(
+            tenant,
+            pendingInviteEmails,
+            context.CancellationToken
+        );
 
         return new DataExchangeChunkResult(
             outcomes,
@@ -75,22 +87,25 @@ public sealed partial class UserDataExchangeProvider
         DataExchangeExecutionContext context
     )
     {
-        var loweredUsernames = rows
-            .Select(r => IdentityDataExchangeHelpers.GetValue(r.Values, "Username")?.ToLowerInvariant())
+        var loweredUsernames = rows.Select(r =>
+                IdentityDataExchangeHelpers.GetValue(r.Values, "Username")?.ToLowerInvariant()
+            )
             .Where(u => !string.IsNullOrWhiteSpace(u))
             .Select(u => u!)
             .Distinct()
             .ToList();
 
-        var loweredEmails = rows
-            .Select(r => IdentityDataExchangeHelpers.NormalizeEmail(IdentityDataExchangeHelpers.GetValue(r.Values, "Email")))
+        var loweredEmails = rows.Select(r =>
+                IdentityDataExchangeHelpers.NormalizeEmail(
+                    IdentityDataExchangeHelpers.GetValue(r.Values, "Email")
+                )
+            )
             .Where(e => !string.IsNullOrWhiteSpace(e))
             .Select(e => e!)
             .Distinct()
             .ToList();
 
-        var targetIds = rows
-            .Select(IdentityDataExchangeHelpers.TryResolveTargetId)
+        var targetIds = rows.Select(IdentityDataExchangeHelpers.TryResolveTargetId)
             .Where(id => id.HasValue)
             .Select(id => id!.Value)
             .Distinct()
@@ -100,22 +115,34 @@ public sealed partial class UserDataExchangeProvider
         var collidingUsers = new List<CollidingUserProjection>();
         foreach (var userBatch in loweredUsernames.Chunk(200))
         {
-            var batch = await db.Users
-                .IgnoreQueryFilters()
+            var batch = await db
+                .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(u => userBatch.Contains(u.Username.ToLower()))
-                .Select(u => new CollidingUserProjection(u.Id, u.TenantId, u.IsDeleted, u.Username.ToLower(), u.Email != null ? u.Email.ToLower() : null))
+                .Select(u => new CollidingUserProjection(
+                    u.Id,
+                    u.TenantId,
+                    u.IsDeleted,
+                    u.Username.ToLower(),
+                    u.Email != null ? u.Email.ToLower() : null
+                ))
                 .ToListAsync(context.CancellationToken);
             collidingUsers.AddRange(batch);
         }
 
         foreach (var emailBatch in loweredEmails.Chunk(200))
         {
-            var batch = await db.Users
-                .IgnoreQueryFilters()
+            var batch = await db
+                .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(u => u.Email != null && emailBatch.Contains(u.Email.ToLower()))
-                .Select(u => new CollidingUserProjection(u.Id, u.TenantId, u.IsDeleted, u.Username.ToLower(), u.Email != null ? u.Email.ToLower() : null))
+                .Select(u => new CollidingUserProjection(
+                    u.Id,
+                    u.TenantId,
+                    u.IsDeleted,
+                    u.Username.ToLower(),
+                    u.Email != null ? u.Email.ToLower() : null
+                ))
                 .ToListAsync(context.CancellationToken);
             collidingUsers.AddRange(batch);
         }
@@ -132,8 +159,10 @@ public sealed partial class UserDataExchangeProvider
         var tenantUsers = new List<User>();
         foreach (var idBatch in tenantUserIds.Chunk(200))
         {
-            var batch = await db.Users
-                .Where(u => !u.IsDeleted && u.TenantId == context.TenantId && idBatch.Contains(u.Id))
+            var batch = await db
+                .Users.Where(u =>
+                    !u.IsDeleted && u.TenantId == context.TenantId && idBatch.Contains(u.Id)
+                )
                 .ToListAsync(context.CancellationToken);
             tenantUsers.AddRange(batch);
         }
@@ -154,7 +183,12 @@ public sealed partial class UserDataExchangeProvider
 
     private async Task DispatchPendingInviteEmailsAsync(
         Tenant? tenant,
-        IReadOnlyList<(Guid UserId, string Email, string Username, string RawToken)> pendingInviteEmails,
+        IReadOnlyList<(
+            Guid UserId,
+            string Email,
+            string Username,
+            string RawToken
+        )> pendingInviteEmails,
         CancellationToken ct
     )
     {
@@ -201,7 +235,11 @@ public sealed partial class UserDataExchangeProvider
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger.LogWarning(ex, "Failed dispatching DataExchange activation email for User {UserId}", invite.UserId);
+                logger.LogWarning(
+                    ex,
+                    "Failed dispatching DataExchange activation email for User {UserId}",
+                    invite.UserId
+                );
             }
         }
     }

@@ -17,5 +17,6 @@ public sealed record RemovePermissionFromRoleCommand(string RoleId, string Permi
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when a permission is removed from a role.</summary>
-    public string[] CachePrefixesToInvalidate => ["Roles:", "Permissions:", "AuthorizedNavigation:"];
+    public string[] CachePrefixesToInvalidate =>
+        ["Roles:", "Permissions:", "AuthorizedNavigation:"];
 }

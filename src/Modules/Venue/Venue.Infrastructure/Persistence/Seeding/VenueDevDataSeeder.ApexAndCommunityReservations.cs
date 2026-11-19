@@ -1,5 +1,5 @@
-using Core.Infrastructure.Architecture;
 using Core.Domain.Primitives;
+using Core.Infrastructure.Architecture;
 using Venue.Domain.Entities;
 
 namespace Venue.Infrastructure.Persistence.Seeding;
@@ -133,6 +133,5 @@ public partial class VenueDevDataSeeder
                 ct
             );
         }
-
     }
 }

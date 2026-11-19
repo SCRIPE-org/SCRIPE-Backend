@@ -208,15 +208,7 @@ public class CrmActivitiesTests
         };
 
         _activityRepository
-            .GetPagedActivitiesAsync(
-                1,
-                20,
-                null,
-                null,
-                null,
-                null,
-                Arg.Any<CancellationToken>()
-            )
+            .GetPagedActivitiesAsync(1, 20, null, null, null, null, Arg.Any<CancellationToken>())
             .Returns((activities, 1));
 
         var handler = new GetSalesActivitiesQueryHandler(
@@ -240,7 +232,10 @@ public class CrmActivitiesTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Items.Should().HaveCount(1);
         result.Value.Items[0].Summary.Should().Be("Workspace-wide call summary");
-        result.Value.Items[0].BodyText.Should().Be("Discussed seasonal sponsorship packages across accounts");
+        result
+            .Value.Items[0]
+            .BodyText.Should()
+            .Be("Discussed seasonal sponsorship packages across accounts");
     }
 
     [Fact]

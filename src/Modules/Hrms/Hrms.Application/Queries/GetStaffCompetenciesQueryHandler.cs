@@ -17,7 +17,10 @@ public sealed class GetStaffCompetenciesQueryHandler
     private readonly IStaffCompetencyRepository _repository;
     private readonly SecureIdMapper _ids;
 
-    public GetStaffCompetenciesQueryHandler(IStaffCompetencyRepository repository, SecureIdMapper ids)
+    public GetStaffCompetenciesQueryHandler(
+        IStaffCompetencyRepository repository,
+        SecureIdMapper ids
+    )
     {
         _repository = repository;
         _ids = ids;

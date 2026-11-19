@@ -1,5 +1,5 @@
-using AstraFlow.Mapper;
 using AstraFlow.Assertions;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -188,9 +188,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             );
 
         var result = await handler.Handle(command, CancellationToken.None);
-        result
-            .IsSuccess.Should()
-            .BeTrue();
+        result.IsSuccess.Should().BeTrue();
     }
 
     /// <summary>
@@ -277,7 +275,6 @@ public sealed class IdentityPreAuthEncryptedIdTests
         var handler = new RequestMagicLinkLoginCommandHandler(
             Substitute.For<IAdminRepository>(),
             Substitute.For<IEmailSender>(),
-            Substitute.For<IIdentityUnitOfWork>(),
             _realIdEncryption,
             Substitute.For<ITenantUrlResolver>(),
             Substitute.For<ILogger<RequestMagicLinkLoginCommandHandler>>()
@@ -289,9 +286,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
         await act.Should().NotThrowAsync();
 
         var result = await handler.Handle(command, CancellationToken.None);
-        result
-            .IsSuccess.Should()
-            .BeTrue();
+        result.IsSuccess.Should().BeTrue();
         result.Value.Sent.Should().BeTrue();
     }
 
@@ -310,7 +305,8 @@ public sealed class IdentityPreAuthEncryptedIdTests
             Substitute.For<IAdminPermissionCache>(),
             _realIdEncryption,
             Localizer(),
-            Substitute.For<IMapper>()
+            Substitute.For<IMapper>(),
+            Substitute.For<ITwoFactorPendingTicketService>()
         );
 
         var command = new VerifyMagicLinkLoginCommand(
@@ -352,7 +348,8 @@ public sealed class IdentityPreAuthEncryptedIdTests
             Localizer(),
             Substitute.For<IMapper>(),
             _realIdEncryption,
-            Substitute.For<ISubscriptionStatusProvider>()
+            Substitute.For<ISubscriptionStatusProvider>(),
+            Substitute.For<ITwoFactorPendingTicketService>()
         );
 
         var command = new Verify2FACommand("someone", "pw", "123456", badTenantId);

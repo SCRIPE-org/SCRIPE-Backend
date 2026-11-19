@@ -33,12 +33,27 @@ public sealed class MultiSheetDagAndPresetTests
         var providers = new IEntityDataExchangeProvider[]
         {
             // Intentionally registered in reverse/shuffled order to prove topological sort + alpha tie-breaker
-            new StubDagProvider("crm.activity", "CRM", ["crm.account", "crm.lead", "crm.opportunity"], "crm.activities"),
-            new StubDagProvider("crm.opportunity", "CRM", ["crm.account", "crm.lead"], "crm.opportunities"),
+            new StubDagProvider(
+                "crm.activity",
+                "CRM",
+                ["crm.account", "crm.lead", "crm.opportunity"],
+                "crm.activities"
+            ),
+            new StubDagProvider(
+                "crm.opportunity",
+                "CRM",
+                ["crm.account", "crm.lead"],
+                "crm.opportunities"
+            ),
             new StubDagProvider("crm.contact", "CRM", ["crm.account"], "crm.contacts"),
             new StubDagProvider("crm.lead", "CRM", [], "crm.leads"),
             new StubDagProvider("crm.account", "CRM", [], "crm.accounts"),
-            new StubDagProvider("party.contact-point", "PartyKernel", ["party.person", "party.organization"], "party.contact_points"),
+            new StubDagProvider(
+                "party.contact-point",
+                "PartyKernel",
+                ["party.person", "party.organization"],
+                "party.contact_points"
+            ),
             new StubDagProvider("party.person", "PartyKernel", [], "party.persons"),
             new StubDagProvider("party.organization", "PartyKernel", [], "party.organizations"),
             new StubDagProvider("identity.user", "Identity", [], "users"),
@@ -52,40 +67,31 @@ public sealed class MultiSheetDagAndPresetTests
         var listResult = await orchestrator.ListEntitiesAsync();
         listResult.IsSuccess.Should().BeTrue();
 
-        var byKey = listResult.Value.ToDictionary(e => e.EntityKey, StringComparer.OrdinalIgnoreCase);
-        byKey["crm.lead"].RelatedMultiSheetEntityKeys.Should().Equal(
-            "crm.account",
-            "crm.contact",
-            "crm.lead",
-            "crm.opportunity",
-            "crm.activity"
+        var byKey = listResult.Value.ToDictionary(
+            e => e.EntityKey,
+            StringComparer.OrdinalIgnoreCase
         );
-        byKey["party.contact-point"].RelatedMultiSheetEntityKeys.Should().Equal(
-            "party.organization",
-            "party.person",
-            "party.contact-point"
-        );
+        byKey["crm.lead"]
+            .RelatedMultiSheetEntityKeys.Should()
+            .Equal("crm.account", "crm.contact", "crm.lead", "crm.opportunity", "crm.activity");
+        byKey["party.contact-point"]
+            .RelatedMultiSheetEntityKeys.Should()
+            .Equal("party.organization", "party.person", "party.contact-point");
         byKey["identity.user"].RelatedMultiSheetEntityKeys.Should().BeEmpty();
         byKey["identity.admin"].RelatedMultiSheetEntityKeys.Should().BeEmpty();
         byKey["standalone.badge"].RelatedMultiSheetEntityKeys.Should().BeEmpty();
 
         var crmDesc = await orchestrator.GetEntityDescriptorAsync("crm.activity");
         crmDesc.IsSuccess.Should().BeTrue();
-        crmDesc.Value.RelatedMultiSheetEntityKeys.Should().Equal(
-            "crm.account",
-            "crm.contact",
-            "crm.lead",
-            "crm.opportunity",
-            "crm.activity"
-        );
+        crmDesc
+            .Value.RelatedMultiSheetEntityKeys.Should()
+            .Equal("crm.account", "crm.contact", "crm.lead", "crm.opportunity", "crm.activity");
 
         var partyDesc = await orchestrator.GetEntityDescriptorAsync("party.contact_point");
         partyDesc.IsSuccess.Should().BeTrue();
-        partyDesc.Value.RelatedMultiSheetEntityKeys.Should().Equal(
-            "party.organization",
-            "party.person",
-            "party.contact-point"
-        );
+        partyDesc
+            .Value.RelatedMultiSheetEntityKeys.Should()
+            .Equal("party.organization", "party.person", "party.contact-point");
 
         var badgeDesc = await orchestrator.GetEntityDescriptorAsync("standalone.badge");
         badgeDesc.IsSuccess.Should().BeTrue();
@@ -103,7 +109,10 @@ public sealed class MultiSheetDagAndPresetTests
     {
         public string EntityKey => entityKey;
 
-        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(Guid tenantId, CancellationToken ct = default) =>
+        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(
+            Guid tenantId,
+            CancellationToken ct = default
+        ) =>
             ValueTask.FromResult(
                 new DataExchangeEntityDescriptor(
                     EntityKey: entityKey,
@@ -124,7 +133,16 @@ public sealed class MultiSheetDagAndPresetTests
                     SupportsIdentityOnboardingModes: false,
                     SupportedModes: [DataExchangeImportMode.Insert, DataExchangeImportMode.Upsert],
                     ParentEntityKeys: parentKeys,
-                    Columns: [new("Name", "Name", "الاسم", DataExchangeColumnType.String, IsRequired: true)],
+                    Columns:
+                    [
+                        new(
+                            "Name",
+                            "Name",
+                            "الاسم",
+                            DataExchangeColumnType.String,
+                            IsRequired: true
+                        ),
+                    ],
                     QuotaFeatureKey: quotaFeatureKey
                 )
             );
@@ -155,11 +173,39 @@ public sealed class MultiSheetDagAndPresetTests
         var tenantId = Guid.NewGuid();
         var clusterProviders = new IEntityDataExchangeProvider[]
         {
-            new QuotaPoolDagStubProvider("modx.same-module-isolated", "ModX", [], "modx", null, null),
-            new QuotaPoolDagStubProvider("modx.pool-alpha", "ModX", [], "modx", "pool.shared", null),
+            new QuotaPoolDagStubProvider(
+                "modx.same-module-isolated",
+                "ModX",
+                [],
+                "modx",
+                null,
+                null
+            ),
+            new QuotaPoolDagStubProvider(
+                "modx.pool-alpha",
+                "ModX",
+                [],
+                "modx",
+                "pool.shared",
+                null
+            ),
             new QuotaPoolDagStubProvider("mody.pool-beta", "ModY", [], "mody", "pool.shared", null),
-            new QuotaPoolDagStubProvider("modz.feature-gamma", "ModZ", [], "modz", null, "feature.shared"),
-            new QuotaPoolDagStubProvider("modw.feature-delta", "ModW", [], "modw", null, "feature.shared"),
+            new QuotaPoolDagStubProvider(
+                "modz.feature-gamma",
+                "ModZ",
+                [],
+                "modz",
+                null,
+                "feature.shared"
+            ),
+            new QuotaPoolDagStubProvider(
+                "modw.feature-delta",
+                "ModW",
+                [],
+                "modw",
+                null,
+                "feature.shared"
+            ),
             new QuotaPoolDagStubProvider("modp.parent", "ModP", [], "modp", null, null),
             new QuotaPoolDagStubProvider("modq.child", "ModQ", ["modp.parent"], "modq", null, null),
         };
@@ -169,12 +215,21 @@ public sealed class MultiSheetDagAndPresetTests
 
         var catalogResult = await orch.ListEntitiesAsync();
         catalogResult.IsSuccess.Should().BeTrue();
-        var byKey = catalogResult.Value.ToDictionary(x => x.EntityKey, StringComparer.OrdinalIgnoreCase);
+        var byKey = catalogResult.Value.ToDictionary(
+            x => x.EntityKey,
+            StringComparer.OrdinalIgnoreCase
+        );
 
         byKey["modx.same-module-isolated"].RelatedMultiSheetEntityKeys.Should().BeEmpty();
-        byKey["modx.pool-alpha"].RelatedMultiSheetEntityKeys.Should().Equal("modx.pool-alpha", "mody.pool-beta");
-        byKey["modz.feature-gamma"].RelatedMultiSheetEntityKeys.Should().Equal("modw.feature-delta", "modz.feature-gamma");
-        byKey["modp.parent"].RelatedMultiSheetEntityKeys.Should().Equal("modp.parent", "modq.child");
+        byKey["modx.pool-alpha"]
+            .RelatedMultiSheetEntityKeys.Should()
+            .Equal("modx.pool-alpha", "mody.pool-beta");
+        byKey["modz.feature-gamma"]
+            .RelatedMultiSheetEntityKeys.Should()
+            .Equal("modw.feature-delta", "modz.feature-gamma");
+        byKey["modp.parent"]
+            .RelatedMultiSheetEntityKeys.Should()
+            .Equal("modp.parent", "modq.child");
     }
 
     [Fact]
@@ -218,9 +273,18 @@ public sealed class MultiSheetDagAndPresetTests
 
         var leadList = await restrictedOrch.ListEntitiesAsync();
         leadList.IsSuccess.Should().BeTrue();
-        leadList.Value.Select(e => e.EntityKey).Should().BeEquivalentTo(["crm.account", "crm.lead"]);
-        leadList.Value.First(e => e.EntityKey == "crm.lead").RelatedMultiSheetEntityKeys.Should().BeEmpty();
-        leadList.Value.First(e => e.EntityKey == "crm.account").RelatedMultiSheetEntityKeys.Should().BeEmpty();
+        leadList
+            .Value.Select(e => e.EntityKey)
+            .Should()
+            .BeEquivalentTo(["crm.account", "crm.lead"]);
+        leadList
+            .Value.First(e => e.EntityKey == "crm.lead")
+            .RelatedMultiSheetEntityKeys.Should()
+            .BeEmpty();
+        leadList
+            .Value.First(e => e.EntityKey == "crm.account")
+            .RelatedMultiSheetEntityKeys.Should()
+            .BeEmpty();
 
         var connectedUser = new StubUser(
             tenantId,
@@ -236,15 +300,18 @@ public sealed class MultiSheetDagAndPresetTests
         var (connectedOrch, _, _) = BuildOrchestrator(tenantId, connectedUser, crmProviders);
         var connectedList = await connectedOrch.ListEntitiesAsync();
         connectedList.IsSuccess.Should().BeTrue();
-        connectedList.Value.Select(e => e.EntityKey).Should().BeEquivalentTo(["crm.account", "crm.contact"]);
-        connectedList.Value.First(e => e.EntityKey == "crm.account").RelatedMultiSheetEntityKeys.Should().Equal(
-            "crm.account",
-            "crm.contact"
-        );
-        connectedList.Value.First(e => e.EntityKey == "crm.contact").RelatedMultiSheetEntityKeys.Should().Equal(
-            "crm.account",
-            "crm.contact"
-        );
+        connectedList
+            .Value.Select(e => e.EntityKey)
+            .Should()
+            .BeEquivalentTo(["crm.account", "crm.contact"]);
+        connectedList
+            .Value.First(e => e.EntityKey == "crm.account")
+            .RelatedMultiSheetEntityKeys.Should()
+            .Equal("crm.account", "crm.contact");
+        connectedList
+            .Value.First(e => e.EntityKey == "crm.contact")
+            .RelatedMultiSheetEntityKeys.Should()
+            .Equal("crm.account", "crm.contact");
 
         // Caller permitted only on 1 CRM entity receives empty multi-sheet list
         var singleEntityUser = new StubUser(
@@ -326,11 +393,15 @@ public sealed class MultiSheetDagAndPresetTests
         allPresets.Single(p => p.Id == contactPreset.Id).IsDefault.Should().BeTrue();
         allPresets.Single(p => p.Id == tenantBPreset.Id).IsDefault.Should().BeTrue();
 
-        await auditA.Received(1).LogSecurityEventAsync(
-            "DATA_EXCHANGE_PRESET_DEFAULT_SET",
-            Arg.Is<string>(s => s != null && s.Contains(leadPreset2.Id.ToString()) && s.Contains("crm.lead")),
-            Arg.Any<CancellationToken>()
-        );
+        await auditA
+            .Received(1)
+            .LogSecurityEventAsync(
+                "DATA_EXCHANGE_PRESET_DEFAULT_SET",
+                Arg.Is<string>(s =>
+                    s != null && s.Contains(leadPreset2.Id.ToString()) && s.Contains("crm.lead")
+                ),
+                Arg.Any<CancellationToken>()
+            );
 
         // SavePreset update with IsDefault=true demotes sibling for same entity
         var saveBack = await orchA.SavePresetAsync(
@@ -388,7 +459,9 @@ public sealed class MultiSheetDagAndPresetTests
 
         var validator = new SetDefaultDataExchangePresetCommandValidator();
         (await validator.ValidateAsync(cmd)).IsValid.Should().BeTrue();
-        (await validator.ValidateAsync(new SetDefaultDataExchangePresetCommand(Guid.Empty))).IsValid.Should().BeFalse();
+        (await validator.ValidateAsync(new SetDefaultDataExchangePresetCommand(Guid.Empty)))
+            .IsValid.Should()
+            .BeFalse();
 
         var expectedDto = new DataExchangeSavedPresetDto
         {
@@ -402,7 +475,8 @@ public sealed class MultiSheetDagAndPresetTests
         };
 
         var orchMock = Substitute.For<IDataExchangeOrchestrator>();
-        orchMock.SetDefaultPresetAsync(presetId, Arg.Any<CancellationToken>())
+        orchMock
+            .SetDefaultPresetAsync(presetId, Arg.Any<CancellationToken>())
             .Returns(Result.Success(expectedDto));
 
         var handler = new SetDefaultDataExchangePresetCommandHandler(orchMock);
@@ -411,23 +485,47 @@ public sealed class MultiSheetDagAndPresetTests
         handled.Value.Id.Should().Be(presetId);
 
         var mediator = Substitute.For<ISender>();
-        mediator.Send(Arg.Is<SetDefaultDataExchangePresetCommand>(c => c != null && c.PresetId == presetId), Arg.Any<CancellationToken>())
+        mediator
+            .Send(
+                Arg.Is<SetDefaultDataExchangePresetCommand>(c =>
+                    c != null && c.PresetId == presetId
+                ),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result.Success(expectedDto));
 
         var controller = new DataTransferController(mediator)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
-        var ok = (await controller.SetDefaultPreset(presetId)).Should().BeOfTypeAndWhich<OkObjectResult>().Subject;
+        var ok = (await controller.SetDefaultPreset(presetId))
+            .Should()
+            .BeOfTypeAndWhich<OkObjectResult>()
+            .Subject;
         ok.Value.Should().BeSameAs(expectedDto);
 
         var missingId = Guid.NewGuid();
-        mediator.Send(Arg.Is<SetDefaultDataExchangePresetCommand>(c => c != null && c.PresetId == missingId), Arg.Any<CancellationToken>())
-            .Returns(Result.Failure<DataExchangeSavedPresetDto>(Error.NotFound("DataTransfer.PresetNotFound", "Not found")));
-        var notFound = (await controller.SetDefaultPreset(missingId)).Should().BeOfTypeAndWhich<ObjectResult>().Subject;
+        mediator
+            .Send(
+                Arg.Is<SetDefaultDataExchangePresetCommand>(c =>
+                    c != null && c.PresetId == missingId
+                ),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Failure<DataExchangeSavedPresetDto>(
+                    Error.NotFound("DataTransfer.PresetNotFound", "Not found")
+                )
+            );
+        var notFound = (await controller.SetDefaultPreset(missingId))
+            .Should()
+            .BeOfTypeAndWhich<ObjectResult>()
+            .Subject;
         notFound.StatusCode.Should().Be(StatusCodes.Status404NotFound);
 
-        var method = typeof(DataTransferController).GetMethod(nameof(DataTransferController.SetDefaultPreset))!;
+        var method = typeof(DataTransferController).GetMethod(
+            nameof(DataTransferController.SetDefaultPreset)
+        )!;
         var httpPost = method.GetCustomAttribute<HttpPostAttribute>();
         httpPost!.Template.Should().Be("presets/{id:guid}/default");
         var perm = method.GetCustomAttribute<PermissionRequiredAttribute>();
@@ -460,8 +558,12 @@ public sealed class MultiSheetDagAndPresetTests
             .Returns(new QuotaStatusSnapshot(false, 0, 0, -1, -1));
 
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
-        featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+        featureChecker
+            .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        featureChecker
+            .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
 
         var flsResolver = Substitute.For<IRestrictedFieldsResolver>();
         flsResolver
@@ -501,7 +603,10 @@ public sealed class MultiSheetDagAndPresetTests
     {
         public string EntityKey => entityKey;
 
-        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(Guid tenantId, CancellationToken ct = default) =>
+        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(
+            Guid tenantId,
+            CancellationToken ct = default
+        ) =>
             ValueTask.FromResult(
                 new DataExchangeEntityDescriptor(
                     EntityKey: entityKey,
@@ -522,15 +627,27 @@ public sealed class MultiSheetDagAndPresetTests
                     SupportsIdentityOnboardingModes: false,
                     SupportedModes: [DataExchangeImportMode.Insert, DataExchangeImportMode.Upsert],
                     ParentEntityKeys: parentKeys,
-                    Columns: [new DataExchangeColumnDescriptor("Name", "Name", "الاسم", DataExchangeColumnType.String)]
+                    Columns:
+                    [
+                        new DataExchangeColumnDescriptor(
+                            "Name",
+                            "Name",
+                            "الاسم",
+                            DataExchangeColumnType.String
+                        ),
+                    ]
                 )
             );
 
-        public ValueTask<IReadOnlyList<DataExchangeRowValidationError>> ValidateRowAsync(DataExchangeRowPayload row, DataExchangeExecutionContext context) =>
-            ValueTask.FromResult<IReadOnlyList<DataExchangeRowValidationError>>([]);
+        public ValueTask<IReadOnlyList<DataExchangeRowValidationError>> ValidateRowAsync(
+            DataExchangeRowPayload row,
+            DataExchangeExecutionContext context
+        ) => ValueTask.FromResult<IReadOnlyList<DataExchangeRowValidationError>>([]);
 
-        public ValueTask<DataExchangeChunkResult> ExecuteChunkAsync(IReadOnlyList<DataExchangeRowPayload> rows, DataExchangeExecutionContext context) =>
-            ValueTask.FromResult(new DataExchangeChunkResult([], 0));
+        public ValueTask<DataExchangeChunkResult> ExecuteChunkAsync(
+            IReadOnlyList<DataExchangeRowPayload> rows,
+            DataExchangeExecutionContext context
+        ) => ValueTask.FromResult(new DataExchangeChunkResult([], 0));
 
         public async IAsyncEnumerable<IReadOnlyDictionary<string, string?>> ExportRowsAsync(
             DataExchangeExportQuery query,
@@ -542,7 +659,8 @@ public sealed class MultiSheetDagAndPresetTests
         }
     }
 
-    private sealed class StubUser(Guid? tenantId, IEnumerable<string>? explicitPermissions) : ICurrentUser
+    private sealed class StubUser(Guid? tenantId, IEnumerable<string>? explicitPermissions)
+        : ICurrentUser
     {
         private readonly HashSet<string>? _perms = explicitPermissions is null
             ? null
@@ -562,28 +680,59 @@ public sealed class MultiSheetDagAndPresetTests
         public Guid? EffectiveTenantId => tenantId;
         public IEnumerable<string> Roles => ["Admin"];
         public IEnumerable<string> Permissions => _perms ?? [];
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } = new Dictionary<string, List<string>>();
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } = new Dictionary<string, string>();
+        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
+            new Dictionary<string, List<string>>();
+        public IReadOnlyDictionary<string, string> PermissionScopes { get; } =
+            new Dictionary<string, string>();
         public string? IpAddress => "127.0.0.1";
         public string? UserAgent => "UnitTest";
-        public bool HasPermission(string permission) => _perms is null || _perms.Contains(permission);
-        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => HasPermission(permission) && targetTenantId == tenantId;
+
+        public bool HasPermission(string permission) =>
+            _perms is null || _perms.Contains(permission);
+
+        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) =>
+            HasPermission(permission) && targetTenantId == tenantId;
+
         public bool CanAccessTenant(Guid? targetTenantId) => targetTenantId == tenantId;
+
         public bool HasRole(string role) => true;
+
         public string? GetClaim(string claimType) => null;
     }
 
     private sealed class InMemoryBlobStorage : IBlobStorage
     {
-        public Task<string> UploadAsync(string container, string fileName, Stream data, string? contentType = null, CancellationToken ct = default) =>
-            Task.FromResult($"{container}/{fileName}");
-        public Task<Stream?> DownloadAsync(string container, string fileName, CancellationToken ct = default) =>
-            Task.FromResult<Stream?>(null);
-        public Task<bool> DeleteAsync(string container, string fileName, CancellationToken ct = default) =>
-            Task.FromResult(false);
-        public Task<string> GetUrlAsync(string container, string fileName, TimeSpan? expiry = null, CancellationToken ct = default) =>
-            Task.FromResult($"memory://{container}/{fileName}");
-        public Task<bool> ExistsAsync(string container, string fileName, CancellationToken ct = default) =>
-            Task.FromResult(false);
+        public Task<string> UploadAsync(
+            string container,
+            string fileName,
+            Stream data,
+            string? contentType = null,
+            CancellationToken ct = default
+        ) => Task.FromResult($"{container}/{fileName}");
+
+        public Task<Stream?> DownloadAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        ) => Task.FromResult<Stream?>(null);
+
+        public Task<bool> DeleteAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        ) => Task.FromResult(false);
+
+        public Task<string> GetUrlAsync(
+            string container,
+            string fileName,
+            TimeSpan? expiry = null,
+            CancellationToken ct = default
+        ) => Task.FromResult($"memory://{container}/{fileName}");
+
+        public Task<bool> ExistsAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        ) => Task.FromResult(false);
     }
 }

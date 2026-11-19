@@ -1,8 +1,8 @@
 using System.Reflection;
 using System.Security.Claims;
 using API.Controllers;
-using AstraFlow.Mediator;
 using AstraFlow.Assertions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -312,9 +312,7 @@ public sealed class FieldVersionsControllerTests
             .GetPermissions()
             .SingleOrDefault(p => $"{p.Resource}.{p.Action}" == GatedPermission);
 
-        declared
-            .Should()
-            .NotBeNull();
+        declared.Should().NotBeNull();
         declared!.PlatformOnly.Should().BeTrue();
         declared.RequiredModule.Should().Be("CustomFields");
     }
@@ -459,7 +457,11 @@ public sealed class FieldVersionsControllerTests
             .StatusCode.Should()
             .Be(expectedStatus, "a handler refusal must surface as itself, never as a 500");
 
-        result.Value.Should().BeOfTypeAndWhich<ErrorResponse>().Which.ErrorCode.Should().Be(expectedCode);
+        result
+            .Value.Should()
+            .BeOfTypeAndWhich<ErrorResponse>()
+            .Which.ErrorCode.Should()
+            .Be(expectedCode);
     }
 
     private static IAdminPermissionCache BuildPermissionCache(

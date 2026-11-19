@@ -1,4 +1,4 @@
-using API.Extensions;
+﻿using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
@@ -252,6 +252,7 @@ public class OnboardingQuestionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateOptionConditions(
+        string questionId,
         string optionId,
         [FromBody] UpdateConditionsRequest body,
         CancellationToken ct = default

@@ -7,10 +7,13 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// </summary>
 public static partial class LoginThemeSeeder
 {
-    private static void AddAdditionalFreeThemes(List<LoginTheme> themes, ref int order, DateTime now)
+    private static void AddAdditionalFreeThemes(
+        List<LoginTheme> themes,
+        ref int order,
+        DateTime now
+    )
     {
-        themes.AddRange(
-            [
+        themes.AddRange([
             // ═══════════════════════════════════════════════════════════
             // ADDITIONAL FREE TIER (2 more = 8 total free)
             // ═══════════════════════════════════════════════════════════
@@ -140,7 +143,6 @@ public static partial class LoginThemeSeeder
                     ResetPassword = new("centered", "New Password", "Choose something secure"),
                 }
             ),
-            ]
-        );
+        ]);
     }
 }

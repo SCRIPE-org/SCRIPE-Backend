@@ -58,13 +58,22 @@ public sealed class SubscriptionMapDto
     [AstraValueConverter(typeof(SubscriptionMaps), nameof(SubscriptionMaps.IdentityDateTime))]
     public DateTime StartDate { get; set; }
 
-    [AstraValueConverter(typeof(SubscriptionMaps), nameof(SubscriptionMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(SubscriptionMaps),
+        nameof(SubscriptionMaps.IdentityNullableDateTime)
+    )]
     public DateTime? EndDate { get; set; }
 
-    [AstraValueConverter(typeof(SubscriptionMaps), nameof(SubscriptionMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(SubscriptionMaps),
+        nameof(SubscriptionMaps.IdentityNullableDateTime)
+    )]
     public DateTime? TrialEndsAt { get; set; }
 
-    [AstraValueConverter(typeof(SubscriptionMaps), nameof(SubscriptionMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(SubscriptionMaps),
+        nameof(SubscriptionMaps.IdentityNullableDateTime)
+    )]
     public DateTime? GracePeriodEndsAt { get; set; }
 
     public string ExpiryBehavior { get; set; } = string.Empty;
@@ -73,13 +82,19 @@ public sealed class SubscriptionMapDto
     public string? DowngradedFromEditionName { get; set; }
     public string? DowngradedFromType { get; set; }
 
-    [AstraValueConverter(typeof(SubscriptionMaps), nameof(SubscriptionMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(SubscriptionMaps),
+        nameof(SubscriptionMaps.IdentityNullableDateTime)
+    )]
     public DateTime? DowngradedAt { get; set; }
 
     [AstraValueConverter(typeof(SubscriptionMaps), nameof(SubscriptionMaps.IdentityDateTime))]
     public DateTime CreatedAt { get; set; }
 
-    [AstraValueConverter(typeof(SubscriptionMaps), nameof(SubscriptionMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(SubscriptionMaps),
+        nameof(SubscriptionMaps.IdentityNullableDateTime)
+    )]
     public DateTime? ModifiedAt { get; set; }
 
     public string Currency { get; set; } = string.Empty;
@@ -109,7 +124,10 @@ public sealed class SubscriptionMapDto
     [AstraValueConverter(typeof(SubscriptionMaps), nameof(SubscriptionMaps.IdentityDecimal))]
     public decimal RefundAmount { get; set; }
 
-    [AstraValueConverter(typeof(SubscriptionMaps), nameof(SubscriptionMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(SubscriptionMaps),
+        nameof(SubscriptionMaps.IdentityNullableDateTime)
+    )]
     public DateTime? RefundedAt { get; set; }
 
     public string? RefundReason { get; set; }
@@ -146,10 +164,7 @@ public static partial class SubscriptionMaps
     /// <summary>
     /// Converts a domain <see cref="TenantSubscription"/> entity into a flat <see cref="SubscriptionMapModel"/>.
     /// </summary>
-    public static SubscriptionMapModel ToModel(
-        this TenantSubscription entity,
-        SecureIdMapper ids
-    )
+    public static SubscriptionMapModel ToModel(this TenantSubscription entity, SecureIdMapper ids)
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ids);

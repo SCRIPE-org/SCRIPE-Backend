@@ -36,43 +36,60 @@ public sealed partial class AdminAuthController
     }
 
     /// <summary>
-    /// Link an external identity provider to the current admin account.
-    /// Called after a successful OIDC callback with the external user info.
+    /// Starts a Sudo-gated federated link flow (OIDC / OAuth2 / SAML) for the current admin.
+    /// The IdP callback binds the external subject to a server-signed <c>purpose = link</c> state
+    /// ticket carrying the caller's AdminId and TenantId; the client can never assert an identity.
     /// </summary>
-    [HttpPost("external-logins/link")]
+    [HttpPost("external-logins/initiate-link")]
     [AdminOnly]
-    [ProducesResponseType(typeof(LinkedExternalLoginDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> LinkExternalAccount(
-        [FromBody] LinkExternalAccountRequest request,
+    [EnableRateLimiting("per-user")]
+    [ProducesResponseType(typeof(InitiateExternalLinkResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> InitiateExternalLink(
+        [FromBody] InitiateExternalLinkRequest request,
         CancellationToken ct = default
     )
     {
         var adminId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
+        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out _))
             return Unauthorized();
 
+        var defaultCallback = $"{Request.Scheme}://{Request.Host}/api/v1/auth/oidc/callback";
         var result = await _mediator.Send(
-            new LinkAdminExternalAccountCommand(
-                id,
+            new InitiateAdminExternalLoginLinkCommand(
                 request.IdentityProviderId,
-                request.ProviderName,
-                request.ProviderKey,
-                request.Email,
-                request.DisplayName
+                request.RedirectUri,
+                defaultCallback
             ),
             ct
         );
 
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        return this.ToIdempotentCreatedResult(result, string.Empty, result.Value);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
-    /// Unlink an external identity provider from the current admin account.
+    /// REMOVED: raw email / ProviderKey linking was an unverified identity-injection vector
+    /// (a caller could claim any external subject). Use <c>external-logins/initiate-link</c>.
+    /// </summary>
+    [HttpPost("external-logins/link")]
+    [AdminOnly]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    [ProducesResponseType(StatusCodes.Status410Gone)]
+    public IActionResult LinkExternalAccountRemoved() =>
+        StatusCode(
+            StatusCodes.Status410Gone,
+            new ErrorResponse(
+                StatusCodes.Status410Gone,
+                "Gone",
+                "Direct external-account linking has been removed. Use POST external-logins/initiate-link (Sudo required)."
+            )
+        );
+
+    /// <summary>
+    /// Unlink an external identity provider from the current admin account (Sudo-gated; refused when it
+    /// is the account's only remaining sign-in method).
     /// </summary>
     [HttpDelete("external-logins/{externalLoginId}")]
     [AdminOnly]

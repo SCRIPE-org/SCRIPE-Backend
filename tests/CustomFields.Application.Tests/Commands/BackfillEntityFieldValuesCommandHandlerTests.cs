@@ -424,9 +424,15 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         result.Value.ValuesCreated.Should().Be(1);
         captured.Should().NotBeNull();
         captured!.ValueText.Should().BeNull(); // source never set ValueText for these types
-        (captured.ValueNumber == (type == CustomFieldValueType.Number ? 42m : (decimal?)null)).Should().BeTrue();
-        (captured.ValueBoolean == (type == CustomFieldValueType.Boolean ? true : (bool?)null)).Should().BeTrue();
-        (captured.ValueDate == (type == CustomFieldValueType.Date ? expectedDate : (DateTime?)null)).Should().BeTrue();
+        (captured.ValueNumber == (type == CustomFieldValueType.Number ? 42m : (decimal?)null))
+            .Should()
+            .BeTrue();
+        (captured.ValueBoolean == (type == CustomFieldValueType.Boolean ? true : (bool?)null))
+            .Should()
+            .BeTrue();
+        (captured.ValueDate == (type == CustomFieldValueType.Date ? expectedDate : (DateTime?)null))
+            .Should()
+            .BeTrue();
     }
 
     [Fact]

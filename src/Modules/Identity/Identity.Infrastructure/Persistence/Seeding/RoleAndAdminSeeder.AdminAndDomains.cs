@@ -43,39 +43,32 @@ public static partial class RoleAndAdminSeeder
                 ?? configuration?["SCRIPE_SUPERADMIN_INITIAL_PASSWORD"]
                 ?? configuration?["SeedDatabase:SuperAdminInitialPassword"];
 
+            var usedDevFallback = false;
             if (string.IsNullOrWhiteSpace(initialPassword))
             {
-                var isProduction =
-                    (hostEnvironment?.IsProduction() == true)
-                    || string.Equals(
-                        Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"),
-                        "Production",
-                        StringComparison.OrdinalIgnoreCase
-                    )
-                    || string.Equals(
-                        configuration?["ASPNETCORE_ENVIRONMENT"],
-                        "Production",
-                        StringComparison.OrdinalIgnoreCase
-                    )
-                    || string.Equals(
-                        Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT"),
-                        "Production",
-                        StringComparison.OrdinalIgnoreCase
-                    )
-                    || string.Equals(
-                        configuration?["DOTNET_ENVIRONMENT"],
-                        "Production",
-                        StringComparison.OrdinalIgnoreCase
-                    );
+                // SEC-10: fail closed in EVERY non-Development environment (Production, Staging,
+                // UAT, unset). Only an explicit Development host may fall back to the local dev
+                // bootstrap password, and it must force a password change on first sign-in.
+                var envName =
+                    hostEnvironment?.EnvironmentName
+                    ?? configuration?["ASPNETCORE_ENVIRONMENT"]
+                    ?? configuration?["DOTNET_ENVIRONMENT"]
+                    ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+                    ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT");
 
-                if (isProduction)
+                var isDevelopment =
+                    (hostEnvironment?.IsDevelopment() == true)
+                    || string.Equals(envName, "Development", StringComparison.OrdinalIgnoreCase);
+
+                if (!isDevelopment)
                 {
                     throw new InvalidOperationException(
-                        "Initial SuperAdmin credentials must be configured via environment variable 'SCRIPE_SUPERADMIN_INITIAL_PASSWORD' or 'SeedDatabase:SuperAdminInitialPassword' when seeding a fresh production environment."
+                        "Initial SuperAdmin credentials must be configured via environment variable 'SCRIPE_SUPERADMIN_INITIAL_PASSWORD' or 'SeedDatabase:SuperAdminInitialPassword' when seeding a fresh production environment. All non-Development environments (including Staging and UAT) fail closed."
                     );
                 }
 
                 initialPassword = "P@ssw0rd";
+                usedDevFallback = true;
             }
 
             var newAdmin = new Admin
@@ -83,6 +76,7 @@ public static partial class RoleAndAdminSeeder
                 Id = Core.Infrastructure.Architecture.DevSeedConstants.PlatformSuperAdminId,
                 Username = "superadmin",
                 PasswordHash = passwordHasher.Hash(initialPassword),
+                MustChangePassword = usedDevFallback,
                 FirstName = "Super",
                 LastName = "Admin",
                 IsActive = true,
@@ -160,7 +154,9 @@ public static partial class RoleAndAdminSeeder
             // Remove any other auto-generated or stray domains for this tenant
             var extraneousDomains = await context
                 .TenantDomains.IgnoreQueryFilters()
-                .Where(td => td.TenantId == tenant.Id && td.Domain != primaryDomain)
+                .Where(td =>
+                    td.TenantId == tenant.Id && td.Domain != primaryDomain && td.Type == "auto"
+                )
                 .ToListAsync(ct);
 
             if (extraneousDomains.Count > 0)

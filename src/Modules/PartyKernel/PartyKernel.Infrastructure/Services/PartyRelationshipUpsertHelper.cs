@@ -21,16 +21,23 @@ internal static class PartyRelationshipUpsertHelper
     )
     {
         var expectedParties = sourcePartyId == targetPartyId ? 1 : 2;
-        var ownedCount = await dbContext.Parties
-            .AsNoTracking()
+        var ownedCount = await dbContext
+            .Parties.AsNoTracking()
             .CountAsync(
-                p => !p.IsDeleted && p.TenantId == tenantId && (p.Id == sourcePartyId || p.Id == targetPartyId),
+                p =>
+                    !p.IsDeleted
+                    && p.TenantId == tenantId
+                    && (p.Id == sourcePartyId || p.Id == targetPartyId),
                 cancellationToken
             );
         if (ownedCount != expectedParties)
             return;
 
-        var relType = Enum.TryParse<PartyRelationshipType>(relationshipKind, true, out var parsedRel)
+        var relType = Enum.TryParse<PartyRelationshipType>(
+            relationshipKind,
+            true,
+            out var parsedRel
+        )
             ? parsedRel
             : PartyRelationshipType.PrimaryContact;
 

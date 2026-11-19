@@ -73,59 +73,67 @@ public static class ApplicationServiceExtensions
             .FirstOrDefault(assembly =>
                 string.Equals(assembly.GetName().Name, "API", StringComparison.Ordinal)
             );
-        Type[] mediatorAssemblyMarkers =
-            generatedMediatorRegistrarAssembly is null
-                ? [typeof(ApplicationServiceExtensions), .. handlerAssemblyMarkerTypes]
-                : [];
+        Type[] mediatorAssemblyMarkers = generatedMediatorRegistrarAssembly is null
+            ? [typeof(ApplicationServiceExtensions), .. handlerAssemblyMarkerTypes]
+            : [];
 
-        services.AddAstraFlowMediator(builder =>
-        {
-            // ── Pipeline Behaviors (pre-handler order) ─────────────────────
-            // 1. Logging     — outermost: captures full request lifecycle
-            builder.AddOpenBehavior(typeof(LoggingBehavior<,>));
+        services.AddAstraFlowMediator(
+            builder =>
+            {
+                // ── Pipeline Behaviors (pre-handler order) ─────────────────────
+                // 1. Logging     — outermost: captures full request lifecycle
+                builder.AddOpenBehavior(typeof(LoggingBehavior<,>));
 
-            // 2. Validation  — reject invalid input before touching domain
-            //                  (hydrates IdempotencyKey from IIdempotencyContext before validating)
-            builder.AddOpenBehavior(typeof(ValidationBehavior<,>));
+                // 2. Validation  — reject invalid input before touching domain
+                //                  (hydrates IdempotencyKey from IIdempotencyContext before validating)
+                builder.AddOpenBehavior(typeof(ValidationBehavior<,>));
 
-            // 3. FeatureCheck — edition/quota gate before business logic
-            builder.AddOpenBehavior(typeof(FeatureCheckBehavior<,>));
+                // 3. FeatureCheck — edition/quota gate before business logic
+                builder.AddOpenBehavior(typeof(FeatureCheckBehavior<,>));
 
-            // 4. FieldRestriction — gate against writing a field the caller cannot read, before any mutation
-            builder.AddOpenBehavior(typeof(FieldRestrictionEnforcementBehavior<,>));
+                // 4. FieldRestriction — gate against writing a field the caller cannot read, before any mutation
+                builder.AddOpenBehavior(typeof(FieldRestrictionEnforcementBehavior<,>));
 
-            // 5. WebhookDispatch — fire-after-success dispatch on writes (skips idempotent replays)
-            builder.AddOpenBehavior(typeof(WebhookDispatchBehavior<,>));
+                // 5. WebhookDispatch — fire-after-success dispatch on writes (skips idempotent replays)
+                builder.AddOpenBehavior(typeof(WebhookDispatchBehavior<,>));
 
-            // 6. Caching     — innermost: cache hit bypasses handler entirely;
-            //                  mutating commands delegate through IdempotencyBehavior<,>
-            builder.AddOpenBehavior(typeof(CachingBehavior<,>));
+                // 6. Caching     — innermost: cache hit bypasses handler entirely;
+                //                  mutating commands delegate through IdempotencyBehavior<,>
+                builder.AddOpenBehavior(typeof(CachingBehavior<,>));
 
-            // ── Pre-Processors (registered on IServiceCollection directly for open generic) ─
-            services.AddScoped(typeof(IRequestPreProcessor<>), typeof(RequestTimingPreProcessor<>));
-            services.AddScoped(typeof(IRequestPreProcessor<>), typeof(IdempotencyPreProcessor<>));
+                // ── Pre-Processors (registered on IServiceCollection directly for open generic) ─
+                services.AddScoped(
+                    typeof(IRequestPreProcessor<>),
+                    typeof(RequestTimingPreProcessor<>)
+                );
+                services.AddScoped(
+                    typeof(IRequestPreProcessor<>),
+                    typeof(IdempotencyPreProcessor<>)
+                );
 
-            // ── Post-Processors ────────────────────────────────────────────
-            services.AddScoped(
-                typeof(IRequestPostProcessor<>),
-                typeof(CacheWarmingPostProcessor<>)
-            );
+                // ── Post-Processors ────────────────────────────────────────────
+                services.AddScoped(
+                    typeof(IRequestPostProcessor<>),
+                    typeof(CacheWarmingPostProcessor<>)
+                );
 
-            // ── Exception Actions ──────────────────────────────────────────
-            services.AddScoped(
-                typeof(IRequestExceptionAction<,,>),
-                typeof(ExceptionMetricsAction<,,>)
-            );
+                // ── Exception Actions ──────────────────────────────────────────
+                services.AddScoped(
+                    typeof(IRequestExceptionAction<,,>),
+                    typeof(ExceptionMetricsAction<,,>)
+                );
 
-            // ── Exception Handlers ─────────────────────────────────────────
-            services.AddScoped(
-                typeof(IRequestExceptionHandler<,,>),
-                typeof(DomainExceptionHandler<,,>)
-            );
+                // ── Exception Handlers ─────────────────────────────────────────
+                services.AddScoped(
+                    typeof(IRequestExceptionHandler<,,>),
+                    typeof(DomainExceptionHandler<,,>)
+                );
 
-            // ── Stream Pipeline Behaviors ──────────────────────────────────
-            builder.AddOpenStreamBehavior(typeof(StreamLoggingBehavior<,>));
-        }, mediatorAssemblyMarkers);
+                // ── Stream Pipeline Behaviors ──────────────────────────────────
+                builder.AddOpenStreamBehavior(typeof(StreamLoggingBehavior<,>));
+            },
+            mediatorAssemblyMarkers
+        );
 
         if (generatedMediatorRegistrarAssembly is not null)
         {
@@ -317,7 +325,10 @@ public static class ApplicationServiceExtensions
     )
     {
         var registrationMethod = apiAssembly
-            .GetType("AstraFlow.Mediator.AstraFlowGeneratedMediatorRegistration", throwOnError: false)
+            .GetType(
+                "AstraFlow.Mediator.AstraFlowGeneratedMediatorRegistration",
+                throwOnError: false
+            )
             ?.GetMethod("AddAstraFlowGeneratedMediatorRegistrations", [typeof(IServiceCollection)]);
 
         if (registrationMethod is null)

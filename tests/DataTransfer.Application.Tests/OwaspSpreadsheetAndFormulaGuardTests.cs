@@ -42,11 +42,14 @@ public sealed class OwaspSpreadsheetAndFormulaGuardTests
     [Fact]
     public async Task ValidateStreamAsync_BadMagicBytesForXlsx_ThrowsInvalidOperationException()
     {
-        using var stream = new MemoryStream(Encoding.UTF8.GetBytes("NOT_A_VALID_ZIP_OR_XLSX_STREAM"));
+        using var stream = new MemoryStream(
+            Encoding.UTF8.GetBytes("NOT_A_VALID_ZIP_OR_XLSX_STREAM")
+        );
 
         var act = () => _validator.ValidateStreamAsync(stream, "spoofed.xlsx");
 
-        await act.Should().ThrowAsync<InvalidOperationException>()
+        await act.Should()
+            .ThrowAsync<InvalidOperationException>()
             .WithMessage("*Invalid .xlsx signature*");
     }
 
@@ -56,15 +59,18 @@ public sealed class OwaspSpreadsheetAndFormulaGuardTests
         using var ms = new MemoryStream();
         using (var archive = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
         {
-            WriteZipEntry(archive, "[Content_Types].xml", "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"></Types>");
+            WriteZipEntry(
+                archive,
+                "[Content_Types].xml",
+                "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"></Types>"
+            );
             WriteZipEntry(archive, "xl/vbaProject.bin", "FAKE_VBA_BINARY");
         }
         ms.Position = 0;
 
         var act = () => _validator.ValidateStreamAsync(ms, "macro.xlsx");
 
-        await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage("*Macro-enabled*");
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Macro-enabled*");
     }
 
     [Fact]
@@ -178,7 +184,8 @@ public sealed class OwaspSpreadsheetAndFormulaGuardTests
 
         var act = () => _validator.ValidateStreamAsync(ms, "fake.csv");
 
-        await act.Should().ThrowAsync<InvalidOperationException>()
+        await act.Should()
+            .ThrowAsync<InvalidOperationException>()
             .WithMessage("*Binary file signature*");
     }
 
@@ -221,7 +228,8 @@ public sealed class OwaspSpreadsheetAndFormulaGuardTests
     [Fact]
     public void CsvFormulaGuard_StripBidiControls_RemovesAllOverrideAndIsolateRunes()
     {
-        const string withBidi = "\u200E\u200F\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069أحمد حسن";
+        const string withBidi =
+            "\u200E\u200F\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069أحمد حسن";
 
         var stripped = CsvFormulaGuard.StripBidiControls(withBidi);
 
@@ -231,21 +239,27 @@ public sealed class OwaspSpreadsheetAndFormulaGuardTests
     [Fact]
     public void DetectFormatFromExtension_And_Ole2Magic_RejectLegacyXlsWithClearMessage()
     {
-        var extAct = () => OwaspSpreadsheetSecurityValidator.DetectFormatFromExtension("old-export.xls");
-        extAct.Should().Throw<InvalidOperationException>()
+        var extAct = () =>
+            OwaspSpreadsheetSecurityValidator.DetectFormatFromExtension("old-export.xls");
+        extAct
+            .Should()
+            .Throw<InvalidOperationException>()
             .WithMessage("*Legacy .xls binary format is not supported*");
     }
 
     [Theory]
     [InlineData("spoofed.xlsx")]
     [InlineData("spoofed.csv")]
-    public async Task ValidateStreamAsync_LegacyXlsOle2MagicBytes_ThrowsClear422Message(string fileName)
+    public async Task ValidateStreamAsync_LegacyXlsOle2MagicBytes_ThrowsClear422Message(
+        string fileName
+    )
     {
         using var ms = new MemoryStream([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]);
 
         var act = () => _validator.ValidateStreamAsync(ms, fileName);
 
-        await act.Should().ThrowAsync<InvalidOperationException>()
+        await act.Should()
+            .ThrowAsync<InvalidOperationException>()
             .WithMessage("*Legacy .xls binary format is not supported*");
     }
 
@@ -254,12 +268,19 @@ public sealed class OwaspSpreadsheetAndFormulaGuardTests
     [InlineData("xl/activeX/activeX1.xml", "<ax/>")]
     [InlineData("xl/embeddings/oleObject1.bin", "PAYLOAD")]
     [InlineData("xl/externalLinks/externalLink1.xml", "<externalLink/>")]
-    public async Task ValidateStreamAsync_BlockedOpenXmlParts_RejectsArchive(string blockedPart, string content)
+    public async Task ValidateStreamAsync_BlockedOpenXmlParts_RejectsArchive(
+        string blockedPart,
+        string content
+    )
     {
         using var ms = new MemoryStream();
         using (var archive = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
         {
-            WriteZipEntry(archive, "[Content_Types].xml", "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"></Types>");
+            WriteZipEntry(
+                archive,
+                "[Content_Types].xml",
+                "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"></Types>"
+            );
             WriteZipEntry(archive, blockedPart, content);
         }
         ms.Position = 0;
@@ -270,22 +291,29 @@ public sealed class OwaspSpreadsheetAndFormulaGuardTests
     }
 
     [Theory]
-    [InlineData("""<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://evil.example/leak" TargetMode="External"/></Relationships>""")]
-    [InlineData("""<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="\\fileserver\share\payload.xlsx"/></Relationships>""")]
+    [InlineData(
+        """<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://evil.example/leak" TargetMode="External"/></Relationships>"""
+    )]
+    [InlineData(
+        """<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="\\fileserver\share\payload.xlsx"/></Relationships>"""
+    )]
     public async Task ValidateStreamAsync_RelsExternalOrUncTarget_RejectsArchive(string relsXml)
     {
         using var ms = new MemoryStream();
         using (var archive = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
         {
-            WriteZipEntry(archive, "[Content_Types].xml", "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"></Types>");
+            WriteZipEntry(
+                archive,
+                "[Content_Types].xml",
+                "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"></Types>"
+            );
             WriteZipEntry(archive, "_rels/.rels", relsXml);
         }
         ms.Position = 0;
 
         var act = () => _validator.ValidateStreamAsync(ms, "external-rel.xlsx");
 
-        await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage("*External*");
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*External*");
     }
 
     [Fact]
@@ -295,8 +323,15 @@ public sealed class OwaspSpreadsheetAndFormulaGuardTests
         using var ms = new MemoryStream();
         using (var archive = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
         {
-            WriteZipEntry(archive, "[Content_Types].xml", "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"></Types>");
-            var bigEntry = archive.CreateEntry("xl/worksheets/sheet1.xml", CompressionLevel.SmallestSize);
+            WriteZipEntry(
+                archive,
+                "[Content_Types].xml",
+                "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"></Types>"
+            );
+            var bigEntry = archive.CreateEntry(
+                "xl/worksheets/sheet1.xml",
+                CompressionLevel.SmallestSize
+            );
             using var writer = new StreamWriter(bigEntry.Open(), new UTF8Encoding(false));
             writer.Write("<worksheet><sheetData>");
             for (var i = 0; i < 600; i++)
@@ -308,7 +343,8 @@ public sealed class OwaspSpreadsheetAndFormulaGuardTests
 
         var act = () => _validator.ValidateStreamAsync(ms, "ratio-bomb.xlsx");
 
-        await act.Should().ThrowAsync<InvalidOperationException>()
+        await act.Should()
+            .ThrowAsync<InvalidOperationException>()
             .WithMessage("*compression ratio*");
     }
 
@@ -325,8 +361,7 @@ public sealed class OwaspSpreadsheetAndFormulaGuardTests
 
         var act = () => _validator.ValidateStreamAsync(ms, "late-nul.csv");
 
-        await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage("*Binary NUL*");
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Binary NUL*");
     }
 
     [Theory]
@@ -341,9 +376,18 @@ public sealed class OwaspSpreadsheetAndFormulaGuardTests
     [Fact]
     public void SanitizeCellText_PreservesPlainMathOperatorsAndAmpersands_WhileBlockingScriptsAndDangerousUris()
     {
-        OwaspSpreadsheetSecurityValidator.SanitizeCellText("Tom & Jerry < 5 > 2").Should().Be("Tom & Jerry < 5 > 2");
-        OwaspSpreadsheetSecurityValidator.SanitizeCellText("A & B <script>alert(1)</script>").Should().Be("A & B ");
-        OwaspSpreadsheetSecurityValidator.SanitizeCellText("javascript:alert(1)").Should().NotContain("javascript:");
+        OwaspSpreadsheetSecurityValidator
+            .SanitizeCellText("Tom & Jerry < 5 > 2")
+            .Should()
+            .Be("Tom & Jerry < 5 > 2");
+        OwaspSpreadsheetSecurityValidator
+            .SanitizeCellText("A & B <script>alert(1)</script>")
+            .Should()
+            .Be("A & B ");
+        OwaspSpreadsheetSecurityValidator
+            .SanitizeCellText("javascript:alert(1)")
+            .Should()
+            .NotContain("javascript:");
     }
 
     private static void WriteZipEntry(ZipArchive archive, string entryName, string content)

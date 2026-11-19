@@ -129,9 +129,7 @@ public sealed class QuotaReconciliationConcurrencyTests
             .Reserved.Should()
             .BeGreaterThanOrEqualTo(0, "the non-negative invariant is absolute");
         counter.Used.Should().BeGreaterThanOrEqualTo(0);
-        counter
-            .Used.Should()
-            .BeOneOf([10, 12]);
+        counter.Used.Should().BeOneOf([10, 12]);
     }
 
     [Fact]

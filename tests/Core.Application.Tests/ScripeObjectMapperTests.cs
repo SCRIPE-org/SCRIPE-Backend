@@ -1,5 +1,5 @@
-using AstraFlow.Mapper;
 using AstraFlow.Assertions;
+using AstraFlow.Mapper;
 
 namespace Core.Application.Tests;
 

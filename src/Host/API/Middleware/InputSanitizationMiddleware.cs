@@ -1,5 +1,6 @@
-using System.Text;
+﻿using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace API.Middleware;
 
@@ -157,24 +158,17 @@ public sealed record HtmlBearingRoute(string PathPrefix, string[] FieldNames);
 ///   (<see cref="IsCredentialField"/>) and the fields declared in
 ///   <see cref="InputSanitizationOptions.HtmlBearingRoutes"/>
 /// </summary>
-public sealed class InputSanitizationMiddleware
+public sealed partial class InputSanitizationMiddleware
 {
     private readonly RequestDelegate _next;
     private readonly ILogger<InputSanitizationMiddleware> _logger;
     private readonly InputSanitizationOptions _options;
 
     // Matches HTML tags: <script>, </div>, <img onerror="...">, etc.
-    private static readonly System.Text.RegularExpressions.Regex HtmlTagRegex = new(
-        @"<[^>]*>",
-        System.Text.RegularExpressions.RegexOptions.Compiled
-    );
+    private static readonly System.Text.RegularExpressions.Regex HtmlTagRegex = MyRegex();
 
     // "/api/v1/", "/api/v2.1/" -> "/api/", so HtmlBearingRoutes entries need no version literal.
-    private static readonly System.Text.RegularExpressions.Regex ApiVersionSegment = new(
-        @"^/api/v[0-9]+(\.[0-9]+)?/",
-        System.Text.RegularExpressions.RegexOptions.Compiled
-            | System.Text.RegularExpressions.RegexOptions.IgnoreCase
-    );
+    private static readonly System.Text.RegularExpressions.Regex ApiVersionSegment = MyRegex1();
 
     private static readonly string[] CredentialFieldSuffixes = ["password", "secret", "token"];
 
@@ -681,6 +675,16 @@ public sealed class InputSanitizationMiddleware
 
         return HtmlTagRegex.Replace(input, string.Empty);
     }
+
+    [GeneratedRegex(@"<[^>]*>", RegexOptions.Compiled)]
+    private static partial Regex MyRegex();
+
+    [GeneratedRegex(
+        @"^/api/v[0-9]+(\.[0-9]+)?/",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex MyRegex1();
 }
 
 /// <summary>

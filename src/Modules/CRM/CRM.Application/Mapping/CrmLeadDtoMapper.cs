@@ -122,18 +122,20 @@ public static partial class CrmLeadDtoMapper
         var fullName = $"{lead.FirstName} {lead.LastName}".Trim();
         var accountDisplayName =
             displayNames?.AccountDisplayName
-            ?? (!string.IsNullOrWhiteSpace(lead.CompanyName)
-                ? lead.CompanyName.Trim()
+            ?? (
+                !string.IsNullOrWhiteSpace(lead.CompanyName) ? lead.CompanyName.Trim()
                 : !string.IsNullOrWhiteSpace(lead.SubmissionCompanyName)
                     ? lead.SubmissionCompanyName.Trim()
-                    : null);
+                : null
+            );
         var primaryContactName =
             displayNames?.PrimaryContactName
-            ?? (!string.IsNullOrWhiteSpace(fullName)
-                ? fullName
+            ?? (
+                !string.IsNullOrWhiteSpace(fullName) ? fullName
                 : !string.IsNullOrWhiteSpace(lead.SubmissionContactName)
                     ? lead.SubmissionContactName.Trim()
-                    : null);
+                : null
+            );
         var partyDisplayName =
             displayNames?.PartyDisplayName ?? accountDisplayName ?? primaryContactName;
         var ownerDisplayName = displayNames?.OwnerDisplayName;

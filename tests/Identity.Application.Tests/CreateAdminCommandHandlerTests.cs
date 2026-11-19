@@ -201,9 +201,7 @@ public sealed class CreateAdminCommandHandlerTests
             CancellationToken.None
         );
 
-        result
-            .IsSuccess.Should()
-            .BeFalse();
+        result.IsSuccess.Should().BeFalse();
         await _adminRepository
             .DidNotReceive()
             .AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());
@@ -257,9 +255,7 @@ public sealed class CreateAdminCommandHandlerTests
             CancellationToken.None
         );
 
-        result
-            .IsSuccess.Should()
-            .BeFalse();
+        result.IsSuccess.Should().BeFalse();
         await _adminRepository
             .DidNotReceive()
             .AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());
@@ -348,9 +344,7 @@ public sealed class CreateAdminCommandHandlerTests
             CancellationToken.None
         );
 
-        result
-            .IsSuccess.Should()
-            .BeFalse();
+        result.IsSuccess.Should().BeFalse();
         await _adminRepository
             .DidNotReceive()
             .AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());
@@ -467,9 +461,7 @@ public sealed class CreateAdminCommandHandlerTests
             CancellationToken.None
         );
 
-        result
-            .IsSuccess.Should()
-            .BeFalse();
+        result.IsSuccess.Should().BeFalse();
         await _adminRepository
             .DidNotReceive()
             .AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());
@@ -688,9 +680,7 @@ public sealed class CreateAdminCommandHandlerTests
             CancellationToken.None
         );
 
-        result
-            .IsSuccess.Should()
-            .BeTrue();
+        result.IsSuccess.Should().BeTrue();
         createdAdmin.Should().NotBeNull();
         await _roleRepository
             .DidNotReceive()
@@ -732,9 +722,7 @@ public sealed class CreateAdminCommandHandlerTests
             CancellationToken.None
         );
 
-        result
-            .IsSuccess.Should()
-            .BeFalse();
+        result.IsSuccess.Should().BeFalse();
         await _adminRepository
             .DidNotReceive()
             .AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());
@@ -819,9 +807,7 @@ public sealed class CreateAdminCommandHandlerTests
             CancellationToken.None
         );
 
-        result
-            .IsSuccess.Should()
-            .BeFalse();
+        result.IsSuccess.Should().BeFalse();
         await _adminRepository
             .DidNotReceive()
             .AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());

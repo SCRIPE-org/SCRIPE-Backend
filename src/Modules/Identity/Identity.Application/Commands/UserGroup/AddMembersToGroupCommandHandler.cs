@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.UserGroup;
@@ -24,6 +25,8 @@ public sealed class AddMembersToGroupCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly IRoleRepository? _roleRepository;
+    private readonly IAdminPermissionCache? _permissionCache;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AddMembersToGroupCommandHandler"/> class.
@@ -33,7 +36,9 @@ public sealed class AddMembersToGroupCommandHandler
         IAdminRepository adminRepository,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IRoleRepository? roleRepository = null,
+        IAdminPermissionCache? permissionCache = null
     )
     {
         _repo = repo;
@@ -41,6 +46,8 @@ public sealed class AddMembersToGroupCommandHandler
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _l = localizer;
+        _roleRepository = roleRepository;
+        _permissionCache = permissionCache;
     }
 
     /// <summary>
@@ -81,6 +88,38 @@ public sealed class AddMembersToGroupCommandHandler
         if (distinctAdminIds.Count == 0)
             return Error.Validation(ErrorCodes.ValidationFailed, "No valid admin IDs provided");
 
+        if (
+            !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+            && _currentUser.Id.HasValue
+            && _currentUser.Id.Value != Guid.Empty
+            && distinctAdminIds.Contains(_currentUser.Id.Value)
+        )
+        {
+            return AccountScopePolicyHelper.Forbidden(_l);
+        }
+
+        if (_roleRepository != null)
+        {
+            var groupDetails = await _repo.GetByIdWithDetailsAsync(groupId, ct);
+            if (groupDetails != null)
+            {
+                var guardResult = await RoleAssignabilityGuard.ValidateUserGroupIdsAsync(
+                    _repo,
+                    _roleRepository,
+                    _adminRepository,
+                    _currentUser,
+                    [groupId],
+                    group.TenantId,
+                    _l,
+                    ct
+                );
+                if (guardResult.IsFailure)
+                {
+                    return guardResult.Error;
+                }
+            }
+        }
+
         var existingAdminIds = await _adminRepository.GetExistingIdsIgnoreFiltersAsync(
             distinctAdminIds,
             group.TenantId,
@@ -95,6 +134,14 @@ public sealed class AddMembersToGroupCommandHandler
         }
 
         await _repo.AddMembersAsync(groupId, distinctAdminIds, ct);
+
+        if (_permissionCache != null)
+        {
+            foreach (var addedAdminId in distinctAdminIds)
+            {
+                _permissionCache.InvalidateAdmin(addedAdminId);
+            }
+        }
 
         return Result.Success();
     }

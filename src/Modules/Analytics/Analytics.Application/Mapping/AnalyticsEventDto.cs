@@ -14,16 +14,28 @@ public class AnalyticsEventDto
     public string SourceModule { get; set; } = string.Empty;
     public string? SubjectEntityTypeKey { get; set; }
 
-    [AstraValueConverter(typeof(AnalyticsEventMaps), nameof(AnalyticsEventMaps.IdentityNullableGuid))]
+    [AstraValueConverter(
+        typeof(AnalyticsEventMaps),
+        nameof(AnalyticsEventMaps.IdentityNullableGuid)
+    )]
     public Guid? SubjectEntityId { get; set; }
 
-    [AstraValueConverter(typeof(AnalyticsEventMaps), nameof(AnalyticsEventMaps.IdentityNullableGuid))]
+    [AstraValueConverter(
+        typeof(AnalyticsEventMaps),
+        nameof(AnalyticsEventMaps.IdentityNullableGuid)
+    )]
     public Guid? ActorId { get; set; }
 
-    [AstraValueConverter(typeof(AnalyticsEventMaps), nameof(AnalyticsEventMaps.IdentityNullableGuid))]
+    [AstraValueConverter(
+        typeof(AnalyticsEventMaps),
+        nameof(AnalyticsEventMaps.IdentityNullableGuid)
+    )]
     public Guid? CorrelationId { get; set; }
 
-    [AstraValueConverter(typeof(AnalyticsEventMaps), nameof(AnalyticsEventMaps.IdentityNullableDecimal))]
+    [AstraValueConverter(
+        typeof(AnalyticsEventMaps),
+        nameof(AnalyticsEventMaps.IdentityNullableDecimal)
+    )]
     public decimal? Value { get; set; }
 
     public string? Unit { get; set; }

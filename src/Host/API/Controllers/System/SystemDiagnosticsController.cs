@@ -28,10 +28,7 @@ public sealed class SystemDiagnosticsController : ControllerBase
     /// </summary>
     /// <param name="configuration">The application configuration provider.</param>
     /// <param name="environment">The hosting environment descriptor.</param>
-    public SystemDiagnosticsController(
-        IConfiguration configuration,
-        IHostEnvironment environment
-    )
+    public SystemDiagnosticsController(IConfiguration configuration, IHostEnvironment environment)
     {
         _configuration = configuration;
         _environment = environment;

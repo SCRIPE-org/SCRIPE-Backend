@@ -60,16 +60,7 @@ public sealed partial class GetAccountPlanQueryHandler
             int currentUsage,
             int limit,
             string unitLabel
-        ) =>
-            new(
-                code,
-                displayName,
-                currentUsage,
-                limit,
-                limit < 0,
-                unitLabel,
-                source
-            );
+        ) => new(code, displayName, currentUsage, limit, limit < 0, unitLabel, source);
 
         var (maxAdmins, adminsCounter) = await ResolveAsync(
             "Identity.Admins.MaxPerTenant",
@@ -130,8 +121,7 @@ public sealed partial class GetAccountPlanQueryHandler
                 "Integrations.ApiKeys.MaxPerTenant",
                 QuotaResourceTypes.ApiKey
             );
-            var pats =
-                (await _sovereignRepository.GetPersonalAccessTokensAsync(adminId, ct)) ?? [];
+            var pats = (await _sovereignRepository.GetPersonalAccessTokensAsync(adminId, ct)) ?? [];
             var nowUtc = DateTime.UtcNow;
             var activePatCount = pats.Count(p =>
                 !p.IsDeleted && p.RevokedAtUtc is null && p.ExpiresAtUtc > nowUtc
@@ -147,14 +137,7 @@ public sealed partial class GetAccountPlanQueryHandler
             );
         }
 
-        if (
-            await IsModuleFeatureEnabledAsync(
-                tenantId,
-                isPlatformSovereign,
-                "Venue.Enabled",
-                ct
-            )
-        )
+        if (await IsModuleFeatureEnabledAsync(tenantId, isPlatformSovereign, "Venue.Enabled", ct))
         {
             var (maxFacilities, _) = await ResolveAsync("Venue.MaxFacilities", null);
             var (maxResources, _) = await ResolveAsync("Venue.MaxBookableResources", null);

@@ -31,9 +31,14 @@ public sealed record UpdateIdentityProviderCommand(
     string? IconUrl,
     string? ButtonColor,
     string? ButtonLabel,
-    int? DisplayOrder
+    int? DisplayOrder,
+    bool? IsActive = null,
+    bool? TrustIdpMfa = null
 ) : ICommand, IWebhookEmitter, IInvalidatesCache, IIdempotentCommand
 {
+    /// <summary>Explicit tenant scope (platform admin tenant-scoped endpoints only); null = caller's own scope.</summary>
+    public Guid? TargetTenantId { get; init; }
+
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 

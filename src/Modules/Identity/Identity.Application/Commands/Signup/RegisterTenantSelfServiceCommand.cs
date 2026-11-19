@@ -61,7 +61,11 @@ public sealed record RegisterTenantSelfServiceCommand(
     string? BusinessType = null,
     string? TeamSize = null,
     string? PrimaryPriority = null
-) : ICommand<SelfServiceSignupResult>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse
+)
+    : ICommand<SelfServiceSignupResult>,
+        IInvalidatesCache,
+        IIdempotentCommand,
+        IContainsSecretsInResponse
 {
     /// <summary>Gets or sets the idempotency key for deduplicating duplicate requests.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

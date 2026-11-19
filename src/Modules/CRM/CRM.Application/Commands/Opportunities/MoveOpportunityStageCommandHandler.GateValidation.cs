@@ -19,7 +19,11 @@ public sealed partial class MoveOpportunityStageCommandHandler
         bool hasDealContactRole = false
     )
     {
-        var isTargetLost = string.Equals(targetStage.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase);
+        var isTargetLost = string.Equals(
+            targetStage.StatusCategory,
+            "lost",
+            StringComparison.OrdinalIgnoreCase
+        );
         if (isTargetLost)
         {
             // Moving to lost / disqualified stage does not require verified party or forward traversed stage exit gates
@@ -47,14 +51,23 @@ public sealed partial class MoveOpportunityStageCommandHandler
             hasConfiguredTransitions
             && currentStage != null
             && string.Equals(targetStage.StatusCategory, "done", StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(currentStage.StatusCategory, "done", StringComparison.OrdinalIgnoreCase);
+            && !string.Equals(
+                currentStage.StatusCategory,
+                "done",
+                StringComparison.OrdinalIgnoreCase
+            );
 
-        if (currentStage != null && (targetStage.SortOrder > currentStage.SortOrder || isForwardToDone))
+        if (
+            currentStage != null
+            && (targetStage.SortOrder > currentStage.SortOrder || isForwardToDone)
+        )
         {
             var traversedStages = hasConfiguredTransitions
-                ? (!string.IsNullOrWhiteSpace(currentStage.RequiredExitFieldsJson)
-                    ? new[] { currentStage }
-                    : Array.Empty<CrmPipelineStage>())
+                ? (
+                    !string.IsNullOrWhiteSpace(currentStage.RequiredExitFieldsJson)
+                        ? new[] { currentStage }
+                        : Array.Empty<CrmPipelineStage>()
+                )
                 : stages
                     .Where(s =>
                         s.SortOrder >= currentStage.SortOrder
@@ -160,7 +173,11 @@ public sealed partial class MoveOpportunityStageCommandHandler
                                     field,
                                     "ownerUserId",
                                     StringComparison.OrdinalIgnoreCase
-                                ) && (!opportunity.OwnerUserId.HasValue || opportunity.OwnerUserId.Value == Guid.Empty)
+                                )
+                                && (
+                                    !opportunity.OwnerUserId.HasValue
+                                    || opportunity.OwnerUserId.Value == Guid.Empty
+                                )
                             )
                             {
                                 return Error.Validation(
@@ -268,71 +285,5 @@ public sealed partial class MoveOpportunityStageCommandHandler
         }
 
         return null;
-    }
-
-    internal static bool IsCustomExitFieldPopulated(
-        string? checklistOrCustomJson,
-        string customFieldKey
-    )
-    {
-        if (string.IsNullOrWhiteSpace(checklistOrCustomJson))
-        {
-            return false;
-        }
-
-        var bareKey = customFieldKey.StartsWith("custom:", StringComparison.OrdinalIgnoreCase)
-            ? customFieldKey.Substring("custom:".Length)
-            : customFieldKey;
-
-        try
-        {
-            using var doc = JsonDocument.Parse(checklistOrCustomJson);
-            if (doc.RootElement.ValueKind != JsonValueKind.Object)
-            {
-                return false;
-            }
-
-            static bool HasPopulatedProperty(JsonElement obj, string fullKey, string shortKey)
-            {
-                foreach (var prop in obj.EnumerateObject())
-                {
-                    if (
-                        string.Equals(prop.Name, fullKey, StringComparison.OrdinalIgnoreCase)
-                        || string.Equals(prop.Name, shortKey, StringComparison.OrdinalIgnoreCase)
-                    )
-                    {
-                        return prop.Value.ValueKind switch
-                        {
-                            JsonValueKind.String => !string.IsNullOrWhiteSpace(
-                                prop.Value.GetString()
-                            ),
-                            JsonValueKind.True => true,
-                            JsonValueKind.Number => true,
-                            _ => false,
-                        };
-                    }
-                }
-                return false;
-            }
-
-            if (HasPopulatedProperty(doc.RootElement, customFieldKey, bareKey))
-            {
-                return true;
-            }
-
-            if (
-                doc.RootElement.TryGetProperty("customFields", out var cfEl)
-                && cfEl.ValueKind == JsonValueKind.Object
-            )
-            {
-                return HasPopulatedProperty(cfEl, customFieldKey, bareKey);
-            }
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
-
-        return false;
     }
 }

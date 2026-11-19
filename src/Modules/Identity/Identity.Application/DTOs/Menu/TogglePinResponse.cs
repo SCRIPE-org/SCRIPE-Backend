@@ -7,7 +7,4 @@ namespace Identity.Application.DTOs.Menu;
 /// </summary>
 /// <param name="IsPinned">True if the workspace is now pinned; false if unpinned.</param>
 /// <param name="PinSortOrder">The sort order assigned by the backend (null when unpinned). Always use this value — never compute sort order client-side.</param>
-public sealed record TogglePinResponse(
-    bool IsPinned,
-    int? PinSortOrder
-);
+public sealed record TogglePinResponse(bool IsPinned, int? PinSortOrder);

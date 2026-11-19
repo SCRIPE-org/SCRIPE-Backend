@@ -21,16 +21,22 @@ public partial class CRMDevDataSeeder
         var adminUserId = DevSeedConstants.ArabContractorsSuperAdminId;
         var utcNow = DateTime.UtcNow;
 
-        var pipeline = await context.Pipelines.IgnoreQueryFilters().Include(p => p.Stages)
+        var pipeline = await context
+            .Pipelines.IgnoreQueryFilters()
+            .Include(p => p.Stages)
             .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Key == "default", ct);
 
         if (pipeline == null || pipeline.Stages.Count == 0)
         {
-            logger.LogWarning("Default pipeline for Arab Contractors FC ({TenantId}) not found, skipping CRM seed.", tenantId);
+            logger.LogWarning(
+                "Default pipeline for Arab Contractors FC ({TenantId}) not found, skipping CRM seed.",
+                tenantId
+            );
             return;
         }
 
-        var acfcSettings = await context.TenantSettings.IgnoreQueryFilters()
+        var acfcSettings = await context
+            .TenantSettings.IgnoreQueryFilters()
             .FirstOrDefaultAsync(s => s.TenantId == tenantId && !s.IsDeleted, ct);
         if (acfcSettings == null)
         {
@@ -49,23 +55,38 @@ public partial class CRMDevDataSeeder
                     DefaultLeadSource = "Inbound",
                     SlaLeadResponseHours = 4,
                     StalledDealThresholdDays = 14,
-                    CustomFieldsConfigJson = ArabContractorsOpportunitySeedBuilder.BuildGovernanceConfigJson(),
+                    CustomFieldsConfigJson =
+                        ArabContractorsOpportunitySeedBuilder.BuildGovernanceConfigJson(),
                     CreatedAt = utcNow.AddMonths(-3),
                     ModifiedAt = utcNow,
                 },
                 ct
             );
         }
-        else if (string.IsNullOrWhiteSpace(acfcSettings.CustomFieldsConfigJson)
-                 || !acfcSettings.CustomFieldsConfigJson.Contains("Ahmed Hassan", StringComparison.Ordinal))
+        else if (
+            string.IsNullOrWhiteSpace(acfcSettings.CustomFieldsConfigJson)
+            || !acfcSettings.CustomFieldsConfigJson.Contains(
+                "Ahmed Hassan",
+                StringComparison.Ordinal
+            )
+        )
         {
-            acfcSettings.CustomFieldsConfigJson = ArabContractorsOpportunitySeedBuilder.BuildGovernanceConfigJson();
+            acfcSettings.CustomFieldsConfigJson =
+                ArabContractorsOpportunitySeedBuilder.BuildGovernanceConfigJson();
             acfcSettings.AdvanceRowVersion();
         }
 
         var orgParty1Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "org", 1);
-        var account1Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "CrmAccountPartyRef", 1);
-        if (!await context.AccountPartyRefs.IgnoreQueryFilters().AnyAsync(a => a.Id == account1Id, ct))
+        var account1Id = DevSeedConstants.CreateDeterministicGuid(
+            tenantId,
+            "CrmAccountPartyRef",
+            1
+        );
+        if (
+            !await context
+                .AccountPartyRefs.IgnoreQueryFilters()
+                .AnyAsync(a => a.Id == account1Id, ct)
+        )
         {
             await context.AccountPartyRefs.AddAsync(
                 new CrmAccountPartyRef
@@ -77,7 +98,8 @@ public partial class CRMDevDataSeeder
                     CommercialTierCode = "Enterprise",
                     PreferredCurrencyCode = "EGP",
                     OwnerUserId = adminUserId,
-                    CommercialNotes = "Strategic corporate sponsorship & youth academy partner for Arab Contractors FC.",
+                    CommercialNotes =
+                        "Strategic corporate sponsorship & youth academy partner for Arab Contractors FC.",
                     CreatedAt = utcNow.AddMonths(-3),
                     ModifiedAt = utcNow.AddMonths(-1),
                 },
@@ -101,8 +123,16 @@ public partial class CRMDevDataSeeder
             );
         }
 
-        var contact1Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "CrmContactPartyRef", 1);
-        if (!await context.ContactPartyRefs.IgnoreQueryFilters().AnyAsync(c => c.Id == contact1Id, ct))
+        var contact1Id = DevSeedConstants.CreateDeterministicGuid(
+            tenantId,
+            "CrmContactPartyRef",
+            1
+        );
+        if (
+            !await context
+                .ContactPartyRefs.IgnoreQueryFilters()
+                .AnyAsync(c => c.Id == contact1Id, ct)
+        )
         {
             await context.ContactPartyRefs.AddAsync(
                 new CrmContactPartyRef
@@ -114,7 +144,8 @@ public partial class CRMDevDataSeeder
                     JobTitleSnapshot = "Head First-Team & Academy Coach",
                     DepartmentName = "Technical Football Operations",
                     OwnerUserId = adminUserId,
-                    CommercialNotes = "Technical sponsor liaison for Othman Ahmed Othman Stadium academy camps.",
+                    CommercialNotes =
+                        "Technical sponsor liaison for Othman Ahmed Othman Stadium academy camps.",
                     CreatedAt = utcNow.AddMonths(-3),
                     ModifiedAt = utcNow.AddMonths(-1),
                 },
@@ -222,7 +253,14 @@ public partial class CRMDevDataSeeder
         }
 
         await ArabContractorsOpportunitySeedBuilder.SeedOpportunitiesAndActivitiesAsync(
-            context, pipeline, tenantId, adminUserId, account1Id, orgParty1Id, utcNow, ct
+            context,
+            pipeline,
+            tenantId,
+            adminUserId,
+            account1Id,
+            orgParty1Id,
+            utcNow,
+            ct
         );
     }
 }

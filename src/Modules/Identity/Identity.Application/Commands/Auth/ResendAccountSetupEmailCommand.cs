@@ -9,9 +9,10 @@ namespace Identity.Application.Commands.Auth;
 /// Generates a new token and invalidates the old one.
 /// </summary>
 /// <param name="AdminId">Encrypted admin ID.</param>
-public sealed record ResendAccountSetupEmailCommand(
-    string AdminId
-) : ICommand, IInvalidatesCache, IIdempotentCommand
+public sealed record ResendAccountSetupEmailCommand(string AdminId)
+    : ICommand,
+        IInvalidatesCache,
+        IIdempotentCommand
 {
     /// <summary>Gets or sets the idempotency key for deduplicating duplicate requests.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

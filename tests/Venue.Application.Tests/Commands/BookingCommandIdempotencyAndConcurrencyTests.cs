@@ -25,11 +25,25 @@ public sealed class BookingCommandIdempotencyAndConcurrencyTests
     public void BookingAndGuestCommands_DeclareExpectedReceiptStoreAndCacheInvalidation()
     {
         var now = new DateTime(2026, 11, 20, 10, 0, 0, DateTimeKind.Utc);
-        var session = new GuestSessionData(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), now.AddHours(1));
+        var session = new GuestSessionData(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            now.AddHours(1)
+        );
 
         IIdempotentCommand[] receiptCommands =
         [
-            new CreateBookingDraftCommand("res-1", "cust-1", null, null, now, now.AddHours(1), 1, "k-1"),
+            new CreateBookingDraftCommand(
+                "res-1",
+                "cust-1",
+                null,
+                null,
+                now,
+                now.AddHours(1),
+                1,
+                "k-1"
+            ),
             new CreateHoldCommand("resv-1", "k-2"),
             new ConfirmReservationCommand("resv-1", "k-3", "quote-1"),
             new CheckInReservationCommand("resv-1", "k-4"),
@@ -37,13 +51,22 @@ public sealed class BookingCommandIdempotencyAndConcurrencyTests
             new MarkReservationNoShowCommand("resv-1", "k-6", "No arrival"),
             new CancelReservationCommand("resv-1", "k-7", "Operator cancelled"),
             new RescheduleReservationCommand("resv-1", "res-1", now, now.AddHours(1), "k-8", null),
-            new ChangeReservationResourceCommand("resv-1", "res-2", now, now.AddHours(1), "k-9", null),
+            new ChangeReservationResourceCommand(
+                "resv-1",
+                "res-2",
+                now,
+                now.AddHours(1),
+                "k-9",
+                null
+            ),
             new CancelGuestReservationCommand(session, "Guest cancelled", "k-10"),
         ];
 
         foreach (var command in receiptCommands)
         {
-            command.UsesModuleReceiptStore.Should().BeTrue($"{command.GetType().Name} commits durable receipts");
+            command
+                .UsesModuleReceiptStore.Should()
+                .BeTrue($"{command.GetType().Name} commits durable receipts");
             ((IInvalidatesCache)command).CachePrefixesToInvalidate.Should().NotBeEmpty();
         }
 
@@ -58,7 +81,9 @@ public sealed class BookingCommandIdempotencyAndConcurrencyTests
 
         foreach (var command in cacheBackedCommands)
         {
-            command.UsesModuleReceiptStore.Should().BeFalse($"{command.GetType().Name} uses shared L1 cache");
+            command
+                .UsesModuleReceiptStore.Should()
+                .BeFalse($"{command.GetType().Name} uses shared L1 cache");
             ((IInvalidatesCache)command).CachePrefixesToInvalidate.Should().NotBeEmpty();
         }
     }
@@ -80,12 +105,16 @@ public sealed class BookingCommandIdempotencyAndConcurrencyTests
             RowVersion = [9, 9, 9, 9],
         };
 
-        var result = await harness.CreateRescheduleHandler().Handle(command, CancellationToken.None);
+        var result = await harness
+            .CreateRescheduleHandler()
+            .Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
         await harness.UnitOfWork.DidNotReceiveWithAnyArgs().BeginTransactionAsync(default);
-        await harness.Availability.DidNotReceiveWithAnyArgs().ResolveAsync(default, default, default);
+        await harness
+            .Availability.DidNotReceiveWithAnyArgs()
+            .ResolveAsync(default, default, default);
     }
 
     /// <summary>Ensures resource reassignment rejects stale RowVersion tokens before touching capacity or transactions.</summary>
@@ -105,7 +134,9 @@ public sealed class BookingCommandIdempotencyAndConcurrencyTests
             RowVersion = [5, 6, 7, 8],
         };
 
-        var result = await harness.CreateChangeResourceHandler().Handle(command, CancellationToken.None);
+        var result = await harness
+            .CreateChangeResourceHandler()
+            .Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
@@ -131,7 +162,9 @@ public sealed class BookingCommandIdempotencyAndConcurrencyTests
             RowVersion = supplyMatchingToken ? [1, 2, 3, 4] : null,
         };
 
-        var result = await harness.CreateChangeResourceHandler().Handle(command, CancellationToken.None);
+        var result = await harness
+            .CreateChangeResourceHandler()
+            .Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         await harness.UnitOfWork.Received(1).CommitTransactionAsync(Arg.Any<CancellationToken>());
@@ -152,18 +185,26 @@ public sealed class BookingCommandIdempotencyAndConcurrencyTests
         public readonly DateTime TargetStartUtc = new(2026, 11, 20, 12, 0, 0, DateTimeKind.Utc);
         public readonly DateTime TargetEndUtc = new(2026, 11, 20, 13, 0, 0, DateTimeKind.Utc);
 
-        private readonly IReservationRepository _reservations = Substitute.For<IReservationRepository>();
-        private readonly ISchedulableResourceRepository _resources = Substitute.For<ISchedulableResourceRepository>();
-        private readonly IBookingIdempotencyRecordRepository _idempotency = Substitute.For<IBookingIdempotencyRecordRepository>();
-        private readonly IBookingStatusHistoryRepository _history = Substitute.For<IBookingStatusHistoryRepository>();
-        private readonly ICapacityLedgerEntryRepository _ledger = Substitute.For<ICapacityLedgerEntryRepository>();
-        private readonly ICapacityTransferCoordinator _transfer = Substitute.For<ICapacityTransferCoordinator>();
+        private readonly IReservationRepository _reservations =
+            Substitute.For<IReservationRepository>();
+        private readonly ISchedulableResourceRepository _resources =
+            Substitute.For<ISchedulableResourceRepository>();
+        private readonly IBookingIdempotencyRecordRepository _idempotency =
+            Substitute.For<IBookingIdempotencyRecordRepository>();
+        private readonly IBookingStatusHistoryRepository _history =
+            Substitute.For<IBookingStatusHistoryRepository>();
+        private readonly ICapacityLedgerEntryRepository _ledger =
+            Substitute.For<ICapacityLedgerEntryRepository>();
+        private readonly ICapacityTransferCoordinator _transfer =
+            Substitute.For<ICapacityTransferCoordinator>();
         private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
         private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
         private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-        private readonly IPriceSnapshotCaptureService _priceSnapshots = Substitute.For<IPriceSnapshotCaptureService>();
+        private readonly IPriceSnapshotCaptureService _priceSnapshots =
+            Substitute.For<IPriceSnapshotCaptureService>();
 
-        public IAvailabilityProjectionResolver Availability { get; } = Substitute.For<IAvailabilityProjectionResolver>();
+        public IAvailabilityProjectionResolver Availability { get; } =
+            Substitute.For<IAvailabilityProjectionResolver>();
         public IVenueUnitOfWork UnitOfWork { get; } = Substitute.For<IVenueUnitOfWork>();
 
         public ConcurrencyHarness()
@@ -194,8 +235,11 @@ public sealed class BookingCommandIdempotencyAndConcurrencyTests
             };
             reservation.TransitionTo(ReservationStatus.Held);
             reservation.TransitionTo(ReservationStatus.Confirmed);
-            _reservations.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>()).Returns(reservation);
-            _reservations.TryUpdateConfirmedAllocationAsync(
+            _reservations
+                .GetByIdAsync(_reservationId, Arg.Any<CancellationToken>())
+                .Returns(reservation);
+            _reservations
+                .TryUpdateConfirmedAllocationAsync(
                     _reservationId,
                     _sourceResourceId,
                     SourceStartUtc,
@@ -207,18 +251,41 @@ public sealed class BookingCommandIdempotencyAndConcurrencyTests
                 )
                 .Returns(1);
 
-            _resources.GetByIdAsync(_sourceResourceId, Arg.Any<CancellationToken>()).Returns(MakeResource(_sourceResourceId));
-            _resources.GetByIdAsync(_targetResourceId, Arg.Any<CancellationToken>()).Returns(MakeResource(_targetResourceId));
+            _resources
+                .GetByIdAsync(_sourceResourceId, Arg.Any<CancellationToken>())
+                .Returns(MakeResource(_sourceResourceId));
+            _resources
+                .GetByIdAsync(_targetResourceId, Arg.Any<CancellationToken>())
+                .Returns(MakeResource(_targetResourceId));
 
             Availability
-                .ResolveAsync(_targetResourceId, Arg.Any<TimeInterval>(), Arg.Any<CancellationToken>())
-                .Returns(ci => Result.Success(new AvailabilityProjection(_targetResourceId, [ci.ArgAt<TimeInterval>(1)])));
+                .ResolveAsync(
+                    _targetResourceId,
+                    Arg.Any<TimeInterval>(),
+                    Arg.Any<CancellationToken>()
+                )
+                .Returns(ci =>
+                    Result.Success(
+                        new AvailabilityProjection(_targetResourceId, [ci.ArgAt<TimeInterval>(1)])
+                    )
+                );
             _transfer
-                .TryTransferAsync(_tenantId, reservation, Arg.Any<SchedulableResource>(), Arg.Any<TimeInterval>(), Arg.Any<AvailabilityProjection>(), Arg.Any<CancellationToken>())
+                .TryTransferAsync(
+                    _tenantId,
+                    reservation,
+                    Arg.Any<SchedulableResource>(),
+                    Arg.Any<TimeInterval>(),
+                    Arg.Any<AvailabilityProjection>(),
+                    Arg.Any<CancellationToken>()
+                )
                 .Returns(ci =>
                     Result.Success(
                         new CapacityTransferOutcome(
-                            ConflictEvaluation.Allowed(_targetResourceId, ci.ArgAt<TimeInterval>(3), "Allowed"),
+                            ConflictEvaluation.Allowed(
+                                _targetResourceId,
+                                ci.ArgAt<TimeInterval>(3),
+                                "Allowed"
+                            ),
                             Array.Empty<ResourceBucketKey>(),
                             Array.Empty<ResourceBucketKey>()
                         )
@@ -227,10 +294,40 @@ public sealed class BookingCommandIdempotencyAndConcurrencyTests
         }
 
         public RescheduleReservationCommandHandler CreateRescheduleHandler() =>
-            new(_reservations, _resources, _idempotency, _history, _ledger, Availability, _transfer, _ids, UnitOfWork, _localizer, _currentUser, NullLogger<RescheduleReservationCommandHandler>.Instance, VenueOperationalScopeGuardTestDouble.Allow(), _priceSnapshots);
+            new(
+                _reservations,
+                _resources,
+                _idempotency,
+                _history,
+                _ledger,
+                Availability,
+                _transfer,
+                _ids,
+                UnitOfWork,
+                _localizer,
+                _currentUser,
+                NullLogger<RescheduleReservationCommandHandler>.Instance,
+                VenueOperationalScopeGuardTestDouble.Allow(),
+                _priceSnapshots
+            );
 
         public ChangeReservationResourceCommandHandler CreateChangeResourceHandler() =>
-            new(_reservations, _resources, _idempotency, _history, _ledger, Availability, _transfer, _ids, UnitOfWork, _localizer, _currentUser, NullLogger<ChangeReservationResourceCommandHandler>.Instance, VenueOperationalScopeGuardTestDouble.Allow(), _priceSnapshots);
+            new(
+                _reservations,
+                _resources,
+                _idempotency,
+                _history,
+                _ledger,
+                Availability,
+                _transfer,
+                _ids,
+                UnitOfWork,
+                _localizer,
+                _currentUser,
+                NullLogger<ChangeReservationResourceCommandHandler>.Instance,
+                VenueOperationalScopeGuardTestDouble.Allow(),
+                _priceSnapshots
+            );
 
         private SchedulableResource MakeResource(Guid id) =>
             new()
@@ -239,7 +336,11 @@ public sealed class BookingCommandIdempotencyAndConcurrencyTests
                 TenantId = _tenantId,
                 Name = $"Court-{id:N}",
                 PublicationStatus = PublicationStatus.Published,
-                Capacity = new CapacityPolicy { MaxConcurrentUsage = 1, OverbookingAllowed = false },
+                Capacity = new CapacityPolicy
+                {
+                    MaxConcurrentUsage = 1,
+                    OverbookingAllowed = false,
+                },
             };
     }
 }

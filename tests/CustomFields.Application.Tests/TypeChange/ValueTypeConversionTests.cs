@@ -110,10 +110,7 @@ public class ValueTypeConversionTests
     )
     {
         ValueTypeConversion.Classify(from, to).Should().Be(ConversionKind.Impossible);
-        ValueTypeConversion
-            .RequiresConfirmation(from, to)
-            .Should()
-            .BeFalse();
+        ValueTypeConversion.RequiresConfirmation(from, to).Should().BeFalse();
     }
 
     [Fact]
@@ -143,8 +140,7 @@ public class ValueTypeConversionTests
             .BeTrue();
 
         v.ValueLongText.Should().Be("hello");
-        v.ValueText.Should()
-            .BeNull();
+        v.ValueText.Should().BeNull();
     }
 
     [Fact]

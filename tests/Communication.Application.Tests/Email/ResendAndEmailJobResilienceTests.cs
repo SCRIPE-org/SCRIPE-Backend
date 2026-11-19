@@ -66,9 +66,9 @@ public sealed class ResendAndEmailJobResilienceTests
     [Fact]
     public async Task ResendEmailSender_Development_WithMissingOrPlaceholderKey_SkipsHttpAndDoesNotThrow()
     {
-        var handler = new RecordingHttpHandler(_ =>
-            new HttpResponseMessage(HttpStatusCode.Unauthorized)
-        );
+        var handler = new RecordingHttpHandler(_ => new HttpResponseMessage(
+            HttpStatusCode.Unauthorized
+        ));
 
         var missingKeySender = CreateSender(
             handler,
@@ -254,7 +254,13 @@ public sealed class ResendAndEmailJobResilienceTests
     [InlineData("Dev", "Resend", "re_invalid_key", "Production", typeof(DevEmailSender))]
     [InlineData("Prod", "Resend", "", "Development", typeof(DevEmailSender))]
     [InlineData("Prod", "Resend", "re_test_placeholder", "Development", typeof(DevEmailSender))]
-    [InlineData("Prod", "Resend", "re_live_production_key_value", "Production", typeof(ResendEmailSender))]
+    [InlineData(
+        "Prod",
+        "Resend",
+        "re_live_production_key_value",
+        "Production",
+        typeof(ResendEmailSender)
+    )]
     public void AddCommunicationModule_ResolvesExpectedEmailSenderForModeEnvironmentAndKey(
         string mode,
         string provider,
@@ -340,7 +346,9 @@ public sealed class ResendAndEmailJobResilienceTests
                 Arg.Any<IDictionary<string, string>>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns<Task>(_ => throw new HttpRequestException("Simulated unhandled provider failure"));
+            .Returns<Task>(_ =>
+                throw new HttpRequestException("Simulated unhandled provider failure")
+            );
 
         var resilientProcessor = new EmailJobProcessor(
             faultySender,
@@ -433,7 +441,11 @@ public sealed class ResendAndEmailJobResilienceTests
 
         var logRepo = Substitute.For<ISentEmailLogRepository>();
         logRepo
-            .GetPendingEmailsDueAsync(Arg.Any<DateTime>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .GetPendingEmailsDueAsync(
+                Arg.Any<DateTime>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns([pendingLog]);
 
         var sender = Substitute.For<IEmailSender>();

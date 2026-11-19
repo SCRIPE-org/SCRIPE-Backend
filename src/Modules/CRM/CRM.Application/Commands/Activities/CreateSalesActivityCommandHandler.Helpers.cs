@@ -10,7 +10,9 @@ namespace CRM.Application.Commands.Activities;
 /// </summary>
 public sealed partial class CreateSalesActivityCommandHandler
 {
-    private async Task<Result<(Guid? ParentLeadId, Guid? ParentAccountId, Guid? ParentOppId, Guid? LinkedPartyId)>> ResolveAndValidateParentsAsync(
+    private async Task<
+        Result<(Guid? ParentLeadId, Guid? ParentAccountId, Guid? ParentOppId, Guid? LinkedPartyId)>
+    > ResolveAndValidateParentsAsync(
         CreateSalesActivityCommand request,
         Guid tenantId,
         Guid callerUserId,

@@ -60,36 +60,66 @@ public sealed partial class CreateLeadCommandHandler
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
 
         var callerUserId = _currentUser.Id;
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
 
         if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.leads.create"))
-            return Error.Forbidden("CRM_FORBIDDEN", "Missing required permission: crm.leads.create.");
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.leads.create."
+            );
 
         if (string.IsNullOrWhiteSpace(request.IdempotencyKey))
             return Error.Validation("CRM_IDEMPOTENCY_KEY_REQUIRED", "Idempotency key is required.");
 
         var idempotencyKey = request.IdempotencyKey.Trim();
         if (idempotencyKey.Length < 8 || idempotencyKey.Length > 128)
-            return Error.Validation("CRM_IDEMPOTENCY_KEY_INVALID", "Idempotency key must be between 8 and 128 characters.");
+            return Error.Validation(
+                "CRM_IDEMPOTENCY_KEY_INVALID",
+                "Idempotency key must be between 8 and 128 characters."
+            );
 
         var idempotencyKeyHash = ComputeSha256(idempotencyKey);
         var payloadHash = ComputePayloadHash(request);
 
-        var existingReceipt = await _idempotencyStore.GetReceiptAsync(tenantId.Value, "crm.leads.create", idempotencyKeyHash, ct);
+        var existingReceipt = await _idempotencyStore.GetReceiptAsync(
+            tenantId.Value,
+            "crm.leads.create",
+            idempotencyKeyHash,
+            ct
+        );
         if (existingReceipt != null)
         {
             if (!CrmIdempotencyHelper.HashesMatch(existingReceipt.PayloadHash, payloadHash))
-                return Error.Conflict("CRM_IDEMPOTENCY_KEY_PAYLOAD_MISMATCH", "An idempotency key collision with mismatched payload was detected.");
+                return Error.Conflict(
+                    "CRM_IDEMPOTENCY_KEY_PAYLOAD_MISMATCH",
+                    "An idempotency key collision with mismatched payload was detected."
+                );
 
-            return await BuildReplayResponseAsync(existingReceipt, tenantId.Value, callerUserId.Value, ct);
+            return await BuildReplayResponseAsync(
+                existingReceipt,
+                tenantId.Value,
+                callerUserId.Value,
+                ct
+            );
         }
 
         var ownerResult = await CreateLeadPartyResolutionHelper.ResolveOwnerAndTeamAsync(
-            request, tenantId.Value, callerUserId.Value, _idEncryption, _referenceGuard, ct
+            request,
+            tenantId.Value,
+            callerUserId.Value,
+            _idEncryption,
+            _referenceGuard,
+            ct
         );
         if (ownerResult.IsFailure)
             return ownerResult.Error;
@@ -98,65 +128,104 @@ public sealed partial class CreateLeadCommandHandler
         if (_pipelineRepository != null)
         {
             var activeLeadPipeline = await _pipelineRepository.GetActivePipelineAsync("lead", ct);
-            initialLeadStage = activeLeadPipeline?.Stages.OrderBy(s => s.SortOrder).FirstOrDefault();
+            initialLeadStage = activeLeadPipeline
+                ?.Stages.OrderBy(s => s.SortOrder)
+                .FirstOrDefault();
         }
 
         var lead = CreateLeadPartyResolutionHelper.BuildLeadEntity(
-            request, tenantId.Value, ownerResult.Value.OwnerUserId, ownerResult.Value.OwnerTeamId, initialLeadStage
+            request,
+            tenantId.Value,
+            ownerResult.Value.OwnerUserId,
+            ownerResult.Value.OwnerTeamId,
+            initialLeadStage
         );
 
         var quotaResult = await CreateLeadPartyResolutionHelper.TryReserveLeadQuotaAsync(
-            tenantId.Value, _featureChecker, _quotaCounterService, ct
+            tenantId.Value,
+            _featureChecker,
+            _quotaCounterService,
+            ct
         );
         if (quotaResult.IsFailure)
             return quotaResult.Error;
         var quotaReserved = quotaResult.Value;
 
         await _leadRepository.AddAsync(lead, ct);
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.leads", ct);
+        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.leads",
+            ct
+        );
         var dto = CrmLeadDtoMapper.MapToDto(lead, restrictedFields, _idEncryption, isReplay: false);
 
-        _idempotencyStore.AddReceipt(new CrmIdempotencyReceipt
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId.Value,
-            OperationKey = "crm.leads.create",
-            IdempotencyKeyHash = idempotencyKeyHash,
-            PayloadHash = payloadHash,
-            TargetEntityId = lead.Id,
-            StatusCode = 201,
-            ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(dto),
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(30),
-        });
+        _idempotencyStore.AddReceipt(
+            new CrmIdempotencyReceipt
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                OperationKey = "crm.leads.create",
+                IdempotencyKeyHash = idempotencyKeyHash,
+                PayloadHash = payloadHash,
+                TargetEntityId = lead.Id,
+                StatusCode = 201,
+                ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(dto),
+                ExpiresAtUtc = DateTime.UtcNow.AddDays(30),
+            }
+        );
 
         bool savedPrimary;
         CrmIdempotencyReceipt? winningReceipt;
         Error? raceError;
         try
         {
-            (savedPrimary, winningReceipt, raceError) = await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
-                _unitOfWork, _idempotencyStore, tenantId.Value, "crm.leads.create", idempotencyKeyHash, payloadHash, ct
-            );
+            (savedPrimary, winningReceipt, raceError) =
+                await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
+                    _unitOfWork,
+                    _idempotencyStore,
+                    tenantId.Value,
+                    "crm.leads.create",
+                    idempotencyKeyHash,
+                    payloadHash,
+                    ct
+                );
         }
         catch
         {
             if (quotaReserved && _quotaCounterService is not null)
-                await _quotaCounterService.ReleaseReservationAsync(tenantId.Value, QuotaResourceTypes.CrmLead, CancellationToken.None);
+                await _quotaCounterService.ReleaseReservationAsync(
+                    tenantId.Value,
+                    QuotaResourceTypes.CrmLead,
+                    CancellationToken.None
+                );
             throw;
         }
 
         if (!savedPrimary)
         {
             if (quotaReserved && _quotaCounterService is not null)
-                await _quotaCounterService.ReleaseReservationAsync(tenantId.Value, QuotaResourceTypes.CrmLead, ct);
+                await _quotaCounterService.ReleaseReservationAsync(
+                    tenantId.Value,
+                    QuotaResourceTypes.CrmLead,
+                    ct
+                );
 
-            if (raceError is not null) return raceError;
+            if (raceError is not null)
+                return raceError;
             if (winningReceipt is not null)
-                return await BuildReplayResponseAsync(winningReceipt, tenantId.Value, callerUserId.Value, ct);
+                return await BuildReplayResponseAsync(
+                    winningReceipt,
+                    tenantId.Value,
+                    callerUserId.Value,
+                    ct
+                );
         }
 
         if (quotaReserved && _quotaCounterService is not null)
-            await _quotaCounterService.ConfirmReservationAsync(tenantId.Value, QuotaResourceTypes.CrmLead, ct);
+            await _quotaCounterService.ConfirmReservationAsync(
+                tenantId.Value,
+                QuotaResourceTypes.CrmLead,
+                ct
+            );
 
         return dto;
     }

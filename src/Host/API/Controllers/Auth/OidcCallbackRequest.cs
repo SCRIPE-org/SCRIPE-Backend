@@ -6,7 +6,8 @@ namespace API.Controllers;
 public sealed record OidcCallbackRequest(
     string ProviderId,
     string Code,
-    string CodeVerifier,
+    string? CodeVerifier,
     string State,
-    string? RedirectUri
+    string? RedirectUri,
+    bool StaySignedIn = false
 );

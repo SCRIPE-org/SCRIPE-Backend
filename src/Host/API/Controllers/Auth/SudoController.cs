@@ -68,16 +68,15 @@ public sealed class SudoController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> Verify([FromBody] VerifySudoRequest request, CancellationToken ct)
+    public async Task<IActionResult> Verify(
+        [FromBody] VerifySudoRequest request,
+        CancellationToken ct
+    )
     {
         var result = await _mediator.Send(new VerifySudoCommand(request), ct);
         if (result.IsSuccess && HttpContext is not null)
         {
-            Response.SetSudoCookie(
-                HttpContext,
-                result.Value.SudoToken,
-                result.Value.ExpiresAtUtc
-            );
+            Response.SetSudoCookie(HttpContext, result.Value.SudoToken, result.Value.ExpiresAtUtc);
         }
 
         return this.ToIdempotentOkResult(result);

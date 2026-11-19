@@ -58,7 +58,10 @@ public sealed class LookupCrmAssigneesQueryHandler
         var tenantId = _currentUser.EffectiveTenantId;
         if (!_currentUser.IsAuthenticated || !tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return Error.Forbidden("Unauthorized", "Valid tenant authentication context is required.");
+            return Error.Forbidden(
+                "Unauthorized",
+                "Valid tenant authentication context is required."
+            );
         }
 
         if (
@@ -84,7 +87,9 @@ public sealed class LookupCrmAssigneesQueryHandler
             );
         }
 
-        var trimmedSearch = string.IsNullOrWhiteSpace(request.Search) ? null : request.Search.Trim();
+        var trimmedSearch = string.IsNullOrWhiteSpace(request.Search)
+            ? null
+            : request.Search.Trim();
         if (trimmedSearch != null && trimmedSearch.Length > MaxSearchLength)
         {
             trimmedSearch = trimmedSearch[..MaxSearchLength];
@@ -135,7 +140,9 @@ public sealed class LookupCrmAssigneesQueryHandler
                             Id: _idEncryption.Encrypt(candidate.Id),
                             Kind: "user",
                             DisplayName: candidate.DisplayName,
-                            Subtitle: subtitleParts.Count > 0 ? string.Join(" · ", subtitleParts) : null
+                            Subtitle: subtitleParts.Count > 0
+                                ? string.Join(" · ", subtitleParts)
+                                : null
                         )
                     );
                 }

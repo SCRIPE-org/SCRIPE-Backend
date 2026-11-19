@@ -8,10 +8,13 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// </summary>
 public static partial class LoginThemeSeeder
 {
-    private static void AddAdditionalStarterPart2(List<LoginTheme> themes, ref int order, DateTime now)
+    private static void AddAdditionalStarterPart2(
+        List<LoginTheme> themes,
+        ref int order,
+        DateTime now
+    )
     {
-        themes.AddRange(
-            [
+        themes.AddRange([
             // #26 — Electric Lime
             Build(
                 ref order,
@@ -206,7 +209,6 @@ public static partial class LoginThemeSeeder
                     ),
                 }
             ),
-            ]
-        );
+        ]);
     }
 }

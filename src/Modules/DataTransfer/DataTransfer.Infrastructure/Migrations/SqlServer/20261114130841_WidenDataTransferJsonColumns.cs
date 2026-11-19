@@ -19,7 +19,8 @@ namespace DataTransfer.Infrastructure.Migrations.SqlServer
                 oldClrType: typeof(string),
                 oldType: "nvarchar(2000)",
                 oldMaxLength: 2000,
-                oldNullable: true);
+                oldNullable: true
+            );
         }
 
         /// <inheritdoc />
@@ -34,7 +35,8 @@ namespace DataTransfer.Infrastructure.Migrations.SqlServer
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "nvarchar(max)",
-                oldNullable: true);
+                oldNullable: true
+            );
         }
     }
 }

@@ -59,7 +59,9 @@ public sealed partial class MoveOpportunityStageCommandHandler
             toStatus = OpportunityStatus.Open;
             transitionKind = OpportunityStageTransitionKind.Reopened;
         }
-        else if (string.Equals(targetStage.StatusCategory, "done", StringComparison.OrdinalIgnoreCase))
+        else if (
+            string.Equals(targetStage.StatusCategory, "done", StringComparison.OrdinalIgnoreCase)
+        )
         {
             if (!opportunity.PartyId.HasValue)
             {
@@ -71,7 +73,11 @@ public sealed partial class MoveOpportunityStageCommandHandler
 
             var closeNotes = !string.IsNullOrWhiteSpace(request.CloseNotes)
                 ? request.CloseNotes.Trim()
-                : (!string.IsNullOrWhiteSpace(effectiveReason) ? effectiveReason : "Closed Won via workflow transition");
+                : (
+                    !string.IsNullOrWhiteSpace(effectiveReason)
+                        ? effectiveReason
+                        : "Closed Won via workflow transition"
+                );
 
             if (request.ActualAmount.HasValue && request.ActualAmount.Value > 0)
             {
@@ -88,14 +94,18 @@ public sealed partial class MoveOpportunityStageCommandHandler
                 closeNotes: closeNotes,
                 closedAtUtc: utcNow,
                 closedByUserId: callerUserId,
-                dealKind: opportunity.DealKind != default ? opportunity.DealKind : DealKind.NewBusiness,
+                dealKind: opportunity.DealKind != default
+                    ? opportunity.DealKind
+                    : DealKind.NewBusiness,
                 hqOutcomeKind: null,
                 targetExistingTenantId: null,
                 approvalEvidenceRef: null
             );
             toStatus = OpportunityStatus.Won;
         }
-        else if (string.Equals(targetStage.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase))
+        else if (
+            string.Equals(targetStage.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase)
+        )
         {
             var lossCode = !string.IsNullOrWhiteSpace(request.LossReasonCode)
                 ? request.LossReasonCode.Trim()
@@ -109,7 +119,10 @@ public sealed partial class MoveOpportunityStageCommandHandler
                 );
             }
 
-            if (lossCode.Contains("competitor", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(request.CompetitorName))
+            if (
+                lossCode.Contains("competitor", StringComparison.OrdinalIgnoreCase)
+                && string.IsNullOrWhiteSpace(request.CompetitorName)
+            )
             {
                 return Error.Validation(
                     "CRM_STAGE_COMPETITOR_REQUIRED",

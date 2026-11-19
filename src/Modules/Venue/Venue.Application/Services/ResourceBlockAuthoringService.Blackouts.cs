@@ -104,7 +104,11 @@ public sealed partial class ResourceBlockAuthoringService
         var snapshot = await _blackouts.GetSnapshotAsync(decrypted.Value, ct);
         if (snapshot is null)
             return NotFound("blackout");
-        var versionCheck = ValidateConcurrencyToken(snapshot.RowVersion, expectedVersion, rowVersion);
+        var versionCheck = ValidateConcurrencyToken(
+            snapshot.RowVersion,
+            expectedVersion,
+            rowVersion
+        );
         if (!versionCheck.IsSuccess)
             return versionCheck.Error;
         var validated = await ResolveUpdateInputAsync(

@@ -43,7 +43,11 @@ public sealed class GetOAuthApplicationBySamlIssuerQueryHandler
         CancellationToken ct
     )
     {
-        var app = await _repository.GetBySamlSpEntityIdAsync(request.Issuer, ct);
+        var app = await _repository.GetBySamlSpEntityIdForAuthorizationAsync(
+            request.Issuer,
+            request.UserTenantId,
+            ct
+        );
         if (app == null)
             return Result.Failure<global::Identity.Domain.Entities.OAuthApplication>(
                 Error.NotFound("NotFound", _l.NotFound("oauthApplication"))

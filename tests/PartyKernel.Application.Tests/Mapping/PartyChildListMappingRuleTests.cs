@@ -1,5 +1,5 @@
-using AstraFlow.Mapper;
 using AstraFlow.Assertions;
+using AstraFlow.Mapper;
 using NSubstitute;
 using PartyKernel.Application.DTOs;
 using PartyKernel.Application.Mapping;

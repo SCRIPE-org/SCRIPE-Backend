@@ -71,7 +71,9 @@ public sealed class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<
         foreach (var validator in _validators)
         {
             var validationResult = await validator.ValidateAsync(context, cancellationToken);
-            var validatorFailures = validationResult.Errors.Where(failure => failure is not null).ToList();
+            var validatorFailures = validationResult
+                .Errors.Where(failure => failure is not null)
+                .ToList();
             if (validatorFailures.Count == 0)
             {
                 continue;
@@ -87,12 +89,14 @@ public sealed class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<
         if (failures.Count != 0)
         {
             _telemetry?.RecordValidationFindings(failures.Count);
-            var astraErrors = failures.Select(failure => new AstraFlowValidationError(
-                failure.PropertyName,
-                _options.LocalizeMessage?.Invoke(failure) ?? failure.ErrorMessage,
-                failure.ErrorCode,
-                failure.Severity.ToString()
-            )).ToArray();
+            var astraErrors = failures
+                .Select(failure => new AstraFlowValidationError(
+                    failure.PropertyName,
+                    _options.LocalizeMessage?.Invoke(failure) ?? failure.ErrorMessage,
+                    failure.ErrorCode,
+                    failure.Severity.ToString()
+                ))
+                .ToArray();
             var diagnosticsReport = AstraFlowValidationDiagnostics.CreateReport(astraErrors);
             var errorMessages =
                 diagnosticsReport.ErrorCount > 0

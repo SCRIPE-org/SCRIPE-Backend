@@ -54,7 +54,8 @@ public static class BlobStorageConfiguration
             IBlobStorage? cloudStorage = provider.ToLowerInvariant() switch
             {
                 "azureblob" or "azure" => sp.GetRequiredService<AzureBlobStorage>(),
-                "awss3" or "aws" or "s3" or "cloudflare" or "r2" => sp.GetRequiredService<AwsS3BlobStorage>(),
+                "awss3" or "aws" or "s3" or "cloudflare" or "r2" =>
+                    sp.GetRequiredService<AwsS3BlobStorage>(),
                 "minio" => sp.GetRequiredService<MinIOBlobStorage>(),
                 _ => null,
             };
@@ -85,7 +86,9 @@ public static class BlobStorageConfiguration
 /// or endpoint configuration errors.
 /// </summary>
 internal sealed class ResilientDevelopmentBlobStorage
-    : IBlobStorage, IBlobStorageFallbackStatus, IDisposable
+    : IBlobStorage,
+        IBlobStorageFallbackStatus,
+        IDisposable
 {
     private readonly IBlobStorage _primary;
     private readonly LocalBlobStorage _fallback;
@@ -140,7 +143,13 @@ internal sealed class ResilientDevelopmentBlobStorage
 
             try
             {
-                return await _primary.UploadAsync(container, fileName, uploadStream, contentType, ct);
+                return await _primary.UploadAsync(
+                    container,
+                    fileName,
+                    uploadStream,
+                    contentType,
+                    ct
+                );
             }
             catch (Exception ex) when (ShouldFallback(ex, ct))
             {
@@ -148,7 +157,13 @@ internal sealed class ResilientDevelopmentBlobStorage
                 if (buffered is not null)
                 {
                     buffered.Position = 0;
-                    return await _fallback.UploadAsync(container, fileName, buffered, contentType, ct);
+                    return await _fallback.UploadAsync(
+                        container,
+                        fileName,
+                        buffered,
+                        contentType,
+                        ct
+                    );
                 }
 
                 if (data.CanSeek)
@@ -252,16 +267,19 @@ internal sealed class ResilientDevelopmentBlobStorage
 
         for (var current = ex; current is not null; current = current.InnerException)
         {
-            if (current is HttpRequestException
-                or SocketException
-                or TimeoutException
-                or UriFormatException
-                or AuthenticationException
-                or AmazonServiceException
-                or AmazonClientException
-                or RequestFailedException
-                or MinioException
-                or InvalidOperationException)
+            if (
+                current
+                is HttpRequestException
+                    or SocketException
+                    or TimeoutException
+                    or UriFormatException
+                    or AuthenticationException
+                    or AmazonServiceException
+                    or AmazonClientException
+                    or RequestFailedException
+                    or MinioException
+                    or InvalidOperationException
+            )
             {
                 return true;
             }

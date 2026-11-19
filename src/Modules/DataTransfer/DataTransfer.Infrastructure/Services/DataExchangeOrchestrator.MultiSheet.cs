@@ -26,11 +26,20 @@ public sealed partial class DataExchangeOrchestrator
 
         if (mode != DataExchangeImportMode.Insert)
         {
-            await ResolveExternalKeysForUpdateAsync(tenantId, desc.EntityKey, payloads, sessionResolvedKeys, ct);
+            await ResolveExternalKeysForUpdateAsync(
+                tenantId,
+                desc.EntityKey,
+                payloads,
+                sessionResolvedKeys,
+                ct
+            );
         }
 
-        var lookupCols = desc.Columns
-            .Where(c => c.DataType == DataExchangeColumnType.Lookup && !string.IsNullOrWhiteSpace(c.LookupEntityKey))
+        var lookupCols = desc
+            .Columns.Where(c =>
+                c.DataType == DataExchangeColumnType.Lookup
+                && !string.IsNullOrWhiteSpace(c.LookupEntityKey)
+            )
             .ToList();
 
         foreach (var col in lookupCols)
@@ -43,7 +52,10 @@ public sealed partial class DataExchangeOrchestrator
 
             foreach (var p in payloads)
             {
-                if (!p.Values.TryGetValue(col.Key, out var rawLookup) || string.IsNullOrWhiteSpace(rawLookup))
+                if (
+                    !p.Values.TryGetValue(col.Key, out var rawLookup)
+                    || string.IsNullOrWhiteSpace(rawLookup)
+                )
                     continue;
 
                 var trimmedLookup = rawLookup.Trim();
@@ -68,8 +80,8 @@ public sealed partial class DataExchangeOrchestrator
             // Check persistent ExternalLegacyKeyMaps first (case-insensitive across SQL Server, PostgreSQL, Oracle, and InMemory)
             var unresolvedLower = unresolved.Select(k => k.ToLowerInvariant()).Distinct().ToList();
             var targetKeySet = targetKeys.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var extRows = await _db.ExternalLegacyKeyMaps
-                .IgnoreQueryFilters()
+            var extRows = await _db
+                .ExternalLegacyKeyMaps.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(m =>
                     !m.IsDeleted
@@ -77,10 +89,17 @@ public sealed partial class DataExchangeOrchestrator
                     && targetKeySet.Contains(m.EntityKey)
                     && unresolvedLower.Contains(m.ExternalKey.ToLower())
                 )
-                .Select(m => new { m.EntityKey, m.ExternalKey, m.InternalEntityId })
+                .Select(m => new
+                {
+                    m.EntityKey,
+                    m.ExternalKey,
+                    m.InternalEntityId,
+                })
                 .ToListAsync(ct);
 
-            var extHits = new Dictionary<(string TargetKey, string Key), Guid>(SessionEntityKeyComparer.Instance);
+            var extHits = new Dictionary<(string TargetKey, string Key), Guid>(
+                SessionEntityKeyComparer.Instance
+            );
             foreach (var m in extRows)
             {
                 if (!string.IsNullOrWhiteSpace(m.ExternalKey))
@@ -91,7 +110,9 @@ public sealed partial class DataExchangeOrchestrator
             var remainingForRegistry = unresolved
                 .Where(k => !targetKeys.Any(tk => extHits.ContainsKey((tk, k))))
                 .ToList();
-            var regHits = new Dictionary<(string TargetKey, string Key), Guid>(SessionEntityKeyComparer.Instance);
+            var regHits = new Dictionary<(string TargetKey, string Key), Guid>(
+                SessionEntityKeyComparer.Instance
+            );
 
             if (remainingForRegistry.Count > 0)
             {
@@ -108,7 +129,11 @@ public sealed partial class DataExchangeOrchestrator
 
                     foreach (var batch in unmatchedForTarget.Chunk(200))
                     {
-                        var res = await _entityLookupRegistry.ResolveByNaturalKeysBatchAsync(targetKey, batch, ct);
+                        var res = await _entityLookupRegistry.ResolveByNaturalKeysBatchAsync(
+                            targetKey,
+                            batch,
+                            ct
+                        );
                         if (res.IsSuccess)
                         {
                             foreach (var kv in res.Value)
@@ -125,7 +150,10 @@ public sealed partial class DataExchangeOrchestrator
             {
                 if (p.ResolvedLookups.ContainsKey(col.Key))
                     continue;
-                if (!p.Values.TryGetValue(col.Key, out var rawLookup) || string.IsNullOrWhiteSpace(rawLookup))
+                if (
+                    !p.Values.TryGetValue(col.Key, out var rawLookup)
+                    || string.IsNullOrWhiteSpace(rawLookup)
+                )
                     continue;
 
                 var trimmedLookup = rawLookup.Trim();
@@ -193,8 +221,8 @@ public sealed partial class DataExchangeOrchestrator
         if (remaining.Count > 0)
         {
             var lowerKeys = remaining.Select(k => k.ToLowerInvariant()).Distinct().ToList();
-            var dbRows = await _db.ExternalLegacyKeyMaps
-                .IgnoreQueryFilters()
+            var dbRows = await _db
+                .ExternalLegacyKeyMaps.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(m =>
                     !m.IsDeleted
@@ -266,8 +294,8 @@ public sealed partial class DataExchangeOrchestrator
         if (lowerKeys.Count == 0)
             return chunkPayloads;
 
-        var existingRows = await _db.ExternalLegacyKeyMaps
-            .IgnoreQueryFilters()
+        var existingRows = await _db
+            .ExternalLegacyKeyMaps.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(m =>
                 !m.IsDeleted
@@ -287,7 +315,9 @@ public sealed partial class DataExchangeOrchestrator
 
         foreach (
             var local in _db.ExternalLegacyKeyMaps.Local.Where(m =>
-                !m.IsDeleted && m.TenantId == tenantId && string.Equals(m.EntityKey, desc.EntityKey, StringComparison.OrdinalIgnoreCase)
+                !m.IsDeleted
+                && m.TenantId == tenantId
+                && string.Equals(m.EntityKey, desc.EntityKey, StringComparison.OrdinalIgnoreCase)
             )
         )
         {
@@ -304,7 +334,10 @@ public sealed partial class DataExchangeOrchestrator
         foreach (var payload in chunkPayloads)
         {
             var cleanExt = ResolveTrimmedExternalKey(payload);
-            if (cleanExt is not null && existingByExtKey.TryGetValue(cleanExt, out var existingEntityId))
+            if (
+                cleanExt is not null
+                && existingByExtKey.TryGetValue(cleanExt, out var existingEntityId)
+            )
             {
                 preRejectedRows.Add(payload.RowNumber);
                 var rawCells = rawByRowNumber.TryGetValue(payload.RowNumber, out var foundCells)
@@ -322,9 +355,11 @@ public sealed partial class DataExchangeOrchestrator
                     )
                 );
 
-                var nk = sheetCtx.NaturalKeyColumn is not null && payload.Values.TryGetValue(sheetCtx.NaturalKeyColumn.Key, out var nkv)
-                    ? nkv
-                    : null;
+                var nk =
+                    sheetCtx.NaturalKeyColumn is not null
+                    && payload.Values.TryGetValue(sheetCtx.NaturalKeyColumn.Key, out var nkv)
+                        ? nkv
+                        : null;
                 var secKeys = ExtractSecondaryLookupKeys(desc, payload.Values, nk);
                 RecordFailedKeys(state.FailedKeysByEntity, desc.EntityKey, cleanExt, nk, secKeys);
                 continue;
@@ -334,7 +369,9 @@ public sealed partial class DataExchangeOrchestrator
         }
 
         if (preRejectedRows.Count > 0 && sheetCtx.Pass2SelfFkPayloads.Count > 0)
-            sheetCtx.Pass2SelfFkPayloads.RemoveAll(x => preRejectedRows.Contains(x.Payload.RowNumber));
+            sheetCtx.Pass2SelfFkPayloads.RemoveAll(x =>
+                preRejectedRows.Contains(x.Payload.RowNumber)
+            );
 
         return filtered;
     }
@@ -360,9 +397,12 @@ public sealed partial class DataExchangeOrchestrator
             .Select(g => g.First())
             .ToList();
 
-        var lowerKeys = distinct.Select(x => x.Map.ExternalKey.ToLowerInvariant()).Distinct().ToList();
-        var existingRows = await _db.ExternalLegacyKeyMaps
-            .IgnoreQueryFilters()
+        var lowerKeys = distinct
+            .Select(x => x.Map.ExternalKey.ToLowerInvariant())
+            .Distinct()
+            .ToList();
+        var existingRows = await _db
+            .ExternalLegacyKeyMaps.IgnoreQueryFilters()
             .Where(m =>
                 !m.IsDeleted
                 && m.TenantId == tenantId
@@ -371,13 +411,17 @@ public sealed partial class DataExchangeOrchestrator
             )
             .ToListAsync(ct);
 
-        var existing = new Dictionary<string, ExternalLegacyKeyMap>(StringComparer.OrdinalIgnoreCase);
+        var existing = new Dictionary<string, ExternalLegacyKeyMap>(
+            StringComparer.OrdinalIgnoreCase
+        );
         foreach (var row in existingRows)
             existing.TryAdd(row.ExternalKey.Trim(), row);
 
         foreach (
             var local in _db.ExternalLegacyKeyMaps.Local.Where(m =>
-                !m.IsDeleted && m.TenantId == tenantId && string.Equals(m.EntityKey, desc.EntityKey, StringComparison.OrdinalIgnoreCase)
+                !m.IsDeleted
+                && m.TenantId == tenantId
+                && string.Equals(m.EntityKey, desc.EntityKey, StringComparison.OrdinalIgnoreCase)
             )
         )
         {
@@ -411,7 +455,10 @@ public sealed partial class DataExchangeOrchestrator
                     continue;
                 }
 
-                if (found.InternalEntityId != cand.Map.InternalEntityId || found.JobId != cand.Map.JobId)
+                if (
+                    found.InternalEntityId != cand.Map.InternalEntityId
+                    || found.JobId != cand.Map.JobId
+                )
                 {
                     found.InternalEntityId = cand.Map.InternalEntityId;
                     found.JobId = cand.Map.JobId;
@@ -445,8 +492,8 @@ public sealed partial class DataExchangeOrchestrator
                 );
 
                 foreach (
-                    var entry in _db.ChangeTracker
-                        .Entries<ExternalLegacyKeyMap>()
+                    var entry in _db
+                        .ChangeTracker.Entries<ExternalLegacyKeyMap>()
                         .Where(e => e.State == EntityState.Added)
                         .ToList()
                 )
@@ -455,8 +502,8 @@ public sealed partial class DataExchangeOrchestrator
                 }
 
                 foreach (
-                    var entry in _db.ChangeTracker
-                        .Entries<ExternalLegacyKeyMap>()
+                    var entry in _db
+                        .ChangeTracker.Entries<ExternalLegacyKeyMap>()
                         .Where(e => e.State == EntityState.Modified)
                         .ToList()
                 )
@@ -464,8 +511,8 @@ public sealed partial class DataExchangeOrchestrator
                     await entry.ReloadAsync(CancellationToken.None);
                 }
 
-                var refreshedRows = await _db.ExternalLegacyKeyMaps
-                    .IgnoreQueryFilters()
+                var refreshedRows = await _db
+                    .ExternalLegacyKeyMaps.IgnoreQueryFilters()
                     .AsNoTracking()
                     .Where(m =>
                         !m.IsDeleted
@@ -475,7 +522,9 @@ public sealed partial class DataExchangeOrchestrator
                     )
                     .ToListAsync(ct);
 
-                var refreshed = new Dictionary<string, ExternalLegacyKeyMap>(StringComparer.OrdinalIgnoreCase);
+                var refreshed = new Dictionary<string, ExternalLegacyKeyMap>(
+                    StringComparer.OrdinalIgnoreCase
+                );
                 foreach (var row in refreshedRows)
                     refreshed.TryAdd(row.ExternalKey.Trim(), row);
 
@@ -505,10 +554,13 @@ public sealed partial class DataExchangeOrchestrator
                             continue;
                         }
 
-                        if (raced.InternalEntityId != cand.Map.InternalEntityId || raced.JobId != cand.Map.JobId)
+                        if (
+                            raced.InternalEntityId != cand.Map.InternalEntityId
+                            || raced.JobId != cand.Map.JobId
+                        )
                         {
-                            var tracked = await _db.ExternalLegacyKeyMaps
-                                .IgnoreQueryFilters()
+                            var tracked = await _db
+                                .ExternalLegacyKeyMaps.IgnoreQueryFilters()
                                 .FirstOrDefaultAsync(m => m.Id == raced.Id && !m.IsDeleted, ct);
                             if (tracked is not null)
                             {
@@ -536,7 +588,8 @@ public sealed partial class DataExchangeOrchestrator
                     {
                         await _db.SaveChangesAsync(ct);
                     }
-                    catch (DbUpdateException singleEx) when (singleEx is not DbUpdateConcurrencyException)
+                    catch (DbUpdateException singleEx)
+                        when (singleEx is not DbUpdateConcurrencyException)
                     {
                         _logger.LogWarning(
                             singleEx,
@@ -548,8 +601,8 @@ public sealed partial class DataExchangeOrchestrator
                         _db.Entry(singleMap).State = EntityState.Detached;
 
                         var lowerSingle = cleanExt.ToLowerInvariant();
-                        var racedSingle = await _db.ExternalLegacyKeyMaps
-                            .IgnoreQueryFilters()
+                        var racedSingle = await _db
+                            .ExternalLegacyKeyMaps.IgnoreQueryFilters()
                             .AsNoTracking()
                             .FirstOrDefaultAsync(
                                 m =>
@@ -560,14 +613,23 @@ public sealed partial class DataExchangeOrchestrator
                                 ct
                             );
 
-                        if (racedSingle is not null && racedSingle.InternalEntityId == cand.Map.InternalEntityId)
+                        if (
+                            racedSingle is not null
+                            && racedSingle.InternalEntityId == cand.Map.InternalEntityId
+                        )
                             continue;
 
-                        if (racedSingle is not null && sheetCtx.Spec.Mode != DataExchangeImportMode.Insert)
+                        if (
+                            racedSingle is not null
+                            && sheetCtx.Spec.Mode != DataExchangeImportMode.Insert
+                        )
                         {
-                            var tracked = await _db.ExternalLegacyKeyMaps
-                                .IgnoreQueryFilters()
-                                .FirstOrDefaultAsync(m => m.Id == racedSingle.Id && !m.IsDeleted, ct);
+                            var tracked = await _db
+                                .ExternalLegacyKeyMaps.IgnoreQueryFilters()
+                                .FirstOrDefaultAsync(
+                                    m => m.Id == racedSingle.Id && !m.IsDeleted,
+                                    ct
+                                );
                             if (tracked is not null)
                             {
                                 tracked.InternalEntityId = cand.Map.InternalEntityId;
@@ -593,12 +655,15 @@ public sealed partial class DataExchangeOrchestrator
                 }
 
                 if (rejectedMapKeys.Count > 0)
-                    pendingSuccessCandidates.RemoveAll(c => rejectedMapKeys.Contains(c.Map.ExternalKey.Trim()));
+                    pendingSuccessCandidates.RemoveAll(c =>
+                        rejectedMapKeys.Contains(c.Map.ExternalKey.Trim())
+                    );
             }
         }
 
         foreach (var cand in pendingSuccessCandidates)
-            state.SessionResolvedKeys[(desc.EntityKey, cand.Map.ExternalKey.Trim())] = cand.Map.InternalEntityId;
+            state.SessionResolvedKeys[(desc.EntityKey, cand.Map.ExternalKey.Trim())] =
+                cand.Map.InternalEntityId;
     }
 
     private void RejectExternalKeyConflictCandidate(
@@ -655,15 +720,30 @@ public sealed partial class DataExchangeOrchestrator
             .Select(g => g.Last())
             .ToList();
 
-        foreach (var groupByEntity in distinct.GroupBy(x => x.EntityKey, StringComparer.OrdinalIgnoreCase))
+        foreach (
+            var groupByEntity in distinct.GroupBy(
+                x => x.EntityKey,
+                StringComparer.OrdinalIgnoreCase
+            )
+        )
         {
-            var lowerKeys = groupByEntity.Select(x => x.ExternalKey.ToLowerInvariant()).Distinct().ToList();
-            var existingRows = await _db.ExternalLegacyKeyMaps
-                .IgnoreQueryFilters()
-                .Where(m => !m.IsDeleted && m.TenantId == tenantId && m.EntityKey == groupByEntity.Key && lowerKeys.Contains(m.ExternalKey.ToLower()))
+            var lowerKeys = groupByEntity
+                .Select(x => x.ExternalKey.ToLowerInvariant())
+                .Distinct()
+                .ToList();
+            var existingRows = await _db
+                .ExternalLegacyKeyMaps.IgnoreQueryFilters()
+                .Where(m =>
+                    !m.IsDeleted
+                    && m.TenantId == tenantId
+                    && m.EntityKey == groupByEntity.Key
+                    && lowerKeys.Contains(m.ExternalKey.ToLower())
+                )
                 .ToListAsync(ct);
 
-            var existing = new Dictionary<string, ExternalLegacyKeyMap>(StringComparer.OrdinalIgnoreCase);
+            var existing = new Dictionary<string, ExternalLegacyKeyMap>(
+                StringComparer.OrdinalIgnoreCase
+            );
             foreach (var row in existingRows)
                 existing.TryAdd(row.ExternalKey.Trim(), row);
 
@@ -697,7 +777,8 @@ public sealed partial class DataExchangeOrchestrator
             if (
                 col.IsAutoGenerated
                 || col.Direction == DataExchangeFieldDirection.ExportOnly
-                || col.DataType is not (DataExchangeColumnType.String or DataExchangeColumnType.Email)
+                || col.DataType
+                    is not (DataExchangeColumnType.String or DataExchangeColumnType.Email)
                 || !IsSecondaryLookupKeyColumn(desc.EntityKey, col.Key)
             )
             {
@@ -711,7 +792,11 @@ public sealed partial class DataExchangeOrchestrator
             if (
                 SpreadsheetValueNormalizer.IsNullPlaceholder(trimmed)
                 || SpreadsheetValueNormalizer.LooksLikeRawGuid(trimmed)
-                || string.Equals(trimmed, primaryNaturalKey?.Trim(), StringComparison.OrdinalIgnoreCase)
+                || string.Equals(
+                    trimmed,
+                    primaryNaturalKey?.Trim(),
+                    StringComparison.OrdinalIgnoreCase
+                )
             )
             {
                 continue;
@@ -726,7 +811,13 @@ public sealed partial class DataExchangeOrchestrator
     private static bool IsSecondaryLookupKeyColumn(string entityKey, string columnKey) =>
         columnKey.Trim().ToLowerInvariant() switch
         {
-            "title" or "code" or "name" or "fullnameen" or "fullnamear" or "organizationnameen" or "organizationnamear" => true,
+            "title"
+            or "code"
+            or "name"
+            or "fullnameen"
+            or "fullnamear"
+            or "organizationnameen"
+            or "organizationnamear" => true,
             "email" => !string.Equals(entityKey, "crm.account", StringComparison.OrdinalIgnoreCase),
             _ => false,
         };
@@ -778,19 +869,34 @@ public sealed partial class DataExchangeOrchestrator
                 continue;
 
             var isIdentifier =
-                string.Equals(mapping.TargetFieldKey, "ExternalKey", StringComparison.OrdinalIgnoreCase)
-                || (naturalKeyCol is not null && string.Equals(mapping.TargetFieldKey, naturalKeyCol.Key, StringComparison.OrdinalIgnoreCase))
+                string.Equals(
+                    mapping.TargetFieldKey,
+                    "ExternalKey",
+                    StringComparison.OrdinalIgnoreCase
+                )
+                || (
+                    naturalKeyCol is not null
+                    && string.Equals(
+                        mapping.TargetFieldKey,
+                        naturalKeyCol.Key,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
                 || IsSecondaryLookupKeyColumn(entityKey, mapping.TargetFieldKey);
 
             if (!isIdentifier)
                 continue;
 
-            if (rawCells.TryGetValue(mapping.SourceColumnHeader, out var rawVal) && !string.IsNullOrWhiteSpace(rawVal))
+            if (
+                rawCells.TryGetValue(mapping.SourceColumnHeader, out var rawVal)
+                && !string.IsNullOrWhiteSpace(rawVal)
+            )
                 set.Add(rawVal.Trim());
         }
     }
 
-    private sealed class SessionEntityKeyComparer : IEqualityComparer<(string EntityKey, string Key)>
+    private sealed class SessionEntityKeyComparer
+        : IEqualityComparer<(string EntityKey, string Key)>
     {
         public static readonly SessionEntityKeyComparer Instance = new();
 

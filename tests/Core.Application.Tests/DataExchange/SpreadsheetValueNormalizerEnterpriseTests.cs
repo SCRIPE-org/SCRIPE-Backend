@@ -78,8 +78,7 @@ public sealed class SpreadsheetValueNormalizerEnterpriseTests
     [Fact]
     public void ApplyTransform_CleansNfkcNbspZeroWidthBidiAndCollapsesWhitespace()
     {
-        const string messy =
-            "\uFEFF\u202E\u200B  ﬁrst\u00A0\u00A0\t   \u200Cse\u2060cond   \u202C";
+        const string messy = "\uFEFF\u202E\u200B  ﬁrst\u00A0\u00A0\t   \u200Cse\u2060cond   \u202C";
 
         var result = SpreadsheetValueNormalizer.ApplyTransform(
             messy,
@@ -290,7 +289,10 @@ public sealed class SpreadsheetValueNormalizerEnterpriseTests
     {
         var actual = SpreadsheetValueNormalizer.NormalizePhoneNumber(raw, defaultDialCode);
         actual.Should().Be(expected);
-        SpreadsheetValueNormalizer.NormalizePhoneNumber(actual, defaultDialCode).Should().Be(expected);
+        SpreadsheetValueNormalizer
+            .NormalizePhoneNumber(actual, defaultDialCode)
+            .Should()
+            .Be(expected);
     }
 
     [Theory]
@@ -336,14 +338,24 @@ public sealed class SpreadsheetValueNormalizerEnterpriseTests
     public void TryParseDateTimeUtcStrict_SupportsMenaMonthNamesAndIanaWindowsTimeZones()
     {
         SpreadsheetValueNormalizer
-            .TryParseDateTimeUtcStrict("2026-05-10 12:00:00", null, "Asia/Riyadh", out var riyadhUtc)
+            .TryParseDateTimeUtcStrict(
+                "2026-05-10 12:00:00",
+                null,
+                "Asia/Riyadh",
+                out var riyadhUtc
+            )
             .Should()
             .BeTrue();
         riyadhUtc.Kind.Should().Be(DateTimeKind.Utc);
         riyadhUtc.Should().Be(new DateTime(2026, 5, 10, 9, 0, 0, DateTimeKind.Utc));
 
         SpreadsheetValueNormalizer
-            .TryParseDateTimeUtcStrict("10-May-2026 12:00", null, "Asia/Riyadh", out var monthNameUtc)
+            .TryParseDateTimeUtcStrict(
+                "10-May-2026 12:00",
+                null,
+                "Asia/Riyadh",
+                out var monthNameUtc
+            )
             .Should()
             .BeTrue();
         monthNameUtc.Should().Be(new DateTime(2026, 5, 10, 9, 0, 0, DateTimeKind.Utc));
@@ -355,7 +367,12 @@ public sealed class SpreadsheetValueNormalizerEnterpriseTests
         usMonthUtc.Should().Be(new DateTime(2026, 5, 10, 0, 0, 0, DateTimeKind.Utc));
 
         SpreadsheetValueNormalizer
-            .TryParseDateTimeUtcStrict("10/05/2026 12:00", "dd/MM/yyyy HH:mm", "Africa/Cairo", out var ianaCairoUtc)
+            .TryParseDateTimeUtcStrict(
+                "10/05/2026 12:00",
+                "dd/MM/yyyy HH:mm",
+                "Africa/Cairo",
+                out var ianaCairoUtc
+            )
             .Should()
             .BeTrue();
         SpreadsheetValueNormalizer

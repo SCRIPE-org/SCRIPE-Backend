@@ -77,7 +77,11 @@ public partial class AdminRepository
         CancellationToken ct = default
     )
     {
-        var query = ApplyLookupTenantScope(AsNoTrackingIgnoreFilters(), accessibleTenantIds, out var isEmpty);
+        var query = ApplyLookupTenantScope(
+            AsNoTrackingIgnoreFilters(),
+            accessibleTenantIds,
+            out var isEmpty
+        );
         if (isEmpty)
         {
             return null;
@@ -107,7 +111,11 @@ public partial class AdminRepository
         if (lowered.Count == 0)
             return [];
 
-        var query = ApplyLookupTenantScope(AsNoTrackingIgnoreFilters(), accessibleTenantIds, out var isEmpty);
+        var query = ApplyLookupTenantScope(
+            AsNoTrackingIgnoreFilters(),
+            accessibleTenantIds,
+            out var isEmpty
+        );
         if (isEmpty)
         {
             return [];

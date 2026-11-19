@@ -103,7 +103,9 @@ public sealed class DataTransferHardeningTests
         result.Should().BeOfType<OkObjectResult>();
         capturedCommand.Should().NotBeNull();
         capturedCanSeekDuringDispatch.Should().BeTrue();
-        capturedCommand!.FileStream.CanSeek.Should().BeFalse("controller must dispose temporary MemoryStream buffer in finally");
+        capturedCommand!
+            .FileStream.CanSeek.Should()
+            .BeFalse("controller must dispose temporary MemoryStream buffer in finally");
         capturedBytes.Should().Equal(rawBytes);
     }
 
@@ -207,12 +209,17 @@ public sealed class DataTransferHardeningTests
         using (DataExchangeAmbientContext.Begin(snapshot1))
         {
             currentUser.IsMembershipContext.Should().BeTrue();
-            currentUser.IncludeChildTenants.Should().BeFalse("membership context suppresses descendant hierarchy scope");
+            currentUser
+                .IncludeChildTenants.Should()
+                .BeFalse("membership context suppresses descendant hierarchy scope");
             currentUser.ContextTenantId.Should().Be(memberTenantId);
             ((ICurrentUser)currentUser).EffectiveTenantId.Should().Be(memberTenantId);
             currentUser.HasPermission("datatransfer.jobs.manage").Should().BeTrue();
             currentUser.HasPermission("crm.leads.view").Should().BeTrue();
-            currentUser.HasPermission("home.secret.permission").Should().BeFalse("must not leak home _permissionCache");
+            currentUser
+                .HasPermission("home.secret.permission")
+                .Should()
+                .BeFalse("must not leak home _permissionCache");
             currentUser.HasPermission("custom-fields.view-sensitive").Should().BeFalse();
             currentUser.RestrictedFields.Should().ContainKey("Lead");
             currentUser.RestrictedFields["Lead"].Should().Contain("Salary");
@@ -222,7 +229,9 @@ public sealed class DataTransferHardeningTests
             var emptySnapshot = snapshot1 with
             {
                 EffectivePermissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
-                RestrictedFields = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase),
+                RestrictedFields = new Dictionary<string, List<string>>(
+                    StringComparer.OrdinalIgnoreCase
+                ),
             };
 
             using (DataExchangeAmbientContext.Begin(emptySnapshot))
@@ -254,11 +263,17 @@ public sealed class DataTransferHardeningTests
         public override int Read(byte[] buffer, int offset, int count) =>
             _inner.Read(buffer, offset, count);
 
-        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
-            _inner.ReadAsync(buffer, cancellationToken);
+        public override ValueTask<int> ReadAsync(
+            Memory<byte> buffer,
+            CancellationToken cancellationToken = default
+        ) => _inner.ReadAsync(buffer, cancellationToken);
 
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) =>
+            throw new NotSupportedException();
+
         public override void SetLength(long value) => throw new NotSupportedException();
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) =>
+            throw new NotSupportedException();
     }
 }

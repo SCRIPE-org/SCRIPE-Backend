@@ -25,7 +25,10 @@ public static class CsvFormulaGuard
             if (Array.IndexOf(FormulaTriggerChars, ch) >= 0)
                 return "'" + value;
 
-            if (char.IsWhiteSpace(ch) || CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.Format)
+            if (
+                char.IsWhiteSpace(ch)
+                || CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.Format
+            )
                 continue;
 
             break;
@@ -66,5 +69,9 @@ public static class CsvFormulaGuard
     }
 
     private static bool IsBidiControl(char ch) =>
-        ch is '\u200E' or '\u200F' or (>= '\u202A' and <= '\u202E') or (>= '\u2066' and <= '\u2069');
+        ch
+            is '\u200E'
+                or '\u200F'
+                or (>= '\u202A' and <= '\u202E')
+                or (>= '\u2066' and <= '\u2069');
 }

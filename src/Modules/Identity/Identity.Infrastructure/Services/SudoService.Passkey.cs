@@ -31,13 +31,18 @@ public sealed partial class SudoService
         var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
         if (admin is null || admin.IsDeleted || !admin.IsActive)
         {
-            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "Administrator account is inactive.");
+            return Error.Unauthorized(
+                ErrorCodes.NotAuthenticated,
+                "Administrator account is inactive."
+            );
         }
 
         var passkeys = await _passkeyRepository.GetByAdminIdAsync(adminId, ct);
         var activePasskeys = passkeys.Where(static p => !p.IsDeleted).ToList();
         var allowedCredentials = activePasskeys
-            .Select(static p => (WebAuthnChallengeHelper.FromBase64Url(p.CredentialId), p.Transports))
+            .Select(static p =>
+                (WebAuthnChallengeHelper.FromBase64Url(p.CredentialId), p.Transports)
+            )
             .Where(static pair => pair.Item1.Length > 0)
             .ToList();
 
@@ -68,7 +73,9 @@ public sealed partial class SudoService
         }
 
         var b64UrlChallenge = WebAuthnChallengeHelper.ToBase64Url(beginResult.Challenge);
-        var challengeToken = WebAuthnChallengeHelper.ToBase64Url(RandomNumberGenerator.GetBytes(32));
+        var challengeToken = WebAuthnChallengeHelper.ToBase64Url(
+            RandomNumberGenerator.GetBytes(32)
+        );
         var normalizedOrigin = NormalizeOrigin(beginResult.ResolvedOrigin);
         var challengeTtl = TimeSpan.FromMinutes(5);
         var expiresAtUtc = DateTime.UtcNow.Add(challengeTtl);
@@ -176,7 +183,9 @@ public sealed partial class SudoService
         var clientOrigin = NormalizeOrigin(
             WebAuthnChallengeHelper.GetOriginFromClientDataJson(assertion.ClientDataJsonBase64)
         );
-        var (b64Url, padded, raw) = WebAuthnChallengeHelper.NormalizeChallengeVariations(rawChallenge);
+        var (b64Url, padded, raw) = WebAuthnChallengeHelper.NormalizeChallengeVariations(
+            rawChallenge
+        );
         var challengeToken = assertion.ChallengeToken.Trim();
 
         WebAuthnChallenge? consumedChallenge = null;
@@ -237,12 +246,12 @@ public sealed partial class SudoService
                 isUserHandleOwner: (_, handle, _) =>
                     Task.FromResult(
                         handle is null
-                        || handle.Length == 0
-                        || (
-                            passkey.UserHandle is { Length: > 0 }
-                                ? passkey.UserHandle.SequenceEqual(handle)
-                                : handle.Length == 16 && new Guid(handle) == adminId
-                        )
+                            || handle.Length == 0
+                            || (
+                                passkey.UserHandle is { Length: > 0 }
+                                    ? passkey.UserHandle.SequenceEqual(handle)
+                                    : handle.Length == 16 && new Guid(handle) == adminId
+                            )
                     ),
                 expectedOrigin: consumedChallenge.Origin,
                 ct: ct
@@ -258,34 +267,12 @@ public sealed partial class SudoService
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "WebAuthn Sudo assertion verification failed for Admin {AdminId}", adminId);
+            _logger.LogWarning(
+                ex,
+                "WebAuthn Sudo assertion verification failed for Admin {AdminId}",
+                adminId
+            );
             return false;
         }
-    }
-
-    private async Task<AdminPasskey?> FindOwnedPasskeyAsync(string credentialIdInput, CancellationToken ct)
-    {
-        var rawBytes = WebAuthnChallengeHelper.FromBase64Url(credentialIdInput);
-        if (rawBytes.Length > 0)
-        {
-            var b64Url = WebAuthnChallengeHelper.ToBase64Url(rawBytes);
-            var std = Convert.ToBase64String(rawBytes);
-            var byB64Url = await _passkeyRepository.GetByCredentialIdAsync(b64Url, ct);
-            if (byB64Url is not null)
-            {
-                return byB64Url;
-            }
-
-            if (!string.Equals(b64Url, std, StringComparison.Ordinal))
-            {
-                var byStd = await _passkeyRepository.GetByCredentialIdAsync(std, ct);
-                if (byStd is not null)
-                {
-                    return byStd;
-                }
-            }
-        }
-
-        return await _passkeyRepository.GetByCredentialIdAsync(credentialIdInput.Trim(), ct);
     }
 }

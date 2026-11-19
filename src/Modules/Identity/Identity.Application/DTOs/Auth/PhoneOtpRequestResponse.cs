@@ -1,10 +1,10 @@
 namespace Identity.Application.DTOs.Auth;
 
-/// <summary>Response for phone OTP request (includes masked phone for UX)</summary>
-/// <param name="Sent">True if the OTP message was dispatched.</param>
-/// <param name="MaskedPhone">Masked phone number: "••••1234"</param>
-/// <param name="RetryAfterSeconds">Seconds the caller must wait before requesting another OTP.</param>
-/// <param name="Error">Error message describing why verification failed, if any.</param>
+/// <summary>Response for phone OTP request (enumeration-safe uniform envelope).</summary>
+/// <param name="Sent">Always true (enumeration-safe).</param>
+/// <param name="MaskedPhone">Always null for anti-enumeration (never reveals whether a phone is registered).</param>
+/// <param name="RetryAfterSeconds">Fixed client-side resend hint in seconds.</param>
+/// <param name="Error">Always null for anti-enumeration.</param>
 public sealed record PhoneOtpRequestResponse(
     bool Sent,
     string? MaskedPhone,

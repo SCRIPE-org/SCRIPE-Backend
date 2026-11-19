@@ -1768,8 +1768,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnName("BUTTON_LABEL");
 
                     b.Property<string>("ClaimMappingJson")
-                        .HasMaxLength(2000)
-                        .HasColumnType("VARCHAR2(2000)")
+                        .HasMaxLength(4000)
+                        .HasColumnType("VARCHAR2(4000)")
                         .HasColumnName("CLAIM_MAPPING_JSON");
 
                     b.Property<string>("ClientId")
@@ -1892,6 +1892,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("TOKEN_ENDPOINT");
+
+                    b.Property<bool>("TrustIdpMfa")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("TRUST_IDP_MFA");
 
                     b.Property<string>("UserInformationEndpoint")
                         .HasMaxLength(500)

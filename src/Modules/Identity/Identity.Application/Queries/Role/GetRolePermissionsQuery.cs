@@ -13,6 +13,7 @@ public sealed record GetRolePermissionsQuery(string RoleId)
 {
     /// <summary>Gets the cache key identifying the cached result for this query.</summary>
     public string CacheKey => $"Roles:permissions:{RoleId}";
+
     /// <summary>Gets the duration for which the cached query result remains valid.</summary>
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
 }

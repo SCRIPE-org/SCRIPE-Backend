@@ -4,8 +4,8 @@ using AstraFlow.Security;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DataExchange;
-using Core.Infrastructure.DataExchange;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.DataExchange;
 using DataTransfer.Application.DTOs;
 using DataTransfer.Infrastructure.Persistence;
 using DataTransfer.Infrastructure.Services;
@@ -48,13 +48,28 @@ public sealed class DataExchangeSecurityPolicyAndScopeTests
     [Fact]
     public void IsHardDeniedField_BlocksPropertiesMarkedWithAstraSensitiveOrAstraRedact()
     {
-        var sensitiveProp = typeof(SensitiveDtoSample).GetProperty(nameof(SensitiveDtoSample.InternalNotes));
-        var redactProp = typeof(SensitiveDtoSample).GetProperty(nameof(SensitiveDtoSample.NationalNumber));
-        var publicProp = typeof(SensitiveDtoSample).GetProperty(nameof(SensitiveDtoSample.PublicDisplayName));
+        var sensitiveProp = typeof(SensitiveDtoSample).GetProperty(
+            nameof(SensitiveDtoSample.InternalNotes)
+        );
+        var redactProp = typeof(SensitiveDtoSample).GetProperty(
+            nameof(SensitiveDtoSample.NationalNumber)
+        );
+        var publicProp = typeof(SensitiveDtoSample).GetProperty(
+            nameof(SensitiveDtoSample.PublicDisplayName)
+        );
 
-        DataExchangeSecurityPolicy.IsHardDeniedField(nameof(SensitiveDtoSample.InternalNotes), sensitiveProp).Should().BeTrue();
-        DataExchangeSecurityPolicy.IsHardDeniedField(nameof(SensitiveDtoSample.NationalNumber), redactProp).Should().BeTrue();
-        DataExchangeSecurityPolicy.IsHardDeniedField(nameof(SensitiveDtoSample.PublicDisplayName), publicProp).Should().BeFalse();
+        DataExchangeSecurityPolicy
+            .IsHardDeniedField(nameof(SensitiveDtoSample.InternalNotes), sensitiveProp)
+            .Should()
+            .BeTrue();
+        DataExchangeSecurityPolicy
+            .IsHardDeniedField(nameof(SensitiveDtoSample.NationalNumber), redactProp)
+            .Should()
+            .BeTrue();
+        DataExchangeSecurityPolicy
+            .IsHardDeniedField(nameof(SensitiveDtoSample.PublicDisplayName), publicProp)
+            .Should()
+            .BeFalse();
     }
 
     [Fact]
@@ -68,7 +83,12 @@ public sealed class DataExchangeSecurityPolicyAndScopeTests
         );
 
         using var csv = new MemoryStream(Encoding.UTF8.GetBytes("Name\nOmar\n"));
-        var res = await orchestrator.InspectUploadAsync("test.player", csv, "players.csv", multiSheet: false);
+        var res = await orchestrator.InspectUploadAsync(
+            "test.player",
+            csv,
+            "players.csv",
+            multiSheet: false
+        );
 
         res.IsFailure.Should().BeTrue();
         res.Error.Code.Should().Be("FeatureDisabled");
@@ -85,7 +105,12 @@ public sealed class DataExchangeSecurityPolicyAndScopeTests
         );
 
         using var csv = new MemoryStream(Encoding.UTF8.GetBytes("Name\nOmar\n"));
-        var res = await orchestrator.InspectUploadAsync("test.player", csv, "players.csv", multiSheet: false);
+        var res = await orchestrator.InspectUploadAsync(
+            "test.player",
+            csv,
+            "players.csv",
+            multiSheet: false
+        );
 
         res.IsFailure.Should().BeTrue();
         res.Error.Code.Should().Be("FeatureDisabled");
@@ -102,7 +127,12 @@ public sealed class DataExchangeSecurityPolicyAndScopeTests
         );
 
         using var csv = new MemoryStream(Encoding.UTF8.GetBytes("Name\nOmar\n"));
-        var res = await orchestrator.InspectUploadAsync("test.player", csv, "players.csv", multiSheet: false);
+        var res = await orchestrator.InspectUploadAsync(
+            "test.player",
+            csv,
+            "players.csv",
+            multiSheet: false
+        );
 
         res.IsFailure.Should().BeTrue();
         res.Error.Code.Should().Be("FeatureDisabled");
@@ -129,7 +159,12 @@ public sealed class DataExchangeSecurityPolicyAndScopeTests
         );
 
         using var csv = new MemoryStream(Encoding.UTF8.GetBytes("FullName\nOmar\n"));
-        var inspect = await orchCreateOnly.InspectUploadAsync("test.player", csv, "players.csv", multiSheet: false);
+        var inspect = await orchCreateOnly.InspectUploadAsync(
+            "test.player",
+            csv,
+            "players.csv",
+            multiSheet: false
+        );
         inspect.IsSuccess.Should().BeTrue();
 
         var mapping = new[] { new DataExchangeColumnMapping("FullName", "FullName") };
@@ -177,7 +212,12 @@ public sealed class DataExchangeSecurityPolicyAndScopeTests
             permissions: ["test.import", "test.update"]
         );
         csv.Position = 0;
-        var inspect2 = await orchUpdateOnly.InspectUploadAsync("test.player", csv, "players.csv", multiSheet: false);
+        var inspect2 = await orchUpdateOnly.InspectUploadAsync(
+            "test.player",
+            csv,
+            "players.csv",
+            multiSheet: false
+        );
         inspect2.IsSuccess.Should().BeTrue();
 
         var insertBlocked = await orchUpdateOnly.ExecuteImportAsync(
@@ -226,7 +266,9 @@ public sealed class DataExchangeSecurityPolicyAndScopeTests
 
         exportResult.IsSuccess.Should().BeTrue();
         provider.LastExportQuery.Should().NotBeNull();
-        provider.LastExportQuery!.RestrictedFields.Should().BeEquivalentTo(["Salary", "NationalId"]);
+        provider
+            .LastExportQuery!.RestrictedFields.Should()
+            .BeEquivalentTo(["Salary", "NationalId"]);
         provider.LastExportQuery.SelectedColumns.Should().NotContain("Salary");
         provider.LastExportQuery.SelectedColumns.Should().NotContain("NationalId");
 
@@ -278,10 +320,16 @@ public sealed class DataExchangeSecurityPolicyAndScopeTests
         var flsResolver = Substitute.For<IRestrictedFieldsResolver>();
         flsResolver
             .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromResult(new HashSet<string>(restrictedSet, StringComparer.OrdinalIgnoreCase)));
+            .Returns(_ =>
+                Task.FromResult(
+                    new HashSet<string>(restrictedSet, StringComparer.OrdinalIgnoreCase)
+                )
+            );
 
         var entityTypeRegistry = Substitute.For<IEntityTypeRegistry>();
-        entityTypeRegistry.Get("test.player").Returns(new EntityTypeItem("test.player", "Test", "Player", "لاعب", "test"));
+        entityTypeRegistry
+            .Get("test.player")
+            .Returns(new EntityTypeItem("test.player", "Test", "Player", "لاعب", "test"));
         entityTypeRegistry.IsRegistered(Arg.Any<string>()).Returns(false);
 
         var lookupRegistry = Substitute.For<IEntityLookupRegistry>();
@@ -313,7 +361,10 @@ public sealed class DataExchangeSecurityPolicyAndScopeTests
         public string EntityKey => "test.player";
         public DataExchangeExportQuery? LastExportQuery { get; private set; }
 
-        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(Guid tenantId, CancellationToken ct = default) =>
+        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(
+            Guid tenantId,
+            CancellationToken ct = default
+        ) =>
             ValueTask.FromResult(
                 new DataExchangeEntityDescriptor(
                     EntityKey: EntityKey,
@@ -332,14 +383,40 @@ public sealed class DataExchangeSecurityPolicyAndScopeTests
                     QuotaResourceType: null,
                     SupportsBulkAutoCreateLookup: false,
                     SupportsIdentityOnboardingModes: false,
-                    SupportedModes: [DataExchangeImportMode.Insert, DataExchangeImportMode.Update, DataExchangeImportMode.Upsert],
+                    SupportedModes:
+                    [
+                        DataExchangeImportMode.Insert,
+                        DataExchangeImportMode.Update,
+                        DataExchangeImportMode.Upsert,
+                    ],
                     ParentEntityKeys: [],
                     Columns:
                     [
-                        new DataExchangeColumnDescriptor("FullName", "Full Name", "الاسم", DataExchangeColumnType.String, IsRequired: true),
-                        new DataExchangeColumnDescriptor("Salary", "Salary", "الراتب", DataExchangeColumnType.Decimal),
-                        new DataExchangeColumnDescriptor("NationalId", "National ID", "الرقم القومي", DataExchangeColumnType.String),
-                        new DataExchangeColumnDescriptor("PasswordHash", "Password Hash", "كلمة المرور", DataExchangeColumnType.String),
+                        new DataExchangeColumnDescriptor(
+                            "FullName",
+                            "Full Name",
+                            "الاسم",
+                            DataExchangeColumnType.String,
+                            IsRequired: true
+                        ),
+                        new DataExchangeColumnDescriptor(
+                            "Salary",
+                            "Salary",
+                            "الراتب",
+                            DataExchangeColumnType.Decimal
+                        ),
+                        new DataExchangeColumnDescriptor(
+                            "NationalId",
+                            "National ID",
+                            "الرقم القومي",
+                            DataExchangeColumnType.String
+                        ),
+                        new DataExchangeColumnDescriptor(
+                            "PasswordHash",
+                            "Password Hash",
+                            "كلمة المرور",
+                            DataExchangeColumnType.String
+                        ),
                     ]
                 )
             );
@@ -355,7 +432,17 @@ public sealed class DataExchangeSecurityPolicyAndScopeTests
         ) =>
             ValueTask.FromResult(
                 new DataExchangeChunkResult(
-                    rows.Select(r => new DataExchangeRowOutcome(r.RowNumber, true, Guid.NewGuid(), true, r.ExternalKey, null, null, null)).ToList(),
+                    rows.Select(r => new DataExchangeRowOutcome(
+                            r.RowNumber,
+                            true,
+                            Guid.NewGuid(),
+                            true,
+                            r.ExternalKey,
+                            null,
+                            null,
+                            null
+                        ))
+                        .ToList(),
                     rows.Count
                 )
             );
@@ -376,9 +463,12 @@ public sealed class DataExchangeSecurityPolicyAndScopeTests
         }
     }
 
-    private sealed class StubCurrentUser(Guid tenantId, IEnumerable<string> permissions) : ICurrentUser
+    private sealed class StubCurrentUser(Guid tenantId, IEnumerable<string> permissions)
+        : ICurrentUser
     {
-        private readonly HashSet<string> _perms = permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _perms = permissions.ToHashSet(
+            StringComparer.OrdinalIgnoreCase
+        );
 
         public Guid? Id { get; } = Guid.NewGuid();
         public string? Username => "tester";
@@ -394,15 +484,23 @@ public sealed class DataExchangeSecurityPolicyAndScopeTests
         public Guid? EffectiveTenantId => tenantId;
         public IEnumerable<string> Roles => ["Admin"];
         public IEnumerable<string> Permissions => _perms;
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } = new Dictionary<string, List<string>>();
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } = new Dictionary<string, string>();
+        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
+            new Dictionary<string, List<string>>();
+        public IReadOnlyDictionary<string, string> PermissionScopes { get; } =
+            new Dictionary<string, string>();
         public string? IpAddress => "127.0.0.1";
         public string? UserAgent => "UnitTest";
 
         public bool HasPermission(string permission) => _perms.Contains(permission);
-        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => _perms.Contains(permission) && targetTenantId == tenantId;
+
+        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) =>
+            _perms.Contains(permission) && targetTenantId == tenantId;
+
         public bool CanAccessTenant(Guid? targetTenantId) => targetTenantId == tenantId;
-        public bool HasRole(string role) => role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+
+        public bool HasRole(string role) =>
+            role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+
         public string? GetClaim(string claimType) => null;
     }
 
@@ -424,20 +522,34 @@ public sealed class DataExchangeSecurityPolicyAndScopeTests
             return $"{container}/{fileName}";
         }
 
-        public Task<Stream?> DownloadAsync(string container, string fileName, CancellationToken ct = default)
+        public Task<Stream?> DownloadAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        )
         {
             if (_store.TryGetValue((container, fileName), out var bytes))
                 return Task.FromResult<Stream?>(new MemoryStream(bytes, writable: false));
             return Task.FromResult<Stream?>(null);
         }
 
-        public Task<bool> DeleteAsync(string container, string fileName, CancellationToken ct = default) =>
-            Task.FromResult(_store.Remove((container, fileName)));
+        public Task<bool> DeleteAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        ) => Task.FromResult(_store.Remove((container, fileName)));
 
-        public Task<string> GetUrlAsync(string container, string fileName, TimeSpan? expiry = null, CancellationToken ct = default) =>
-            Task.FromResult($"memory://{container}/{fileName}");
+        public Task<string> GetUrlAsync(
+            string container,
+            string fileName,
+            TimeSpan? expiry = null,
+            CancellationToken ct = default
+        ) => Task.FromResult($"memory://{container}/{fileName}");
 
-        public Task<bool> ExistsAsync(string container, string fileName, CancellationToken ct = default) =>
-            Task.FromResult(_store.ContainsKey((container, fileName)));
+        public Task<bool> ExistsAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        ) => Task.FromResult(_store.ContainsKey((container, fileName)));
     }
 }

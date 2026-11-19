@@ -86,7 +86,14 @@ internal static partial class DataExchangeMappingHelper
 
             if (string.IsNullOrEmpty(cleanValue))
             {
-                HandleMissingOrEmptyValue(sheetName, rowNumber, col, mode, normalizedValues, errors);
+                HandleMissingOrEmptyValue(
+                    sheetName,
+                    rowNumber,
+                    col,
+                    mode,
+                    normalizedValues,
+                    errors
+                );
                 continue;
             }
 
@@ -165,7 +172,8 @@ internal static partial class DataExchangeMappingHelper
         List<DataExchangeRowValidationError> errors
     )
     {
-        var requiredHere = col.IsRequired && (mode == DataExchangeImportMode.Insert || !col.IsNullable);
+        var requiredHere =
+            col.IsRequired && (mode == DataExchangeImportMode.Insert || !col.IsNullable);
         if (requiredHere && mode != DataExchangeImportMode.Update)
         {
             errors.Add(

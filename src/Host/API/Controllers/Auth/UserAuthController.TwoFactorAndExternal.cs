@@ -48,6 +48,7 @@ public sealed partial class UserAuthController
     /// </summary>
     [HttpPost("2fa/confirm")]
     [Authorize]
+    [EnableRateLimiting("Login")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
@@ -67,17 +68,23 @@ public sealed partial class UserAuthController
     }
 
     /// <summary>
-    /// Verify 2FA code during login.
+    /// Verify 2FA code during login (supports both password + code and passwordless pending-ticket + code).
     /// </summary>
     [HttpPost("2fa/verify")]
     [AllowAnonymous]
     [EnableRateLimiting("Login")]
-    [ProducesResponseType(typeof(Verify2FAResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Verify2FA([FromBody] Verify2FARequest request)
     {
-        var command = new VerifyUser2FACommand(request.Identifier, request.Password, request.Code);
+        var command = new VerifyUser2FACommand(
+            request.Identifier,
+            request.Password,
+            request.Code,
+            request.TwoFactorPendingToken,
+            request.StaySignedIn
+        );
 
         var result = await _mediator.Send(command);
 
@@ -89,6 +96,7 @@ public sealed partial class UserAuthController
     /// </summary>
     [HttpPost("2fa/disable")]
     [Authorize]
+    [EnableRateLimiting("Login")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
@@ -128,39 +136,23 @@ public sealed partial class UserAuthController
     }
 
     /// <summary>
-    /// Link an external identity provider to the current user account.
+    /// REMOVED: raw ProviderKey/email linking let a user pre-claim any external subject
+    /// (link DoS / account confusion). External accounts are now linked only through the
+    /// federated sign-in callback.
     /// </summary>
     [HttpPost("external-logins/link")]
     [Authorize]
-    [ProducesResponseType(typeof(LinkedExternalLoginDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> LinkExternalAccount(
-        [FromBody] LinkExternalAccountRequest request,
-        CancellationToken ct = default
-    )
-    {
-        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
-            return Unauthorized();
-
-        var result = await _mediator.Send(
-            new LinkUserExternalAccountCommand(
-                id,
-                request.IdentityProviderId,
-                request.ProviderName,
-                request.ProviderKey,
-                request.Email,
-                request.DisplayName
-            ),
-            ct
+    [ApiExplorerSettings(IgnoreApi = true)]
+    [ProducesResponseType(StatusCodes.Status410Gone)]
+    public IActionResult LinkExternalAccountRemoved() =>
+        StatusCode(
+            StatusCodes.Status410Gone,
+            new ErrorResponse(
+                StatusCodes.Status410Gone,
+                "Gone",
+                "Direct external-account linking has been removed. Sign in with the provider to link it."
+            )
         );
-
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        return this.ToIdempotentCreatedResult(result, string.Empty, result.Value);
-    }
 
     /// <summary>
     /// Unlink an external identity provider from the current user account.

@@ -16,7 +16,8 @@ namespace DataTransfer.Infrastructure.Migrations.PostgreSql
                 table: "data_transfer_jobs",
                 type: "integer",
                 nullable: false,
-                defaultValue: 0);
+                defaultValue: 0
+            );
         }
 
         /// <inheritdoc />
@@ -25,7 +26,8 @@ namespace DataTransfer.Infrastructure.Migrations.PostgreSql
             migrationBuilder.DropColumn(
                 name: "processed_rows",
                 schema: "datatransfer",
-                table: "data_transfer_jobs");
+                table: "data_transfer_jobs"
+            );
         }
     }
 }

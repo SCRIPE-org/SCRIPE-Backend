@@ -13,14 +13,16 @@ namespace DataTransfer.Infrastructure.Migrations.PostgreSql
             migrationBuilder.DropIndex(
                 name: "IX_external_legacy_key_maps_tenant_id_entity_key_external_key",
                 schema: "datatransfer",
-                table: "external_legacy_key_maps");
+                table: "external_legacy_key_maps"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_external_legacy_key_maps_tenant_id_entity_key_external_key",
                 schema: "datatransfer",
                 table: "external_legacy_key_maps",
                 columns: new[] { "tenant_id", "entity_key", "external_key" },
-                unique: true);
+                unique: true
+            );
         }
 
         /// <inheritdoc />
@@ -29,13 +31,15 @@ namespace DataTransfer.Infrastructure.Migrations.PostgreSql
             migrationBuilder.DropIndex(
                 name: "IX_external_legacy_key_maps_tenant_id_entity_key_external_key",
                 schema: "datatransfer",
-                table: "external_legacy_key_maps");
+                table: "external_legacy_key_maps"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_external_legacy_key_maps_tenant_id_entity_key_external_key",
                 schema: "datatransfer",
                 table: "external_legacy_key_maps",
-                columns: new[] { "tenant_id", "entity_key", "external_key" });
+                columns: new[] { "tenant_id", "entity_key", "external_key" }
+            );
         }
     }
 }

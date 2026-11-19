@@ -179,5 +179,4 @@ public partial class VenueDevDataSeeder
             );
         }
     }
-
 }

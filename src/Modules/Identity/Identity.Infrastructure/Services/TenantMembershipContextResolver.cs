@@ -95,12 +95,7 @@ public sealed class TenantMembershipContextResolver : ITenantMembershipContextRe
             );
         }
 
-        return await ResolveInheritedRolesAsync(
-            adminId,
-            now,
-            allowedByPermissionId,
-            ct
-        );
+        return await ResolveInheritedRolesAsync(adminId, now, allowedByPermissionId, ct);
     }
 
     private async Task<TenantMembershipSecurityContext> ResolveExplicitRoleAsync(
@@ -131,8 +126,13 @@ public sealed class TenantMembershipContextResolver : ITenantMembershipContextRe
             .Select(r => new
             {
                 r.Code,
-                PermissionIds = r.RolePermissions
-                    .Where(rp => !rp.IsDeleted && !rp.Permission.IsDeleted && rp.Permission.IsActive && !rp.Permission.PlatformOnly)
+                PermissionIds = r
+                    .RolePermissions.Where(rp =>
+                        !rp.IsDeleted
+                        && !rp.Permission.IsDeleted
+                        && rp.Permission.IsActive
+                        && !rp.Permission.PlatformOnly
+                    )
                     .Select(rp => rp.PermissionId)
                     .ToList(),
             })
@@ -179,8 +179,13 @@ public sealed class TenantMembershipContextResolver : ITenantMembershipContextRe
             .Select(ar => new
             {
                 ar.Role.Code,
-                PermissionIds = ar.Role.RolePermissions
-                    .Where(rp => !rp.IsDeleted && !rp.Permission.IsDeleted && rp.Permission.IsActive && !rp.Permission.PlatformOnly)
+                PermissionIds = ar
+                    .Role.RolePermissions.Where(rp =>
+                        !rp.IsDeleted
+                        && !rp.Permission.IsDeleted
+                        && rp.Permission.IsActive
+                        && !rp.Permission.PlatformOnly
+                    )
                     .Select(rp => rp.PermissionId)
                     .ToList(),
             })
@@ -203,8 +208,13 @@ public sealed class TenantMembershipContextResolver : ITenantMembershipContextRe
             .Select(ugr => new
             {
                 ugr.Role.Code,
-                PermissionIds = ugr.Role.RolePermissions
-                    .Where(rp => !rp.IsDeleted && !rp.Permission.IsDeleted && rp.Permission.IsActive && !rp.Permission.PlatformOnly)
+                PermissionIds = ugr
+                    .Role.RolePermissions.Where(rp =>
+                        !rp.IsDeleted
+                        && !rp.Permission.IsDeleted
+                        && rp.Permission.IsActive
+                        && !rp.Permission.PlatformOnly
+                    )
                     .Select(rp => rp.PermissionId)
                     .ToList(),
             })
@@ -230,9 +240,6 @@ public sealed class TenantMembershipContextResolver : ITenantMembershipContextRe
             }
         }
 
-        return new TenantMembershipSecurityContext(
-            roleCodes.ToList(),
-            permissions
-        );
+        return new TenantMembershipSecurityContext(roleCodes.ToList(), permissions);
     }
 }

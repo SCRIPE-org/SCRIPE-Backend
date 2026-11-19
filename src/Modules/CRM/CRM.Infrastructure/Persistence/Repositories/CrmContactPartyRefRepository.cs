@@ -97,8 +97,9 @@ public class CrmContactPartyRefRepository
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = search.Trim().ToLowerInvariant();
-            var partyIds =
-                matchedPersonPartyIds is { Count: > 0 } ? matchedPersonPartyIds.ToList() : null;
+            var partyIds = matchedPersonPartyIds is { Count: > 0 }
+                ? matchedPersonPartyIds.ToList()
+                : null;
             query = query.Where(x =>
                 (partyIds != null && partyIds.Contains(x.PersonPartyId))
                 || (x.JobTitleSnapshot != null && x.JobTitleSnapshot.ToLower().Contains(s))
@@ -146,7 +147,11 @@ public class CrmContactPartyRefRepository
         CancellationToken ct = default
     )
     {
-        var distinctIds = personPartyIds.Where(id => id != Guid.Empty).Distinct().Take(200).ToList();
+        var distinctIds = personPartyIds
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .Take(200)
+            .ToList();
         if (distinctIds.Count == 0)
         {
             return new Dictionary<Guid, CrmContactPartyRef>();
@@ -182,7 +187,9 @@ public class CrmContactPartyRefRepository
         var query = _context
             .ContactPartyRefs.AsNoTracking()
             .Where(new NotDeletedSpec<CrmContactPartyRef>())
-            .Where(x => x.PrimaryAccountId.HasValue && distinctIds.Contains(x.PrimaryAccountId.Value));
+            .Where(x =>
+                x.PrimaryAccountId.HasValue && distinctIds.Contains(x.PrimaryAccountId.Value)
+            );
 
         if (visibilityFilter != null)
         {

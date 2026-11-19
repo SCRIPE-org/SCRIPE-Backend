@@ -174,17 +174,21 @@ public static partial class WorkflowPipelineMapper
                         ? deProp.GetString()!
                         : "GenericEvent";
                 var sourcePort =
-                    elem.TryGetProperty("sourcePort", out var spProp) && spProp.ValueKind == JsonValueKind.String
+                    elem.TryGetProperty("sourcePort", out var spProp)
+                    && spProp.ValueKind == JsonValueKind.String
                         ? spProp.GetString()
-                        : elem.TryGetProperty("sourceHandle", out var shProp) && shProp.ValueKind == JsonValueKind.String
-                            ? shProp.GetString()
-                            : null;
+                    : elem.TryGetProperty("sourceHandle", out var shProp)
+                    && shProp.ValueKind == JsonValueKind.String
+                        ? shProp.GetString()
+                    : null;
                 var targetPort =
-                    elem.TryGetProperty("targetPort", out var tpProp) && tpProp.ValueKind == JsonValueKind.String
+                    elem.TryGetProperty("targetPort", out var tpProp)
+                    && tpProp.ValueKind == JsonValueKind.String
                         ? tpProp.GetString()
-                        : elem.TryGetProperty("targetHandle", out var thProp) && thProp.ValueKind == JsonValueKind.String
-                            ? thProp.GetString()
-                            : null;
+                    : elem.TryGetProperty("targetHandle", out var thProp)
+                    && thProp.ValueKind == JsonValueKind.String
+                        ? thProp.GetString()
+                    : null;
                 var direction =
                     elem.TryGetProperty("direction", out var dirProp)
                     && dirProp.ValueKind == JsonValueKind.String
@@ -192,7 +196,11 @@ public static partial class WorkflowPipelineMapper
                         ? dirProp.GetString()!.Trim()
                         : "forward";
 
-                var ruleSpecs = ParseTransitionRules(elem, referencedPermissions, out var allowRollback);
+                var ruleSpecs = ParseTransitionRules(
+                    elem,
+                    referencedPermissions,
+                    out var allowRollback
+                );
 
                 list.Add(
                     new WorkflowTransitionSpec(

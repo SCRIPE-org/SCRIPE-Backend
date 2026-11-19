@@ -68,10 +68,7 @@ public sealed class GetLeadByIdQueryHandler : IRequestHandler<GetLeadByIdQuery, 
             );
         }
 
-        if (
-            !_currentUser.IsSystemProtectedAdmin
-            && !_currentUser.HasPermission("crm.leads.read")
-        )
+        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.leads.read"))
         {
             return Error.Forbidden("Forbidden", "You do not have permission to read leads.");
         }
@@ -123,15 +120,16 @@ public sealed class GetLeadByIdQueryHandler : IRequestHandler<GetLeadByIdQuery, 
             "crm.leads",
             ct
         );
-        var displayNames = await CRM.Application.Common.CrmDisplayNameResolutionHelper.ResolveForLeadsAsync(
-            tenantId.Value,
-            [lead],
-            _partyReadService,
-            _accountRepository,
-            _userLookupReader,
-            _teamLookupReader,
-            ct
-        );
+        var displayNames =
+            await CRM.Application.Common.CrmDisplayNameResolutionHelper.ResolveForLeadsAsync(
+                tenantId.Value,
+                [lead],
+                _partyReadService,
+                _accountRepository,
+                _userLookupReader,
+                _teamLookupReader,
+                ct
+            );
         return CrmLeadDtoMapper.MapToDto(
             lead,
             restrictedFields,

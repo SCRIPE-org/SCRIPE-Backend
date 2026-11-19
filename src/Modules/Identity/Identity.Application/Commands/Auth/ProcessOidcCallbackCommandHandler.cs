@@ -11,64 +11,63 @@ namespace Identity.Application.Commands.Auth;
 
 /// <summary>
 /// Executes the business operations for processing the <see cref="ProcessOidcCallbackCommand"/>.
-/// Integrates with atomic database tracking changes, ID parameter decryption checks, and localized response codes to validate rules, update records, and persist changes.
+/// Resolution order (security-critical):
+/// 1. the server-verified state ticket decides <c>login</c> vs <c>link</c>;
+/// 2. an existing <c>(IdentityProviderId, ProviderKey == sub)</c> link always wins;
+/// 3. only a <b>verified</b> email may auto-link an existing account, and never over a different already-linked subject;
+/// 4. the shared <see cref="IExternalAdminSessionService"/> enforces lockout/suspension and the hybrid MFA rule.
 /// </summary>
 public sealed partial class ProcessOidcCallbackCommandHandler
     : IRequestHandler<ProcessOidcCallbackCommand, Result<OidcAuthResult>>
 {
     private readonly IOidcClientService _oidcClientService;
-    private readonly IIdentityProviderRepository _idpRepository;
     private readonly IExternalLoginRepository _externalLoginRepository;
     private readonly IAdminRepository _adminRepository;
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
-    private readonly IAdminSecurityService _adminSecurityService;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IExternalAdminSessionService _adminSessionService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ICacheService _cache;
     private readonly ILocalizer _l;
+    private readonly ITwoFactorPendingTicketService? _twoFactorTickets;
 
     /// <summary>
     /// Initializes a new instance of <see cref="ProcessOidcCallbackCommandHandler"/>.
     /// </summary>
     public ProcessOidcCallbackCommandHandler(
         IOidcClientService oidcClientService,
-        IIdentityProviderRepository idpRepository,
         IExternalLoginRepository externalLoginRepository,
         IAdminRepository adminRepository,
         IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
-        IAdminSecurityService adminSecurityService,
-        IAdminPermissionCache permissionCache,
+        IExternalAdminSessionService adminSessionService,
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
-        ISubscriptionStatusProvider subscriptionStatusProvider,
         ICacheService cache,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ITwoFactorPendingTicketService? twoFactorTickets = null
     )
     {
         _oidcClientService = oidcClientService;
-        _idpRepository = idpRepository;
         _externalLoginRepository = externalLoginRepository;
         _adminRepository = adminRepository;
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _jwtService = jwtService;
-        _adminSecurityService = adminSecurityService;
-        _permissionCache = permissionCache;
+        _adminSessionService = adminSessionService;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
-        _subscriptionStatusProvider = subscriptionStatusProvider;
         _cache = cache;
         _l = localizer;
+        _twoFactorTickets = twoFactorTickets;
     }
 
     /// <summary>
-    /// Handles an OIDC callback by resolving or linking an external account and issuing tokens or workspace choices.
+    /// Handles an OIDC / OAuth2 callback by resolving or linking an external account and issuing tokens,
+    /// a workspace choice, or a pending second-factor ticket.
     /// </summary>
     public async Task<Result<OidcAuthResult>> Handle(
         ProcessOidcCallbackCommand request,
@@ -88,12 +87,38 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 );
             }
 
-            // Exchange auth code for user info from external IdP
+            // Consumes the single-use server-side state ticket and verifies nonce / PKCE / redirect URI.
             var userInfo = await _oidcClientService.HandleCallbackAsync(
                 providerIdGuid.Value,
                 request.Code,
-                request.CodeVerifier,
-                request.CallbackUrl
+                request.State,
+                request.CallbackUrl,
+                ct
+            );
+
+            if (userInfo.Purpose == ExternalAuthPurposes.Link)
+                return await LinkExternalIdentityAsync(userInfo, ct);
+
+            if (!userInfo.EnabledForAdmins && !userInfo.EnabledForUsers)
+            {
+                return Result.Failure<OidcAuthResult>(
+                    Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
+                );
+            }
+
+            // (IdentityProviderId, ProviderKey) first — the stable IdP subject, never the email.
+            var linkedLogins = await FindLinkedLoginsAsync(userInfo, ct);
+            if (linkedLogins.Count > 0)
+                return await SignInExistingLoginsAsync(linkedLogins, userInfo, request, ct);
+
+            var noLinkedAccount = new OidcAuthResult(
+                RequiresWorkspaceSelection: false,
+                NoLinkedAccount: true,
+                ProviderName: userInfo.ProviderName,
+                Email: userInfo.Email,
+                Name: userInfo.Name,
+                ProviderKey: userInfo.Subject,
+                IdentityProviderId: request.ProviderId
             );
 
             if (string.IsNullOrEmpty(userInfo.Email))
@@ -103,79 +128,57 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 );
             }
 
-            // Find existing external logins or admins by email (multi-workspace aware).
-            // Scoped to the tenant that registered this Identity Provider — userInfo.TenantId
-            // is null only for system-wide providers (platform-admin-only to create: see
-            // CreateIdentityProviderCommandHandler, which stamps TenantId from the caller's
-            // own ICurrentUser.TenantId, never client-supplied), so the broader cross-tenant
-            // multi-workspace search below is legitimate only in that case. A tenant-registered
-            // custom OIDC provider must never resolve to an account outside its own tenant.
-            // See SCRIPE_System_Recovery_Master_Ledger.md SF-1.
-            var activeAdmins = await ResolveActiveAdminsAsync(userInfo, ct);
+            // An unverified email proves nothing about mailbox ownership: never auto-link on it.
+            if (!userInfo.EmailVerified)
+                return noLinkedAccount;
 
-            ExternalLogin? externalLogin = null;
-
+            var activeAdmins = userInfo.EnabledForAdmins
+                ? await ResolveActiveAdminsAsync(userInfo, ct)
+                : [];
             if (activeAdmins.Count > 0)
             {
-                // Ensure ExternalLogin exists for ALL matching active admin accounts
-                await EnsureAdminExternalLoginsAsync(activeAdmins, userInfo, ct);
+                var ensured = await EnsureAdminExternalLoginsAsync(activeAdmins, userInfo, ct);
+                if (ensured is not null)
+                    return Result.Failure<OidcAuthResult>(ensured);
 
-                // If multiple workspaces found → return workspace picker
                 if (activeAdmins.Count > 1)
                 {
-                    return await CreateWorkspaceSelectionResultAsync(activeAdmins, userInfo, request.ProviderId, ct);
+                    return await CreateWorkspaceSelectionResultAsync(
+                        activeAdmins,
+                        userInfo,
+                        request.ProviderId,
+                        request.StaySignedIn,
+                        ct
+                    );
                 }
 
-                // Single matching workspace — set externalLogin to proceed to JWT issuance
-                externalLogin = await _externalLoginRepository.GetByAdminAndProviderAsync(
+                return await CompleteAdminLoginAsync(
                     activeAdmins[0].Id,
-                    userInfo.ProviderName,
-                    ct
-                );
-            }
-            else
-            {
-                externalLogin = await FindOrAutoLinkUserAsync(userInfo, ct);
-            }
-
-            // If still null, return explicit error for standard registration routing
-            if (externalLogin == null)
-            {
-                return new OidcAuthResult(
-                    RequiresWorkspaceSelection: false,
-                    NoLinkedAccount: true,
-                    ProviderName: userInfo.ProviderName,
-                    Email: userInfo.Email,
-                    Name: userInfo.Name,
-                    ProviderKey: userInfo.Subject,
-                    IdentityProviderId: request.ProviderId
-                );
-            }
-
-            // External login found — determine if it's admin or user
-            if (externalLogin.AdminId.HasValue)
-            {
-                return await IssueAdminTokensAsync(
-                    externalLogin.AdminId.Value,
                     userInfo,
+                    request.StaySignedIn,
                     request.IpAddress,
                     ct
                 );
             }
 
-            if (externalLogin.UserId.HasValue)
+            if (!userInfo.EnabledForUsers)
+                return noLinkedAccount;
+
+            var autoLink = await FindOrAutoLinkUserAsync(userInfo, ct);
+            if (autoLink.Failure is not null)
+                return Result.Failure<OidcAuthResult>(autoLink.Failure);
+            if (autoLink.Login?.UserId is { } userId)
             {
                 return await IssueUserTokensAsync(
-                    externalLogin.UserId.Value,
+                    userId,
                     userInfo,
+                    request.StaySignedIn,
                     request.IpAddress,
                     ct
                 );
             }
 
-            return Result.Failure<OidcAuthResult>(
-                Error.Validation(ErrorCodes.ValidationFailed, _l["sso.invalidExternalLogin"])
-            );
+            return noLinkedAccount;
         }
         catch (InvalidOperationException ex)
         {

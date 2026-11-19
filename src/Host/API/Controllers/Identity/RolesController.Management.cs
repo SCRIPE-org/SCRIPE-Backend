@@ -105,7 +105,10 @@ public sealed partial class RolesController
             request.DescriptionEn,
             request.DescriptionAr,
             request.Priority
-        );
+        )
+        {
+            RowVersion = request.RowVersion,
+        };
         var result = await _mediator.Send(command);
 
         if (!result.IsSuccess)

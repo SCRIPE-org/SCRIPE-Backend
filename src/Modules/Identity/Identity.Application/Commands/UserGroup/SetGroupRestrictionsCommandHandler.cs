@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.UserGroup;
@@ -24,6 +25,7 @@ public sealed class SetGroupRestrictionsCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly ICustomFieldRequiredFieldsQuery _requiredFields;
+    private readonly IAdminPermissionCache? _permissionCache;
 
     /// <summary>
     /// Initializes a new instance of <see cref="SetGroupRestrictionsCommandHandler"/>.
@@ -33,7 +35,8 @@ public sealed class SetGroupRestrictionsCommandHandler
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         ILocalizer localizer,
-        ICustomFieldRequiredFieldsQuery requiredFields
+        ICustomFieldRequiredFieldsQuery requiredFields,
+        IAdminPermissionCache? permissionCache = null
     )
     {
         _repo = repo;
@@ -41,6 +44,7 @@ public sealed class SetGroupRestrictionsCommandHandler
         _currentUser = currentUser;
         _l = localizer;
         _requiredFields = requiredFields;
+        _permissionCache = permissionCache;
     }
 
     /// <summary>
@@ -72,7 +76,8 @@ public sealed class SetGroupRestrictionsCommandHandler
             var conflictMsg = _l["entity.concurrencyConflict"];
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
-                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
                     ? "The user group record was modified by another operation. Please refresh and retry."
                     : conflictMsg
             );
@@ -84,6 +89,16 @@ public sealed class SetGroupRestrictionsCommandHandler
                 ErrorCodes.NotFound,
                 _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
             );
+        }
+
+        var details = await _repo.GetByIdWithDetailsAsync(groupId, ct);
+        if (
+            !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+            && _currentUser.Id.HasValue
+            && details?.AdminUserGroups.Any(m => m.AdminId == _currentUser.Id.Value) == true
+        )
+        {
+            return AccountScopePolicyHelper.Forbidden(_l);
         }
 
         // Tier 1 field-level security, ruling R6, the GROUP-RESTRICTION half of the
@@ -142,10 +157,24 @@ public sealed class SetGroupRestrictionsCommandHandler
             var conflictMsg = _l["entity.concurrencyConflict"];
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
-                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
                     ? "The user group record was modified by another operation. Please refresh and retry."
                     : conflictMsg
             );
+        }
+
+        if (_permissionCache != null)
+        {
+            if (details?.AdminUserGroups is { Count: > 0 })
+            {
+                foreach (var member in details.AdminUserGroups)
+                    _permissionCache.InvalidateAdmin(member.AdminId);
+            }
+            else
+            {
+                _permissionCache.InvalidateAll();
+            }
         }
 
         return Result.Success();

@@ -19,10 +19,16 @@ public sealed partial class RefreshTokenCommandHandler
     /// <summary>
     /// Validates an admin's tenant/account health, primes permission caches, and issues a fresh access token.
     /// </summary>
-    private async Task<Result<(string AccessToken, bool MustChangePassword, string? SubscriptionStatus, string? GracePhase, string? EditionName, Identity.Application.DTOs.Admin.AdminResponse UserProfile)>> BuildAdminRefreshSessionAsync(
-        Guid adminId,
-        CancellationToken ct
-    )
+    private async Task<
+        Result<(
+            string AccessToken,
+            bool MustChangePassword,
+            string? SubscriptionStatus,
+            string? GracePhase,
+            string? EditionName,
+            Identity.Application.DTOs.Admin.AdminResponse UserProfile
+        )>
+    > BuildAdminRefreshSessionAsync(Guid adminId, CancellationToken ct)
     {
         var mustChangePassword = false;
         string? subscriptionStatus = null;
@@ -40,7 +46,7 @@ public sealed partial class RefreshTokenCommandHandler
             if (tenant != null)
             {
                 // Check tenant manual deactivation (IsActive = false, set by platform admin)
-                if (!tenant.IsActive)
+                if (!tenant.IsActive || tenant.IsDeleted)
                     return Error.Unauthorized(
                         ErrorCodes.AccountDeactivated,
                         _l["auth.tenantDeactivated"]
@@ -58,10 +64,10 @@ public sealed partial class RefreshTokenCommandHandler
 
         // Block deactivated, soft-deleted, or non-activated admins from refreshing tokens
         if (!admin.IsActive || admin.IsDeleted || !admin.IsAccountActivated)
-            return Error.Unauthorized(
-                ErrorCodes.AccountDeactivated,
-                _l["auth.accountDeactivated"]
-            );
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
+
+        if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
 
         // Extract security data and refresh the cache
         var tokenData = _adminSecurityService.ExtractTokenData(admin);
@@ -134,18 +140,44 @@ public sealed partial class RefreshTokenCommandHandler
         CancellationToken ct
     )
     {
-        var user = await _userRepository.GetByIdAsync(userId, ct);
+        var user =
+            await _userRepository.GetByIdIgnoreFiltersAsync(userId, ct)
+            ?? await _userRepository.GetByIdAsync(userId, ct);
         if (user == null)
             return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"));
 
-        // SF-5: block deactivated or soft-deleted users from refreshing tokens — mirrors
-        // the Admin branch above. Without this, a deactivated/deleted user could keep
-        // refreshing their session indefinitely.
-        if (!user.IsActive || user.IsDeleted)
-            return Error.Unauthorized(
-                ErrorCodes.AccountDeactivated,
-                _l["auth.accountDeactivated"]
-            );
+        if (!user.IsActive || user.IsDeleted || !user.IsAccountActivated)
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
+
+        if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
+            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
+
+        if (user.Tenant is not null)
+        {
+            if (!user.Tenant.IsActive || user.Tenant.IsDeleted)
+            {
+                return Error.Unauthorized(
+                    ErrorCodes.AccountDeactivated,
+                    _l["auth.tenantDeactivated"]
+                );
+            }
+
+            if (user.Tenant.IsSuspended)
+            {
+                var locKey =
+                    user.Tenant.SuspensionType == "Canceled"
+                        ? "auth.tenantCanceled"
+                        : "auth.tenantSuspended";
+                return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
+            }
+        }
+        else if (
+            _tenantRepository is not null
+            && !await _tenantRepository.IsActiveTenantAsync(user.TenantId, ct)
+        )
+        {
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
+        }
 
         var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, user.TenantId);
 

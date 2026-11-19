@@ -82,9 +82,7 @@ public sealed class MediaFileRegistrarTests
         // Assert
         captured.Should().NotBeNull();
         captured!.TenantId.Should().Be(tenantId);
-        MatchesCanAccessFileQuery(captured, publicUrl)
-            .Should()
-            .BeTrue();
+        MatchesCanAccessFileQuery(captured, publicUrl).Should().BeTrue();
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 

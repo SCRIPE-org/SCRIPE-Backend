@@ -19,7 +19,8 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
                 oldClrType: typeof(string),
                 oldType: "VARCHAR2(2000)",
                 oldMaxLength: 2000,
-                oldNullable: true);
+                oldNullable: true
+            );
         }
 
         /// <inheritdoc />
@@ -34,7 +35,8 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "CLOB",
-                oldNullable: true);
+                oldNullable: true
+            );
         }
     }
 }

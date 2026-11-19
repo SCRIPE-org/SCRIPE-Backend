@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -60,7 +60,7 @@ namespace CustomFields.Application.Tests.ValueTypes;
 ///         <c>SaveEntityCustomFieldValuesCommandHandler</c>'s behaviour, not this handler's.</item>
 /// </list>
 /// </summary>
-public sealed class RichTextValueTypeHandlerTests
+public sealed partial class RichTextValueTypeHandlerTests
 {
     /// <summary>
     /// The Descriptor's two contract strings, pinned as constants rather than written inline at their
@@ -542,7 +542,11 @@ public sealed class RichTextValueTypeHandlerTests
     {
         var projected = CreateHandler().Project(Reader("<p>x</p>"));
 
-        projected.Should().BeOfTypeAndWhich<RichTextProjection>().Subject.Html.Should().Be("<p>x</p>");
+        projected
+            .Should()
+            .BeOfTypeAndWhich<RichTextProjection>()
+            .Subject.Html.Should()
+            .Be("<p>x</p>");
     }
 
     [Theory]
@@ -629,8 +633,8 @@ public sealed class RichTextValueTypeHandlerTests
     }
 
     private static IReadOnlyCollection<string> Placeholders(string? message) =>
-        Regex
-            .Matches(message ?? string.Empty, @"\{([A-Za-z0-9_]+)\}")
+        MyRegex()
+            .Matches(message ?? string.Empty)
             .Select(m => m.Groups[1].Value)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
@@ -721,4 +725,7 @@ public sealed class RichTextValueTypeHandlerTests
 
     private static ValueColumnReader Reader(string? longText) =>
         new(null, null, null, null, null, null, longText, null, null, null);
+
+    [GeneratedRegex(@"\{([A-Za-z0-9_]+)\}")]
+    private static partial Regex MyRegex();
 }

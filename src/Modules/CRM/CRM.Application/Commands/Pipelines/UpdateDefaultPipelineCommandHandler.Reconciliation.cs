@@ -55,13 +55,24 @@ public sealed partial class UpdateDefaultPipelineCommandHandler
             {
                 existingStage.SortOrder = inputStage.SortOrder;
                 existingStage.LabelEn = inputStage.LabelEn.Trim();
-                if (!string.IsNullOrWhiteSpace(inputStage.LabelAr) && inputStage.LabelAr.Trim() != inputStage.LabelEn.Trim())
+                if (
+                    !string.IsNullOrWhiteSpace(inputStage.LabelAr)
+                    && inputStage.LabelAr.Trim() != inputStage.LabelEn.Trim()
+                )
                 {
                     existingStage.LabelAr = inputStage.LabelAr.Trim();
                 }
-                else if (string.IsNullOrWhiteSpace(existingStage.LabelAr) || existingStage.LabelAr == existingStage.LabelEn)
+                else if (
+                    string.IsNullOrWhiteSpace(existingStage.LabelAr)
+                    || existingStage.LabelAr == existingStage.LabelEn
+                )
                 {
-                    if (CanonicalStageLocales.TryGetStageLabelAr(inputStage.StageKey, out var cStgAr))
+                    if (
+                        CanonicalStageLocales.TryGetStageLabelAr(
+                            inputStage.StageKey,
+                            out var cStgAr
+                        )
+                    )
                         existingStage.LabelAr = cStgAr;
                 }
                 existingStage.ProbabilityPercent = inputStage.ProbabilityPercent;
@@ -105,9 +116,20 @@ public sealed partial class UpdateDefaultPipelineCommandHandler
                     StageKey = inputStage.StageKey.Trim(),
                     SortOrder = inputStage.SortOrder,
                     LabelEn = inputStage.LabelEn.Trim(),
-                    LabelAr = (!string.IsNullOrWhiteSpace(inputStage.LabelAr) && inputStage.LabelAr.Trim() != inputStage.LabelEn.Trim())
-                        ? inputStage.LabelAr.Trim()
-                        : (CanonicalStageLocales.TryGetStageLabelAr(inputStage.StageKey, out var cNewAr) ? cNewAr : inputStage.LabelAr?.Trim()),
+                    LabelAr =
+                        (
+                            !string.IsNullOrWhiteSpace(inputStage.LabelAr)
+                            && inputStage.LabelAr.Trim() != inputStage.LabelEn.Trim()
+                        )
+                            ? inputStage.LabelAr.Trim()
+                            : (
+                                CanonicalStageLocales.TryGetStageLabelAr(
+                                    inputStage.StageKey,
+                                    out var cNewAr
+                                )
+                                    ? cNewAr
+                                    : inputStage.LabelAr?.Trim()
+                            ),
                     ProbabilityPercent = inputStage.ProbabilityPercent,
                     RequiredExitFieldsJson =
                         inputStage.RequiredExitFields != null

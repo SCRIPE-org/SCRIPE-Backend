@@ -14,6 +14,7 @@ public sealed record GetGroupedPermissionsQuery(string? Search = null)
 {
     /// <summary>Gets the cache key identifying the cached result for this query.</summary>
     public string CacheKey => $"Permissions:grouped:{Search ?? "none"}";
+
     /// <summary>Gets the duration for which the cached query result remains valid.</summary>
     public TimeSpan? Expiration => TimeSpan.FromMinutes(30);
 }

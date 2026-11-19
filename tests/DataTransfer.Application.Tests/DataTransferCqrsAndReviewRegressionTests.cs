@@ -36,7 +36,9 @@ public sealed class DataTransferCqrsAndReviewRegressionTests
     [Fact]
     public void ValidateAndNormalizeRow_WhenDiagnosticColumnsAreExplicitlyMapped_IgnoresThemCleanlyOnReupload()
     {
-        var columnsByKey = new Dictionary<string, DataExchangeColumnDescriptor>(StringComparer.OrdinalIgnoreCase)
+        var columnsByKey = new Dictionary<string, DataExchangeColumnDescriptor>(
+            StringComparer.OrdinalIgnoreCase
+        )
         {
             ["Email"] = new(
                 "Email",
@@ -165,7 +167,10 @@ public sealed class DataTransferCqrsAndReviewRegressionTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddCoreApplication(configuration: null, typeof(DataTransfer.Application.DependencyInjection));
+        services.AddCoreApplication(
+            configuration: null,
+            typeof(DataTransfer.Application.DependencyInjection)
+        );
         using var sp = services.BuildServiceProvider();
 
         sp.GetServices<IValidator<InspectDataExchangeUploadCommand>>().Should().ContainSingle();
@@ -175,7 +180,9 @@ public sealed class DataTransferCqrsAndReviewRegressionTests
         sp.GetServices<IValidator<SaveDataExchangePresetCommand>>().Should().ContainSingle();
         sp.GetServices<IValidator<DeleteDataExchangePresetCommand>>().Should().ContainSingle();
 
-        var inspectValidator = sp.GetRequiredService<IValidator<InspectDataExchangeUploadCommand>>();
+        var inspectValidator = sp.GetRequiredService<
+            IValidator<InspectDataExchangeUploadCommand>
+        >();
         var badInspect = new InspectDataExchangeUploadCommand("", Stream.Null, "");
         (await inspectValidator.ValidateAsync(badInspect)).IsValid.Should().BeFalse();
 
@@ -301,10 +308,7 @@ public sealed class DataTransferCqrsAndReviewRegressionTests
         var mediator = Substitute.For<ISender>();
         var controller = new DataTransferController(mediator)
         {
-            ControllerContext = new ControllerContext
-            {
-                HttpContext = new DefaultHttpContext(),
-            },
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
 
         var nullResult = await controller.InspectUpload("crm.lead", multiSheet: false, file: null);
@@ -316,7 +320,11 @@ public sealed class DataTransferCqrsAndReviewRegressionTests
         errNull.Message.Should().Be("A non-empty .xlsx, .csv, or .tsv file is required.");
 
         var emptyFile = new FormFile(Stream.Null, 0, 0, "file", "empty.xlsx");
-        var emptyResult = await controller.InspectUpload("crm.lead", multiSheet: false, file: emptyFile);
+        var emptyResult = await controller.InspectUpload(
+            "crm.lead",
+            multiSheet: false,
+            file: emptyFile
+        );
         var badReqEmpty = emptyResult.Should().BeOfTypeAndWhich<BadRequestObjectResult>().Subject;
         var errEmpty = badReqEmpty.Value.Should().BeOfTypeAndWhich<ErrorResponse>().Subject;
         errEmpty.StatusCode.Should().Be(StatusCodes.Status400BadRequest);
@@ -359,12 +367,27 @@ public sealed class DataTransferCqrsAndReviewRegressionTests
         using var verifyScope = provider.CreateScope();
         var db = verifyScope.ServiceProvider.GetRequiredService<DataTransferDbContext>();
 
-        var presets = await db.MappingPresets.IgnoreQueryFilters().OrderBy(p => p.TenantId).ThenBy(p => p.EntityKey).ToListAsync();
+        var presets = await db
+            .MappingPresets.IgnoreQueryFilters()
+            .OrderBy(p => p.TenantId)
+            .ThenBy(p => p.EntityKey)
+            .ToListAsync();
         presets.Should().HaveCount(3);
-        presets.Where(p => p.TenantId == DevSeedConstants.AhlyTenantId).Select(p => p.EntityKey).Should().Equal("crm.contact", "crm.lead");
+        presets
+            .Where(p => p.TenantId == DevSeedConstants.AhlyTenantId)
+            .Select(p => p.EntityKey)
+            .Should()
+            .Equal("crm.contact", "crm.lead");
         presets.Should().OnlyContain(p => p.IsDefault);
-        presets.Should().Contain(p => p.TenantId == DevSeedConstants.ArabContractorsTenantId && p.EntityKey == "crm.lead");
-        presets.Single(p => p.EntityKey == "crm.contact").MappingJson.Should().Contain("FullNameEn");
+        presets
+            .Should()
+            .Contain(p =>
+                p.TenantId == DevSeedConstants.ArabContractorsTenantId && p.EntityKey == "crm.lead"
+            );
+        presets
+            .Single(p => p.EntityKey == "crm.contact")
+            .MappingJson.Should()
+            .Contain("FullNameEn");
 
         var jobs = await db.Jobs.IgnoreQueryFilters().ToListAsync();
         jobs.Should().ContainSingle();
@@ -386,7 +409,8 @@ public sealed class DataTransferCqrsAndReviewRegressionTests
                 {
                     ["Database:Mode"] = "Single",
                     ["Database:Provider"] = "PostgreSql",
-                    ["Database:ConnectionString"] = "Host=localhost;Database=scripe_test;Username=postgres;Password=postgres",
+                    ["Database:ConnectionString"] =
+                        "Host=localhost;Database=scripe_test;Username=postgres;Password=postgres",
                 }
             )
             .Build();

@@ -13,14 +13,16 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
             migrationBuilder.DropIndex(
                 name: "IX_external_legacy_key_maps_TENANT_ID_ENTITY_KEY_EXTERNAL_KEY",
                 schema: "datatransfer",
-                table: "external_legacy_key_maps");
+                table: "external_legacy_key_maps"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_external_legacy_key_maps_TENANT_ID_ENTITY_KEY_EXTERNAL_KEY",
                 schema: "datatransfer",
                 table: "external_legacy_key_maps",
                 columns: new[] { "TENANT_ID", "ENTITY_KEY", "EXTERNAL_KEY" },
-                unique: true);
+                unique: true
+            );
         }
 
         /// <inheritdoc />
@@ -29,13 +31,15 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
             migrationBuilder.DropIndex(
                 name: "IX_external_legacy_key_maps_TENANT_ID_ENTITY_KEY_EXTERNAL_KEY",
                 schema: "datatransfer",
-                table: "external_legacy_key_maps");
+                table: "external_legacy_key_maps"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_external_legacy_key_maps_TENANT_ID_ENTITY_KEY_EXTERNAL_KEY",
                 schema: "datatransfer",
                 table: "external_legacy_key_maps",
-                columns: new[] { "TENANT_ID", "ENTITY_KEY", "EXTERNAL_KEY" });
+                columns: new[] { "TENANT_ID", "ENTITY_KEY", "EXTERNAL_KEY" }
+            );
         }
     }
 }

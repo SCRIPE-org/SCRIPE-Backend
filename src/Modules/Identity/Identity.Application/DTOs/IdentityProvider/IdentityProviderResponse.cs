@@ -29,5 +29,7 @@ public sealed record IdentityProviderResponse(
     int DisplayOrder,
     bool IsActive,
     DateTime CreatedAt,
-    DateTime? ModifiedAt
+    DateTime? ModifiedAt,
+    bool TrustIdpMfa = false,
+    byte[]? RowVersion = null
 );

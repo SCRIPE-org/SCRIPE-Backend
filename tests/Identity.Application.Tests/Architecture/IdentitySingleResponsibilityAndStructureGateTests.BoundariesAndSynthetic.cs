@@ -25,11 +25,13 @@ public sealed partial class IdentitySingleResponsibilityAndStructureGateTests
             "using Microsoft.EntityFrameworkCore",
             "using AstraFlow.Mediator",
             "using Microsoft.AspNetCore",
-            ".IgnoreQueryFilters("
+            ".IgnoreQueryFilters(",
         };
 
         var violations = FindProhibitedTokens(DomainRoot, prohibited);
-        violations.Should().BeEmpty("Identity.Domain must remain persistence- and transport-agnostic");
+        violations
+            .Should()
+            .BeEmpty("Identity.Domain must remain persistence- and transport-agnostic");
     }
 
     /// <summary>
@@ -46,11 +48,15 @@ public sealed partial class IdentitySingleResponsibilityAndStructureGateTests
             ".IgnoreQueryFilters(",
             ".AsNoTracking(",
             ".AsSplitQuery(",
-            "EF.Functions"
+            "EF.Functions",
         };
 
         var violations = FindProhibitedTokens(ApplicationRoot, prohibited);
-        violations.Should().BeEmpty("BE-021 requires Identity.Application to decouple from EF Core and Infrastructure");
+        violations
+            .Should()
+            .BeEmpty(
+                "BE-021 requires Identity.Application to decouple from EF Core and Infrastructure"
+            );
     }
 
     /// <summary>
@@ -63,8 +69,10 @@ public sealed partial class IdentitySingleResponsibilityAndStructureGateTests
         foreach (var file in IdentityStructureGateScanner.EnumerateSourceFiles(ApplicationRoot))
         {
             var fileName = Path.GetFileName(file);
-            if (!fileName.EndsWith("CommandHandler.cs", StringComparison.Ordinal)
-                && !fileName.EndsWith("QueryHandler.cs", StringComparison.Ordinal))
+            if (
+                !fileName.EndsWith("CommandHandler.cs", StringComparison.Ordinal)
+                && !fileName.EndsWith("QueryHandler.cs", StringComparison.Ordinal)
+            )
             {
                 continue;
             }
@@ -80,7 +88,11 @@ public sealed partial class IdentitySingleResponsibilityAndStructureGateTests
             }
         }
 
-        violations.Should().BeEmpty("Identity CQRS handlers must return Result/Result<T> and avoid throwing expected business exceptions");
+        violations
+            .Should()
+            .BeEmpty(
+                "Identity CQRS handlers must return Result/Result<T> and avoid throwing expected business exceptions"
+            );
     }
 
     /// <summary>
@@ -90,21 +102,29 @@ public sealed partial class IdentitySingleResponsibilityAndStructureGateTests
     public void ReadOnlyInfrastructureComponents_AreSideEffectFree_AndIdentityControllersAreSealed()
     {
         var prohibitedFolder = Path.Combine(InfrastructureRoot, "Cross" + "Module");
-        Directory.Exists(prohibitedFolder).Should().BeFalse(
-            "Prohibited CrossModule folders must not exist; place contract implementations in Services/"
-        );
+        Directory
+            .Exists(prohibitedFolder)
+            .Should()
+            .BeFalse(
+                "Prohibited CrossModule folders must not exist; place contract implementations in Services/"
+            );
 
         var writeViolations = new List<string>();
         var servicesDir = Path.Combine(InfrastructureRoot, "Services");
         foreach (var file in IdentityStructureGateScanner.EnumerateSourceFiles(servicesDir))
         {
             var name = Path.GetFileNameWithoutExtension(file);
-            if (!name.EndsWith("Reader", StringComparison.Ordinal) && !name.EndsWith("Resolver", StringComparison.Ordinal))
+            if (
+                !name.EndsWith("Reader", StringComparison.Ordinal)
+                && !name.EndsWith("Resolver", StringComparison.Ordinal)
+            )
             {
                 continue;
             }
 
-            var code = IdentityStructureGateScanner.StripCommentsAndLiterals(File.ReadAllText(file));
+            var code = IdentityStructureGateScanner.StripCommentsAndLiterals(
+                File.ReadAllText(file)
+            );
             if (code.Contains("SaveChangesAsync", StringComparison.Ordinal))
             {
                 writeViolations.Add(NormalizeRel(InfrastructureRoot, file));
@@ -112,12 +132,18 @@ public sealed partial class IdentitySingleResponsibilityAndStructureGateTests
         }
 
         var unsealedControllers = EnumerateIdentityControllers()
-            .Where(file => IdentityStructureGateScanner.HasUnsealedControllerClass(File.ReadAllText(file)))
+            .Where(file =>
+                IdentityStructureGateScanner.HasUnsealedControllerClass(File.ReadAllText(file))
+            )
             .Select(file => NormalizeRel(BackendRoot, file))
             .ToList();
 
-        writeViolations.Should().BeEmpty("Reader and Resolver infrastructure services must be read-only");
-        unsealedControllers.Should().BeEmpty("Host API controllers belonging to Identity must be sealed");
+        writeViolations
+            .Should()
+            .BeEmpty("Reader and Resolver infrastructure services must be read-only");
+        unsealedControllers
+            .Should()
+            .BeEmpty("Host API controllers belonging to Identity must be sealed");
     }
 
     /// <summary>
@@ -158,12 +184,25 @@ public sealed partial class IdentitySingleResponsibilityAndStructureGateTests
 
         IdentityStructureGateScanner.GetTopLevelTypeNames(multiTypeSample).Should().HaveCount(2);
         IdentityStructureGateScanner
-            .CheckHandlerCompliance(throwingHandlerSample, "CreateSampleCommandHandler.cs", AllowedRawPublicQueryHandlers)
-            .Should().NotBeNull();
+            .CheckHandlerCompliance(
+                throwingHandlerSample,
+                "CreateSampleCommandHandler.cs",
+                AllowedRawPublicQueryHandlers
+            )
+            .Should()
+            .NotBeNull();
         IdentityStructureGateScanner
-            .CheckHandlerCompliance(nonResultHandlerSample, "BadSampleCommandHandler.cs", AllowedRawPublicQueryHandlers)
-            .Should().NotBeNull();
-        IdentityStructureGateScanner.HasUnsealedControllerClass(unsealedControllerSample).Should().BeTrue();
+            .CheckHandlerCompliance(
+                nonResultHandlerSample,
+                "BadSampleCommandHandler.cs",
+                AllowedRawPublicQueryHandlers
+            )
+            .Should()
+            .NotBeNull();
+        IdentityStructureGateScanner
+            .HasUnsealedControllerClass(unsealedControllerSample)
+            .Should()
+            .BeTrue();
     }
 
     private static List<string> FindProhibitedTokens(string root, string[] prohibited)
@@ -171,7 +210,9 @@ public sealed partial class IdentitySingleResponsibilityAndStructureGateTests
         var violations = new List<string>();
         foreach (var file in IdentityStructureGateScanner.EnumerateSourceFiles(root))
         {
-            var code = IdentityStructureGateScanner.StripCommentsAndLiterals(File.ReadAllText(file));
+            var code = IdentityStructureGateScanner.StripCommentsAndLiterals(
+                File.ReadAllText(file)
+            );
             foreach (var token in prohibited)
             {
                 if (code.Contains(token, StringComparison.Ordinal))

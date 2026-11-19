@@ -47,7 +47,10 @@ internal static class LeadStageDynamicInputApplier
                     return verifiedAccount.Error;
 
                 lead.AccountId = verifiedAccount.Value.AccountId;
-                if (!lead.OrganizationPartyId.HasValue && verifiedAccount.Value.PartyId != Guid.Empty)
+                if (
+                    !lead.OrganizationPartyId.HasValue
+                    && verifiedAccount.Value.PartyId != Guid.Empty
+                )
                     lead.OrganizationPartyId = verifiedAccount.Value.PartyId;
                 if (!lead.VerifiedPartyId.HasValue && verifiedAccount.Value.PartyId != Guid.Empty)
                     lead.VerifiedPartyId = verifiedAccount.Value.PartyId;
@@ -71,13 +74,14 @@ internal static class LeadStageDynamicInputApplier
 
             if (contactPartyRefRepository != null || partyReadService != null)
             {
-                var verifiedContact = await CrmReferenceValidationHelper.ResolveTenantContactOrPartyAsync(
-                    tenantId,
-                    decryptedContact.Value,
-                    contactPartyRefRepository,
-                    partyReadService,
-                    ct
-                );
+                var verifiedContact =
+                    await CrmReferenceValidationHelper.ResolveTenantContactOrPartyAsync(
+                        tenantId,
+                        decryptedContact.Value,
+                        contactPartyRefRepository,
+                        partyReadService,
+                        ct
+                    );
                 if (verifiedContact.IsFailure)
                     return verifiedContact.Error;
 
@@ -138,7 +142,10 @@ internal static class LeadStageDynamicInputApplier
 
         if (request.NextStepSummary != null && request.NextStepSummary.Trim().Length > 500)
         {
-            return Error.Validation("CRM_VALIDATION_FAILED", "Next step summary cannot exceed 500 characters.");
+            return Error.Validation(
+                "CRM_VALIDATION_FAILED",
+                "Next step summary cannot exceed 500 characters."
+            );
         }
 
         ApplyScalarLeadInputs(lead, request);
@@ -165,7 +172,11 @@ internal static class LeadStageDynamicInputApplier
         if (decryptedParty.IsFailure)
             return decryptedParty.Error;
 
-        if (partyReadService == null && accountPartyRefRepository == null && contactPartyRefRepository == null)
+        if (
+            partyReadService == null
+            && accountPartyRefRepository == null
+            && contactPartyRefRepository == null
+        )
         {
             lead.VerifiedPartyId = decryptedParty.Value;
             return null;
@@ -186,7 +197,14 @@ internal static class LeadStageDynamicInputApplier
         if (partyReadService != null)
         {
             var partySummary = await partyReadService.GetPartySummaryAsync(verifiedParty.Value, ct);
-            if (partySummary != null && string.Equals(partySummary.PartyKind, "Organization", StringComparison.OrdinalIgnoreCase))
+            if (
+                partySummary != null
+                && string.Equals(
+                    partySummary.PartyKind,
+                    "Organization",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
                 lead.OrganizationPartyId ??= partySummary.PartyId;
             else
                 lead.PersonPartyId ??= verifiedParty.Value;
@@ -197,18 +215,25 @@ internal static class LeadStageDynamicInputApplier
 
     private static void ApplyScalarLeadInputs(CrmLead lead, MoveLeadStageCommand request)
     {
-        if (request.EstimatedValue is >= 0) lead.EstimatedValue = request.EstimatedValue.Value;
-        if (!string.IsNullOrWhiteSpace(request.Currency)) lead.Currency = request.Currency.Trim();
-        if (!string.IsNullOrWhiteSpace(request.Reason)) lead.Notes = request.Reason.Trim();
+        if (request.EstimatedValue is >= 0)
+            lead.EstimatedValue = request.EstimatedValue.Value;
+        if (!string.IsNullOrWhiteSpace(request.Currency))
+            lead.Currency = request.Currency.Trim();
+        if (!string.IsNullOrWhiteSpace(request.Reason))
+            lead.Notes = request.Reason.Trim();
         if (!string.IsNullOrWhiteSpace(request.QualificationNotes))
             lead.QualificationNotes = request.QualificationNotes.Trim();
-        else if (!string.IsNullOrWhiteSpace(request.NextStepSummary) && string.IsNullOrWhiteSpace(lead.QualificationNotes))
+        else if (
+            !string.IsNullOrWhiteSpace(request.NextStepSummary)
+            && string.IsNullOrWhiteSpace(lead.QualificationNotes)
+        )
             lead.QualificationNotes = request.NextStepSummary.Trim();
 
         if (!string.IsNullOrWhiteSpace(request.DisqualificationReasonCode))
         {
             lead.DisqualificationReasonCode = request.DisqualificationReasonCode.Trim();
-            lead.DisqualificationReason = request.Reason?.Trim() ?? request.DisqualificationReasonCode.Trim();
+            lead.DisqualificationReason =
+                request.Reason?.Trim() ?? request.DisqualificationReasonCode.Trim();
         }
     }
 }

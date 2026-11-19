@@ -45,7 +45,11 @@ internal static partial class DataExchangeMappingHelper
             }
 
             var normalizedHeader = NormalizeToken(header);
-            var (matched, confidence) = MatchHeaderToColumn(normalizedHeader, mappableColumns, claimedTargets);
+            var (matched, confidence) = MatchHeaderToColumn(
+                normalizedHeader,
+                mappableColumns,
+                claimedTargets
+            );
 
             if (matched is not null)
                 claimedTargets.Add(matched.Key);

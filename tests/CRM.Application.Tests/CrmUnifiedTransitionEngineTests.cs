@@ -91,9 +91,12 @@ public sealed class CrmUnifiedTransitionEngineTests
             .Returns(ci =>
             {
                 var raw = ci.Arg<string>();
-                if (string.IsNullOrWhiteSpace(raw)) return null;
-                if (raw.StartsWith("enc_") && Guid.TryParse(raw[4..], out var g)) return g;
-                if (Guid.TryParse(raw, out var parsed)) return parsed;
+                if (string.IsNullOrWhiteSpace(raw))
+                    return null;
+                if (raw.StartsWith("enc_") && Guid.TryParse(raw[4..], out var g))
+                    return g;
+                if (Guid.TryParse(raw, out var parsed))
+                    return parsed;
                 return null;
             });
 
@@ -243,7 +246,10 @@ public sealed class CrmUnifiedTransitionEngineTests
             RecordFields: new Dictionary<string, string?>()
         );
 
-        var resultWithoutReason = _workflowEngine.EvaluateTransition(workflow, contextWithoutLossReason);
+        var resultWithoutReason = _workflowEngine.EvaluateTransition(
+            workflow,
+            contextWithoutLossReason
+        );
 
         resultWithoutReason.IsAllowed.Should().BeFalse();
         resultWithoutReason.ErrorCode.Should().Be("CRM_STAGE_EXIT_FIELD_REQUIRED");
@@ -255,7 +261,10 @@ public sealed class CrmUnifiedTransitionEngineTests
             TargetStageKey: "stg.lost",
             RecordFields: new Dictionary<string, string?>()
         );
-        var resultFromDiscovery = _workflowEngine.EvaluateTransition(workflow, contextFromDiscovery);
+        var resultFromDiscovery = _workflowEngine.EvaluateTransition(
+            workflow,
+            contextFromDiscovery
+        );
         resultFromDiscovery.IsAllowed.Should().BeTrue();
     }
 
@@ -291,7 +300,13 @@ public sealed class CrmUnifiedTransitionEngineTests
             Transitions: new List<WorkflowTransitionSpec>
             {
                 // Only direct discovery -> qualification
-                new("tr-disc-qual", "Qualify", "تأهيل", new[] { "stg.discovery" }, "stg.qualification"),
+                new(
+                    "tr-disc-qual",
+                    "Qualify",
+                    "تأهيل",
+                    new[] { "stg.discovery" },
+                    "stg.qualification"
+                ),
             }
         );
 
@@ -390,22 +405,24 @@ public sealed class CrmUnifiedTransitionEngineTests
                     ProbabilityPercent = 100,
                 },
             },
-            TransitionsJson = JsonSerializer.Serialize(new[]
-            {
-                new
+            TransitionsJson = JsonSerializer.Serialize(
+                new[]
                 {
-                    id = "tr-neg-won",
-                    nameEn = "Close Won",
-                    fromStageKeys = new[] { "default.negotiation" },
-                    toStageKey = "default.closed_won",
-                    rules = new
+                    new
                     {
-                        allowRollback = false,
-                        requireVerifiedParty = true,
-                        promptFields = new[] { "closeNotes" },
+                        id = "tr-neg-won",
+                        nameEn = "Close Won",
+                        fromStageKeys = new[] { "default.negotiation" },
+                        toStageKey = "default.closed_won",
+                        rules = new
+                        {
+                            allowRollback = false,
+                            requireVerifiedParty = true,
+                            promptFields = new[] { "closeNotes" },
+                        },
                     },
-                },
-            }),
+                }
+            ),
         };
 
         var oppId = Guid.NewGuid();
@@ -422,8 +439,12 @@ public sealed class CrmUnifiedTransitionEngineTests
             RowVersion = new byte[] { 1, 2, 3 },
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>()).Returns(opp);
-        _pipelineRepository.GetByIdWithStagesAsync(pipelineId, Arg.Any<CancellationToken>()).Returns(pipeline);
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+        _pipelineRepository
+            .GetByIdWithStagesAsync(pipelineId, Arg.Any<CancellationToken>())
+            .Returns(pipeline);
 
         var handler = new MoveOpportunityStageCommandHandler(
             _opportunityRepository,
@@ -496,22 +517,24 @@ public sealed class CrmUnifiedTransitionEngineTests
                     PropertiesJson = "{\"allowInboundFromAny\":true}",
                 },
             },
-            TransitionsJson = JsonSerializer.Serialize(new[]
-            {
-                new
+            TransitionsJson = JsonSerializer.Serialize(
+                new[]
                 {
-                    id = "tr-any-lost",
-                    nameEn = "Close Lost",
-                    fromStageKeys = new[] { "*" },
-                    toStageKey = "default.closed_lost",
-                    rules = new
+                    new
                     {
-                        allowRollback = false,
-                        promptFields = new[] { "lossReasonCode" },
-                        requiredFieldKeys = new[] { "lossReasonCode" },
+                        id = "tr-any-lost",
+                        nameEn = "Close Lost",
+                        fromStageKeys = new[] { "*" },
+                        toStageKey = "default.closed_lost",
+                        rules = new
+                        {
+                            allowRollback = false,
+                            promptFields = new[] { "lossReasonCode" },
+                            requiredFieldKeys = new[] { "lossReasonCode" },
+                        },
                     },
-                },
-            }),
+                }
+            ),
         };
 
         var oppId = Guid.NewGuid();
@@ -527,8 +550,12 @@ public sealed class CrmUnifiedTransitionEngineTests
             RowVersion = new byte[] { 1, 2, 3 },
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>()).Returns(opp);
-        _pipelineRepository.GetByIdWithStagesAsync(pipelineId, Arg.Any<CancellationToken>()).Returns(pipeline);
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+        _pipelineRepository
+            .GetByIdWithStagesAsync(pipelineId, Arg.Any<CancellationToken>())
+            .Returns(pipeline);
 
         var handler = new MoveOpportunityStageCommandHandler(
             _opportunityRepository,
@@ -592,22 +619,24 @@ public sealed class CrmUnifiedTransitionEngineTests
                     StatusCategory = "lost",
                 },
             },
-            TransitionsJson = JsonSerializer.Serialize(new[]
-            {
-                new
+            TransitionsJson = JsonSerializer.Serialize(
+                new[]
                 {
-                    id = "tr-lost-reopen",
-                    nameEn = "Reopen Deal",
-                    fromStageKeys = new[] { "default.closed_lost" },
-                    toStageKey = "default.discovery",
-                    rules = new
+                    new
                     {
-                        allowRollback = true,
-                        promptForComment = true,
-                        promptFields = new[] { "reason", "stageTransitionNote" },
+                        id = "tr-lost-reopen",
+                        nameEn = "Reopen Deal",
+                        fromStageKeys = new[] { "default.closed_lost" },
+                        toStageKey = "default.discovery",
+                        rules = new
+                        {
+                            allowRollback = true,
+                            promptForComment = true,
+                            promptFields = new[] { "reason", "stageTransitionNote" },
+                        },
                     },
-                },
-            }),
+                }
+            ),
         };
 
         var oppId = Guid.NewGuid();
@@ -624,8 +653,12 @@ public sealed class CrmUnifiedTransitionEngineTests
             RowVersion = new byte[] { 1, 2, 3 },
         };
 
-        _opportunityRepository.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>()).Returns(opp);
-        _pipelineRepository.GetByIdWithStagesAsync(pipelineId, Arg.Any<CancellationToken>()).Returns(pipeline);
+        _opportunityRepository
+            .GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(opp);
+        _pipelineRepository
+            .GetByIdWithStagesAsync(pipelineId, Arg.Any<CancellationToken>())
+            .Returns(pipeline);
 
         var handler = new MoveOpportunityStageCommandHandler(
             _opportunityRepository,
@@ -700,21 +733,19 @@ public sealed class CrmUnifiedTransitionEngineTests
                     TriggerDealConversion = true,
                 },
             },
-            TransitionsJson = JsonSerializer.Serialize(new[]
-            {
-                new
+            TransitionsJson = JsonSerializer.Serialize(
+                new[]
                 {
-                    id = "tr-lead-conv",
-                    nameEn = "Convert",
-                    fromStageKeys = new[] { "lead.working" },
-                    toStageKey = "lead.converted",
-                    rules = new
+                    new
                     {
-                        allowRollback = true,
-                        triggerDealConversion = true,
+                        id = "tr-lead-conv",
+                        nameEn = "Convert",
+                        fromStageKeys = new[] { "lead.working" },
+                        toStageKey = "lead.converted",
+                        rules = new { allowRollback = true, triggerDealConversion = true },
                     },
-                },
-            }),
+                }
+            ),
         };
 
         var leadId = Guid.NewGuid();
@@ -752,11 +783,21 @@ public sealed class CrmUnifiedTransitionEngineTests
         };
 
         _leadRepository.GetByIdAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
-        _pipelineRepository.GetByIdWithStagesAsync(pipelineId, Arg.Any<CancellationToken>()).Returns(leadPipeline);
-        _pipelineRepository.GetActivePipelineAsync("lead", Arg.Any<CancellationToken>()).Returns(leadPipeline);
-        _pipelineRepository.GetActivePipelineAsync("lead", Arg.Any<CancellationToken>()).Returns(leadPipeline);
-        _pipelineRepository.EnsureDefaultPipelineAsync(Arg.Any<CancellationToken>()).Returns(dealPipeline);
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
+        _pipelineRepository
+            .GetByIdWithStagesAsync(pipelineId, Arg.Any<CancellationToken>())
+            .Returns(leadPipeline);
+        _pipelineRepository
+            .GetActivePipelineAsync("lead", Arg.Any<CancellationToken>())
+            .Returns(leadPipeline);
+        _pipelineRepository
+            .GetActivePipelineAsync("lead", Arg.Any<CancellationToken>())
+            .Returns(leadPipeline);
+        _pipelineRepository
+            .EnsureDefaultPipelineAsync(Arg.Any<CancellationToken>())
+            .Returns(dealPipeline);
 
         CrmOpportunity? createdOpportunity = null;
         await _opportunityRepository.AddAsync(
@@ -838,21 +879,23 @@ public sealed class CrmUnifiedTransitionEngineTests
                     StatusCategory = "lost",
                 },
             },
-            TransitionsJson = JsonSerializer.Serialize(new[]
-            {
-                new
+            TransitionsJson = JsonSerializer.Serialize(
+                new[]
                 {
-                    id = "tr-lead-disq",
-                    nameEn = "Disqualify",
-                    fromStageKeys = new[] { "*" },
-                    toStageKey = "lead.disqualified",
-                    rules = new
+                    new
                     {
-                        allowRollback = false,
-                        promptFields = new[] { "disqualificationReasonCode", "reason" },
+                        id = "tr-lead-disq",
+                        nameEn = "Disqualify",
+                        fromStageKeys = new[] { "*" },
+                        toStageKey = "lead.disqualified",
+                        rules = new
+                        {
+                            allowRollback = false,
+                            promptFields = new[] { "disqualificationReasonCode", "reason" },
+                        },
                     },
-                },
-            }),
+                }
+            ),
         };
 
         var leadId = Guid.NewGuid();
@@ -868,9 +911,15 @@ public sealed class CrmUnifiedTransitionEngineTests
         };
 
         _leadRepository.GetByIdAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
-        _leadRepository.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
-        _pipelineRepository.GetByIdWithStagesAsync(pipelineId, Arg.Any<CancellationToken>()).Returns(leadPipeline);
-        _pipelineRepository.GetActivePipelineAsync("lead", Arg.Any<CancellationToken>()).Returns(leadPipeline);
+        _leadRepository
+            .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
+            .Returns(lead);
+        _pipelineRepository
+            .GetByIdWithStagesAsync(pipelineId, Arg.Any<CancellationToken>())
+            .Returns(leadPipeline);
+        _pipelineRepository
+            .GetActivePipelineAsync("lead", Arg.Any<CancellationToken>())
+            .Returns(leadPipeline);
 
         var handler = new MoveLeadStageCommandHandler(
             _leadRepository,

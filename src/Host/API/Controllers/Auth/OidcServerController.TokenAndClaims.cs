@@ -1,8 +1,9 @@
 using System.Security.Claims;
 using global::Identity.Application.Queries.GetOidcProfileClaims;
+using global::Identity.Application.Queries.ValidateOidcClientCredentials;
+using global::Identity.Application.Queries.ValidateOidcTokenPrincipal;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
@@ -10,7 +11,7 @@ using OpenIddict.Server.AspNetCore;
 namespace API.Controllers;
 
 /// <summary>
-/// Partial endpoints for <see cref="OidcServerController"/> covering token exchange, userinfo claims, logout, and consent tickets.
+/// Partial endpoints for <see cref="OidcServerController"/> covering token exchange and OIDC principal claims.
 /// </summary>
 public sealed partial class OidcServerController
 {
@@ -19,7 +20,8 @@ public sealed partial class OidcServerController
     // ═══════════════════════════════════════════════════════════
 
     /// <summary>
-    /// Token endpoint — exchanges authorization codes for access + ID tokens.
+    /// Token endpoint — exchanges authorization codes, refresh tokens, and client credentials
+    /// after re-validating live principal, tenant, and OAuth application status.
     /// </summary>
     [HttpPost("~/connect/token")]
     public async Task<IActionResult> Exchange()
@@ -37,6 +39,37 @@ public sealed partial class OidcServerController
 
         if (result.Succeeded && result.Principal != null)
         {
+            var subjectValue =
+                result.Principal.GetClaim(OpenIddictConstants.Claims.Subject)
+                ?? result.Principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (!Guid.TryParse(subjectValue, out var subjectId))
+            {
+                return ForbidOidcError(
+                    OpenIddictConstants.Errors.InvalidGrant,
+                    "The token is no longer valid."
+                );
+            }
+
+            var isAdmin = string.Equals(
+                result.Principal.FindFirst("admin")?.Value,
+                "true",
+                StringComparison.OrdinalIgnoreCase
+            );
+
+            var principalCheck = await _mediator.Send(
+                new ValidateOidcTokenPrincipalQuery(subjectId, isAdmin, request.ClientId),
+                HttpContext.RequestAborted
+            );
+
+            if (!principalCheck.IsSuccess)
+            {
+                return ForbidOidcError(
+                    OpenIddictConstants.Errors.InvalidGrant,
+                    "The token is no longer valid."
+                );
+            }
+
             return SignIn(
                 result.Principal,
                 OpenIddictServerAspNetCoreDefaults.AuthenticationScheme
@@ -47,8 +80,21 @@ public sealed partial class OidcServerController
         if (request.IsClientCredentialsGrantType())
         {
             var clientId = request.ClientId;
-            if (!string.IsNullOrEmpty(clientId))
+            if (!string.IsNullOrWhiteSpace(clientId))
             {
+                var clientCheck = await _mediator.Send(
+                    new ValidateOidcClientCredentialsQuery(clientId),
+                    HttpContext.RequestAborted
+                );
+
+                if (!clientCheck.IsSuccess || clientCheck.Value is null)
+                {
+                    return ForbidOidcError(
+                        OpenIddictConstants.Errors.InvalidClient,
+                        "The client application is inactive or unavailable."
+                    );
+                }
+
                 var application = await _applicationManager.FindByClientIdAsync(clientId);
                 if (application != null)
                 {
@@ -59,6 +105,11 @@ public sealed partial class OidcServerController
                         new(OpenIddictConstants.Claims.Name, displayName ?? "Service Account"),
                     };
 
+                    if (clientCheck.Value.TenantId is { } clientTenantId)
+                    {
+                        claims.Add(new Claim("tenantId", clientTenantId.ToString()));
+                    }
+
                     var identity = new ClaimsIdentity(
                         claims,
                         OpenIddictServerAspNetCoreDefaults.AuthenticationScheme
@@ -66,6 +117,13 @@ public sealed partial class OidcServerController
 
                     var ccPrincipal = new ClaimsPrincipal(identity);
                     ccPrincipal.SetScopes(request.GetScopes());
+
+                    if (clientCheck.Value.AccessTokenLifetimeMinutes > 0)
+                    {
+                        ccPrincipal.SetAccessTokenLifetime(
+                            TimeSpan.FromMinutes(clientCheck.Value.AccessTokenLifetimeMinutes)
+                        );
+                    }
 
                     foreach (var claim in ccPrincipal.Claims)
                     {
@@ -86,41 +144,19 @@ public sealed partial class OidcServerController
         return Forbid(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
     }
 
-    private bool ValidateConsentTicket(
-        string submittedTicket,
-        string userId,
-        string? clientId,
-        string? scope
-    )
-    {
-        if (string.IsNullOrEmpty(submittedTicket))
-            return false;
+    private ForbidResult ForbidOidcError(string error, string description) =>
+        Forbid(
+            properties: new AuthenticationProperties(
+                new Dictionary<string, string?>
+                {
+                    [OpenIddictServerAspNetCoreConstants.Properties.Error] = error,
+                    [OpenIddictServerAspNetCoreConstants.Properties.ErrorDescription] = description,
+                }
+            ),
+            authenticationSchemes: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme
+        );
 
-        try
-        {
-            var decrypted = _protector.Unprotect(submittedTicket);
-            var parts = decrypted.Split('|');
-            if (parts.Length != 4)
-                return false;
-
-            var ticketUserId = parts[0];
-            var ticketClientId = parts[1];
-            var ticketScope = parts[2];
-            var ticketTimestamp = long.Parse(parts[3]);
-
-            if (ticketUserId != userId || ticketClientId != clientId || ticketScope != scope)
-                return false;
-
-            // Ticket expires after 15 minutes to prevent replay attacks window
-            return DateTimeOffset.UtcNow.ToUnixTimeSeconds() - ticketTimestamp <= 900;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    private async Task<ClaimsPrincipal> BuildOidcPrincipalAsync(
+    private async Task<ClaimsPrincipal?> BuildOidcPrincipalAsync(
         ClaimsPrincipal sourcePrincipal,
         OpenIddictRequest request
     )
@@ -147,58 +183,57 @@ public sealed partial class OidcServerController
         if (isAdmin != null)
             claims.Add(new Claim("admin", isAdmin));
         if (tenantId != null)
-            claims.Add(new Claim("tenant_id", tenantId));
+            claims.Add(new Claim("tenantId", tenantId));
 
         var requestedScopes = request.GetScopes();
 
-        if (userId != null && Guid.TryParse(userId, out var userGuid))
+        if (userId == null || !Guid.TryParse(userId, out var userGuid))
         {
-            var profileResult = await _mediator.Send(
-                new GetOidcProfileClaimsQuery(userGuid, isAdmin == "true", requestedScopes)
-            );
+            return null;
+        }
 
-            if (profileResult.IsSuccess && profileResult.Value != null)
-            {
-                var profile = profileResult.Value;
+        var profileResult = await _mediator.Send(
+            new GetOidcProfileClaimsQuery(userGuid, isAdmin == "true", requestedScopes),
+            HttpContext.RequestAborted
+        );
 
-                if (
-                    requestedScopes.Contains(OpenIddictConstants.Scopes.Email)
-                    && !string.IsNullOrEmpty(profile.Email)
+        if (!profileResult.IsSuccess || profileResult.Value is null)
+        {
+            return null;
+        }
+
+        var profile = profileResult.Value;
+
+        if (
+            requestedScopes.Contains(OpenIddictConstants.Scopes.Email)
+            && !string.IsNullOrEmpty(profile.Email)
+        )
+        {
+            claims.Add(new Claim(OpenIddictConstants.Claims.Email, profile.Email));
+            claims.Add(
+                new Claim(
+                    OpenIddictConstants.Claims.EmailVerified,
+                    profile.IsEmailVerified.ToString().ToLower()
                 )
-                {
-                    claims.Add(new Claim(OpenIddictConstants.Claims.Email, profile.Email));
-                    claims.Add(
-                        new Claim(
-                            OpenIddictConstants.Claims.EmailVerified,
-                            profile.IsEmailVerified.ToString().ToLower()
-                        )
-                    );
-                }
+            );
+        }
 
-                if (requestedScopes.Contains(OpenIddictConstants.Scopes.Profile))
-                {
-                    if (!string.IsNullOrEmpty(profile.FirstName))
-                        claims.Add(
-                            new Claim(OpenIddictConstants.Claims.GivenName, profile.FirstName)
-                        );
-                    if (!string.IsNullOrEmpty(profile.LastName))
-                        claims.Add(
-                            new Claim(OpenIddictConstants.Claims.FamilyName, profile.LastName)
-                        );
-                    if (!string.IsNullOrEmpty(profile.Picture))
-                        claims.Add(new Claim(OpenIddictConstants.Claims.Picture, profile.Picture));
-                    if (!string.IsNullOrEmpty(profile.PhoneNumber))
-                        claims.Add(
-                            new Claim(OpenIddictConstants.Claims.PhoneNumber, profile.PhoneNumber)
-                        );
-                }
+        if (requestedScopes.Contains(OpenIddictConstants.Scopes.Profile))
+        {
+            if (!string.IsNullOrEmpty(profile.FirstName))
+                claims.Add(new Claim(OpenIddictConstants.Claims.GivenName, profile.FirstName));
+            if (!string.IsNullOrEmpty(profile.LastName))
+                claims.Add(new Claim(OpenIddictConstants.Claims.FamilyName, profile.LastName));
+            if (!string.IsNullOrEmpty(profile.Picture))
+                claims.Add(new Claim(OpenIddictConstants.Claims.Picture, profile.Picture));
+            if (!string.IsNullOrEmpty(profile.PhoneNumber))
+                claims.Add(new Claim(OpenIddictConstants.Claims.PhoneNumber, profile.PhoneNumber));
+        }
 
-                if (requestedScopes.Contains(OpenIddictConstants.Scopes.Roles))
-                {
-                    var role = isAdmin == "true" ? "admin" : "user";
-                    claims.Add(new Claim(OpenIddictConstants.Claims.Role, role));
-                }
-            }
+        if (requestedScopes.Contains(OpenIddictConstants.Scopes.Roles))
+        {
+            var role = isAdmin == "true" ? "admin" : "user";
+            claims.Add(new Claim(OpenIddictConstants.Claims.Role, role));
         }
 
         foreach (var claim in claims)
@@ -220,7 +255,7 @@ public sealed partial class OidcServerController
                         OpenIddictConstants.Destinations.AccessToken,
                         OpenIddictConstants.Destinations.IdentityToken,
                     ],
-                    "admin" or "tenant_id" =>
+                    "admin" or "tenantId" =>
                     [
                         OpenIddictConstants.Destinations.AccessToken,
                         OpenIddictConstants.Destinations.IdentityToken,
@@ -239,30 +274,5 @@ public sealed partial class OidcServerController
         oidcPrincipal.SetScopes(request.GetScopes());
 
         return oidcPrincipal;
-    }
-
-    private static string BuildOidcQueryString(OpenIddictRequest request)
-    {
-        var parts = new List<string>();
-
-        void Add(string key, string? value)
-        {
-            if (!string.IsNullOrEmpty(value))
-                parts.Add($"{Uri.EscapeDataString(key)}={Uri.EscapeDataString(value)}");
-        }
-
-        Add("client_id", request.ClientId);
-        Add("redirect_uri", request.RedirectUri);
-        Add("response_type", request.ResponseType);
-        Add("scope", request.Scope);
-        Add("state", request.State);
-        Add("code_challenge", request.CodeChallenge);
-        Add("code_challenge_method", request.CodeChallengeMethod);
-        Add("nonce", request.Nonce);
-        Add("response_mode", request.ResponseMode);
-        Add("prompt", request.Prompt);
-        Add("login_hint", request.LoginHint);
-
-        return string.Join("&", parts);
     }
 }

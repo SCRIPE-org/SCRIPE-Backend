@@ -178,8 +178,8 @@ public partial class UserGroupRepository
 
         var adminsNeedingFallback = await context
             .Admins.Where(a => affectedAdminIds.Contains(a.Id) && !a.IsDeleted)
-            .Where(a => !context.AdminRoles.Any(ar => ar.AdminId == a.Id))
-            .Where(a => !context.AdminUserGroups.Any(aug => aug.AdminId == a.Id))
+            .Where(a => !context.AdminRoles.Any(ar => ar.AdminId == a.Id && !ar.IsDeleted))
+            .Where(a => !context.AdminUserGroups.Any(aug => aug.AdminId == a.Id && !aug.IsDeleted))
             .Select(a => a.Id)
             .ToListAsync(ct);
 

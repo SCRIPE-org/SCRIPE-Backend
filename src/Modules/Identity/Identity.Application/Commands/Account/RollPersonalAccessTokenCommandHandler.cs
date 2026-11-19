@@ -19,7 +19,10 @@ namespace Identity.Application.Commands.Account;
 /// and CIDR IP bindings under Sudo protection.
 /// </summary>
 public sealed class RollPersonalAccessTokenCommandHandler
-    : IRequestHandler<RollPersonalAccessTokenCommand, Result<CreatedAccountIntegrationItemResultDto>>
+    : IRequestHandler<
+        RollPersonalAccessTokenCommand,
+        Result<CreatedAccountIntegrationItemResultDto>
+    >
 {
     private readonly ICurrentUser _currentUser;
     private readonly ISovereignAccountRepository _sovereignRepository;
@@ -65,7 +68,10 @@ public sealed class RollPersonalAccessTokenCommandHandler
         if (_currentUser.Id is not Guid adminId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
-        if (_idEncryption.TryDecrypt(request.EncryptedPatId) is not Guid patId || patId == Guid.Empty)
+        if (
+            _idEncryption.TryDecrypt(request.EncryptedPatId) is not Guid patId
+            || patId == Guid.Empty
+        )
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,

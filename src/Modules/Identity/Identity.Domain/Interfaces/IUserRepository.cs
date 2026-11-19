@@ -23,6 +23,28 @@ public interface IUserRepository : IRepository<User, Guid>
         CancellationToken ct = default
     );
 
+    /// <summary>
+    /// Loads an untracked user (including soft-deleted rows and Tenant metadata) by ID,
+    /// bypassing ambient tenant query filters. Used by OIDC token/session re-validation.
+    /// </summary>
+    Task<User?> GetByIdIgnoreFiltersAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Loads a tracked, non-deleted user together with its owning Tenant by ID,
+    /// bypassing ambient tenant query filters. Used by external login and passwordless 2FA completion.
+    /// </summary>
+    Task<User?> GetByIdTrackedWithTenantAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Finds all tracked, non-deleted users with the given email across all tenants,
+    /// eagerly loading each user's Tenant. Used by built-in external login auto-linking
+    /// to detect cross-tenant email ambiguity before linking.
+    /// </summary>
+    Task<IReadOnlyList<User>> FindByEmailAcrossTenantsAsync(
+        string email,
+        CancellationToken ct = default
+    );
+
     /// <summary>Gets a user by phone number.</summary>
     Task<User?> GetByPhoneAsync(string phone, CancellationToken ct = default);
 

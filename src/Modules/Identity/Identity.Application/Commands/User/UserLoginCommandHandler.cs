@@ -71,7 +71,12 @@ public sealed class UserLoginCommandHandler
             );
         }
 
-        // Check tenant suspension FIRST (before IsActive)
+        // Check tenant deactivation, soft-delete, and suspension FIRST (before IsActive)
+        if (user.Tenant != null && (!user.Tenant.IsActive || user.Tenant.IsDeleted))
+        {
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"]);
+        }
+
         // Suspension deactivates users, so show the real reason
         if (user.Tenant != null && user.Tenant.IsSuspended)
         {

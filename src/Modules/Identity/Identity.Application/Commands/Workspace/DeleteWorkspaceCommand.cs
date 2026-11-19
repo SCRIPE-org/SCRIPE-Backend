@@ -15,5 +15,6 @@ public sealed record DeleteWorkspaceCommand(Guid Id)
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when a workspace is deleted.</summary>
-    public string[] CachePrefixesToInvalidate => ["Workspaces:", "AuthorizedNavigation:", "MenuItems:"];
+    public string[] CachePrefixesToInvalidate =>
+        ["Workspaces:", "AuthorizedNavigation:", "MenuItems:"];
 }

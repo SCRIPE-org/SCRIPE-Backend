@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -66,7 +67,11 @@ public sealed class ToggleSafeModeCommandHandler : IRequestHandler<ToggleSafeMod
         // tenant's Safe Mode on/off. Enforce the stated intent literally: only a caller with
         // no tenant of their own (a genuine platform admin) may act here.
         // See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-12.
-        if (_currentUser.TenantId.HasValue)
+        if (
+            _currentUser.TenantId.HasValue
+            || !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+            || !AccountScopePolicyHelper.HasPermission(_currentUser, "system_settings.update")
+        )
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
 
         var tenant = await _tenantRepository.GetByIdAsync(tenantId, ["Settings"], ct);
@@ -105,7 +110,8 @@ public sealed class ToggleSafeModeCommandHandler : IRequestHandler<ToggleSafeMod
             var conflictMsg = _l["entity.concurrencyConflict"];
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
-                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
                     ? "The tenant settings were modified by another operation. Please refresh and retry."
                     : conflictMsg
             );

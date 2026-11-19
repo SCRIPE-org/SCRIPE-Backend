@@ -127,7 +127,9 @@ public sealed class LocalBlobStorage : IBlobStorage
         return $"{basePath}/{resolvedContainer}/{urlRelativePath}";
     }
 
-    private static (string PhysicalSubPath, string UrlRelativePath) NormalizeRelativePath(string fileName)
+    private static (string PhysicalSubPath, string UrlRelativePath) NormalizeRelativePath(
+        string fileName
+    )
     {
         if (string.IsNullOrWhiteSpace(fileName) || fileName.IndexOf('\0') >= 0)
             throw new ArgumentException("Invalid file name.", nameof(fileName));
@@ -139,7 +141,9 @@ public sealed class LocalBlobStorage : IBlobStorage
             || fileName.Contains(':')
         )
         {
-            throw new SecurityException($"Rooted paths are not permitted in blob storage: '{fileName}'.");
+            throw new SecurityException(
+                $"Rooted paths are not permitted in blob storage: '{fileName}'."
+            );
         }
 
         var rawSegments = fileName.Split(['/', '\\'], StringSplitOptions.None);
@@ -150,11 +154,16 @@ public sealed class LocalBlobStorage : IBlobStorage
         {
             var seg = rawSegment.Trim();
             if (seg == "..")
-                throw new SecurityException($"Path traversal detected. File name '{fileName}' resolves outside the allowed directory.");
+                throw new SecurityException(
+                    $"Path traversal detected. File name '{fileName}' resolves outside the allowed directory."
+                );
             if (string.IsNullOrEmpty(seg) || seg == ".")
                 throw new ArgumentException("Invalid file path segment.", nameof(fileName));
             if (seg.IndexOfAny(invalidChars) >= 0)
-                throw new ArgumentException("File path contains invalid characters.", nameof(fileName));
+                throw new ArgumentException(
+                    "File path contains invalid characters.",
+                    nameof(fileName)
+                );
 
             cleanSegments.Add(seg);
         }

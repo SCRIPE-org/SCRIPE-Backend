@@ -30,9 +30,7 @@ public static partial class WorkItemMaps
     /// Maps a <see cref="WorkItemResponseModel"/> to a <see cref="WorkItemListProjection"/> at compile time.
     /// </summary>
     [AstraGenerateMapping]
-    public static partial WorkItemListProjection ToListProjection(
-        this WorkItemResponseModel model
-    );
+    public static partial WorkItemListProjection ToListProjection(this WorkItemResponseModel model);
 
     /// <summary>Identity converter for <see cref="WorkItemStatus"/> values.</summary>
     public static WorkItemStatus IdentityStatus(WorkItemStatus value) => value;

@@ -169,7 +169,9 @@ public sealed partial class UserGroupsController : ControllerBase
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> CreateCurrentTenantGroup([FromBody] CreateUserGroupRequest request)
+    public async Task<IActionResult> CreateCurrentTenantGroup(
+        [FromBody] CreateUserGroupRequest request
+    )
     {
         var command = new CreateCurrentTenantUserGroupCommand(
             request.NameEn,

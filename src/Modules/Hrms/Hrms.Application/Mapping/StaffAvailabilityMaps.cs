@@ -32,10 +32,16 @@ public sealed class StaffAvailabilityDto
     public string EndTime { get; set; } = string.Empty;
     public bool IsAvailable { get; set; }
 
-    [AstraValueConverter(typeof(StaffAvailabilityMaps), nameof(StaffAvailabilityMaps.IdentityDateTime))]
+    [AstraValueConverter(
+        typeof(StaffAvailabilityMaps),
+        nameof(StaffAvailabilityMaps.IdentityDateTime)
+    )]
     public DateTime CreatedAt { get; set; }
 
-    [AstraValueConverter(typeof(StaffAvailabilityMaps), nameof(StaffAvailabilityMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(StaffAvailabilityMaps),
+        nameof(StaffAvailabilityMaps.IdentityNullableDateTime)
+    )]
     public DateTime? ModifiedAt { get; set; }
 }
 

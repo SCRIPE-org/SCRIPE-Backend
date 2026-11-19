@@ -46,16 +46,24 @@ public static partial class CrmAccountMaps
             Id = idEncryption.Encrypt(account.Id),
             PartyId = idEncryption.Encrypt(account.PartyId),
             PartyTypeSnapshot = account.PartyTypeSnapshot.ToString(),
-            PartyLegalNameEn = partySummary?.LegalNameEn ?? $"Account #{account.Id.ToString()[..8]}",
+            PartyLegalNameEn =
+                partySummary?.LegalNameEn ?? $"Account #{account.Id.ToString()[..8]}",
             PartyLegalNameAr = partySummary?.LegalNameAr,
             CommercialTierCode = account.CommercialTierCode,
             PreferredCurrencyCode = account.PreferredCurrencyCode ?? "SAR",
-            OwnerUserId = account.OwnerUserId.HasValue ? idEncryption.Encrypt(account.OwnerUserId.Value) : null,
-            OwnerTeamId = account.OwnerTeamId.HasValue ? idEncryption.Encrypt(account.OwnerTeamId.Value) : null,
+            OwnerUserId = account.OwnerUserId.HasValue
+                ? idEncryption.Encrypt(account.OwnerUserId.Value)
+                : null,
+            OwnerTeamId = account.OwnerTeamId.HasValue
+                ? idEncryption.Encrypt(account.OwnerTeamId.Value)
+                : null,
             CommercialNotes = account.CommercialNotes,
             LinkedContactsCount = linkedContactsCount,
             ActiveOpportunitiesCount = activeOpportunitiesCount,
-            RowVersion = account.RowVersion != null ? Convert.ToBase64String(account.RowVersion) : string.Empty,
+            RowVersion =
+                account.RowVersion != null
+                    ? Convert.ToBase64String(account.RowVersion)
+                    : string.Empty,
         };
     }
 
@@ -68,7 +76,10 @@ public static partial class CrmAccountMaps
         CrmPartyMaskedSummaryDto? partySummary = null,
         int linkedContactsCount = 0,
         int activeOpportunitiesCount = 0
-    ) => account.ToModel(idEncryption, partySummary, linkedContactsCount, activeOpportunitiesCount).ToResponse();
+    ) =>
+        account
+            .ToModel(idEncryption, partySummary, linkedContactsCount, activeOpportunitiesCount)
+            .ToResponse();
 
     /// <summary>
     /// Maps a <see cref="CrmAccountPartyRef"/> directly to an <see cref="AccountListResponse"/> via <see cref="ToModel"/>.
@@ -79,5 +90,8 @@ public static partial class CrmAccountMaps
         CrmPartyMaskedSummaryDto? partySummary = null,
         int linkedContactsCount = 0,
         int activeOpportunitiesCount = 0
-    ) => account.ToModel(idEncryption, partySummary, linkedContactsCount, activeOpportunitiesCount).ToListResponse();
+    ) =>
+        account
+            .ToModel(idEncryption, partySummary, linkedContactsCount, activeOpportunitiesCount)
+            .ToListResponse();
 }

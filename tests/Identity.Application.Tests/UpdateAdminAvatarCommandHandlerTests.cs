@@ -94,9 +94,7 @@ public sealed class UpdateAdminAvatarCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         admin.ProfileImageUrl.Should().Be(imageUrl);
 
-        captured
-            .Should()
-            .NotBeNull();
+        captured.Should().NotBeNull();
         captured!
             .PublicUrl.Should()
             .Be(

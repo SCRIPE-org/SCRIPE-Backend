@@ -30,16 +30,28 @@ public sealed class PartyRelationshipDto
     public string TargetPartyId { get; set; } = string.Empty;
     public string RelationshipType { get; set; } = string.Empty;
 
-    [AstraValueConverter(typeof(PartyRelationshipMaps), nameof(PartyRelationshipMaps.IdentityDateTime))]
+    [AstraValueConverter(
+        typeof(PartyRelationshipMaps),
+        nameof(PartyRelationshipMaps.IdentityDateTime)
+    )]
     public DateTime ValidFrom { get; set; }
 
-    [AstraValueConverter(typeof(PartyRelationshipMaps), nameof(PartyRelationshipMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(PartyRelationshipMaps),
+        nameof(PartyRelationshipMaps.IdentityNullableDateTime)
+    )]
     public DateTime? ValidTo { get; set; }
 
-    [AstraValueConverter(typeof(PartyRelationshipMaps), nameof(PartyRelationshipMaps.IdentityDateTime))]
+    [AstraValueConverter(
+        typeof(PartyRelationshipMaps),
+        nameof(PartyRelationshipMaps.IdentityDateTime)
+    )]
     public DateTime CreatedAt { get; set; }
 
-    [AstraValueConverter(typeof(PartyRelationshipMaps), nameof(PartyRelationshipMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(PartyRelationshipMaps),
+        nameof(PartyRelationshipMaps.IdentityNullableDateTime)
+    )]
     public DateTime? ModifiedAt { get; set; }
 }
 
@@ -53,13 +65,22 @@ public sealed class PartyRelationshipListDto
     public string TargetPartyId { get; set; } = string.Empty;
     public string RelationshipType { get; set; } = string.Empty;
 
-    [AstraValueConverter(typeof(PartyRelationshipMaps), nameof(PartyRelationshipMaps.IdentityDateTime))]
+    [AstraValueConverter(
+        typeof(PartyRelationshipMaps),
+        nameof(PartyRelationshipMaps.IdentityDateTime)
+    )]
     public DateTime ValidFrom { get; set; }
 
-    [AstraValueConverter(typeof(PartyRelationshipMaps), nameof(PartyRelationshipMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(PartyRelationshipMaps),
+        nameof(PartyRelationshipMaps.IdentityNullableDateTime)
+    )]
     public DateTime? ValidTo { get; set; }
 
-    [AstraValueConverter(typeof(PartyRelationshipMaps), nameof(PartyRelationshipMaps.IdentityDateTime))]
+    [AstraValueConverter(
+        typeof(PartyRelationshipMaps),
+        nameof(PartyRelationshipMaps.IdentityDateTime)
+    )]
     public DateTime CreatedAt { get; set; }
 }
 
@@ -83,10 +104,7 @@ public static partial class PartyRelationshipMaps
     public static DateTime? IdentityNullableDateTime(DateTime? value) => value;
 
     /// <summary>Converts a domain <see cref="PartyRelationship"/> entity into a flat <see cref="PartyRelationshipModel"/>.</summary>
-    public static PartyRelationshipModel ToModel(
-        this PartyRelationship entity,
-        SecureIdMapper ids
-    )
+    public static PartyRelationshipModel ToModel(this PartyRelationship entity, SecureIdMapper ids)
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ids);

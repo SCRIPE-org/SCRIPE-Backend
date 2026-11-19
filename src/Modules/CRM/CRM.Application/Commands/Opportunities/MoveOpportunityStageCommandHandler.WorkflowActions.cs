@@ -122,9 +122,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
                                 StringComparison.OrdinalIgnoreCase
                             );
                         }
-                        else if (
-                            !ReservedWorkflowEvaluationKeys.Contains(fieldKey)
-                        )
+                        else if (!ReservedWorkflowEvaluationKeys.Contains(fieldKey))
                         {
                             checklistDict[fieldKey] = val;
                         }

@@ -135,6 +135,28 @@ public sealed partial class SyncAdminRolesCommandHandler
         var addedRoleIds = newRoleIds.Except(currentRoleIds).ToList();
         var removedRoleIds = currentRoleIds.Except(newRoleIds).ToList();
 
+        if (admin.IsProtected && !_currentUser.IsSystemProtectedAdmin)
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+        }
+
+        if (removedRoleIds.Count > 0 && !_currentUser.IsSystemProtectedAdmin)
+        {
+            var removedRoles = await _roleRepository.GetByIdsAsync(removedRoleIds, ct);
+            var guardResult = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
+                _roleRepository,
+                _adminRepository,
+                _currentUser,
+                removedRoles,
+                _l,
+                ct
+            );
+            if (guardResult.IsFailure)
+            {
+                return Result.Failure<bool>(guardResult.Error);
+            }
+        }
+
         // Guardian validation: check if removing super admin role from last super admin
         foreach (var removedRoleId in removedRoleIds)
         {

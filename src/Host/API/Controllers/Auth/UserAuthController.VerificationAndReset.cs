@@ -1,10 +1,7 @@
 using API.Extensions;
 using Core.Application.Common;
-using Core.Application.Localization;
 using global::Identity.Application.Commands.Auth;
-using global::Identity.Application.Commands.User;
 using global::Identity.Application.DTOs.Auth;
-using global::Identity.Application.DTOs.User;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -16,14 +13,17 @@ namespace API.Controllers;
 /// </summary>
 public sealed partial class UserAuthController
 {
+    private static readonly OtpSendResponse UniformAcceptedOtpResponse = new(true, null, null);
+
     /// <summary>
     /// Verify email address with OTP code.
     /// </summary>
     [HttpPost("verify-email")]
     [AllowAnonymous]
+    [EnableRateLimiting("Login")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
-    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> VerifyEmail([FromBody] VerifyEmailRequest request)
     {
         var command = new VerifyEmailCommand(request.Email, request.Code);
@@ -40,9 +40,10 @@ public sealed partial class UserAuthController
     /// </summary>
     [HttpPost("verify-phone")]
     [AllowAnonymous]
+    [EnableRateLimiting("Login")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
-    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> VerifyPhone([FromBody] VerifyPhoneRequest request)
     {
         var command = new VerifyPhoneCommand(request.PhoneNumber, request.Code);
@@ -55,11 +56,13 @@ public sealed partial class UserAuthController
     }
 
     /// <summary>
-    /// Send/resend email verification OTP.
+    /// Send/resend email verification OTP. Always returns a uniform 202 Accepted response to prevent
+    /// email/account enumeration; IP-level rate limiting is enforced by the <c>password-reset</c> policy.
     /// </summary>
     [HttpPost("send-email-verification")]
     [HttpPost("resend-email-verification")]
     [AllowAnonymous]
+    [EnableRateLimiting("password-reset")]
     [ProducesResponseType(typeof(OtpSendResponse), StatusCodes.Status202Accepted)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status429TooManyRequests)]
@@ -75,29 +78,17 @@ public sealed partial class UserAuthController
             return this.ErrorResult(result.Error);
         }
 
-        var response = result.Value;
-        if (!response.Sent)
-        {
-            Response.Headers.RetryAfter = response.RetryAfterSeconds?.ToString();
-            return StatusCode(
-                StatusCodes.Status429TooManyRequests,
-                new ErrorResponse(
-                    StatusCodes.Status429TooManyRequests,
-                    ErrorCodes.RateLimitExceeded,
-                    $"Too many requests. Retry after {response.RetryAfterSeconds}s"
-                )
-            );
-        }
-
-        return Accepted(response);
+        return Accepted(UniformAcceptedOtpResponse);
     }
 
     /// <summary>
-    /// Send/resend phone verification OTP.
+    /// Send/resend phone verification OTP. Always returns a uniform 202 Accepted response to prevent
+    /// phone/account enumeration; IP-level SMS pumping protection is enforced by the <c>phone-otp-send</c> policy.
     /// </summary>
     [HttpPost("send-phone-verification")]
     [HttpPost("resend-phone-verification")]
     [AllowAnonymous]
+    [EnableRateLimiting("phone-otp-send")]
     [ProducesResponseType(typeof(OtpSendResponse), StatusCodes.Status202Accepted)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status429TooManyRequests)]
@@ -113,21 +104,7 @@ public sealed partial class UserAuthController
             return this.ErrorResult(result.Error);
         }
 
-        var response = result.Value;
-        if (!response.Sent)
-        {
-            Response.Headers.RetryAfter = response.RetryAfterSeconds?.ToString();
-            return StatusCode(
-                StatusCodes.Status429TooManyRequests,
-                new ErrorResponse(
-                    StatusCodes.Status429TooManyRequests,
-                    ErrorCodes.RateLimitExceeded,
-                    $"Too many requests. Retry after {response.RetryAfterSeconds}s"
-                )
-            );
-        }
-
-        return Accepted(response);
+        return Accepted(UniformAcceptedOtpResponse);
     }
 
     /// <summary>
@@ -151,21 +128,7 @@ public sealed partial class UserAuthController
             return this.ErrorResult(result.Error);
         }
 
-        var response = result.Value;
-        if (!response.Sent)
-        {
-            Response.Headers.RetryAfter = response.RetryAfterSeconds?.ToString();
-            return StatusCode(
-                StatusCodes.Status429TooManyRequests,
-                new ErrorResponse(
-                    StatusCodes.Status429TooManyRequests,
-                    ErrorCodes.RateLimitExceeded,
-                    $"Too many requests. Retry after {response.RetryAfterSeconds}s"
-                )
-            );
-        }
-
-        return Accepted(response);
+        return Accepted(UniformAcceptedOtpResponse);
     }
 
     /// <summary>

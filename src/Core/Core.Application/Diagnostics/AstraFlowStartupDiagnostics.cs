@@ -146,7 +146,10 @@ public static class AstraFlowStartupDiagnostics
             );
         }
 
-        var entityTypes = dbContext.Model.GetEntityTypes().Select(entityType => entityType.ClrType).ToHashSet();
+        var entityTypes = dbContext
+            .Model.GetEntityTypes()
+            .Select(entityType => entityType.ClrType)
+            .ToHashSet();
         var contextRegistrations = projectionRegistry
             .Registrations.Where(registration => entityTypes.Contains(registration.SourceType))
             .ToArray();

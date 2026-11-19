@@ -3,7 +3,9 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Options;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -18,6 +20,7 @@ public sealed class ConfirmUser2FACommandHandler
     private readonly ITfaService _tfaService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly SecurityOptions _securityOptions;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ConfirmUser2FACommandHandler"/> class.
@@ -26,13 +29,15 @@ public sealed class ConfirmUser2FACommandHandler
         IUserRepository userRepository,
         ITfaService tfaService,
         IIdentityUnitOfWork unitOfWork,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IOptions<SecurityOptions>? securityOptions = null
     )
     {
         _userRepository = userRepository;
         _tfaService = tfaService;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _securityOptions = securityOptions?.Value ?? new SecurityOptions();
     }
 
     /// <summary>
@@ -41,23 +46,49 @@ public sealed class ConfirmUser2FACommandHandler
     public async Task<Result<bool>> Handle(ConfirmUser2FACommand request, CancellationToken ct)
     {
         var user = await _userRepository.GetByIdAsync(request.UserId, ct);
-        if (user == null || string.IsNullOrEmpty(user.TwoFactorSecret))
+        if (user == null || user.IsDeleted || !user.IsActive)
+        {
+            return Result.Failure<bool>(
+                Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"])
+            );
+        }
+
+        if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
+        {
+            return Result.Failure<bool>(
+                Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"])
+            );
+        }
+
+        if (string.IsNullOrEmpty(user.TwoFactorSecret))
         {
             return Result.Failure<bool>(
                 Error.Validation(ErrorCodes.TwoFactorNotInitiated, _l["twoFactor.notInitiated"])
             );
         }
 
-        // Verify the code
-        if (!_tfaService.VerifyCode(user.TwoFactorSecret, request.Code))
+        // Verify the code and guard against TOTP replay
+        if (
+            !_tfaService.VerifyCode(user.TwoFactorSecret, request.Code)
+            || !user.CheckAndTrackTotpReplay(request.Code, _tfaService.HashCode)
+        )
         {
+            user.RecordFailedAttempt(
+                _securityOptions.MaxFailedAttempts,
+                _securityOptions.LockoutMinutes
+            );
+            _userRepository.Update(user);
+            await _unitOfWork.SaveChangesAsync(ct);
+
             return Result.Failure<bool>(
                 Error.Validation(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"])
             );
         }
 
-        // Enable 2FA
+        // Enable 2FA and reset failed-attempt counters
         user.IsTwoFactorEnabled = true;
+        user.FailedLoginAttempts = 0;
+        user.LockoutEnd = null;
 
         _userRepository.Update(user);
         await _unitOfWork.SaveChangesAsync(ct);

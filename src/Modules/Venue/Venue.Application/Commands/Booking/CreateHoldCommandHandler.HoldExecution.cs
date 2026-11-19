@@ -40,11 +40,7 @@ public sealed partial class CreateHoldCommandHandler
             if (!allocationResult.IsSuccess)
             {
                 await _unitOfWork.RollbackTransactionAsync(ct);
-                await _quotaCounterService.ReleaseReservationAsync(
-                    tenantId,
-                    QuotaResourceType,
-                    ct
-                );
+                await _quotaCounterService.ReleaseReservationAsync(tenantId, QuotaResourceType, ct);
                 return Result.Failure<CreateHoldResult>(allocationResult.Error);
             }
 
@@ -52,11 +48,7 @@ public sealed partial class CreateHoldCommandHandler
             if (!outcome.Evaluation.IsAllowed)
             {
                 await _unitOfWork.RollbackTransactionAsync(ct);
-                await _quotaCounterService.ReleaseReservationAsync(
-                    tenantId,
-                    QuotaResourceType,
-                    ct
-                );
+                await _quotaCounterService.ReleaseReservationAsync(tenantId, QuotaResourceType, ct);
                 var rejection = ConflictRejectionMapper.ToError(outcome.Evaluation, _l);
                 await PersistIdempotencyOutcomeAsync(
                     tenantId,
@@ -79,11 +71,7 @@ public sealed partial class CreateHoldCommandHandler
         catch
         {
             await _unitOfWork.RollbackTransactionAsync(ct);
-            await _quotaCounterService.ReleaseReservationAsync(
-                tenantId,
-                QuotaResourceType,
-                ct
-            );
+            await _quotaCounterService.ReleaseReservationAsync(tenantId, QuotaResourceType, ct);
             throw;
         }
     }

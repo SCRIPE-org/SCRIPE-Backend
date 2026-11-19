@@ -77,7 +77,9 @@ public sealed class NoOpCustomFieldBatchDataExchangeBridge : ICustomFieldBatchDa
         CancellationToken ct = default
     ) => Task.FromResult<IReadOnlyList<DataExchangeRowValidationError>>([]);
 
-    public Task<IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, string?>>> GetExportValuesBatchAsync(
+    public Task<
+        IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, string?>>
+    > GetExportValuesBatchAsync(
         string entityTypeKey,
         string permissionResource,
         IReadOnlyCollection<Guid> ownerIds,

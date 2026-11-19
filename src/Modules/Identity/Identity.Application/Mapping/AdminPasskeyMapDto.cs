@@ -21,7 +21,10 @@ public sealed class AdminPasskeyMapDto
     public DateTime CreatedAt { get; set; }
 
     /// <summary>Gets or sets the UTC timestamp when this passkey was last used.</summary>
-    [AstraValueConverter(typeof(AdminPasskeyMaps), nameof(AdminPasskeyMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(AdminPasskeyMaps),
+        nameof(AdminPasskeyMaps.IdentityNullableDateTime)
+    )]
     public DateTime? LastUsedAt { get; set; }
 
     /// <summary>Gets or sets the comma-separated authenticator transports.</summary>

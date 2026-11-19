@@ -14,7 +14,9 @@ namespace Venue.Application.Commands;
 /// </summary>
 public sealed partial class CancelReservationCommandHandler
 {
-    private async Task<Result<ReservationLifecycleActionResult>> ExecuteCancellationTransactionAsync(
+    private async Task<
+        Result<ReservationLifecycleActionResult>
+    > ExecuteCancellationTransactionAsync(
         Guid tenantId,
         Reservation reservation,
         ReservationStatus source,

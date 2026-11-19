@@ -669,7 +669,8 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
     private static string Esc(string v)
     {
         var safe = CsvFormulaGuard.Neutralize(v);
-        return safe.Contains('"') || safe.Contains(',') || safe.Contains('\n') || safe.Contains('\r')
+        return
+            safe.Contains('"') || safe.Contains(',') || safe.Contains('\n') || safe.Contains('\r')
             ? $"\"{safe.Replace("\"", "\"\"")}\""
             : safe;
     }

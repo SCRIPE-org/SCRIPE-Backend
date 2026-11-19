@@ -33,13 +33,19 @@ public sealed class StaffAssignmentDto
     [AstraValueConverter(typeof(StaffAssignmentMaps), nameof(StaffAssignmentMaps.IdentityDateTime))]
     public DateTime ValidFrom { get; set; }
 
-    [AstraValueConverter(typeof(StaffAssignmentMaps), nameof(StaffAssignmentMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(StaffAssignmentMaps),
+        nameof(StaffAssignmentMaps.IdentityNullableDateTime)
+    )]
     public DateTime? ValidTo { get; set; }
 
     [AstraValueConverter(typeof(StaffAssignmentMaps), nameof(StaffAssignmentMaps.IdentityDateTime))]
     public DateTime CreatedAt { get; set; }
 
-    [AstraValueConverter(typeof(StaffAssignmentMaps), nameof(StaffAssignmentMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(StaffAssignmentMaps),
+        nameof(StaffAssignmentMaps.IdentityNullableDateTime)
+    )]
     public DateTime? ModifiedAt { get; set; }
 }
 
@@ -56,7 +62,10 @@ public sealed class StaffAssignmentListDto
     [AstraValueConverter(typeof(StaffAssignmentMaps), nameof(StaffAssignmentMaps.IdentityDateTime))]
     public DateTime ValidFrom { get; set; }
 
-    [AstraValueConverter(typeof(StaffAssignmentMaps), nameof(StaffAssignmentMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(StaffAssignmentMaps),
+        nameof(StaffAssignmentMaps.IdentityNullableDateTime)
+    )]
     public DateTime? ValidTo { get; set; }
 }
 

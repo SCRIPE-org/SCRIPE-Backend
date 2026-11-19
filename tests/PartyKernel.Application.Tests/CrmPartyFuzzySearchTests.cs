@@ -12,7 +12,10 @@ namespace PartyKernel.Application.Tests;
 
 public sealed class CrmPartyFuzzySearchTests
 {
-    private static SqlServerPartyKernelDbContext CreateContext(Guid tenantId, ICurrentUser currentUser)
+    private static SqlServerPartyKernelDbContext CreateContext(
+        Guid tenantId,
+        ICurrentUser currentUser
+    )
     {
         var options = new DbContextOptionsBuilder<SqlServerPartyKernelDbContext>()
             .UseInMemoryDatabase($"PartyFuzzy_{Guid.NewGuid():N}")

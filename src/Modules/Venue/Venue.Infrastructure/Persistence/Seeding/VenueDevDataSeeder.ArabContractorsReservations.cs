@@ -37,9 +37,21 @@ public partial class VenueDevDataSeeder
                 mainPitch.Id,
                 today.AddDays(1).AddHours(17),
                 today.AddDays(1).AddHours(19),
-                DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.ArabContractorsTenantId, "person", 1),
-                DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.ArabContractorsTenantId, "person", 81),
-                DevSeedConstants.CreateDeterministicGuid(DevSeedConstants.ArabContractorsTenantId, "person", 81),
+                DevSeedConstants.CreateDeterministicGuid(
+                    DevSeedConstants.ArabContractorsTenantId,
+                    "person",
+                    1
+                ),
+                DevSeedConstants.CreateDeterministicGuid(
+                    DevSeedConstants.ArabContractorsTenantId,
+                    "person",
+                    81
+                ),
+                DevSeedConstants.CreateDeterministicGuid(
+                    DevSeedConstants.ArabContractorsTenantId,
+                    "person",
+                    81
+                ),
                 ReservationStatus.Confirmed,
                 ct
             );

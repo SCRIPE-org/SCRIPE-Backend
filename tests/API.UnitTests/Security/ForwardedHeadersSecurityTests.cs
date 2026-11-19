@@ -125,16 +125,12 @@ public sealed class ForwardedHeadersSecurityTests
             if (i <= 10)
             {
                 // First 10 requests from this physical IP are permitted
-                lease
-                    .IsAcquired.Should()
-                    .BeTrue();
+                lease.IsAcquired.Should().BeTrue();
             }
             else
             {
                 // Requests 11-15 MUST be throttled despite rotating X-Forwarded-For headers
-                lease
-                    .IsAcquired.Should()
-                    .BeFalse();
+                lease.IsAcquired.Should().BeFalse();
             }
         }
     }
@@ -226,9 +222,7 @@ public sealed class ForwardedHeadersSecurityTests
 
             using var lease = limiter.AttemptAcquire(context);
             // Each client gets their own rate limit partition, so all 12 distinct users succeed
-            lease
-                .IsAcquired.Should()
-                .BeTrue();
+            lease.IsAcquired.Should().BeTrue();
         }
     }
 

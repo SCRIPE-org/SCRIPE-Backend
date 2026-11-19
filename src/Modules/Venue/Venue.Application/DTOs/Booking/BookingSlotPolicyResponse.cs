@@ -11,4 +11,5 @@ public sealed record BookingSlotPolicyResponse(
     int SlotDurationMinutes,
     int StartIncrementMinutes,
     string? TimeZoneId,
-    bool AllowMultiSlot);
+    bool AllowMultiSlot
+);

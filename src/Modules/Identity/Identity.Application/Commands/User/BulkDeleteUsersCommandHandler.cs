@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -19,6 +20,8 @@ public sealed class BulkDeleteUsersCommandHandler
     private readonly ITenantRepository _tenantRepository;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IDataScopeService? _dataScopeService;
+    private readonly IFeatureChecker? _featureChecker;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="BulkDeleteUsersCommandHandler"/> class.
@@ -28,7 +31,9 @@ public sealed class BulkDeleteUsersCommandHandler
         IAdminRepository adminRepository,
         ITenantRepository tenantRepository,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IDataScopeService? dataScopeService = null,
+        IFeatureChecker? featureChecker = null
     )
     {
         _userRepository = userRepository;
@@ -36,6 +41,8 @@ public sealed class BulkDeleteUsersCommandHandler
         _tenantRepository = tenantRepository;
         _currentUser = currentUser;
         _l = localizer;
+        _dataScopeService = dataScopeService;
+        _featureChecker = featureChecker;
     }
 
     /// <summary>
@@ -49,45 +56,79 @@ public sealed class BulkDeleteUsersCommandHandler
                 Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.notAuthenticated"])
             );
 
+        if (_featureChecker != null && _currentUser.TenantId.HasValue)
+        {
+            var isEnabled = await _featureChecker.IsEnabledAsync(
+                _currentUser.TenantId.Value,
+                "Identity.BulkOperations.Enabled",
+                ct
+            );
+            if (!isEnabled)
+                return AccountScopePolicyHelper.Forbidden(
+                    _l,
+                    ErrorCodes.Forbidden,
+                    "feature.bulkNotAvailable"
+                );
+        }
+
+        if (request.Ids is not null && !request.Ids.Any())
+            return 0;
+
         var adminId = _currentUser.Id.Value;
         var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
 
-        if (admin == null)
+        if (admin == null || admin.IsDeleted || !admin.IsActive)
             return Result.Failure<int>(
                 Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"))
             );
 
         // 2. Check Permissions / Scoping
         IEnumerable<Guid>? allowedTenantIds = null;
+        var isProtected = AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser);
 
-        // If Super Admin (has global role/permission), allow all (retain null allowedTenantIds)
-        // Simplification: Check if any role is 'SUPER_ADMIN' or has global 'users.delete' permission.
-        // For this refactor, let's assume if they have a Role on a Tenant, they are limited.
-        // If they have a Role with NO TenantId (System Role), they are Global.
-
-        var isGlobal = admin.AdminRoles.Any(ar => ar.TenantId == null);
-
-        if (!isGlobal)
+        if (_dataScopeService != null)
         {
-            var explicitlyAssignedTenantIds = admin
-                .AdminRoles.Where(ar => ar.TenantId.HasValue)
-                .Select(ar => ar.TenantId!.Value)
-                .Distinct()
-                .ToList();
-
-            var allAllowedTenants = new HashSet<Guid>();
-
-            foreach (var tenantId in explicitlyAssignedTenantIds)
+            var scopedIds = await _dataScopeService.GetAccessibleTenantIdsAsync("users.delete", ct);
+            if (scopedIds != null)
             {
-                allAllowedTenants.Add(tenantId);
-                var subtree = await _tenantRepository.GetSubtreeAsync(tenantId, ct);
-                foreach (var t in subtree)
-                {
-                    allAllowedTenants.Add(t.Id);
-                }
+                if (scopedIds.Count == 0)
+                    return 0;
+                allowedTenantIds = scopedIds;
             }
+            else if (!isProtected)
+            {
+                return AccountScopePolicyHelper.Forbidden(_l);
+            }
+        }
+        else
+        {
+            var isGlobal = isProtected && admin.AdminRoles.Any(ar => ar.TenantId == null);
 
-            allowedTenantIds = allAllowedTenants;
+            if (!isGlobal)
+            {
+                var explicitlyAssignedTenantIds = admin
+                    .AdminRoles.Where(ar => ar.TenantId.HasValue)
+                    .Select(ar => ar.TenantId!.Value)
+                    .Distinct()
+                    .ToList();
+
+                var allAllowedTenants = new HashSet<Guid>();
+
+                foreach (var tenantId in explicitlyAssignedTenantIds)
+                {
+                    allAllowedTenants.Add(tenantId);
+                    var subtree = await _tenantRepository.GetSubtreeAsync(tenantId, ct);
+                    foreach (var t in subtree)
+                    {
+                        allAllowedTenants.Add(t.Id);
+                    }
+                }
+
+                if (allAllowedTenants.Count == 0)
+                    return 0;
+
+                allowedTenantIds = allAllowedTenants;
+            }
         }
 
         // 3. Execute

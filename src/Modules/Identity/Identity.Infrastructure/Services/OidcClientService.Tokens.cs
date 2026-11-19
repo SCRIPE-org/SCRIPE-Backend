@@ -1,137 +1,136 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Net.Http.Json;
-using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using Identity.Domain.Entities;
 using Microsoft.Extensions.Logging;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// OIDC discovery caching, PKCE challenge generation, and ID token validation for <see cref="OidcClientService"/>.
+/// ID-token cryptographic verification and nonce binding for <see cref="OidcClientService"/>.
 /// </summary>
 public sealed partial class OidcClientService
 {
-    private async Task<OidcDiscoveryDocument> DiscoverOidcConfigurationAsync(
-        string authority,
-        CancellationToken ct
-    )
-    {
-        var wellKnownUrl = authority.TrimEnd('/') + "/.well-known/openid-configuration";
-        return await _httpClient.GetFromJsonAsync<OidcDiscoveryDocument>(wellKnownUrl, ct)
-            ?? throw new InvalidOperationException("Failed to discover OIDC configuration");
-    }
-
-    private static string GenerateCodeVerifier()
-    {
-        var bytes = RandomNumberGenerator.GetBytes(32);
-        return Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-    }
-
-    private static string GenerateCodeChallenge(string codeVerifier)
-    {
-        var bytes = SHA256.HashData(Encoding.ASCII.GetBytes(codeVerifier));
-        return Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-    }
-
-    private async Task<Dictionary<string, string>> ValidateAndDecodeIdTokenClaimsAsync(
+    /// <summary>
+    /// Validates the ID token (signature, issuer, audience, lifetime) with <see cref="JsonWebTokenHandler"/>, which —
+    /// unlike <c>JwtSecurityTokenHandler</c> — never remaps claim types, so <c>sub</c>, <c>email</c>,
+    /// <c>email_verified</c>, <c>amr</c> and <c>acr</c> are preserved verbatim. Also enforces the stored nonce.
+    /// </summary>
+    private async Task<ClaimBag> ValidateAndDecodeIdTokenClaimsAsync(
         string idToken,
         IdentityProvider idp,
-        OidcDiscoveryDocument oidcConfig,
+        ProviderEndpoints endpoints,
+        string? expectedNonce,
         CancellationToken ct
     )
     {
-        if (string.IsNullOrEmpty(oidcConfig.JwksUri))
+        if (string.IsNullOrEmpty(endpoints.JwksUri))
         {
             throw new InvalidOperationException(
                 "Identity provider discovery document did not include a jwks_uri; cannot verify ID token signature"
             );
         }
 
-        var jwksJson = await _httpClient.GetStringAsync(oidcConfig.JwksUri, ct);
+        var safeJwksUri = RequireSafeExternalUrl("jwks_uri", endpoints.JwksUri);
+        var jwksJson = await _httpClient.GetStringAsync(safeJwksUri, ct);
         var jwks = new JsonWebKeySet(jwksJson);
 
         var validationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
-            ValidIssuer = oidcConfig.Issuer,
             ValidateAudience = true,
             ValidAudience = idp.ClientId,
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
+            RequireSignedTokens = true,
             IssuerSigningKeys = jwks.GetSigningKeys(),
             ClockSkew = TimeSpan.FromMinutes(2),
         };
 
-        ClaimsPrincipal principal;
-        try
+        var issuer = endpoints.Issuer;
+        if (!string.IsNullOrEmpty(issuer) && TenantIdPlaceholder.IsMatch(issuer))
         {
-            var handler = new JwtSecurityTokenHandler();
-            principal = handler.ValidateToken(idToken, validationParameters, out _);
+            // Entra ID template issuer: the real issuer embeds the token's own tenant id ("tid").
+            validationParameters.IssuerValidator = (tokenIssuer, securityToken, _) =>
+            {
+                var tid = (securityToken as JsonWebToken)
+                    ?.Claims.FirstOrDefault(c => c.Type == "tid")
+                    ?.Value;
+                if (!IsSafeTenantSegment(tid))
+                {
+                    throw new SecurityTokenInvalidIssuerException(
+                        "ID token is missing a valid tenant identifier (tid)"
+                    )
+                    {
+                        InvalidIssuer = tokenIssuer,
+                    };
+                }
+
+                var expected = TenantIdPlaceholder.Replace(issuer, tid!);
+                if (!string.Equals(tokenIssuer, expected, StringComparison.Ordinal))
+                {
+                    throw new SecurityTokenInvalidIssuerException(
+                        "ID token issuer does not match the templated issuer for its tenant"
+                    )
+                    {
+                        InvalidIssuer = tokenIssuer,
+                    };
+                }
+
+                return tokenIssuer;
+            };
         }
-        catch (Exception ex) when (ex is SecurityTokenException or ArgumentException)
+        else
         {
-            _logger.LogWarning(ex, "ID token validation failed for provider {ProviderId}", idp.Id);
+            validationParameters.ValidIssuer = issuer;
+        }
+
+        var handler = new JsonWebTokenHandler();
+        var result = await handler.ValidateTokenAsync(idToken, validationParameters);
+        if (!result.IsValid)
+        {
+            _logger.LogWarning(
+                result.Exception,
+                "ID token validation failed for provider {ProviderId}",
+                idp.Id
+            );
             throw new InvalidOperationException(
                 "ID token signature/issuer/audience validation failed",
-                ex
+                result.Exception
             );
         }
 
-        var claims = new Dictionary<string, string>();
-        foreach (var claim in principal.Claims)
-            claims[claim.Type] = claim.Value;
+        var bag = new ClaimBag();
+        foreach (var claim in result.ClaimsIdentity.Claims)
+            bag.Add(claim.Type, claim.Value);
 
-        return claims;
-    }
-
-    private static Dictionary<string, string> ParseClaimMapping(string? claimMappingJson) =>
-        string.IsNullOrWhiteSpace(claimMappingJson)
-            ? new Dictionary<string, string>()
-            : JsonSerializer.Deserialize<Dictionary<string, string>>(claimMappingJson)
-                ?? new Dictionary<string, string>();
-
-    private static string? GetClaimValue(
-        Dictionary<string, string> claims,
-        Dictionary<string, string> mapping,
-        string standardClaimName
-    )
-    {
-        if (
-            mapping.TryGetValue(standardClaimName, out var mappedName)
-            && claims.TryGetValue(mappedName, out var mappedValue)
-        )
+        if (!string.IsNullOrEmpty(expectedNonce))
         {
-            return mappedValue;
+            var tokenNonce = bag.First("nonce");
+            if (
+                tokenNonce is null
+                || !CryptographicOperations.FixedTimeEquals(
+                    Encoding.UTF8.GetBytes(tokenNonce),
+                    Encoding.UTF8.GetBytes(expectedNonce)
+                )
+            )
+            {
+                throw new InvalidOperationException(
+                    "ID token nonce does not match the login request"
+                );
+            }
         }
 
-        return claims.GetValueOrDefault(standardClaimName);
+        return bag;
     }
 
-    private sealed class OidcDiscoveryDocument
-    {
-        /// <summary>OIDC authorization endpoint URI.</summary>
-        [JsonPropertyName("authorization_endpoint")]
-        public string AuthorizationEndpoint { get; set; } = null!;
-
-        /// <summary>OIDC token endpoint URI.</summary>
-        [JsonPropertyName("token_endpoint")]
-        public string TokenEndpoint { get; set; } = null!;
-
-        /// <summary>Optional OIDC userinfo endpoint URI.</summary>
-        [JsonPropertyName("userinfo_endpoint")]
-        public string? UserinfoEndpoint { get; set; }
-
-        /// <summary>Optional JWKS endpoint URI.</summary>
-        [JsonPropertyName("jwks_uri")]
-        public string? JwksUri { get; set; }
-
-        /// <summary>OIDC issuer identifier.</summary>
-        [JsonPropertyName("issuer")]
-        public string? Issuer { get; set; }
-    }
+    private static bool IsSafeTenantSegment(string? tid) =>
+        !string.IsNullOrWhiteSpace(tid)
+        && !tid.Contains('/')
+        && !tid.Contains('\\')
+        && !tid.Contains('?')
+        && !tid.Contains('#')
+        && !tid.Contains("..", StringComparison.Ordinal)
+        && !tid.Any(char.IsWhiteSpace);
 }

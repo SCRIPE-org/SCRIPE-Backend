@@ -19,6 +19,7 @@ using Microsoft.Extensions.Options;
 using AdminEntity = Identity.Domain.Entities.Admin;
 
 namespace Identity.Application.Commands.Auth;
+
 /// <summary>
 /// Partial implementation of <see cref="AdminLoginCommandHandler"/>.
 /// </summary>
@@ -163,7 +164,6 @@ public sealed partial class AdminLoginCommandHandler
             DefaultRedirectPath: defaultRedirectPath
         );
     }
-
 
     // ─────────────────────────────────────────────────────────────────────────
     // EmailSenderRole.Auth documents "account lockout alerts" as part of its role —

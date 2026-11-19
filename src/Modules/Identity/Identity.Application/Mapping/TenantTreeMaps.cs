@@ -63,11 +63,7 @@ public static partial class TenantTreeMaps
     /// <summary>
     /// Maps a domain <see cref="Tenant"/> entity to <see cref="TenantTreeNode"/> via <see cref="ToDto"/>.
     /// </summary>
-    public static TenantTreeNode ToTreeNode(
-        this Tenant entity,
-        SecureIdMapper ids,
-        IMapper mapper
-    )
+    public static TenantTreeNode ToTreeNode(this Tenant entity, SecureIdMapper ids, IMapper mapper)
     {
         var dto = entity.ToModel(ids, mapper).ToDto();
         return new TenantTreeNode

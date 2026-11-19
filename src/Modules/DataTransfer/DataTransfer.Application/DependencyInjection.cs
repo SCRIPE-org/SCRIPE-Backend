@@ -14,9 +14,7 @@ public static class DependencyInjection
     /// <summary>
     /// Adds DataTransfer Application services.
     /// </summary>
-    public static IServiceCollection AddDataTransferApplication(
-        this IServiceCollection services
-    )
+    public static IServiceCollection AddDataTransferApplication(this IServiceCollection services)
     {
         return services;
     }

@@ -18,10 +18,12 @@ public sealed record SetRoleMenuVisibilityCommand(Guid RoleId, Guid MenuItemId, 
     /// Gets or sets the concurrency token used for optimistic locking.
     /// </summary>
     public byte[]? RowVersion { get; set; }
+
     /// <summary>
     /// Gets or sets the idempotency key for deduplicating retried requests.
     /// </summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>
     /// Gets the cache key prefixes invalidated when this command completes.
     /// </summary>

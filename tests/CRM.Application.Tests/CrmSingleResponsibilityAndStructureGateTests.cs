@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -15,7 +15,7 @@ namespace CRM.Application.Tests;
 /// - Raw line count is strictly a non-failing diagnostic warning (&gt; 400 module, &gt; 300 controllers).
 /// - Deliberately injected negative test fixtures prove the checker genuinely fails on violations.
 /// </summary>
-public sealed class CrmSingleResponsibilityAndStructureGateTests
+public sealed partial class CrmSingleResponsibilityAndStructureGateTests
 {
     private readonly ITestOutputHelper _output;
 
@@ -24,15 +24,9 @@ public sealed class CrmSingleResponsibilityAndStructureGateTests
         _output = output;
     }
 
-    private static readonly Regex TopLevelTypeRegex = new(
-        @"^\s*(?:public|internal)\s+(?:sealed\s+|abstract\s+|static\s+|partial\s+)*(?:class|record(?:\s+class|\s+struct)?|interface|enum|struct)\s+([A-Za-z0-9_]+)",
-        RegexOptions.Multiline | RegexOptions.Compiled
-    );
+    private static readonly Regex TopLevelTypeRegex = MyRegex();
 
-    private static readonly Regex NamespaceRegex = new(
-        @"^\s*namespace\s+([A-Za-z0-9_.]+)\s*;",
-        RegexOptions.Multiline | RegexOptions.Compiled
-    );
+    private static readonly Regex NamespaceRegex = MyRegex1();
 
     private static string ResolveBackendRoot()
     {
@@ -78,10 +72,10 @@ public sealed class CrmSingleResponsibilityAndStructureGateTests
 
     private static string StripStringsAndComments(string content)
     {
-        var noVerbatim = Regex.Replace(content, @"@""(?:[^""]|"""")*""", "\"\"");
-        var noStrings = Regex.Replace(noVerbatim, @"""(?:\\.|[^\\""])*""", "\"\"");
-        var noLineComments = Regex.Replace(noStrings, @"//.*?$", "", RegexOptions.Multiline);
-        return Regex.Replace(noLineComments, @"/\*.*?\*/", "", RegexOptions.Singleline);
+        var noVerbatim = MyRegex2().Replace(content, "\"\"");
+        var noStrings = MyRegex3().Replace(noVerbatim, "\"\"");
+        var noLineComments = MyRegex4().Replace(noStrings, "");
+        return MyRegex5().Replace(noLineComments, "");
     }
 
     internal static List<string> CheckTopLevelTypes(string content, string fileName)
@@ -106,13 +100,7 @@ public sealed class CrmSingleResponsibilityAndStructureGateTests
     {
         var stripped = StripStringsAndComments(content);
         var violations = new List<string>();
-        if (
-            Regex.IsMatch(
-                stripped,
-                @"^\s*using\s+(?:CRM\.Infrastructure|CRM\.Application|Microsoft\.EntityFrameworkCore)",
-                RegexOptions.Multiline
-            )
-        )
+        if (MyRegex6().IsMatch(stripped))
         {
             violations.Add($"{fileName} references prohibited namespace in Domain layer");
         }
@@ -123,7 +111,7 @@ public sealed class CrmSingleResponsibilityAndStructureGateTests
     {
         var stripped = StripStringsAndComments(content);
         var violations = new List<string>();
-        if (Regex.IsMatch(stripped, @"^\s*using\s+(?:CRM\.Infrastructure)", RegexOptions.Multiline))
+        if (MyRegex7().IsMatch(stripped))
         {
             violations.Add(
                 $"{fileName} references prohibited Infrastructure namespace in Application layer"
@@ -136,13 +124,7 @@ public sealed class CrmSingleResponsibilityAndStructureGateTests
     {
         var stripped = StripStringsAndComments(content);
         var violations = new List<string>();
-        if (
-            Regex.IsMatch(
-                stripped,
-                @"throw\s+new\s+(?:InvalidOperationException|BusinessException|ApplicationException|Exception)\s*\(",
-                RegexOptions.Multiline
-            )
-        )
+        if (MyRegex8().IsMatch(stripped))
         {
             violations.Add($"{fileName} throws business exception instead of returning Result<T>");
         }
@@ -158,11 +140,7 @@ public sealed class CrmSingleResponsibilityAndStructureGateTests
     {
         var stripped = StripStringsAndComments(content);
         var violations = new List<string>();
-        var ctorMatches = Regex.Matches(
-            stripped,
-            @"public\s+[A-Za-z0-9_]+\s*\(([^)]*)\)",
-            RegexOptions.Singleline
-        );
+        var ctorMatches = MyRegex9().Matches(stripped);
         foreach (Match m in ctorMatches)
         {
             var paramList = m.Groups[1].Value.Trim();
@@ -178,11 +156,7 @@ public sealed class CrmSingleResponsibilityAndStructureGateTests
             }
         }
 
-        var methodMatches = Regex.Matches(
-            stripped,
-            @"public\s+(?:async\s+)?(?:Task(?:<[^>]+>)?|Result(?:<[^>]+>)?|void|bool|int|string|Guid)\s+([A-Za-z0-9_]+)\s*\(",
-            RegexOptions.Multiline
-        );
+        var methodMatches = MyRegex10().Matches(stripped);
         if (methodMatches.Count > maxPublicMethods)
         {
             violations.Add(
@@ -330,14 +304,7 @@ public sealed class CrmSingleResponsibilityAndStructureGateTests
             }
         }
 
-        var controllersDir = Path.Combine(
-            backendRoot,
-            "src",
-            "Host",
-            "API",
-            "Controllers",
-            "CRM"
-        );
+        var controllersDir = Path.Combine(backendRoot, "src", "Host", "API", "Controllers", "CRM");
         if (Directory.Exists(controllersDir))
         {
             foreach (
@@ -352,15 +319,31 @@ public sealed class CrmSingleResponsibilityAndStructureGateTests
                 if (lineCount > 300)
                 {
                     var name = Path.GetFileName(file);
-                    violations.Add($"Controllers/CRM/{name} has {lineCount} lines (exceeds hard limit of 300)");
+                    violations.Add(
+                        $"Controllers/CRM/{name} has {lineCount} lines (exceeds hard limit of 300)"
+                    );
                 }
             }
         }
 
         var integrationServiceDirs = new[]
         {
-            Path.Combine(backendRoot, "src", "Modules", "PartyKernel", "PartyKernel.Infrastructure", "Services"),
-            Path.Combine(backendRoot, "src", "Modules", "Identity", "Identity.Infrastructure", "Services"),
+            Path.Combine(
+                backendRoot,
+                "src",
+                "Modules",
+                "PartyKernel",
+                "PartyKernel.Infrastructure",
+                "Services"
+            ),
+            Path.Combine(
+                backendRoot,
+                "src",
+                "Modules",
+                "Identity",
+                "Identity.Infrastructure",
+                "Services"
+            ),
         };
         foreach (var svcDir in integrationServiceDirs.Where(Directory.Exists))
         {
@@ -390,7 +373,8 @@ public sealed class CrmSingleResponsibilityAndStructureGateTests
         foreach (var rootName in new[] { "src", "tests" })
         {
             var rootPath = Path.Combine(backendRoot, rootName);
-            if (!Directory.Exists(rootPath)) continue;
+            if (!Directory.Exists(rootPath))
+                continue;
 
             var stack = new Stack<string>();
             stack.Push(rootPath);
@@ -400,10 +384,15 @@ public sealed class CrmSingleResponsibilityAndStructureGateTests
                 foreach (var subDir in Directory.EnumerateDirectories(current))
                 {
                     var folderName = Path.GetFileName(subDir);
-                    if (folderName is "obj" or "bin" or "Migrations") continue;
-                    if (string.Equals(folderName, bannedSegment, StringComparison.OrdinalIgnoreCase))
+                    if (folderName is "obj" or "bin" or "Migrations")
+                        continue;
+                    if (
+                        string.Equals(folderName, bannedSegment, StringComparison.OrdinalIgnoreCase)
+                    )
                     {
-                        dirViolations.Add(Path.GetRelativePath(backendRoot, subDir).Replace('\\', '/'));
+                        dirViolations.Add(
+                            Path.GetRelativePath(backendRoot, subDir).Replace('\\', '/')
+                        );
                     }
                     stack.Push(subDir);
                 }
@@ -413,11 +402,16 @@ public sealed class CrmSingleResponsibilityAndStructureGateTests
                     foreach (var line in File.ReadLines(file))
                     {
                         var trimmed = line.TrimStart();
-                        if ((trimmed.StartsWith("namespace ", StringComparison.Ordinal) ||
-                             trimmed.StartsWith("using ", StringComparison.Ordinal)) &&
-                            trimmed.Contains(bannedNsToken, StringComparison.Ordinal))
+                        if (
+                            (
+                                trimmed.StartsWith("namespace ", StringComparison.Ordinal)
+                                || trimmed.StartsWith("using ", StringComparison.Ordinal)
+                            ) && trimmed.Contains(bannedNsToken, StringComparison.Ordinal)
+                        )
                         {
-                            nsViolations.Add($"{Path.GetRelativePath(backendRoot, file).Replace('\\', '/')}: {trimmed}");
+                            nsViolations.Add(
+                                $"{Path.GetRelativePath(backendRoot, file).Replace('\\', '/')}: {trimmed}"
+                            );
                         }
                     }
                 }
@@ -691,4 +685,52 @@ public class IllegalDomainEntity {}";
         Assert.Single(violations);
         Assert.Contains("references prohibited namespace", violations[0]);
     }
+
+    [GeneratedRegex(
+        @"^\s*(?:public|internal)\s+(?:sealed\s+|abstract\s+|static\s+|partial\s+)*(?:class|record(?:\s+class|\s+struct)?|interface|enum|struct)\s+([A-Za-z0-9_]+)",
+        RegexOptions.Multiline | RegexOptions.Compiled
+    )]
+    private static partial Regex MyRegex();
+
+    [GeneratedRegex(
+        @"^\s*namespace\s+([A-Za-z0-9_.]+)\s*;",
+        RegexOptions.Multiline | RegexOptions.Compiled
+    )]
+    private static partial Regex MyRegex1();
+
+    [GeneratedRegex(@"@""(?:[^""]|"""")*""")]
+    private static partial Regex MyRegex2();
+
+    [GeneratedRegex(@"""(?:\\.|[^\\""])*""")]
+    private static partial Regex MyRegex3();
+
+    [GeneratedRegex(@"//.*?$", RegexOptions.Multiline)]
+    private static partial Regex MyRegex4();
+
+    [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]
+    private static partial Regex MyRegex5();
+
+    [GeneratedRegex(
+        @"^\s*using\s+(?:CRM\.Infrastructure|CRM\.Application|Microsoft\.EntityFrameworkCore)",
+        RegexOptions.Multiline
+    )]
+    private static partial Regex MyRegex6();
+
+    [GeneratedRegex(@"^\s*using\s+(?:CRM\.Infrastructure)", RegexOptions.Multiline)]
+    private static partial Regex MyRegex7();
+
+    [GeneratedRegex(
+        @"throw\s+new\s+(?:InvalidOperationException|BusinessException|ApplicationException|Exception)\s*\(",
+        RegexOptions.Multiline
+    )]
+    private static partial Regex MyRegex8();
+
+    [GeneratedRegex(@"public\s+[A-Za-z0-9_]+\s*\(([^)]*)\)", RegexOptions.Singleline)]
+    private static partial Regex MyRegex9();
+
+    [GeneratedRegex(
+        @"public\s+(?:async\s+)?(?:Task(?:<[^>]+>)?|Result(?:<[^>]+>)?|void|bool|int|string|Guid)\s+([A-Za-z0-9_]+)\s*\(",
+        RegexOptions.Multiline
+    )]
+    private static partial Regex MyRegex10();
 }

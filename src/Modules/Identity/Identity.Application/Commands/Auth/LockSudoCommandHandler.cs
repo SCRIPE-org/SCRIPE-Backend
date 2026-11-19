@@ -10,7 +10,8 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Handles <see cref="LockSudoCommand"/> by revoking the session-bound Sudo ticket in distributed cache.
 /// </summary>
-public sealed class LockSudoCommandHandler : IRequestHandler<LockSudoCommand, Result<SudoLockResponseDto>>
+public sealed class LockSudoCommandHandler
+    : IRequestHandler<LockSudoCommand, Result<SudoLockResponseDto>>
 {
     private readonly ISudoService _sudoService;
     private readonly ICurrentUser _currentUser;

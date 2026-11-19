@@ -7,121 +7,115 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Partial implementation of <see cref="ProcessOidcCallbackCommandHandler"/>.
+/// Session issuance half of <see cref="ProcessOidcCallbackCommandHandler"/>.
 /// </summary>
 public sealed partial class ProcessOidcCallbackCommandHandler
 {
-    private async Task<Result<OidcAuthResult>> IssueAdminTokensAsync(
+    /// <summary>
+    /// Finishes an admin login through the shared <see cref="IExternalAdminSessionService"/>
+    /// (lockout, suspension, hybrid IdP MFA trust, token issuance).
+    /// </summary>
+    private async Task<Result<OidcAuthResult>> CompleteAdminLoginAsync(
         Guid adminId,
         OidcUserInfo userInfo,
+        bool staySignedIn,
         string? ipAddress,
         CancellationToken ct
     )
     {
-        var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
-        if (admin == null)
-        {
-            return Result.Failure<OidcAuthResult>(
-                Error.Validation(ErrorCodes.ValidationFailed, _l["auth.accountDeactivated"])
-            );
-        }
-
-        if (admin.Tenant != null && admin.Tenant.IsSuspended)
-        {
-            return Result.Failure<OidcAuthResult>(
-                Error.Validation(ErrorCodes.ValidationFailed, _l["auth.tenantSuspended"])
-            );
-        }
-
-        if (!admin.IsActive)
-        {
-            return Result.Failure<OidcAuthResult>(
-                Error.Validation(ErrorCodes.ValidationFailed, _l["auth.accountDeactivated"])
-            );
-        }
-
-        var tokenData = _adminSecurityService.ExtractTokenData(admin);
-
-        _permissionCache.PrimeCache(
-            admin.Id,
-            tokenData.Roles,
-            tokenData.Permissions,
-            tokenData.RestrictedFields,
-            tokenData.PermissionScopes,
-            tokenData.IsSystemProtectedAdmin
+        var outcome = await _adminSessionService.CompleteLoginAsync(
+            adminId,
+            source: "oidc",
+            trustIdpMfa: userInfo.TrustIdpMfa,
+            mfaSatisfied: userInfo.MfaSatisfied,
+            staySignedIn,
+            ipAddress,
+            ct
         );
+        if (!outcome.IsSuccess)
+            return Result.Failure<OidcAuthResult>(outcome.Error);
 
-        var accessToken = _jwtService.GenerateAdminToken(
-            admin.Id,
-            admin.Username,
-            tokenData.TenantId,
-            tokenData.HierarchyPath
-        );
-        var refreshTokenValue = _jwtService.GenerateRefreshToken();
-
-        var refreshToken = new RefreshToken
-        {
-            Id = Guid.NewGuid(),
-            AdminId = admin.Id,
-            Token = refreshTokenValue,
-            CreatedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddDays(7),
-            IpAddress = ipAddress,
-        };
-
-        await _refreshTokenRepository.AddAsync(refreshToken, ct);
-
-        admin.LastLoginAt = DateTime.UtcNow;
-        _adminRepository.Update(admin);
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        string? subscriptionStatus = null;
-        string? gracePhase = null;
-        string? editionName = null;
-        if (admin.TenantId.HasValue)
-        {
-            var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                admin.TenantId.Value,
-                ct
-            );
-            if (subInfo != null)
-            {
-                subscriptionStatus = subInfo.Status;
-                gracePhase = subInfo.GracePhase;
-                editionName = subInfo.EditionName;
-            }
-        }
-
-        return new OidcAuthResult(
-            RequiresWorkspaceSelection: false,
-            Type: "admin",
-            AccessToken: accessToken,
-            RefreshToken: refreshTokenValue,
-            ExpiresAt: DateTime.UtcNow.AddHours(1),
-            ProviderName: userInfo.ProviderName,
-            Email: userInfo.Email,
-            SubscriptionStatus: subscriptionStatus,
-            GracePhase: gracePhase,
-            EditionName: editionName
+        return OidcAuthResult.FromExternalLogin(
+            outcome.Value,
+            userInfo.ProviderName,
+            userInfo.Email
         );
     }
 
     private async Task<Result<OidcAuthResult>> IssueUserTokensAsync(
         Guid userId,
         OidcUserInfo userInfo,
+        bool staySignedIn,
         string? ipAddress,
         CancellationToken ct
     )
     {
-        var user = await _userRepository.GetByIdAsync(userId, ct);
-        if (user == null || !user.IsActive)
+        var user = await _userRepository.GetByIdTrackedWithTenantAsync(userId, ct);
+        if (user is null || user.IsDeleted || !user.IsActive || !user.IsAccountActivated)
         {
             return Result.Failure<OidcAuthResult>(
-                Error.Validation(ErrorCodes.ValidationFailed, _l["auth.accountDeactivated"])
+                Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"])
             );
         }
 
-        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username);
+        if (userInfo.TenantId.HasValue && user.TenantId != userInfo.TenantId.Value)
+        {
+            return Result.Failure<OidcAuthResult>(
+                Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["sso.invalidExternalLogin"])
+            );
+        }
+
+        if (user.Tenant is null || !user.Tenant.IsActive || user.Tenant.IsDeleted)
+        {
+            return Result.Failure<OidcAuthResult>(
+                Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"])
+            );
+        }
+
+        if (user.Tenant.IsSuspended)
+        {
+            var locKey =
+                user.Tenant.SuspensionType == "Canceled"
+                    ? "auth.tenantCanceled"
+                    : "auth.tenantSuspended";
+            return Result.Failure<OidcAuthResult>(
+                Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey])
+            );
+        }
+
+        if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
+        {
+            return Result.Failure<OidcAuthResult>(
+                Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"])
+            );
+        }
+
+        if (user.IsTwoFactorEnabled && !(userInfo.TrustIdpMfa || userInfo.MfaSatisfied))
+        {
+            if (_twoFactorTickets is null)
+            {
+                return Result.Failure<OidcAuthResult>(
+                    Error.Unauthorized(ErrorCodes.ValidationFailed, _l["auth.twoFactorRequired"])
+                );
+            }
+
+            var pendingToken = await _twoFactorTickets.IssueForUserAsync(
+                user.Id,
+                "oidc",
+                staySignedIn,
+                ct
+            );
+            return new OidcAuthResult(
+                RequiresWorkspaceSelection: false,
+                ProviderName: userInfo.ProviderName,
+                Email: userInfo.Email,
+                Requires2FA: true,
+                TwoFactorPendingToken: pendingToken,
+                StaySignedIn: staySignedIn
+            );
+        }
+
+        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, user.TenantId);
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
         var refreshToken = new RefreshToken
@@ -130,7 +124,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             UserId = user.Id,
             Token = refreshTokenValue,
             CreatedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddDays(7),
+            ExpiresAt = DateTime.UtcNow.AddDays(staySignedIn ? 30 : 7),
             IpAddress = ipAddress,
         };
 
@@ -146,7 +140,8 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             RefreshToken: refreshTokenValue,
             ExpiresAt: DateTime.UtcNow.AddHours(1),
             ProviderName: userInfo.ProviderName,
-            Email: userInfo.Email
+            Email: userInfo.Email,
+            StaySignedIn: staySignedIn
         );
     }
 }

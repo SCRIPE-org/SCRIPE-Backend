@@ -1,13 +1,7 @@
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
-using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
-using Identity.Domain.Entities;
 using Identity.Domain.Enums;
-using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Auth;
@@ -17,13 +11,31 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed partial class VerifyPhoneOtpLoginCommandHandler
 {
-    // ── Single-admin OTP verification (tenant-scoped path) ────────────────────────
+    // ── Single-admin OTP verification (tenant-scoped path + single-workspace discovery) ──
     private async Task<Result<TokenResponse>> VerifySingleAdminAsync(
         Identity.Domain.Entities.Admin admin,
         VerifyPhoneOtpLoginCommand request,
         CancellationToken ct
     )
     {
+        // Gate: tenant status (parity with password login).
+        if (!IsTenantUsable(admin))
+        {
+            await _auditService.LogLoginAttemptAsync(
+                request.Identifier,
+                false,
+                true,
+                "Tenant is deactivated or suspended",
+                ct
+            );
+            return Error.Unauthorized(
+                ErrorCodes.AccountDeactivated,
+                admin.Tenant!.IsSuspended
+                    ? _l["auth.tenantSuspended"]
+                    : _l["auth.tenantDeactivated"]
+            );
+        }
+
         if (!admin.IsActive)
         {
             await _auditService.LogLoginAttemptAsync(
@@ -33,7 +45,7 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
                 "Account deactivated",
                 ct
             );
-            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.accountDeactivated"]);
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         }
 
         if (!admin.IsAccountActivated)
@@ -46,7 +58,7 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
                 ct
             );
             return Error.Unauthorized(
-                ErrorCodes.InvalidCredentials,
+                ErrorCodes.AccountNotActivated,
                 _l["auth.accountNotActivated"]
             );
         }
@@ -60,9 +72,10 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
                 "Account locked out",
                 ct
             );
-            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.accountLocked"]);
+            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
         }
 
+        // Single-use + attempt cap are enforced atomically inside IOtpService.
         var otpResult = await _otpService.VerifyOtpAsync(
             admin.Email,
             request.Code,
@@ -90,123 +103,69 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
         return await IssueTokenAsync(admin, request, ct);
     }
 
-    // ── Token issuance (shared between single and selected workspace paths) ───────
+    // ── Token issuance (shared with magic link via PasswordlessSessionIssuer) ─────
     private async Task<Result<TokenResponse>> IssueTokenAsync(
         Identity.Domain.Entities.Admin admin,
         VerifyPhoneOtpLoginCommand request,
         CancellationToken ct
     )
     {
-        // Check if 2FA is enabled — return challenge
-        if (admin.IsTwoFactorEnabled)
-        {
-            return new TokenResponse(
-                AccessToken: null!,
-                RefreshToken: null!,
-                ExpiresAt: DateTime.MinValue,
-                Requires2FA: true
-            );
-        }
-
-        // Load full role/permission graph
-        var adminWithRoles = await _adminRepository.GetWithRolesAsync(admin.Id, ct);
-        if (adminWithRoles is null)
-            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
-
-        var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
-
-        // Prime permission cache
-        _permissionCache.PrimeCache(
-            admin.Id,
-            tokenData.Roles,
-            tokenData.Permissions,
-            tokenData.RestrictedFields,
-            tokenData.PermissionScopes,
-            tokenData.IsSystemProtectedAdmin
+        var issued = await _sessionIssuer.IssueAsync(
+            admin,
+            TwoFactorSource,
+            request.StaySignedIn,
+            request.DeviceInfo,
+            request.IpAddress,
+            ct
         );
+        if (!issued.IsSuccess)
+            return issued;
 
-        // Generate tokens
-        var accessToken = _jwtService.GenerateAdminToken(
-            admin.Id,
-            admin.Username,
-            tokenData.TenantId,
-            tokenData.HierarchyPath,
-            admin.MustChangePassword
-        );
-        var refreshTokenValue = _jwtService.GenerateRefreshToken();
+        var response = issued.Value;
 
-        // Store refresh token
-        var refreshToken = new RefreshToken
+        // 2FA challenge: no session yet — the audit entry is written by the 2FA completion step.
+        if (response.Requires2FA)
+            return response;
+
+        try
         {
-            Id = Guid.NewGuid(),
-            AdminId = admin.Id,
-            Token = refreshTokenValue,
-            CreatedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddDays(7),
-            DeviceInfo = request.DeviceInfo,
-            IpAddress = request.IpAddress,
-        };
-        await _refreshTokenRepository.AddAsync(refreshToken, ct);
-
-        // Update login metadata
-        admin.LastLoginAt = DateTime.UtcNow;
-        admin.FailedLoginAttempts = 0;
-        admin.LockoutEnd = null;
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        // Audit (fire-and-forget)
-        _ = _auditService
-            .LogLoginAttemptAsync(
+            await _auditService.LogLoginAttemptAsync(
                 request.Identifier,
                 true,
                 true,
                 "Phone OTP",
                 CancellationToken.None
-            )
-            .ContinueWith(
-                t =>
-                    _logger.LogWarning(
-                        t.Exception,
-                        "Audit log failed for phone OTP login: {Identifier}",
-                        request.Identifier
-                    ),
-                TaskContinuationOptions.OnlyOnFaulted
             );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Audit log failed for phone OTP login (admin {AdminId})",
+                admin.Id
+            );
+        }
 
         // Subscription status
-        string? subscriptionStatus = null;
-        string? gracePhase = null;
-        string? editionName = null;
-
         if (admin.TenantId.HasValue)
         {
             var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
                 admin.TenantId.Value,
                 ct
             );
-            if (subInfo != null)
+            if (subInfo is not null)
             {
-                subscriptionStatus = subInfo.Status;
-                gracePhase = subInfo.GracePhase;
-                editionName = subInfo.EditionName;
+                response = response with
+                {
+                    SubscriptionStatus = subInfo.Status,
+                    GracePhase = subInfo.GracePhase,
+                    EditionName = subInfo.EditionName,
+                };
             }
         }
 
-        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(
-            adminWithRoles
-        );
-
         _logger.LogInformation("Admin {AdminId} logged in via phone OTP", admin.Id);
 
-        return new TokenResponse(
-            AccessToken: accessToken,
-            RefreshToken: refreshTokenValue,
-            ExpiresAt: DateTime.UtcNow.AddHours(1),
-            MustChangePassword: admin.MustChangePassword,
-            SubscriptionStatus: subscriptionStatus,
-            GracePhase: gracePhase,
-            EditionName: editionName,
-            UserProfile: userProfile
-        );
+        return response;
     }
 }

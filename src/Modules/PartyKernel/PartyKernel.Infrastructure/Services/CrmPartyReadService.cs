@@ -37,13 +37,20 @@ public sealed class CrmPartyReadService : ICrmPartyReadService
     )
     {
         var tenantId = _currentUser.EffectiveTenantId;
-        var contactPoints = await _dbContext.ContactPoints
-            .AsNoTracking()
+        var contactPoints = await _dbContext
+            .ContactPoints.AsNoTracking()
             .Where(cp => cp.PartyId == partyId && cp.TenantId == tenantId && !cp.IsDeleted)
             .ToListAsync(cancellationToken);
 
         return contactPoints
-            .Select(cp => new CrmPartyContactPointDto(cp.Id, cp.PartyId, cp.Type.ToString(), cp.Value, cp.IsPrimary, true))
+            .Select(cp => new CrmPartyContactPointDto(
+                cp.Id,
+                cp.PartyId,
+                cp.Type.ToString(),
+                cp.Value,
+                cp.IsPrimary,
+                true
+            ))
             .ToList();
     }
 
@@ -53,14 +60,23 @@ public sealed class CrmPartyReadService : ICrmPartyReadService
     )
     {
         var tenantId = _currentUser.EffectiveTenantId;
-        var relationships = await _dbContext.PartyRelationships
-            .AsNoTracking()
-            .Where(r => (r.SourcePartyId == partyId || r.TargetPartyId == partyId) && r.TenantId == tenantId && !r.IsDeleted)
+        var relationships = await _dbContext
+            .PartyRelationships.AsNoTracking()
+            .Where(r =>
+                (r.SourcePartyId == partyId || r.TargetPartyId == partyId)
+                && r.TenantId == tenantId
+                && !r.IsDeleted
+            )
             .ToListAsync(cancellationToken);
 
         return relationships
             .Select(r => new CrmPartyDatedRelationshipDto(
-                r.Id, r.SourcePartyId, r.TargetPartyId, r.RelationshipType.ToString(), r.ValidFrom, r.ValidTo
+                r.Id,
+                r.SourcePartyId,
+                r.TargetPartyId,
+                r.RelationshipType.ToString(),
+                r.ValidFrom,
+                r.ValidTo
             ))
             .ToList();
     }
@@ -85,7 +101,13 @@ public sealed class CrmPartyReadService : ICrmPartyReadService
             return Array.Empty<CrmPartyMaskedSummaryDto>();
 
         return await PartyCandidateSearchEngine.FindCandidatePartiesAsync(
-            _dbContext, tenantId.Value, searchTerm, partyKind, includeEmail, includePhone, cancellationToken
+            _dbContext,
+            tenantId.Value,
+            searchTerm,
+            partyKind,
+            includeEmail,
+            includePhone,
+            cancellationToken
         );
     }
 
@@ -99,15 +121,23 @@ public sealed class CrmPartyReadService : ICrmPartyReadService
         CancellationToken cancellationToken = default
     ) =>
         PartySummaryBatchHydrator.GetPartySummariesBatchAsync(
-            _dbContext, _currentUser.EffectiveTenantId, partyIds, cancellationToken
+            _dbContext,
+            _currentUser.EffectiveTenantId,
+            partyIds,
+            cancellationToken
         );
 
-    public Task<IReadOnlyDictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>> GetPartyContactPointsBatchAsync(
+    public Task<
+        IReadOnlyDictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>
+    > GetPartyContactPointsBatchAsync(
         IReadOnlyCollection<Guid> partyIds,
         CancellationToken cancellationToken = default
     ) =>
         PartySummaryBatchHydrator.GetPartyContactPointsBatchAsync(
-            _dbContext, _currentUser.EffectiveTenantId, partyIds, cancellationToken
+            _dbContext,
+            _currentUser.EffectiveTenantId,
+            partyIds,
+            cancellationToken
         );
 
     public async Task<IReadOnlyList<Guid>> SearchPartyIdsAsync(
@@ -154,7 +184,12 @@ public sealed class CrmPartyReadService : ICrmPartyReadService
         }
 
         return await PartyNaturalKeyBatchResolver.ResolvePartyIdsBatchAsync(
-            _dbContext, tenantId.Value, partyKind, names, emails, cancellationToken
+            _dbContext,
+            tenantId.Value,
+            partyKind,
+            names,
+            emails,
+            cancellationToken
         );
     }
 }

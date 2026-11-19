@@ -287,7 +287,9 @@ public abstract class EfCoreEntityDataExchangeProviderBase<TEntity, TDbContext>(
     /// row number, preventing N+1 per-row database round-trips during Update/Upsert execution.
     /// Override to preload entities by module-specific natural keys when applicable.
     /// </summary>
-    protected virtual async ValueTask<IReadOnlyDictionary<int, TEntity>> PreloadExistingEntitiesAsync(
+    protected virtual async ValueTask<
+        IReadOnlyDictionary<int, TEntity>
+    > PreloadExistingEntitiesAsync(
         IReadOnlyList<DataExchangeRowPayload> rows,
         DataExchangeExecutionContext context
     )
@@ -295,7 +297,10 @@ public abstract class EfCoreEntityDataExchangeProviderBase<TEntity, TDbContext>(
         var idByRowNumber = new Dictionary<int, Guid>();
         foreach (var row in rows)
         {
-            if (Guid.TryParse(GetValue(row.Values, "Id"), out var entityId) && entityId != Guid.Empty)
+            if (
+                Guid.TryParse(GetValue(row.Values, "Id"), out var entityId)
+                && entityId != Guid.Empty
+            )
             {
                 idByRowNumber[row.RowNumber] = entityId;
             }
@@ -546,12 +551,7 @@ public abstract class EfCoreEntityDataExchangeProviderBase<TEntity, TDbContext>(
 
             foreach (var entity in page)
             {
-                yield return BuildExportRow(
-                    entity,
-                    descriptor,
-                    selected,
-                    query.RestrictedFields
-                );
+                yield return BuildExportRow(entity, descriptor, selected, query.RestrictedFields);
             }
 
             var last = page[^1];

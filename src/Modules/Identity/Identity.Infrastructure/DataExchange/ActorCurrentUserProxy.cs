@@ -5,11 +5,8 @@ namespace Identity.Infrastructure.DataExchange;
 /// <summary>
 /// Wraps <see cref="ICurrentUser"/> during bulk data-exchange imports to bind audit tracking to a specific actor and tenant.
 /// </summary>
-internal sealed class ActorCurrentUserProxy(
-    ICurrentUser inner,
-    Guid actorUserId,
-    Guid tenantId
-) : ICurrentUser
+internal sealed class ActorCurrentUserProxy(ICurrentUser inner, Guid actorUserId, Guid tenantId)
+    : ICurrentUser
 {
     /// <inheritdoc />
     public Guid? Id => actorUserId;

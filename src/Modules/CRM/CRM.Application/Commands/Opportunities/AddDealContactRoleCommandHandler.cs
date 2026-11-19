@@ -224,7 +224,11 @@ public sealed class AddDealContactRoleCommandHandler
         if (_contactRepository != null)
         {
             var contactRef = await _contactRepository.GetByPersonPartyIdAsync(contactPartyGuid, ct);
-            if (contactRef != null && contactRef.TenantId == tenantId.Value && !contactRef.IsDeleted)
+            if (
+                contactRef != null
+                && contactRef.TenantId == tenantId.Value
+                && !contactRef.IsDeleted
+            )
             {
                 jobTitle = contactRef.JobTitleSnapshot;
             }

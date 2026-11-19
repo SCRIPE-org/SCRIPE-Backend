@@ -19,7 +19,11 @@ public sealed record InspectDataExchangeUploadCommand(
     string FileName,
     bool MultiSheet = false,
     string? IdempotencyKey = null
-) : ICommand<DataExchangeInspectResponseDto>, IIdempotentCommand, ICustomIdempotencyFingerprint, IRequireFeature
+)
+    : ICommand<DataExchangeInspectResponseDto>,
+        IIdempotentCommand,
+        ICustomIdempotencyFingerprint,
+        IRequireFeature
 {
     public string RequiredFeatureName => "DataTransfer.Import";
 
@@ -81,7 +85,11 @@ public sealed class InspectDataExchangeUploadCommandHandler(IDataExchangeOrchest
 public sealed record ExecuteDataExchangeImportCommand(
     DataExchangeExecuteImportRequestDto Request,
     string? IdempotencyKey = null
-) : ICommand<DataExchangeExecuteImportResponseDto>, IIdempotentCommand, IContainsSecretsInResponse, IRequireFeature
+)
+    : ICommand<DataExchangeExecuteImportResponseDto>,
+        IIdempotentCommand,
+        IContainsSecretsInResponse,
+        IRequireFeature
 {
     public string RequiredFeatureName => "DataTransfer.Import";
 
@@ -93,7 +101,10 @@ public sealed record ExecuteDataExchangeImportCommand(
 /// Handles <see cref="ExecuteDataExchangeImportCommand"/> via <see cref="IDataExchangeOrchestrator"/>.
 /// </summary>
 public sealed class ExecuteDataExchangeImportCommandHandler(IDataExchangeOrchestrator orchestrator)
-    : IRequestHandler<ExecuteDataExchangeImportCommand, Result<DataExchangeExecuteImportResponseDto>>
+    : IRequestHandler<
+        ExecuteDataExchangeImportCommand,
+        Result<DataExchangeExecuteImportResponseDto>
+    >
 {
     public Task<Result<DataExchangeExecuteImportResponseDto>> Handle(
         ExecuteDataExchangeImportCommand request,
@@ -158,10 +169,10 @@ public sealed class EnqueueDataExchangeExportCommandHandler(IDataExchangeOrchest
 /// <summary>
 /// Requests cancellation of a queued or actively running Data Exchange job, releasing unused quota holds.
 /// </summary>
-public sealed record CancelDataTransferJobCommand(
-    Guid JobId,
-    string? IdempotencyKey = null
-) : ICommand<DataTransferJobDto>, IIdempotentCommand, IRequireFeature
+public sealed record CancelDataTransferJobCommand(Guid JobId, string? IdempotencyKey = null)
+    : ICommand<DataTransferJobDto>,
+        IIdempotentCommand,
+        IRequireFeature
 {
     public string RequiredFeatureName => "DataTransfer.Access";
 
@@ -224,8 +235,9 @@ public sealed record SetDefaultDataExchangePresetCommand(
 /// <summary>
 /// Handles <see cref="SetDefaultDataExchangePresetCommand"/> via <see cref="IDataExchangeOrchestrator"/>.
 /// </summary>
-public sealed class SetDefaultDataExchangePresetCommandHandler(IDataExchangeOrchestrator orchestrator)
-    : IRequestHandler<SetDefaultDataExchangePresetCommand, Result<DataExchangeSavedPresetDto>>
+public sealed class SetDefaultDataExchangePresetCommandHandler(
+    IDataExchangeOrchestrator orchestrator
+) : IRequestHandler<SetDefaultDataExchangePresetCommand, Result<DataExchangeSavedPresetDto>>
 {
     public Task<Result<DataExchangeSavedPresetDto>> Handle(
         SetDefaultDataExchangePresetCommand request,
@@ -236,10 +248,10 @@ public sealed class SetDefaultDataExchangePresetCommandHandler(IDataExchangeOrch
 /// <summary>
 /// Soft-deletes a tenant-scoped saved column-mapping preset.
 /// </summary>
-public sealed record DeleteDataExchangePresetCommand(
-    Guid PresetId,
-    string? IdempotencyKey = null
-) : ICommand, IIdempotentCommand, IRequireFeature
+public sealed record DeleteDataExchangePresetCommand(Guid PresetId, string? IdempotencyKey = null)
+    : ICommand,
+        IIdempotentCommand,
+        IRequireFeature
 {
     public string RequiredFeatureName => "DataTransfer.Access";
 

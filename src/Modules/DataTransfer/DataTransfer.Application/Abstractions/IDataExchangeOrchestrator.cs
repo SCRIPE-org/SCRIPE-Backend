@@ -99,10 +99,7 @@ public interface IDataExchangeOrchestrator
     /// <param name="jobId">Job identifier.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Updated job DTO.</returns>
-    Task<Result<DataTransferJobDto>> CancelJobAsync(
-        Guid jobId,
-        CancellationToken ct = default
-    );
+    Task<Result<DataTransferJobDto>> CancelJobAsync(Guid jobId, CancellationToken ct = default);
 
     /// <summary>Lists saved mapping presets for the current tenant.</summary>
     /// <param name="entityKey">Optional entity filter.</param>

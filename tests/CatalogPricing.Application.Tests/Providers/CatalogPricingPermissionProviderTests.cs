@@ -80,8 +80,7 @@ public class CatalogPricingPermissionProviderTests
     {
         var def = _sut.GetPermissions().SingleOrDefault(d => d.Resource == resource);
 
-        def.Should()
-            .NotBeNull();
+        def.Should().NotBeNull();
         def!.Action.Should().Be(action);
         $"{def.Resource}.{def.Action}".Should().Be($"{resource}.{action}");
     }

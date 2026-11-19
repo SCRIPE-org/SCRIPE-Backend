@@ -43,25 +43,21 @@ public static partial class ReservationMaps
             Id = ids is not null ? ids.Encrypt(entity.Id) : entity.Id.ToString("D"),
             ReservationNumber = entity.ReservationNumber,
             Status = entity.Status,
-            ResourceId =
-                ids is not null
-                    ? ids.Encrypt(entity.ResourceId)
-                    : entity.ResourceId.ToString("D"),
+            ResourceId = ids is not null
+                ? ids.Encrypt(entity.ResourceId)
+                : entity.ResourceId.ToString("D"),
             RequestedStartUtc = entity.RequestedStartUtc,
             RequestedEndUtc = entity.RequestedEndUtc,
             Quantity = entity.Quantity,
-            CustomerPartyId =
-                ids is not null
-                    ? ids.Encrypt(entity.CustomerPartyId)
-                    : entity.CustomerPartyId.ToString("D"),
-            BookerPartyId =
-                ids is not null
-                    ? ids.Encrypt(entity.BookerPartyId)
-                    : entity.BookerPartyId.ToString("D"),
-            PayerPartyId =
-                ids is not null
-                    ? ids.Encrypt(entity.PayerPartyId)
-                    : entity.PayerPartyId.ToString("D"),
+            CustomerPartyId = ids is not null
+                ? ids.Encrypt(entity.CustomerPartyId)
+                : entity.CustomerPartyId.ToString("D"),
+            BookerPartyId = ids is not null
+                ? ids.Encrypt(entity.BookerPartyId)
+                : entity.BookerPartyId.ToString("D"),
+            PayerPartyId = ids is not null
+                ? ids.Encrypt(entity.PayerPartyId)
+                : entity.PayerPartyId.ToString("D"),
             PriceSnapshotId = entity.PriceSnapshotId.HasValue
                 ? (
                     ids is not null

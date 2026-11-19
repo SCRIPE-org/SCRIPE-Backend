@@ -15,6 +15,7 @@ public sealed class GetOidcProfileClaimsQueryHandler
     private readonly IUserRepository _userRepository;
     private readonly IAdminRepository _adminRepository;
     private readonly ILocalizer _l;
+    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetOidcProfileClaimsQueryHandler"/>.
@@ -25,12 +26,14 @@ public sealed class GetOidcProfileClaimsQueryHandler
     public GetOidcProfileClaimsQueryHandler(
         IUserRepository userRepository,
         IAdminRepository adminRepository,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ITenantRepository? tenantRepository = null
     )
     {
         _userRepository = userRepository;
         _adminRepository = adminRepository;
         _l = localizer;
+        _tenantRepository = tenantRepository;
     }
 
     /// <summary>
@@ -53,11 +56,34 @@ public sealed class GetOidcProfileClaimsQueryHandler
 
         if (request.IsAdmin)
         {
-            var admin = await _adminRepository.GetByIdAsync(request.UserId);
-            if (admin == null || !admin.IsActive || admin.IsDeleted)
+            var admin = await _adminRepository.GetByIdIgnoreFiltersAsync(
+                request.UserId,
+                cancellationToken
+            );
+            if (
+                admin is null
+                || !admin.IsActive
+                || admin.IsDeleted
+                || !admin.IsAccountActivated
+                || (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+            )
             {
                 return Error.Problem(
                     _l["auth.accountDeactivated"] ?? "Admin user not found or inactive"
+                );
+            }
+
+            if (
+                admin.TenantId.HasValue
+                && _tenantRepository is not null
+                && !await _tenantRepository.IsActiveTenantAsync(
+                    admin.TenantId.Value,
+                    cancellationToken
+                )
+            )
+            {
+                return Error.Problem(
+                    _l["auth.tenantSuspended"] ?? "Tenant is inactive or suspended"
                 );
             }
 
@@ -71,10 +97,29 @@ public sealed class GetOidcProfileClaimsQueryHandler
         }
         else
         {
-            var user = await _userRepository.GetByIdAsync(request.UserId);
-            if (user == null || !user.IsActive || user.IsDeleted)
+            var user = await _userRepository.GetByIdIgnoreFiltersAsync(
+                request.UserId,
+                cancellationToken
+            );
+            if (
+                user is null
+                || !user.IsActive
+                || user.IsDeleted
+                || !user.IsAccountActivated
+                || (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
+            )
             {
                 return Error.Problem(_l["auth.accountDeactivated"] ?? "User not found or inactive");
+            }
+
+            if (
+                _tenantRepository is not null
+                && !await _tenantRepository.IsActiveTenantAsync(user.TenantId, cancellationToken)
+            )
+            {
+                return Error.Problem(
+                    _l["auth.tenantSuspended"] ?? "Tenant is inactive or suspended"
+                );
             }
 
             email = user.Email;

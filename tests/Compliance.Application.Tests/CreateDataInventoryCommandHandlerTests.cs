@@ -50,9 +50,7 @@ public sealed class CreateDataInventoryCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         saved.Should().NotBeNull();
-        saved!
-            .TenantId.Should()
-            .BeNull();
+        saved!.TenantId.Should().BeNull();
     }
 
     [Fact]

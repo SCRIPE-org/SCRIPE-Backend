@@ -36,9 +36,8 @@ public static partial class SchedulableResourceMaps
     public static PublicationStatus IdentityPublicationStatus(PublicationStatus value) => value;
 
     /// <summary>Identity converter for <see cref="BookingSlotPolicyResponse"/> properties.</summary>
-    public static BookingSlotPolicyResponse? IdentitySlotPolicy(
-        BookingSlotPolicyResponse? value
-    ) => value;
+    public static BookingSlotPolicyResponse? IdentitySlotPolicy(BookingSlotPolicyResponse? value) =>
+        value;
 
     /// <summary>Identity converter for <see cref="DateTime"/> properties.</summary>
     public static DateTime IdentityDateTime(DateTime value) => value;
@@ -76,10 +75,9 @@ public static partial class SchedulableResourceMaps
         return new SchedulableResourceModel
         {
             Id = ids is not null ? ids.Encrypt(entity.Id) : entity.Id.ToString("D"),
-            FacilityResourceProfileId =
-                ids is not null
-                    ? ids.Encrypt(entity.FacilityResourceProfileId)
-                    : entity.FacilityResourceProfileId.ToString("D"),
+            FacilityResourceProfileId = ids is not null
+                ? ids.Encrypt(entity.FacilityResourceProfileId)
+                : entity.FacilityResourceProfileId.ToString("D"),
             Name = entity.Name,
             Description = entity.Description,
             ParentSchedulableResourceId = entity.ParentSchedulableResourceId.HasValue
@@ -100,8 +98,9 @@ public static partial class SchedulableResourceMaps
             CreatedAt = entity.CreatedAt,
             ModifiedAt = entity.ModifiedAt,
             SlotPolicy = slotPolicy,
-            RowVersionBase64 =
-                entity.RowVersion is not null ? Convert.ToBase64String(entity.RowVersion) : null,
+            RowVersionBase64 = entity.RowVersion is not null
+                ? Convert.ToBase64String(entity.RowVersion)
+                : null,
             ImageUrl = entity.ImageUrl,
             PhotoMetadata = entity.PhotoMetadata,
         };
@@ -135,7 +134,9 @@ public static partial class SchedulableResourceMaps
             dto.CreatedAt,
             dto.ModifiedAt,
             dto.SlotPolicy,
-            dto.RowVersionBase64 is not null ? Convert.FromBase64String(dto.RowVersionBase64) : null,
+            dto.RowVersionBase64 is not null
+                ? Convert.FromBase64String(dto.RowVersionBase64)
+                : null,
             dto.ImageUrl,
             dto.PhotoMetadata
         );

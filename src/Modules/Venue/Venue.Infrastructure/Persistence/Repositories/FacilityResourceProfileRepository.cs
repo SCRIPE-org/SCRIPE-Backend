@@ -35,8 +35,7 @@ public class FacilityResourceProfileRepository
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
 
-        var query = AsNoTracking()
-            .Where(new NotDeletedSpec<FacilityResourceProfile>());
+        var query = AsNoTracking().Where(new NotDeletedSpec<FacilityResourceProfile>());
 
         if (allowedIds != null)
         {

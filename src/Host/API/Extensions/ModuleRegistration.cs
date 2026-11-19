@@ -7,6 +7,7 @@ using Compliance.Infrastructure;
 using Core.Application;
 using CRM.Infrastructure;
 using CustomFields.Infrastructure;
+using DataTransfer.Infrastructure;
 using Entitlements.Infrastructure;
 using Finance.Infrastructure;
 using Hrms.Infrastructure;
@@ -21,7 +22,6 @@ using PartyKernel.Infrastructure;
 using Plugins.Infrastructure;
 using Venue.Infrastructure;
 using WorkManagement.Infrastructure;
-using DataTransfer.Infrastructure;
 
 namespace API.Extensions;
 

@@ -7,8 +7,7 @@ namespace Venue.Application.Validators;
 /// <summary>
 /// Validates reservation target, revocation reason length, and optional idempotency key bounds when revoking guest access.
 /// </summary>
-public sealed class RevokeGuestAccessCommandValidator
-    : AbstractValidator<RevokeGuestAccessCommand>
+public sealed class RevokeGuestAccessCommandValidator : AbstractValidator<RevokeGuestAccessCommand>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="RevokeGuestAccessCommandValidator"/> class.

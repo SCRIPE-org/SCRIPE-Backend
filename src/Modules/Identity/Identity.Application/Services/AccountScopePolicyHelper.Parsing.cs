@@ -107,4 +107,101 @@ internal static partial class AccountScopePolicyHelper
         var idx = code.IndexOfAny(['.', ':']);
         return idx > 0 ? code[..idx] : "Identity";
     }
+
+    internal static bool TryValidateRequestedPermissions(
+        IReadOnlyList<string>? requested,
+        CallerCapabilityContext capability,
+        bool defaultToReadOnlyWhenNull,
+        out List<string> normalized,
+        out Error? error
+    )
+    {
+        normalized = [];
+        error = null;
+
+        if (requested is null || requested.Count == 0)
+        {
+            if (defaultToReadOnlyWhenNull)
+            {
+                normalized = capability
+                    .EffectivePermissions.Where(static c =>
+                        c.EndsWith(".view", StringComparison.OrdinalIgnoreCase)
+                        || c.EndsWith(".read", StringComparison.OrdinalIgnoreCase)
+                    )
+                    .OrderBy(static c => c, StringComparer.OrdinalIgnoreCase)
+                    .Take(5)
+                    .ToList();
+
+                if (normalized.Count == 0)
+                {
+                    normalized = capability
+                        .EffectivePermissions.OrderBy(
+                            static c => c,
+                            StringComparer.OrdinalIgnoreCase
+                        )
+                        .Take(3)
+                        .ToList();
+                }
+            }
+
+            if (normalized.Count == 0)
+            {
+                error = Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "At least one authorized permission scope is required."
+                );
+                return false;
+            }
+
+            return true;
+        }
+
+        foreach (var raw in requested)
+        {
+            var code = raw?.Trim();
+            if (string.IsNullOrWhiteSpace(code))
+                continue;
+
+            if (code == "*" || code.EndsWith(".*", StringComparison.Ordinal))
+            {
+                error = Error.Forbidden(
+                    "Identity.InsufficientPermissions",
+                    "Wildcard permission scopes are prohibited; select explicit least-privilege permissions."
+                );
+                return false;
+            }
+
+            if (!capability.IsPlatformAdmin && capability.PlatformOnlyCodes.Contains(code))
+            {
+                error = Error.Forbidden(
+                    "Identity.PlatformScopeDenied",
+                    $"Scope '{code}' belongs to the Platform Control Plane and cannot be requested by a Tenant administrator."
+                );
+                return false;
+            }
+
+            if (!capability.EffectivePermissions.Contains(code))
+            {
+                error = Error.Forbidden(
+                    "Identity.InsufficientPermissions",
+                    $"Least-privilege violation: caller does not hold permission '{code}'."
+                );
+                return false;
+            }
+
+            if (!normalized.Contains(code, StringComparer.OrdinalIgnoreCase))
+                normalized.Add(code);
+        }
+
+        if (normalized.Count == 0)
+        {
+            error = Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "At least one valid permission scope is required."
+            );
+            return false;
+        }
+
+        return true;
+    }
 }

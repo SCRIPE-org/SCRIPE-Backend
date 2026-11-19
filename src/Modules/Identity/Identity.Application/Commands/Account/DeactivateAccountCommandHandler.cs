@@ -81,7 +81,10 @@ public sealed class DeactivateAccountCommandHandler
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
         if (request.AdminId != callerId)
-            return Error.Forbidden(ErrorCodes.Forbidden, "Cannot deactivate another administrator account.");
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Cannot deactivate another administrator account."
+            );
 
         var adminWithRoles = await _adminRepository.GetWithRolesAsync(callerId, ct);
         var trackedAdmin = await _adminRepository.GetByIdAsync(callerId, ct) ?? adminWithRoles;
@@ -119,7 +122,9 @@ public sealed class DeactivateAccountCommandHandler
         );
         await _unitOfWork.SaveChangesAsync(ct);
 
-        _cache?.Remove($"admin:principal:{callerId}:{trackedAdmin.TenantId?.ToString() ?? "platform"}");
+        _cache?.Remove(
+            $"admin:principal:{callerId}:{trackedAdmin.TenantId?.ToString() ?? "platform"}"
+        );
         if (trackedAdmin.TenantId.HasValue)
             _cache?.Remove($"admin:principal:{callerId}:platform");
 

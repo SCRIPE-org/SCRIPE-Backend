@@ -96,13 +96,26 @@ public sealed partial class OperationalScopeAccessResolver : IOperationalScopeAc
                 : [];
         }
 
-        var grants = await _grants.GetActiveForAdminAndTenantAsync(_currentUser.Id!.Value, tenantId, ct);
+        var grants = await _grants.GetActiveForAdminAndTenantAsync(
+            _currentUser.Id!.Value,
+            tenantId,
+            ct
+        );
         return distinctTargets
             .Where(target =>
                 grants.Any(grant =>
-                    (grant.TargetKind == OperationalScopeTargetKind.Site && grant.TargetId == target.SiteId)
-                    || (grant.TargetKind == OperationalScopeTargetKind.Facility && grant.TargetId == target.FacilityId)
-                    || (grant.TargetKind == OperationalScopeTargetKind.Resource && grant.TargetId == target.ResourceId)
+                    (
+                        grant.TargetKind == OperationalScopeTargetKind.Site
+                        && grant.TargetId == target.SiteId
+                    )
+                    || (
+                        grant.TargetKind == OperationalScopeTargetKind.Facility
+                        && grant.TargetId == target.FacilityId
+                    )
+                    || (
+                        grant.TargetKind == OperationalScopeTargetKind.Resource
+                        && grant.TargetId == target.ResourceId
+                    )
                 )
             )
             .Select(target => target.ResourceId)
@@ -130,12 +143,22 @@ public sealed partial class OperationalScopeAccessResolver : IOperationalScopeAc
                 : [];
         }
 
-        var grants = await _grants.GetActiveForAdminAndTenantAsync(_currentUser.Id!.Value, tenantId, ct);
+        var grants = await _grants.GetActiveForAdminAndTenantAsync(
+            _currentUser.Id!.Value,
+            tenantId,
+            ct
+        );
         return distinctTargets
             .Where(target =>
                 grants.Any(grant =>
-                    (grant.TargetKind == OperationalScopeTargetKind.Site && grant.TargetId == target.SiteId)
-                    || (grant.TargetKind == OperationalScopeTargetKind.Facility && grant.TargetId == target.FacilityId)
+                    (
+                        grant.TargetKind == OperationalScopeTargetKind.Site
+                        && grant.TargetId == target.SiteId
+                    )
+                    || (
+                        grant.TargetKind == OperationalScopeTargetKind.Facility
+                        && grant.TargetId == target.FacilityId
+                    )
                 )
             )
             .Select(target => target.FacilityId)
@@ -163,11 +186,16 @@ public sealed partial class OperationalScopeAccessResolver : IOperationalScopeAc
                 : [];
         }
 
-        var grants = await _grants.GetActiveForAdminAndTenantAsync(_currentUser.Id!.Value, tenantId, ct);
+        var grants = await _grants.GetActiveForAdminAndTenantAsync(
+            _currentUser.Id!.Value,
+            tenantId,
+            ct
+        );
         return distinctTargets
             .Where(target =>
                 grants.Any(grant =>
-                    grant.TargetKind == OperationalScopeTargetKind.Site && grant.TargetId == target.SiteId
+                    grant.TargetKind == OperationalScopeTargetKind.Site
+                    && grant.TargetId == target.SiteId
                 )
             )
             .Select(target => target.SiteId)

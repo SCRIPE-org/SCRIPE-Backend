@@ -15,9 +15,7 @@ public sealed class MarkReservationNoShowCommandValidator
     public MarkReservationNoShowCommandValidator()
     {
         RuleFor(v => v.ReservationId).NotEmpty();
-        RuleFor(v => v.IdempotencyKey)
-            .NotEmpty()
-            .MaximumLength(IdempotencyConstants.MaxKeyLength);
+        RuleFor(v => v.IdempotencyKey).NotEmpty().MaximumLength(IdempotencyConstants.MaxKeyLength);
         RuleFor(v => v.Reason).NotEmpty().MaximumLength(200);
     }
 }

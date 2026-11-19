@@ -131,7 +131,10 @@ public sealed class TenantProvisioner : ITenantProvisioner
         CancellationToken ct
     )
     {
-        if (string.IsNullOrWhiteSpace(code) || !code.StartsWith("signup-", StringComparison.OrdinalIgnoreCase))
+        if (
+            string.IsNullOrWhiteSpace(code)
+            || !code.StartsWith("signup-", StringComparison.OrdinalIgnoreCase)
+        )
             return null;
 
         var existingTenant = await _tenantRepository.GetByCodeAsync(code, ct);

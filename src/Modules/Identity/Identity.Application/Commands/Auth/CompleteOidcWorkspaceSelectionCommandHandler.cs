@@ -1,17 +1,19 @@
+using System.Security.Cryptography;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
-using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="CompleteOidcWorkspaceSelectionCommand"/>.
-/// Integrates with atomic database tracking changes, ID parameter decryption checks, and localized response codes to validate rules, update records, and persist changes.
+/// Completes an SSO login for the workspace the user picked. The single-use ticket created by
+/// <see cref="ProcessOidcCallbackCommandHandler"/> binds the exact admin set, provider, subject and MFA facts; the
+/// selected tenant can only be one of those admins, the <c>(IdentityProviderId, ProviderKey)</c> link must exist, and
+/// the shared <see cref="IExternalAdminSessionService"/> applies lockout / suspension / hybrid MFA.
 /// </summary>
 public sealed class CompleteOidcWorkspaceSelectionCommandHandler
     : IRequestHandler<CompleteOidcWorkspaceSelectionCommand, Result<OidcAuthResult>>
@@ -20,12 +22,7 @@ public sealed class CompleteOidcWorkspaceSelectionCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IAdminRepository _adminRepository;
     private readonly IExternalLoginRepository _externalLoginRepository;
-    private readonly IIdentityUnitOfWork _unitOfWork;
-    private readonly IAdminSecurityService _adminSecurityService;
-    private readonly IAdminPermissionCache _permissionCache;
-    private readonly IJwtService _jwtService;
-    private readonly IRefreshTokenRepository _refreshTokenRepository;
-    private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
+    private readonly IExternalAdminSessionService _adminSessionService;
     private readonly ILocalizer _l;
 
     /// <summary>
@@ -36,12 +33,7 @@ public sealed class CompleteOidcWorkspaceSelectionCommandHandler
         IIdEncryptionService idEncryption,
         IAdminRepository adminRepository,
         IExternalLoginRepository externalLoginRepository,
-        IIdentityUnitOfWork unitOfWork,
-        IAdminSecurityService adminSecurityService,
-        IAdminPermissionCache permissionCache,
-        IJwtService jwtService,
-        IRefreshTokenRepository refreshTokenRepository,
-        ISubscriptionStatusProvider subscriptionStatusProvider,
+        IExternalAdminSessionService adminSessionService,
         ILocalizer localizer
     )
     {
@@ -49,12 +41,7 @@ public sealed class CompleteOidcWorkspaceSelectionCommandHandler
         _idEncryption = idEncryption;
         _adminRepository = adminRepository;
         _externalLoginRepository = externalLoginRepository;
-        _unitOfWork = unitOfWork;
-        _adminSecurityService = adminSecurityService;
-        _permissionCache = permissionCache;
-        _jwtService = jwtService;
-        _refreshTokenRepository = refreshTokenRepository;
-        _subscriptionStatusProvider = subscriptionStatusProvider;
+        _adminSessionService = adminSessionService;
         _l = localizer;
     }
 
@@ -66,158 +53,106 @@ public sealed class CompleteOidcWorkspaceSelectionCommandHandler
         CancellationToken ct
     )
     {
-        try
-        {
-            var cacheKey = $"sso-login-selection:{request.Token}";
-            var loginData = await _cache.GetAsync<SsoTempLoginData>(cacheKey, ct);
-            if (loginData == null)
-            {
-                return Result.Failure<OidcAuthResult>(
-                    Error.Validation(ErrorCodes.ValidationFailed, _l["auth.sessionExpired"])
-                );
-            }
-
-            Guid? targetTenantId = null;
-            if (!string.IsNullOrEmpty(request.TenantId))
-            {
-                targetTenantId = _idEncryption.TryDecrypt(request.TenantId);
-            }
-
-            var allMatchingAdmins = await _adminRepository.FindByEmailAcrossTenantsAsync(
-                loginData.Email,
-                ct
-            );
-            var adminPartial = allMatchingAdmins.FirstOrDefault(a =>
-                a.IsActive && a.IsAccountActivated && a.TenantId == targetTenantId
-            );
-
-            if (adminPartial == null)
-            {
-                return Result.Failure<OidcAuthResult>(
-                    Error.Validation(ErrorCodes.ValidationFailed, _l["auth.accountDeactivated"])
-                );
-            }
-
-            // Load roles & permissions using GetWithRolesAsync
-            var admin = await _adminRepository.GetWithRolesAsync(adminPartial.Id, ct);
-
-            if (admin == null)
-            {
-                return Result.Failure<OidcAuthResult>(
-                    Error.Validation(ErrorCodes.ValidationFailed, _l["auth.accountDeactivated"])
-                );
-            }
-
-            if (admin.Tenant != null && admin.Tenant.IsSuspended)
-            {
-                return Result.Failure<OidcAuthResult>(
-                    Error.Validation(ErrorCodes.ValidationFailed, _l["auth.tenantSuspended"])
-                );
-            }
-
-            // Link external login for this specific admin if it doesn't exist
-            var existsAlready = await _externalLoginRepository.GetByAdminAndProviderAsync(
-                admin.Id,
-                loginData.ProviderName,
-                ct
-            );
-            if (existsAlready is null)
-            {
-                var displayName = $"{admin.FirstName} {admin.LastName}".Trim();
-                if (string.IsNullOrEmpty(displayName))
-                {
-                    displayName = admin.Username;
-                }
-
-                await _externalLoginRepository.AddAsync(
-                    new ExternalLogin
-                    {
-                        AdminId = admin.Id,
-                        ProviderName = loginData.ProviderName,
-                        ProviderKey = loginData.ProviderKey,
-                        Email = loginData.Email,
-                        DisplayName = displayName,
-                        LinkedAt = DateTime.UtcNow,
-                    },
-                    ct
-                );
-                await _unitOfWork.SaveChangesAsync(ct);
-            }
-
-            var tokenData = _adminSecurityService.ExtractTokenData(admin);
-
-            _permissionCache.PrimeCache(
-                admin.Id,
-                tokenData.Roles,
-                tokenData.Permissions,
-                tokenData.RestrictedFields,
-                tokenData.PermissionScopes,
-                tokenData.IsSystemProtectedAdmin
-            );
-
-            var accessToken = _jwtService.GenerateAdminToken(
-                admin.Id,
-                admin.Username,
-                tokenData.TenantId,
-                tokenData.HierarchyPath
-            );
-            var refreshTokenValue = _jwtService.GenerateRefreshToken();
-
-            var refreshToken = new RefreshToken
-            {
-                Id = Guid.NewGuid(),
-                AdminId = admin.Id,
-                Token = refreshTokenValue,
-                CreatedAt = DateTime.UtcNow,
-                ExpiresAt = DateTime.UtcNow.AddDays(7),
-                IpAddress = request.IpAddress,
-            };
-
-            await _refreshTokenRepository.AddAsync(refreshToken, ct);
-
-            admin.LastLoginAt = DateTime.UtcNow;
-            _adminRepository.Update(admin);
-            await _unitOfWork.SaveChangesAsync(ct);
-
-            // Remove from cache
-            await _cache.RemoveAsync(cacheKey, ct);
-
-            // Query subscription status for tenant-scoped admins
-            string? subscriptionStatus = null;
-            string? gracePhase = null;
-            string? editionName = null;
-            if (admin.TenantId.HasValue)
-            {
-                var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                    admin.TenantId.Value,
-                    ct
-                );
-                if (subInfo != null)
-                {
-                    subscriptionStatus = subInfo.Status;
-                    gracePhase = subInfo.GracePhase;
-                    editionName = subInfo.EditionName;
-                }
-            }
-
-            return new OidcAuthResult(
-                RequiresWorkspaceSelection: false,
-                Type: "admin",
-                AccessToken: accessToken,
-                RefreshToken: refreshTokenValue,
-                ExpiresAt: DateTime.UtcNow.AddHours(1),
-                ProviderName: loginData.ProviderName,
-                Email: loginData.Email,
-                SubscriptionStatus: subscriptionStatus,
-                GracePhase: gracePhase,
-                EditionName: editionName
-            );
-        }
-        catch (InvalidOperationException ex)
+        var cacheKey = $"sso-login-selection:{request.Token}";
+        var loginData = await _cache.GetAsync<SsoTempLoginData>(cacheKey, ct);
+        if (
+            loginData is null
+            || loginData.IdentityProviderId == Guid.Empty
+            || loginData.AdminIds.Count == 0
+        )
         {
             return Result.Failure<OidcAuthResult>(
-                Error.Validation(ErrorCodes.ValidationFailed, ex.Message)
+                Error.Validation(ErrorCodes.ValidationFailed, _l["auth.sessionExpired"])
             );
         }
+
+        // An empty TenantId is the Platform workspace (the picker sends "" for it). A NON-empty value that fails to
+        // decrypt is a tampered/invalid request and must never degrade into the Platform Admin workspace.
+        Guid? targetTenantId = null;
+        if (!string.IsNullOrWhiteSpace(request.TenantId))
+        {
+            targetTenantId = _idEncryption.TryDecrypt(request.TenantId);
+            if (targetTenantId is null || targetTenantId == Guid.Empty)
+            {
+                return Result.Failure<OidcAuthResult>(
+                    Error.Validation(
+                        ErrorCodes.InvalidId,
+                        _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+                    )
+                );
+            }
+        }
+
+        var offered = await _adminRepository.GetByIdsWithTenantAsync(loginData.AdminIds, ct);
+        var chosen = offered.FirstOrDefault(a =>
+            a.IsActive && a.IsAccountActivated && a.TenantId == targetTenantId
+        );
+        if (chosen is null)
+        {
+            return Result.Failure<OidcAuthResult>(
+                Error.Validation(ErrorCodes.ValidationFailed, _l["auth.accountDeactivated"])
+            );
+        }
+
+        var link = await _externalLoginRepository.GetByAdminAndIdentityProviderAsync(
+            chosen.Id,
+            loginData.IdentityProviderId,
+            loginData.ProviderName,
+            ct
+        );
+        if (
+            link is null
+            || !string.Equals(link.ProviderKey, loginData.ProviderKey, StringComparison.Ordinal)
+        )
+        {
+            return Result.Failure<OidcAuthResult>(
+                Error.Validation(ErrorCodes.ValidationFailed, _l["sso.subjectMismatch"])
+            );
+        }
+
+        // Single use: exactly one concurrent redemption wins, replays fail.
+        var claimed = await _cache.TryAddAsync(
+            $"sso-login-selection-used:{request.Token}",
+            new RedeemedMarker(),
+            TimeSpan.FromMinutes(15),
+            ct
+        );
+        await _cache.RemoveAsync(cacheKey, ct);
+        if (!claimed)
+        {
+            return Result.Failure<OidcAuthResult>(
+                Error.Validation(ErrorCodes.ValidationFailed, _l["auth.sessionExpired"])
+            );
+        }
+
+        await _externalLoginRepository.MarkUsedAsync(
+            link.Id,
+            loginData.IdentityProviderId,
+            DateTime.UtcNow,
+            ct
+        );
+
+        var outcome = await _adminSessionService.CompleteLoginAsync(
+            chosen.Id,
+            source: "oidc",
+            trustIdpMfa: loginData.TrustIdpMfa,
+            mfaSatisfied: loginData.MfaSatisfied,
+            staySignedIn: loginData.StaySignedIn,
+            request.IpAddress,
+            ct
+        );
+        if (!outcome.IsSuccess)
+            return Result.Failure<OidcAuthResult>(outcome.Error);
+
+        return OidcAuthResult.FromExternalLogin(
+            outcome.Value,
+            loginData.ProviderName,
+            loginData.Email
+        );
+    }
+
+    private sealed class RedeemedMarker
+    {
+        public bool Used { get; set; } = true;
     }
 }

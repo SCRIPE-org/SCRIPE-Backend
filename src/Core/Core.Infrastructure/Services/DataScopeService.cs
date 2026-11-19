@@ -33,10 +33,10 @@ public class DataScopeService : IDataScopeService
         return scope;
     }
 
-    private async Task<(string Scope, bool FromActiveScopeGrant)> ResolveEffectiveScopeInternalAsync(
-        string permissionCode,
-        CancellationToken ct
-    )
+    private async Task<(
+        string Scope,
+        bool FromActiveScopeGrant
+    )> ResolveEffectiveScopeInternalAsync(string permissionCode, CancellationToken ct)
     {
         // Priority 1: Drill-down context ALWAYS wins.
         // When an admin drills down into a tenant, they see that tenant's data + children,
@@ -55,14 +55,26 @@ public class DataScopeService : IDataScopeService
         // Priority 2 (Wave 2A-02): ad-hoc ScopeGrant override, if one is active for this admin
         // and permission. Takes priority over the role-level cached override below because a
         // grant is a deliberate, auditable, time-bound exception issued for this specific admin.
-        if (_scopeGrantResolver is not null && _currentUser.Id.HasValue)
+        // Never allow a ScopeGrant to synthesize a permission the caller does not hold, nor honor
+        // expired grants.
+        if (
+            _scopeGrantResolver is not null
+            && _currentUser.Id.HasValue
+            && (_currentUser.IsSystemProtectedAdmin || _currentUser.HasPermission(permissionCode))
+        )
         {
             var grantedScope = await _scopeGrantResolver.GetActiveGrantAsync(
                 _currentUser.Id.Value,
                 permissionCode,
                 ct
             );
-            if (grantedScope is not null)
+            if (
+                grantedScope is not null
+                && (
+                    !grantedScope.ExpiresAt.HasValue
+                    || grantedScope.ExpiresAt.Value > DateTime.UtcNow
+                )
+            )
             {
                 return (NormalizeScope(grantedScope.Scope), true);
             }
@@ -163,7 +175,7 @@ public class DataScopeService : IDataScopeService
 
         // Tenantless non-protected principals have no tenant scope. Do not let a
         // broad permission scope turn this into cross-tenant access.
-        return DataScope.OwnTenant;
+        return DataScope.Own;
     }
 
     private async Task<IReadOnlyList<Guid>> GetHierarchyTenantIdsAsync(CancellationToken ct)

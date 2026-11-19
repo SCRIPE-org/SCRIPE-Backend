@@ -39,7 +39,11 @@ public sealed partial class MoveLeadStageCommandHandler
         CancellationToken ct
     )
     {
-        if (pipeline is null || targetStage is null || !WorkflowPipelineMapper.HasConfiguredTransitions(pipeline))
+        if (
+            pipeline is null
+            || targetStage is null
+            || !WorkflowPipelineMapper.HasConfiguredTransitions(pipeline)
+        )
             return (WorkflowEvaluationResult?)null;
 
         var spec = WorkflowPipelineMapper.BuildSpec(pipeline, stages, out var referencedPerms);
@@ -50,7 +54,8 @@ public sealed partial class MoveLeadStageCommandHandler
                 grantedPerms.Add(perm);
         }
 
-        var hasVerifiedParty = lead.VerifiedPartyId.HasValue
+        var hasVerifiedParty =
+            lead.VerifiedPartyId.HasValue
             || lead.OrganizationPartyId.HasValue
             || lead.PersonPartyId.HasValue
             || lead.AccountId.HasValue;
@@ -61,28 +66,51 @@ public sealed partial class MoveLeadStageCommandHandler
         {
             foreach (var r in _currentUser.Roles)
             {
-                if (!string.IsNullOrWhiteSpace(r)) userRoles.Add(r.Trim());
+                if (!string.IsNullOrWhiteSpace(r))
+                    userRoles.Add(r.Trim());
             }
         }
 
-        var visitedStageKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { currentStageKey };
-        if (recordFields.TryGetValue("visitedStageKeys", out var rawVisited) && !string.IsNullOrWhiteSpace(rawVisited))
+        var visitedStageKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            foreach (var k in rawVisited.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            currentStageKey,
+        };
+        if (
+            recordFields.TryGetValue("visitedStageKeys", out var rawVisited)
+            && !string.IsNullOrWhiteSpace(rawVisited)
+        )
+        {
+            foreach (
+                var k in rawVisited.Split(
+                    ',',
+                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                )
+            )
                 visitedStageKeys.Add(k);
         }
 
         var allActivitiesCompleted = true;
         if (_activityRepository != null)
         {
-            var leadActivities = await _activityRepository.GetActivitiesByParentAsync(lead.Id, null, null, ct);
+            var leadActivities = await _activityRepository.GetActivitiesByParentAsync(
+                lead.Id,
+                null,
+                null,
+                ct
+            );
             if (
                 leadActivities is { Count: > 0 }
                 && leadActivities.Any(a =>
                     !string.IsNullOrWhiteSpace(a.MetadataJson)
                     && (
-                        a.MetadataJson.Contains("\"status\":\"Open\"", StringComparison.OrdinalIgnoreCase)
-                        || a.MetadataJson.Contains("\"isCompleted\":false", StringComparison.OrdinalIgnoreCase)
+                        a.MetadataJson.Contains(
+                            "\"status\":\"Open\"",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                        || a.MetadataJson.Contains(
+                            "\"isCompleted\":false",
+                            StringComparison.OrdinalIgnoreCase
+                        )
                     )
                 )
             )
@@ -91,7 +119,8 @@ public sealed partial class MoveLeadStageCommandHandler
             }
         }
 
-        var hasManagerApproval = _currentUser.IsSystemProtectedAdmin
+        var hasManagerApproval =
+            _currentUser.IsSystemProtectedAdmin
             || _currentUser.HasPermission("crm.opportunities.stage.override")
             || _currentUser.HasPermission("crm.leads.approve");
 
@@ -114,7 +143,9 @@ public sealed partial class MoveLeadStageCommandHandler
             RecordFields: recordFields,
             RecordOwnerUserId: lead.OwnerUserId,
             RecordCreatorUserId: lead.CreatedBy,
-            ApprovedByRoles: hasManagerApproval ? userRoles : new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            ApprovedByRoles: hasManagerApproval
+                ? userRoles
+                : new HashSet<string>(StringComparer.OrdinalIgnoreCase),
             ValidateInputProvided: true,
             TransitionId: request.TransitionId
         );
@@ -124,7 +155,13 @@ public sealed partial class MoveLeadStageCommandHandler
         {
             var code = evalResult.ErrorCode ?? "CRM_WORKFLOW_TRANSITION_NOT_ALLOWED";
             var msg = evalResult.ErrorMessage ?? "Lead workflow transition is not allowed.";
-            if (code is "CRM_WORKFLOW_TRANSITION_LOCKED" or "CRM_STAGE_OVERRIDE_FORBIDDEN" or "CRM_TRANSITION_API_ONLY" or "CRM_SEPARATION_OF_DUTIES")
+            if (
+                code
+                is "CRM_WORKFLOW_TRANSITION_LOCKED"
+                    or "CRM_STAGE_OVERRIDE_FORBIDDEN"
+                    or "CRM_TRANSITION_API_ONLY"
+                    or "CRM_SEPARATION_OF_DUTIES"
+            )
                 return Error.Forbidden(code, msg);
             return Error.Validation(code, msg);
         }
@@ -141,7 +178,14 @@ public sealed partial class MoveLeadStageCommandHandler
         CancellationToken ct
     ) =>
         LeadWorkflowPostActionRunner.ExecuteLeadPostActionsAsync(
-            lead, targetStage, evalResult, tenantId, callerUserId, _currentUser, _activityRepository, ct
+            lead,
+            targetStage,
+            evalResult,
+            tenantId,
+            callerUserId,
+            _currentUser,
+            _activityRepository,
+            ct
         );
 
     private Task<Error?> ExecuteAtomicDealConversionAsync(

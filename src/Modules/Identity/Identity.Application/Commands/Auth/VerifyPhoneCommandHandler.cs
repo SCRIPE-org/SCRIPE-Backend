@@ -9,7 +9,9 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Handler for VerifyPhoneCommand.
+/// Handler for <see cref="VerifyPhoneCommand"/>.
+/// Returns a uniform <c>OTP_INVALID_OR_EXPIRED</c> validation error for both invalid OTP codes
+/// and missing/deleted accounts so phone number existence cannot be enumerated.
 /// </summary>
 public sealed class VerifyPhoneCommandHandler : IRequestHandler<VerifyPhoneCommand, Result>
 {
@@ -39,7 +41,6 @@ public sealed class VerifyPhoneCommandHandler : IRequestHandler<VerifyPhoneComma
     /// </summary>
     public async Task<Result> Handle(VerifyPhoneCommand request, CancellationToken ct)
     {
-        // Verify OTP
         var result = await _otpService.VerifyOtpAsync(
             request.PhoneNumber,
             request.Code,
@@ -54,17 +55,18 @@ public sealed class VerifyPhoneCommandHandler : IRequestHandler<VerifyPhoneComma
             );
         }
 
-        // Find user by phone number
         var user = await _userRepository.GetByPhoneNumberAsync(request.PhoneNumber, ct);
-        if (user is null)
+        if (user is null || user.IsDeleted)
         {
-            return Result.Failure(Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user")));
+            // Return the exact same error as an invalid OTP to prevent account enumeration (no 404 vs 422 oracle).
+            return Result.Failure(
+                Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"])
+            );
         }
 
-        // Mark phone as verified
         user.IsPhoneVerified = true;
+        _userRepository.Update(user);
 
-        // Invalidate all phone verification OTPs for this user
         await _otpService.InvalidateAllOtpsAsync(
             request.PhoneNumber,
             OtpPurpose.PhoneVerification,

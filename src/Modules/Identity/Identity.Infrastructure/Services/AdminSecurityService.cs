@@ -57,11 +57,50 @@ public sealed class AdminSecurityService : IAdminSecurityService
                 .ToList();
         }
 
-        var permissions = rolePermissions
+        var permissionSet = rolePermissions
             .Select(rp => $"{rp.Permission.Resource}.{rp.Permission.Action}")
-            .Distinct()
-            .ToList();
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+        if (admin.ActiveDelegatedPermissions is { Count: > 0 })
+        {
+            HashSet<string>? tenantAllowedCodes =
+                tenantId.HasValue && !isSystemProtectedAdmin
+                    ? (
+                        admin
+                            .Tenant?.TenantPermissions?.Where(tp =>
+                                !tp.IsDeleted
+                                && tp.IsActive
+                                && tp.Permission != null
+                                && !tp.Permission.PlatformOnly
+                            )
+                            .Select(tp => $"{tp.Permission!.Resource}.{tp.Permission.Action}")
+                            .ToHashSet(StringComparer.OrdinalIgnoreCase)
+                        ?? []
+                    )
+                    : null;
+
+            foreach (var delegated in admin.ActiveDelegatedPermissions)
+            {
+                if (
+                    !string.IsNullOrWhiteSpace(delegated)
+                    && delegated != "*"
+                    && !delegated.EndsWith(".*", StringComparison.Ordinal)
+                )
+                {
+                    var trimmed = delegated.Trim();
+                    if (tenantAllowedCodes != null && !tenantAllowedCodes.Contains(trimmed))
+                    {
+                        continue;
+                    }
+
+                    permissionSet.Add(trimmed);
+                }
+            }
+        }
+
+        AdminPermissionCache.RecordDelegationBoundary(admin.Id, admin.NearestDelegationBoundaryUtc);
+
+        var permissions = permissionSet.ToList();
         // For hierarchy path, find highest priority role with InheritToChildren = true
         string? hierarchyPath = null;
         var hierarchyRole = activeRoles

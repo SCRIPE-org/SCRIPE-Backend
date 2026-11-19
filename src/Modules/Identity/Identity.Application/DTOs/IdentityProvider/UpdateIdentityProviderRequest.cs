@@ -24,7 +24,9 @@ public sealed record UpdateIdentityProviderRequest(
     string? IconUrl = null,
     string? ButtonColor = null,
     string? ButtonLabel = null,
-    int? DisplayOrder = null
+    int? DisplayOrder = null,
+    bool? IsActive = null,
+    bool? TrustIdpMfa = null
 )
 {
     /// <summary>Gets or sets the optimistic concurrency token for concurrent update protection.</summary>

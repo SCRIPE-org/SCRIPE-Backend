@@ -57,11 +57,7 @@ public abstract partial class ReservationLifecycleActionCommandHandlerBase
                         tenantId,
                         correlationId
                     );
-                    return ReplayLifecycleAction(
-                        winningRecord,
-                        reservation.Id,
-                        requestFingerprint
-                    );
+                    return ReplayLifecycleAction(winningRecord, reservation.Id, requestFingerprint);
                 }
 
                 _logger.LogInformation(

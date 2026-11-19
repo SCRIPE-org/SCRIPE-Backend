@@ -63,7 +63,9 @@ public sealed partial class CreateContactCommandHandler
         return decryptedPersonId.Value;
     }
 
-    private async Task<Result<(Guid? PrimaryAccountId, CrmAccountPartyRef? LinkedAccountRef)>> ResolvePrimaryAccountAsync(
+    private async Task<
+        Result<(Guid? PrimaryAccountId, CrmAccountPartyRef? LinkedAccountRef)>
+    > ResolvePrimaryAccountAsync(
         CreateContactCommand request,
         Guid tenantId,
         Guid personPartyId,

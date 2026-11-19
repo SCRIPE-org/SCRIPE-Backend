@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using API.Extensions;
 using API.Filters;
 using AstraFlow.Assertions;
@@ -17,7 +17,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace API.IntegrationTests.Runtime;
 
-public sealed class RuntimeArchitectureTests
+public sealed partial class RuntimeArchitectureTests
 {
     [Fact]
     [Trait("Category", "RuntimeArchitecture")]
@@ -62,12 +62,8 @@ public sealed class RuntimeArchitectureTests
             "API",
             "Controllers"
         );
-        var fullyQualifiedAttribute = new System.Text.RegularExpressions.Regex(
-            @"\[\s*[\w.]+\.BelongsToModule\("
-        );
-        var shortFormAttribute = new System.Text.RegularExpressions.Regex(
-            @"\[\s*BelongsToModule\("
-        );
+        var fullyQualifiedAttribute = MyRegex();
+        var shortFormAttribute = MyRegex1();
 
         var offenders = Directory
             .GetFiles(controllersDir, "*Controller.cs", SearchOption.AllDirectories)
@@ -277,11 +273,7 @@ public sealed class RuntimeArchitectureTests
                 .AddJsonFile(Path.Combine(apiRoot, fileName))
                 .Build();
 
-            config
-                .GetSection("FeatureFlags")
-                .Exists()
-                .Should()
-                .BeFalse();
+            config.GetSection("FeatureFlags").Exists().Should().BeFalse();
         }
 
         var envExample = File.ReadAllText(Path.Combine(apiRoot, ".env.example"));
@@ -327,8 +319,10 @@ public sealed class RuntimeArchitectureTests
         foreach (var file in requiredBoundaryFiles)
         {
             var contents = File.ReadAllText(file);
-            (contents.Contains("Boundary note")
-                || contents.Contains("This is not a tenant-customer business invoice"))
+            (
+                contents.Contains("Boundary note")
+                || contents.Contains("This is not a tenant-customer business invoice")
+            )
                 .Should()
                 .BeTrue();
         }
@@ -688,4 +682,10 @@ public sealed class RuntimeArchitectureTests
 
         public void Dispose() => Environment.SetEnvironmentVariable(_name, _previousValue);
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\[\s*[\w.]+\.BelongsToModule\(")]
+    private static partial System.Text.RegularExpressions.Regex MyRegex();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\[\s*BelongsToModule\(")]
+    private static partial System.Text.RegularExpressions.Regex MyRegex1();
 }

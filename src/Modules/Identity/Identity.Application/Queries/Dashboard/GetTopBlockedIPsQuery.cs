@@ -7,7 +7,8 @@ namespace Identity.Application.Queries.Dashboard;
 /// Get IPs with most failed login attempts.
 /// </summary>
 public sealed record GetTopBlockedIPsQuery(int Days = 30, int Limit = 10)
-    : IQuery<Result<IReadOnlyList<BlockedIPSummary>>>, IRequireFeature
+    : IQuery<Result<IReadOnlyList<BlockedIPSummary>>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Identity.SecurityPage.Enabled";
 }

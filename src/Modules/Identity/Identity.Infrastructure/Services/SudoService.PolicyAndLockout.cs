@@ -66,7 +66,10 @@ public sealed partial class SudoService
             await _distributedCache.SetStringAsync(
                 BuildLockoutKey(adminId),
                 lockUntil.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
-                new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = LockoutWindow },
+                new DistributedCacheEntryOptions
+                {
+                    AbsoluteExpirationRelativeToNow = LockoutWindow,
+                },
                 ct
             );
 
@@ -102,8 +105,7 @@ public sealed partial class SudoService
     {
         var passkeys = await _passkeyRepository.GetByAdminIdAsync(admin.Id, ct);
         var hasPasskey = passkeys.Any(p => !p.IsDeleted);
-        var hasTotp =
-            admin.IsTwoFactorEnabled && !string.IsNullOrWhiteSpace(admin.TwoFactorSecret);
+        var hasTotp = admin.IsTwoFactorEnabled && !string.IsNullOrWhiteSpace(admin.TwoFactorSecret);
         var tenantRequires2Fa = await GetTenantRequires2FaAsync(admin.TenantId, ct);
 
         if (hasPasskey && (admin.IsSuperAdmin || admin.IsProtected || !hasTotp))
@@ -155,9 +157,7 @@ public sealed partial class SudoService
             ct
         );
 
-        return tenant?.Settings?.Require2FA
-            ?? tenant?.ParentTenant?.Settings?.Require2FA
-            ?? false;
+        return tenant?.Settings?.Require2FA ?? tenant?.ParentTenant?.Settings?.Require2FA ?? false;
     }
 
     private async Task EvictSudoChallengeCacheAsync(
@@ -184,9 +184,7 @@ public sealed partial class SudoService
     }
 
     private static string? NormalizeOrigin(string? origin) =>
-        string.IsNullOrWhiteSpace(origin)
-            ? null
-            : origin.Trim().TrimEnd('/').ToLowerInvariant();
+        string.IsNullOrWhiteSpace(origin) ? null : origin.Trim().TrimEnd('/').ToLowerInvariant();
 
     private static string ComputeSha256Hex(string raw) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw)));
@@ -222,7 +220,8 @@ public sealed partial class SudoService
         long ExpiresAtUnix
     )
     {
-        public DateTime ExpiresAtUtc => DateTimeOffset.FromUnixTimeSeconds(ExpiresAtUnix).UtcDateTime;
+        public DateTime ExpiresAtUtc =>
+            DateTimeOffset.FromUnixTimeSeconds(ExpiresAtUnix).UtcDateTime;
     }
 
     private sealed record SudoTicketCacheRecord(

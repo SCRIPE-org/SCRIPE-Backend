@@ -29,7 +29,10 @@ public sealed class GetCurrentTenantUserGroupsQueryHandlerTests
             localizer
         );
 
-        var result = await handler.Handle(new GetCurrentTenantUserGroupsQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetCurrentTenantUserGroupsQuery(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         await repository
@@ -65,7 +68,10 @@ public sealed class GetCurrentTenantUserGroupsQueryHandlerTests
             Substitute.For<ILocalizer>()
         );
 
-        var result = await handler.Handle(new GetCurrentTenantUserGroupsQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetCurrentTenantUserGroupsQuery(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         await repository

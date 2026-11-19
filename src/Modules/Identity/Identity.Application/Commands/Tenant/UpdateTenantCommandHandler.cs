@@ -78,7 +78,8 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
             var conflictMsg = _l["entity.concurrencyConflict"];
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
-                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
                     ? "The tenant record was modified by another operation. Please refresh and retry."
                     : conflictMsg
             );
@@ -122,7 +123,8 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
             var conflictMsg = _l["entity.concurrencyConflict"];
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
-                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
                     ? "The tenant record was modified by another operation. Please refresh and retry."
                     : conflictMsg
             );

@@ -1,6 +1,6 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mapper.Conventions;
 using AstraFlow.Mediator;
-using AstraFlow.Assertions;
 using Core.Application;
 using Entitlements.Application.Mapping;
 using Identity.Application.Mapping;
@@ -73,7 +73,7 @@ public sealed partial class AstraFlowMilestone2ChallengerTests
         var services = new ServiceCollection();
         var configuration = new ConfigurationBuilder().AddInMemoryCollection().Build();
 
-        services.AddCoreApplication(configuration, typeof(AstraFlowMilestone2ChallengerTests));
+        services.AddCoreApplication(configuration);
         services.AddScoped<INotificationHandler<TestOrderPlacedEvent>, FirstTestOrderHandler>();
         services.AddScoped<INotificationHandler<TestOrderPlacedEvent>, SecondTestOrderHandler>();
         services.AddScoped<INotificationHandler<TestOrderPlacedEvent>, ThirdTestOrderHandler>();
@@ -119,16 +119,16 @@ public sealed partial class AstraFlowMilestone2ChallengerTests
 
         remainingProfiles
             .Should()
-            .BeEmpty("Identity module migrated 100% of mappings from ConventionMappingProfile to [AstraGenerateMapping] and IdentityMappingRule.");
+            .BeEmpty(
+                "Identity module migrated 100% of mappings from ConventionMappingProfile to [AstraGenerateMapping] and IdentityMappingRule."
+            );
     }
 
     [Fact]
     public void EntitlementsConventionProfile_HasParameterlessConstructor_AndCanBeInstantiatedViaActivator()
     {
         var type = typeof(EntitlementsConventionProfile);
-        type.GetConstructor(Type.EmptyTypes)
-            .Should()
-            .NotBeNull();
+        type.GetConstructor(Type.EmptyTypes).Should().NotBeNull();
 
         var instance = Activator.CreateInstance(type);
         instance.Should().NotBeNull();

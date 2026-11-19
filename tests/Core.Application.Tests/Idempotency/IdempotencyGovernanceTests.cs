@@ -1,6 +1,6 @@
 using System.Reflection;
-using AstraFlow.Mediator;
 using AstraFlow.Assertions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
@@ -574,6 +574,8 @@ public sealed class IdempotencyGovernanceTests
             "UploadEmailAttachmentCommand",
             // Account security metadata (dates/counts, not plaintext secrets)
             "UpdateAccountSecurityCommand",
+            // Personal access token response exposes its public prefix, never the token secret.
+            "UpdatePersonalAccessTokenCommand",
             // Account HR dossier: StaffCode is an operational staff identifier, not a credential
             "UpdateAccountDossierCommand",
             // CRM Pipelines: Business codes (slugs), not credentials

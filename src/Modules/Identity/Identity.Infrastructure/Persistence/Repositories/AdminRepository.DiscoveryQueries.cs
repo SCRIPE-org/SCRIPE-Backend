@@ -142,6 +142,64 @@ public partial class AdminRepository
     }
 
     /// <summary>
+    /// Loads untracked, non-deleted admins by id (ambient tenant filters bypassed) together with their tenant and
+    /// tenant settings, for the SSO workspace picker. Order: platform admin first, then by tenant name.
+    /// </summary>
+    public async Task<IReadOnlyList<Admin>> GetByIdsWithTenantAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken ct = default
+    )
+    {
+        return await AsQueryable()
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Include(a => a.Tenant)
+                .ThenInclude(t => t!.Settings)
+            .Where(a => !a.IsDeleted && ids.Contains(a.Id))
+            .OrderBy(a => a.TenantId == null ? 0 : 1)
+            .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
+            .ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Retrieves a tracked, non-deleted administrator with its tenant by ID, bypassing ambient tenant query filters.
+    /// Used by passwordless second-factor completion where the account comes from a server-side ticket.
+    /// </summary>
+    public async Task<Admin?> GetByIdTrackedWithTenantAsync(Guid id, CancellationToken ct = default)
+    {
+        return await AsQueryableIgnoreFilters()
+            .Include(a => a.Tenant)
+            .FirstOrDefaultAsync(a => a.Id == id && !a.IsDeleted, ct);
+    }
+
+    /// <summary>
+    /// Atomically redeems a magic-link token: a single set-based UPDATE clears the hash/expiry on every
+    /// admin row still holding an unexpired copy of the token. The affected-row count tells the caller whether
+    /// it won the race (0 = replay, concurrent consumption or expiry).
+    /// </summary>
+    public async Task<int> TryConsumeMagicLinkTokenAsync(
+        string tokenHash,
+        CancellationToken ct = default
+    )
+    {
+        var now = DateTime.UtcNow;
+        return await AsQueryable()
+            .IgnoreQueryFilters()
+            .Where(a =>
+                !a.IsDeleted
+                && a.MagicLinkTokenHash == tokenHash
+                && a.MagicLinkTokenExpiry != null
+                && a.MagicLinkTokenExpiry > now
+            )
+            .ExecuteUpdateAsync(
+                s =>
+                    s.SetProperty(a => a.MagicLinkTokenHash, (string?)null)
+                        .SetProperty(a => a.MagicLinkTokenExpiry, (DateTime?)null),
+                ct
+            );
+    }
+
+    /// <summary>
     /// Retrieves all tracked administrator records matching an email with tenant settings for workspace login discovery.
     /// </summary>
     public async Task<IReadOnlyList<Admin>> GetAllByEmailForLoginDiscoveryAsync(

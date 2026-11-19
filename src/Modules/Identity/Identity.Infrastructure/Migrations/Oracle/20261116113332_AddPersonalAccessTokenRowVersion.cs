@@ -16,7 +16,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 table: "PERSONAL_ACCESS_TOKENS",
                 type: "RAW(16)",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
         }
 
         /// <inheritdoc />
@@ -25,7 +26,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
             migrationBuilder.DropColumn(
                 name: "ROW_VERSION",
                 schema: "identity",
-                table: "PERSONAL_ACCESS_TOKENS");
+                table: "PERSONAL_ACCESS_TOKENS"
+            );
         }
     }
 }

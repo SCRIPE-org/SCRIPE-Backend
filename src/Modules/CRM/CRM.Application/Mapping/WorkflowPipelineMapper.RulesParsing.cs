@@ -59,33 +59,41 @@ public static partial class WorkflowPipelineMapper
                 && rvpProp.ValueKind == JsonValueKind.True
             )
             {
-                ruleSpecs.Add(
-                    new WorkflowRuleSpec("ValidateDetails", "validate.verified_party")
-                );
+                ruleSpecs.Add(new WorkflowRuleSpec("ValidateDetails", "validate.verified_party"));
             }
             if (
                 rulesObj.TryGetProperty("triggerDealConversion", out var tdcProp)
                 && tdcProp.ValueKind == JsonValueKind.True
             )
             {
-                ruleSpecs.Add(
-                    new WorkflowRuleSpec("PerformAction", "action.convert_lead_to_deal")
-                );
+                ruleSpecs.Add(new WorkflowRuleSpec("PerformAction", "action.convert_lead_to_deal"));
             }
             var promptFieldList = new List<string>();
-            if (rulesObj.TryGetProperty("promptFields", out var pfProp) && pfProp.ValueKind == JsonValueKind.Array)
+            if (
+                rulesObj.TryGetProperty("promptFields", out var pfProp)
+                && pfProp.ValueKind == JsonValueKind.Array
+            )
             {
                 foreach (var f in pfProp.EnumerateArray())
                 {
-                    if (f.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(f.GetString()))
+                    if (
+                        f.ValueKind == JsonValueKind.String
+                        && !string.IsNullOrWhiteSpace(f.GetString())
+                    )
                         promptFieldList.Add(f.GetString()!.Trim());
                 }
             }
-            if (rulesObj.TryGetProperty("requiredFieldKeys", out var rfkProp) && rfkProp.ValueKind == JsonValueKind.Array)
+            if (
+                rulesObj.TryGetProperty("requiredFieldKeys", out var rfkProp)
+                && rfkProp.ValueKind == JsonValueKind.Array
+            )
             {
                 foreach (var f in rfkProp.EnumerateArray())
                 {
-                    if (f.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(f.GetString()))
+                    if (
+                        f.ValueKind == JsonValueKind.String
+                        && !string.IsNullOrWhiteSpace(f.GetString())
+                    )
                     {
                         var val = f.GetString()!.Trim();
                         if (!promptFieldList.Contains(val, StringComparer.OrdinalIgnoreCase))
@@ -99,7 +107,10 @@ public static partial class WorkflowPipelineMapper
                     new WorkflowRuleSpec(
                         "RequestInput",
                         "input.prompt_fields",
-                        new Dictionary<string, string> { ["fields"] = string.Join(",", promptFieldList) }
+                        new Dictionary<string, string>
+                        {
+                            ["fields"] = string.Join(",", promptFieldList),
+                        }
                     )
                 );
             }
@@ -187,15 +198,10 @@ public static partial class WorkflowPipelineMapper
                                 and not JsonValueKind.Undefined
                     )
                     {
-                        parms ??= new Dictionary<string, string>(
-                            StringComparer.OrdinalIgnoreCase
-                        );
+                        parms ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                         if (!parms.ContainsKey(directKey))
                         {
-                            parms[directKey] = ExtractJsonPropertyValue(
-                                directKey,
-                                directProp
-                            );
+                            parms[directKey] = ExtractJsonPropertyValue(directKey, directProp);
                         }
                     }
                 }

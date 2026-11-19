@@ -9,11 +9,11 @@ namespace Identity.Domain.Entities;
 /// Flow:
 ///   1. Desktop browser creates a session (Pending) → QR code displayed
 ///   2. User scans QR with authenticated mobile device → status = Scanned
-///   3. User approves on mobile → status = Approved, JWT + refresh token stored
-///   4. Desktop browser polls and receives tokens → status = Consumed
+///   3. User approves on mobile → status = Approved (no token stored at rest)
+///   4. Desktop browser polls once → atomic Approved → Consumed, tokens minted on collection
 ///
 /// Sessions are short-lived (5 minutes) and single-use.
-/// Expired sessions are cleaned up by QrSessionCleanupJob.
+/// Expired sessions are cleaned up by AuthSessionCleanupJob.
 /// </summary>
 public class QrLoginSession : AuditableEntity<Guid>
 {

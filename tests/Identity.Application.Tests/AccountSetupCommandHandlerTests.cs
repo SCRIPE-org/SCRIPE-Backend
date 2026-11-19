@@ -168,7 +168,7 @@ public sealed class AccountSetupCommandHandlerTests
             FirstName: "UpdatedFirst",
             LastName: "UpdatedLast",
             PhoneNumber: "+9876543210",
-            ProfileImageUrl: "https://example.com/new-avatar.jpg"
+            ProfileImageUrl: "/api/files/admins/new-avatar.jpg"
         );
 
         var result = await _activateHandler.Handle(command, CancellationToken.None);
@@ -183,7 +183,7 @@ public sealed class AccountSetupCommandHandlerTests
         admin.FirstName.Should().Be("UpdatedFirst");
         admin.LastName.Should().Be("UpdatedLast");
         admin.PhoneNumber.Should().Be("+9876543210");
-        admin.ProfileImageUrl.Should().Be("https://example.com/new-avatar.jpg");
+        admin.ProfileImageUrl.Should().Be("/api/files/admins/new-avatar.jpg");
 
         _adminRepository.Received(1).Update(admin);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());

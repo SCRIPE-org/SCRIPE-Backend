@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -40,10 +40,10 @@ using NSubstitute;
 
 namespace DataTransfer.Application.Tests;
 
-public sealed class EnterpriseHardeningSlicesTests
+public sealed partial class EnterpriseHardeningSlicesTests
 {
     private static readonly JsonSerializerOptions WebJsonOptions = new(JsonSerializerDefaults.Web);
-    private static readonly Regex SixtyFourHexRegex = new("^[0-9a-f]{64}$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex SixtyFourHexRegex = MyRegex();
     private static readonly NonCachingMemoryCache SharedNoOpCache = new();
 
     // =========================================================================
@@ -53,7 +53,9 @@ public sealed class EnterpriseHardeningSlicesTests
     [Fact]
     public void TryTopologicalSortSheets_DirectAndIndirectCycles_ReturnsCycleFailure()
     {
-        var twoNodeDescriptors = new Dictionary<string, DataExchangeEntityDescriptor>(StringComparer.OrdinalIgnoreCase)
+        var twoNodeDescriptors = new Dictionary<string, DataExchangeEntityDescriptor>(
+            StringComparer.OrdinalIgnoreCase
+        )
         {
             ["crm.alpha"] = CreateMinimalDescriptor("crm.alpha", ["crm.beta"]),
             ["crm.beta"] = CreateMinimalDescriptor("crm.beta", ["crm.alpha"]),
@@ -70,7 +72,9 @@ public sealed class EnterpriseHardeningSlicesTests
         twoNodeResult.IsFailure.Should().BeTrue();
         twoNodeResult.Error.Code.Should().Be("DATA_EXCHANGE_DEPENDENCY_CYCLE");
 
-        var threeNodeDescriptors = new Dictionary<string, DataExchangeEntityDescriptor>(StringComparer.OrdinalIgnoreCase)
+        var threeNodeDescriptors = new Dictionary<string, DataExchangeEntityDescriptor>(
+            StringComparer.OrdinalIgnoreCase
+        )
         {
             ["mod.a"] = CreateMinimalDescriptor("mod.a", ["mod.c"]),
             ["mod.b"] = CreateMinimalDescriptor("mod.b", ["mod.a"]),
@@ -91,7 +95,9 @@ public sealed class EnterpriseHardeningSlicesTests
     [Fact]
     public void TryTopologicalSortSheets_MissingParentSheet_ReturnsMissingParentFailure_AndAcyclicSortsParentFirst()
     {
-        var descriptors = new Dictionary<string, DataExchangeEntityDescriptor>(StringComparer.OrdinalIgnoreCase)
+        var descriptors = new Dictionary<string, DataExchangeEntityDescriptor>(
+            StringComparer.OrdinalIgnoreCase
+        )
         {
             ["crm.root"] = CreateMinimalDescriptor("crm.root", []),
             ["crm.child"] = CreateMinimalDescriptor("crm.child", ["crm.root"]),
@@ -103,9 +109,8 @@ public sealed class EnterpriseHardeningSlicesTests
             k => k,
             descriptors,
             k => k,
-            getMappings: k => k == "crm.child"
-                ? [new DataExchangeColumnMapping("@sheet:crm.root", "Name")]
-                : []
+            getMappings: k =>
+                k == "crm.child" ? [new DataExchangeColumnMapping("@sheet:crm.root", "Name")] : []
         );
 
         missingParentResult.IsFailure.Should().BeTrue();
@@ -132,7 +137,11 @@ public sealed class EnterpriseHardeningSlicesTests
         var tenantId = Guid.NewGuid();
         var provider = new DeterministicPlayerProvider();
         var dbName = Guid.NewGuid().ToString("N");
-        var (orchestrator, db, blobStorage, _) = BuildOrchestrator(dbName, new HardeningCurrentUser(tenantId), [provider]);
+        var (orchestrator, db, blobStorage, _) = BuildOrchestrator(
+            dbName,
+            new HardeningCurrentUser(tenantId),
+            [provider]
+        );
 
         using var xlsx = BuildSingleSheetXlsx(
             "Data",
@@ -144,10 +153,21 @@ public sealed class EnterpriseHardeningSlicesTests
             ]
         );
 
-        var inspect = await orchestrator.InspectUploadAsync("test.player", xlsx, "dup-ext.xlsx", multiSheet: false);
+        var inspect = await orchestrator.InspectUploadAsync(
+            "test.player",
+            xlsx,
+            "dup-ext.xlsx",
+            multiSheet: false
+        );
         inspect.IsSuccess.Should().BeTrue();
 
-        var execute = await orchestrator.ExecuteImportAsync(CreateExecuteRequest(inspect.Value.UploadId, "dup-ext.xlsx", DataExchangeImportMode.Upsert));
+        var execute = await orchestrator.ExecuteImportAsync(
+            CreateExecuteRequest(
+                inspect.Value.UploadId,
+                "dup-ext.xlsx",
+                DataExchangeImportMode.Upsert
+            )
+        );
         execute.IsSuccess.Should().BeTrue();
         execute.Value.Status.Should().Be(DataTransferJobStatus.CompletedWithErrors);
         execute.Value.CommittedRows.Should().Be(2);
@@ -164,7 +184,11 @@ public sealed class EnterpriseHardeningSlicesTests
         var tenantId = Guid.NewGuid();
         var provider = new DeterministicPlayerProvider();
         var dbName = Guid.NewGuid().ToString("N");
-        var (orchestrator, db, blobStorage, _) = BuildOrchestrator(dbName, new HardeningCurrentUser(tenantId), [provider]);
+        var (orchestrator, db, blobStorage, _) = BuildOrchestrator(
+            dbName,
+            new HardeningCurrentUser(tenantId),
+            [provider]
+        );
 
         using var xlsx = BuildSingleSheetXlsx(
             "Data",
@@ -176,7 +200,12 @@ public sealed class EnterpriseHardeningSlicesTests
             ]
         );
 
-        var inspect = await orchestrator.InspectUploadAsync("test.player", xlsx, "dup-nat.xlsx", multiSheet: false);
+        var inspect = await orchestrator.InspectUploadAsync(
+            "test.player",
+            xlsx,
+            "dup-nat.xlsx",
+            multiSheet: false
+        );
         inspect.IsSuccess.Should().BeTrue();
 
         var execute = await orchestrator.ExecuteImportAsync(
@@ -215,24 +244,70 @@ public sealed class EnterpriseHardeningSlicesTests
         var dbName = Guid.NewGuid().ToString("N");
         var blobStorage = new HardeningBlobStorage();
 
-        var (orch1, db1, _, _) = BuildOrchestrator(dbName, new HardeningCurrentUser(tenantId), [provider], sharedBlobs: blobStorage);
-        using (var xlsx1 = BuildSingleSheetXlsx("Data", ["ExternalKey", "FullName", "Email"], [["EXT-900", "First Player", "first@club.test"]]))
+        var (orch1, db1, _, _) = BuildOrchestrator(
+            dbName,
+            new HardeningCurrentUser(tenantId),
+            [provider],
+            sharedBlobs: blobStorage
+        );
+        using (
+            var xlsx1 = BuildSingleSheetXlsx(
+                "Data",
+                ["ExternalKey", "FullName", "Email"],
+                [
+                    ["EXT-900", "First Player", "first@club.test"],
+                ]
+            )
+        )
         {
-            var inspect1 = await orch1.InspectUploadAsync("test.player", xlsx1, "first.xlsx", multiSheet: false);
+            var inspect1 = await orch1.InspectUploadAsync(
+                "test.player",
+                xlsx1,
+                "first.xlsx",
+                multiSheet: false
+            );
             inspect1.IsSuccess.Should().BeTrue();
-            var exec1 = await orch1.ExecuteImportAsync(CreateExecuteRequest(inspect1.Value.UploadId, "first.xlsx", DataExchangeImportMode.Insert));
+            var exec1 = await orch1.ExecuteImportAsync(
+                CreateExecuteRequest(
+                    inspect1.Value.UploadId,
+                    "first.xlsx",
+                    DataExchangeImportMode.Insert
+                )
+            );
             exec1.IsSuccess.Should().BeTrue();
             exec1.Value.CommittedRows.Should().Be(1);
         }
 
         // Second Insert import resolves ExternalKey EXT-900 to a different entity Guid (entityB) -> EXTERNAL_KEY_CONFLICT
         provider.SetIdFactory(_ => entityB);
-        var (orch2, db2, _, _) = BuildOrchestrator(dbName, new HardeningCurrentUser(tenantId), [provider], sharedBlobs: blobStorage);
-        using var xlsx2 = BuildSingleSheetXlsx("Data", ["ExternalKey", "FullName", "Email"], [["EXT-900", "Colliding Player", "collide@club.test"]]);
-        var inspect2 = await orch2.InspectUploadAsync("test.player", xlsx2, "second.xlsx", multiSheet: false);
+        var (orch2, db2, _, _) = BuildOrchestrator(
+            dbName,
+            new HardeningCurrentUser(tenantId),
+            [provider],
+            sharedBlobs: blobStorage
+        );
+        using var xlsx2 = BuildSingleSheetXlsx(
+            "Data",
+            ["ExternalKey", "FullName", "Email"],
+            [
+                ["EXT-900", "Colliding Player", "collide@club.test"],
+            ]
+        );
+        var inspect2 = await orch2.InspectUploadAsync(
+            "test.player",
+            xlsx2,
+            "second.xlsx",
+            multiSheet: false
+        );
         inspect2.IsSuccess.Should().BeTrue();
 
-        var exec2 = await orch2.ExecuteImportAsync(CreateExecuteRequest(inspect2.Value.UploadId, "second.xlsx", DataExchangeImportMode.Insert));
+        var exec2 = await orch2.ExecuteImportAsync(
+            CreateExecuteRequest(
+                inspect2.Value.UploadId,
+                "second.xlsx",
+                DataExchangeImportMode.Insert
+            )
+        );
         exec2.IsSuccess.Should().BeTrue();
         exec2.Value.RejectedRows.Should().Be(1);
         exec2.Value.HasRejectedWorkbook.Should().BeTrue();
@@ -240,8 +315,11 @@ public sealed class EnterpriseHardeningSlicesTests
         var errorCodes = await ReadRejectedErrorCodesAsync(db2, blobStorage, exec2.Value.JobId);
         errorCodes.Should().ContainSingle().Which.Should().Be("EXTERNAL_KEY_CONFLICT");
 
-        var preservedMap = await db2.ExternalLegacyKeyMaps.IgnoreQueryFilters()
-            .SingleAsync(m => m.TenantId == tenantId && m.EntityKey == "test.player" && m.ExternalKey == "EXT-900");
+        var preservedMap = await db2
+            .ExternalLegacyKeyMaps.IgnoreQueryFilters()
+            .SingleAsync(m =>
+                m.TenantId == tenantId && m.EntityKey == "test.player" && m.ExternalKey == "EXT-900"
+            );
         preservedMap.InternalEntityId.Should().Be(entityA);
     }
 
@@ -260,43 +338,75 @@ public sealed class EnterpriseHardeningSlicesTests
         {
             if (chunkIndex == 2)
             {
-                using var probeDb = CreateDataTransferDb(dbName, new HardeningCurrentUser(tenantId));
+                using var probeDb = CreateDataTransferDb(
+                    dbName,
+                    new HardeningCurrentUser(tenantId)
+                );
                 var currentJob = probeDb.Jobs.AsNoTracking().Single();
                 observedChunk1ModifiedAt = currentJob.ModifiedAt;
                 observedChunk1MapCount = probeDb.ExternalLegacyKeyMaps.IgnoreQueryFilters().Count();
-                throw new InvalidOperationException("Simulated Chunk 2 transient crash after Chunk 1 commit.");
+                throw new InvalidOperationException(
+                    "Simulated Chunk 2 transient crash after Chunk 1 commit."
+                );
             }
         };
 
-        var (tenantOrch, tenantDb, _, _) = BuildOrchestrator(dbName, new HardeningCurrentUser(tenantId), [provider], sharedBlobs: sharedBlobs);
-        var rows260 = Enumerable.Range(1, 260)
+        var (tenantOrch, tenantDb, _, _) = BuildOrchestrator(
+            dbName,
+            new HardeningCurrentUser(tenantId),
+            [provider],
+            sharedBlobs: sharedBlobs
+        );
+        var rows260 = Enumerable
+            .Range(1, 260)
             .Select(i => (IReadOnlyList<string>)[$"EXT-{i:D3}", $"Player {i}", $"p{i}@club.test"])
             .ToList();
 
         Guid jobId;
-        using (var xlsx = BuildSingleSheetXlsx("Data", ["ExternalKey", "FullName", "Email"], rows260))
+        using (
+            var xlsx = BuildSingleSheetXlsx("Data", ["ExternalKey", "FullName", "Email"], rows260)
+        )
         {
-            var inspect = await tenantOrch.InspectUploadAsync("test.player", xlsx, "multi-chunk.xlsx", multiSheet: false);
+            var inspect = await tenantOrch.InspectUploadAsync(
+                "test.player",
+                xlsx,
+                "multi-chunk.xlsx",
+                multiSheet: false
+            );
             inspect.IsSuccess.Should().BeTrue();
 
-            var exec = await tenantOrch.ExecuteImportAsync(CreateExecuteRequest(inspect.Value.UploadId, "multi-chunk.xlsx", DataExchangeImportMode.Insert));
+            var exec = await tenantOrch.ExecuteImportAsync(
+                CreateExecuteRequest(
+                    inspect.Value.UploadId,
+                    "multi-chunk.xlsx",
+                    DataExchangeImportMode.Insert
+                )
+            );
             exec.IsSuccess.Should().BeTrue();
             exec.Value.ExecutedSynchronously.Should().BeFalse();
             jobId = exec.Value.JobId;
         }
 
-        var (workerOrch, _, _, _) = BuildOrchestrator(dbName, new HardeningUnauthenticatedUser(), [provider], sharedBlobs: sharedBlobs);
+        var (workerOrch, _, _, _) = BuildOrchestrator(
+            dbName,
+            new HardeningUnauthenticatedUser(),
+            [provider],
+            sharedBlobs: sharedBlobs
+        );
         var ran = await workerOrch.ProcessSingleJobAsync(jobId);
         ran.Should().BeFalse();
 
         observedChunk1ModifiedAt.Should().NotBeNull();
-        observedChunk1ModifiedAt!.Value.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
+        observedChunk1ModifiedAt!
+            .Value.Should()
+            .BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
         observedChunk1MapCount.Should().Be(250);
 
         tenantDb.ChangeTracker.Clear();
         var failedJob = await tenantDb.Jobs.IgnoreQueryFilters().FirstAsync(j => j.Id == jobId);
         failedJob.Status.Should().Be(DataTransferJobStatus.Failed);
-        var persistedMapsCount = await tenantDb.ExternalLegacyKeyMaps.IgnoreQueryFilters()
+        var persistedMapsCount = await tenantDb
+            .ExternalLegacyKeyMaps.IgnoreQueryFilters()
             .CountAsync(m => m.TenantId == tenantId && m.EntityKey == "test.player");
         persistedMapsCount.Should().Be(250);
     }
@@ -304,14 +414,20 @@ public sealed class EnterpriseHardeningSlicesTests
     [Fact]
     public void ExternalLegacyKeyMapConfiguration_DefinesUniqueIndexOnTenantEntityAndExternalKey()
     {
-        using var db = CreateDataTransferDb(Guid.NewGuid().ToString("N"), new HardeningCurrentUser(Guid.NewGuid()));
+        using var db = CreateDataTransferDb(
+            Guid.NewGuid().ToString("N"),
+            new HardeningCurrentUser(Guid.NewGuid())
+        );
         var entityType = db.Model.FindEntityType(typeof(ExternalLegacyKeyMap));
         entityType.Should().NotBeNull();
 
         var uniqueIndexes = entityType!.GetIndexes().Where(idx => idx.IsUnique).ToList();
-        uniqueIndexes.Should().Contain(idx =>
-            idx.Properties.Select(p => p.Name).SequenceEqual(new[] { "TenantId", "EntityKey", "ExternalKey" })
-        );
+        uniqueIndexes
+            .Should()
+            .Contain(idx =>
+                idx.Properties.Select(p => p.Name)
+                    .SequenceEqual(new[] { "TenantId", "EntityKey", "ExternalKey" })
+            );
     }
 
     // =========================================================================
@@ -321,7 +437,10 @@ public sealed class EnterpriseHardeningSlicesTests
     [Fact]
     public void ImmediateWorker_RegisterAndUnregisterJob_TracksIsJobActiveAndCancellationTokenSignal()
     {
-        var worker = new DataTransferImmediateWorker(Substitute.For<IServiceProvider>(), NullLogger<DataTransferImmediateWorker>.Instance);
+        var worker = new DataTransferImmediateWorker(
+            Substitute.For<IServiceProvider>(),
+            NullLogger<DataTransferImmediateWorker>.Instance
+        );
         var jobId = Guid.NewGuid();
 
         worker.IsJobActive(jobId).Should().BeFalse();
@@ -344,7 +463,10 @@ public sealed class EnterpriseHardeningSlicesTests
         var tenantId = Guid.NewGuid();
         var dbName = Guid.NewGuid().ToString("N");
         var quotaCounter = Substitute.For<IQuotaCounterService>();
-        var immediateWorker = new DataTransferImmediateWorker(Substitute.For<IServiceProvider>(), NullLogger<DataTransferImmediateWorker>.Instance);
+        var immediateWorker = new DataTransferImmediateWorker(
+            Substitute.For<IServiceProvider>(),
+            NullLogger<DataTransferImmediateWorker>.Instance
+        );
 
         var (workerOrch, db, _, _) = BuildOrchestrator(
             dbName,
@@ -417,9 +539,15 @@ public sealed class EnterpriseHardeningSlicesTests
         processed.Should().Be(0);
 
         db.ChangeTracker.Clear();
-        var reloadedOrphan = await db.Jobs.IgnoreQueryFilters().FirstAsync(j => j.Id == inactiveOrphanId);
-        var reloadedActive = await db.Jobs.IgnoreQueryFilters().FirstAsync(j => j.Id == activeLongRunningId);
-        var reloadedFresh = await db.Jobs.IgnoreQueryFilters().FirstAsync(j => j.Id == freshRunningId);
+        var reloadedOrphan = await db
+            .Jobs.IgnoreQueryFilters()
+            .FirstAsync(j => j.Id == inactiveOrphanId);
+        var reloadedActive = await db
+            .Jobs.IgnoreQueryFilters()
+            .FirstAsync(j => j.Id == activeLongRunningId);
+        var reloadedFresh = await db
+            .Jobs.IgnoreQueryFilters()
+            .FirstAsync(j => j.Id == freshRunningId);
 
         reloadedOrphan.Status.Should().Be(DataTransferJobStatus.Failed);
         reloadedOrphan.CompletedAtUtc.Should().NotBeNull();
@@ -431,9 +559,23 @@ public sealed class EnterpriseHardeningSlicesTests
         reloadedFresh.Status.Should().Be(DataTransferJobStatus.Running);
         reloadedFresh.CompletedAtUtc.Should().BeNull();
 
-        await quotaCounter.Received(1).ReconcileReservationLeaseAsync(orphanLeaseId, 6, Arg.Any<CancellationToken>());
-        await quotaCounter.DidNotReceive().ReconcileReservationLeaseAsync(activeLeaseId, Arg.Any<int>(), Arg.Any<CancellationToken>());
-        await quotaCounter.DidNotReceive().ReconcileReservationLeaseAsync(freshLeaseId, Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await quotaCounter
+            .Received(1)
+            .ReconcileReservationLeaseAsync(orphanLeaseId, 6, Arg.Any<CancellationToken>());
+        await quotaCounter
+            .DidNotReceive()
+            .ReconcileReservationLeaseAsync(
+                activeLeaseId,
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            );
+        await quotaCounter
+            .DidNotReceive()
+            .ReconcileReservationLeaseAsync(
+                freshLeaseId,
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            );
 
         immediateWorker.UnregisterJob(activeLongRunningId);
     }
@@ -447,17 +589,38 @@ public sealed class EnterpriseHardeningSlicesTests
         var provider = new DeterministicPlayerProvider();
 
         // Scenario A: Cancelled before worker attempts Queued -> Running claim
-        var (tenantOrch, tenantDb, _, _) = BuildOrchestrator(dbName, new HardeningCurrentUser(tenantId), [provider], sharedBlobs: sharedBlobs);
-        var rows260 = Enumerable.Range(1, 260)
-            .Select(i => (IReadOnlyList<string>)[$"CLAIM-{i:D3}", $"Player {i}", $"claim{i}@club.test"])
+        var (tenantOrch, tenantDb, _, _) = BuildOrchestrator(
+            dbName,
+            new HardeningCurrentUser(tenantId),
+            [provider],
+            sharedBlobs: sharedBlobs
+        );
+        var rows260 = Enumerable
+            .Range(1, 260)
+            .Select(i =>
+                (IReadOnlyList<string>)[$"CLAIM-{i:D3}", $"Player {i}", $"claim{i}@club.test"]
+            )
             .ToList();
 
         Guid cancelledBeforeClaimId;
-        using (var xlsx = BuildSingleSheetXlsx("Data", ["ExternalKey", "FullName", "Email"], rows260))
+        using (
+            var xlsx = BuildSingleSheetXlsx("Data", ["ExternalKey", "FullName", "Email"], rows260)
+        )
         {
-            var inspect = await tenantOrch.InspectUploadAsync("test.player", xlsx, "claim-guard.xlsx", multiSheet: false);
+            var inspect = await tenantOrch.InspectUploadAsync(
+                "test.player",
+                xlsx,
+                "claim-guard.xlsx",
+                multiSheet: false
+            );
             inspect.IsSuccess.Should().BeTrue();
-            var exec = await tenantOrch.ExecuteImportAsync(CreateExecuteRequest(inspect.Value.UploadId, "claim-guard.xlsx", DataExchangeImportMode.Insert));
+            var exec = await tenantOrch.ExecuteImportAsync(
+                CreateExecuteRequest(
+                    inspect.Value.UploadId,
+                    "claim-guard.xlsx",
+                    DataExchangeImportMode.Insert
+                )
+            );
             exec.IsSuccess.Should().BeTrue();
             cancelledBeforeClaimId = exec.Value.JobId;
         }
@@ -466,7 +629,12 @@ public sealed class EnterpriseHardeningSlicesTests
         cancelRes.IsSuccess.Should().BeTrue();
         cancelRes.Value.Status.Should().Be(DataTransferJobStatus.Cancelled);
 
-        var (workerOrch, _, _, _) = BuildOrchestrator(dbName, new HardeningUnauthenticatedUser(), [provider], sharedBlobs: sharedBlobs);
+        var (workerOrch, _, _, _) = BuildOrchestrator(
+            dbName,
+            new HardeningUnauthenticatedUser(),
+            [provider],
+            sharedBlobs: sharedBlobs
+        );
         var ranCancelled = await workerOrch.ProcessSingleJobAsync(cancelledBeforeClaimId);
         ranCancelled.Should().BeFalse();
         provider.ExecutedChunks.Should().Be(0);
@@ -477,11 +645,24 @@ public sealed class EnterpriseHardeningSlicesTests
 
         // Scenario B: Concurrent cancellation mid-execution during Chunk 1 prevents terminal Completed overwrite
         Guid raceJobId;
-        using (var xlsx2 = BuildSingleSheetXlsx("Data", ["ExternalKey", "FullName", "Email"], rows260))
+        using (
+            var xlsx2 = BuildSingleSheetXlsx("Data", ["ExternalKey", "FullName", "Email"], rows260)
+        )
         {
-            var inspect2 = await tenantOrch.InspectUploadAsync("test.player", xlsx2, "race-guard.xlsx", multiSheet: false);
+            var inspect2 = await tenantOrch.InspectUploadAsync(
+                "test.player",
+                xlsx2,
+                "race-guard.xlsx",
+                multiSheet: false
+            );
             inspect2.IsSuccess.Should().BeTrue();
-            var exec2 = await tenantOrch.ExecuteImportAsync(CreateExecuteRequest(inspect2.Value.UploadId, "race-guard.xlsx", DataExchangeImportMode.Insert));
+            var exec2 = await tenantOrch.ExecuteImportAsync(
+                CreateExecuteRequest(
+                    inspect2.Value.UploadId,
+                    "race-guard.xlsx",
+                    DataExchangeImportMode.Insert
+                )
+            );
             exec2.IsSuccess.Should().BeTrue();
             raceJobId = exec2.Value.JobId;
         }
@@ -518,18 +699,41 @@ public sealed class EnterpriseHardeningSlicesTests
         var tenantId = Guid.NewGuid();
         var provider = new DeterministicPlayerProvider();
         var descriptor = await provider.GetDescriptorAsync(tenantId);
-        var (orchestrator, _, _, _) = BuildOrchestrator(Guid.NewGuid().ToString("N"), new HardeningCurrentUser(tenantId), [provider]);
+        var (orchestrator, _, _, _) = BuildOrchestrator(
+            Guid.NewGuid().ToString("N"),
+            new HardeningCurrentUser(tenantId),
+            [provider]
+        );
 
         var expectedFp = SpreadsheetStreamEngine.ComputeSchemaFingerprint(descriptor.Columns);
         expectedFp.Should().MatchRegex("^[0-9a-f]{64}$", TimeSpan.FromSeconds(1));
-        SpreadsheetStreamEngine.ComputeSchemaFingerprint(descriptor.Columns).Should().Be(expectedFp);
+        SpreadsheetStreamEngine
+            .ComputeSchemaFingerprint(descriptor.Columns)
+            .Should()
+            .Be(expectedFp);
 
-        var modifiedColumns = descriptor.Columns
-            .Concat([new DataExchangeColumnDescriptor("ExtraField", "Extra Field", "حقل إضافي", DataExchangeColumnType.String)])
+        var modifiedColumns = descriptor
+            .Columns.Concat([
+                new DataExchangeColumnDescriptor(
+                    "ExtraField",
+                    "Extra Field",
+                    "حقل إضافي",
+                    DataExchangeColumnType.String
+                ),
+            ])
             .ToList();
-        SpreadsheetStreamEngine.ComputeSchemaFingerprint(modifiedColumns).Should().NotBe(expectedFp);
+        SpreadsheetStreamEngine
+            .ComputeSchemaFingerprint(modifiedColumns)
+            .Should()
+            .NotBe(expectedFp);
 
-        var templateResult = await orchestrator.GenerateTemplateAsync("test.player", "xlsx", "en", multiSheet: false, entityKeys: null);
+        var templateResult = await orchestrator.GenerateTemplateAsync(
+            "test.player",
+            "xlsx",
+            "en",
+            multiSheet: false,
+            entityKeys: null
+        );
         templateResult.IsSuccess.Should().BeTrue();
 
         using var ms = new MemoryStream(templateResult.Value.Bytes);
@@ -547,7 +751,11 @@ public sealed class EnterpriseHardeningSlicesTests
         var tenantId = Guid.NewGuid();
         var dbName = Guid.NewGuid().ToString("N");
         var provider = new DeterministicPlayerProvider();
-        var (orchestrator, db, _, _) = BuildOrchestrator(dbName, new HardeningCurrentUser(tenantId), [provider]);
+        var (orchestrator, db, _, _) = BuildOrchestrator(
+            dbName,
+            new HardeningCurrentUser(tenantId),
+            [provider]
+        );
 
         // Seed default preset with corrupt JSON to verify PRESET_INVALID_JSON first
         var corruptPreset = new SavedMappingPreset
@@ -564,10 +772,17 @@ public sealed class EnterpriseHardeningSlicesTests
         await db.SaveChangesAsync();
 
         // Generate real template, mutate _scripe_meta col 4 to trigger TEMPLATE_FINGERPRINT_DRIFT, and add a row
-        var templateResult = await orchestrator.GenerateTemplateAsync("test.player", "xlsx", "en", multiSheet: false, entityKeys: null);
+        var templateResult = await orchestrator.GenerateTemplateAsync(
+            "test.player",
+            "xlsx",
+            "en",
+            multiSheet: false,
+            entityKeys: null
+        );
         templateResult.IsSuccess.Should().BeTrue();
 
-        const string staleFakeSha = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
+        const string staleFakeSha =
+            "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
         string validSourceHeader;
         using var driftedMs = new MemoryStream();
         using (var srcMs = new MemoryStream(templateResult.Value.Bytes))
@@ -576,7 +791,10 @@ public sealed class EnterpriseHardeningSlicesTests
             var meta = wb.Worksheets.Worksheet("_scripe_meta");
             meta.Cell(2, 4).Value = staleFakeSha;
 
-            var dataSheet = wb.Worksheets.First(w => !w.Name.StartsWith("_scripe_", StringComparison.OrdinalIgnoreCase) && w.Name != "Field Guide");
+            var dataSheet = wb.Worksheets.First(w =>
+                !w.Name.StartsWith("_scripe_", StringComparison.OrdinalIgnoreCase)
+                && w.Name != "Field Guide"
+            );
             validSourceHeader = dataSheet.Cell(1, 2).GetString();
             dataSheet.Cell(2, 1).Value = "P-100";
             dataSheet.Cell(2, 2).Value = "Samir Ali";
@@ -585,16 +803,21 @@ public sealed class EnterpriseHardeningSlicesTests
         }
         driftedMs.Position = 0;
 
-        var inspectResult1 = await orchestrator.InspectUploadAsync("test.player", driftedMs, "drifted-template.xlsx", multiSheet: false);
+        var inspectResult1 = await orchestrator.InspectUploadAsync(
+            "test.player",
+            driftedMs,
+            "drifted-template.xlsx",
+            multiSheet: false
+        );
         inspectResult1.IsSuccess.Should().BeTrue();
 
         var sheet1 = inspectResult1.Value.Sheets.Should().ContainSingle().Subject;
         var warnings1 = sheet1.SchemaWarnings;
         warnings1.Should().NotBeNull();
-        warnings1!.Select(w => w.Code).Should().Contain([
-            "TEMPLATE_FINGERPRINT_DRIFT",
-            "PRESET_INVALID_JSON",
-        ]);
+        warnings1!
+            .Select(w => w.Code)
+            .Should()
+            .Contain(["TEMPLATE_FINGERPRINT_DRIFT", "PRESET_INVALID_JSON"]);
 
         var invalidJsonWarning = warnings1!.Single(w => w.Code == "PRESET_INVALID_JSON");
         invalidJsonWarning.PresetName.Should().Be("Corrupt JSON Preset");
@@ -623,17 +846,25 @@ public sealed class EnterpriseHardeningSlicesTests
         await db.SaveChangesAsync();
 
         driftedMs.Position = 0;
-        var inspectResult2 = await orchestrator.InspectUploadAsync("test.player", driftedMs, "drifted-template.xlsx", multiSheet: false);
+        var inspectResult2 = await orchestrator.InspectUploadAsync(
+            "test.player",
+            driftedMs,
+            "drifted-template.xlsx",
+            multiSheet: false
+        );
         inspectResult2.IsSuccess.Should().BeTrue();
 
         var sheet2 = inspectResult2.Value.Sheets.Should().ContainSingle().Subject;
         var warnings2 = sheet2.SchemaWarnings;
         warnings2.Should().NotBeNull();
-        warnings2!.Select(w => w.Code).Should().Contain([
-            "TEMPLATE_FINGERPRINT_DRIFT",
-            "PRESET_STALE_TARGET_FIELDS",
-            "PRESET_MISSING_HEADERS",
-        ]);
+        warnings2!
+            .Select(w => w.Code)
+            .Should()
+            .Contain([
+                "TEMPLATE_FINGERPRINT_DRIFT",
+                "PRESET_STALE_TARGET_FIELDS",
+                "PRESET_MISSING_HEADERS",
+            ]);
 
         var allWarnings = warnings1!.Concat(warnings2!).ToList();
 
@@ -651,8 +882,16 @@ public sealed class EnterpriseHardeningSlicesTests
         missingHeadersWarning.Items.Should().Contain("MissingSourceHeaderCol");
 
         // Verify strict schema purity: only known structured DTO properties, no prose, and zero raw SHA-256 hex hashes
-        var dtoPropNames = typeof(DataExchangeSchemaWarningDto).GetProperties().Select(p => p.Name).ToList();
-        dtoPropNames.Should().NotContain(n => n.Contains("Message", StringComparison.OrdinalIgnoreCase) || n.Contains("Text", StringComparison.OrdinalIgnoreCase));
+        var dtoPropNames = typeof(DataExchangeSchemaWarningDto)
+            .GetProperties()
+            .Select(p => p.Name)
+            .ToList();
+        dtoPropNames
+            .Should()
+            .NotContain(n =>
+                n.Contains("Message", StringComparison.OrdinalIgnoreCase)
+                || n.Contains("Text", StringComparison.OrdinalIgnoreCase)
+            );
 
         var allowedCodes = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -758,7 +997,8 @@ public sealed class EnterpriseHardeningSlicesTests
             .Options;
 
         await using var db = new SliceTestDbContext(dbOpts);
-        var entities = Enumerable.Range(1, 650)
+        var entities = Enumerable
+            .Range(1, 650)
             .Select(i => new SliceTestEntity
             {
                 Id = Guid.NewGuid(),
@@ -772,18 +1012,21 @@ public sealed class EnterpriseHardeningSlicesTests
         await db.SaveChangesAsync();
 
         var rows = entities
-            .Select((e, idx) =>
-                new DataExchangeRowPayload(
-                    SheetName: "Items",
-                    RowNumber: idx + 2,
-                    ExternalKey: null,
-                    Values: new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
-                    {
-                        ["Id"] = e.Id.ToString(),
-                        ["Name"] = $"Updated-{idx + 1:D3}",
-                    },
-                    ResolvedLookups: new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
-                )
+            .Select(
+                (e, idx) =>
+                    new DataExchangeRowPayload(
+                        SheetName: "Items",
+                        RowNumber: idx + 2,
+                        ExternalKey: null,
+                        Values: new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["Id"] = e.Id.ToString(),
+                            ["Name"] = $"Updated-{idx + 1:D3}",
+                        },
+                        ResolvedLookups: new Dictionary<string, Guid>(
+                            StringComparer.OrdinalIgnoreCase
+                        )
+                    )
             )
             .ToList();
 
@@ -848,31 +1091,39 @@ public sealed class EnterpriseHardeningSlicesTests
         cfDb.CustomFields.Add(confidentialDef);
         var realEncryption = CreateRealFieldEncryptionService();
         const string rawTenantSecret = "hardening-tenant-secret-32-chars!!";
-        cfDb.Set<CustomFieldTenantEncryptionKey>().Add(
-            new CustomFieldTenantEncryptionKey
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                TenantCode = "TENANT_HARDENING",
-                Status = EncryptionKeyStatus.Active,
-                ActiveVersion = 1,
-                EncryptedTenantSecret = realEncryption.EncryptTenantSecret(rawTenantSecret),
-            }
-        );
+        cfDb.Set<CustomFieldTenantEncryptionKey>()
+            .Add(
+                new CustomFieldTenantEncryptionKey
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    TenantCode = "TENANT_HARDENING",
+                    Status = EncryptionKeyStatus.Active,
+                    ActiveVersion = 1,
+                    EncryptedTenantSecret = realEncryption.EncryptTenantSecret(rawTenantSecret),
+                }
+            );
         await cfDb.SaveChangesAsync();
 
         var throwOnAttempt = false;
         var localizer = CreateStubLocalizer();
-        var registry = new ValueTypeHandlerRegistry([new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance)]);
+        var registry = new ValueTypeHandlerRegistry([
+            new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance),
+        ]);
         var conditionalEncryption = new ConditionalThrowingFieldEncryptionService(
             realEncryption,
-            plaintext => throwOnAttempt && string.Equals(plaintext, "UNSAFE-NEW-SECRET", StringComparison.Ordinal)
+            plaintext =>
+                throwOnAttempt
+                && string.Equals(plaintext, "UNSAFE-NEW-SECRET", StringComparison.Ordinal)
         );
 
         var bridge = new CustomFieldBatchDataExchangeBridge(
             new CustomFieldRepository(cfDb),
             new CustomFieldValueRepository(cfDb),
-            new CustomFieldRestrictionResolver(currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            new CustomFieldRestrictionResolver(
+                currentUser,
+                NullLogger<CustomFieldRestrictionResolver>.Instance
+            ),
             registry,
             new CustomFieldsUnitOfWork(cfDb),
             currentUser,
@@ -885,11 +1136,22 @@ public sealed class EnterpriseHardeningSlicesTests
             "crm.lead",
             "crm.leads",
             new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "cf:passport_number" },
-            [new CustomFieldBatchRowInput(2, ownerId, new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase) { ["cf:passport_number"] = "INITIAL-SECRET" })]
+            [
+                new CustomFieldBatchRowInput(
+                    2,
+                    ownerId,
+                    new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["cf:passport_number"] = "INITIAL-SECRET",
+                    }
+                ),
+            ]
         );
         firstErrors.Should().BeEmpty();
 
-        var trackedRow = await cfDb.CustomFieldValues.SingleAsync(v => v.OwnerEntityId == ownerId && v.CustomFieldId == confidentialDef.Id);
+        var trackedRow = await cfDb.CustomFieldValues.SingleAsync(v =>
+            v.OwnerEntityId == ownerId && v.CustomFieldId == confidentialDef.Id
+        );
         var originalCiphertext = trackedRow.ValueText;
         originalCiphertext.Should().NotBeNullOrWhiteSpace();
         realEncryption.IsEncrypted(originalCiphertext).Should().BeTrue();
@@ -900,17 +1162,43 @@ public sealed class EnterpriseHardeningSlicesTests
             "crm.lead",
             "crm.leads",
             new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "cf:passport_number" },
-            [new CustomFieldBatchRowInput(2, ownerId, new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase) { ["cf:passport_number"] = "UNSAFE-NEW-SECRET" })]
+            [
+                new CustomFieldBatchRowInput(
+                    2,
+                    ownerId,
+                    new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["cf:passport_number"] = "UNSAFE-NEW-SECRET",
+                    }
+                ),
+            ]
         );
 
-        secondErrors.Should().ContainSingle(e => e.ErrorCode == "CUSTOM_FIELD_PERSISTENCE_FAILED" && e.ColumnKey == "cf:passport_number");
+        secondErrors
+            .Should()
+            .ContainSingle(e =>
+                e.ErrorCode == "CUSTOM_FIELD_PERSISTENCE_FAILED"
+                && e.ColumnKey == "cf:passport_number"
+            );
         trackedRow.ValueText.Should().Be(originalCiphertext);
 
         cfDb.ChangeTracker.Clear();
-        var persistedAfter = await cfDb.CustomFieldValues.AsNoTracking().SingleAsync(v => v.OwnerEntityId == ownerId && v.CustomFieldId == confidentialDef.Id);
+        var persistedAfter = await cfDb
+            .CustomFieldValues.AsNoTracking()
+            .SingleAsync(v => v.OwnerEntityId == ownerId && v.CustomFieldId == confidentialDef.Id);
         persistedAfter.ValueText.Should().Be(originalCiphertext);
         persistedAfter.ValueText.Should().NotContain("UNSAFE-NEW-SECRET");
-        realEncryption.Decrypt(persistedAfter.ValueText!, tenantId, "TENANT_HARDENING", ownerId, confidentialDef.Id, customTenantSecret: rawTenantSecret).Should().Be("INITIAL-SECRET");
+        realEncryption
+            .Decrypt(
+                persistedAfter.ValueText!,
+                tenantId,
+                "TENANT_HARDENING",
+                ownerId,
+                confidentialDef.Id,
+                customTenantSecret: rawTenantSecret
+            )
+            .Should()
+            .Be("INITIAL-SECRET");
     }
 
     [Fact]
@@ -931,29 +1219,214 @@ public sealed class EnterpriseHardeningSlicesTests
 
         var defs = new Dictionary<string, CustomField>(StringComparer.Ordinal)
         {
-            ["cf_text"] = new() { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "crm.lead", Key = "cf_text", LabelEn = "Text", ValueType = CustomFieldValueType.Text, Sensitivity = FieldSensitivity.Confidential, IsActive = true },
-            ["cf_long"] = new() { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "crm.lead", Key = "cf_long", LabelEn = "Long", ValueType = CustomFieldValueType.LongText, Sensitivity = FieldSensitivity.Confidential, IsActive = true },
-            ["cf_select"] = new() { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "crm.lead", Key = "cf_select", LabelEn = "Select", ValueType = CustomFieldValueType.Select, Options = "Alpha\nBeta", Sensitivity = FieldSensitivity.Confidential, IsActive = true },
-            ["cf_bool"] = new() { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "crm.lead", Key = "cf_bool", LabelEn = "Bool", ValueType = CustomFieldValueType.Boolean, Sensitivity = FieldSensitivity.Confidential, IsActive = true },
-            ["cf_number"] = new() { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "crm.lead", Key = "cf_number", LabelEn = "Number", ValueType = CustomFieldValueType.Number, Sensitivity = FieldSensitivity.Confidential, IsActive = true },
-            ["cf_date"] = new() { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "crm.lead", Key = "cf_date", LabelEn = "Date", ValueType = CustomFieldValueType.Date, Sensitivity = FieldSensitivity.Confidential, IsActive = true },
-            ["cf_datetime"] = new() { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "crm.lead", Key = "cf_datetime", LabelEn = "DateTime", ValueType = CustomFieldValueType.DateTime, Sensitivity = FieldSensitivity.Confidential, IsActive = true },
-            ["cf_currency"] = new() { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "crm.lead", Key = "cf_currency", LabelEn = "Currency", ValueType = CustomFieldValueType.Currency, Sensitivity = FieldSensitivity.Confidential, IsActive = true },
-            ["cf_ref"] = new() { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "crm.lead", Key = "cf_ref", LabelEn = "Reference", ValueType = CustomFieldValueType.EntityReference, ReferenceTargetEntityTypeKey = "crm.account", Sensitivity = FieldSensitivity.Confidential, IsActive = true },
+            ["cf_text"] = new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                EntityTypeKey = "crm.lead",
+                Key = "cf_text",
+                LabelEn = "Text",
+                ValueType = CustomFieldValueType.Text,
+                Sensitivity = FieldSensitivity.Confidential,
+                IsActive = true,
+            },
+            ["cf_long"] = new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                EntityTypeKey = "crm.lead",
+                Key = "cf_long",
+                LabelEn = "Long",
+                ValueType = CustomFieldValueType.LongText,
+                Sensitivity = FieldSensitivity.Confidential,
+                IsActive = true,
+            },
+            ["cf_select"] = new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                EntityTypeKey = "crm.lead",
+                Key = "cf_select",
+                LabelEn = "Select",
+                ValueType = CustomFieldValueType.Select,
+                Options = "Alpha\nBeta",
+                Sensitivity = FieldSensitivity.Confidential,
+                IsActive = true,
+            },
+            ["cf_bool"] = new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                EntityTypeKey = "crm.lead",
+                Key = "cf_bool",
+                LabelEn = "Bool",
+                ValueType = CustomFieldValueType.Boolean,
+                Sensitivity = FieldSensitivity.Confidential,
+                IsActive = true,
+            },
+            ["cf_number"] = new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                EntityTypeKey = "crm.lead",
+                Key = "cf_number",
+                LabelEn = "Number",
+                ValueType = CustomFieldValueType.Number,
+                Sensitivity = FieldSensitivity.Confidential,
+                IsActive = true,
+            },
+            ["cf_date"] = new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                EntityTypeKey = "crm.lead",
+                Key = "cf_date",
+                LabelEn = "Date",
+                ValueType = CustomFieldValueType.Date,
+                Sensitivity = FieldSensitivity.Confidential,
+                IsActive = true,
+            },
+            ["cf_datetime"] = new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                EntityTypeKey = "crm.lead",
+                Key = "cf_datetime",
+                LabelEn = "DateTime",
+                ValueType = CustomFieldValueType.DateTime,
+                Sensitivity = FieldSensitivity.Confidential,
+                IsActive = true,
+            },
+            ["cf_currency"] = new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                EntityTypeKey = "crm.lead",
+                Key = "cf_currency",
+                LabelEn = "Currency",
+                ValueType = CustomFieldValueType.Currency,
+                Sensitivity = FieldSensitivity.Confidential,
+                IsActive = true,
+            },
+            ["cf_ref"] = new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                EntityTypeKey = "crm.lead",
+                Key = "cf_ref",
+                LabelEn = "Reference",
+                ValueType = CustomFieldValueType.EntityReference,
+                ReferenceTargetEntityTypeKey = "crm.account",
+                Sensitivity = FieldSensitivity.Confidential,
+                IsActive = true,
+            },
         };
         cfDb.CustomFields.AddRange(defs.Values);
 
         var realEncryption = CreateRealFieldEncryptionService();
         cfDb.CustomFieldValues.AddRange(
-            new CustomFieldValue { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "crm.lead", OwnerEntityId = ownerId, CustomFieldId = defs["cf_text"].Id, ValueText = realEncryption.Encrypt("Alpha Secret", tenantId, "default", ownerId, defs["cf_text"].Id) },
-            new CustomFieldValue { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "crm.lead", OwnerEntityId = ownerId, CustomFieldId = defs["cf_long"].Id, ValueLongText = realEncryption.Encrypt("Long Confidential Narrative", tenantId, "default", ownerId, defs["cf_long"].Id) },
-            new CustomFieldValue { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "crm.lead", OwnerEntityId = ownerId, CustomFieldId = defs["cf_select"].Id, ValueText = realEncryption.Encrypt("Beta", tenantId, "default", ownerId, defs["cf_select"].Id) },
-            new CustomFieldValue { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "crm.lead", OwnerEntityId = ownerId, CustomFieldId = defs["cf_bool"].Id, ValueBoolean = true },
-            new CustomFieldValue { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "crm.lead", OwnerEntityId = ownerId, CustomFieldId = defs["cf_number"].Id, ValueNumber = 42.75m },
-            new CustomFieldValue { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "crm.lead", OwnerEntityId = ownerId, CustomFieldId = defs["cf_date"].Id, ValueDateOnly = new DateOnly(2026, 11, 15) },
-            new CustomFieldValue { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "crm.lead", OwnerEntityId = ownerId, CustomFieldId = defs["cf_datetime"].Id, ValueDate = new DateTime(2026, 11, 15, 14, 30, 0, DateTimeKind.Utc), ValueTimeZoneId = "Africa/Cairo" },
-            new CustomFieldValue { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "crm.lead", OwnerEntityId = ownerId, CustomFieldId = defs["cf_currency"].Id, ValueNumber = 199.50m, ValueCurrencyCode = "EGP" },
-            new CustomFieldValue { Id = Guid.NewGuid(), TenantId = tenantId, EntityTypeKey = "crm.lead", OwnerEntityId = ownerId, CustomFieldId = defs["cf_ref"].Id, ValueTargetEntityTypeKey = "crm.account", ValueTargetEntityId = targetEntityId }
+            new CustomFieldValue
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                EntityTypeKey = "crm.lead",
+                OwnerEntityId = ownerId,
+                CustomFieldId = defs["cf_text"].Id,
+                ValueText = realEncryption.Encrypt(
+                    "Alpha Secret",
+                    tenantId,
+                    "default",
+                    ownerId,
+                    defs["cf_text"].Id
+                ),
+            },
+            new CustomFieldValue
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                EntityTypeKey = "crm.lead",
+                OwnerEntityId = ownerId,
+                CustomFieldId = defs["cf_long"].Id,
+                ValueLongText = realEncryption.Encrypt(
+                    "Long Confidential Narrative",
+                    tenantId,
+                    "default",
+                    ownerId,
+                    defs["cf_long"].Id
+                ),
+            },
+            new CustomFieldValue
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                EntityTypeKey = "crm.lead",
+                OwnerEntityId = ownerId,
+                CustomFieldId = defs["cf_select"].Id,
+                ValueText = realEncryption.Encrypt(
+                    "Beta",
+                    tenantId,
+                    "default",
+                    ownerId,
+                    defs["cf_select"].Id
+                ),
+            },
+            new CustomFieldValue
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                EntityTypeKey = "crm.lead",
+                OwnerEntityId = ownerId,
+                CustomFieldId = defs["cf_bool"].Id,
+                ValueBoolean = true,
+            },
+            new CustomFieldValue
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                EntityTypeKey = "crm.lead",
+                OwnerEntityId = ownerId,
+                CustomFieldId = defs["cf_number"].Id,
+                ValueNumber = 42.75m,
+            },
+            new CustomFieldValue
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                EntityTypeKey = "crm.lead",
+                OwnerEntityId = ownerId,
+                CustomFieldId = defs["cf_date"].Id,
+                ValueDateOnly = new DateOnly(2026, 11, 15),
+            },
+            new CustomFieldValue
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                EntityTypeKey = "crm.lead",
+                OwnerEntityId = ownerId,
+                CustomFieldId = defs["cf_datetime"].Id,
+                ValueDate = new DateTime(2026, 11, 15, 14, 30, 0, DateTimeKind.Utc),
+                ValueTimeZoneId = "Africa/Cairo",
+            },
+            new CustomFieldValue
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                EntityTypeKey = "crm.lead",
+                OwnerEntityId = ownerId,
+                CustomFieldId = defs["cf_currency"].Id,
+                ValueNumber = 199.50m,
+                ValueCurrencyCode = "EGP",
+            },
+            new CustomFieldValue
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                EntityTypeKey = "crm.lead",
+                OwnerEntityId = ownerId,
+                CustomFieldId = defs["cf_ref"].Id,
+                ValueTargetEntityTypeKey = "crm.account",
+                ValueTargetEntityId = targetEntityId,
+            }
         );
         await cfDb.SaveChangesAsync();
         cfDb.ChangeTracker.Clear();
@@ -976,14 +1449,22 @@ public sealed class EnterpriseHardeningSlicesTests
                 new DateValueTypeHandler(localizer),
                 new DateTimeValueTypeHandler(localizer),
                 new CurrencyValueTypeHandler(localizer),
-                new EntityReferenceValueTypeHandler(localizer, entityTypeRegistry, idEncryption, readAuthorizer),
+                new EntityReferenceValueTypeHandler(
+                    localizer,
+                    entityTypeRegistry,
+                    idEncryption,
+                    readAuthorizer
+                ),
             }
         );
 
         var bridge = new CustomFieldBatchDataExchangeBridge(
             new CustomFieldRepository(cfDb),
             new CustomFieldValueRepository(cfDb),
-            new CustomFieldRestrictionResolver(currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            new CustomFieldRestrictionResolver(
+                currentUser,
+                NullLogger<CustomFieldRestrictionResolver>.Instance
+            ),
             registry,
             new CustomFieldsUnitOfWork(cfDb),
             currentUser,
@@ -1018,7 +1499,11 @@ public sealed class EnterpriseHardeningSlicesTests
         var tenantId = Guid.NewGuid();
         var dbName = Guid.NewGuid().ToString("N");
         var provider = new DeterministicPlayerProvider();
-        var (orchestrator, db, blobStorage, _) = BuildOrchestrator(dbName, new HardeningCurrentUser(tenantId), [provider]);
+        var (orchestrator, db, blobStorage, _) = BuildOrchestrator(
+            dbName,
+            new HardeningCurrentUser(tenantId),
+            [provider]
+        );
 
         db.ExternalLegacyKeyMaps.Add(
             new ExternalLegacyKeyMap
@@ -1034,7 +1519,8 @@ public sealed class EnterpriseHardeningSlicesTests
         await db.SaveChangesAsync();
 
         var executedExternalKeys = new List<string?>();
-        provider.OnBeforeChunk = (_, rows) => executedExternalKeys.AddRange(rows.Select(r => r.ExternalKey));
+        provider.OnBeforeChunk = (_, rows) =>
+            executedExternalKeys.AddRange(rows.Select(r => r.ExternalKey));
 
         // Mixed chunk: colliding key must be filtered BEFORE ExecuteChunkAsync; fresh key commits
         using (
@@ -1048,10 +1534,21 @@ public sealed class EnterpriseHardeningSlicesTests
             )
         )
         {
-            var inspect = await orchestrator.InspectUploadAsync("test.player", mixedXlsx, "mixed-conflict.xlsx", multiSheet: false);
+            var inspect = await orchestrator.InspectUploadAsync(
+                "test.player",
+                mixedXlsx,
+                "mixed-conflict.xlsx",
+                multiSheet: false
+            );
             inspect.IsSuccess.Should().BeTrue();
 
-            var exec = await orchestrator.ExecuteImportAsync(CreateExecuteRequest(inspect.Value.UploadId, "mixed-conflict.xlsx", DataExchangeImportMode.Insert));
+            var exec = await orchestrator.ExecuteImportAsync(
+                CreateExecuteRequest(
+                    inspect.Value.UploadId,
+                    "mixed-conflict.xlsx",
+                    DataExchangeImportMode.Insert
+                )
+            );
             exec.IsSuccess.Should().BeTrue();
             exec.Value.TotalRows.Should().Be(2);
             exec.Value.CommittedRows.Should().Be(1);
@@ -1061,7 +1558,11 @@ public sealed class EnterpriseHardeningSlicesTests
             provider.ExecutedChunks.Should().Be(1);
             executedExternalKeys.Should().Equal("EXT-FRESH");
 
-            var rejectedCodes = await ReadRejectedErrorCodesAsync(db, blobStorage, exec.Value.JobId);
+            var rejectedCodes = await ReadRejectedErrorCodesAsync(
+                db,
+                blobStorage,
+                exec.Value.JobId
+            );
             rejectedCodes.Should().Equal("EXTERNAL_KEY_CONFLICT");
         }
 
@@ -1071,14 +1572,27 @@ public sealed class EnterpriseHardeningSlicesTests
             var allConflictXlsx = BuildSingleSheetXlsx(
                 "Data",
                 ["ExternalKey", "FullName", "Email"],
-                [["EXT-COLLIDE", "Duplicate Again", "dup2@club.test"]]
+                [
+                    ["EXT-COLLIDE", "Duplicate Again", "dup2@club.test"],
+                ]
             )
         )
         {
-            var inspect = await orchestrator.InspectUploadAsync("test.player", allConflictXlsx, "all-conflict.xlsx", multiSheet: false);
+            var inspect = await orchestrator.InspectUploadAsync(
+                "test.player",
+                allConflictXlsx,
+                "all-conflict.xlsx",
+                multiSheet: false
+            );
             inspect.IsSuccess.Should().BeTrue();
 
-            var exec = await orchestrator.ExecuteImportAsync(CreateExecuteRequest(inspect.Value.UploadId, "all-conflict.xlsx", DataExchangeImportMode.Insert));
+            var exec = await orchestrator.ExecuteImportAsync(
+                CreateExecuteRequest(
+                    inspect.Value.UploadId,
+                    "all-conflict.xlsx",
+                    DataExchangeImportMode.Insert
+                )
+            );
             exec.IsSuccess.Should().BeTrue();
             exec.Value.TotalRows.Should().Be(1);
             exec.Value.CommittedRows.Should().Be(0);
@@ -1088,7 +1602,11 @@ public sealed class EnterpriseHardeningSlicesTests
             provider.ExecutedChunks.Should().Be(1); // still 1 (never called for all-conflict chunk)
             executedExternalKeys.Should().BeEmpty();
 
-            var rejectedCodes = await ReadRejectedErrorCodesAsync(db, blobStorage, exec.Value.JobId);
+            var rejectedCodes = await ReadRejectedErrorCodesAsync(
+                db,
+                blobStorage,
+                exec.Value.JobId
+            );
             rejectedCodes.Should().Equal("EXTERNAL_KEY_CONFLICT");
         }
     }
@@ -1109,9 +1627,12 @@ public sealed class EnterpriseHardeningSlicesTests
             "Test.Import",
         };
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+        featureChecker
+            .IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(ci => enabledFeatures.Contains(ci.ArgAt<string>(1)));
-        featureChecker.GetLimitAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+        featureChecker
+            .GetLimitAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
 
         var user = new MutableHardeningUser(
             tenantId,
@@ -1178,7 +1699,12 @@ public sealed class EnterpriseHardeningSlicesTests
             wb.SaveAs(ms);
             ms.Position = 0;
 
-            var inspect = await orchestrator.InspectUploadAsync("test.player", ms, "multi-gate.xlsx", multiSheet: true);
+            var inspect = await orchestrator.InspectUploadAsync(
+                "test.player",
+                ms,
+                "multi-gate.xlsx",
+                multiSheet: true
+            );
             inspect.IsSuccess.Should().BeTrue();
 
             var exec = await orchestrator.ExecuteImportAsync(
@@ -1195,8 +1721,26 @@ public sealed class EnterpriseHardeningSlicesTests
                     Mappings: null,
                     SheetMappings:
                     [
-                        new DataExchangeSheetMappingInputDto("Players", "test.player", DataExchangeImportMode.Insert, [new("ExternalKey", "ExternalKey"), new("FullName", "FullName"), new("Email", "Email")]),
-                        new DataExchangeSheetMappingInputDto("Coaches", "test.coach", DataExchangeImportMode.Insert, [new("ExternalKey", "ExternalKey"), new("FullName", "FullName"), new("Email", "Email")]),
+                        new DataExchangeSheetMappingInputDto(
+                            "Players",
+                            "test.player",
+                            DataExchangeImportMode.Insert,
+                            [
+                                new("ExternalKey", "ExternalKey"),
+                                new("FullName", "FullName"),
+                                new("Email", "Email"),
+                            ]
+                        ),
+                        new DataExchangeSheetMappingInputDto(
+                            "Coaches",
+                            "test.coach",
+                            DataExchangeImportMode.Insert,
+                            [
+                                new("ExternalKey", "ExternalKey"),
+                                new("FullName", "FullName"),
+                                new("Email", "Email"),
+                            ]
+                        ),
                     ]
                 )
             );
@@ -1207,45 +1751,86 @@ public sealed class EnterpriseHardeningSlicesTests
 
         // 2. GenerateTemplateAsync(multiSheet: true) fail-closed gates
         enabledFeatures.Remove("DataTransfer.MultiSheetMigration");
-        (await orchestrator.GenerateTemplateAsync("test.player", "xlsx", "en", multiSheet: true, ["test.player", "test.coach"]))
-            .Error.Code.Should().Be("FeatureDisabled");
+        (
+            await orchestrator.GenerateTemplateAsync(
+                "test.player",
+                "xlsx",
+                "en",
+                multiSheet: true,
+                ["test.player", "test.coach"]
+            )
+        )
+            .Error.Code.Should()
+            .Be("FeatureDisabled");
         enabledFeatures.Add("DataTransfer.MultiSheetMigration");
 
         user.RemovePermission("datatransfer.migrations.execute");
-        (await orchestrator.GenerateTemplateAsync("test.player", "xlsx", "en", multiSheet: true, ["test.player", "test.coach"]))
-            .Error.Code.Should().Be("DataTransfer.Forbidden");
+        (
+            await orchestrator.GenerateTemplateAsync(
+                "test.player",
+                "xlsx",
+                "en",
+                multiSheet: true,
+                ["test.player", "test.coach"]
+            )
+        )
+            .Error.Code.Should()
+            .Be("DataTransfer.Forbidden");
         user.AddPermission("datatransfer.migrations.execute");
 
         enabledFeatures.Remove("Test.CoachAccess");
-        (await orchestrator.GenerateTemplateAsync("test.player", "xlsx", "en", multiSheet: true, ["test.player", "test.coach"]))
-            .Error.Code.Should().Be("FeatureDisabled");
+        (
+            await orchestrator.GenerateTemplateAsync(
+                "test.player",
+                "xlsx",
+                "en",
+                multiSheet: true,
+                ["test.player", "test.coach"]
+            )
+        )
+            .Error.Code.Should()
+            .Be("FeatureDisabled");
         enabledFeatures.Add("Test.CoachAccess");
 
-        (await orchestrator.GenerateTemplateAsync("test.player", "xlsx", "en", multiSheet: true, ["test.player", "test.coach"]))
-            .IsSuccess.Should().BeTrue();
+        (
+            await orchestrator.GenerateTemplateAsync(
+                "test.player",
+                "xlsx",
+                "en",
+                multiSheet: true,
+                ["test.player", "test.coach"]
+            )
+        )
+            .IsSuccess.Should()
+            .BeTrue();
 
         // 3. DownloadArtifactAsync fail-closed gates across artifact kind, multi-sheet, and secondary entity PBAC/feature
         (await orchestrator.DownloadArtifactAsync(multiSheetJobId, "raw-source"))
-            .Error.Code.Should().Be("DataTransfer.InvalidArtifactKind");
+            .Error.Code.Should()
+            .Be("DataTransfer.InvalidArtifactKind");
 
         enabledFeatures.Remove("DataTransfer.MultiSheetMigration");
         (await orchestrator.DownloadArtifactAsync(multiSheetJobId, "rejected"))
-            .Error.Code.Should().Be("DataTransfer.FeatureDisabled");
+            .Error.Code.Should()
+            .Be("DataTransfer.FeatureDisabled");
         enabledFeatures.Add("DataTransfer.MultiSheetMigration");
 
         user.RemovePermission("datatransfer.migrations.execute");
         (await orchestrator.DownloadArtifactAsync(multiSheetJobId, "rejected"))
-            .Error.Code.Should().Be("DataTransfer.Forbidden");
+            .Error.Code.Should()
+            .Be("DataTransfer.Forbidden");
         user.AddPermission("datatransfer.migrations.execute");
 
         enabledFeatures.Remove("Test.CoachAccess");
         (await orchestrator.DownloadArtifactAsync(multiSheetJobId, "rejected"))
-            .Error.Code.Should().Be("DataTransfer.FeatureDisabled");
+            .Error.Code.Should()
+            .Be("DataTransfer.FeatureDisabled");
         enabledFeatures.Add("Test.CoachAccess");
 
         user.RemovePermission("coach.view");
         (await orchestrator.DownloadArtifactAsync(multiSheetJobId, "rejected"))
-            .Error.Code.Should().Be("DataTransfer.Forbidden");
+            .Error.Code.Should()
+            .Be("DataTransfer.Forbidden");
         user.AddPermission("coach.view");
 
         var validDownload = await orchestrator.DownloadArtifactAsync(multiSheetJobId, "rejected");
@@ -1262,16 +1847,51 @@ public sealed class EnterpriseHardeningSlicesTests
         var leaseCoaches = Guid.NewGuid();
 
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
-        featureChecker.GetLimitAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(1000);
+        featureChecker
+            .IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        featureChecker
+            .GetLimitAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(1000);
 
         var quotaCounter = Substitute.For<IQuotaCounterService>();
-        quotaCounter.GetQuotaStatusAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+        quotaCounter
+            .GetQuotaStatusAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new QuotaStatusSnapshot(true, 0, 0, 1000, 1000));
-        quotaCounter.TryReserveSlotsAsync(tenantId, "Players", Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(ci => new QuotaReservationLeaseResult(true, leasePlayers, ci.ArgAt<int>(2), 800, 1000, null));
-        quotaCounter.TryReserveSlotsAsync(tenantId, "Coaches", Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(ci => new QuotaReservationLeaseResult(true, leaseCoaches, ci.ArgAt<int>(2), 700, 1000, null));
+        quotaCounter
+            .TryReserveSlotsAsync(
+                tenantId,
+                "Players",
+                Arg.Any<int>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => new QuotaReservationLeaseResult(
+                true,
+                leasePlayers,
+                ci.ArgAt<int>(2),
+                800,
+                1000,
+                null
+            ));
+        quotaCounter
+            .TryReserveSlotsAsync(
+                tenantId,
+                "Coaches",
+                Arg.Any<int>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => new QuotaReservationLeaseResult(
+                true,
+                leaseCoaches,
+                ci.ArgAt<int>(2),
+                700,
+                1000,
+                null
+            ));
 
         var user = new MutableHardeningUser(
             tenantId,
@@ -1346,7 +1966,12 @@ public sealed class EnterpriseHardeningSlicesTests
             wb.SaveAs(ms);
             ms.Position = 0;
 
-            var inspect = await orchestrator.InspectUploadAsync("test.player", ms, "multi-cancel.xlsx", multiSheet: true);
+            var inspect = await orchestrator.InspectUploadAsync(
+                "test.player",
+                ms,
+                "multi-cancel.xlsx",
+                multiSheet: true
+            );
             inspect.IsSuccess.Should().BeTrue();
 
             var enqueue = await orchestrator.ExecuteImportAsync(
@@ -1363,8 +1988,26 @@ public sealed class EnterpriseHardeningSlicesTests
                     Mappings: null,
                     SheetMappings:
                     [
-                        new DataExchangeSheetMappingInputDto("Players", "test.player", DataExchangeImportMode.Insert, [new("ExternalKey", "ExternalKey"), new("FullName", "FullName"), new("Email", "Email")]),
-                        new DataExchangeSheetMappingInputDto("Coaches", "test.coach", DataExchangeImportMode.Insert, [new("ExternalKey", "ExternalKey"), new("FullName", "FullName"), new("Email", "Email")]),
+                        new DataExchangeSheetMappingInputDto(
+                            "Players",
+                            "test.player",
+                            DataExchangeImportMode.Insert,
+                            [
+                                new("ExternalKey", "ExternalKey"),
+                                new("FullName", "FullName"),
+                                new("Email", "Email"),
+                            ]
+                        ),
+                        new DataExchangeSheetMappingInputDto(
+                            "Coaches",
+                            "test.coach",
+                            DataExchangeImportMode.Insert,
+                            [
+                                new("ExternalKey", "ExternalKey"),
+                                new("FullName", "FullName"),
+                                new("Email", "Email"),
+                            ]
+                        ),
                     ]
                 )
             );
@@ -1378,8 +2021,12 @@ public sealed class EnterpriseHardeningSlicesTests
         cancel.IsSuccess.Should().BeTrue();
         cancel.Value.Status.Should().Be(DataTransferJobStatus.Cancelled);
 
-        await quotaCounter.Received(1).ReconcileReservationLeaseAsync(leasePlayers, 0, Arg.Any<CancellationToken>());
-        await quotaCounter.Received(1).ReconcileReservationLeaseAsync(leaseCoaches, 0, Arg.Any<CancellationToken>());
+        await quotaCounter
+            .Received(1)
+            .ReconcileReservationLeaseAsync(leasePlayers, 0, Arg.Any<CancellationToken>());
+        await quotaCounter
+            .Received(1)
+            .ReconcileReservationLeaseAsync(leaseCoaches, 0, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -1408,12 +2055,17 @@ public sealed class EnterpriseHardeningSlicesTests
             if (job.Id == freshHeartbeatJobId && Interlocked.Exchange(ref seededFreshFired, 1) == 0)
             {
                 using var sideDb = CreateDataTransferDb(dbName, new HardeningCurrentUser(tenantId));
-                var live = sideDb.Jobs.IgnoreQueryFilters().Single(j => j.Id == freshHeartbeatJobId);
+                var live = sideDb
+                    .Jobs.IgnoreQueryFilters()
+                    .Single(j => j.Id == freshHeartbeatJobId);
                 live.ModifiedAt = DateTime.UtcNow; // Heartbeat refreshed -> no longer stale
                 live.RowVersion = Guid.NewGuid().ToByteArray();
                 sideDb.SaveChanges();
             }
-            else if (job.Id == becameActiveJobId && Interlocked.Exchange(ref seededActiveFired, 1) == 0)
+            else if (
+                job.Id == becameActiveJobId
+                && Interlocked.Exchange(ref seededActiveFired, 1) == 0
+            )
             {
                 cancelRegistry.RegisterJob(becameActiveJobId, CancellationToken.None);
                 using var sideDb = CreateDataTransferDb(dbName, new HardeningCurrentUser(tenantId));
@@ -1490,9 +2142,15 @@ public sealed class EnterpriseHardeningSlicesTests
         Volatile.Read(ref seededActiveFired).Should().Be(1);
 
         db.ChangeTracker.Clear();
-        var freshAfter = await db.Jobs.IgnoreQueryFilters().SingleAsync(j => j.Id == freshHeartbeatJobId);
-        var becameActiveAfter = await db.Jobs.IgnoreQueryFilters().SingleAsync(j => j.Id == becameActiveJobId);
-        var alreadyActiveAfter = await db.Jobs.IgnoreQueryFilters().SingleAsync(j => j.Id == alreadyActiveJobId);
+        var freshAfter = await db
+            .Jobs.IgnoreQueryFilters()
+            .SingleAsync(j => j.Id == freshHeartbeatJobId);
+        var becameActiveAfter = await db
+            .Jobs.IgnoreQueryFilters()
+            .SingleAsync(j => j.Id == becameActiveJobId);
+        var alreadyActiveAfter = await db
+            .Jobs.IgnoreQueryFilters()
+            .SingleAsync(j => j.Id == alreadyActiveJobId);
 
         freshAfter.Status.Should().Be(DataTransferJobStatus.Running);
         freshAfter.CompletedAtUtc.Should().BeNull();
@@ -1501,9 +2159,27 @@ public sealed class EnterpriseHardeningSlicesTests
         alreadyActiveAfter.Status.Should().Be(DataTransferJobStatus.Running);
         alreadyActiveAfter.CompletedAtUtc.Should().BeNull();
 
-        await quotaCounter.DidNotReceive().ReconcileReservationLeaseAsync(leaseFresh, Arg.Any<int>(), Arg.Any<CancellationToken>());
-        await quotaCounter.DidNotReceive().ReconcileReservationLeaseAsync(leaseBecameActive, Arg.Any<int>(), Arg.Any<CancellationToken>());
-        await quotaCounter.DidNotReceive().ReconcileReservationLeaseAsync(leaseAlreadyActive, Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await quotaCounter
+            .DidNotReceive()
+            .ReconcileReservationLeaseAsync(
+                leaseFresh,
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            );
+        await quotaCounter
+            .DidNotReceive()
+            .ReconcileReservationLeaseAsync(
+                leaseBecameActive,
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            );
+        await quotaCounter
+            .DidNotReceive()
+            .ReconcileReservationLeaseAsync(
+                leaseAlreadyActive,
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            );
 
         cancelRegistry.UnregisterJob(becameActiveJobId);
         cancelRegistry.UnregisterJob(alreadyActiveJobId);
@@ -1516,33 +2192,65 @@ public sealed class EnterpriseHardeningSlicesTests
 
         // 1. QuotaCounterService directly: finite maxLimit >= 0 rethrows, unlimited -1 does not
         var failingRepo = Substitute.For<IQuotaCounterRepository>();
-        failingRepo.EnsureCounterAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromException(new InvalidOperationException("Simulated counter persistence outage")));
+        failingRepo
+            .EnsureCounterAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(_ =>
+                Task.FromException(
+                    new InvalidOperationException("Simulated counter persistence outage")
+                )
+            );
 
         var services = new ServiceCollection();
         services.AddScoped<IQuotaCounterRepository>(_ => failingRepo);
         await using var sp = services.BuildServiceProvider();
         var quotaService = new QuotaCounterService(sp, NullLogger<QuotaCounterService>.Instance);
 
-        await quotaService.Invoking(s => s.EnsureCounterAsync(tenantId, "Players", 25, 0))
-            .Should().ThrowAsync<InvalidOperationException>().WithMessage("*Simulated counter*");
+        await quotaService
+            .Invoking(s => s.EnsureCounterAsync(tenantId, "Players", 25, 0))
+            .Should()
+            .ThrowAsync<InvalidOperationException>()
+            .WithMessage("*Simulated counter*");
 
-        await quotaService.Invoking(s => s.EnsureCounterAsync(tenantId, "Players", -1, 0))
-            .Should().NotThrowAsync();
+        await quotaService
+            .Invoking(s => s.EnsureCounterAsync(tenantId, "Players", -1, 0))
+            .Should()
+            .NotThrowAsync();
 
         // 2. DataExchangeOrchestrator EnsureImportGateAsync: InspectUploadAsync & ExecuteImportAsync fail closed
         var limit = 25;
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
-        featureChecker.GetLimitAsync(tenantId, "Test.MaxPlayers", Arg.Any<CancellationToken>()).Returns(_ => limit);
+        featureChecker
+            .IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        featureChecker
+            .GetLimitAsync(tenantId, "Test.MaxPlayers", Arg.Any<CancellationToken>())
+            .Returns(_ => limit);
 
         var quotaMock = Substitute.For<IQuotaCounterService>();
-        quotaMock.GetQuotaStatusAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+        quotaMock
+            .GetQuotaStatusAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new QuotaStatusSnapshot(true, 0, 0, 25, 25));
-        quotaMock.EnsureCounterAsync(tenantId, "Players", Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(ci => ci.ArgAt<int>(2) >= 0
-                ? Task.FromException(new InvalidOperationException("Provisioning DB unavailable"))
-                : Task.CompletedTask);
+        quotaMock
+            .EnsureCounterAsync(
+                tenantId,
+                "Players",
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.ArgAt<int>(2) >= 0
+                    ? Task.FromException(
+                        new InvalidOperationException("Provisioning DB unavailable")
+                    )
+                    : Task.CompletedTask
+            );
 
         var provider = new ConfigurableHardeningProvider(
             entityKey: "test.player",
@@ -1563,21 +2271,39 @@ public sealed class EnterpriseHardeningSlicesTests
         using var xlsx = BuildSingleSheetXlsx(
             "Data",
             ["ExternalKey", "FullName", "Email"],
-            [["P-01", "Player One", "p1@club.test"]]
+            [
+                ["P-01", "Player One", "p1@club.test"],
+            ]
         );
 
-        var blockedInspect = await orchestrator.InspectUploadAsync("test.player", xlsx, "gate-fail.xlsx", multiSheet: false);
+        var blockedInspect = await orchestrator.InspectUploadAsync(
+            "test.player",
+            xlsx,
+            "gate-fail.xlsx",
+            multiSheet: false
+        );
         blockedInspect.IsFailure.Should().BeTrue();
         blockedInspect.Error.Code.Should().Be("DATA_TRANSFER_QUOTA_PROVISIONING_FAILED");
 
         // Switch limit to unlimited (-1) to obtain a valid UploadId, then switch back to finite (25) before ExecuteImportAsync
         limit = -1;
         xlsx.Position = 0;
-        var unlimitedInspect = await orchestrator.InspectUploadAsync("test.player", xlsx, "gate-ok.xlsx", multiSheet: false);
+        var unlimitedInspect = await orchestrator.InspectUploadAsync(
+            "test.player",
+            xlsx,
+            "gate-ok.xlsx",
+            multiSheet: false
+        );
         unlimitedInspect.IsSuccess.Should().BeTrue();
 
         limit = 25;
-        var blockedExec = await orchestrator.ExecuteImportAsync(CreateExecuteRequest(unlimitedInspect.Value.UploadId, "gate-ok.xlsx", DataExchangeImportMode.Insert));
+        var blockedExec = await orchestrator.ExecuteImportAsync(
+            CreateExecuteRequest(
+                unlimitedInspect.Value.UploadId,
+                "gate-ok.xlsx",
+                DataExchangeImportMode.Insert
+            )
+        );
         blockedExec.IsFailure.Should().BeTrue();
         blockedExec.Error.Code.Should().Be("DATA_TRANSFER_QUOTA_PROVISIONING_FAILED");
     }
@@ -1590,7 +2316,10 @@ public sealed class EnterpriseHardeningSlicesTests
     {
         if (string.IsNullOrWhiteSpace(value))
             return;
-        SixtyFourHexRegex.IsMatch(value).Should().BeFalse($"warning DTO should not expose raw SHA hash '{value}'");
+        SixtyFourHexRegex
+            .IsMatch(value)
+            .Should()
+            .BeFalse($"warning DTO should not expose raw SHA hash '{value}'");
     }
 
     private static DataExchangeEntityDescriptor CreateMinimalDescriptor(
@@ -1618,7 +2347,12 @@ public sealed class EnterpriseHardeningSlicesTests
             ParentEntityKeys: parentEntityKeys,
             Columns:
             [
-                new("ExternalKey", "External Key", "المفتاح المرجعي", DataExchangeColumnType.String),
+                new(
+                    "ExternalKey",
+                    "External Key",
+                    "المفتاح المرجعي",
+                    DataExchangeColumnType.String
+                ),
                 new("Name", "Name", "الاسم", DataExchangeColumnType.String, IsRequired: true),
             ]
         );
@@ -1661,8 +2395,15 @@ public sealed class EnterpriseHardeningSlicesTests
 
         using var wb = new XLWorkbook(stream!);
         var ws = wb.Worksheets.First();
-        var errorCodeCol = Enumerable.Range(1, ws.LastColumnUsed()!.ColumnNumber())
-            .First(c => string.Equals(ws.Cell(1, c).GetString(), "_ErrorCode", StringComparison.OrdinalIgnoreCase));
+        var errorCodeCol = Enumerable
+            .Range(1, ws.LastColumnUsed()!.ColumnNumber())
+            .First(c =>
+                string.Equals(
+                    ws.Cell(1, c).GetString(),
+                    "_ErrorCode",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            );
 
         var codes = new List<string>();
         var lastRow = ws.LastRowUsed()?.RowNumber() ?? 1;
@@ -1702,8 +2443,10 @@ public sealed class EnterpriseHardeningSlicesTests
         params IInterceptor[] interceptors
     )
     {
-        var builder = new DbContextOptionsBuilder<PostgreSqlDataTransferDbContext>()
-            .UseInMemoryDatabase(dbName);
+        var builder =
+            new DbContextOptionsBuilder<PostgreSqlDataTransferDbContext>().UseInMemoryDatabase(
+                dbName
+            );
         if (interceptors.Length > 0)
             builder.AddInterceptors(interceptors);
 
@@ -1737,22 +2480,47 @@ public sealed class EnterpriseHardeningSlicesTests
         if (effectiveFeatureChecker is null)
         {
             effectiveFeatureChecker = Substitute.For<IFeatureChecker>();
-            effectiveFeatureChecker.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
-            effectiveFeatureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+            effectiveFeatureChecker
+                .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+                .Returns(true);
+            effectiveFeatureChecker
+                .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+                .Returns(-1);
         }
 
         var quota = quotaCounter;
         if (quota is null)
         {
             quota = Substitute.For<IQuotaCounterService>();
-            quota.GetQuotaStatusAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            quota
+                .GetQuotaStatusAsync(
+                    Arg.Any<Guid>(),
+                    Arg.Any<string>(),
+                    Arg.Any<CancellationToken>()
+                )
                 .Returns(new QuotaStatusSnapshot(false, 0, 0, -1, -1));
-            quota.TryReserveSlotsAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-                .Returns(ci => new QuotaReservationLeaseResult(true, Guid.NewGuid(), ci.ArgAt<int>(2), 1000, -1, null));
+            quota
+                .TryReserveSlotsAsync(
+                    Arg.Any<Guid>(),
+                    Arg.Any<string>(),
+                    Arg.Any<int>(),
+                    Arg.Any<TimeSpan>(),
+                    Arg.Any<string>(),
+                    Arg.Any<CancellationToken>()
+                )
+                .Returns(ci => new QuotaReservationLeaseResult(
+                    true,
+                    Guid.NewGuid(),
+                    ci.ArgAt<int>(2),
+                    1000,
+                    -1,
+                    null
+                ));
         }
 
         var flsResolver = Substitute.For<IRestrictedFieldsResolver>();
-        flsResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        flsResolver
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
         var entityTypeRegistry = Substitute.For<IEntityTypeRegistry>();
@@ -1778,7 +2546,8 @@ public sealed class EnterpriseHardeningSlicesTests
         return (orchestrator, db, blobs, quota);
     }
 
-    private sealed class DeterministicPlayerProvider(Func<string?, Guid>? idFactory = null) : IEntityDataExchangeProvider
+    private sealed class DeterministicPlayerProvider(Func<string?, Guid>? idFactory = null)
+        : IEntityDataExchangeProvider
     {
         private Func<string?, Guid> _idFactory = idFactory ?? (_ => Guid.NewGuid());
         private int _chunkIndex;
@@ -1790,7 +2559,10 @@ public sealed class EnterpriseHardeningSlicesTests
 
         public string EntityKey => "test.player";
 
-        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(Guid tenantId, CancellationToken ct = default) =>
+        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(
+            Guid tenantId,
+            CancellationToken ct = default
+        ) =>
             ValueTask.FromResult(
                 new DataExchangeEntityDescriptor(
                     EntityKey,
@@ -1809,12 +2581,34 @@ public sealed class EnterpriseHardeningSlicesTests
                     "Players",
                     false,
                     true,
-                    [DataExchangeImportMode.Insert, DataExchangeImportMode.Update, DataExchangeImportMode.Upsert],
+                    [
+                        DataExchangeImportMode.Insert,
+                        DataExchangeImportMode.Update,
+                        DataExchangeImportMode.Upsert,
+                    ],
                     [],
                     [
-                        new("ExternalKey", "External Key", "المفتاح المرجعي", DataExchangeColumnType.String),
-                        new("FullName", "Full Name", "الاسم", DataExchangeColumnType.String, IsRequired: true),
-                        new("Email", "Email", "البريد", DataExchangeColumnType.Email, IsRequired: true, IsNaturalKey: true),
+                        new(
+                            "ExternalKey",
+                            "External Key",
+                            "المفتاح المرجعي",
+                            DataExchangeColumnType.String
+                        ),
+                        new(
+                            "FullName",
+                            "Full Name",
+                            "الاسم",
+                            DataExchangeColumnType.String,
+                            IsRequired: true
+                        ),
+                        new(
+                            "Email",
+                            "Email",
+                            "البريد",
+                            DataExchangeColumnType.Email,
+                            IsRequired: true,
+                            IsNaturalKey: true
+                        ),
                     ]
                 )
             );
@@ -1832,8 +2626,16 @@ public sealed class EnterpriseHardeningSlicesTests
             var currentChunk = Interlocked.Increment(ref _chunkIndex);
             OnBeforeChunk?.Invoke(currentChunk, rows);
 
-            var outcomes = rows
-                .Select(r => new DataExchangeRowOutcome(r.RowNumber, true, _idFactory(r.ExternalKey), true, r.ExternalKey, null, null, null))
+            var outcomes = rows.Select(r => new DataExchangeRowOutcome(
+                    r.RowNumber,
+                    true,
+                    _idFactory(r.ExternalKey),
+                    true,
+                    r.ExternalKey,
+                    null,
+                    null,
+                    null
+                ))
                 .ToList();
 
             return ValueTask.FromResult(new DataExchangeChunkResult(outcomes, outcomes.Count));
@@ -1872,7 +2674,8 @@ public sealed class EnterpriseHardeningSlicesTests
         public string Name { get; set; } = string.Empty;
     }
 
-    public sealed class SliceTestDbContext(DbContextOptions<SliceTestDbContext> options) : DbContext(options)
+    public sealed class SliceTestDbContext(DbContextOptions<SliceTestDbContext> options)
+        : DbContext(options)
     {
         public DbSet<SliceTestEntity> Items => Set<SliceTestEntity>();
     }
@@ -1905,7 +2708,11 @@ public sealed class EnterpriseHardeningSlicesTests
                 null,
                 false,
                 false,
-                [DataExchangeImportMode.Insert, DataExchangeImportMode.Update, DataExchangeImportMode.Upsert],
+                [
+                    DataExchangeImportMode.Insert,
+                    DataExchangeImportMode.Update,
+                    DataExchangeImportMode.Upsert,
+                ],
                 [],
                 [
                     new("Id", "Id", "المعرف", DataExchangeColumnType.String),
@@ -1937,7 +2744,10 @@ public sealed class EnterpriseHardeningSlicesTests
             return ValueTask.CompletedTask;
         }
 
-        protected override string? ExtractExportColumnValue(SliceTestEntity entity, string columnKey) =>
+        protected override string? ExtractExportColumnValue(
+            SliceTestEntity entity,
+            string columnKey
+        ) =>
             columnKey switch
             {
                 "Name" => entity.Name,
@@ -1974,15 +2784,23 @@ public sealed class EnterpriseHardeningSlicesTests
         public Guid? EffectiveTenantId => tenantId;
         public IEnumerable<string> Roles => ["Admin"];
         public IEnumerable<string> Permissions => Perms;
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } = new Dictionary<string, List<string>>();
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } = new Dictionary<string, string>();
+        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
+            new Dictionary<string, List<string>>();
+        public IReadOnlyDictionary<string, string> PermissionScopes { get; } =
+            new Dictionary<string, string>();
         public string? IpAddress => "127.0.0.1";
         public string? UserAgent => "EnterpriseHardeningTests";
 
         public bool HasPermission(string permission) => Perms.Contains(permission);
-        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => Perms.Contains(permission) && targetTenantId == tenantId;
+
+        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) =>
+            Perms.Contains(permission) && targetTenantId == tenantId;
+
         public bool CanAccessTenant(Guid? targetTenantId) => targetTenantId == tenantId;
-        public bool HasRole(string role) => role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+
+        public bool HasRole(string role) =>
+            role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+
         public string? GetClaim(string claimType) => null;
     }
 
@@ -2002,15 +2820,21 @@ public sealed class EnterpriseHardeningSlicesTests
         public Guid? EffectiveTenantId => null;
         public IEnumerable<string> Roles => [];
         public IEnumerable<string> Permissions => [];
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } = new Dictionary<string, List<string>>();
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } = new Dictionary<string, string>();
+        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
+            new Dictionary<string, List<string>>();
+        public IReadOnlyDictionary<string, string> PermissionScopes { get; } =
+            new Dictionary<string, string>();
         public string? IpAddress => null;
         public string? UserAgent => null;
 
         public bool HasPermission(string permission) => false;
+
         public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => false;
+
         public bool CanAccessTenant(Guid? targetTenantId) => false;
+
         public bool HasRole(string role) => false;
+
         public string? GetClaim(string claimType) => null;
     }
 
@@ -2032,21 +2856,35 @@ public sealed class EnterpriseHardeningSlicesTests
             return $"{container}/{fileName}";
         }
 
-        public Task<Stream?> DownloadAsync(string container, string fileName, CancellationToken ct = default)
+        public Task<Stream?> DownloadAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        )
         {
             if (_store.TryGetValue((container, fileName), out var bytes))
                 return Task.FromResult<Stream?>(new MemoryStream(bytes, writable: false));
             return Task.FromResult<Stream?>(null);
         }
 
-        public Task<bool> DeleteAsync(string container, string fileName, CancellationToken ct = default) =>
-            Task.FromResult(_store.Remove((container, fileName)));
+        public Task<bool> DeleteAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        ) => Task.FromResult(_store.Remove((container, fileName)));
 
-        public Task<string> GetUrlAsync(string container, string fileName, TimeSpan? expiry = null, CancellationToken ct = default) =>
-            Task.FromResult($"memory://{container}/{fileName}");
+        public Task<string> GetUrlAsync(
+            string container,
+            string fileName,
+            TimeSpan? expiry = null,
+            CancellationToken ct = default
+        ) => Task.FromResult($"memory://{container}/{fileName}");
 
-        public Task<bool> ExistsAsync(string container, string fileName, CancellationToken ct = default) =>
-            Task.FromResult(_store.ContainsKey((container, fileName)));
+        public Task<bool> ExistsAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        ) => Task.FromResult(_store.ContainsKey((container, fileName)));
     }
 
     private sealed class NonCachingMemoryCache : IMemoryCache
@@ -2074,6 +2912,7 @@ public sealed class EnterpriseHardeningSlicesTests
             public IList<PostEvictionCallbackRegistration> PostEvictionCallbacks { get; } = [];
             public CacheItemPriority Priority { get; set; }
             public long? Size { get; set; }
+
             public void Dispose() { }
         }
     }
@@ -2094,7 +2933,10 @@ public sealed class EnterpriseHardeningSlicesTests
             config,
             NullLogger<LocalKeyManagementProvider>.Instance
         );
-        return new FieldEncryptionService(keyManagement, NullLogger<FieldEncryptionService>.Instance);
+        return new FieldEncryptionService(
+            keyManagement,
+            NullLogger<FieldEncryptionService>.Instance
+        );
     }
 
     private sealed class ConditionalThrowingFieldEncryptionService(
@@ -2168,7 +3010,8 @@ public sealed class EnterpriseHardeningSlicesTests
 
         public int ParsePlatformKeyId(string cipherText) => inner.ParsePlatformKeyId(cipherText);
 
-        public int ParseTenantKeyVersion(string cipherText) => inner.ParseTenantKeyVersion(cipherText);
+        public int ParseTenantKeyVersion(string cipherText) =>
+            inner.ParseTenantKeyVersion(cipherText);
 
         public string EncryptTenantSecret(string rawSecret, int platformKeyId = 0) =>
             inner.EncryptTenantSecret(rawSecret, platformKeyId);
@@ -2187,11 +3030,16 @@ public sealed class EnterpriseHardeningSlicesTests
         public string Decrypt(string cipherText) => inner.Decrypt(cipherText);
     }
 
-    private sealed class MutableHardeningUser(Guid tenantId, IEnumerable<string> initialPermissions) : ICurrentUser
+    private sealed class MutableHardeningUser(Guid tenantId, IEnumerable<string> initialPermissions)
+        : ICurrentUser
     {
-        private readonly HashSet<string> _permissions = new(initialPermissions, StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _permissions = new(
+            initialPermissions,
+            StringComparer.OrdinalIgnoreCase
+        );
 
         public void AddPermission(string permission) => _permissions.Add(permission);
+
         public void RemovePermission(string permission) => _permissions.Remove(permission);
 
         public Guid? Id { get; } = Guid.NewGuid();
@@ -2208,16 +3056,23 @@ public sealed class EnterpriseHardeningSlicesTests
         public Guid? EffectiveTenantId => tenantId;
         public IEnumerable<string> Roles => ["Admin"];
         public IEnumerable<string> Permissions => _permissions;
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } = new Dictionary<string, List<string>>();
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } = new Dictionary<string, string>();
+        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
+            new Dictionary<string, List<string>>();
+        public IReadOnlyDictionary<string, string> PermissionScopes { get; } =
+            new Dictionary<string, string>();
         public string? IpAddress => "127.0.0.1";
         public string? UserAgent => "EnterpriseHardeningTests";
 
         public bool HasPermission(string permission) => _permissions.Contains(permission);
+
         public bool HasPermissionForTenant(string permission, Guid? targetTenantId) =>
             _permissions.Contains(permission) && targetTenantId == tenantId;
+
         public bool CanAccessTenant(Guid? targetTenantId) => targetTenantId == tenantId;
-        public bool HasRole(string role) => role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+
+        public bool HasRole(string role) =>
+            role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+
         public string? GetClaim(string claimType) => null;
     }
 
@@ -2233,7 +3088,10 @@ public sealed class EnterpriseHardeningSlicesTests
     {
         public string EntityKey => entityKey;
 
-        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(Guid tenantId, CancellationToken ct = default) =>
+        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(
+            Guid tenantId,
+            CancellationToken ct = default
+        ) =>
             ValueTask.FromResult(
                 new DataExchangeEntityDescriptor(
                     EntityKey,
@@ -2252,12 +3110,34 @@ public sealed class EnterpriseHardeningSlicesTests
                     quotaResourceType,
                     false,
                     false,
-                    [DataExchangeImportMode.Insert, DataExchangeImportMode.Update, DataExchangeImportMode.Upsert],
+                    [
+                        DataExchangeImportMode.Insert,
+                        DataExchangeImportMode.Update,
+                        DataExchangeImportMode.Upsert,
+                    ],
                     [],
                     [
-                        new("ExternalKey", "External Key", "المفتاح المرجعي", DataExchangeColumnType.String),
-                        new("FullName", "Full Name", "الاسم", DataExchangeColumnType.String, IsRequired: true),
-                        new("Email", "Email", "البريد", DataExchangeColumnType.Email, IsRequired: true, IsNaturalKey: true),
+                        new(
+                            "ExternalKey",
+                            "External Key",
+                            "المفتاح المرجعي",
+                            DataExchangeColumnType.String
+                        ),
+                        new(
+                            "FullName",
+                            "Full Name",
+                            "الاسم",
+                            DataExchangeColumnType.String,
+                            IsRequired: true
+                        ),
+                        new(
+                            "Email",
+                            "Email",
+                            "البريد",
+                            DataExchangeColumnType.Email,
+                            IsRequired: true,
+                            IsNaturalKey: true
+                        ),
                     ],
                     QuotaFeatureKey: quotaFeatureKey
                 )
@@ -2273,10 +3153,13 @@ public sealed class EnterpriseHardeningSlicesTests
             DataExchangeExecutionContext context
         )
         {
-            var outcomes = rows
-                .Select(r =>
+            var outcomes = rows.Select(r =>
                     !string.IsNullOrEmpty(rejectExternalKey)
-                    && string.Equals(r.ExternalKey, rejectExternalKey, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(
+                        r.ExternalKey,
+                        rejectExternalKey,
+                        StringComparison.OrdinalIgnoreCase
+                    )
                         ? new DataExchangeRowOutcome(
                             r.RowNumber,
                             false,
@@ -2301,7 +3184,10 @@ public sealed class EnterpriseHardeningSlicesTests
                 .ToList();
 
             return ValueTask.FromResult(
-                new DataExchangeChunkResult(outcomes, outcomes.Count(o => o.Success && o.WasCreated))
+                new DataExchangeChunkResult(
+                    outcomes,
+                    outcomes.Count(o => o.Success && o.WasCreated)
+                )
             );
         }
 
@@ -2343,9 +3229,12 @@ public sealed class EnterpriseHardeningSlicesTests
                 return;
 
             foreach (
-                var entry in context.ChangeTracker
-                    .Entries<DataTransferJob>()
-                    .Where(e => e.State == EntityState.Modified && e.Entity.Status == DataTransferJobStatus.Failed)
+                var entry in context
+                    .ChangeTracker.Entries<DataTransferJob>()
+                    .Where(e =>
+                        e.State == EntityState.Modified
+                        && e.Entity.Status == DataTransferJobStatus.Failed
+                    )
                     .ToList()
             )
             {
@@ -2353,4 +3242,7 @@ public sealed class EnterpriseHardeningSlicesTests
             }
         }
     }
+
+    [GeneratedRegex("^[0-9a-f]{64}$", RegexOptions.IgnoreCase | RegexOptions.Compiled, "en-US")]
+    private static partial Regex MyRegex();
 }

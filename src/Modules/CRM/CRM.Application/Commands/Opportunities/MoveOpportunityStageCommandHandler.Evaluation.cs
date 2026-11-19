@@ -113,11 +113,29 @@ public sealed partial class MoveOpportunityStageCommandHandler
                 var code = evalResult.ErrorCode ?? "CRM_WORKFLOW_TRANSITION_NOT_ALLOWED";
                 var msg = evalResult.ErrorMessage ?? "Workflow transition is not allowed.";
 
-                if (string.Equals(targetStage.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase)
-                    && (string.Equals(code, "CRM_STAGE_EXIT_FIELD_REQUIRED", StringComparison.OrdinalIgnoreCase)
-                        || string.Equals(code, "CRM_STAGE_LOSS_REASON_REQUIRED", StringComparison.OrdinalIgnoreCase))
-                    && (msg.Contains("lossReasonCode", StringComparison.OrdinalIgnoreCase)
-                        || string.IsNullOrWhiteSpace(opportunity.LossReasonCode)))
+                if (
+                    string.Equals(
+                        targetStage.StatusCategory,
+                        "lost",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    && (
+                        string.Equals(
+                            code,
+                            "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                        || string.Equals(
+                            code,
+                            "CRM_STAGE_LOSS_REASON_REQUIRED",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
+                    && (
+                        msg.Contains("lossReasonCode", StringComparison.OrdinalIgnoreCase)
+                        || string.IsNullOrWhiteSpace(opportunity.LossReasonCode)
+                    )
+                )
                 {
                     return (
                         Error.Validation(

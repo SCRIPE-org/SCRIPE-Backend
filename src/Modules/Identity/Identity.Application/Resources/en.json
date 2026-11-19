@@ -23,5 +23,19 @@
     "notOwner": "You can only delete presets you own.",
     "emptyTheme": "This preset has no theme data to apply.",
     "notVisible": "This preset is not available to your tenant."
+  },
+  "auth": {
+    "invalidTenantId": "Invalid tenant identifier.",
+    "invalidOtp": "Invalid or expired verification code.",
+    "magicLink": {
+      "invalidOrExpired": "This sign-in link is invalid or has expired."
+    }
+  },
+  "qrLogin": {
+    "invalidSessionId": "Invalid QR login session identifier.",
+    "sessionNotFound": "QR login session not found or has expired.",
+    "invalidState": "This QR login session can no longer be updated.",
+    "approverUnavailable": "Approving administrator account is unavailable.",
+    "tenantMismatch": "You cannot approve or reject a QR login session belonging to a different workspace."
   }
 }

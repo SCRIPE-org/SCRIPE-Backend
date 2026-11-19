@@ -10,6 +10,7 @@ using Core.Infrastructure.Architecture;
 using global::Identity.Application.DTOs.Account;
 using global::Identity.Application.Queries.Account;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 
@@ -24,6 +25,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/account")]
 [AdminOnly]
+[RejectPatAuth]
 [BelongsToModule("Identity")]
 [EnableRateLimiting("per-user")]
 public sealed partial class AccountController : ControllerBase
@@ -61,11 +63,27 @@ public sealed partial class AccountController : ControllerBase
         return Guid.TryParse(raw, out adminId);
     }
 
+    private bool IsPatAuthentication() =>
+        string.Equals(
+            HttpContext?.User?.FindFirst("auth_method")?.Value,
+            "pat",
+            StringComparison.OrdinalIgnoreCase
+        );
+
     private async Task<IActionResult> SendResult<T>(
         IRequest<Result<T>> request,
         CancellationToken ct
     )
     {
+        if (IsPatAuthentication())
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                new
+                {
+                    error = "Personal Access Tokens are not permitted on Account Console endpoints.",
+                }
+            );
+
         var result = await _sender.Send(request, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -75,6 +93,15 @@ public sealed partial class AccountController : ControllerBase
         CancellationToken ct
     )
     {
+        if (IsPatAuthentication())
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                new
+                {
+                    error = "Personal Access Tokens are not permitted on Account Console endpoints.",
+                }
+            );
+
         var result = await _sender.Send(request, ct);
         return this.ToIdempotentOkResult(result);
     }
@@ -86,4 +113,27 @@ public sealed partial class AccountController : ControllerBase
     [ProducesResponseType(typeof(AccountContextDto), StatusCodes.Status200OK)]
     public Task<IActionResult> GetContext(CancellationToken ct) =>
         SendResult(new GetAccountContextQuery(), ct);
+
+    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+    private sealed class RejectPatAuthAttribute : Attribute, IAsyncAuthorizationFilter
+    {
+        public Task OnAuthorizationAsync(AuthorizationFilterContext context)
+        {
+            var authMethod = context.HttpContext.User?.FindFirst("auth_method")?.Value;
+            if (string.Equals(authMethod, "pat", StringComparison.OrdinalIgnoreCase))
+            {
+                context.Result = new ObjectResult(
+                    new
+                    {
+                        error = "Personal Access Tokens are not permitted on Sovereign Account Console endpoints.",
+                    }
+                )
+                {
+                    StatusCode = StatusCodes.Status403Forbidden,
+                };
+            }
+
+            return Task.CompletedTask;
+        }
+    }
 }

@@ -54,8 +54,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         var pendingTtlHours = _configuration.GetValue<int>("Signup:PendingTtlHours", 24);
 
         // EditionId arrives encrypted from the public API — decrypt for the opaque snapshot
-        var editionGuid =
-            _idEncryption.TryDecrypt(request.EditionId ?? string.Empty) ?? Guid.Empty;
+        var editionGuid = _idEncryption.TryDecrypt(request.EditionId ?? string.Empty) ?? Guid.Empty;
 
         // Opaque snapshot of Entitlements' BillingCycle enum (Monthly=1, Yearly=2) — no cross-module reference
         var billingCycle = string.Equals(

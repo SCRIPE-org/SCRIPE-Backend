@@ -31,7 +31,10 @@ public sealed class BusinessUnitDto
     [AstraValueConverter(typeof(BusinessUnitMaps), nameof(BusinessUnitMaps.IdentityDateTime))]
     public DateTime CreatedAt { get; set; }
 
-    [AstraValueConverter(typeof(BusinessUnitMaps), nameof(BusinessUnitMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(BusinessUnitMaps),
+        nameof(BusinessUnitMaps.IdentityNullableDateTime)
+    )]
     public DateTime? ModifiedAt { get; set; }
 }
 

@@ -1,6 +1,6 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mapper;
 using AstraFlow.Testing;
-using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -27,12 +27,7 @@ public sealed class GetStaffAvailabilityByIdQueryHandlerTests
     public GetStaffAvailabilityByIdQueryHandlerTests()
     {
         _ids = new SecureIdMapper(_codec);
-        _handler = new GetStaffAvailabilityByIdQueryHandler(
-            _repository,
-            _idEncryption,
-            _ids,
-            _l
-        );
+        _handler = new GetStaffAvailabilityByIdQueryHandler(_repository, _idEncryption, _ids, _l);
     }
 
     [Fact]

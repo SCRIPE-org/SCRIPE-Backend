@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.DTOs.Tenant;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Tenant;
@@ -53,6 +54,15 @@ public sealed class GetCurrentTenantSettingsQueryHandler
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue)
         {
+            if (
+                _currentUser.ContextTenantId.HasValue
+                || !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+                || !AccountScopePolicyHelper.HasPermission(_currentUser, "system_settings.view")
+            )
+            {
+                return AccountScopePolicyHelper.Forbidden(_l);
+            }
+
             // System admin → return system defaults as tenant settings
             var sysSettings = await _customizationRepo.GetSystemSettingsAsync(ct);
             return new TenantSettingsResponse

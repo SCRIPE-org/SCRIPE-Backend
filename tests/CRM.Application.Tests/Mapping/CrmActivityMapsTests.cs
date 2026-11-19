@@ -1,6 +1,6 @@
 using System.Reflection;
-using AstraFlow.Security;
 using AstraFlow.Assertions;
+using AstraFlow.Security;
 using Core.Application.Abstractions;
 using CRM.Application.DTOs.Activities;
 using CRM.Application.Mapping;

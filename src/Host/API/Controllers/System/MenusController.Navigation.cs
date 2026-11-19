@@ -87,11 +87,7 @@ public sealed partial class MenusController
             {
                 statusCode = 200,
                 message = "Workspace pin toggled",
-                data = new
-                {
-                    isPinned = value.IsPinned,
-                    pinSortOrder = value.PinSortOrder,
-                },
+                data = new { isPinned = value.IsPinned, pinSortOrder = value.PinSortOrder },
                 errors = (object?)null,
             }
         );

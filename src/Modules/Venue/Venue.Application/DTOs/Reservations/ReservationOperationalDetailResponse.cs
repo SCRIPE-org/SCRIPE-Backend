@@ -36,4 +36,5 @@ public sealed record ReservationOperationalDetailResponse(
     DateTime? ModifiedAt,
     DateTime AsOfUtc,
     ReservationOperationalHoldResponse? ActiveHold,
-    IReadOnlyList<ReservationStatusHistoryResponse> History);
+    IReadOnlyList<ReservationStatusHistoryResponse> History
+);

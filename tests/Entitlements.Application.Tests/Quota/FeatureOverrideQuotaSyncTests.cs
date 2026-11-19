@@ -1,3 +1,4 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
@@ -21,7 +22,6 @@ using Entitlements.Infrastructure.Persistence;
 using Entitlements.Infrastructure.Persistence.Repositories;
 using Entitlements.Infrastructure.Persistence.Seeding;
 using Entitlements.Infrastructure.Services;
-using AstraFlow.Assertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -45,19 +45,20 @@ public sealed class FeatureOverrideQuotaSyncTests
     {
         var enc = Substitute.For<IIdEncryptionService>();
         enc.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc_{ci.Arg<Guid>():N}");
-        enc.TryDecrypt(Arg.Any<string>()).Returns(ci =>
-        {
-            var raw = ci.ArgAt<string>(0);
-            if (
-                raw.StartsWith("enc_", StringComparison.Ordinal)
-                && Guid.TryParseExact(raw[4..], "N", out var g)
-            )
+        enc.TryDecrypt(Arg.Any<string>())
+            .Returns(ci =>
             {
-                return (Guid?)g;
-            }
+                var raw = ci.ArgAt<string>(0);
+                if (
+                    raw.StartsWith("enc_", StringComparison.Ordinal)
+                    && Guid.TryParseExact(raw[4..], "N", out var g)
+                )
+                {
+                    return (Guid?)g;
+                }
 
-            return Guid.TryParse(raw, out var parsed) ? (Guid?)parsed : null;
-        });
+                return Guid.TryParse(raw, out var parsed) ? (Guid?)parsed : null;
+            });
         return enc;
     }
 
@@ -129,8 +130,13 @@ public sealed class FeatureOverrideQuotaSyncTests
     public void QuotaFeatureMap_ShouldMapIntegrationsApiKeysLimitToApiKeyResourceType()
     {
         QuotaResourceTypes.ApiKey.Should().Be("api_key");
-        QuotaCounterProvisioner.QuotaFeatureMap.Should().ContainKey("Integrations.ApiKeys.MaxPerTenant");
-        QuotaCounterProvisioner.QuotaFeatureMap["Integrations.ApiKeys.MaxPerTenant"].Should().Be("api_key");
+        QuotaCounterProvisioner
+            .QuotaFeatureMap.Should()
+            .ContainKey("Integrations.ApiKeys.MaxPerTenant");
+        QuotaCounterProvisioner
+            .QuotaFeatureMap["Integrations.ApiKeys.MaxPerTenant"]
+            .Should()
+            .Be("api_key");
     }
 
     /// <summary>
@@ -194,20 +200,29 @@ public sealed class FeatureOverrideQuotaSyncTests
 
         var overrideRepo = Substitute.For<IFeatureOverrideRepository>();
         overrideRepo
-            .GetByTenantAndFeatureAsync(tenantId, apiKeyFeature.Id, true, Arg.Any<CancellationToken>())
+            .GetByTenantAndFeatureAsync(
+                tenantId,
+                apiKeyFeature.Id,
+                true,
+                Arg.Any<CancellationToken>()
+            )
             .Returns((TenantFeatureOverride?)null);
         overrideRepo
             .GetByTenantAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns([existingVenueOverride]);
 
         var featureRepo = Substitute.For<IFeatureRepository>();
-        featureRepo.GetByIdAsync(apiKeyFeature.Id, Arg.Any<CancellationToken>()).Returns(apiKeyFeature);
+        featureRepo
+            .GetByIdAsync(apiKeyFeature.Id, Arg.Any<CancellationToken>())
+            .Returns(apiKeyFeature);
 
         var subRepo = Substitute.For<ISubscriptionRepository>();
         subRepo.GetActiveForTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns([sub]);
 
         var hierarchy = Substitute.For<ITenantHierarchyService>();
-        hierarchy.GetParentTenantIdAsync(tenantId, Arg.Any<CancellationToken>()).Returns(parentTenantId);
+        hierarchy
+            .GetParentTenantIdAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(parentTenantId);
 
         var provisioner = Substitute.For<IQuotaCounterProvisioner>();
         var enc = CreateEncryption();
@@ -297,7 +312,12 @@ public sealed class FeatureOverrideQuotaSyncTests
 
         var overrideRepo = Substitute.For<IFeatureOverrideRepository>();
         overrideRepo
-            .GetByTenantAndFeatureAsync(tenantId, apiKeyFeature.Id, true, Arg.Any<CancellationToken>())
+            .GetByTenantAndFeatureAsync(
+                tenantId,
+                apiKeyFeature.Id,
+                true,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(existing);
         overrideRepo
             .GetTrackedByIdAsync(existing.Id, true, Arg.Any<CancellationToken>())
@@ -305,7 +325,9 @@ public sealed class FeatureOverrideQuotaSyncTests
         overrideRepo.GetByTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns([existing]);
 
         var featureRepo = Substitute.For<IFeatureRepository>();
-        featureRepo.GetByIdAsync(apiKeyFeature.Id, Arg.Any<CancellationToken>()).Returns(apiKeyFeature);
+        featureRepo
+            .GetByIdAsync(apiKeyFeature.Id, Arg.Any<CancellationToken>())
+            .Returns(apiKeyFeature);
 
         var subRepo = Substitute.For<ISubscriptionRepository>();
         subRepo.GetActiveForTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns([sub]);
@@ -408,7 +430,12 @@ public sealed class FeatureOverrideQuotaSyncTests
 
         var overrideRepo = Substitute.For<IFeatureOverrideRepository>();
         overrideRepo
-            .GetByTenantAndFeatureAsync(tenantId, apiKeyFeature.Id, false, Arg.Any<CancellationToken>())
+            .GetByTenantAndFeatureAsync(
+                tenantId,
+                apiKeyFeature.Id,
+                false,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(apiKeyOverride);
         overrideRepo
             .GetTrackedByIdAsync(apiKeyOverride.Id, false, Arg.Any<CancellationToken>())
@@ -418,7 +445,9 @@ public sealed class FeatureOverrideQuotaSyncTests
             .Returns([apiKeyOverride, venueOverride]);
 
         var featureRepo = Substitute.For<IFeatureRepository>();
-        featureRepo.GetByIdAsync(apiKeyFeature.Id, Arg.Any<CancellationToken>()).Returns(apiKeyFeature);
+        featureRepo
+            .GetByIdAsync(apiKeyFeature.Id, Arg.Any<CancellationToken>())
+            .Returns(apiKeyFeature);
 
         var subRepo = Substitute.For<ISubscriptionRepository>();
         subRepo.GetActiveForTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns([sub]);
@@ -504,7 +533,12 @@ public sealed class FeatureOverrideQuotaSyncTests
 
         var overrideRepo = Substitute.For<IFeatureOverrideRepository>();
         overrideRepo
-            .GetByTenantAndFeatureAsync(tenantId, apiKeyFeature.Id, false, Arg.Any<CancellationToken>())
+            .GetByTenantAndFeatureAsync(
+                tenantId,
+                apiKeyFeature.Id,
+                false,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(apiKeyOverride);
         overrideRepo
             .GetTrackedByIdAsync(apiKeyOverride.Id, false, Arg.Any<CancellationToken>())
@@ -514,7 +548,9 @@ public sealed class FeatureOverrideQuotaSyncTests
             .Returns([apiKeyOverride]);
 
         var featureRepo = Substitute.For<IFeatureRepository>();
-        featureRepo.GetByIdAsync(apiKeyFeature.Id, Arg.Any<CancellationToken>()).Returns(apiKeyFeature);
+        featureRepo
+            .GetByIdAsync(apiKeyFeature.Id, Arg.Any<CancellationToken>())
+            .Returns(apiKeyFeature);
 
         var subRepo = Substitute.For<ISubscriptionRepository>();
         subRepo.GetActiveForTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns([sub]);
@@ -722,11 +758,7 @@ public sealed class FeatureOverrideQuotaSyncTests
             "Identity"
         );
 
-        var retiredPro = MakeEdition(
-            "pro",
-            (apiKeysFeature, "99"),
-            (adminsFeature, "99")
-        );
+        var retiredPro = MakeEdition("pro", (apiKeysFeature, "99"), (adminsFeature, "99"));
         retiredPro.IsRetired = true;
 
         var sportsStarter = MakeEdition(
@@ -756,7 +788,11 @@ public sealed class FeatureOverrideQuotaSyncTests
 
         await using (var seedCtx = harness.CreateContext(Guid.Empty))
         {
-            await seedCtx.Features.AddRangeAsync(apiKeysFeature, venueResourceFeature, adminsFeature);
+            await seedCtx.Features.AddRangeAsync(
+                apiKeysFeature,
+                venueResourceFeature,
+                adminsFeature
+            );
             await seedCtx.Editions.AddRangeAsync(
                 retiredPro,
                 sportsStarter,
@@ -781,9 +817,10 @@ public sealed class FeatureOverrideQuotaSyncTests
         services.AddScoped<IQuotaCounterRepository>(sp =>
             harness.CreateRepository(sp.GetRequiredService<EntitlementsDbContext>())
         );
-        services.AddSingleton<IQuotaCounterProvisioner>(sp =>
-            new QuotaCounterProvisioner(sp, NullLogger<QuotaCounterProvisioner>.Instance)
-        );
+        services.AddSingleton<IQuotaCounterProvisioner>(sp => new QuotaCounterProvisioner(
+            sp,
+            NullLogger<QuotaCounterProvisioner>.Instance
+        ));
         await using var sp = services.BuildServiceProvider();
 
         var seeder = new EntitlementsDevDataSeeder();
@@ -818,14 +855,8 @@ public sealed class FeatureOverrideQuotaSyncTests
             .Where(o => o.TenantId == DevSeedConstants.AhlyTenantId && !o.IsDeleted && o.IsActive)
             .ToListAsync();
         ahlyOverrides.Should().HaveCount(2);
-        ahlyOverrides
-            .Single(o => o.FeatureId == venueResourceFeature.Id)
-            .Value.Should()
-            .Be("50");
-        ahlyOverrides
-            .Single(o => o.FeatureId == apiKeysFeature.Id)
-            .Value.Should()
-            .Be("10");
+        ahlyOverrides.Single(o => o.FeatureId == venueResourceFeature.Id).Value.Should().Be("50");
+        ahlyOverrides.Single(o => o.FeatureId == apiKeysFeature.Id).Value.Should().Be("10");
 
         var ahlyApiKeyCounter = await harness.ReadAsync(
             DevSeedConstants.AhlyTenantId,

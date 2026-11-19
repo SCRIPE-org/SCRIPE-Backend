@@ -150,9 +150,7 @@ public class UserGroupBulkTenantFenceTests
         );
 
         updated.Should().Be(0);
-        (await ForeignJunctionSurvives(foreignJunctionId))
-            .Should()
-            .BeTrue();
+        (await ForeignJunctionSurvives(foreignJunctionId)).Should().BeTrue();
     }
 
     [Fact]

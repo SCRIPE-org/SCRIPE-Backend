@@ -68,9 +68,7 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error!.Type.Should().Be(ErrorType.NotFound);
-        template
-            .IsActive.Should()
-            .BeTrue();
+        template.IsActive.Should().BeTrue();
     }
 
     [Fact]

@@ -19,5 +19,43 @@ public sealed record OidcAuthResult(
     string? IdentityProviderId = null,
     string? SubscriptionStatus = null,
     string? GracePhase = null,
-    string? EditionName = null
-);
+    string? EditionName = null,
+    bool Requires2FA = false,
+    string? TwoFactorPendingToken = null,
+    bool StaySignedIn = false,
+    bool MustChangePassword = false,
+    bool Linked = false
+)
+{
+    /// <summary>
+    /// Maps the shared external-admin login outcome (full session or pending second factor) onto an OIDC result.
+    /// </summary>
+    public static OidcAuthResult FromExternalLogin(
+        Identity.Application.Abstractions.ExternalAdminLoginOutcome session,
+        string? providerName,
+        string? email
+    ) =>
+        session.Requires2FA
+            ? new OidcAuthResult(
+                RequiresWorkspaceSelection: false,
+                ProviderName: providerName,
+                Email: email,
+                Requires2FA: true,
+                TwoFactorPendingToken: session.TwoFactorPendingToken,
+                StaySignedIn: session.StaySignedIn
+            )
+            : new OidcAuthResult(
+                RequiresWorkspaceSelection: false,
+                Type: "admin",
+                AccessToken: session.AccessToken,
+                RefreshToken: session.RefreshToken,
+                ExpiresAt: session.ExpiresAt,
+                ProviderName: providerName,
+                Email: email,
+                SubscriptionStatus: session.SubscriptionStatus,
+                GracePhase: session.GracePhase,
+                EditionName: session.EditionName,
+                StaySignedIn: session.StaySignedIn,
+                MustChangePassword: session.MustChangePassword
+            );
+}

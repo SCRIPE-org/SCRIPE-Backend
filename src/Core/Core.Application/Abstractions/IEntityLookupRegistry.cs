@@ -210,7 +210,10 @@ public interface IEntityLookupProvider
         IReadOnlyList<string> naturalKeys,
         EntityLookupScope scope,
         CancellationToken ct
-    ) => Task.FromResult<IReadOnlyDictionary<string, EntityLookupRow>>(new Dictionary<string, EntityLookupRow>(StringComparer.OrdinalIgnoreCase));
+    ) =>
+        Task.FromResult<IReadOnlyDictionary<string, EntityLookupRow>>(
+            new Dictionary<string, EntityLookupRow>(StringComparer.OrdinalIgnoreCase)
+        );
 }
 
 /// <summary>

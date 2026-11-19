@@ -7,7 +7,14 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// </summary>
 public partial class IdentityDevDataSeeder
 {
-    private static IReadOnlyList<(string Suffix, string NameEn, string NameAr, string DescEn, string DescAr, Func<Permission, bool> Selector)> GetFinanceAndEngRoleTemplates() =>
+    private static IReadOnlyList<(
+        string Suffix,
+        string NameEn,
+        string NameAr,
+        string DescEn,
+        string DescAr,
+        Func<Permission, bool> Selector
+    )> GetFinanceAndEngRoleTemplates() =>
         [
             // Finance & Billing
             (

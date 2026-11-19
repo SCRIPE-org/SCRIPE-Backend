@@ -766,9 +766,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
 
         var result = await _handler.Handle(command, CancellationToken.None);
-        result
-            .IsFailure.Should()
-            .BeFalse();
+        result.IsFailure.Should().BeFalse();
 
         return (Entity)
             _repository

@@ -99,8 +99,6 @@ public sealed class GetDsrListQueryHandlerTests
             .Be("Acme Corp", "the row has a concrete TenantId that resolves to a real tenant");
 
         var globalResponse = items.Single(i => i.SubjectEmail == "global-subject@example.test");
-        globalResponse
-            .TenantName.Should()
-            .BeNull();
+        globalResponse.TenantName.Should().BeNull();
     }
 }

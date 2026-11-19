@@ -179,14 +179,15 @@ public sealed partial class AssignOpportunityOwnerCommandHandler
             );
         }
 
-        var ownerErr = await CRM.Application.Common.CrmReferenceValidationHelper.ValidateActiveUserAsync(
-            _tenantUserLookupReader,
-            tenantId.Value,
-            decryptedOwner.Value,
-            "CRM_INVALID_USER_ID",
-            "The specified owner user does not belong to the active workspace or is inactive.",
-            ct
-        );
+        var ownerErr =
+            await CRM.Application.Common.CrmReferenceValidationHelper.ValidateActiveUserAsync(
+                _tenantUserLookupReader,
+                tenantId.Value,
+                decryptedOwner.Value,
+                "CRM_INVALID_USER_ID",
+                "The specified owner user does not belong to the active workspace or is inactive.",
+                ct
+            );
         if (ownerErr != null)
         {
             return ownerErr;

@@ -144,13 +144,20 @@ public class UserSubscriptionsController : ControllerBase
     {
         var encryptedTenantId = GetEncryptedTenantId();
 
-        var currentResult = await _mediator.Send(new GetCurrentUserSubscriptionQuery(encryptedTenantId), ct);
+        var currentResult = await _mediator.Send(
+            new GetCurrentUserSubscriptionQuery(encryptedTenantId),
+            ct
+        );
         if (!currentResult.IsSuccess)
             return this.ErrorResult(currentResult.Error);
         if (currentResult.Value is null)
             return this.NotFoundError(_l.NotFound("subscription"));
 
-        var command = new CancelUserSubscriptionCommand(currentResult.Value.Id, encryptedTenantId, null);
+        var command = new CancelUserSubscriptionCommand(
+            currentResult.Value.Id,
+            encryptedTenantId,
+            null
+        );
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)

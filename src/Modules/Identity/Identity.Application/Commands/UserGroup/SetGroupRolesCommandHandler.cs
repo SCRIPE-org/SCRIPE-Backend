@@ -25,6 +25,7 @@ public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesC
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly IAdminPermissionCache? _permissionCache;
 
     /// <summary>
     /// Initializes a new instance of <see cref="SetGroupRolesCommandHandler"/>.
@@ -35,7 +36,8 @@ public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesC
         IAdminRepository adminRepository,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IAdminPermissionCache? permissionCache = null
     )
     {
         _repo = repo;
@@ -44,6 +46,7 @@ public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesC
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _l = localizer;
+        _permissionCache = permissionCache;
     }
 
     /// <summary>
@@ -75,7 +78,8 @@ public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesC
             var conflictMsg = _l["entity.concurrencyConflict"];
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
-                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
                     ? "The user group record was modified by another operation. Please refresh and retry."
                     : conflictMsg
             );
@@ -117,10 +121,25 @@ public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesC
             var conflictMsg = _l["entity.concurrencyConflict"];
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
-                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
                     ? "The user group record was modified by another operation. Please refresh and retry."
                     : conflictMsg
             );
+        }
+
+        if (_permissionCache != null)
+        {
+            var details = await _repo.GetByIdWithDetailsAsync(groupId, ct);
+            if (details?.AdminUserGroups is { Count: > 0 })
+            {
+                foreach (var member in details.AdminUserGroups)
+                    _permissionCache.InvalidateAdmin(member.AdminId);
+            }
+            else
+            {
+                _permissionCache.InvalidateAll();
+            }
         }
 
         return Result.Success();

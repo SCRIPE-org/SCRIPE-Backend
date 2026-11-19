@@ -1,5 +1,5 @@
-using AstraFlow.Mapper;
 using AstraFlow.Assertions;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Identity.Application.DTOs.Admin;
 using Identity.Application.Queries.Admin;
@@ -158,10 +158,7 @@ public sealed class GetAdminsQueryHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result
-            .Value.Items[0]
-            .CanModify.Should()
-            .BeTrue();
+        result.Value.Items[0].CanModify.Should().BeTrue();
     }
 
     [Fact]

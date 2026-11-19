@@ -4,11 +4,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Identity.Application.Abstractions;
-using Identity.Domain.Interfaces;
-
 using Identity.Application.Commands.Auth;
-
-
+using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Auth;
 
@@ -116,4 +113,3 @@ public sealed class ValidateSetupTokenQueryHandler
         return Convert.ToBase64String(bytes);
     }
 }
-

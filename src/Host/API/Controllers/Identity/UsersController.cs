@@ -175,6 +175,8 @@ public sealed class UsersController : ControllerBase
     public async Task<IActionResult> BulkActivate([FromBody] BulkIdsRequest ids)
     {
         var decryptedIds = DecryptIds(ids);
+        if (decryptedIds.Count == 0)
+            return BadRequest("No valid user IDs provided.");
         var command = new BulkUpdateUsersStatusCommand(decryptedIds, true);
         var result = await _mediator.Send(command);
         return this.ToIdempotentOkResult(result);
@@ -190,6 +192,8 @@ public sealed class UsersController : ControllerBase
     public async Task<IActionResult> BulkDeactivate([FromBody] BulkIdsRequest ids)
     {
         var decryptedIds = DecryptIds(ids);
+        if (decryptedIds.Count == 0)
+            return BadRequest("No valid user IDs provided.");
         var command = new BulkUpdateUsersStatusCommand(decryptedIds, false);
         var result = await _mediator.Send(command);
         return this.ToIdempotentOkResult(result);
@@ -205,6 +209,8 @@ public sealed class UsersController : ControllerBase
     public async Task<IActionResult> BulkDelete([FromBody] BulkIdsRequest ids)
     {
         var decryptedIds = DecryptIds(ids);
+        if (decryptedIds.Count == 0)
+            return BadRequest("No valid user IDs provided.");
         var command = new BulkDeleteUsersCommand(decryptedIds);
         var result = await _mediator.Send(command);
         return this.ToIdempotentOkResult(result);

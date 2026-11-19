@@ -1,6 +1,7 @@
 using System.Reflection;
 using Core.Infrastructure.BackgroundJobs;
 using CRM.Infrastructure.BackgroundJobs;
+using DataTransfer.Infrastructure.BackgroundJobs;
 using Finance.Infrastructure.BackgroundJobs;
 using Hangfire;
 using Hangfire.MemoryStorage;
@@ -8,7 +9,6 @@ using Hangfire.Oracle.Core;
 using Hangfire.PostgreSql;
 using Hangfire.SqlServer;
 using Quartz;
-using DataTransfer.Infrastructure.BackgroundJobs;
 
 namespace API.Extensions;
 

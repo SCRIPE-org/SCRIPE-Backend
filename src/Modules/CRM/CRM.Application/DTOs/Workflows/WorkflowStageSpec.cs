@@ -28,4 +28,3 @@ public sealed record WorkflowStageSpec(
             && (string.Equals(v, "true", StringComparison.OrdinalIgnoreCase) || v == "1")
         );
 }
-

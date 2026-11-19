@@ -74,7 +74,9 @@ public static class EffectiveFeatureMapBuilder
                 if (string.IsNullOrEmpty(name))
                     continue;
 
-                var valueType = ef.Feature?.ValueType ?? typeByName.GetValueOrDefault(name, FeatureValueType.Text);
+                var valueType =
+                    ef.Feature?.ValueType
+                    ?? typeByName.GetValueOrDefault(name, FeatureValueType.Text);
                 typeByName[name] = valueType;
 
                 if (!editionMerged.TryGetValue(name, out var existing))
@@ -97,7 +99,10 @@ public static class EffectiveFeatureMapBuilder
                 if (ovr.IsDeleted || !ovr.IsActive)
                     continue;
 
-                if (excludeOverrideFeatureId.HasValue && ovr.FeatureId == excludeOverrideFeatureId.Value)
+                if (
+                    excludeOverrideFeatureId.HasValue
+                    && ovr.FeatureId == excludeOverrideFeatureId.Value
+                )
                     continue;
 
                 var name = ResolveFeatureName(ovr.Feature?.Name, ovr.FeatureId, featureNamesById);

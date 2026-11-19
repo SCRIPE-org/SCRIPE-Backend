@@ -13,8 +13,8 @@ public sealed partial class MenuAccessEvaluator
         CancellationToken ct
     )
     {
-        var allFlags = context.EnabledWorkspaces
-            .Select(w => w.FeatureFlag)
+        var allFlags = context
+            .EnabledWorkspaces.Select(w => w.FeatureFlag)
             .Concat(context.ActiveMenuItems.Select(m => m.FeatureFlag))
             .Where(f => !string.IsNullOrWhiteSpace(f))
             .Select(f => f!.Trim())
@@ -86,7 +86,9 @@ public sealed partial class MenuAccessEvaluator
                 .Where(e => e.AccessState == MenuAccessState.Authorized && !e.IsHiddenInSidebar)
                 .ToList();
 
-            var accessibleVisibleCount = sidebarVisible.Count(e => !string.IsNullOrEmpty(e.NormalizedRoute));
+            var accessibleVisibleCount = sidebarVisible.Count(e =>
+                !string.IsNullOrEmpty(e.NormalizedRoute)
+            );
 
             var isModuleWs = ws.Type == WorkspaceType.Module;
             var isLocked = false;

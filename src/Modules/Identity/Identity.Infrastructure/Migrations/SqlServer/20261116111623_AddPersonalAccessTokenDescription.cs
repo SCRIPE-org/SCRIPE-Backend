@@ -16,7 +16,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "PersonalAccessTokens",
                 type: "nvarchar(500)",
                 maxLength: 500,
-                nullable: true);
+                nullable: true
+            );
         }
 
         /// <inheritdoc />
@@ -25,7 +26,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropColumn(
                 name: "Description",
                 schema: "identity",
-                table: "PersonalAccessTokens");
+                table: "PersonalAccessTokens"
+            );
         }
     }
 }

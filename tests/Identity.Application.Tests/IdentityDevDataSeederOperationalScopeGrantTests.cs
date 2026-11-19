@@ -88,10 +88,14 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
         var passwordHasher = Substitute.For<IPasswordHasher>();
         passwordHasher.Hash(Arg.Any<string>()).Returns("hashed-dev-password");
 
+        var idEncryption = Substitute.For<IIdEncryptionService>();
+        idEncryption.EncryptString(Arg.Any<string>()).Returns(ci => $"enc:{ci.Arg<string>()}");
+
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddScoped(_ => IdentityTestDbContextFactory.Create(tenantId: null, dbName));
         services.AddSingleton(passwordHasher);
+        services.AddSingleton(idEncryption);
         await using var serviceProvider = services.BuildServiceProvider();
 
         var seeder = new IdentityDevDataSeeder();
@@ -122,17 +126,21 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
             .Where(g => g.AdminId == persistedSuperAdminId)
             .Select(g => g.TenantId)
             .Should()
-            .BeEquivalentTo(expectedTenantIds);
+            .BeEquivalentTo(expectedTenantIds, options => options.IgnoringCollectionOrder());
         activeGrants
             .Where(g => g.AdminId == opsAdmin!.Id)
             .Select(g => g.TenantId)
             .Should()
-            .BeEquivalentTo(expectedTenantIds);
-        activeGrants.Should().OnlyContain(g => g.ExpiresAt.HasValue && g.ExpiresAt.Value > DateTime.UtcNow);
+            .BeEquivalentTo(expectedTenantIds, options => options.IgnoringCollectionOrder());
+        activeGrants
+            .Should()
+            .OnlyContain(g => g.ExpiresAt.HasValue && g.ExpiresAt.Value > DateTime.UtcNow);
         activeGrants.Should().OnlyContain(g => g.TargetId == g.TenantId);
 
         // Non-drill-down platform personas remain strictly isolated with zero OperationalScopeGrant rows.
-        activeGrants.Should().NotContain(g => g.AdminId == DevSeedConstants.PlatformAuditorAdminId);
+        activeGrants
+            .Should()
+            .NotContain(g => g.AdminId == DevSeedConstants.PlatformAuditorAdminId);
         activeGrants.Should().NotContain(g => g.AdminId == DevSeedConstants.PlatformSupportAdminId);
 
         // Verify GetSwitchableTenantsQueryHandler + TenantContextGrantVerifier discover all dev tenants cleanly.
@@ -159,9 +167,18 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
             superAdminUser,
             localizer
         );
-        var superSwitchable = await superHandler.Handle(new GetSwitchableTenantsQuery(), CancellationToken.None);
+        var superSwitchable = await superHandler.Handle(
+            new GetSwitchableTenantsQuery(),
+            CancellationToken.None
+        );
         superSwitchable.IsSuccess.Should().BeTrue();
-        superSwitchable.Value.Items.Select(t => t.Code).Should().BeEquivalentTo(["AHLY", "CITY", "FALCON", "APEX", "COMMUNITY", "ACFC"]);
+        superSwitchable
+            .Value.Items.Select(t => t.Code)
+            .Should()
+            .BeEquivalentTo(
+                ["AHLY", "CITY", "FALCON", "APEX", "COMMUNITY", "ACFC"],
+                options => options.IgnoringCollectionOrder()
+            );
 
         var opsUser = Substitute.For<ICurrentUser>();
         opsUser.Id.Returns(opsAdmin!.Id);
@@ -177,15 +194,42 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
             opsUser,
             localizer
         );
-        var opsSwitchable = await opsHandler.Handle(new GetSwitchableTenantsQuery(), CancellationToken.None);
+        var opsSwitchable = await opsHandler.Handle(
+            new GetSwitchableTenantsQuery(),
+            CancellationToken.None
+        );
         opsSwitchable.IsSuccess.Should().BeTrue();
-        opsSwitchable.Value.Items.Select(t => t.Code).Should().BeEquivalentTo(["AHLY", "CITY", "FALCON", "APEX", "COMMUNITY", "ACFC"]);
+        opsSwitchable
+            .Value.Items.Select(t => t.Code)
+            .Should()
+            .BeEquivalentTo(
+                ["AHLY", "CITY", "FALCON", "APEX", "COMMUNITY", "ACFC"],
+                options => options.IgnoringCollectionOrder()
+            );
 
         var adminRepo = new AdminRepository(verifyCtx, superAdminUser);
         var verifier = new TenantContextGrantVerifier(adminRepo, grantRepo);
-        (await verifier.HasActiveGrantAsync(persistedSuperAdminId, DevSeedConstants.AhlyTenantId)).Should().BeTrue();
-        (await verifier.HasActiveGrantAsync(persistedSuperAdminId, DevSeedConstants.CityTenantId)).Should().BeTrue();
-        (await grantRepo.HasActiveTenantContextGrantAsync(opsAdmin.Id, DevSeedConstants.AhlyTenantId)).Should().BeTrue();
-        (await grantRepo.HasActiveTenantContextGrantAsync(opsAdmin.Id, DevSeedConstants.CityTenantId)).Should().BeTrue();
+        (await verifier.HasActiveGrantAsync(persistedSuperAdminId, DevSeedConstants.AhlyTenantId))
+            .Should()
+            .BeTrue();
+        (await verifier.HasActiveGrantAsync(persistedSuperAdminId, DevSeedConstants.CityTenantId))
+            .Should()
+            .BeTrue();
+        (
+            await grantRepo.HasActiveTenantContextGrantAsync(
+                opsAdmin.Id,
+                DevSeedConstants.AhlyTenantId
+            )
+        )
+            .Should()
+            .BeTrue();
+        (
+            await grantRepo.HasActiveTenantContextGrantAsync(
+                opsAdmin.Id,
+                DevSeedConstants.CityTenantId
+            )
+        )
+            .Should()
+            .BeTrue();
     }
 }

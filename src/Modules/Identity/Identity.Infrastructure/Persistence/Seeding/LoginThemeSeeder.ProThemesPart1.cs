@@ -10,8 +10,7 @@ public static partial class LoginThemeSeeder
 {
     private static void AddProThemesPart1(List<LoginTheme> themes, ref int order, DateTime now)
     {
-        themes.AddRange(
-            [
+        themes.AddRange([
             // ═══════════════════════════════════════════════════════════
             // PROFESSIONAL TIER — Edition-gated, Level 2 (4 themes)
             // ═══════════════════════════════════════════════════════════
@@ -155,7 +154,6 @@ public static partial class LoginThemeSeeder
                     ),
                 }
             ),
-            ]
-        );
+        ]);
     }
 }

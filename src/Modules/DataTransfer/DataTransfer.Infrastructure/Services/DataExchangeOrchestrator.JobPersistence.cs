@@ -11,13 +11,17 @@ namespace DataTransfer.Infrastructure.Services;
 /// </summary>
 public sealed partial class DataExchangeOrchestrator
 {
-    private async Task<bool> IsCancellationRequestedAsync(Guid jobId, CancellationToken runCt, CancellationToken hostCt)
+    private async Task<bool> IsCancellationRequestedAsync(
+        Guid jobId,
+        CancellationToken runCt,
+        CancellationToken hostCt
+    )
     {
         if (runCt.IsCancellationRequested || hostCt.IsCancellationRequested)
             return true;
 
-        var status = await _db.Jobs
-            .IgnoreQueryFilters()
+        var status = await _db
+            .Jobs.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(j => !j.IsDeleted && j.Id == jobId)
             .Select(j => j.Status)
@@ -155,8 +159,8 @@ public sealed partial class DataExchangeOrchestrator
     private void DetachPendingOutboxMessages()
     {
         foreach (
-            var entry in _db.ChangeTracker
-                .Entries<OutboxMessage>()
+            var entry in _db
+                .ChangeTracker.Entries<OutboxMessage>()
                 .Where(e => e.State == EntityState.Added)
                 .ToList()
         )
@@ -165,8 +169,8 @@ public sealed partial class DataExchangeOrchestrator
         }
 
         foreach (
-            var entry in _db.ChangeTracker
-                .Entries<ExternalLegacyKeyMap>()
+            var entry in _db
+                .ChangeTracker.Entries<ExternalLegacyKeyMap>()
                 .Where(e => e.State == EntityState.Added)
                 .ToList()
         )
@@ -175,7 +179,11 @@ public sealed partial class DataExchangeOrchestrator
         }
     }
 
-    private async Task SaveCancelledJobSafeAsync(DataTransferJob job, string defaultSummary, CancellationToken ct) =>
+    private async Task SaveCancelledJobSafeAsync(
+        DataTransferJob job,
+        string defaultSummary,
+        CancellationToken ct
+    ) =>
         await TrySaveJobMutationAsync(
             job,
             j =>
@@ -192,7 +200,11 @@ public sealed partial class DataExchangeOrchestrator
             ct
         );
 
-    private async Task SaveFailedJobSafeAsync(DataTransferJob job, string errorSummary, CancellationToken ct) =>
+    private async Task SaveFailedJobSafeAsync(
+        DataTransferJob job,
+        string errorSummary,
+        CancellationToken ct
+    ) =>
         await TrySaveJobMutationAsync(
             job,
             j =>

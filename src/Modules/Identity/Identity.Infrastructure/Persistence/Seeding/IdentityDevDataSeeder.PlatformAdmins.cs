@@ -29,7 +29,12 @@ public partial class IdentityDevDataSeeder
         );
     }
 
-    private static async Task<(Guid SuperAdminId, Guid OpsAdminId, Guid AuditorAdminId, Guid SupportAdminId)> EnsurePlatformAdminsAsync(
+    private static async Task<(
+        Guid SuperAdminId,
+        Guid OpsAdminId,
+        Guid AuditorAdminId,
+        Guid SupportAdminId
+    )> EnsurePlatformAdminsAsync(
         IdentityDbContext context,
         string hashedPassword,
         ILogger logger,

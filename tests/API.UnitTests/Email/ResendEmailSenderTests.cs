@@ -218,10 +218,13 @@ public sealed class ResendEmailSenderTests
     [Fact]
     public async Task SendEmailAsync_On401Unauthorized_FallsBackInDevelopment_AndThrowsPermanentDeliveryExceptionInProduction()
     {
-        var unauthorizedResponse = () => new HttpResponseMessage(HttpStatusCode.Unauthorized)
-        {
-            Content = new StringContent("{\"message\":\"API key is invalid\",\"statusCode\":401}"),
-        };
+        var unauthorizedResponse = () =>
+            new HttpResponseMessage(HttpStatusCode.Unauthorized)
+            {
+                Content = new StringContent(
+                    "{\"message\":\"API key is invalid\",\"statusCode\":401}"
+                ),
+            };
 
         var devHandler = new MockHttpMessageHandler(_ => unauthorizedResponse());
         var devEnv = Substitute.For<IHostEnvironment>();

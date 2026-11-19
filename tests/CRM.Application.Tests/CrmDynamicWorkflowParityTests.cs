@@ -215,8 +215,9 @@ public class CrmDynamicWorkflowParityTests
     public async Task MoveOpportunityStage_ConfiguredSkipTransition_ShouldSkipIntermediateExitGatesAndSortOrderPartyFallback()
     {
         var pipeline = CrmPipelineSeedCatalog.CreateDefaultDealPipeline(_tenantId);
-        pipeline.Stages.First(s => s.StageKey == DefaultStageKeys.Qualification).RequiredExitFieldsJson =
-            "[\"primaryContactRole\"]";
+        pipeline
+            .Stages.First(s => s.StageKey == DefaultStageKeys.Qualification)
+            .RequiredExitFieldsJson = "[\"primaryContactRole\"]";
 
         pipeline.Stages.Add(
             new CrmPipelineStage
@@ -294,19 +295,50 @@ public class CrmDynamicWorkflowParityTests
             },
             Transitions: new List<WorkflowTransitionSpec>
             {
-                new("tr-wild-lost", "Close Lost", null, new[] { "*" }, "default.closed_lost", AllowRollback: false),
-                new("tr-custom-won", "Close Won", null, new[] { "custom.legal_review" }, "default.closed_won", AllowRollback: false),
-                new("tr-global-disc", "Global Return", null, new[] { "custom.legal_review" }, "default.discovery", AllowRollback: false, Direction: "global"),
+                new(
+                    "tr-wild-lost",
+                    "Close Lost",
+                    null,
+                    new[] { "*" },
+                    "default.closed_lost",
+                    AllowRollback: false
+                ),
+                new(
+                    "tr-custom-won",
+                    "Close Won",
+                    null,
+                    new[] { "custom.legal_review" },
+                    "default.closed_won",
+                    AllowRollback: false
+                ),
+                new(
+                    "tr-global-disc",
+                    "Global Return",
+                    null,
+                    new[] { "custom.legal_review" },
+                    "default.discovery",
+                    AllowRollback: false,
+                    Direction: "global"
+                ),
             }
         );
 
-        var lostRes = _workflowEngine.EvaluateTransition(workflow, new("custom.legal_review", "default.closed_lost"));
+        var lostRes = _workflowEngine.EvaluateTransition(
+            workflow,
+            new("custom.legal_review", "default.closed_lost")
+        );
         lostRes.IsAllowed.Should().BeTrue();
 
-        var wonRes = _workflowEngine.EvaluateTransition(workflow, new("custom.legal_review", "default.closed_won"));
+        var wonRes = _workflowEngine.EvaluateTransition(
+            workflow,
+            new("custom.legal_review", "default.closed_won")
+        );
         wonRes.IsAllowed.Should().BeTrue();
 
-        var globalRes = _workflowEngine.EvaluateTransition(workflow, new("custom.legal_review", "default.discovery"));
+        var globalRes = _workflowEngine.EvaluateTransition(
+            workflow,
+            new("custom.legal_review", "default.discovery")
+        );
         globalRes.IsAllowed.Should().BeTrue();
     }
 }

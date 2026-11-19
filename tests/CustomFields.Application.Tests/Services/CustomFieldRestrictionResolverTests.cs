@@ -78,7 +78,10 @@ public sealed class CustomFieldRestrictionResolverTests
         // response middleware nulls any property with a matching name ANYWHERE in the
         // response tree, so it cannot make this distinction; a typed, resource-scoped
         // lookup is precise by construction, and this case is what pins that difference.
-        resolver.GetRestrictedKeys(HostResource).Should().BeEquivalentTo(new[] { "nationalId" });
+        resolver
+            .GetRestrictedKeys(HostResource)
+            .Should()
+            .BeEquivalentTo(new[] { "nationalId" });
         resolver.IsRestricted(HostResource, "salary").Should().BeFalse();
     }
 

@@ -34,13 +34,7 @@ public static partial class CrmContactDtoMapper
         bool isReplay = false
     )
     {
-        var baseModel = contact.ToModel(
-            idEncryption,
-            personSummary,
-            accountSummary,
-            email,
-            phone
-        );
+        var baseModel = contact.ToModel(idEncryption, personSummary, accountSummary, email, phone);
 
         var dto = new CrmContactDtoModel
         {

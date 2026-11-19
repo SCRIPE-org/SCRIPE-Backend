@@ -24,7 +24,14 @@ public partial class IdentityDevDataSeeder
         bool IsSuspended = false
     );
 
-    private static IReadOnlyList<(string Suffix, string NameEn, string NameAr, string DescEn, string DescAr, Func<Permission, bool> Selector)> GetAllDepartmentalRoleTemplates() =>
+    private static IReadOnlyList<(
+        string Suffix,
+        string NameEn,
+        string NameAr,
+        string DescEn,
+        string DescAr,
+        Func<Permission, bool> Selector
+    )> GetAllDepartmentalRoleTemplates() =>
         [
             .. GetOpsAndCoachingRoleTemplates(),
             .. GetFrontDeskAndMedRoleTemplates(),

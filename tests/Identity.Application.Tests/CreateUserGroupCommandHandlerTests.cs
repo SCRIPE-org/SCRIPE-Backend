@@ -1,5 +1,5 @@
-using AstraFlow.Mediator;
 using AstraFlow.Assertions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -132,9 +132,7 @@ public sealed class CreateUserGroupCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(TenantId), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse();
+        result.IsSuccess.Should().BeFalse();
         await _repo.DidNotReceive().AddAsync(Arg.Any<UserGroup>(), Arg.Any<CancellationToken>());
         await _repo
             .DidNotReceive()
@@ -165,9 +163,7 @@ public sealed class CreateUserGroupCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(TenantId), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse();
+        result.IsSuccess.Should().BeFalse();
         await _repo.DidNotReceive().AddAsync(Arg.Any<UserGroup>(), Arg.Any<CancellationToken>());
     }
 
@@ -180,9 +176,7 @@ public sealed class CreateUserGroupCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(TenantId), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse();
+        result.IsSuccess.Should().BeFalse();
         await _repo.DidNotReceive().AddAsync(Arg.Any<UserGroup>(), Arg.Any<CancellationToken>());
     }
 
@@ -195,9 +189,7 @@ public sealed class CreateUserGroupCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(null), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse();
+        result.IsSuccess.Should().BeFalse();
         await _repo.DidNotReceive().AddAsync(Arg.Any<UserGroup>(), Arg.Any<CancellationToken>());
     }
 
@@ -313,9 +305,7 @@ public sealed class CreateUserGroupCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(TenantId), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse();
+        result.IsSuccess.Should().BeFalse();
         await _repo.DidNotReceive().AddAsync(Arg.Any<UserGroup>(), Arg.Any<CancellationToken>());
     }
 
@@ -404,9 +394,7 @@ public sealed class CreateUserGroupCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(TenantId), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse();
+        result.IsSuccess.Should().BeFalse();
         await _repo.DidNotReceive().AddAsync(Arg.Any<UserGroup>(), Arg.Any<CancellationToken>());
     }
 
@@ -538,9 +526,7 @@ public sealed class CreateUserGroupCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(TenantId), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeTrue();
+        result.IsSuccess.Should().BeTrue();
         await _repo.Received(1).AddAsync(Arg.Any<UserGroup>(), Arg.Any<CancellationToken>());
         await _roleRepository
             .DidNotReceive()

@@ -62,6 +62,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
     private readonly IMapper _mapper;
     private readonly ILogger<RegisterTenantSelfServiceCommandHandler> _logger;
     private readonly TenancySettings _tenancySettings;
+    private readonly ICacheService? _cache;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RegisterTenantSelfServiceCommandHandler"/> class.
@@ -84,7 +85,8 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         ILocalizer localizer,
         IMapper mapper,
         ILogger<RegisterTenantSelfServiceCommandHandler> logger,
-        IOptions<TenancySettings> tenancySettings
+        IOptions<TenancySettings> tenancySettings,
+        ICacheService? cache = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -105,6 +107,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         _mapper = mapper;
         _logger = logger;
         _tenancySettings = tenancySettings.Value;
+        _cache = cache;
     }
 
     /// <summary>
@@ -128,10 +131,11 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         }
 
         if (
-            !VerifySignupOtpCommandHandler.ValidateVerificationToken(
+            !VerifySignupOtpCommandHandler.TryValidateAndExtractNonce(
                 request.EmailVerificationToken,
                 email,
-                jwtSecret
+                jwtSecret,
+                out var verificationNonce
             )
         )
         {
@@ -143,6 +147,27 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
                 ErrorCodes.ValidationFailed,
                 "Email verification token is invalid or expired. Please verify your email again."
             );
+        }
+
+        if (_cache is not null)
+        {
+            var claimed = await _cache.TryAddAsync(
+                $"signup:email-token:{verificationNonce}",
+                "1",
+                TimeSpan.FromMinutes(15),
+                ct
+            );
+            if (!claimed)
+            {
+                _logger.LogWarning(
+                    "Self-service signup: replayed email verification token for email hash {EmailHash}",
+                    email.GetHashCode()
+                );
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Email verification token has already been used. Please verify your email again."
+                );
+            }
         }
 
         // ═══════════════════════════════════════════════════════════════════

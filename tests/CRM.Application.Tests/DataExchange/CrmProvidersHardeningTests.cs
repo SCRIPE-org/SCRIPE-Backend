@@ -75,16 +75,31 @@ public sealed class CrmProvidersHardeningTests
 
         var partyWrite = Substitute.For<ICrmPartyWriteFacade>();
         var partyRead = Substitute.For<ICrmPartyReadService>();
-        partyRead.ResolvePartyIdsBatchAsync("Organization", Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
-            .Returns(new CrmPartyBatchMatchResult(
-                new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase) { ["Al Ahly SC"] = existingPartyId },
-                new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
-            ));
+        partyRead
+            .ResolvePartyIdsBatchAsync(
+                "Organization",
+                Arg.Any<IReadOnlyCollection<string>>(),
+                Arg.Any<IReadOnlyCollection<string>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new CrmPartyBatchMatchResult(
+                    new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["Al Ahly SC"] = existingPartyId,
+                    },
+                    new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
+                )
+            );
 
         var provider = new CrmAccountDataExchangeProvider(db, partyRead, partyWrite);
 
         // 1. Duplicate Insert fails BEFORE EnsurePartiesBatchAsync
-        var dupInsertCtx = CreateContext(tenantId, DataExchangeImportMode.Insert, ["OrganizationNameEn", "CommercialTierCode"]);
+        var dupInsertCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Insert,
+            ["OrganizationNameEn", "CommercialTierCode"]
+        );
         var dupRow = new DataExchangeRowPayload(
             "Accounts",
             2,
@@ -102,7 +117,11 @@ public sealed class CrmProvidersHardeningTests
         await partyWrite.DidNotReceiveWithAnyArgs().EnsurePartiesBatchAsync(default!, default);
 
         // 2. Partial Update via ExternalKey without OrganizationNameEn updates tier & OrganizationNameAr
-        var updateCtx = CreateContext(tenantId, DataExchangeImportMode.Update, ["ExternalKey", "CommercialTierCode", "OrganizationNameAr"]);
+        var updateCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Update,
+            ["ExternalKey", "CommercialTierCode", "OrganizationNameAr"]
+        );
         var updateRow = new DataExchangeRowPayload(
             "Accounts",
             2,
@@ -123,11 +142,19 @@ public sealed class CrmProvidersHardeningTests
         var updRes = await provider.ExecuteChunkAsync([updateRow], updateCtx);
         updRes.Outcomes[0].Success.Should().BeTrue();
         await partyWrite.DidNotReceiveWithAnyArgs().EnsurePartiesBatchAsync(default!, default);
-        await partyWrite.Received(1).UpdatePartiesBatchAsync(
-            Arg.Is<IReadOnlyList<BatchPartyUpdateRequestItem>>(l => l.Count == 1 && l[0].PartyId == existingPartyId && l[0].LegalNameAr == "النادي الأهلي"),
-            Arg.Any<CancellationToken>()
-        );
-        (await db.AccountPartyRefs.SingleAsync(a => a.Id == existingAccount.Id)).CommercialTierCode.Should().Be("Enterprise");
+        await partyWrite
+            .Received(1)
+            .UpdatePartiesBatchAsync(
+                Arg.Is<IReadOnlyList<BatchPartyUpdateRequestItem>>(l =>
+                    l.Count == 1
+                    && l[0].PartyId == existingPartyId
+                    && l[0].LegalNameAr == "النادي الأهلي"
+                ),
+                Arg.Any<CancellationToken>()
+            );
+        (await db.AccountPartyRefs.SingleAsync(a => a.Id == existingAccount.Id))
+            .CommercialTierCode.Should()
+            .Be("Enterprise");
     }
 
     [Fact]
@@ -160,10 +187,16 @@ public sealed class CrmProvidersHardeningTests
         var provider = new CrmLeadDataExchangeProvider(db);
 
         // Only active un-converted leads count toward CRM.MaxLeads
-        (await provider.GetCurrentUsageCountAsync(tenantId)).Should().Be(1);
+        (await provider.GetCurrentUsageCountAsync(tenantId))
+            .Should()
+            .Be(1);
 
         // Conflicting Status=Disqualified + QualificationDecision=Qualified rejected
-        var conflictCtx = CreateContext(tenantId, DataExchangeImportMode.Update, ["ExternalKey", "Status", "QualificationDecision"]);
+        var conflictCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Update,
+            ["ExternalKey", "Status", "QualificationDecision"]
+        );
         var conflictRow = new DataExchangeRowPayload(
             "Leads",
             2,
@@ -174,13 +207,21 @@ public sealed class CrmProvidersHardeningTests
                 ["Status"] = "Disqualified",
                 ["QualificationDecision"] = "Qualified",
             },
-            new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase) { ["ExternalKey"] = activeLead.Id }
+            new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["ExternalKey"] = activeLead.Id,
+            }
         );
         (await provider.ValidateRowAsync(conflictRow, conflictCtx))
-            .Should().Contain(e => e.ErrorCode == "CONFLICTING_QUALIFICATION_STATE");
+            .Should()
+            .Contain(e => e.ErrorCode == "CONFLICTING_QUALIFICATION_STATE");
 
         // Update via ExternalKey with blank Source preserves existing Source="Referral"
-        var updateCtx = CreateContext(tenantId, DataExchangeImportMode.Update, ["ExternalKey", "Source", "QualificationDecision"]);
+        var updateCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Update,
+            ["ExternalKey", "Source", "QualificationDecision"]
+        );
         var updateRow = new DataExchangeRowPayload(
             "Leads",
             2,
@@ -191,7 +232,10 @@ public sealed class CrmProvidersHardeningTests
                 ["Source"] = "",
                 ["QualificationDecision"] = "Qualified",
             },
-            new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase) { ["ExternalKey"] = activeLead.Id }
+            new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["ExternalKey"] = activeLead.Id,
+            }
         );
         var updRes = await provider.ExecuteChunkAsync([updateRow], updateCtx);
         updRes.Outcomes[0].Success.Should().BeTrue();
@@ -201,14 +245,20 @@ public sealed class CrmProvidersHardeningTests
 
         // Restricted Email excluded from Search oracle
         var leaked = new List<IReadOnlyDictionary<string, string?>>();
-        await foreach (var r in provider.ExportRowsAsync(
-            new DataExchangeExportQuery(
-                TenantId: tenantId,
-                Search: "vip@sponsor.test",
-                SelectedColumns: ["Id", "Title", "Email"],
-                Filters: null,
-                RestrictedFields: new HashSet<string>(["Email"], StringComparer.OrdinalIgnoreCase)
-            )))
+        await foreach (
+            var r in provider.ExportRowsAsync(
+                new DataExchangeExportQuery(
+                    TenantId: tenantId,
+                    Search: "vip@sponsor.test",
+                    SelectedColumns: ["Id", "Title", "Email"],
+                    Filters: null,
+                    RestrictedFields: new HashSet<string>(
+                        ["Email"],
+                        StringComparer.OrdinalIgnoreCase
+                    )
+                )
+            )
+        )
         {
             leaked.Add(r);
         }
@@ -281,14 +331,29 @@ public sealed class CrmProvidersHardeningTests
         await db.SaveChangesAsync();
 
         var pipelineRepo = Substitute.For<ICrmPipelineRepository>();
-        pipelineRepo.EnsureDefaultPipelineAsync(Arg.Any<CancellationToken>()).Returns(defaultPipeline);
+        pipelineRepo
+            .EnsureDefaultPipelineAsync(Arg.Any<CancellationToken>())
+            .Returns(defaultPipeline);
         var partyRead = Substitute.For<ICrmPartyReadService>();
         var features = Substitute.For<IFeatureChecker>();
-        features.IsEnabledAsync(tenantId, "CRM.Pipelines.Custom", Arg.Any<CancellationToken>()).Returns(true);
-        features.IsEnabledAsync(tenantId, "CRM.Activities.Enabled", Arg.Any<CancellationToken>()).Returns(true);
+        features
+            .IsEnabledAsync(tenantId, "CRM.Pipelines.Custom", Arg.Any<CancellationToken>())
+            .Returns(true);
+        features
+            .IsEnabledAsync(tenantId, "CRM.Activities.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
 
-        var oppProvider = new CrmOpportunityDataExchangeProvider(db, pipelineRepo, partyRead, features);
-        var oppInsertCtx = CreateContext(tenantId, DataExchangeImportMode.Insert, ["Title", "Account", "StageKey", "EstimatedAmount"]);
+        var oppProvider = new CrmOpportunityDataExchangeProvider(
+            db,
+            pipelineRepo,
+            partyRead,
+            features
+        );
+        var oppInsertCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Insert,
+            ["Title", "Account", "StageKey", "EstimatedAmount"]
+        );
         var oppInsertRow = new DataExchangeRowPayload(
             "Opps",
             2,
@@ -300,15 +365,24 @@ public sealed class CrmProvidersHardeningTests
                 ["StageKey"] = "custom.discovery",
                 ["EstimatedAmount"] = "500000",
             },
-            new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase) { ["Account"] = account.Id }
+            new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Account"] = account.Id,
+            }
         );
         var oppRes = await oppProvider.ExecuteChunkAsync([oppInsertRow], oppInsertCtx);
         oppRes.Outcomes[0].Success.Should().BeTrue();
         var oppId = oppRes.Outcomes[0].EntityId!.Value;
-        (await db.Opportunities.SingleAsync(o => o.Id == oppId)).PipelineId.Should().Be(customPipelineId);
+        (await db.Opportunities.SingleAsync(o => o.Id == oppId))
+            .PipelineId.Should()
+            .Be(customPipelineId);
 
         // Partial Opportunity Update without Title via ExternalKey
-        var oppUpdCtx = CreateContext(tenantId, DataExchangeImportMode.Update, ["ExternalKey", "EstimatedAmount"]);
+        var oppUpdCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Update,
+            ["ExternalKey", "EstimatedAmount"]
+        );
         var oppUpdRow = new DataExchangeRowPayload(
             "Opps",
             2,
@@ -318,17 +392,28 @@ public sealed class CrmProvidersHardeningTests
                 ["ExternalKey"] = "OPP-1",
                 ["EstimatedAmount"] = "750000",
             },
-            new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase) { ["ExternalKey"] = oppId }
+            new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["ExternalKey"] = oppId,
+            }
         );
         var oppUpdRes = await oppProvider.ExecuteChunkAsync([oppUpdRow], oppUpdCtx);
         oppUpdRes.Outcomes[0].Success.Should().BeTrue();
-        (await db.Opportunities.SingleAsync(o => o.Id == oppId)).EstimatedAmount.Should().Be(750000m);
+        (await db.Opportunities.SingleAsync(o => o.Id == oppId))
+            .EstimatedAmount.Should()
+            .Be(750000m);
 
         // Activity provider gates on CRM.Activities.Enabled & rejects failed explicit Lead lookup even if Account resolved
         var actProvider = new CrmActivityDataExchangeProvider(db, partyRead, features);
-        (await actProvider.GetDescriptorAsync(tenantId)).RequiredFeatureKey.Should().Be("CRM.Activities.Enabled");
+        (await actProvider.GetDescriptorAsync(tenantId))
+            .RequiredFeatureKey.Should()
+            .Be("CRM.Activities.Enabled");
 
-        var actCtx = CreateContext(tenantId, DataExchangeImportMode.Insert, ["ActivityKind", "Summary", "Account", "Lead"]);
+        var actCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Insert,
+            ["ActivityKind", "Summary", "Account", "Lead"]
+        );
         var actBadParentRow = new DataExchangeRowPayload(
             "Activities",
             2,
@@ -340,7 +425,10 @@ public sealed class CrmProvidersHardeningTests
                 ["Account"] = "Valid Account",
                 ["Lead"] = "nonexistent@lead.test",
             },
-            new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase) { ["Account"] = account.Id }
+            new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Account"] = account.Id,
+            }
         );
         var actRes = await actProvider.ExecuteChunkAsync([actBadParentRow], actCtx);
         actRes.Outcomes[0].Success.Should().BeFalse();
@@ -369,7 +457,8 @@ public sealed class CrmProvidersHardeningTests
         features.GetLimitAsync(tenantId, "CRM.MaxLeads", Arg.Any<CancellationToken>()).Returns(5);
 
         var quota = Substitute.For<IQuotaCounterService>();
-        quota.TryReserveSlotAsync(tenantId, QuotaResourceTypes.CrmLead, Arg.Any<CancellationToken>())
+        quota
+            .TryReserveSlotAsync(tenantId, QuotaResourceTypes.CrmLead, Arg.Any<CancellationToken>())
             .Returns(false);
 
         var handler = new CreateLeadCommandHandler(
@@ -385,7 +474,12 @@ public sealed class CrmProvidersHardeningTests
         );
 
         var result = await handler.Handle(
-            new CreateLeadCommand(Title: "Quota Blocked Lead", Email: "lead@test.com", Source: "Website", IdempotencyKey: "idem-quota-1"),
+            new CreateLeadCommand(
+                Title: "Quota Blocked Lead",
+                Email: "lead@test.com",
+                Source: "Website",
+                IdempotencyKey: "idem-quota-1"
+            ),
             CancellationToken.None
         );
 
@@ -430,25 +524,29 @@ public sealed class CrmProvidersHardeningTests
         for (var i = 0; i < 2050; i++)
         {
             var accPartyId = i == 2049 ? targetAccPartyId : Guid.NewGuid();
-            db.AccountPartyRefs.Add(new CrmAccountPartyRef
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                PartyId = accPartyId,
-                CommercialTierCode = "Gold",
-                IsActive = true,
-                CreatedAt = baseTime.AddMinutes(i == 2049 ? -10 : i),
-            });
+            db.AccountPartyRefs.Add(
+                new CrmAccountPartyRef
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    PartyId = accPartyId,
+                    CommercialTierCode = "Gold",
+                    IsActive = true,
+                    CreatedAt = baseTime.AddMinutes(i == 2049 ? -10 : i),
+                }
+            );
 
             var conPartyId = i == 2049 ? targetConPartyId : Guid.NewGuid();
-            db.ContactPartyRefs.Add(new CrmContactPartyRef
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                PersonPartyId = conPartyId,
-                IsActive = true,
-                CreatedAt = baseTime.AddMinutes(i == 2049 ? -10 : i),
-            });
+            db.ContactPartyRefs.Add(
+                new CrmContactPartyRef
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    PersonPartyId = conPartyId,
+                    IsActive = true,
+                    CreatedAt = baseTime.AddMinutes(i == 2049 ? -10 : i),
+                }
+            );
         }
         await db.SaveChangesAsync();
 
@@ -457,33 +555,92 @@ public sealed class CrmProvidersHardeningTests
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
         var partyRead = Substitute.For<ICrmPartyReadService>();
-        partyRead.ResolvePartyIdsBatchAsync("Organization", Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
-            .Returns(new CrmPartyBatchMatchResult(
-                new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase) { ["Target Beyond 2000 FC"] = targetAccPartyId },
-                new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
-            ));
-        partyRead.ResolvePartyIdsBatchAsync("Person", Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
-            .Returns(new CrmPartyBatchMatchResult(
-                new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase) { ["Dr. VIP Contact"] = targetConPartyId },
-                new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase) { ["vip@beyond2000.test"] = targetConPartyId }
-            ));
-        partyRead.GetPartySummariesBatchAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        partyRead
+            .ResolvePartyIdsBatchAsync(
+                "Organization",
+                Arg.Any<IReadOnlyCollection<string>>(),
+                Arg.Any<IReadOnlyCollection<string>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new CrmPartyBatchMatchResult(
+                    new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["Target Beyond 2000 FC"] = targetAccPartyId,
+                    },
+                    new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
+                )
+            );
+        partyRead
+            .ResolvePartyIdsBatchAsync(
+                "Person",
+                Arg.Any<IReadOnlyCollection<string>>(),
+                Arg.Any<IReadOnlyCollection<string>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new CrmPartyBatchMatchResult(
+                    new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["Dr. VIP Contact"] = targetConPartyId,
+                    },
+                    new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["vip@beyond2000.test"] = targetConPartyId,
+                    }
+                )
+            );
+        partyRead
+            .GetPartySummariesBatchAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(_ =>
             {
-                IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto> map = new Dictionary<Guid, CrmPartyMaskedSummaryDto>
+                IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto> map = new Dictionary<
+                    Guid,
+                    CrmPartyMaskedSummaryDto
+                >
                 {
-                    [targetAccPartyId] = new(targetAccPartyId, "Target Beyond 2000 FC", null, "Organization", true),
-                    [targetConPartyId] = new(targetConPartyId, "Dr. VIP Contact", null, "Person", true),
+                    [targetAccPartyId] = new(
+                        targetAccPartyId,
+                        "Target Beyond 2000 FC",
+                        null,
+                        "Organization",
+                        true
+                    ),
+                    [targetConPartyId] = new(
+                        targetConPartyId,
+                        "Dr. VIP Contact",
+                        null,
+                        "Person",
+                        true
+                    ),
                 };
                 return Task.FromResult(map);
             });
-        partyRead.GetPartyContactPointsBatchAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        partyRead
+            .GetPartyContactPointsBatchAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(_ =>
             {
-                IReadOnlyDictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>> map = new Dictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>
-                {
-                    [targetConPartyId] = [new(Guid.NewGuid(), targetConPartyId, "Email", "vip@beyond2000.test", true, true)],
-                };
+                IReadOnlyDictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>> map =
+                    new Dictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>
+                    {
+                        [targetConPartyId] =
+                        [
+                            new(
+                                Guid.NewGuid(),
+                                targetConPartyId,
+                                "Email",
+                                "vip@beyond2000.test",
+                                true,
+                                true
+                            ),
+                        ],
+                    };
                 return Task.FromResult(map);
             });
 
@@ -517,9 +674,15 @@ public sealed class CrmProvidersHardeningTests
             CancellationToken.None
         );
         accLookups.Should().ContainKey("target beyond 2000 fc");
-        accLookups["target beyond 2000 fc"].Item.Id.Should().Be(
-            (await db.AccountPartyRefs.AsNoTracking().SingleAsync(a => a.PartyId == targetAccPartyId)).Id
-        );
+        accLookups["target beyond 2000 fc"]
+            .Item.Id.Should()
+            .Be(
+                (
+                    await db
+                        .AccountPartyRefs.AsNoTracking()
+                        .SingleAsync(a => a.PartyId == targetAccPartyId)
+                ).Id
+            );
 
         var conLookups = await lookupProvider.ResolveByNaturalKeysBatchAsync(
             "crm.contact",
@@ -527,13 +690,21 @@ public sealed class CrmProvidersHardeningTests
             scope,
             CancellationToken.None
         );
-        var expectedConId = (await db.ContactPartyRefs.AsNoTracking().SingleAsync(c => c.PersonPartyId == targetConPartyId)).Id;
+        var expectedConId = (
+            await db
+                .ContactPartyRefs.AsNoTracking()
+                .SingleAsync(c => c.PersonPartyId == targetConPartyId)
+        ).Id;
         conLookups["VIP@BEYOND2000.TEST"].Item.Id.Should().Be(expectedConId);
         conLookups["dr. vip contact"].Item.Id.Should().Be(expectedConId);
 
         // Update by lowercased Email/Title against mixed-case DB records
         var leadProvider = new CrmLeadDataExchangeProvider(db);
-        var leadUpdCtx = CreateContext(tenantId, DataExchangeImportMode.Update, ["Email", "Source"]);
+        var leadUpdCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Update,
+            ["Email", "Source"]
+        );
         var leadUpdRes = await leadProvider.ExecuteChunkAsync(
             [
                 new DataExchangeRowPayload(
@@ -551,30 +722,39 @@ public sealed class CrmProvidersHardeningTests
             leadUpdCtx
         );
         leadUpdRes.Outcomes[0].Success.Should().BeTrue();
-        (await db.Leads.AsNoTracking().SingleAsync(l => l.Id == lead.Id)).Source.Should().Be("Referral");
+        (await db.Leads.AsNoTracking().SingleAsync(l => l.Id == lead.Id))
+            .Source.Should()
+            .Be("Referral");
 
         var pipelineRepo = Substitute.For<ICrmPipelineRepository>();
-        pipelineRepo.EnsureDefaultPipelineAsync(Arg.Any<CancellationToken>())
-            .Returns(new CrmPipeline
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                NameEn = "Default",
-                IsDefault = true,
-                Stages =
-                [
-                    new CrmPipelineStage
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = tenantId,
-                        StageKey = "default.proposal",
-                        LabelEn = "Proposal",
-                        SortOrder = 1,
-                    },
-                ],
-            });
+        pipelineRepo
+            .EnsureDefaultPipelineAsync(Arg.Any<CancellationToken>())
+            .Returns(
+                new CrmPipeline
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    NameEn = "Default",
+                    IsDefault = true,
+                    Stages =
+                    [
+                        new CrmPipelineStage
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = tenantId,
+                            StageKey = "default.proposal",
+                            LabelEn = "Proposal",
+                            SortOrder = 1,
+                        },
+                    ],
+                }
+            );
         var oppProvider = new CrmOpportunityDataExchangeProvider(db, pipelineRepo, partyRead);
-        var oppUpdCtx = CreateContext(tenantId, DataExchangeImportMode.Update, ["Title", "EstimatedAmount"]);
+        var oppUpdCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Update,
+            ["Title", "EstimatedAmount"]
+        );
         var oppUpdRes = await oppProvider.ExecuteChunkAsync(
             [
                 new DataExchangeRowPayload(
@@ -592,6 +772,8 @@ public sealed class CrmProvidersHardeningTests
             oppUpdCtx
         );
         oppUpdRes.Outcomes[0].Success.Should().BeTrue();
-        (await db.Opportunities.AsNoTracking().SingleAsync(o => o.Id == opportunity.Id)).EstimatedAmount.Should().Be(250_000m);
+        (await db.Opportunities.AsNoTracking().SingleAsync(o => o.Id == opportunity.Id))
+            .EstimatedAmount.Should()
+            .Be(250_000m);
     }
 }

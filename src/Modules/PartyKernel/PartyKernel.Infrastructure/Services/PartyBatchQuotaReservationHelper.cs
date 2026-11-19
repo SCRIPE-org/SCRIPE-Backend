@@ -20,7 +20,10 @@ internal static class PartyBatchQuotaReservationHelper
         List<ContactPoint> Contacts
     );
 
-    public static async Task<(Guid? LeaseId, int CommittedCount)> ReserveQuotaWithOverflowDetachAsync(
+    public static async Task<(
+        Guid? LeaseId,
+        int CommittedCount
+    )> ReserveQuotaWithOverflowDetachAsync(
         PartyKernelDbContext dbContext,
         IQuotaCounterService? quotaCounterService,
         Guid tenantId,
@@ -67,9 +70,12 @@ internal static class PartyBatchQuotaReservationHelper
         {
             var excess = stagedRows[i];
             dbContext.Entry(excess.Party).State = EntityState.Detached;
-            if (excess.Person is not null) dbContext.Entry(excess.Person).State = EntityState.Detached;
-            if (excess.Org is not null) dbContext.Entry(excess.Org).State = EntityState.Detached;
-            foreach (var cp in excess.Contacts) dbContext.Entry(cp).State = EntityState.Detached;
+            if (excess.Person is not null)
+                dbContext.Entry(excess.Person).State = EntityState.Detached;
+            if (excess.Org is not null)
+                dbContext.Entry(excess.Org).State = EntityState.Detached;
+            foreach (var cp in excess.Contacts)
+                dbContext.Entry(cp).State = EntityState.Detached;
             usage?.Release();
             results[excess.RowNumber] = new BatchPartyEnsureResultItem(
                 excess.RowNumber,

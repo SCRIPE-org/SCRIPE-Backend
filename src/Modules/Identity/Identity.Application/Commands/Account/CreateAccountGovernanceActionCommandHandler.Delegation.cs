@@ -148,6 +148,7 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
 
         await _sovereignRepository.AddDelegationAsync(delegation, ct);
         await _unitOfWork.SaveChangesAsync(ct);
+        _permissionCache?.InvalidateAdmin(targetAdmin.Id);
 
         await _auditService.LogSecurityEventAsync(
             "Account.DelegationCreated",
@@ -222,7 +223,9 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
 
         foreach (var grant in custodyGrants)
         {
-            foreach (var scope in AccountScopePolicyHelper.ParseStringListJson(grant.GrantedScopesJson))
+            foreach (
+                var scope in AccountScopePolicyHelper.ParseStringListJson(grant.GrantedScopesJson)
+            )
             {
                 if (!capability.PlatformOnlyCodes.Contains(scope))
                     ceiling.Add(scope);

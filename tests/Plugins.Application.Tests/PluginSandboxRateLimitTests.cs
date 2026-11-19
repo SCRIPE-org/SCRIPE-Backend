@@ -78,9 +78,7 @@ public sealed class PluginSandboxRateLimitTests
 
         var allowed = await sandbox.IsAllowedAsync(installationId, tenantId);
 
-        allowed
-            .Should()
-            .BeTrue();
+        allowed.Should().BeTrue();
     }
 
     [Fact]

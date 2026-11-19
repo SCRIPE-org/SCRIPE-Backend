@@ -39,7 +39,8 @@ public sealed class SudoEngineSecurityTests
         Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())
     );
     private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
-    private readonly IAdminPasskeyRepository _passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+    private readonly IAdminPasskeyRepository _passkeyRepo =
+        Substitute.For<IAdminPasskeyRepository>();
     private readonly IWebAuthnChallengeRepository _challengeRepo =
         Substitute.For<IWebAuthnChallengeRepository>();
     private readonly ITenantRepository _tenantRepo = Substitute.For<ITenantRepository>();
@@ -386,7 +387,14 @@ public sealed class SudoEngineSecurityTests
             .Returns(new List<AdminPasskey>());
         _tenantRepo
             .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
-            .Returns(new Tenant { Id = tenantId, Name = "Ahly", Settings = new TenantSettings { Require2FA = true } });
+            .Returns(
+                new Tenant
+                {
+                    Id = tenantId,
+                    Name = "Ahly",
+                    Settings = new TenantSettings { Require2FA = true },
+                }
+            );
         _passwordHasher.Verify("DirPass!2026", "hash-dir").Returns(true);
         _tfaService.VerifyCode("DIRSECRET", "654321").Returns(true);
 
@@ -475,7 +483,9 @@ public sealed class SudoEngineSecurityTests
         var adminId = Guid.NewGuid();
         var credBytes = Encoding.UTF8.GetBytes("test-credential-id-01");
         var credB64Url = WebAuthnChallengeHelper.ToBase64Url(credBytes);
-        var pubKeyB64Url = WebAuthnChallengeHelper.ToBase64Url(Encoding.UTF8.GetBytes("cose-pub-key"));
+        var pubKeyB64Url = WebAuthnChallengeHelper.ToBase64Url(
+            Encoding.UTF8.GetBytes("cose-pub-key")
+        );
         var challengeBytes = Encoding.UTF8.GetBytes("sudo-challenge-32-bytes-entropy!!");
         var challengeB64Url = WebAuthnChallengeHelper.ToBase64Url(challengeBytes);
 
@@ -534,7 +544,10 @@ public sealed class SudoEngineSecurityTests
         var sudoService = CreateSudoService();
 
         var beginHandler = new BeginSudoPasskeyCommandHandler(sudoService, _ctx.CurrentUser);
-        var beginResult = await beginHandler.Handle(new BeginSudoPasskeyCommand(), CancellationToken.None);
+        var beginResult = await beginHandler.Handle(
+            new BeginSudoPasskeyCommand(),
+            CancellationToken.None
+        );
 
         Assert.True(beginResult.IsSuccess);
         Assert.NotNull(storedChallenge);
@@ -576,12 +589,21 @@ public sealed class SudoEngineSecurityTests
                 "https://localhost:3000",
                 Arg.Any<CancellationToken>()
             )
-            .Returns(new PasskeyAssertionVerificationResult(credBytes, 5, adminId.ToByteArray(), true));
+            .Returns(
+                new PasskeyAssertionVerificationResult(credBytes, 5, adminId.ToByteArray(), true)
+            );
 
         var clientDataJson = JsonSerializer.Serialize(
-            new { type = "webauthn.get", challenge = challengeB64Url, origin = "https://localhost:3000" }
+            new
+            {
+                type = "webauthn.get",
+                challenge = challengeB64Url,
+                origin = "https://localhost:3000",
+            }
         );
-        var clientDataB64Url = WebAuthnChallengeHelper.ToBase64Url(Encoding.UTF8.GetBytes(clientDataJson));
+        var clientDataB64Url = WebAuthnChallengeHelper.ToBase64Url(
+            Encoding.UTF8.GetBytes(clientDataJson)
+        );
         var userHandleB64Url = WebAuthnChallengeHelper.ToBase64Url(adminId.ToByteArray());
 
         // Missing ChallengeToken MUST fail closed without calling FIDO2 verification.
@@ -725,7 +747,10 @@ public sealed class SudoEngineSecurityTests
                 }
             );
 
-        var deleteWithPasswordFallback = await sudoService.CanRemovePasskeyAsync(adminId, passkeyId);
+        var deleteWithPasswordFallback = await sudoService.CanRemovePasskeyAsync(
+            adminId,
+            passkeyId
+        );
         Assert.True(deleteWithPasswordFallback.IsSuccess);
 
         // Guard sole passkey deletion when tenant mandates 2FA and TOTP is off.
@@ -755,7 +780,10 @@ public sealed class SudoEngineSecurityTests
                 }
             );
         admin.PasswordHash = string.Empty;
-        var deleteWithoutPasswordOrTotp = await sudoService.CanRemovePasskeyAsync(adminId, passkeyId);
+        var deleteWithoutPasswordOrTotp = await sudoService.CanRemovePasskeyAsync(
+            adminId,
+            passkeyId
+        );
         Assert.True(deleteWithoutPasswordOrTotp.IsFailure);
         Assert.Equal("Identity.LastCredentialLocked", deleteWithoutPasswordOrTotp.Error.Code);
 
@@ -963,7 +991,11 @@ public sealed class SudoEngineSecurityTests
         Assert.Equal(initialRowVersion, admin.RowVersion);
         await refreshRepo
             .DidNotReceive()
-            .RevokeAllForAdminAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            .RevokeAllForAdminAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            );
 
         var verify = await sudoService.VerifyAndIssueAsync(
             adminId,
@@ -1013,7 +1045,9 @@ public sealed class SudoEngineSecurityTests
     [InlineData(typeof(RevokeAccountDelegationCommand))]
     [InlineData(typeof(RevokeAllSessionsCommand))]
     [InlineData(typeof(DeactivateAccountCommand))]
-    public void AllFourSensitiveCategories_ShouldImplementISovereignSudoProtectedCommand(Type commandType)
+    public void AllFourSensitiveCategories_ShouldImplementISovereignSudoProtectedCommand(
+        Type commandType
+    )
     {
         Assert.True(
             typeof(ISovereignSudoProtectedCommand).IsAssignableFrom(commandType),
@@ -1055,7 +1089,14 @@ public sealed class SudoEngineSecurityTests
             .Returns(new List<AdminPasskey>());
         _tenantRepo
             .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
-            .Returns(new Tenant { Id = tenantId, Name = "City", Settings = new TenantSettings { Require2FA = true } });
+            .Returns(
+                new Tenant
+                {
+                    Id = tenantId,
+                    Name = "City",
+                    Settings = new TenantSettings { Require2FA = true },
+                }
+            );
         _passwordHasher.Verify("P@ssw0rd", "hash-city").Returns(true);
 
         SetSessionContext(superId, "jti-city-no2fa");

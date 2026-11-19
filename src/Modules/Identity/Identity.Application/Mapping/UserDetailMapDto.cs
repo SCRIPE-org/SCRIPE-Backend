@@ -38,7 +38,10 @@ public sealed class UserDetailMapDto
     public bool IsPhoneVerified { get; set; }
 
     /// <summary>Gets or sets the user's birth date in UTC.</summary>
-    [AstraValueConverter(typeof(IdentityUserMaps), nameof(IdentityUserMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(IdentityUserMaps),
+        nameof(IdentityUserMaps.IdentityNullableDateTime)
+    )]
     public DateTime? BirthDate { get; set; }
 
     /// <summary>Gets or sets the numeric gender code.</summary>
@@ -61,7 +64,10 @@ public sealed class UserDetailMapDto
     public bool IsActive { get; set; }
 
     /// <summary>Gets or sets the UTC timestamp of the last login.</summary>
-    [AstraValueConverter(typeof(IdentityUserMaps), nameof(IdentityUserMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(IdentityUserMaps),
+        nameof(IdentityUserMaps.IdentityNullableDateTime)
+    )]
     public DateTime? LastLoginAt { get; set; }
 
     /// <summary>Gets or sets the UTC creation timestamp.</summary>

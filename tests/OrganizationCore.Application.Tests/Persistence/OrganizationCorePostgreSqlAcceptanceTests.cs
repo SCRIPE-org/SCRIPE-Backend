@@ -441,7 +441,8 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
         );
 
         Assert.Equal(1, totalCount);
-        Assert.Collection(items, item => Assert.Equal(branchId, item.Id));
+        var item = Assert.Single(items);
+        Assert.Equal(branchId, item.Id);
         var postBackfillFuzzySearch = await repository.GetFuzzyLookupPagedAsync(
             1,
             10,
@@ -454,8 +455,8 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
 
         var (legacyItems, legacyCount) = await repository.GetPagedAsync(1, 10, "احمدى");
         Assert.Equal(1, legacyCount);
-        Assert.Collection(legacyItems, item => Assert.Equal(legacyBranch.Id, item.Id));
-
+        var legacyItem = Assert.Single(legacyItems);
+        Assert.Equal(legacyBranch.Id, legacyItem.Id);
         await transaction.RollbackAsync();
     }
 
@@ -578,11 +579,12 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
 
         Assert.Equal(1, percentCount);
         Assert.False(percentMayHaveMore);
-        Assert.Collection(percentItems, item => Assert.Equal(literalPercent.Id, item.Id));
+        var item = Assert.Single(percentItems);
+        Assert.Equal(literalPercent.Id, item.Id);
         Assert.Equal(1, underscoreCount);
         Assert.False(underscoreMayHaveMore);
-        Assert.Collection(underscoreItems, item => Assert.Equal(literalUnderscore.Id, item.Id));
-
+        var underscoreItem = Assert.Single(underscoreItems);
+        Assert.Equal(literalUnderscore.Id, underscoreItem.Id);
         await transaction.RollbackAsync();
     }
 
@@ -740,7 +742,8 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
         );
 
         Assert.Equal(1, totalCount);
-        Assert.Collection(items, item => Assert.Equal(tenantBranch.Id, item.Id));
+        var item = Assert.Single(items);
+        Assert.Equal(tenantBranch.Id, item.Id);
         await transaction.RollbackAsync();
     }
 
@@ -927,16 +930,10 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
         var totalCount = registryResult.Value.TotalCount;
 
         Assert.Equal(1, totalCount);
-        Assert.Collection(
-            items,
-            item =>
-            {
-                Assert.Equal(authorized.Id, item.Id);
-                Assert.Equal("Cairo Sports Branch", item.DisplayName);
-                Assert.Equal("Africa/Cairo", item.Secondary);
-            }
-        );
-
+        var item = Assert.Single(items);
+        Assert.Equal(authorized.Id, item.Id);
+        Assert.Equal("Cairo Sports Branch", item.DisplayName);
+        Assert.Equal("Africa/Cairo", item.Secondary);
         var protectedArabicPair = await registry.SearchAsync(
             new EntityLookupRequest(
                 OrganizationBranchLookupProvider.BranchKey,
@@ -1166,17 +1163,14 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
 
         var (shortTokenItems, shortTokenCount) = await SearchAsync("abcd", 10);
         Assert.Equal(1, shortTokenCount);
-        Assert.Collection(
-            shortTokenItems,
-            item => Assert.Equal(shortTokenTypoCandidate.Id, item.Item.Id)
-        );
-
+        var shortTokenItem = Assert.Single(shortTokenItems);
+        Assert.Equal(shortTokenTypoCandidate.Id, shortTokenItem.Item.Id);
         authorized.Name = "London Sports Branch";
         await context.SaveChangesAsync();
         var (renamedItems, renamedCount) = await SearchAsync("londan");
         Assert.Equal(1, renamedCount);
-        Assert.Collection(renamedItems, item => Assert.Equal(authorized.Id, item.Item.Id));
-
+        var renamedItem = Assert.Single(renamedItems);
+        Assert.Equal(authorized.Id, renamedItem.Item.Id);
         authorized.IsDeleted = true;
         await context.SaveChangesAsync();
         var (deletedItems, deletedCount) = await SearchAsync("londan");

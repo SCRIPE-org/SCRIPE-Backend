@@ -13,7 +13,10 @@ public sealed class FallbackCrmTenantUserLookupReader : ICrmTenantUserLookupRead
         string? search,
         int limit,
         CancellationToken ct = default
-    ) => Task.FromResult<IReadOnlyList<CrmAssigneeCandidateDto>>(Array.Empty<CrmAssigneeCandidateDto>());
+    ) =>
+        Task.FromResult<IReadOnlyList<CrmAssigneeCandidateDto>>(
+            Array.Empty<CrmAssigneeCandidateDto>()
+        );
 
     public Task<IReadOnlyList<CrmAssigneeCandidateDto>> SearchActiveUsersAsync(
         Guid tenantId,
@@ -21,7 +24,10 @@ public sealed class FallbackCrmTenantUserLookupReader : ICrmTenantUserLookupRead
         int limit,
         bool includeEmailInSearch,
         CancellationToken ct = default
-    ) => Task.FromResult<IReadOnlyList<CrmAssigneeCandidateDto>>(Array.Empty<CrmAssigneeCandidateDto>());
+    ) =>
+        Task.FromResult<IReadOnlyList<CrmAssigneeCandidateDto>>(
+            Array.Empty<CrmAssigneeCandidateDto>()
+        );
 
     public Task<bool> IsActiveUserInTenantAsync(
         Guid tenantId,

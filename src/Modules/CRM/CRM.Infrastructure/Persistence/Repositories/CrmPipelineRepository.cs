@@ -283,9 +283,13 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
                     ToStageLabelArSnapshot = replacementStage.LabelAr,
                     FromStatus = deal.Status,
                     ToStatus = deal.Status,
-                    TransitionKind = Domain.Enums.OpportunityStageTransitionKind.OverrideSkipForward,
+                    TransitionKind = Domain
+                        .Enums
+                        .OpportunityStageTransitionKind
+                        .OverrideSkipForward,
                     UsedStageOverride = true,
-                    Reason = $"Stage '{fromKey}' removed and replaced with '{replacementStage.StageKey}'",
+                    Reason =
+                        $"Stage '{fromKey}' removed and replaced with '{replacementStage.StageKey}'",
                     ActorUserId = deal.OwnerUserId ?? deal.CreatedBy ?? Guid.Empty,
                     OccurredAtUtc = utcNow,
                 }

@@ -16,50 +16,62 @@ public sealed partial class PlatformHealthService
         RedisHealthDto redisHealth
     )
     {
-        if (!healthCheckItems.Any(c => c.Name.Equals("database", StringComparison.OrdinalIgnoreCase)))
+        if (
+            !healthCheckItems.Any(c =>
+                c.Name.Equals("database", StringComparison.OrdinalIgnoreCase)
+            )
+        )
         {
-            healthCheckItems.Add(new HealthCheckItemDto
-            {
-                Name = "database",
-                Status = dbHealth.Status,
-                Description = $"Database provider: {dbHealth.Provider}",
-                DurationMs = dbHealth.LatencyMs,
-                Tags = ["db", "infrastructure"],
-            });
+            healthCheckItems.Add(
+                new HealthCheckItemDto
+                {
+                    Name = "database",
+                    Status = dbHealth.Status,
+                    Description = $"Database provider: {dbHealth.Provider}",
+                    DurationMs = dbHealth.LatencyMs,
+                    Tags = ["db", "infrastructure"],
+                }
+            );
         }
 
         if (!healthCheckItems.Any(c => c.Name.Equals("redis", StringComparison.OrdinalIgnoreCase)))
         {
-            healthCheckItems.Add(new HealthCheckItemDto
-            {
-                Name = "redis",
-                Status = redisHealth.Status,
-                Description = $"Distributed Cache mode: {redisHealth.Mode}",
-                DurationMs = redisHealth.LatencyMs,
-                Tags = ["cache", "infrastructure"],
-            });
+            healthCheckItems.Add(
+                new HealthCheckItemDto
+                {
+                    Name = "redis",
+                    Status = redisHealth.Status,
+                    Description = $"Distributed Cache mode: {redisHealth.Mode}",
+                    DurationMs = redisHealth.LatencyMs,
+                    Tags = ["cache", "infrastructure"],
+                }
+            );
         }
 
         if (externalDeps.Count == 0)
         {
-            externalDeps.Add(new ExternalDependencyDto
-            {
-                Name = "Database Provider",
-                Category = "Database",
-                Status = dbHealth.Status,
-                LatencyMs = dbHealth.LatencyMs,
-                Description = $"{dbHealth.Provider} connection ping",
-                LastCheckedAt = DateTime.UtcNow,
-            });
-            externalDeps.Add(new ExternalDependencyDto
-            {
-                Name = "Distributed Cache (Redis)",
-                Category = "Cache",
-                Status = redisHealth.Status,
-                LatencyMs = redisHealth.LatencyMs,
-                Description = $"Mode: {redisHealth.Mode}",
-                LastCheckedAt = DateTime.UtcNow,
-            });
+            externalDeps.Add(
+                new ExternalDependencyDto
+                {
+                    Name = "Database Provider",
+                    Category = "Database",
+                    Status = dbHealth.Status,
+                    LatencyMs = dbHealth.LatencyMs,
+                    Description = $"{dbHealth.Provider} connection ping",
+                    LastCheckedAt = DateTime.UtcNow,
+                }
+            );
+            externalDeps.Add(
+                new ExternalDependencyDto
+                {
+                    Name = "Distributed Cache (Redis)",
+                    Category = "Cache",
+                    Status = redisHealth.Status,
+                    LatencyMs = redisHealth.LatencyMs,
+                    Description = $"Mode: {redisHealth.Mode}",
+                    LastCheckedAt = DateTime.UtcNow,
+                }
+            );
         }
     }
 

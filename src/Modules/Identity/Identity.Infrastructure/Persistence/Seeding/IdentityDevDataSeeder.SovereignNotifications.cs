@@ -52,9 +52,7 @@ public partial class IdentityDevDataSeeder
                             Category = cat,
                             Channel = NotificationChannel.Email,
                             Enabled =
-                                cat
-                                    is NotificationCategory.Security
-                                        or NotificationCategory.System,
+                                cat is NotificationCategory.Security or NotificationCategory.System,
                             QuietHoursStart = quietStart,
                             QuietHoursEnd = quietEnd,
                         },

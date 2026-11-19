@@ -18,7 +18,10 @@ namespace PartyKernel.Application.Tests.DataExchange;
 
 public sealed class PartyKernelProviderAndFacadeHardeningTests
 {
-    private static PostgreSqlPartyKernelDbContext CreatePartyDb(Guid tenantId, ICurrentUser? currentUser = null)
+    private static PostgreSqlPartyKernelDbContext CreatePartyDb(
+        Guid tenantId,
+        ICurrentUser? currentUser = null
+    )
     {
         if (currentUser is null)
         {
@@ -100,7 +103,11 @@ public sealed class PartyKernelProviderAndFacadeHardeningTests
         await db.SaveChangesAsync();
 
         var provider = new PartyContactPointDataExchangeProvider(db);
-        var insertCtx = CreateContext(tenantId, DataExchangeImportMode.Insert, ["PartyRef", "Type", "Value", "IsPrimary"]);
+        var insertCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Insert,
+            ["PartyRef", "Type", "Value", "IsPrimary"]
+        );
         var insertRow = new DataExchangeRowPayload(
             "ContactPoints",
             2,
@@ -120,7 +127,11 @@ public sealed class PartyKernelProviderAndFacadeHardeningTests
         var createdId = insertRes.Outcomes[0].EntityId!.Value;
 
         // Partial Update via ExternalKey without PartyRef/Type
-        var updateCtx = CreateContext(tenantId, DataExchangeImportMode.Update, ["ExternalKey", "IsPrimary"]);
+        var updateCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Update,
+            ["ExternalKey", "IsPrimary"]
+        );
         var updateRow = new DataExchangeRowPayload(
             "ContactPoints",
             2,
@@ -146,28 +157,36 @@ public sealed class PartyKernelProviderAndFacadeHardeningTests
 
         // Usage count ignores ambient tenant filter mismatch
         await using var otherUserDb = CreatePartyDb(Guid.NewGuid());
-        otherUserDb.ContactPoints.Add(new ContactPoint
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            PartyId = personParty.Id,
-            Type = ContactPointType.Phone,
-            Value = "+201001112233",
-        });
+        otherUserDb.ContactPoints.Add(
+            new ContactPoint
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                PartyId = personParty.Id,
+                Type = ContactPointType.Phone,
+                Value = "+201001112233",
+            }
+        );
         await otherUserDb.SaveChangesAsync();
         var otherProvider = new PartyContactPointDataExchangeProvider(otherUserDb);
         (await otherProvider.GetCurrentUsageCountAsync(tenantId)).Should().Be(1);
 
         // Restricted field "Value" excluded from Search oracle
         var restrictedExport = new List<IReadOnlyDictionary<string, string?>>();
-        await foreach (var row in provider.ExportRowsAsync(
-            new DataExchangeExportQuery(
-                TenantId: tenantId,
-                Search: "bibo@ahly.club",
-                SelectedColumns: ["Id", "Type", "Value"],
-                Filters: null,
-                RestrictedFields: new HashSet<string>(["Value"], StringComparer.OrdinalIgnoreCase)
-            )))
+        await foreach (
+            var row in provider.ExportRowsAsync(
+                new DataExchangeExportQuery(
+                    TenantId: tenantId,
+                    Search: "bibo@ahly.club",
+                    SelectedColumns: ["Id", "Type", "Value"],
+                    Filters: null,
+                    RestrictedFields: new HashSet<string>(
+                        ["Value"],
+                        StringComparer.OrdinalIgnoreCase
+                    )
+                )
+            )
+        )
         {
             restrictedExport.Add(row);
         }
@@ -201,7 +220,11 @@ public sealed class PartyKernelProviderAndFacadeHardeningTests
         var orgProvider = new PartyOrganizationDataExchangeProvider(db);
 
         // Match via DisplayName fallback
-        var updateByDisplayCtx = CreateContext(tenantId, DataExchangeImportMode.Update, ["LegalName", "TaxId"]);
+        var updateByDisplayCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Update,
+            ["LegalName", "TaxId"]
+        );
         var rowByDisplay = new DataExchangeRowPayload(
             "Orgs",
             2,
@@ -215,10 +238,16 @@ public sealed class PartyKernelProviderAndFacadeHardeningTests
         );
         var res1 = await orgProvider.ExecuteChunkAsync([rowByDisplay], updateByDisplayCtx);
         res1.Outcomes[0].Success.Should().BeTrue();
-        (await db.PartyOrganizations.SingleAsync(o => o.PartyId == orgParty.Id)).TaxId.Should().Be("EG-TAX-900");
+        (await db.PartyOrganizations.SingleAsync(o => o.PartyId == orgParty.Id))
+            .TaxId.Should()
+            .Be("EG-TAX-900");
 
         // Partial update via ExternalKey without LegalName
-        var updateByExtCtx = CreateContext(tenantId, DataExchangeImportMode.Update, ["ExternalKey", "Email"]);
+        var updateByExtCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Update,
+            ["ExternalKey", "Email"]
+        );
         var rowByExt = new DataExchangeRowPayload(
             "Orgs",
             3,
@@ -236,18 +265,30 @@ public sealed class PartyKernelProviderAndFacadeHardeningTests
         (await orgProvider.ValidateRowAsync(rowByExt, updateByExtCtx)).Should().BeEmpty();
         var res2 = await orgProvider.ExecuteChunkAsync([rowByExt], updateByExtCtx);
         res2.Outcomes[0].Success.Should().BeTrue();
-        (await db.ContactPoints.CountAsync(c => c.PartyId == orgParty.Id && c.Value == "info@zamalek.sc")).Should().Be(1);
+        (
+            await db.ContactPoints.CountAsync(c =>
+                c.PartyId == orgParty.Id && c.Value == "info@zamalek.sc"
+            )
+        )
+            .Should()
+            .Be(1);
 
         // Restricted Email search does not leak org
         var leaked = new List<IReadOnlyDictionary<string, string?>>();
-        await foreach (var r in orgProvider.ExportRowsAsync(
-            new DataExchangeExportQuery(
-                TenantId: tenantId,
-                Search: "info@zamalek.sc",
-                SelectedColumns: ["Id", "LegalName", "Email"],
-                Filters: null,
-                RestrictedFields: new HashSet<string>(["Email"], StringComparer.OrdinalIgnoreCase)
-            )))
+        await foreach (
+            var r in orgProvider.ExportRowsAsync(
+                new DataExchangeExportQuery(
+                    TenantId: tenantId,
+                    Search: "info@zamalek.sc",
+                    SelectedColumns: ["Id", "LegalName", "Email"],
+                    Filters: null,
+                    RestrictedFields: new HashSet<string>(
+                        ["Email"],
+                        StringComparer.OrdinalIgnoreCase
+                    )
+                )
+            )
+        )
         {
             leaked.Add(r);
         }
@@ -268,7 +309,13 @@ public sealed class PartyKernelProviderAndFacadeHardeningTests
         usage.TryReserveAsync(tenantId, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(true);
         var uow = Substitute.For<IPartyKernelUnitOfWork>();
         var features = Substitute.For<IFeatureChecker>();
-        features.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", Arg.Any<CancellationToken>()).Returns(10);
+        features
+            .GetLimitAsync(
+                tenantId,
+                "PartyKernel.Parties.MaxPerTenant",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(10);
         var quotaCounter = Substitute.For<IQuotaCounterService>();
 
         var handler = new CreateOrganizationCommandHandler(
@@ -282,9 +329,14 @@ public sealed class PartyKernelProviderAndFacadeHardeningTests
             quotaCounterService: quotaCounter
         );
 
-        var res = await handler.Handle(new CreateOrganizationCommand("Al-Ittihad Club", "Ittihad"), CancellationToken.None);
+        var res = await handler.Handle(
+            new CreateOrganizationCommand("Al-Ittihad Club", "Ittihad"),
+            CancellationToken.None
+        );
         res.IsSuccess.Should().BeTrue();
-        await quotaCounter.Received(1).IncrementUsedAsync(tenantId, QuotaResourceTypes.Party, Arg.Any<CancellationToken>());
+        await quotaCounter
+            .Received(1)
+            .IncrementUsedAsync(tenantId, QuotaResourceTypes.Party, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -301,12 +353,26 @@ public sealed class PartyKernelProviderAndFacadeHardeningTests
 
         await using var db = CreatePartyDb(tenantId, unauthorizedUser);
         var features = Substitute.For<IFeatureChecker>();
-        features.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", Arg.Any<CancellationToken>()).Returns(1);
+        features
+            .GetLimitAsync(
+                tenantId,
+                "PartyKernel.Parties.MaxPerTenant",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(1);
 
         var facade = new CrmPartyWriteFacade(db, unauthorizedUser, features);
-        var denied = await facade.EnsurePartiesBatchAsync(
-        [
-            new BatchPartyEnsureRequestItem(2, "Organization", "Forbidden Org", null, null, null, null, "corr-1"),
+        var denied = await facade.EnsurePartiesBatchAsync([
+            new BatchPartyEnsureRequestItem(
+                2,
+                "Organization",
+                "Forbidden Org",
+                null,
+                null,
+                null,
+                null,
+                "corr-1"
+            ),
         ]);
 
         denied[2].PartyId.Should().Be(Guid.Empty);
@@ -323,10 +389,27 @@ public sealed class PartyKernelProviderAndFacadeHardeningTests
 
         await using var quotaDb = CreatePartyDb(tenantId, crmUser);
         var quotaFacade = new CrmPartyWriteFacade(quotaDb, crmUser, features);
-        var quotaRes = await quotaFacade.EnsurePartiesBatchAsync(
-        [
-            new BatchPartyEnsureRequestItem(2, "Organization", "Allowed Org 1", null, "a1@club.com", null, null, "corr-2"),
-            new BatchPartyEnsureRequestItem(3, "Organization", "Over Quota Org 2", null, "a2@club.com", null, null, "corr-3"),
+        var quotaRes = await quotaFacade.EnsurePartiesBatchAsync([
+            new BatchPartyEnsureRequestItem(
+                2,
+                "Organization",
+                "Allowed Org 1",
+                null,
+                "a1@club.com",
+                null,
+                null,
+                "corr-2"
+            ),
+            new BatchPartyEnsureRequestItem(
+                3,
+                "Organization",
+                "Over Quota Org 2",
+                null,
+                "a2@club.com",
+                null,
+                null,
+                "corr-3"
+            ),
         ]);
 
         quotaRes[2].PartyId.Should().NotBe(Guid.Empty);

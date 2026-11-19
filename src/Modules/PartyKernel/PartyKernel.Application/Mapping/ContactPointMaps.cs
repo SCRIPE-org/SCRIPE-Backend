@@ -33,7 +33,10 @@ public sealed class ContactPointDto
     [AstraValueConverter(typeof(ContactPointMaps), nameof(ContactPointMaps.IdentityDateTime))]
     public DateTime CreatedAt { get; set; }
 
-    [AstraValueConverter(typeof(ContactPointMaps), nameof(ContactPointMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(ContactPointMaps),
+        nameof(ContactPointMaps.IdentityNullableDateTime)
+    )]
     public DateTime? ModifiedAt { get; set; }
 }
 

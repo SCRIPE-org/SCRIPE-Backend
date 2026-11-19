@@ -62,7 +62,18 @@ public sealed class CrossModuleProviderNormalizationTests
         var ctx = CreateContext(
             tenantId,
             DataExchangeImportMode.Upsert,
-            ["Title", "CompanyName", "ContactName", "Email", "Phone", "EstimatedValue", "Currency", "Status", "QualificationDecision", "Source"]
+            [
+                "Title",
+                "CompanyName",
+                "ContactName",
+                "Email",
+                "Phone",
+                "EstimatedValue",
+                "Currency",
+                "Status",
+                "QualificationDecision",
+                "Source",
+            ]
         );
 
         var validationErrors = await provider.ValidateRowAsync(row, ctx);
@@ -126,8 +137,14 @@ public sealed class CrossModuleProviderNormalizationTests
 
         var badErrors = await provider.ValidateRowAsync(badRow, ctx);
         badErrors.Should().Contain(e => e.ColumnKey == "Email");
-        badErrors.Should().Contain(e => e.ColumnKey == "Phone" && e.ErrorCode == "SCIENTIFIC_NOTATION_CORRUPTION");
-        badErrors.Should().Contain(e => e.ColumnKey == "Currency" && e.ErrorCode == "MAX_LENGTH_EXCEEDED");
+        badErrors
+            .Should()
+            .Contain(e =>
+                e.ColumnKey == "Phone" && e.ErrorCode == "SCIENTIFIC_NOTATION_CORRUPTION"
+            );
+        badErrors
+            .Should()
+            .Contain(e => e.ColumnKey == "Currency" && e.ErrorCode == "MAX_LENGTH_EXCEEDED");
         badErrors.Should().Contain(e => e.ColumnKey == "Status");
     }
 
@@ -143,7 +160,12 @@ public sealed class CrossModuleProviderNormalizationTests
         IReadOnlyList<BatchPartyEnsureRequestItem>? capturedPersonBatch = null;
 
         var partyRead = Substitute.For<ICrmPartyReadService>();
-        partyRead.FindCandidatePartiesAsync(Arg.Any<string>(), Arg.Any<CrmPartyReadPurpose>(), Arg.Any<CancellationToken>())
+        partyRead
+            .FindCandidatePartiesAsync(
+                Arg.Any<string>(),
+                Arg.Any<CrmPartyReadPurpose>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns([]);
         partyRead
             .ResolvePartyIdsBatchAsync(
@@ -160,14 +182,20 @@ public sealed class CrossModuleProviderNormalizationTests
                 var byName = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
                 var byEmail = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
 
-                if (string.Equals(kind, "Organization", StringComparison.OrdinalIgnoreCase) && capturedOrgBatch is not null)
+                if (
+                    string.Equals(kind, "Organization", StringComparison.OrdinalIgnoreCase)
+                    && capturedOrgBatch is not null
+                )
                 {
                     if (names.Contains("Pyramids Sports Co", StringComparer.OrdinalIgnoreCase))
                         byName["Pyramids Sports Co"] = orgPartyId;
                     if (emails.Contains("sales@pyramids.test", StringComparer.OrdinalIgnoreCase))
                         byEmail["sales@pyramids.test"] = orgPartyId;
                 }
-                else if (string.Equals(kind, "Person", StringComparison.OrdinalIgnoreCase) && capturedPersonBatch is not null)
+                else if (
+                    string.Equals(kind, "Person", StringComparison.OrdinalIgnoreCase)
+                    && capturedPersonBatch is not null
+                )
                 {
                     if (names.Contains("Hossam Adel", StringComparer.OrdinalIgnoreCase))
                         byName["Hossam Adel"] = personPartyId;
@@ -175,11 +203,17 @@ public sealed class CrossModuleProviderNormalizationTests
                         byEmail["hossam@pyramids.test"] = personPartyId;
                 }
 
-                return Task.FromResult<CrmPartyBatchMatchResult?>(new CrmPartyBatchMatchResult(byName, byEmail));
+                return Task.FromResult<CrmPartyBatchMatchResult?>(
+                    new CrmPartyBatchMatchResult(byName, byEmail)
+                );
             });
 
         var partyWrite = Substitute.For<ICrmPartyWriteFacade>();
-        partyWrite.EnsurePartiesBatchAsync(Arg.Any<IReadOnlyList<BatchPartyEnsureRequestItem>>(), Arg.Any<CancellationToken>())
+        partyWrite
+            .EnsurePartiesBatchAsync(
+                Arg.Any<IReadOnlyList<BatchPartyEnsureRequestItem>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(ci =>
             {
                 var items = ci.ArgAt<IReadOnlyList<BatchPartyEnsureRequestItem>>(0);
@@ -187,13 +221,19 @@ public sealed class CrossModuleProviderNormalizationTests
                 {
                     capturedOrgBatch = items;
                     return Task.FromResult<IReadOnlyDictionary<int, BatchPartyEnsureResultItem>>(
-                        items.ToDictionary(i => i.RowNumber, i => new BatchPartyEnsureResultItem(i.RowNumber, orgPartyId, true))
+                        items.ToDictionary(
+                            i => i.RowNumber,
+                            i => new BatchPartyEnsureResultItem(i.RowNumber, orgPartyId, true)
+                        )
                     );
                 }
 
                 capturedPersonBatch = items;
                 return Task.FromResult<IReadOnlyDictionary<int, BatchPartyEnsureResultItem>>(
-                    items.ToDictionary(i => i.RowNumber, i => new BatchPartyEnsureResultItem(i.RowNumber, personPartyId, true))
+                    items.ToDictionary(
+                        i => i.RowNumber,
+                        i => new BatchPartyEnsureResultItem(i.RowNumber, personPartyId, true)
+                    )
                 );
             });
 
@@ -221,9 +261,15 @@ public sealed class CrossModuleProviderNormalizationTests
 
         var accValidation = await accountProvider.ValidateRowAsync(invalidAccountRow, accountCtx);
         accValidation.Should().Contain(e => e.ColumnKey == "Email");
-        accValidation.Should().Contain(e => e.ColumnKey == "Phone" && e.ErrorCode == "INVALID_PHONE");
+        accValidation
+            .Should()
+            .Contain(e => e.ColumnKey == "Phone" && e.ErrorCode == "INVALID_PHONE");
         accValidation.Should().Contain(e => e.ColumnKey == "CommercialTierCode");
-        accValidation.Should().Contain(e => e.ColumnKey == "PreferredCurrencyCode" && e.ErrorCode == "MAX_LENGTH_EXCEEDED");
+        accValidation
+            .Should()
+            .Contain(e =>
+                e.ColumnKey == "PreferredCurrencyCode" && e.ErrorCode == "MAX_LENGTH_EXCEEDED"
+            );
 
         // Ensure invalid row fails without invoking ICrmPartyWriteFacade
         var invalidExec = await accountProvider.ExecuteChunkAsync([invalidAccountRow], accountCtx);
@@ -273,7 +319,10 @@ public sealed class CrossModuleProviderNormalizationTests
             DataExchangeImportMode.Update,
             ["OrganizationNameEn", "CommercialTierCode", "PreferredCurrencyCode"]
         );
-        var accountUpdRes = await accountProvider.ExecuteChunkAsync([accountUpdateRow], accountUpdateCtx);
+        var accountUpdRes = await accountProvider.ExecuteChunkAsync(
+            [accountUpdateRow],
+            accountUpdateCtx
+        );
         accountUpdRes.Outcomes.Count(o => o.Success && !o.WasCreated).Should().Be(1);
         savedAccount.CommercialTierCode.Should().Be("Gold");
         savedAccount.PreferredCurrencyCode.Should().Be("EGP");
@@ -324,8 +373,15 @@ public sealed class CrossModuleProviderNormalizationTests
             },
             new()
         );
-        var contactUpdateCtx = CreateContext(tenantId, DataExchangeImportMode.Update, ["FullNameEn", "Email", "PrimaryAccount"]);
-        var contactUpdateRes = await contactProvider.ExecuteChunkAsync([contactUpdateRow], contactUpdateCtx);
+        var contactUpdateCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Update,
+            ["FullNameEn", "Email", "PrimaryAccount"]
+        );
+        var contactUpdateRes = await contactProvider.ExecuteChunkAsync(
+            [contactUpdateRow],
+            contactUpdateCtx
+        );
         contactUpdateRes.Outcomes.Count(o => o.Success && !o.WasCreated).Should().Be(1);
         savedContact.PrimaryAccountId.Should().Be(savedAccount.Id);
     }
@@ -398,7 +454,9 @@ public sealed class CrossModuleProviderNormalizationTests
         );
 
         (await oppProvider.ValidateRowAsync(goodOpp, oppCtx)).Should().BeEmpty();
-        (await oppProvider.ValidateRowAsync(badOpp, oppCtx)).Should().Contain(e => e.ColumnKey == "CurrencyCode" && e.ErrorCode == "MAX_LENGTH_EXCEEDED");
+        (await oppProvider.ValidateRowAsync(badOpp, oppCtx))
+            .Should()
+            .Contain(e => e.ColumnKey == "CurrencyCode" && e.ErrorCode == "MAX_LENGTH_EXCEEDED");
 
         var oppResult = await oppProvider.ExecuteChunkAsync([goodOpp, badOpp], oppCtx);
         oppResult.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
@@ -467,10 +525,17 @@ public sealed class CrossModuleProviderNormalizationTests
         );
 
         (await activityProvider.ValidateRowAsync(goodAct, activityCtx)).Should().BeEmpty();
-        (await activityProvider.ValidateRowAsync(badDateAct, activityCtx)).Should().Contain(e => e.ColumnKey == "OccurredAtUtc" && e.ErrorCode == "INVALID_DATETIME");
-        (await activityProvider.ValidateRowAsync(badBoolAct, activityCtx)).Should().Contain(e => e.ColumnKey == "ContainsPii" && e.ErrorCode == "INVALID_BOOLEAN");
+        (await activityProvider.ValidateRowAsync(badDateAct, activityCtx))
+            .Should()
+            .Contain(e => e.ColumnKey == "OccurredAtUtc" && e.ErrorCode == "INVALID_DATETIME");
+        (await activityProvider.ValidateRowAsync(badBoolAct, activityCtx))
+            .Should()
+            .Contain(e => e.ColumnKey == "ContainsPii" && e.ErrorCode == "INVALID_BOOLEAN");
 
-        var actExec = await activityProvider.ExecuteChunkAsync([goodAct, badDateAct, badBoolAct], activityCtx);
+        var actExec = await activityProvider.ExecuteChunkAsync(
+            [goodAct, badDateAct, badBoolAct],
+            activityCtx
+        );
         actExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
         actExec.Outcomes.Count(o => !o.Success).Should().Be(2);
         actExec.Outcomes.Single(o => o.RowNumber == 3).ErrorCode.Should().Be("INVALID_DATETIME");
@@ -524,8 +589,12 @@ public sealed class CrossModuleProviderNormalizationTests
         );
 
         var badPersonValidation = await personProvider.ValidateRowAsync(badPerson, personCtx);
-        badPersonValidation.Should().Contain(e => e.ColumnKey == "DateOfBirth" && e.ErrorCode == "INVALID_DATE");
-        badPersonValidation.Should().Contain(e => e.ColumnKey == "IsMinor" && e.ErrorCode == "INVALID_BOOLEAN");
+        badPersonValidation
+            .Should()
+            .Contain(e => e.ColumnKey == "DateOfBirth" && e.ErrorCode == "INVALID_DATE");
+        badPersonValidation
+            .Should()
+            .Contain(e => e.ColumnKey == "IsMinor" && e.ErrorCode == "INVALID_BOOLEAN");
 
         var personExec = await personProvider.ExecuteChunkAsync([goodPerson, badPerson], personCtx);
         personExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
@@ -535,15 +604,24 @@ public sealed class CrossModuleProviderNormalizationTests
         savedPerson.DateOfBirth.Should().Be(new DateTime(2005, 3, 15, 0, 0, 0, DateTimeKind.Utc));
         savedPerson.IsMinor.Should().BeTrue();
 
-        var personContacts = await partyDb.Set<ContactPoint>()
+        var personContacts = await partyDb
+            .Set<ContactPoint>()
             .Where(c => c.PartyId == savedPerson.PartyId)
             .ToListAsync();
-        personContacts.Should().Contain(c => c.Type == ContactPointType.Email && c.Value == "youssef@club.test");
-        personContacts.Should().Contain(c => c.Type == ContactPointType.Phone && c.Value == "01012345678");
+        personContacts
+            .Should()
+            .Contain(c => c.Type == ContactPointType.Email && c.Value == "youssef@club.test");
+        personContacts
+            .Should()
+            .Contain(c => c.Type == ContactPointType.Phone && c.Value == "01012345678");
 
         // PartyOrganization
         var orgProvider = new PartyOrganizationDataExchangeProvider(partyDb);
-        var orgCtx = CreateContext(tenantId, DataExchangeImportMode.Insert, ["LegalName", "Email", "Phone"]);
+        var orgCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Insert,
+            ["LegalName", "Email", "Phone"]
+        );
         var goodOrg = new DataExchangeRowPayload(
             "Orgs",
             2,
@@ -559,15 +637,24 @@ public sealed class CrossModuleProviderNormalizationTests
         var orgExec = await orgProvider.ExecuteChunkAsync([goodOrg], orgCtx);
         orgExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
 
-        var orgContacts = await partyDb.Set<ContactPoint>()
+        var orgContacts = await partyDb
+            .Set<ContactPoint>()
             .Where(c => c.PartyId != savedPerson.PartyId)
             .ToListAsync();
-        orgContacts.Should().Contain(c => c.Type == ContactPointType.Email && c.Value == "info@ahly.test");
-        orgContacts.Should().Contain(c => c.Type == ContactPointType.Phone && c.Value == "+966501112233");
+        orgContacts
+            .Should()
+            .Contain(c => c.Type == ContactPointType.Email && c.Value == "info@ahly.test");
+        orgContacts
+            .Should()
+            .Contain(c => c.Type == ContactPointType.Phone && c.Value == "+966501112233");
 
         // PartyContactPoint: adding a new primary Email contact demotes the existing primary Email on the same PartyId
         var cpProvider = new PartyContactPointDataExchangeProvider(partyDb);
-        var cpCtx = CreateContext(tenantId, DataExchangeImportMode.Upsert, ["PartyRef", "Type", "Value", "IsPrimary"]);
+        var cpCtx = CreateContext(
+            tenantId,
+            DataExchangeImportMode.Upsert,
+            ["PartyRef", "Type", "Value", "IsPrimary"]
+        );
 
         var newPrimaryRow = new DataExchangeRowPayload(
             "ContactPoints",
@@ -603,18 +690,24 @@ public sealed class CrossModuleProviderNormalizationTests
         );
 
         var cpValidation = await cpProvider.ValidateRowAsync(badBoolCp, cpCtx);
-        cpValidation.Should().Contain(e => e.ColumnKey == "IsPrimary" && e.ErrorCode == "INVALID_BOOLEAN");
+        cpValidation
+            .Should()
+            .Contain(e => e.ColumnKey == "IsPrimary" && e.ErrorCode == "INVALID_BOOLEAN");
 
         var cpExec = await cpProvider.ExecuteChunkAsync([newPrimaryRow, badBoolCp], cpCtx);
         cpExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
         cpExec.Outcomes.Count(o => !o.Success).Should().Be(1);
 
-        var emailPointsAfter = await partyDb.Set<ContactPoint>()
+        var emailPointsAfter = await partyDb
+            .Set<ContactPoint>()
             .Where(c => c.PartyId == savedPerson.PartyId && c.Type == ContactPointType.Email)
             .ToListAsync();
         emailPointsAfter.Should().HaveCount(2);
         emailPointsAfter.Single(c => c.Value == "youssef@club.test").IsPrimary.Should().BeFalse();
-        emailPointsAfter.Single(c => c.Value == "alt.youssef@club.test").IsPrimary.Should().BeTrue();
+        emailPointsAfter
+            .Single(c => c.Value == "alt.youssef@club.test")
+            .IsPrimary.Should()
+            .BeTrue();
     }
 
     [Fact]
@@ -622,19 +715,25 @@ public sealed class CrossModuleProviderNormalizationTests
     {
         var tenantId = Guid.NewGuid();
         using var identityDb = CreateIdentityDb(tenantId);
-        identityDb.Set<Tenant>().Add(new Tenant
-        {
-            Id = tenantId,
-            Name = "Ahly Club",
-            Code = "ahly",
-        });
+        identityDb
+            .Set<Tenant>()
+            .Add(
+                new Tenant
+                {
+                    Id = tenantId,
+                    Name = "Ahly Club",
+                    Code = "ahly",
+                }
+            );
         await identityDb.SaveChangesAsync();
 
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Hash(Arg.Any<string>()).Returns("HASHED_PW");
         var emailSender = Substitute.For<IEmailSender>();
         var urlResolver = Substitute.For<ITenantUrlResolver>();
-        urlResolver.GetFrontendBaseUrlAsync(tenantId, Arg.Any<CancellationToken>()).Returns("http://localhost:3000");
+        urlResolver
+            .GetFrontendBaseUrlAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns("http://localhost:3000");
 
         var userProvider = new UserDataExchangeProvider(
             identityDb,
@@ -647,7 +746,16 @@ public sealed class CrossModuleProviderNormalizationTests
         var userCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Insert,
-            ["Username", "Email", "FirstName", "LastName", "PhoneNumber", "BirthDate", "Gender", "IsActive"],
+            [
+                "Username",
+                "Email",
+                "FirstName",
+                "LastName",
+                "PhoneNumber",
+                "BirthDate",
+                "Gender",
+                "IsActive",
+            ],
             DataExchangeIdentityOnboardingMode.StagedPendingInvite
         );
 
@@ -687,7 +795,9 @@ public sealed class CrossModuleProviderNormalizationTests
         userVal.Should().Contain(e => e.ColumnKey == "Email");
         userVal.Should().Contain(e => e.ColumnKey == "PhoneNumber");
         userVal.Should().Contain(e => e.ColumnKey == "BirthDate");
-        userVal.Should().Contain(e => e.ColumnKey == "IsActive" && e.ErrorCode == "INVALID_BOOLEAN");
+        userVal
+            .Should()
+            .Contain(e => e.ColumnKey == "IsActive" && e.ErrorCode == "INVALID_BOOLEAN");
 
         var userExec = await userProvider.ExecuteChunkAsync([goodUser, tooLongUser], userCtx);
         userExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
@@ -721,7 +831,15 @@ public sealed class CrossModuleProviderNormalizationTests
         var adminCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Insert,
-            ["Username", "Email", "FirstName", "LastName", "PhoneNumber", "IsActive", "IsAvailableForOperations"],
+            [
+                "Username",
+                "Email",
+                "FirstName",
+                "LastName",
+                "PhoneNumber",
+                "IsActive",
+                "IsAvailableForOperations",
+            ],
             DataExchangeIdentityOnboardingMode.StagedPendingInvite
         );
 
@@ -758,8 +876,14 @@ public sealed class CrossModuleProviderNormalizationTests
 
         var adminVal = await adminProvider.ValidateRowAsync(badAdmin, adminCtx);
         adminVal.Should().Contain(e => e.ColumnKey == "PhoneNumber");
-        adminVal.Should().Contain(e => e.ColumnKey == "IsActive" && e.ErrorCode == "INVALID_BOOLEAN");
-        adminVal.Should().Contain(e => e.ColumnKey == "IsAvailableForOperations" && e.ErrorCode == "INVALID_BOOLEAN");
+        adminVal
+            .Should()
+            .Contain(e => e.ColumnKey == "IsActive" && e.ErrorCode == "INVALID_BOOLEAN");
+        adminVal
+            .Should()
+            .Contain(e =>
+                e.ColumnKey == "IsAvailableForOperations" && e.ErrorCode == "INVALID_BOOLEAN"
+            );
 
         var adminExec = await adminProvider.ExecuteChunkAsync([goodAdmin, badAdmin], adminCtx);
         adminExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
@@ -797,7 +921,9 @@ public sealed class CrossModuleProviderNormalizationTests
         hasher.Hash(Arg.Any<string>()).Returns("HASHED");
         var emailSender = Substitute.For<IEmailSender>();
         var urlResolver = Substitute.For<ITenantUrlResolver>();
-        urlResolver.GetFrontendBaseUrlAsync(tenantId, Arg.Any<CancellationToken>()).Returns("http://localhost:3000");
+        urlResolver
+            .GetFrontendBaseUrlAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns("http://localhost:3000");
         var userProvider = new UserDataExchangeProvider(
             identityDb,
             hasher,
@@ -813,7 +939,13 @@ public sealed class CrossModuleProviderNormalizationTests
             cfBridge,
             [
                 new EntityTypeItem("crm.lead", "CRM", "Lead", "العميل المحتمل", "crm.leads"),
-                new EntityTypeItem("party.contact-point", "PartyKernel", "Contact Point", "نقطة الاتصال", "contact-points"),
+                new EntityTypeItem(
+                    "party.contact-point",
+                    "PartyKernel",
+                    "Contact Point",
+                    "نقطة الاتصال",
+                    "contact-points"
+                ),
                 new EntityTypeItem("identity.user", "Identity", "User", "المستخدم", "users"),
             ]
         );
@@ -834,7 +966,14 @@ public sealed class CrossModuleProviderNormalizationTests
             orchestrator,
             entityKey: "party.contact-point",
             headers: ["PartyRef", "Type", "Value", "IsPrimary", "cf:Tier"],
-            row: ["Custom Field Contact Owner", "Email", "cf.cp@club.test", "true", "Verified-Channel"],
+            row:
+            [
+                "Custom Field Contact Owner",
+                "Email",
+                "cf.cp@club.test",
+                "true",
+                "Verified-Channel",
+            ],
             exportColumnsWithoutId: ["Value", "cf:Tier"],
             expectedMatchKey: "cf.cp@club.test",
             expectedCfValue: "Verified-Channel"
@@ -863,7 +1002,12 @@ public sealed class CrossModuleProviderNormalizationTests
     )
     {
         using var xlsx = BuildSingleSheetXlsx("Data", headers, [row]);
-        var inspect = await orchestrator.InspectUploadAsync(entityKey, xlsx, $"{entityKey}.xlsx", multiSheet: false);
+        var inspect = await orchestrator.InspectUploadAsync(
+            entityKey,
+            xlsx,
+            $"{entityKey}.xlsx",
+            multiSheet: false
+        );
         inspect.IsSuccess.Should().BeTrue();
 
         var mappings = headers.Select(h => new DataExchangeColumnMapping(h, h)).ToArray();
@@ -883,7 +1027,9 @@ public sealed class CrossModuleProviderNormalizationTests
             )
         );
         importResult.IsSuccess.Should().BeTrue();
-        importResult.Value.CommittedRows.Should().Be(1, because: $"{entityKey} custom-field import must commit cleanly");
+        importResult
+            .Value.CommittedRows.Should()
+            .Be(1, because: $"{entityKey} custom-field import must commit cleanly");
 
         var export = await orchestrator.ExecuteExportAsync(
             new DataExchangeExportRequestDto(
@@ -918,7 +1064,8 @@ public sealed class CrossModuleProviderNormalizationTests
         Guid tenantId,
         DataExchangeImportMode mode,
         IEnumerable<string> mappedFields,
-        DataExchangeIdentityOnboardingMode onboardingMode = DataExchangeIdentityOnboardingMode.StagedPendingInvite
+        DataExchangeIdentityOnboardingMode onboardingMode =
+            DataExchangeIdentityOnboardingMode.StagedPendingInvite
     ) =>
         new(
             TenantId: tenantId,
@@ -981,17 +1128,38 @@ public sealed class CrossModuleProviderNormalizationTests
         );
 
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
-        featureChecker.GetLimitAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+        featureChecker
+            .IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        featureChecker
+            .GetLimitAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
 
         var quotaCounter = Substitute.For<IQuotaCounterService>();
-        quotaCounter.GetQuotaStatusAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+        quotaCounter
+            .GetQuotaStatusAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new QuotaStatusSnapshot(false, 0, 0, -1, -1));
-        quotaCounter.TryReserveSlotsAsync(tenantId, Arg.Any<string>(), Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(ci => new QuotaReservationLeaseResult(true, Guid.NewGuid(), ci.ArgAt<int>(2), 1000, -1, null));
+        quotaCounter
+            .TryReserveSlotsAsync(
+                tenantId,
+                Arg.Any<string>(),
+                Arg.Any<int>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => new QuotaReservationLeaseResult(
+                true,
+                Guid.NewGuid(),
+                ci.ArgAt<int>(2),
+                1000,
+                -1,
+                null
+            ));
 
         var flsResolver = Substitute.For<IRestrictedFieldsResolver>();
-        flsResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        flsResolver
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
         var entityTypeRegistry = Substitute.For<IEntityTypeRegistry>();
@@ -1050,16 +1218,25 @@ public sealed class CrossModuleProviderNormalizationTests
 
     private sealed class RecordingCustomFieldBridge : ICustomFieldBatchDataExchangeBridge
     {
-        private readonly Dictionary<(string EntityTypeKey, Guid OwnerId), Dictionary<string, string?>> _store = new();
+        private readonly Dictionary<
+            (string EntityTypeKey, Guid OwnerId),
+            Dictionary<string, string?>
+        > _store = new();
 
         public Task<IReadOnlyList<DataExchangeColumnDescriptor>> GetCustomFieldColumnsAsync(
             string entityTypeKey,
             string permissionResource,
             CancellationToken ct = default
         ) =>
-            Task.FromResult<IReadOnlyList<DataExchangeColumnDescriptor>>(
-                [new DataExchangeColumnDescriptor("cf:Tier", "Tier", "الفئة", DataExchangeColumnType.String, IsRequired: false)]
-            );
+            Task.FromResult<IReadOnlyList<DataExchangeColumnDescriptor>>([
+                new DataExchangeColumnDescriptor(
+                    "cf:Tier",
+                    "Tier",
+                    "الفئة",
+                    DataExchangeColumnType.String,
+                    IsRequired: false
+                ),
+            ]);
 
         public Task<IReadOnlyList<DataExchangeRowValidationError>> ValidateBatchAsync(
             string entityTypeKey,
@@ -1095,7 +1272,9 @@ public sealed class CrossModuleProviderNormalizationTests
             return Task.FromResult<IReadOnlyList<DataExchangeRowValidationError>>([]);
         }
 
-        public Task<IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, string?>>> GetExportValuesBatchAsync(
+        public Task<
+            IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, string?>>
+        > GetExportValuesBatchAsync(
             string entityTypeKey,
             string permissionResource,
             IReadOnlyCollection<Guid> ownerIds,
@@ -1108,14 +1287,19 @@ public sealed class CrossModuleProviderNormalizationTests
             {
                 if (_store.TryGetValue((entityTypeKey, ownerId), out var bag))
                 {
-                    var copy = bag
-                        .Where(kv => !callerRestrictedFields.Contains(kv.Key))
-                        .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase);
+                    var copy = bag.Where(kv => !callerRestrictedFields.Contains(kv.Key))
+                        .ToDictionary(
+                            kv => kv.Key,
+                            kv => kv.Value,
+                            StringComparer.OrdinalIgnoreCase
+                        );
                     result[ownerId] = copy;
                 }
             }
 
-            return Task.FromResult<IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, string?>>>(result);
+            return Task.FromResult<IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, string?>>>(
+                result
+            );
         }
     }
 
@@ -1135,15 +1319,23 @@ public sealed class CrossModuleProviderNormalizationTests
         public Guid? EffectiveTenantId => tenantId;
         public IEnumerable<string> Roles => ["Admin"];
         public IEnumerable<string> Permissions => [];
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } = new Dictionary<string, List<string>>();
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } = new Dictionary<string, string>();
+        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
+            new Dictionary<string, List<string>>();
+        public IReadOnlyDictionary<string, string> PermissionScopes { get; } =
+            new Dictionary<string, string>();
         public string? IpAddress => "127.0.0.1";
         public string? UserAgent => "UnitTest";
 
         public bool HasPermission(string permission) => true;
-        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => targetTenantId == tenantId;
+
+        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) =>
+            targetTenantId == tenantId;
+
         public bool CanAccessTenant(Guid? targetTenantId) => targetTenantId == tenantId;
-        public bool HasRole(string role) => role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+
+        public bool HasRole(string role) =>
+            role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+
         public string? GetClaim(string claimType) => null;
     }
 
@@ -1151,7 +1343,13 @@ public sealed class CrossModuleProviderNormalizationTests
     {
         private readonly Dictionary<(string Container, string FileName), byte[]> _store = new();
 
-        public async Task<string> UploadAsync(string container, string fileName, Stream data, string? contentType = null, CancellationToken ct = default)
+        public async Task<string> UploadAsync(
+            string container,
+            string fileName,
+            Stream data,
+            string? contentType = null,
+            CancellationToken ct = default
+        )
         {
             using var ms = new MemoryStream();
             await data.CopyToAsync(ms, ct);
@@ -1159,20 +1357,34 @@ public sealed class CrossModuleProviderNormalizationTests
             return $"{container}/{fileName}";
         }
 
-        public Task<Stream?> DownloadAsync(string container, string fileName, CancellationToken ct = default)
+        public Task<Stream?> DownloadAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        )
         {
             if (_store.TryGetValue((container, fileName), out var bytes))
                 return Task.FromResult<Stream?>(new MemoryStream(bytes, writable: false));
             return Task.FromResult<Stream?>(null);
         }
 
-        public Task<bool> DeleteAsync(string container, string fileName, CancellationToken ct = default) =>
-            Task.FromResult(_store.Remove((container, fileName)));
+        public Task<bool> DeleteAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        ) => Task.FromResult(_store.Remove((container, fileName)));
 
-        public Task<string> GetUrlAsync(string container, string fileName, TimeSpan? expiry = null, CancellationToken ct = default) =>
-            Task.FromResult($"memory://{container}/{fileName}");
+        public Task<string> GetUrlAsync(
+            string container,
+            string fileName,
+            TimeSpan? expiry = null,
+            CancellationToken ct = default
+        ) => Task.FromResult($"memory://{container}/{fileName}");
 
-        public Task<bool> ExistsAsync(string container, string fileName, CancellationToken ct = default) =>
-            Task.FromResult(_store.ContainsKey((container, fileName)));
+        public Task<bool> ExistsAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        ) => Task.FromResult(_store.ContainsKey((container, fileName)));
     }
 }

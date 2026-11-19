@@ -114,16 +114,17 @@ public sealed class GetOpportunityByIdQueryHandler
             "crm.opportunities",
             ct
         );
-        var displayNames = await CRM.Application.Common.CrmDisplayNameResolutionHelper.ResolveForOpportunitiesAsync(
-            tenantId.Value,
-            [opportunity],
-            _partyReadService,
-            _accountRepository,
-            _opportunityRepository,
-            _userLookupReader,
-            _teamLookupReader,
-            ct
-        );
+        var displayNames =
+            await CRM.Application.Common.CrmDisplayNameResolutionHelper.ResolveForOpportunitiesAsync(
+                tenantId.Value,
+                [opportunity],
+                _partyReadService,
+                _accountRepository,
+                _opportunityRepository,
+                _userLookupReader,
+                _teamLookupReader,
+                ct
+            );
         var opportunityDto = CrmOpportunityDtoMapper.MapToDto(
             opportunity,
             restrictedFields,

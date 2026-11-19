@@ -64,7 +64,7 @@ public class RateLimitingSettings
     public int PhoneOtpSendLimit { get; set; } = 3;
 
     /// <summary>Passkey auth limit: max WebAuthn auth attempts per 15 min per IP.</summary>
-    public int PasskeyAuthLimit { get; set; } = 5;
+    public int PasskeyAuthLimit { get; set; } = 12;
 
     /// <summary>QR poll limit: max QR session status checks per minute per session (generous for polling).</summary>
     public int QrPollLimit { get; set; } = 60;
@@ -323,8 +323,8 @@ public static class RateLimitingConfiguration
             );
 
             // ─── Passkey auth policy: brute-force protection ────────────────
-            // 5 WebAuthn authentication attempts per 15 min per IP — passkey
-            // auth is inherently strong but we still limit enumeration attempts.
+            // 12 WebAuthn authentication attempts per 15 min per IP — supports
+            // multi-step assertion ceremonies and retries while curbing abuse.
             options.AddPolicy(
                 "passkey-auth",
                 context =>

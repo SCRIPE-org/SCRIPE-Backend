@@ -93,18 +93,18 @@ public sealed partial class UpdateDefaultPipelineCommandHandler
                     elem.TryGetProperty("sourcePort", out var spProp)
                     && spProp.ValueKind == JsonValueKind.String
                         ? spProp.GetString()
-                        : elem.TryGetProperty("sourceHandle", out var shProp)
-                            && shProp.ValueKind == JsonValueKind.String
-                                ? shProp.GetString()
-                                : null;
+                    : elem.TryGetProperty("sourceHandle", out var shProp)
+                    && shProp.ValueKind == JsonValueKind.String
+                        ? shProp.GetString()
+                    : null;
                 var targetPort =
                     elem.TryGetProperty("targetPort", out var tpProp)
                     && tpProp.ValueKind == JsonValueKind.String
                         ? tpProp.GetString()
-                        : elem.TryGetProperty("targetHandle", out var thProp)
-                            && thProp.ValueKind == JsonValueKind.String
-                                ? thProp.GetString()
-                                : null;
+                    : elem.TryGetProperty("targetHandle", out var thProp)
+                    && thProp.ValueKind == JsonValueKind.String
+                        ? thProp.GetString()
+                    : null;
                 var domainEventKey =
                     elem.TryGetProperty("domainEventKey", out var deProp)
                     && deProp.ValueKind == JsonValueKind.String

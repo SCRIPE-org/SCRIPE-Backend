@@ -25,8 +25,6 @@ public sealed class ForceChangePasswordCommandValidator
             .Equal(v => v.NewPassword)
             .WithMessage("New password and confirmation password must match.");
 
-        RuleFor(v => v.IdempotencyKey)
-            .MaximumLength(200)
-            .When(v => v.IdempotencyKey != null);
+        RuleFor(v => v.IdempotencyKey).MaximumLength(200).When(v => v.IdempotencyKey != null);
     }
 }

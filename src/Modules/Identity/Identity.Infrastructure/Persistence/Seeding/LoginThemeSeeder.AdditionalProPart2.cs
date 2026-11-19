@@ -10,8 +10,7 @@ public static partial class LoginThemeSeeder
 {
     private static void AddAdditionalProPart2(List<LoginTheme> themes, ref int order, DateTime now)
     {
-        themes.AddRange(
-            [
+        themes.AddRange([
             // #32 — Matrix Code
             Build(
                 ref order,
@@ -215,7 +214,6 @@ public static partial class LoginThemeSeeder
                     ),
                 }
             ),
-            ]
-        );
+        ]);
     }
 }

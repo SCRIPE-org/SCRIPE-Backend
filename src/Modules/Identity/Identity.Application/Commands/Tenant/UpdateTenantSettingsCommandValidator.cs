@@ -48,5 +48,38 @@ public sealed class UpdateTenantSettingsCommandValidator
         RuleFor(v => v.DraftDashboardThemeJson)
             .MaximumLength(20000)
             .When(v => v.DraftDashboardThemeJson != null);
+
+        // SEC-07: bounds on security-critical policy values and safe public-page URLs.
+        RuleFor(v => v.IdentityProviderMode)
+            .Must(m => m is null || m is "inherit" or "custom")
+            .WithMessage("IdentityProviderMode must be 'inherit' or 'custom'.");
+        RuleFor(v => v.PasswordMinLength)
+            .InclusiveBetween(8, 128)
+            .When(v => v.PasswordMinLength.HasValue);
+        RuleFor(v => v.LoginLockoutThreshold)
+            .InclusiveBetween(3, 20)
+            .When(v => v.LoginLockoutThreshold.HasValue);
+        RuleFor(v => v.LoginLockoutMinutes)
+            .InclusiveBetween(1, 1440)
+            .When(v => v.LoginLockoutMinutes.HasValue);
+        RuleFor(v => v.AuditRetentionDays)
+            .GreaterThanOrEqualTo(30)
+            .When(v => v.AuditRetentionDays.HasValue);
+        RuleFor(v => v.LogoUrl)
+            .Must(TenantSettingsUrlRules.IsSafePublicUrl)
+            .WithMessage("LogoUrl must be an https URL or a stored file path.")
+            .When(v => !string.IsNullOrWhiteSpace(v.LogoUrl));
+        RuleFor(v => v.FaviconUrl)
+            .Must(TenantSettingsUrlRules.IsSafePublicUrl)
+            .WithMessage("FaviconUrl must be an https URL or a stored file path.")
+            .When(v => !string.IsNullOrWhiteSpace(v.FaviconUrl));
+        RuleFor(v => v.TermsOfServiceUrl)
+            .Must(TenantSettingsUrlRules.IsSafePublicUrl)
+            .WithMessage("TermsOfServiceUrl must be an https URL or a stored file path.")
+            .When(v => !string.IsNullOrWhiteSpace(v.TermsOfServiceUrl));
+        RuleFor(v => v.PrivacyPolicyUrl)
+            .Must(TenantSettingsUrlRules.IsSafePublicUrl)
+            .WithMessage("PrivacyPolicyUrl must be an https URL or a stored file path.")
+            .When(v => !string.IsNullOrWhiteSpace(v.PrivacyPolicyUrl));
     }
 }

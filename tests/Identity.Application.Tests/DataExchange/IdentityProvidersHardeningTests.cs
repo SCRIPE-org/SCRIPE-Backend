@@ -20,7 +20,8 @@ public sealed class IdentityProvidersHardeningTests
         Guid actorId,
         DataExchangeImportMode mode,
         IEnumerable<string> mappedFields,
-        DataExchangeIdentityOnboardingMode onboardingMode = DataExchangeIdentityOnboardingMode.StagedPendingInvite
+        DataExchangeIdentityOnboardingMode onboardingMode =
+            DataExchangeIdentityOnboardingMode.StagedPendingInvite
     ) =>
         new(
             TenantId: tenantId,
@@ -41,16 +42,30 @@ public sealed class IdentityProvidersHardeningTests
         var actorId = Guid.NewGuid();
         await using var db = IdentityTestDbContextFactory.Create(tenantId);
 
-        db.Tenants.Add(new Tenant
-        {
-            Id = tenantId,
-            Code = "ahly",
-            Name = "Al Ahly SC",
-            IsActive = true,
-        });
+        db.Tenants.Add(
+            new Tenant
+            {
+                Id = tenantId,
+                Code = "ahly",
+                Name = "Al Ahly SC",
+                IsActive = true,
+            }
+        );
 
-        var permView = new Permission { Id = Guid.NewGuid(), Resource = "crm.leads", Action = "view", NameEn = "View Leads" };
-        var permEdit = new Permission { Id = Guid.NewGuid(), Resource = "crm.leads", Action = "edit", NameEn = "Edit Leads" };
+        var permView = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "crm.leads",
+            Action = "view",
+            NameEn = "View Leads",
+        };
+        var permEdit = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "crm.leads",
+            Action = "edit",
+            NameEn = "Edit Leads",
+        };
         db.Permissions.AddRange(permView, permEdit);
 
         var callerRole = new Role
@@ -63,8 +78,18 @@ public sealed class IdentityProvidersHardeningTests
             Priority = 10,
             RolePermissions =
             [
-                new RolePermission { Id = Guid.NewGuid(), PermissionId = permView.Id, Permission = permView },
-                new RolePermission { Id = Guid.NewGuid(), PermissionId = permEdit.Id, Permission = permEdit },
+                new RolePermission
+                {
+                    Id = Guid.NewGuid(),
+                    PermissionId = permView.Id,
+                    Permission = permView,
+                },
+                new RolePermission
+                {
+                    Id = Guid.NewGuid(),
+                    PermissionId = permEdit.Id,
+                    Permission = permEdit,
+                },
             ],
         };
         var roleA = new Role
@@ -75,7 +100,15 @@ public sealed class IdentityProvidersHardeningTests
             NameEn = "Ops Staff",
             NameAr = "فريق العمليات",
             Priority = 50,
-            RolePermissions = [new RolePermission { Id = Guid.NewGuid(), PermissionId = permView.Id, Permission = permView }],
+            RolePermissions =
+            [
+                new RolePermission
+                {
+                    Id = Guid.NewGuid(),
+                    PermissionId = permView.Id,
+                    Permission = permView,
+                },
+            ],
         };
         var roleB = new Role
         {
@@ -85,12 +118,36 @@ public sealed class IdentityProvidersHardeningTests
             NameEn = "Sales Staff",
             NameAr = "فريق المبيعات",
             Priority = 60,
-            RolePermissions = [new RolePermission { Id = Guid.NewGuid(), PermissionId = permEdit.Id, Permission = permEdit }],
+            RolePermissions =
+            [
+                new RolePermission
+                {
+                    Id = Guid.NewGuid(),
+                    PermissionId = permEdit.Id,
+                    Permission = permEdit,
+                },
+            ],
         };
         db.Roles.AddRange(callerRole, roleA, roleB);
 
-        var groupA = new UserGroup { Id = Guid.NewGuid(), TenantId = tenantId, Code = "GRP_A", NameEn = "Group A", NameAr = "مجموعة أ", IsActive = true };
-        var groupB = new UserGroup { Id = Guid.NewGuid(), TenantId = tenantId, Code = "GRP_B", NameEn = "Group B", NameAr = "مجموعة ب", IsActive = true };
+        var groupA = new UserGroup
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Code = "GRP_A",
+            NameEn = "Group A",
+            NameAr = "مجموعة أ",
+            IsActive = true,
+        };
+        var groupB = new UserGroup
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Code = "GRP_B",
+            NameEn = "Group B",
+            NameAr = "مجموعة ب",
+            IsActive = true,
+        };
         db.UserGroups.AddRange(groupA, groupB);
 
         var callerAdmin = new Admin
@@ -101,7 +158,17 @@ public sealed class IdentityProvidersHardeningTests
             Email = "caller@ahly.club",
             PasswordHash = "HASH",
             IsActive = true,
-            AdminRoles = [new AdminRole { Id = Guid.NewGuid(), TenantId = tenantId, RoleId = callerRole.Id, Role = callerRole, IsActive = true }],
+            AdminRoles =
+            [
+                new AdminRole
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    RoleId = callerRole.Id,
+                    Role = callerRole,
+                    IsActive = true,
+                },
+            ],
         };
 
         // Soft-deleted admin holding archived@ahly.club
@@ -131,7 +198,9 @@ public sealed class IdentityProvidersHardeningTests
         hasher.Hash(Arg.Any<string>()).Returns("HASHED");
         var emailSender = Substitute.For<IEmailSender>();
         var urlResolver = Substitute.For<ITenantUrlResolver>();
-        urlResolver.GetTenantUrlAsync(tenantId, "ahly", Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns("https://ahly.scripe.org/setup");
+        urlResolver
+            .GetTenantUrlAsync(tenantId, "ahly", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns("https://ahly.scripe.org/setup");
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>()].Returns(ci => ci.ArgAt<string>(0));
         var emailQueue = Substitute.For<IEmailQueue>();
@@ -202,11 +271,15 @@ public sealed class IdentityProvidersHardeningTests
         var res = await provider.ExecuteChunkAsync(rows, insertCtx);
         res.ConfirmedNewCount.Should().Be(2);
         res.Outcomes.Single(o => o.RowNumber == 4).Success.Should().BeFalse();
-        res.Outcomes.Single(o => o.RowNumber == 4).ErrorCode.Should().Be("UNIQUE_CONSTRAINT_UNAVAILABLE");
+        res.Outcomes.Single(o => o.RowNumber == 4)
+            .ErrorCode.Should()
+            .Be("UNIQUE_CONSTRAINT_UNAVAILABLE");
 
         // Preloaded ONCE per chunk instead of per row!
         await adminRepo.Received(1).GetWithRolesAsync(actorId, Arg.Any<CancellationToken>());
-        await emailQueue.Received(2).QueueEmailAsync(Arg.Any<EmailMessage>(), Arg.Any<CancellationToken>());
+        await emailQueue
+            .Received(2)
+            .QueueEmailAsync(Arg.Any<EmailMessage>(), Arg.Any<CancellationToken>());
         emailSender.DidNotReceiveWithAnyArgs().ForRole(default);
 
         // Update staff2 replacing OPS_STAFF,SALES_STAFF -> SALES_STAFF only and GRP_A,GRP_B -> GRP_B only
@@ -231,25 +304,39 @@ public sealed class IdentityProvidersHardeningTests
         var updRes = await provider.ExecuteChunkAsync([updateRow], updateCtx);
         updRes.Outcomes[0].Success.Should().BeTrue();
 
-        var staff2 = await db.Admins
-            .IgnoreQueryFilters()
+        var staff2 = await db
+            .Admins.IgnoreQueryFilters()
             .Include(a => a.AdminRoles)
             .Include(a => a.AdminUserGroups)
             .SingleAsync(a => a.Email == "staff2@ahly.club");
 
-        staff2.AdminRoles.Where(ar => !ar.IsDeleted && ar.IsActive).Select(ar => ar.RoleId).Should().BeEquivalentTo([roleB.Id]);
-        staff2.AdminUserGroups.Where(aug => !aug.IsDeleted && aug.IsActive).Select(aug => aug.UserGroupId).Should().BeEquivalentTo([groupB.Id]);
+        staff2
+            .AdminRoles.Where(ar => !ar.IsDeleted && ar.IsActive)
+            .Select(ar => ar.RoleId)
+            .Should()
+            .BeEquivalentTo([roleB.Id]);
+        staff2
+            .AdminUserGroups.Where(aug => !aug.IsDeleted && aug.IsActive)
+            .Select(aug => aug.UserGroupId)
+            .Should()
+            .BeEquivalentTo([groupB.Id]);
 
         // Restricted Email excluded from Search oracle
         var restrictedRows = new List<IReadOnlyDictionary<string, string?>>();
-        await foreach (var r in provider.ExportRowsAsync(
-            new DataExchangeExportQuery(
-                TenantId: tenantId,
-                Search: "staff1@ahly.club",
-                SelectedColumns: ["Id", "Username", "Email"],
-                Filters: null,
-                RestrictedFields: new HashSet<string>(["Email"], StringComparer.OrdinalIgnoreCase)
-            )))
+        await foreach (
+            var r in provider.ExportRowsAsync(
+                new DataExchangeExportQuery(
+                    TenantId: tenantId,
+                    Search: "staff1@ahly.club",
+                    SelectedColumns: ["Id", "Username", "Email"],
+                    Filters: null,
+                    RestrictedFields: new HashSet<string>(
+                        ["Email"],
+                        StringComparer.OrdinalIgnoreCase
+                    )
+                )
+            )
+        )
         {
             restrictedRows.Add(r);
         }
@@ -263,20 +350,24 @@ public sealed class IdentityProvidersHardeningTests
         var actorId = Guid.NewGuid();
         await using var db = IdentityTestDbContextFactory.Create(tenantId);
 
-        db.Tenants.Add(new Tenant
-        {
-            Id = tenantId,
-            Code = "zamalek",
-            Name = "Zamalek SC",
-            IsActive = true,
-        });
+        db.Tenants.Add(
+            new Tenant
+            {
+                Id = tenantId,
+                Code = "zamalek",
+                Name = "Zamalek SC",
+                IsActive = true,
+            }
+        );
         await db.SaveChangesAsync();
 
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Hash(Arg.Any<string>()).Returns("HASHED_PW");
         var emailSender = Substitute.For<IEmailSender>();
         var urlResolver = Substitute.For<ITenantUrlResolver>();
-        urlResolver.GetTenantUrlAsync(tenantId, "zamalek", Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns("https://zamalek.scripe.org/setup");
+        urlResolver
+            .GetTenantUrlAsync(tenantId, "zamalek", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns("https://zamalek.scripe.org/setup");
         var emailQueue = Substitute.For<IEmailQueue>();
 
         var provider = new UserDataExchangeProvider(
@@ -309,7 +400,8 @@ public sealed class IdentityProvidersHardeningTests
         );
 
         (await provider.ValidateRowAsync(blankEmailRow, throttledCtx))
-            .Should().Contain(e => e.ColumnKey == "Email" && e.ErrorCode == "REQUIRED_FIELD");
+            .Should()
+            .Contain(e => e.ColumnKey == "Email" && e.ErrorCode == "REQUIRED_FIELD");
 
         var validInviteRow = new DataExchangeRowPayload(
             "Users",
@@ -323,21 +415,32 @@ public sealed class IdentityProvidersHardeningTests
             new()
         );
 
-        var execRes = await provider.ExecuteChunkAsync([blankEmailRow, validInviteRow], throttledCtx);
+        var execRes = await provider.ExecuteChunkAsync(
+            [blankEmailRow, validInviteRow],
+            throttledCtx
+        );
         execRes.ConfirmedNewCount.Should().Be(1);
         execRes.Outcomes.Single(o => o.RowNumber == 2).ErrorCode.Should().Be("REQUIRED_FIELD");
-        await emailQueue.Received(1).QueueEmailAsync(Arg.Any<EmailMessage>(), Arg.Any<CancellationToken>());
+        await emailQueue
+            .Received(1)
+            .QueueEmailAsync(Arg.Any<EmailMessage>(), Arg.Any<CancellationToken>());
 
         // Restricted Email excluded from User export Search
         var leaked = new List<IReadOnlyDictionary<string, string?>>();
-        await foreach (var r in provider.ExportRowsAsync(
-            new DataExchangeExportQuery(
-                TenantId: tenantId,
-                Search: "member.valid@zamalek.sc",
-                SelectedColumns: ["Id", "Username", "Email"],
-                Filters: null,
-                RestrictedFields: new HashSet<string>(["Email"], StringComparer.OrdinalIgnoreCase)
-            )))
+        await foreach (
+            var r in provider.ExportRowsAsync(
+                new DataExchangeExportQuery(
+                    TenantId: tenantId,
+                    Search: "member.valid@zamalek.sc",
+                    SelectedColumns: ["Id", "Username", "Email"],
+                    Filters: null,
+                    RestrictedFields: new HashSet<string>(
+                        ["Email"],
+                        StringComparer.OrdinalIgnoreCase
+                    )
+                )
+            )
+        )
         {
             leaked.Add(r);
         }
@@ -353,12 +456,38 @@ public sealed class IdentityProvidersHardeningTests
         await using var db = IdentityTestDbContextFactory.Create(foreignTenantId);
 
         db.Tenants.AddRange(
-            new Tenant { Id = homeTenantId, Code = "home", Name = "Home Club", IsActive = true },
-            new Tenant { Id = foreignTenantId, Code = "foreign", Name = "Foreign Club", IsActive = true }
+            new Tenant
+            {
+                Id = homeTenantId,
+                Code = "home",
+                Name = "Home Club",
+                IsActive = true,
+            },
+            new Tenant
+            {
+                Id = foreignTenantId,
+                Code = "foreign",
+                Name = "Foreign Club",
+                IsActive = true,
+            }
         );
 
-        var permAdminsCreate = new Permission { Id = Guid.NewGuid(), Resource = "admins", Action = "create", NameEn = "Create Admins", IsActive = true };
-        var permLeadsEdit = new Permission { Id = Guid.NewGuid(), Resource = "crm.leads", Action = "edit", NameEn = "Edit Leads", IsActive = true };
+        var permAdminsCreate = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "admins",
+            Action = "create",
+            NameEn = "Create Admins",
+            IsActive = true,
+        };
+        var permLeadsEdit = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "crm.leads",
+            Action = "edit",
+            NameEn = "Edit Leads",
+            IsActive = true,
+        };
         db.Permissions.AddRange(permAdminsCreate, permLeadsEdit);
 
         var homeOwnerRole = new Role
@@ -372,8 +501,18 @@ public sealed class IdentityProvidersHardeningTests
             IsActive = true,
             RolePermissions =
             [
-                new RolePermission { Id = Guid.NewGuid(), PermissionId = permAdminsCreate.Id, Permission = permAdminsCreate },
-                new RolePermission { Id = Guid.NewGuid(), PermissionId = permLeadsEdit.Id, Permission = permLeadsEdit },
+                new RolePermission
+                {
+                    Id = Guid.NewGuid(),
+                    PermissionId = permAdminsCreate.Id,
+                    Permission = permAdminsCreate,
+                },
+                new RolePermission
+                {
+                    Id = Guid.NewGuid(),
+                    PermissionId = permLeadsEdit.Id,
+                    Permission = permLeadsEdit,
+                },
             ],
         };
         var foreignMemberRole = new Role
@@ -385,7 +524,15 @@ public sealed class IdentityProvidersHardeningTests
             NameAr = "عمليات",
             Priority = 50,
             IsActive = true,
-            RolePermissions = [new RolePermission { Id = Guid.NewGuid(), PermissionId = permAdminsCreate.Id, Permission = permAdminsCreate }],
+            RolePermissions =
+            [
+                new RolePermission
+                {
+                    Id = Guid.NewGuid(),
+                    PermissionId = permAdminsCreate.Id,
+                    Permission = permAdminsCreate,
+                },
+            ],
         };
         var foreignHigherRole = new Role
         {
@@ -396,7 +543,15 @@ public sealed class IdentityProvidersHardeningTests
             NameAr = "مدير",
             Priority = 20,
             IsActive = true,
-            RolePermissions = [new RolePermission { Id = Guid.NewGuid(), PermissionId = permAdminsCreate.Id, Permission = permAdminsCreate }],
+            RolePermissions =
+            [
+                new RolePermission
+                {
+                    Id = Guid.NewGuid(),
+                    PermissionId = permAdminsCreate.Id,
+                    Permission = permAdminsCreate,
+                },
+            ],
         };
         var foreignSiblingPermRole = new Role
         {
@@ -407,7 +562,15 @@ public sealed class IdentityProvidersHardeningTests
             NameAr = "مبيعات",
             Priority = 60,
             IsActive = true,
-            RolePermissions = [new RolePermission { Id = Guid.NewGuid(), PermissionId = permLeadsEdit.Id, Permission = permLeadsEdit }],
+            RolePermissions =
+            [
+                new RolePermission
+                {
+                    Id = Guid.NewGuid(),
+                    PermissionId = permLeadsEdit.Id,
+                    Permission = permLeadsEdit,
+                },
+            ],
         };
         var foreignAllowedSubsetRole = new Role
         {
@@ -418,9 +581,23 @@ public sealed class IdentityProvidersHardeningTests
             NameAr = "مشرف",
             Priority = 70,
             IsActive = true,
-            RolePermissions = [new RolePermission { Id = Guid.NewGuid(), PermissionId = permAdminsCreate.Id, Permission = permAdminsCreate }],
+            RolePermissions =
+            [
+                new RolePermission
+                {
+                    Id = Guid.NewGuid(),
+                    PermissionId = permAdminsCreate.Id,
+                    Permission = permAdminsCreate,
+                },
+            ],
         };
-        db.Roles.AddRange(homeOwnerRole, foreignMemberRole, foreignHigherRole, foreignSiblingPermRole, foreignAllowedSubsetRole);
+        db.Roles.AddRange(
+            homeOwnerRole,
+            foreignMemberRole,
+            foreignHigherRole,
+            foreignSiblingPermRole,
+            foreignAllowedSubsetRole
+        );
 
         var callerAdmin = new Admin
         {
@@ -444,14 +621,16 @@ public sealed class IdentityProvidersHardeningTests
             ],
         };
         db.Admins.Add(callerAdmin);
-        db.TenantMemberships.Add(new TenantMembership
-        {
-            Id = Guid.NewGuid(),
-            AdminId = actorId,
-            MemberTenantId = foreignTenantId,
-            EffectiveRoleCode = "FOREIGN_OPS",
-            IsActive = true,
-        });
+        db.TenantMemberships.Add(
+            new TenantMembership
+            {
+                Id = Guid.NewGuid(),
+                AdminId = actorId,
+                MemberTenantId = foreignTenantId,
+                EffectiveRoleCode = "FOREIGN_OPS",
+                IsActive = true,
+            }
+        );
         await db.SaveChangesAsync();
 
         var roleRepo = Substitute.For<IRoleRepository>();
@@ -531,7 +710,10 @@ public sealed class IdentityProvidersHardeningTests
             new()
         );
 
-        var result = await provider.ExecuteChunkAsync([escalatedPriorityRow, escalatedPermRow, validRow], ctx);
+        var result = await provider.ExecuteChunkAsync(
+            [escalatedPriorityRow, escalatedPermRow, validRow],
+            ctx
+        );
         result.Outcomes.Single(o => o.RowNumber == 2).Success.Should().BeFalse();
         result.Outcomes.Single(o => o.RowNumber == 2).ErrorCode.Should().Be("ROLE_FORBIDDEN");
         result.Outcomes.Single(o => o.RowNumber == 3).Success.Should().BeFalse();

@@ -24,6 +24,7 @@ public sealed class ActivateAccountCommandHandler
     private readonly ISetupAccountCustomFieldService? _customFieldService;
     private readonly IImageService? _imageService;
     private readonly IMediaFileRegistrar? _mediaFileRegistrar;
+    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ActivateAccountCommandHandler"/> class.
@@ -35,7 +36,8 @@ public sealed class ActivateAccountCommandHandler
         IIdentityUnitOfWork unitOfWork,
         ISetupAccountCustomFieldService? customFieldService = null,
         IImageService? imageService = null,
-        IMediaFileRegistrar? mediaFileRegistrar = null
+        IMediaFileRegistrar? mediaFileRegistrar = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _adminRepository = adminRepository;
@@ -45,6 +47,7 @@ public sealed class ActivateAccountCommandHandler
         _customFieldService = customFieldService;
         _imageService = imageService;
         _mediaFileRegistrar = mediaFileRegistrar;
+        _tenantRepository = tenantRepository;
     }
 
     /// <summary>
@@ -75,9 +78,27 @@ public sealed class ActivateAccountCommandHandler
         var tokenHash = HashToken(request.Token);
         var admin = await _adminRepository.GetBySetupTokenHashAsync(tokenHash, ct);
 
-        if (admin == null)
+        if (admin == null || admin.IsDeleted || !admin.IsActive)
         {
             return new ActivateAccountResult(false, ErrorMessage: "Invalid or expired setup link");
+        }
+
+        if (
+            (
+                admin.Tenant is not null
+                && (!admin.Tenant.IsActive || admin.Tenant.IsDeleted || admin.Tenant.IsSuspended)
+            )
+            || (
+                admin.TenantId.HasValue
+                && _tenantRepository is not null
+                && !await _tenantRepository.IsActiveTenantAsync(admin.TenantId.Value, ct)
+            )
+        )
+        {
+            return new ActivateAccountResult(
+                false,
+                ErrorMessage: "Organization is inactive or suspended. Please contact support."
+            );
         }
 
         if (admin.IsAccountActivated)
@@ -158,7 +179,7 @@ public sealed class ActivateAccountCommandHandler
         if (!string.IsNullOrWhiteSpace(request.ProfileImageUrl))
         {
             var rawImage = request.ProfileImageUrl.Trim();
-            if (rawImage.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase))
+            if (IsSafeRasterDataUrl(rawImage))
             {
                 if (_imageService != null)
                 {
@@ -208,7 +229,12 @@ public sealed class ActivateAccountCommandHandler
                     admin.ProfileImageUrl = null;
                 }
             }
-            else if (rawImage.Length <= 500)
+            else if (
+                rawImage.Length <= 500
+                && rawImage.StartsWith("/api/files/", StringComparison.Ordinal)
+                && !rawImage.Contains("..", StringComparison.Ordinal)
+                && !rawImage.Any(char.IsWhiteSpace)
+            )
             {
                 admin.ProfileImageUrl = rawImage;
             }
@@ -231,6 +257,12 @@ public sealed class ActivateAccountCommandHandler
             TenantName: admin.Tenant?.Name ?? ""
         );
     }
+
+    private static bool IsSafeRasterDataUrl(string value) =>
+        value.StartsWith("data:image/png;base64,", StringComparison.OrdinalIgnoreCase)
+        || value.StartsWith("data:image/jpeg;base64,", StringComparison.OrdinalIgnoreCase)
+        || value.StartsWith("data:image/jpg;base64,", StringComparison.OrdinalIgnoreCase)
+        || value.StartsWith("data:image/webp;base64,", StringComparison.OrdinalIgnoreCase);
 
     private static string HashToken(string token)
     {

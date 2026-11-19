@@ -84,7 +84,8 @@ public class EmailJobProcessor
         EmailSenderRole role = EmailSenderRole.Default
     ) =>
         ExecuteImmediateSendAsync(
-            () => _emailSender.ForRole(role).SendTemplatedEmailAsync(to, templateName, placeholders),
+            () =>
+                _emailSender.ForRole(role).SendTemplatedEmailAsync(to, templateName, placeholders),
             to,
             role,
             $"template:{templateName}"

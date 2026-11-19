@@ -9,4 +9,5 @@ namespace Venue.Application.Commands;
 public sealed record CreateHoldResult(
     string ReservationId,
     string BookingHoldId,
-    DateTime ExpiresAtUtc);
+    DateTime ExpiresAtUtc
+);

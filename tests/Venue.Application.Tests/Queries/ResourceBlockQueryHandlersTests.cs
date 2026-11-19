@@ -105,7 +105,9 @@ public sealed class ResourceBlockQueryHandlersTests
         result.IsSuccess.Should().BeTrue();
         result.Value.PageNumber.Should().Be(1);
         result.Value.PageSize.Should().Be(100);
-        await _blackouts.Received(1).GetPagedAsync(1, 100, _resourceId, Arg.Any<CancellationToken>());
+        await _blackouts
+            .Received(1)
+            .GetPagedAsync(1, 100, _resourceId, Arg.Any<CancellationToken>());
     }
 
     /// <summary>Verifies blackout detail queries return NotFound when the resource is outside operational scope.</summary>

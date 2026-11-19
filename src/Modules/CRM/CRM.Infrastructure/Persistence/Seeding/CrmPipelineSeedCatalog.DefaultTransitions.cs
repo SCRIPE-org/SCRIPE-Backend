@@ -187,7 +187,12 @@ public static partial class CrmPipelineSeedCatalog
                 nameEn = "Close as Won",
                 nameAr = "إغلاق كصفقة رابحة",
                 fromStageKey = "default.negotiation",
-                fromStageKeys = new[] { "default.solution_fit", "default.proposal", "default.negotiation" },
+                fromStageKeys = new[]
+                {
+                    "default.solution_fit",
+                    "default.proposal",
+                    "default.negotiation",
+                },
                 toStageKey = "default.closed_won",
                 direction = "forward",
                 sourcePort = "right-2",

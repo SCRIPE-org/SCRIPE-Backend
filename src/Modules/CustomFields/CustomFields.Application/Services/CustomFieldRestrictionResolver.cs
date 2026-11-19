@@ -75,7 +75,8 @@ public sealed class CustomFieldRestrictionResolver : ICustomFieldRestrictionReso
         // observable. Whether the product should instead fail CLOSED on a cache outage
         // is a product-wide availability decision, not one a feature slice may take --
         // recorded in SCRIPE_FieldLevelSecurity_Write_Path_Finding.md.
-        var configured = _currentUser.RestrictedFields ?? DataExchangeAmbientContext.Current?.RestrictedFields;
+        var configured =
+            _currentUser.RestrictedFields ?? DataExchangeAmbientContext.Current?.RestrictedFields;
         if (configured is null)
         {
             _logger.LogWarning(
@@ -117,10 +118,15 @@ public sealed class CustomFieldRestrictionResolver : ICustomFieldRestrictionReso
             return (false, Empty);
         }
 
-        var configured = _currentUser.RestrictedFields ?? DataExchangeAmbientContext.Current?.RestrictedFields;
+        var configured =
+            _currentUser.RestrictedFields ?? DataExchangeAmbientContext.Current?.RestrictedFields;
         if (configured is not null)
         {
-            if (!configured.TryGetValue(permissionResource, out var fields) || fields is null || fields.Count == 0)
+            if (
+                !configured.TryGetValue(permissionResource, out var fields)
+                || fields is null
+                || fields.Count == 0
+            )
             {
                 return (true, Empty);
             }
@@ -134,14 +140,21 @@ public sealed class CustomFieldRestrictionResolver : ICustomFieldRestrictionReso
                 "FLS: restricted-field cache unavailable for resource {Resource}; falling back to conservative DB restriction lookup.",
                 permissionResource
             );
-            var conservative = await _restrictionQuery.GetFieldsRestrictedByAnyoneAsync(permissionResource, ct);
+            var conservative = await _restrictionQuery.GetFieldsRestrictedByAnyoneAsync(
+                permissionResource,
+                ct
+            );
             var normalized = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var key in conservative)
             {
                 if (string.IsNullOrWhiteSpace(key))
                     continue;
                 var trimmed = key.Trim();
-                normalized.Add(trimmed.StartsWith("cf:", StringComparison.OrdinalIgnoreCase) ? trimmed[3..] : trimmed);
+                normalized.Add(
+                    trimmed.StartsWith("cf:", StringComparison.OrdinalIgnoreCase)
+                        ? trimmed[3..]
+                        : trimmed
+                );
             }
             return (true, normalized);
         }

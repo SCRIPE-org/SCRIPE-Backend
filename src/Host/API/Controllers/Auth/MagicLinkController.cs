@@ -14,12 +14,16 @@ namespace API.Controllers;
 ///
 /// Flow:
 ///   1. POST /request  → Generate token, send email (always 200, enumeration-safe).
-///   2. User clicks link in email → browser hits /verify with the raw token.
-///   3. POST /verify   → Validate hash, issue JWT (same shape as password login).
+///   2. User clicks link in email → browser opens the (tenant-scoped or platform) /magic-link page.
+///   3. POST /verify   → Validate hash, atomically consume the single-use token, then either
+///      - issue a session (same shape as password login),
+///      - return <c>requiresWorkspaceSelection</c> + <c>availableWorkspaces</c> (token NOT yet consumed; call
+///        /verify again with the chosen encrypted <c>tenantId</c>), or
+///      - return <c>requires2FA</c> + <c>twoFactorPendingToken</c> (redeem via the 2FA verify endpoint, no password).
 ///
-/// Rate limits align with security-policy.md §3:
-///   Request: 3 / 15 min per email (same as password-reset).
-///   Verify:  5 / 15 min (brute-force protection, but tokens expire in 10 min anyway).
+/// Rate limits:
+///   Request: "password-reset" policy (5 / 15 min per IP) + per-account 60 s resend cooldown in the handler.
+///   Verify:  "Login" policy (brute-force protection; tokens are 256-bit and expire in 10 min anyway).
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -39,8 +43,9 @@ public sealed class MagicLinkController : ControllerBase
     /// </summary>
     [HttpPost("request")]
     [AllowAnonymous]
-    [EnableRateLimiting("Login")]
+    [EnableRateLimiting("password-reset")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> RequestMagicLink(
         [FromBody] MagicLinkRequestBody body,
         CancellationToken ct
@@ -58,13 +63,15 @@ public sealed class MagicLinkController : ControllerBase
     }
 
     /// <summary>
-    /// Verify a magic-link token and issue a JWT session on success.
+    /// Verify a magic-link token and issue a session, a workspace picker or a 2FA challenge.
     /// </summary>
     [HttpPost("verify")]
     [AllowAnonymous]
     [EnableRateLimiting("Login")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> VerifyMagicLink(
         [FromBody] MagicLinkVerifyBody body,
         CancellationToken ct
@@ -72,31 +79,22 @@ public sealed class MagicLinkController : ControllerBase
     {
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
         var result = await _mediator.Send(
-            new VerifyMagicLinkLoginCommand(body.Token, body.TenantId, body.DeviceInfo, ip),
+            new VerifyMagicLinkLoginCommand(
+                body.Token,
+                body.TenantId,
+                body.DeviceInfo,
+                ip,
+                body.StaySignedIn,
+                body.IsPlatformAdmin
+            ),
             ct
         );
 
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
         // Return the full auth response — CookieAuthMiddleware intercepts the body,
         // moves refreshToken into the httpOnly scr_refresh_token cookie, and strips it
-        // from the response body. Same pattern as AdminAuthController.Login.
-        var response = result.Value;
-
-        return this.ToIdempotentOkResult(
-            result,
-            new
-            {
-                accessToken = response.AccessToken,
-                refreshToken = response.RefreshToken,
-                expiresAt = response.ExpiresAt,
-                mustChangePassword = response.MustChangePassword,
-                defaultRedirectPath = response.DefaultRedirectPath,
-                userProfile = response.UserProfile,
-                requiresWorkspaceSelection = response.RequiresWorkspaceSelection,
-                availableWorkspaces = response.AvailableWorkspaces,
-            }
-        );
+        // (and staySignedIn) from the response body. Same pattern as AdminAuthController.Login.
+        // Challenge / workspace-picker responses carry an empty refreshToken and pass through untouched,
+        // including requires2FA + twoFactorPendingToken.
+        return this.ToIdempotentOkResult(result);
     }
 }

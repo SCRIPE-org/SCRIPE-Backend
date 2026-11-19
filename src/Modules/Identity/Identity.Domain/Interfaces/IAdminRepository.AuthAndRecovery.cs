@@ -104,6 +104,26 @@ public partial interface IAdminRepository
     );
 
     /// <summary>
+    /// Loads untracked, non-deleted admins by id (ambient tenant filters bypassed) with tenant and tenant settings.
+    /// Platform admin first, then ordered by tenant name. Used by the SSO workspace picker.
+    /// </summary>
+    Task<IReadOnlyList<Admin>> GetByIdsWithTenantAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Loads a tracked, non-deleted admin with its tenant by ID, bypassing ambient tenant query filters.
+    /// </summary>
+    Task<Admin?> GetByIdTrackedWithTenantAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Atomically redeems a magic-link token with one set-based UPDATE (clears hash and expiry on every row that
+    /// still holds an unexpired copy). Returns the affected-row count; 0 means replay, a lost race, or expiry.
+    /// </summary>
+    Task<int> TryConsumeMagicLinkTokenAsync(string tokenHash, CancellationToken ct = default);
+
+    /// <summary>
     /// Directly updates MagicLinkTokenHash and MagicLinkTokenExpiry for a set of admin IDs
     /// via a single SQL UPDATE, bypassing EF change tracking.
     /// Required because FindByEmailAcrossTenantsAsync returns AsNoTracking entities;

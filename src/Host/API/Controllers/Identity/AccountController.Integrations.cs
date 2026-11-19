@@ -45,10 +45,8 @@ public sealed partial class AccountController
     /// </summary>
     [HttpPost("integrations/pats/{patId}/roll")]
     [ProducesResponseType(typeof(CreatedAccountIntegrationItemResultDto), StatusCodes.Status200OK)]
-    public Task<IActionResult> RollPersonalAccessToken(
-        string patId,
-        CancellationToken ct
-    ) => SendIdempotentResult(new RollPersonalAccessTokenCommand(patId), ct);
+    public Task<IActionResult> RollPersonalAccessToken(string patId, CancellationToken ct) =>
+        SendIdempotentResult(new RollPersonalAccessTokenCommand(patId), ct);
 
     /// <summary>
     /// Revokes or deletes an integration item owned by the current administrator.

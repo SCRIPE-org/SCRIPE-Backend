@@ -33,13 +33,16 @@ public sealed class LinkAdminExternalAccountCommandHandler(
 
         if (idp.TenantId.HasValue && adminRepo is not null)
         {
-            var admin = await adminRepo.GetByIdAsync(request.AdminId, ct)
+            var admin =
+                await adminRepo.GetByIdAsync(request.AdminId, ct)
                 ?? await adminRepo.GetByIdIgnoreFiltersAsync(request.AdminId, ct);
             if (admin is null)
                 return Error.NotFound("Admin not found");
 
             if (admin.TenantId != idp.TenantId.Value)
-                return Error.Forbidden("Cannot link an identity provider belonging to another tenant");
+                return Error.Forbidden(
+                    "Cannot link an identity provider belonging to another tenant"
+                );
         }
 
         var existing = await externalLoginRepo.GetByProviderAsync(

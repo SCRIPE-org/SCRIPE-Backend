@@ -10,9 +10,11 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed record Verify2FACommand(
     string Identifier,
-    string Password,
+    string? Password,
     string TwoFactorCode,
-    string? TenantId = null
+    string? TenantId = null,
+    string? TwoFactorPendingToken = null,
+    bool StaySignedIn = false
 ) : ICommand<Verify2FAResult>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse
 {
     /// <summary>Gets the idempotency key for this request.</summary>

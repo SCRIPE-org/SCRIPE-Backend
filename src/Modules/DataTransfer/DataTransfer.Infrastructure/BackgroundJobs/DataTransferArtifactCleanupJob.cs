@@ -32,7 +32,10 @@ public sealed class DataTransferArtifactCleanupJob : IAutoRegisteredJob
         var cleaned = await orchestrator.CleanupExpiredArtifactsAsync(ct);
         if (cleaned > 0)
         {
-            _logger.LogInformation("Cleaned up {Count} expired DataTransfer job artifact(s).", cleaned);
+            _logger.LogInformation(
+                "Cleaned up {Count} expired DataTransfer job artifact(s).",
+                cleaned
+            );
         }
     }
 }

@@ -1,5 +1,5 @@
-using AstraFlow.Mediator;
 using AstraFlow.Assertions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Entitlements.Application.Abstractions;
@@ -130,9 +130,7 @@ public sealed class CreateTenantPlanCommandHandlerTests
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeTrue();
+        result.IsSuccess.Should().BeTrue();
         added.Should().NotBeNull();
         added!.Features.Should().BeEmpty();
     }

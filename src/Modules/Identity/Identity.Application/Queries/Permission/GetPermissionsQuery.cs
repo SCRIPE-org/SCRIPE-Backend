@@ -13,6 +13,7 @@ public sealed record GetPermissionsQuery(string? Category = null, string? Search
 {
     /// <summary>Gets the cache key identifying the cached result for this query.</summary>
     public string CacheKey => $"Permissions:all:{Category ?? "all"}:{Search ?? "none"}";
+
     /// <summary>Gets the duration for which the cached query result remains valid.</summary>
     public TimeSpan? Expiration => TimeSpan.FromMinutes(30);
 }

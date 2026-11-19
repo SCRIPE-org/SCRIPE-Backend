@@ -43,10 +43,9 @@ public static partial class BookingRequestMaps
         return new BookingRequestModel
         {
             Id = ids is not null ? ids.Encrypt(entity.Id) : entity.Id.ToString("D"),
-            ReservationId =
-                ids is not null
-                    ? ids.Encrypt(entity.ReservationId)
-                    : entity.ReservationId.ToString("D"),
+            ReservationId = ids is not null
+                ? ids.Encrypt(entity.ReservationId)
+                : entity.ReservationId.ToString("D"),
             CreatedAt = entity.CreatedAt,
             ModifiedAt = entity.ModifiedAt,
         };
@@ -55,20 +54,12 @@ public static partial class BookingRequestMaps
     /// <summary>
     /// Maps a domain <see cref="BookingRequest"/> entity to <see cref="BookingRequestResponse"/> via the compile-time <see cref="ToProjection"/> pipeline.
     /// </summary>
-    public static BookingRequestResponse ToResponse(
-        this BookingRequest entity,
-        SecureIdMapper ids
-    )
+    public static BookingRequestResponse ToResponse(this BookingRequest entity, SecureIdMapper ids)
     {
         ArgumentNullException.ThrowIfNull(ids);
         var dto = entity.ToModel(ids).ToProjection();
 
-        return new BookingRequestResponse(
-            dto.Id,
-            dto.ReservationId,
-            dto.CreatedAt,
-            dto.ModifiedAt
-        );
+        return new BookingRequestResponse(dto.Id, dto.ReservationId, dto.CreatedAt, dto.ModifiedAt);
     }
 
     /// <summary>

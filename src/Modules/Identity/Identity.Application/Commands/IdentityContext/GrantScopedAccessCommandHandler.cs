@@ -4,6 +4,8 @@ using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands.Admin;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Events;
 using Identity.Domain.Interfaces;
@@ -32,6 +34,8 @@ public sealed class GrantScopedAccessCommandHandler
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
+    private readonly IAdminRepository? _adminRepository;
+    private readonly IDataScopeService? _dataScopeService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="GrantScopedAccessCommandHandler"/> class.
@@ -44,7 +48,9 @@ public sealed class GrantScopedAccessCommandHandler
         IIdEncryptionService idEncryption,
         IAdminPermissionCache permissionCache,
         IPublisher publisher,
-        ILocalizer l
+        ILocalizer l,
+        IAdminRepository? adminRepository = null,
+        IDataScopeService? dataScopeService = null
     )
     {
         _scopeGrants = scopeGrants;
@@ -55,6 +61,8 @@ public sealed class GrantScopedAccessCommandHandler
         _permissionCache = permissionCache;
         _publisher = publisher;
         _l = l;
+        _adminRepository = adminRepository;
+        _dataScopeService = dataScopeService;
     }
 
     /// <summary>
@@ -84,6 +92,47 @@ public sealed class GrantScopedAccessCommandHandler
             );
         }
         var adminId = adminIdDecrypted.Value;
+        var isProtected = AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser);
+
+        if (!isProtected && adminId == _currentUser.Id.Value)
+        {
+            return AccountScopePolicyHelper.Forbidden(
+                _l,
+                ErrorCodes.Forbidden,
+                "identityContext.cannotGrantToSelf"
+            );
+        }
+
+        if (_adminRepository != null)
+        {
+            var targetAdmin = await _adminRepository.GetWithRolesAsync(adminId, ct);
+            if (targetAdmin is null || targetAdmin.IsDeleted || !targetAdmin.IsActive)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            }
+
+            if (!isProtected)
+            {
+                if (_dataScopeService != null)
+                {
+                    var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+                        "identity_context.scopes_manage",
+                        ct
+                    );
+                    if (!AdminMutationScopeGuard.CanMutateAccount(targetAdmin, accessibleTenantIds))
+                    {
+                        return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+                    }
+                }
+                else if (
+                    !_currentUser.TenantId.HasValue
+                    || targetAdmin.TenantId != _currentUser.TenantId
+                )
+                {
+                    return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+                }
+            }
+        }
 
         var permission = await _permissions.GetByCodeAsync(
             request.PermissionResource,
@@ -96,6 +145,61 @@ public sealed class GrantScopedAccessCommandHandler
                 ErrorCodes.NotFound,
                 _l["entity.notFound", new { entity = _l.Entity("permission") }]
             );
+        }
+
+        if (!isProtected)
+        {
+            if (
+                string.Equals(
+                    request.Scope,
+                    DataScope.AllTenants,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+            {
+                return AccountScopePolicyHelper.Forbidden(_l);
+            }
+
+            if (permission.PlatformOnly && _currentUser.TenantId.HasValue)
+            {
+                return AccountScopePolicyHelper.Forbidden(
+                    _l,
+                    ErrorCodes.PermissionEscalation,
+                    "auth.forbidden"
+                );
+            }
+
+            var permissionCode = $"{permission.Resource}.{permission.Action}";
+            if (!AccountScopePolicyHelper.HasPermission(_currentUser, permissionCode))
+            {
+                return AccountScopePolicyHelper.Forbidden(
+                    _l,
+                    ErrorCodes.PermissionEscalation,
+                    "auth.forbidden"
+                );
+            }
+
+            if (_dataScopeService != null && !_dataScopeService.CanAccessScope(request.Scope))
+            {
+                return AccountScopePolicyHelper.Forbidden(
+                    _l,
+                    ErrorCodes.PermissionEscalation,
+                    "auth.forbidden"
+                );
+            }
+
+            if (
+                _currentUser.PermissionScopes.TryGetValue(permissionCode, out var callerScope)
+                && AccountScopePolicyHelper.ScopeRank(request.Scope)
+                    > AccountScopePolicyHelper.ScopeRank(callerScope)
+            )
+            {
+                return AccountScopePolicyHelper.Forbidden(
+                    _l,
+                    ErrorCodes.PermissionEscalation,
+                    "auth.forbidden"
+                );
+            }
         }
 
         var grant = new ScopeGrant

@@ -469,7 +469,8 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
                         TenantId = DevSeedConstants.ArabContractorsTenantId,
                         CatalogItemId = acfcCatalogItem.Id,
                         Name = $"ACFC Facility Rental ({courtId:N})",
-                        Description = "Purchasable rental offering for Arab Contractors FC resource",
+                        Description =
+                            "Purchasable rental offering for Arab Contractors FC resource",
                         Status = OfferingStatus.Published,
                         PublishedAtUtc = DateTime.UtcNow.AddMonths(-8),
                         DefaultCurrencyCode = "EGP",

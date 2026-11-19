@@ -24,6 +24,7 @@ public partial class RoleRepository
     )
     {
         var query = AsNoTrackingIgnoreFilters()
+            .Where(r => !r.IsDeleted)
             .AsSplitQuery() // Prevent Cartesian explosion with multiple collection includes
             .Include(r => r.RolePermissions)
                 .ThenInclude(rp => rp.Permission)
@@ -191,8 +192,17 @@ public partial class RoleRepository
         if (roleIdList.Count == 0)
             return 0;
 
+        var context = (IdentityDbContext)Context;
         return await AsQueryable()
-            .Where(r => !r.IsDeleted && roleIdList.Contains(r.Id) && !r.IsSystem && r.IsDeletable)
+            .Where(r =>
+                !r.IsDeleted
+                && roleIdList.Contains(r.Id)
+                && !r.IsSystem
+                && r.IsDeletable
+                && !r.IsTenantSuperAdmin
+                && !r.IsDefaultRole
+                && !context.AdminRoles.Any(ar => ar.RoleId == r.Id && ar.IsActive && !ar.IsDeleted)
+            )
             .ExecuteUpdateAsync(
                 setters =>
                     setters

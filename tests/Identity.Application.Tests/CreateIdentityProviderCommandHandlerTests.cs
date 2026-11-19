@@ -135,6 +135,7 @@ public sealed class CreateIdentityProviderCommandHandlerTests
     public async Task Handle_ShouldSkipFeatureAndQuotaChecks_ForPlatformAdminWithNoTenant()
     {
         _currentUser.TenantId.Returns((Guid?)null);
+        _currentUser.IsSystemProtectedAdmin.Returns(true);
         _repository
             .SlugExistsAsync(
                 Arg.Any<string>(),

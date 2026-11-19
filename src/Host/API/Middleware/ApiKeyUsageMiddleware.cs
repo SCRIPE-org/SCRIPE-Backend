@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Security.Claims;
 using Core.Application.Abstractions;
 using Integrations.Domain.Entities;
@@ -36,6 +36,8 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         var keyHash = Convert.ToBase64String(hashedBytes);
 
         var apiKey = await db.Set<ApiKey>()
+            .IgnoreQueryFilters()
+            .AsNoTracking()
             .FirstOrDefaultAsync(k => k.KeyHash == keyHash && !k.IsDeleted);
 
         if (apiKey == null || !apiKey.IsCurrentlyActive)
@@ -91,7 +93,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             );
 
             context.Response.StatusCode = 429;
-            context.Response.Headers["Retry-After"] = secondsToNextMinute.ToString();
+            context.Response.Headers.RetryAfter = secondsToNextMinute.ToString();
             context.Response.Headers["X-RateLimit-Limit"] = effectiveLimit.ToString();
             context.Response.Headers["X-RateLimit-Remaining"] = "0";
             context.Response.Headers["X-RateLimit-Reset"] = new DateTimeOffset(resetTime)
@@ -166,7 +168,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
                 );
 
                 context.Response.StatusCode = 429;
-                context.Response.Headers["Retry-After"] = secondsToReset.ToString();
+                context.Response.Headers.RetryAfter = secondsToReset.ToString();
                 context.Response.Headers["X-Quota-Limit"] = apiKey.MonthlyQuota.Value.ToString();
                 context.Response.Headers["X-Quota-Remaining"] = "0";
                 context.Response.Headers["X-Quota-Reset"] = new DateTimeOffset(nextMonthStart)
@@ -199,12 +201,18 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             new Claim("admin", "true"),
             new Claim("tenantId", apiKey.TenantId.ToString()),
             new Claim("apiKey", "true"),
+            new Claim("auth_method", "api_key"),
         };
         var identity = new ClaimsIdentity(claims, "ApiKeyAuthentication");
         context.User = new ClaimsPrincipal(identity);
 
         // Prime the permission cache for downstream PermissionAuthorizationHandler
-        var scopeList = apiKey.Scopes.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();
+        var scopeList = apiKey
+            .Scopes.Split(
+                ',',
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+            )
+            .ToList();
         permissionCache.PrimeCache(apiKey.Id, new List<string>(), scopeList);
 
         // Record the request
@@ -278,6 +286,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
                 // Update LastUsedAt and LastUsedFromIp on the key
                 await scopedDb
                     .Set<ApiKey>()
+                    .IgnoreQueryFilters()
                     .Where(k => k.Id == apiKey.Id)
                     .ExecuteUpdateAsync(s =>
                         s.SetProperty(k => k.LastUsedAt, DateTime.UtcNow)
@@ -495,6 +504,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
 
                 await scopedDb
                     .Set<ApiKey>()
+                    .IgnoreQueryFilters()
                     .Where(k => k.Id == apiKey.Id)
                     .ExecuteUpdateAsync(s =>
                         s.SetProperty(k => k.LastUsedAt, DateTime.UtcNow)

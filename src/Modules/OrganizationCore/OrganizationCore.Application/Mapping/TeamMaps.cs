@@ -81,13 +81,7 @@ public static partial class TeamMaps
     public static TeamResponse ToResponse(this Team entity, SecureIdMapper ids)
     {
         var dto = entity.ToModel(ids).ToDto();
-        return new TeamResponse(
-            dto.Id,
-            dto.Name,
-            dto.DepartmentId,
-            dto.CreatedAt,
-            dto.ModifiedAt
-        );
+        return new TeamResponse(dto.Id, dto.Name, dto.DepartmentId, dto.CreatedAt, dto.ModifiedAt);
     }
 
     /// <summary>Maps a <see cref="Team"/> entity to <see cref="TeamListResponse"/> via <see cref="ToListDto"/>.</summary>

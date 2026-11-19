@@ -124,7 +124,10 @@ public static partial class CustomFieldMaps
     /// <summary>
     /// Maps a domain <see cref="CustomField"/> entity to <see cref="CustomFieldListResponse"/> via the compile-time <see cref="ToListDto"/> pipeline.
     /// </summary>
-    public static CustomFieldListResponse ToListResponse(this CustomField entity, SecureIdMapper ids)
+    public static CustomFieldListResponse ToListResponse(
+        this CustomField entity,
+        SecureIdMapper ids
+    )
     {
         var dto = entity.ToModel(ids).ToListDto();
 

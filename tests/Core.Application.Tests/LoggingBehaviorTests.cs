@@ -1,6 +1,6 @@
 using System.Diagnostics;
-using AstraFlow.Mediator;
 using AstraFlow.Assertions;
+using AstraFlow.Mediator;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Microsoft.Extensions.Logging;

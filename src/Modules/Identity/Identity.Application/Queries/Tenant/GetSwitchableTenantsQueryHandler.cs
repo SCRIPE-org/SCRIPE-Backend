@@ -52,13 +52,20 @@ public sealed class GetSwitchableTenantsQueryHandler
         CancellationToken ct
     )
     {
-        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("tenants.drill_down"))
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("tenants.drill_down")
+        )
         {
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
         }
 
         var page = Math.Max(1, request.Page);
-        var pageSize = Math.Clamp(request.PageSize, 1, PagedResult<SwitchableTenantResponse>.MaxPageSize);
+        var pageSize = Math.Clamp(
+            request.PageSize,
+            1,
+            PagedResult<SwitchableTenantResponse>.MaxPageSize
+        );
 
         var (authorized, accessibleTenantIds) = await ResolveAccessibleTenantIdsAsync(ct);
         if (!authorized)
@@ -95,9 +102,10 @@ public sealed class GetSwitchableTenantsQueryHandler
         return new PagedResult<SwitchableTenantResponse>(dtos, totalCount, page, pageSize);
     }
 
-    private async Task<(bool Authorized, IReadOnlyList<Guid>? TenantIds)> ResolveAccessibleTenantIdsAsync(
-        CancellationToken ct
-    )
+    private async Task<(
+        bool Authorized,
+        IReadOnlyList<Guid>? TenantIds
+    )> ResolveAccessibleTenantIdsAsync(CancellationToken ct)
     {
         var claimTenantId = _currentUser.ClaimTenantId;
         if (claimTenantId.HasValue)
@@ -141,7 +149,9 @@ public sealed class GetSwitchableTenantsQueryHandler
             if (
                 scopeGrant is not null
                 && scopeGrant.Scope.Trim().ToLowerInvariant()
-                    is "all" or "global" or DataScope.AllTenants
+                    is "all"
+                        or "global"
+                        or DataScope.AllTenants
             )
             {
                 return (true, null);

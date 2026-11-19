@@ -22,7 +22,9 @@ public static partial class DataTransferMaps
     /// Maps a <see cref="DataExchangeSavedPresetModel"/> to a <see cref="DataExchangeSavedPresetDto"/>.
     /// </summary>
     [AstraGenerateMapping]
-    public static partial DataExchangeSavedPresetDto ToPresetResponse(this DataExchangeSavedPresetModel model);
+    public static partial DataExchangeSavedPresetDto ToPresetResponse(
+        this DataExchangeSavedPresetModel model
+    );
 
     public static Guid IdentityGuid(Guid value) => value;
 
@@ -89,7 +91,8 @@ public static partial class DataTransferMaps
     /// <summary>
     /// Maps a <see cref="DataTransferJob"/> directly to a <see cref="DataTransferJobDto"/> via <see cref="ToModel(DataTransferJob)"/>.
     /// </summary>
-    public static DataTransferJobDto ToJobDto(this DataTransferJob job) => job.ToModel().ToJobResponse();
+    public static DataTransferJobDto ToJobDto(this DataTransferJob job) =>
+        job.ToModel().ToJobResponse();
 
     /// <summary>
     /// Converts domain entity <see cref="SavedMappingPreset"/> into <see cref="DataExchangeSavedPresetModel"/>

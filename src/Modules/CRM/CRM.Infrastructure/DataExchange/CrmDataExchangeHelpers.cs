@@ -1,6 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
 using Core.Application.Abstractions.Crm;
 using Core.Application.DataExchange;
 using CRM.Infrastructure.Persistence;
@@ -10,7 +8,7 @@ namespace CRM.Infrastructure.DataExchange;
 /// <summary>
 /// Shared helper primitives for CRM <see cref="IEntityDataExchangeProvider"/> implementations.
 /// </summary>
-internal static class CrmDataExchangeHelpers
+internal static partial class CrmDataExchangeHelpers
 {
     public static string? GetValue(IReadOnlyDictionary<string, string?> values, string key)
     {
@@ -68,9 +66,10 @@ internal static class CrmDataExchangeHelpers
         if (!timestamp.HasValue)
             return null;
 
-        var utc = timestamp.Value.Kind == DateTimeKind.Local
-            ? timestamp.Value.ToUniversalTime()
-            : timestamp.Value;
+        var utc =
+            timestamp.Value.Kind == DateTimeKind.Local
+                ? timestamp.Value.ToUniversalTime()
+                : timestamp.Value;
         return utc.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
     }
 
@@ -86,14 +85,29 @@ internal static class CrmDataExchangeHelpers
     )
     {
         TryAddColumn(row, selected, restricted, "CreatedAt", FormatUtcTimestamp(createdAt));
-        TryAddColumn(row, selected, restricted, "UpdatedAt", FormatUpdatedAt(createdAt, modifiedAt));
+        TryAddColumn(
+            row,
+            selected,
+            restricted,
+            "UpdatedAt",
+            FormatUpdatedAt(createdAt, modifiedAt)
+        );
     }
 
     public static bool TryParseDecimal(string? raw, out decimal value) =>
         SpreadsheetValueNormalizer.TryParseDecimalStrict(raw, out value);
 
-    public static bool TryParseUtcDateTime(string? raw, string? timeZoneId, out DateTime utcValue) =>
-        SpreadsheetValueNormalizer.TryParseDateTimeUtcStrict(raw, explicitFormat: null, sourceTimeZoneId: timeZoneId, out utcValue);
+    public static bool TryParseUtcDateTime(
+        string? raw,
+        string? timeZoneId,
+        out DateTime utcValue
+    ) =>
+        SpreadsheetValueNormalizer.TryParseDateTimeUtcStrict(
+            raw,
+            explicitFormat: null,
+            sourceTimeZoneId: timeZoneId,
+            out utcValue
+        );
 
     public static bool TryParseBool(string? raw, out bool value) =>
         SpreadsheetValueNormalizer.TryParseBooleanStrict(raw, out value);
@@ -120,7 +134,13 @@ internal static class CrmDataExchangeHelpers
 
         foreach (var candidate in Enum.GetValues<TEnum>())
         {
-            if (string.Equals(SpreadsheetValueNormalizer.NormalizeTokenKey(candidate.ToString()), normalizedKey, StringComparison.Ordinal))
+            if (
+                string.Equals(
+                    SpreadsheetValueNormalizer.NormalizeTokenKey(candidate.ToString()),
+                    normalizedKey,
+                    StringComparison.Ordinal
+                )
+            )
             {
                 value = candidate;
                 return true;
@@ -135,13 +155,19 @@ internal static class CrmDataExchangeHelpers
         ICrmPartyReadService? partyReadService,
         IEnumerable<Guid> partyIds,
         CancellationToken ct
-    ) => CrmDataExchangePartyBatchHelper.BatchResolvePartySummariesAsync(partyReadService, partyIds, ct);
+    ) =>
+        CrmDataExchangePartyBatchHelper.BatchResolvePartySummariesAsync(
+            partyReadService,
+            partyIds,
+            ct
+        );
 
     public static Task<Dictionary<Guid, string>> BatchResolvePartyNamesAsync(
         ICrmPartyReadService? partyReadService,
         IEnumerable<Guid> partyIds,
         CancellationToken ct
-    ) => CrmDataExchangePartyBatchHelper.BatchResolvePartyNamesAsync(partyReadService, partyIds, ct);
+    ) =>
+        CrmDataExchangePartyBatchHelper.BatchResolvePartyNamesAsync(partyReadService, partyIds, ct);
 
     public static Task<Dictionary<Guid, string>> BatchResolveAccountNamesAsync(
         CRMDbContext db,
@@ -149,156 +175,38 @@ internal static class CrmDataExchangeHelpers
         Guid tenantId,
         IEnumerable<Guid> accountIds,
         CancellationToken ct
-    ) => CrmDataExchangePartyBatchHelper.BatchResolveAccountNamesAsync(db, partyReadService, tenantId, accountIds, ct);
+    ) =>
+        CrmDataExchangePartyBatchHelper.BatchResolveAccountNamesAsync(
+            db,
+            partyReadService,
+            tenantId,
+            accountIds,
+            ct
+        );
 
-    public static Task<Dictionary<Guid, (string? Email, string? Phone)>> BatchResolvePartyPrimaryContactsAsync(
+    public static Task<
+        Dictionary<Guid, (string? Email, string? Phone)>
+    > BatchResolvePartyPrimaryContactsAsync(
         ICrmPartyReadService? partyReadService,
         IEnumerable<Guid> partyIds,
         CancellationToken ct
-    ) => CrmDataExchangePartyBatchHelper.BatchResolvePartyPrimaryContactsAsync(partyReadService, partyIds, ct);
+    ) =>
+        CrmDataExchangePartyBatchHelper.BatchResolvePartyPrimaryContactsAsync(
+            partyReadService,
+            partyIds,
+            ct
+        );
 
     public static Task<Dictionary<Guid, string>> BatchResolveLeadDisplayNamesAsync(
         CRMDbContext db,
         Guid tenantId,
         IEnumerable<Guid> leadIds,
         CancellationToken ct
-    ) => CrmDataExchangePartyBatchHelper.BatchResolveLeadDisplayNamesAsync(db, tenantId, leadIds, ct);
-
-    public static void CollectContactPointUpdates(
-        List<BatchPartyContactPointRequestItem> target,
-        Guid partyId,
-        DataExchangeExecutionContext context,
-        IReadOnlyDictionary<string, string?> values
-    )
-    {
-        if (partyId == Guid.Empty)
-            return;
-
-        if (HasMappedField(context, "Email") && NormalizeEmail(GetValue(values, "Email")) is { } email)
-            target.Add(new BatchPartyContactPointRequestItem(partyId, "Email", email, IsPrimary: true));
-
-        if (HasMappedField(context, "Phone") && NormalizePhone(GetValue(values, "Phone")) is { } phone)
-            target.Add(new BatchPartyContactPointRequestItem(partyId, "Phone", phone, IsPrimary: true));
-    }
-
-    public static async Task EnsurePartyContactPointsAsync(
-        ICrmPartyWriteFacade partyWriteFacade,
-        Guid partyId,
-        DataExchangeExecutionContext context,
-        IReadOnlyDictionary<string, string?> values,
-        CancellationToken ct
-    )
-    {
-        if (HasMappedField(context, "Email") && NormalizeEmail(GetValue(values, "Email")) is { } email)
-            await partyWriteFacade.EnsureContactPointAsync(partyId, "Email", email, true, ct);
-
-        if (HasMappedField(context, "Phone") && NormalizePhone(GetValue(values, "Phone")) is { } phone)
-            await partyWriteFacade.EnsureContactPointAsync(partyId, "Phone", phone, true, ct);
-    }
-
-    public static bool HasMappedField(DataExchangeExecutionContext context, string key) =>
-        context.MappedFields.Contains(key);
-
-    public static string ComputeStableCorrelationKey(Guid tenantId, Guid jobId, string entityKey, int rowNumber, string naturalKey)
-    {
-        var raw = $"{tenantId:N}:{jobId:N}:{entityKey}:{rowNumber}:{naturalKey}";
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw))).ToLowerInvariant();
-    }
-
-    public static DataExchangeRowValidationError Error(
-        DataExchangeRowPayload row,
-        string columnKey,
-        string code,
-        string message
-    ) => new(row.RowNumber, row.SheetName, columnKey, code, message);
-
-    public static void TryAddColumn(
-        IDictionary<string, string?> target,
-        IReadOnlySet<string>? selectedColumns,
-        IReadOnlySet<string> restrictedFields,
-        string key,
-        string? value
-    )
-    {
-        if (selectedColumns is { Count: > 0 } && !selectedColumns.Contains(key))
-            return;
-
-        target[key] = restrictedFields.Contains(key) ? null : value;
-    }
-
-    public static string? NormalizeEmail(string? raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw) || SpreadsheetValueNormalizer.IsNullPlaceholder(raw))
-            return null;
-
-        var normalized = SpreadsheetValueNormalizer.NormalizeEmailAddress(raw);
-        return string.IsNullOrWhiteSpace(normalized) ? null : normalized.ToLowerInvariant();
-    }
-
-    public static bool IsValidEmailAddress(string? raw, int maxLength = 256)
-    {
-        var normalized = NormalizeEmail(raw);
-        if (string.IsNullOrWhiteSpace(normalized) || normalized.Length > maxLength)
-            return false;
-
-        return System.Net.Mail.MailAddress.TryCreate(normalized, out var parsed)
-            && string.Equals(parsed.Address, normalized, StringComparison.OrdinalIgnoreCase);
-    }
-
-    public static string? NormalizePhone(string? raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw) || SpreadsheetValueNormalizer.IsNullPlaceholder(raw))
-            return null;
-
-        var normalized = SpreadsheetValueNormalizer.NormalizePhoneNumber(raw);
-        return string.IsNullOrWhiteSpace(normalized) ? null : normalized;
-    }
-
-    public static bool TryValidatePhoneNumber(string? raw, int maxLength, out string errorCode, out string errorMessage)
-    {
-        if (string.IsNullOrWhiteSpace(raw) || SpreadsheetValueNormalizer.IsNullPlaceholder(raw))
-        {
-            errorCode = string.Empty;
-            errorMessage = string.Empty;
-            return true;
-        }
-
-        var digitsNormalized = SpreadsheetValueNormalizer.NormalizeDigits(raw);
-        if (SpreadsheetValueNormalizer.LooksLikeScientificNotation(digitsNormalized))
-        {
-            errorCode = "SCIENTIFIC_NOTATION_CORRUPTION";
-            errorMessage = $"Phone value '{raw}' appears corrupted into scientific notation.";
-            return false;
-        }
-
-        if (digitsNormalized.Count(char.IsDigit) < 6)
-        {
-            errorCode = "INVALID_PHONE";
-            errorMessage = $"Phone value '{raw}' must contain at least 6 digits.";
-            return false;
-        }
-
-        var normalized = NormalizePhone(raw);
-        if (string.IsNullOrWhiteSpace(normalized) || normalized.Length > maxLength)
-        {
-            errorCode = "MAX_LENGTH_EXCEEDED";
-            errorMessage = $"Phone value '{raw}' exceeds maximum length of {maxLength}.";
-            return false;
-        }
-
-        errorCode = string.Empty;
-        errorMessage = string.Empty;
-        return true;
-    }
-
-    public static HashSet<string>? NormalizeSelectedColumns(IReadOnlyList<string>? selected)
-    {
-        if (selected is not { Count: > 0 })
-            return null;
-
-        var set = new HashSet<string>(selected, StringComparer.OrdinalIgnoreCase);
-        if (set.Any(c => c.StartsWith("cf:", StringComparison.OrdinalIgnoreCase)))
-            set.Add("Id");
-        return set;
-    }
+    ) =>
+        CrmDataExchangePartyBatchHelper.BatchResolveLeadDisplayNamesAsync(
+            db,
+            tenantId,
+            leadIds,
+            ct
+        );
 }

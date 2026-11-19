@@ -21,8 +21,8 @@ internal static class TenantUserLookupQueryHelper
         CancellationToken ct
     )
     {
-        var fuzzyPool = await dbContext.Admins
-            .AsNoTracking()
+        var fuzzyPool = await dbContext
+            .Admins.AsNoTracking()
             .Where(a => a.TenantId != null && a.TenantId == tenantId && !a.IsDeleted && a.IsActive)
             .OrderBy(a => a.FirstName)
             .ThenBy(a => a.LastName)
@@ -34,8 +34,8 @@ internal static class TenantUserLookupQueryHelper
                 a.LastName,
                 a.Username,
                 a.Email,
-                PrimaryRole = a.AdminRoles
-                    .Where(ar => !ar.IsDeleted)
+                PrimaryRole = a
+                    .AdminRoles.Where(ar => !ar.IsDeleted)
                     .Select(ar => ar.Role.NameEn)
                     .FirstOrDefault(),
             })
@@ -43,7 +43,8 @@ internal static class TenantUserLookupQueryHelper
 
         foreach (var a in fuzzyPool)
         {
-            var fullText = $"{a.FirstName} {a.LastName} {a.Username} {a.PrimaryRole} {(includeEmailInSearch ? a.Email : null)}";
+            var fullText =
+                $"{a.FirstName} {a.LastName} {a.Username} {a.PrimaryRole} {(includeEmailInSearch ? a.Email : null)}";
             if (IsFuzzyAssigneeMatch(fullText, normalizedSearch) && seenIds.Add(a.Id))
             {
                 results.Add(
@@ -51,7 +52,9 @@ internal static class TenantUserLookupQueryHelper
                         a.Id,
                         "user",
                         BuildDisplayName(a.FirstName, a.LastName, a.Username),
-                        string.IsNullOrWhiteSpace(a.PrimaryRole) ? "Workspace Member" : a.PrimaryRole,
+                        string.IsNullOrWhiteSpace(a.PrimaryRole)
+                            ? "Workspace Member"
+                            : a.PrimaryRole,
                         a.Email
                     )
                 );
@@ -61,8 +64,8 @@ internal static class TenantUserLookupQueryHelper
         if (results.Count >= clampedLimit)
             return;
 
-        var fuzzyUsers = await dbContext.Users
-            .AsNoTracking()
+        var fuzzyUsers = await dbContext
+            .Users.AsNoTracking()
             .Where(u => u.TenantId == tenantId && !u.IsDeleted && u.IsActive)
             .OrderBy(u => u.FirstName)
             .ThenBy(u => u.LastName)
@@ -79,7 +82,8 @@ internal static class TenantUserLookupQueryHelper
 
         foreach (var u in fuzzyUsers)
         {
-            var fullText = $"{u.FirstName} {u.LastName} {u.Username} {(includeEmailInSearch ? u.Email : null)}";
+            var fullText =
+                $"{u.FirstName} {u.LastName} {u.Username} {(includeEmailInSearch ? u.Email : null)}";
             if (IsFuzzyAssigneeMatch(fullText, normalizedSearch) && seenIds.Add(u.Id))
             {
                 results.Add(

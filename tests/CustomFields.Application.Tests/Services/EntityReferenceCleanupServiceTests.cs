@@ -254,9 +254,7 @@ public class EntityReferenceCleanupServiceTests
 
         context.EntityFieldValues.Remove(value);
         await context.SaveChangesAsync();
-        value
-            .IsDeleted.Should()
-            .BeTrue();
+        value.IsDeleted.Should().BeTrue();
 
         var result = await Service(context).ClearReferencesToAsync(TargetKey, targetId, default);
 

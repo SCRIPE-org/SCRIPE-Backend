@@ -169,7 +169,8 @@ internal static partial class DataExchangeMappingHelper
 
         if (ordered.Count < items.Count)
         {
-            var cycleKeys = Enumerable.Range(0, items.Count)
+            var cycleKeys = Enumerable
+                .Range(0, items.Count)
                 .Where(i => inDegree[i] > 0)
                 .Select(i => getEntityKey(items[i]))
                 .Distinct(StringComparer.OrdinalIgnoreCase)

@@ -84,9 +84,10 @@ public sealed class LookupCandidatePartiesQueryHandler
             );
         }
 
-        var purpose = normalizedFilterKind == "Person"
-            ? CrmPartyReadPurpose.ContactDirectoryAndDetail
-            : CrmPartyReadPurpose.AccountDirectoryAndDetail;
+        var purpose =
+            normalizedFilterKind == "Person"
+                ? CrmPartyReadPurpose.ContactDirectoryAndDetail
+                : CrmPartyReadPurpose.AccountDirectoryAndDetail;
 
         var restrictedContactFields =
             _restrictedFieldsResolver != null

@@ -51,7 +51,8 @@ public class CrmAccountPartyRefRepository
         string? search = null,
         string? tierCode = null,
         CancellationToken ct = default
-    ) => GetPagedMatchingPartyIdsAsync(page, pageSize, visibilityFilter, search, tierCode, null, ct);
+    ) =>
+        GetPagedMatchingPartyIdsAsync(page, pageSize, visibilityFilter, search, tierCode, null, ct);
 
     public async Task<(
         IReadOnlyList<CrmAccountPartyRef> Items,
@@ -94,8 +95,7 @@ public class CrmAccountPartyRefRepository
                 || (x.CommercialTierCode != null && x.CommercialTierCode.ToLower().Contains(s))
                 || (x.CommercialNotes != null && x.CommercialNotes.ToLower().Contains(s))
                 || (
-                    x.PreferredCurrencyCode != null
-                    && x.PreferredCurrencyCode.ToLower().Contains(s)
+                    x.PreferredCurrencyCode != null && x.PreferredCurrencyCode.ToLower().Contains(s)
                 )
             );
         }

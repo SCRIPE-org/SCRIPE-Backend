@@ -14,7 +14,8 @@ namespace Identity.Application.Commands.Account;
 /// <param name="Payload">Governance action request payload.</param>
 public sealed record CreateAccountGovernanceActionCommand(
     CreateAccountGovernanceActionRequest Payload
-) : ICommand<AccountDelegationItemDto>,
+)
+    : ICommand<AccountDelegationItemDto>,
         IIdempotentCommand,
         IInvalidatesCache,
         ISovereignSudoProtectedCommand

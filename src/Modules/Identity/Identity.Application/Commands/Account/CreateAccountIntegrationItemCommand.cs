@@ -14,7 +14,8 @@ namespace Identity.Application.Commands.Account;
 /// <param name="Payload">Integration item creation payload.</param>
 public sealed record CreateAccountIntegrationItemCommand(
     CreateAccountIntegrationItemRequest Payload
-) : ICommand<CreatedAccountIntegrationItemResultDto>,
+)
+    : ICommand<CreatedAccountIntegrationItemResultDto>,
         IIdempotentCommand,
         IContainsSecretsInResponse,
         IInvalidatesCache,

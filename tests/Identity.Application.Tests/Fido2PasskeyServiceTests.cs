@@ -2,8 +2,8 @@ using System.Formats.Cbor;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using AstraFlow.Mapper;
 using AstraFlow.Assertions;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -90,8 +90,9 @@ public sealed class Fido2PasskeyServiceTests
 
         var credId = RandomNumberGenerator.GetBytes(32);
         var rpIdHash = SHA256.HashData(Encoding.UTF8.GetBytes(RpId));
-        var aaguidBytes = (aaguid ?? Guid.Parse("6028b017-b1d4-4c02-b4b3-afcdafc96bb2"))
-            .ToByteArray(bigEndian: true);
+        var aaguidBytes = (
+            aaguid ?? Guid.Parse("6028b017-b1d4-4c02-b4b3-afcdafc96bb2")
+        ).ToByteArray(bigEndian: true);
 
         var authData = new List<byte>();
         authData.AddRange(rpIdHash);
@@ -214,7 +215,9 @@ public sealed class Fido2PasskeyServiceTests
         result.AttachmentMode.Should().Be(expectedCanonicalMode);
         result.ResolvedOrigin.Should().Be(Origin);
         result.Options.RpId.Should().Be(RpId);
-        result.Options.AuthenticatorSelection.AuthenticatorAttachment.Should().Be(expectedAttachment);
+        result
+            .Options.AuthenticatorSelection.AuthenticatorAttachment.Should()
+            .Be(expectedAttachment);
         result.Options.AuthenticatorSelection.ResidentKey.Should().Be(expectedResidentKey);
         result.OptionsJson.Should().NotBeNullOrWhiteSpace();
     }
@@ -603,7 +606,9 @@ public sealed class Fido2PasskeyServiceTests
         currentUser.Id.Returns(adminId);
 
         var sudoService = Substitute.For<ISudoService>();
-        sudoService.EnsureNotLockedOutAsync(adminId, Arg.Any<CancellationToken>()).Returns(Result.Success());
+        sudoService
+            .EnsureNotLockedOutAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
 
         var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
         var challengeRepo = Substitute.For<IWebAuthnChallengeRepository>();
@@ -613,7 +618,9 @@ public sealed class Fido2PasskeyServiceTests
 
         var challengeB64Url = WebAuthnChallengeHelper.ToBase64Url(new byte[] { 11, 22, 33, 44 });
         var clientDataJson = Convert.ToBase64String(
-            Encoding.UTF8.GetBytes($"{{\"type\":\"webauthn.get\",\"challenge\":\"{challengeB64Url}\"}}")
+            Encoding.UTF8.GetBytes(
+                $"{{\"type\":\"webauthn.get\",\"challenge\":\"{challengeB64Url}\"}}"
+            )
         );
 
         challengeRepo
@@ -686,9 +693,23 @@ public sealed class Fido2PasskeyServiceTests
         );
         await db.SaveChangesAsync();
 
-        (await repo.ConsumeAtomicallyAsync("bound-chal-1", "registration", adminId, Origin, null)).Should().BeNull();
-        (await repo.ConsumeAtomicallyAsync("bound-chal-1", "registration", adminId, Origin, "   ")).Should().BeNull();
-        (await repo.ConsumeAtomicallyAsync("bound-chal-1", "registration", adminId, Origin, "wrong-token")).Should().BeNull();
+        (await repo.ConsumeAtomicallyAsync("bound-chal-1", "registration", adminId, Origin, null))
+            .Should()
+            .BeNull();
+        (await repo.ConsumeAtomicallyAsync("bound-chal-1", "registration", adminId, Origin, "   "))
+            .Should()
+            .BeNull();
+        (
+            await repo.ConsumeAtomicallyAsync(
+                "bound-chal-1",
+                "registration",
+                adminId,
+                Origin,
+                "wrong-token"
+            )
+        )
+            .Should()
+            .BeNull();
 
         // Legitimate completion with the real token still succeeds because probes did not burn the row.
         var legitimate = await repo.ConsumeAtomicallyAsync(
@@ -829,13 +850,7 @@ public sealed class Fido2PasskeyServiceTests
 
         var jwtService = Substitute.For<IJwtService>();
         jwtService
-            .GenerateAdminToken(
-                adminId,
-                "ahly.admin",
-                tenantId,
-                Arg.Any<string?>(),
-                false
-            )
+            .GenerateAdminToken(adminId, "ahly.admin", tenantId, Arg.Any<string?>(), false)
             .Returns("tenant-passkey-jwt");
         jwtService.GenerateRefreshToken().Returns("tenant-passkey-refresh");
 

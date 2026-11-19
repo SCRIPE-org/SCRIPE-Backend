@@ -29,6 +29,7 @@ public sealed partial class RefreshTokenCommandHandler
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ILocalizer _l;
     private readonly IMapper _mapper;
+    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RefreshTokenCommandHandler"/> class.
@@ -44,7 +45,8 @@ public sealed partial class RefreshTokenCommandHandler
         IAccountRevocationCache accountRevocationCache,
         ISubscriptionStatusProvider subscriptionStatusProvider,
         ILocalizer localizer,
-        IMapper mapper
+        IMapper mapper,
+        ITenantRepository? tenantRepository = null
     )
     {
         _refreshTokenRepository = refreshTokenRepository;
@@ -58,6 +60,7 @@ public sealed partial class RefreshTokenCommandHandler
         _subscriptionStatusProvider = subscriptionStatusProvider;
         _l = localizer;
         _mapper = mapper;
+        _tenantRepository = tenantRepository;
     }
 
     /// <summary>

@@ -12,8 +12,8 @@ public sealed class ExternalLoginCommandValidator : AbstractValidator<ExternalLo
     /// </summary>
     public ExternalLoginCommandValidator()
     {
-        RuleFor(v => v.Provider).NotEmpty().MaximumLength(200);
-        RuleFor(v => v.Token).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Provider).NotEmpty().MaximumLength(50);
+        RuleFor(v => v.Token).NotEmpty().MaximumLength(8192);
         RuleFor(v => v.IpAddress).MaximumLength(200).When(v => v.IpAddress != null);
     }
 }

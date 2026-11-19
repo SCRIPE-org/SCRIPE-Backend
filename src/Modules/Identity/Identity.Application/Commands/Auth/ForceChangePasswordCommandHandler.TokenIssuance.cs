@@ -36,18 +36,22 @@ public sealed partial class ForceChangePasswordCommandHandler
             }
         }
 
+        if (_accountRevocationCache is not null)
+        {
+            await _accountRevocationCache.MarkRevokedAsync(admin.Id, ct);
+        }
+
         var staySignedIn = existingToken?.StaySignedIn ?? false;
         var newRefreshTokenValue = _jwtService.GenerateRefreshToken();
+        var issuedAt = DateTime.UtcNow.AddMilliseconds(2);
         var newRefreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
             AdminId = admin.Id,
             ImpersonatorAdminId = existingToken?.ImpersonatorAdminId,
             Token = newRefreshTokenValue,
-            CreatedAt = DateTime.UtcNow,
-            ExpiresAt = staySignedIn
-                ? DateTime.UtcNow.AddDays(7)
-                : DateTime.UtcNow.AddHours(24),
+            CreatedAt = issuedAt,
+            ExpiresAt = staySignedIn ? issuedAt.AddDays(7) : issuedAt.AddHours(24),
             StaySignedIn = staySignedIn,
             DeviceInfo = request.DeviceInfo ?? existingToken?.DeviceInfo,
             IpAddress = request.IpAddress ?? existingToken?.IpAddress,
@@ -67,6 +71,11 @@ public sealed partial class ForceChangePasswordCommandHandler
                     if (!revoked)
                         return false;
 
+                    await _refreshTokenRepository.RevokeAllForAdminAsync(
+                        admin.Id,
+                        "Password changed on forced first login",
+                        transactionCt
+                    );
                     await _refreshTokenRepository.AddAsync(newRefreshToken, transactionCt);
                     await _unitOfWork.SaveChangesAsync(transactionCt);
                     return true;
@@ -81,6 +90,11 @@ public sealed partial class ForceChangePasswordCommandHandler
         }
         else
         {
+            await _refreshTokenRepository.RevokeAllForAdminAsync(
+                admin.Id,
+                "Password changed on forced first login",
+                ct
+            );
             await _refreshTokenRepository.AddAsync(newRefreshToken, ct);
             await _unitOfWork.SaveChangesAsync(ct);
         }

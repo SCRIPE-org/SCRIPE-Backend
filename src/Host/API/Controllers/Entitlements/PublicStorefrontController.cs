@@ -1,4 +1,4 @@
-using API.Extensions;
+﻿using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Common;
@@ -58,7 +58,7 @@ public class PublicStorefrontController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var acceptLang = Request.Headers["Accept-Language"].ToString();
+        var acceptLang = Request.Headers.AcceptLanguage.ToString();
         var lang = acceptLang.StartsWith("ar", StringComparison.OrdinalIgnoreCase) ? "ar" : "en";
         var query = new GetPublicTenantPlansQuery(tenantCode, lang);
         var result = await _mediator.Send(query, ct);

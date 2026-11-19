@@ -17,7 +17,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "Workspaces",
                 type: "varbinary(16)",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "RowVersion",
@@ -25,7 +26,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "Users",
                 type: "varbinary(16)",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "RowVersion",
@@ -33,7 +35,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "UserGroups",
                 type: "varbinary(16)",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<DateTime>(
                 name: "CreatedAt",
@@ -41,28 +44,32 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "TenantThemeFavorites",
                 type: "datetime2",
                 nullable: false,
-                defaultValue: new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified));
+                defaultValue: new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified)
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "CreatedBy",
                 schema: "identity",
                 table: "TenantThemeFavorites",
                 type: "uniqueidentifier",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<DateTime>(
                 name: "ModifiedAt",
                 schema: "identity",
                 table: "TenantThemeFavorites",
                 type: "datetime2",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "ModifiedBy",
                 schema: "identity",
                 table: "TenantThemeFavorites",
                 type: "uniqueidentifier",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "RowVersion",
@@ -70,7 +77,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "TenantSettings",
                 type: "varbinary(16)",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "RowVersion",
@@ -78,7 +86,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "Tenants",
                 type: "varbinary(16)",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "RowVersion",
@@ -86,7 +95,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "TenantMenuOverrides",
                 type: "varbinary(16)",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "RowVersion",
@@ -94,7 +104,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "TenantDomains",
                 type: "varbinary(16)",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "RowVersion",
@@ -102,28 +113,32 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "SystemSettings",
                 type: "varbinary(16)",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "CreatedBy",
                 schema: "identity",
                 table: "SignupSessions",
                 type: "uniqueidentifier",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<DateTime>(
                 name: "ModifiedAt",
                 schema: "identity",
                 table: "SignupSessions",
                 type: "datetime2",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "ModifiedBy",
                 schema: "identity",
                 table: "SignupSessions",
                 type: "uniqueidentifier",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "RowVersion",
@@ -131,7 +146,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "Roles",
                 type: "varbinary(16)",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "RowVersion",
@@ -139,7 +155,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "OAuthApplications",
                 type: "varbinary(16)",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<DateTime>(
                 name: "CreatedAt",
@@ -147,28 +164,32 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "NotificationPreferences",
                 type: "datetime2",
                 nullable: false,
-                defaultValue: new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified));
+                defaultValue: new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified)
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "CreatedBy",
                 schema: "identity",
                 table: "NotificationPreferences",
                 type: "uniqueidentifier",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<DateTime>(
                 name: "DeletedAt",
                 schema: "identity",
                 table: "NotificationPreferences",
                 type: "datetime2",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "DeletedBy",
                 schema: "identity",
                 table: "NotificationPreferences",
                 type: "uniqueidentifier",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<bool>(
                 name: "IsActive",
@@ -176,7 +197,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "NotificationPreferences",
                 type: "bit",
                 nullable: false,
-                defaultValue: false);
+                defaultValue: false
+            );
 
             migrationBuilder.AddColumn<bool>(
                 name: "IsDeleted",
@@ -184,21 +206,24 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "NotificationPreferences",
                 type: "bit",
                 nullable: false,
-                defaultValue: false);
+                defaultValue: false
+            );
 
             migrationBuilder.AddColumn<DateTime>(
                 name: "ModifiedAt",
                 schema: "identity",
                 table: "NotificationPreferences",
                 type: "datetime2",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "ModifiedBy",
                 schema: "identity",
                 table: "NotificationPreferences",
                 type: "uniqueidentifier",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "Notes",
@@ -206,7 +231,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "NotificationPreferences",
                 type: "nvarchar(500)",
                 maxLength: 500,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "RowVersion",
@@ -214,7 +240,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "NotificationPreferences",
                 type: "varbinary(16)",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "RowVersion",
@@ -222,7 +249,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "MenuItems",
                 type: "varbinary(16)",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "RowVersion",
@@ -230,7 +258,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "LoginThemes",
                 type: "varbinary(16)",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "RowVersion",
@@ -238,7 +267,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "IdentityProviders",
                 type: "varbinary(16)",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "RowVersion",
@@ -246,7 +276,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "DashboardPresets",
                 type: "varbinary(16)",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "RowVersion",
@@ -254,7 +285,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "AdminSecurityProfiles",
                 type: "varbinary(16)",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "RowVersion",
@@ -262,7 +294,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "Admins",
                 type: "varbinary(16)",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "RowVersion",
@@ -270,7 +303,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "AdminPreferences",
                 type: "varbinary(16)",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "RowVersion",
@@ -278,7 +312,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "AdminPasskeys",
                 type: "varbinary(16)",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
         }
 
         /// <inheritdoc />
@@ -287,177 +322,192 @@ namespace Identity.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropColumn(
                 name: "RowVersion",
                 schema: "identity",
-                table: "Workspaces");
+                table: "Workspaces"
+            );
+
+            migrationBuilder.DropColumn(name: "RowVersion", schema: "identity", table: "Users");
 
             migrationBuilder.DropColumn(
                 name: "RowVersion",
                 schema: "identity",
-                table: "Users");
-
-            migrationBuilder.DropColumn(
-                name: "RowVersion",
-                schema: "identity",
-                table: "UserGroups");
+                table: "UserGroups"
+            );
 
             migrationBuilder.DropColumn(
                 name: "CreatedAt",
                 schema: "identity",
-                table: "TenantThemeFavorites");
+                table: "TenantThemeFavorites"
+            );
 
             migrationBuilder.DropColumn(
                 name: "CreatedBy",
                 schema: "identity",
-                table: "TenantThemeFavorites");
+                table: "TenantThemeFavorites"
+            );
 
             migrationBuilder.DropColumn(
                 name: "ModifiedAt",
                 schema: "identity",
-                table: "TenantThemeFavorites");
+                table: "TenantThemeFavorites"
+            );
 
             migrationBuilder.DropColumn(
                 name: "ModifiedBy",
                 schema: "identity",
-                table: "TenantThemeFavorites");
+                table: "TenantThemeFavorites"
+            );
 
             migrationBuilder.DropColumn(
                 name: "RowVersion",
                 schema: "identity",
-                table: "TenantSettings");
+                table: "TenantSettings"
+            );
+
+            migrationBuilder.DropColumn(name: "RowVersion", schema: "identity", table: "Tenants");
 
             migrationBuilder.DropColumn(
                 name: "RowVersion",
                 schema: "identity",
-                table: "Tenants");
+                table: "TenantMenuOverrides"
+            );
 
             migrationBuilder.DropColumn(
                 name: "RowVersion",
                 schema: "identity",
-                table: "TenantMenuOverrides");
+                table: "TenantDomains"
+            );
 
             migrationBuilder.DropColumn(
                 name: "RowVersion",
                 schema: "identity",
-                table: "TenantDomains");
-
-            migrationBuilder.DropColumn(
-                name: "RowVersion",
-                schema: "identity",
-                table: "SystemSettings");
+                table: "SystemSettings"
+            );
 
             migrationBuilder.DropColumn(
                 name: "CreatedBy",
                 schema: "identity",
-                table: "SignupSessions");
+                table: "SignupSessions"
+            );
 
             migrationBuilder.DropColumn(
                 name: "ModifiedAt",
                 schema: "identity",
-                table: "SignupSessions");
+                table: "SignupSessions"
+            );
 
             migrationBuilder.DropColumn(
                 name: "ModifiedBy",
                 schema: "identity",
-                table: "SignupSessions");
+                table: "SignupSessions"
+            );
+
+            migrationBuilder.DropColumn(name: "RowVersion", schema: "identity", table: "Roles");
 
             migrationBuilder.DropColumn(
                 name: "RowVersion",
                 schema: "identity",
-                table: "Roles");
-
-            migrationBuilder.DropColumn(
-                name: "RowVersion",
-                schema: "identity",
-                table: "OAuthApplications");
+                table: "OAuthApplications"
+            );
 
             migrationBuilder.DropColumn(
                 name: "CreatedAt",
                 schema: "identity",
-                table: "NotificationPreferences");
+                table: "NotificationPreferences"
+            );
 
             migrationBuilder.DropColumn(
                 name: "CreatedBy",
                 schema: "identity",
-                table: "NotificationPreferences");
+                table: "NotificationPreferences"
+            );
 
             migrationBuilder.DropColumn(
                 name: "DeletedAt",
                 schema: "identity",
-                table: "NotificationPreferences");
+                table: "NotificationPreferences"
+            );
 
             migrationBuilder.DropColumn(
                 name: "DeletedBy",
                 schema: "identity",
-                table: "NotificationPreferences");
+                table: "NotificationPreferences"
+            );
 
             migrationBuilder.DropColumn(
                 name: "IsActive",
                 schema: "identity",
-                table: "NotificationPreferences");
+                table: "NotificationPreferences"
+            );
 
             migrationBuilder.DropColumn(
                 name: "IsDeleted",
                 schema: "identity",
-                table: "NotificationPreferences");
+                table: "NotificationPreferences"
+            );
 
             migrationBuilder.DropColumn(
                 name: "ModifiedAt",
                 schema: "identity",
-                table: "NotificationPreferences");
+                table: "NotificationPreferences"
+            );
 
             migrationBuilder.DropColumn(
                 name: "ModifiedBy",
                 schema: "identity",
-                table: "NotificationPreferences");
+                table: "NotificationPreferences"
+            );
 
             migrationBuilder.DropColumn(
                 name: "Notes",
                 schema: "identity",
-                table: "NotificationPreferences");
+                table: "NotificationPreferences"
+            );
 
             migrationBuilder.DropColumn(
                 name: "RowVersion",
                 schema: "identity",
-                table: "NotificationPreferences");
+                table: "NotificationPreferences"
+            );
+
+            migrationBuilder.DropColumn(name: "RowVersion", schema: "identity", table: "MenuItems");
 
             migrationBuilder.DropColumn(
                 name: "RowVersion",
                 schema: "identity",
-                table: "MenuItems");
+                table: "LoginThemes"
+            );
 
             migrationBuilder.DropColumn(
                 name: "RowVersion",
                 schema: "identity",
-                table: "LoginThemes");
+                table: "IdentityProviders"
+            );
 
             migrationBuilder.DropColumn(
                 name: "RowVersion",
                 schema: "identity",
-                table: "IdentityProviders");
+                table: "DashboardPresets"
+            );
 
             migrationBuilder.DropColumn(
                 name: "RowVersion",
                 schema: "identity",
-                table: "DashboardPresets");
+                table: "AdminSecurityProfiles"
+            );
+
+            migrationBuilder.DropColumn(name: "RowVersion", schema: "identity", table: "Admins");
 
             migrationBuilder.DropColumn(
                 name: "RowVersion",
                 schema: "identity",
-                table: "AdminSecurityProfiles");
+                table: "AdminPreferences"
+            );
 
             migrationBuilder.DropColumn(
                 name: "RowVersion",
                 schema: "identity",
-                table: "Admins");
-
-            migrationBuilder.DropColumn(
-                name: "RowVersion",
-                schema: "identity",
-                table: "AdminPreferences");
-
-            migrationBuilder.DropColumn(
-                name: "RowVersion",
-                schema: "identity",
-                table: "AdminPasskeys");
+                table: "AdminPasskeys"
+            );
         }
     }
 }

@@ -34,6 +34,7 @@ public interface IBlackoutRepository : IRepository<Entity, Guid>
 
     /// <summary>Loads a non-tracked snapshot of the blackout identified by <paramref name="id"/>.</summary>
     Task<Entity?> GetSnapshotAsync(Guid id, CancellationToken ct = default);
+
     /// <summary>Loads a tracked blackout entity identified by <paramref name="id"/> for mutation.</summary>
     Task<Entity?> GetForUpdateAsync(Guid id, CancellationToken ct = default);
 

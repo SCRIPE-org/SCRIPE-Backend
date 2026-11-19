@@ -172,7 +172,10 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         _currentUser.ContextTenantId.Returns((Guid?)null);
         _currentUser.ClaimTenantId.Returns((Guid?)null);
 
-        var result = await _handler.Handle(new GetAuthorizedNavigationQuery(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetAuthorizedNavigationQuery(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.MenuItems.Should().ContainSingle(m => m.Slug == "platform-health");
@@ -214,7 +217,10 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         _currentUser.IsSuperAdmin.Returns(true);
         _currentUser.ContextTenantId.Returns(Guid.NewGuid());
 
-        var result = await _handler.Handle(new GetAuthorizedNavigationQuery(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetAuthorizedNavigationQuery(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.MenuItems.Should().BeEmpty();
@@ -325,7 +331,10 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         _currentUser.ContextTenantId.Returns((Guid?)null);
         _currentUser.ClaimTenantId.Returns((Guid?)null);
 
-        var result = await _handler.Handle(new GetAuthorizedNavigationQuery(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetAuthorizedNavigationQuery(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.MenuItems.Should().NotContain(m => m.Slug == "tenants");
@@ -369,7 +378,10 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         _currentUser.ContextTenantId.Returns((Guid?)null);
         _currentUser.ClaimTenantId.Returns((Guid?)null);
 
-        var result = await _handler.Handle(new GetAuthorizedNavigationQuery(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetAuthorizedNavigationQuery(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.MenuItems.Should().ContainSingle(m => m.Slug == "tenants");
@@ -411,7 +423,10 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         _currentUser.IsSuperAdmin.Returns(false);
         _currentUser.Permissions.Returns(Array.Empty<string>());
 
-        var result = await _handler.Handle(new GetAuthorizedNavigationQuery(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetAuthorizedNavigationQuery(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.MenuItems.Should().ContainSingle(m => m.Slug == "overview");

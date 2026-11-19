@@ -1,4 +1,4 @@
-using Fido2NetLib;
+﻿using Fido2NetLib;
 using Fido2NetLib.Objects;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Passkey;
@@ -57,7 +57,10 @@ public sealed partial class Fido2PasskeyService : IWebAuthnService
 
         // Bind Origins strictly to the resolved ceremony origin when verified/selected,
         // preventing cross-origin ceremony substitution while honoring configured allowlists.
-        var ceremonyOrigins = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { resolvedOrigin };
+        var ceremonyOrigins = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            resolvedOrigin,
+        };
 
         var config = new Fido2Configuration
         {
@@ -103,9 +106,9 @@ public sealed partial class Fido2PasskeyService : IWebAuthnService
             var request = _httpContextAccessor.HttpContext?.Request;
             if (request is not null)
             {
-                candidate = request.Headers["Origin"].FirstOrDefault();
+                candidate = request.Headers.Origin.FirstOrDefault();
                 if (string.IsNullOrWhiteSpace(candidate))
-                    candidate = request.Headers["Referer"].FirstOrDefault();
+                    candidate = request.Headers.Referer.FirstOrDefault();
             }
         }
 
@@ -136,7 +139,9 @@ public sealed partial class Fido2PasskeyService : IWebAuthnService
     private string ResolveAndValidateRpId(string resolvedOrigin)
     {
         if (!Uri.TryCreate(resolvedOrigin, UriKind.Absolute, out var originUri))
-            throw new InvalidOperationException($"Invalid resolved WebAuthn origin '{resolvedOrigin}'.");
+            throw new InvalidOperationException(
+                $"Invalid resolved WebAuthn origin '{resolvedOrigin}'."
+            );
 
         var originHost = originUri.Host.Trim().ToLowerInvariant();
         var allowedRpIds = new List<string>();

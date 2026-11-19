@@ -7,7 +7,8 @@ namespace Identity.Application.Queries.Dashboard;
 /// Get dashboard KPI summary counts.
 /// </summary>
 public sealed record GetDashboardSummaryQuery()
-    : IQuery<Result<DashboardSummaryResponse>>, IRequireFeature
+    : IQuery<Result<DashboardSummaryResponse>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Identity.Dashboard.Enabled";
 }

@@ -37,4 +37,37 @@ public class OidcUserInfo
     /// account outside its own tenant. See SCRIPE_System_Recovery_Master_Ledger.md SF-1.
     /// </summary>
     public Guid? TenantId { get; init; }
+
+    /// <summary>
+    /// <c>true</c> only when the IdP asserted the email is verified (<c>email_verified</c> / Entra <c>xms_edov</c> /
+    /// GitHub verified primary email). Unverified emails must never be used to auto-link an existing account.
+    /// </summary>
+    public bool EmailVerified { get; init; }
+
+    /// <summary>
+    /// <c>true</c> when the ID token proves multi-factor authentication
+    /// (<c>amr</c> contains <c>mfa</c>/<c>hwk</c>/<c>otp</c>/<c>swk</c>/<c>fido</c>, or an MFA <c>acr</c>).
+    /// </summary>
+    public bool MfaSatisfied { get; init; }
+
+    /// <summary>
+    /// Flow purpose recorded in the server-side state ticket: <see cref="ExternalAuthPurposes.Login"/> or
+    /// <see cref="ExternalAuthPurposes.Link"/>.
+    /// </summary>
+    public string Purpose { get; init; } = ExternalAuthPurposes.Login;
+
+    /// <summary>For <see cref="ExternalAuthPurposes.Link"/>: the admin the ticket was issued for.</summary>
+    public Guid? LinkAdminId { get; init; }
+
+    /// <summary>For <see cref="ExternalAuthPurposes.Link"/>: that admin's tenant (null for platform admins).</summary>
+    public Guid? LinkTenantId { get; init; }
+
+    /// <summary>Whether the IdP is configured to be trusted as an MFA source (<c>IdentityProvider.TrustIdpMfa</c>).</summary>
+    public bool TrustIdpMfa { get; init; }
+
+    /// <summary>Whether the IdP is enabled for administrator authentication (<c>IdentityProvider.EnabledForAdmins</c>).</summary>
+    public bool EnabledForAdmins { get; init; } = true;
+
+    /// <summary>Whether the IdP is enabled for end-user authentication (<c>IdentityProvider.EnabledForUsers</c>).</summary>
+    public bool EnabledForUsers { get; init; } = true;
 }

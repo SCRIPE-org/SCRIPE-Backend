@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Tenant;
@@ -49,7 +50,18 @@ public sealed class ResetBrandingToDefaultCommandHandler
 
         // ── System Admin ──
         if (!tenantId.HasValue)
+        {
+            if (
+                _currentUser.ContextTenantId.HasValue
+                || !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+                || !AccountScopePolicyHelper.HasPermission(_currentUser, "system_settings.update")
+            )
+            {
+                return AccountScopePolicyHelper.Forbidden(_l);
+            }
+
             return await HandleSystemReset(request.Type, ct);
+        }
 
         // ── Tenant Admin ──
         return await HandleTenantReset(tenantId.Value, request.Type, ct);

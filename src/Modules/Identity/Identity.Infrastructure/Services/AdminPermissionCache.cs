@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Core.Application.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -27,15 +28,34 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
 
     private CancellationTokenSource _globalEvictionSource = new();
     private readonly object _evictionLock = new();
+    private static readonly ConcurrentDictionary<Guid, DateTime> PendingDelegationBoundaries =
+        new();
+
+    internal static void RecordDelegationBoundary(Guid adminId, DateTime? boundaryUtc)
+    {
+        if (boundaryUtc is DateTime b && b > DateTime.UtcNow)
+        {
+            PendingDelegationBoundaries.AddOrUpdate(
+                adminId,
+                b,
+                (_, existing) => b < existing ? b : existing
+            );
+        }
+    }
 
     private const string PlatformOnlyCodesKey = "catalog:platform_only_permission_codes";
     private const string DefaultTenantKey = "catalog:default_active_tenant_id";
 
     private static string PermissionsKey(Guid adminId) => $"admin:{adminId}:permissions";
+
     private static string RolesKey(Guid adminId) => $"admin:{adminId}:roles";
+
     private static string RestrictedFieldsKey(Guid adminId) => $"admin:{adminId}:restricted_fields";
+
     private static string PermissionScopesKey(Guid adminId) => $"admin:{adminId}:permission_scopes";
-    private static string IsSystemProtectedKey(Guid adminId) => $"admin:{adminId}:is_system_protected";
+
+    private static string IsSystemProtectedKey(Guid adminId) =>
+        $"admin:{adminId}:is_system_protected";
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AdminPermissionCache"/> class.
@@ -63,12 +83,17 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
         CancellationToken ct = default
     )
     {
-        if (_cache.TryGetValue(PermissionsKey(adminId), out HashSet<string>? cached) && cached != null)
+        if (
+            _cache.TryGetValue(PermissionsKey(adminId), out HashSet<string>? cached)
+            && cached != null
+        )
             return cached;
 
         await LoadAndCacheAsync(adminId, ct);
 
-        return _cache.TryGetValue(PermissionsKey(adminId), out HashSet<string>? loaded) && loaded != null
+        return
+            _cache.TryGetValue(PermissionsKey(adminId), out HashSet<string>? loaded)
+            && loaded != null
             ? loaded
             : [];
     }
@@ -79,12 +104,17 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
         CancellationToken ct = default
     )
     {
-        if (_cache.TryGetValue(RolesKey(adminId), out IReadOnlyList<string>? cached) && cached != null)
+        if (
+            _cache.TryGetValue(RolesKey(adminId), out IReadOnlyList<string>? cached)
+            && cached != null
+        )
             return cached;
 
         await LoadAndCacheAsync(adminId, ct);
 
-        return _cache.TryGetValue(RolesKey(adminId), out IReadOnlyList<string>? loaded) && loaded != null
+        return
+            _cache.TryGetValue(RolesKey(adminId), out IReadOnlyList<string>? loaded)
+            && loaded != null
             ? loaded
             : [];
     }
@@ -96,7 +126,10 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
     )
     {
         if (
-            _cache.TryGetValue(RestrictedFieldsKey(adminId), out IReadOnlyDictionary<string, List<string>>? cached)
+            _cache.TryGetValue(
+                RestrictedFieldsKey(adminId),
+                out IReadOnlyDictionary<string, List<string>>? cached
+            )
             && cached != null
         )
         {
@@ -106,7 +139,10 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
         await LoadAndCacheAsync(adminId, ct);
 
         return
-            _cache.TryGetValue(RestrictedFieldsKey(adminId), out IReadOnlyDictionary<string, List<string>>? loaded)
+            _cache.TryGetValue(
+                RestrictedFieldsKey(adminId),
+                out IReadOnlyDictionary<string, List<string>>? loaded
+            )
             && loaded != null
             ? loaded
             : new Dictionary<string, List<string>>();
@@ -119,7 +155,10 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
     )
     {
         if (
-            _cache.TryGetValue(PermissionScopesKey(adminId), out IReadOnlyDictionary<string, string>? cached)
+            _cache.TryGetValue(
+                PermissionScopesKey(adminId),
+                out IReadOnlyDictionary<string, string>? cached
+            )
             && cached != null
         )
         {
@@ -129,7 +168,10 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
         await LoadAndCacheAsync(adminId, ct);
 
         return
-            _cache.TryGetValue(PermissionScopesKey(adminId), out IReadOnlyDictionary<string, string>? loaded)
+            _cache.TryGetValue(
+                PermissionScopesKey(adminId),
+                out IReadOnlyDictionary<string, string>? loaded
+            )
             && loaded != null
             ? loaded
             : new Dictionary<string, string>();
@@ -211,13 +253,26 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
         return null;
     }
 
-    private MemoryCacheEntryOptions CreateCacheOptions()
+    private MemoryCacheEntryOptions CreateCacheOptions(DateTime? absoluteBoundaryUtc = null)
     {
+        var now = DateTime.UtcNow;
+        var maxExpiry = now.AddMinutes(30);
         var options = new MemoryCacheEntryOptions
         {
             SlidingExpiration = TimeSpan.FromMinutes(10),
             AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(30),
         };
+
+        if (absoluteBoundaryUtc is DateTime boundary && boundary > now && boundary < maxExpiry)
+        {
+            options.AbsoluteExpirationRelativeToNow = null;
+            options.AbsoluteExpiration = boundary;
+            var remaining = boundary - now;
+            if (remaining < TimeSpan.FromMinutes(10))
+            {
+                options.SlidingExpiration = remaining;
+            }
+        }
 
         lock (_evictionLock)
         {

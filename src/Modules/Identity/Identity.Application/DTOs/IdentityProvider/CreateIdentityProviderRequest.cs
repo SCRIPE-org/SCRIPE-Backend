@@ -24,5 +24,7 @@ public sealed record CreateIdentityProviderRequest(
     string? IconUrl,
     string? ButtonColor,
     string? ButtonLabel,
-    int DisplayOrder = 0
+    int DisplayOrder = 0,
+    bool? IsActive = null,
+    bool? TrustIdpMfa = null
 );

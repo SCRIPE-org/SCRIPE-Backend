@@ -27,6 +27,7 @@ public sealed class BeginPasskeyRegistrationHandler
     private readonly ILogger<BeginPasskeyRegistrationHandler> _logger;
     private readonly IMemoryCache? _cache;
     private readonly IDistributedCache? _distributedCache;
+    private readonly ISudoService? _sudoService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="BeginPasskeyRegistrationHandler"/> class.
@@ -40,7 +41,8 @@ public sealed class BeginPasskeyRegistrationHandler
         IWebAuthnService webAuthnService,
         ILogger<BeginPasskeyRegistrationHandler> logger,
         IMemoryCache? cache = null,
-        IDistributedCache? distributedCache = null
+        IDistributedCache? distributedCache = null,
+        ISudoService? sudoService = null
     )
     {
         _currentUser = currentUser;
@@ -52,6 +54,7 @@ public sealed class BeginPasskeyRegistrationHandler
         _logger = logger;
         _cache = cache;
         _distributedCache = distributedCache;
+        _sudoService = sudoService;
     }
 
     /// <summary>
@@ -65,8 +68,27 @@ public sealed class BeginPasskeyRegistrationHandler
         var adminId = _currentUser.Id;
         if (!adminId.HasValue)
         {
-            _logger.LogWarning("Passkey registration begin rejected: missing authenticated admin context.");
+            _logger.LogWarning(
+                "Passkey registration begin rejected: missing authenticated admin context."
+            );
             return Error.Unauthorized(ErrorCodes.Unauthorized, "Authentication required");
+        }
+
+        if (_sudoService is not null)
+        {
+            var sudoOutcome = await _sudoService.ValidateCurrentSessionElevationAsync(
+                adminId.Value,
+                request.StepUpToken,
+                ct
+            );
+            if (!sudoOutcome.IsValid)
+            {
+                return Error.Forbidden(
+                    sudoOutcome.FailureCode ?? "Identity.SudoRequired",
+                    sudoOutcome.FailureMessage
+                        ?? "Cryptographic Sudo elevation is required before registering a passkey."
+                );
+            }
         }
 
         var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(adminId.Value, ct);

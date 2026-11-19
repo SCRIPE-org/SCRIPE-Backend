@@ -11,4 +11,8 @@ public sealed record GetIdentityProvidersQuery(
     int Page = 1,
     int PageSize = 20,
     string? Search = null
-) : IQuery<Result<PagedResult<IdentityProviderListResponse>>>;
+) : IQuery<Result<PagedResult<IdentityProviderListResponse>>>
+{
+    /// <summary>Explicit tenant scope (platform admin tenant-scoped endpoints only); null = caller's own scope.</summary>
+    public Guid? TargetTenantId { get; init; }
+}

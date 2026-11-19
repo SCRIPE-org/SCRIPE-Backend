@@ -45,7 +45,10 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
             .Returns(call =>
             {
                 var raw = call.Arg<string>();
-                if (string.IsNullOrWhiteSpace(raw) || !raw.StartsWith("enc_", StringComparison.Ordinal))
+                if (
+                    string.IsNullOrWhiteSpace(raw)
+                    || !raw.StartsWith("enc_", StringComparison.Ordinal)
+                )
                     return (Guid?)null;
                 return Guid.TryParseExact(raw[4..], "N", out var g) ? g : null;
             });
@@ -122,10 +125,18 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
         var partyWrite = Substitute.For<ICrmPartyWriteFacade>();
 
         partyWrite
-            .EnsureOrganizationPartyAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .EnsureOrganizationPartyAsync(
+                Arg.Any<string>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(orgPartyId);
         partyWrite
-            .EnsurePersonPartyAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .EnsurePersonPartyAsync(
+                Arg.Any<string>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(personPartyId);
 
         var handler = new LinkPartyToLeadCommandHandler(
@@ -156,9 +167,33 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
         var result = await handler.Handle(cmd, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await partyWrite.Received(1).EnsureContactPointAsync(personPartyId, "Email", "sami@alnassr.example", true, Arg.Any<CancellationToken>());
-        await partyWrite.Received(1).EnsureContactPointAsync(personPartyId, "Phone", "+966500000001", false, Arg.Any<CancellationToken>());
-        await partyWrite.DidNotReceive().EnsureContactPointAsync(orgPartyId, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await partyWrite
+            .Received(1)
+            .EnsureContactPointAsync(
+                personPartyId,
+                "Email",
+                "sami@alnassr.example",
+                true,
+                Arg.Any<CancellationToken>()
+            );
+        await partyWrite
+            .Received(1)
+            .EnsureContactPointAsync(
+                personPartyId,
+                "Phone",
+                "+966500000001",
+                false,
+                Arg.Any<CancellationToken>()
+            );
+        await partyWrite
+            .DidNotReceive()
+            .EnsureContactPointAsync(
+                orgPartyId,
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -189,22 +224,40 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
         leadRepo.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
 
         var accRepo = Substitute.For<ICrmAccountPartyRefRepository>();
-        accRepo.GetByPartyIdAsync(newOrgPartyId, Arg.Any<CancellationToken>()).Returns(
-            new CrmAccountPartyRef { Id = newAccountRefId, TenantId = _tenantId, PartyId = newOrgPartyId }
-        );
+        accRepo
+            .GetByPartyIdAsync(newOrgPartyId, Arg.Any<CancellationToken>())
+            .Returns(
+                new CrmAccountPartyRef
+                {
+                    Id = newAccountRefId,
+                    TenantId = _tenantId,
+                    PartyId = newOrgPartyId,
+                }
+            );
 
         var contactRepo = Substitute.For<ICrmContactPartyRefRepository>();
-        contactRepo.GetByPersonPartyIdAsync(newPersonPartyId, Arg.Any<CancellationToken>()).Returns(
-            new CrmContactPartyRef { Id = newContactRefId, TenantId = _tenantId, PersonPartyId = newPersonPartyId }
-        );
+        contactRepo
+            .GetByPersonPartyIdAsync(newPersonPartyId, Arg.Any<CancellationToken>())
+            .Returns(
+                new CrmContactPartyRef
+                {
+                    Id = newContactRefId,
+                    TenantId = _tenantId,
+                    PersonPartyId = newPersonPartyId,
+                }
+            );
 
         var partyRead = Substitute.For<ICrmPartyReadService>();
-        partyRead.GetPartySummaryAsync(newOrgPartyId, Arg.Any<CancellationToken>()).Returns(
-            new CrmPartyMaskedSummaryDto(newOrgPartyId, "New Org", null, "Organization", true)
-        );
-        partyRead.GetPartySummaryAsync(newPersonPartyId, Arg.Any<CancellationToken>()).Returns(
-            new CrmPartyMaskedSummaryDto(newPersonPartyId, "New Person", null, "Person", true)
-        );
+        partyRead
+            .GetPartySummaryAsync(newOrgPartyId, Arg.Any<CancellationToken>())
+            .Returns(
+                new CrmPartyMaskedSummaryDto(newOrgPartyId, "New Org", null, "Organization", true)
+            );
+        partyRead
+            .GetPartySummaryAsync(newPersonPartyId, Arg.Any<CancellationToken>())
+            .Returns(
+                new CrmPartyMaskedSummaryDto(newPersonPartyId, "New Person", null, "Person", true)
+            );
 
         var handler = new LinkPartyToLeadCommandHandler(
             leadRepo,
@@ -249,58 +302,163 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
         var accountId = Guid.NewGuid();
 
         _visibilityPolicy
-            .BuildVisibilityPredicate<CrmContactPartyRef>(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CrmActiveGrants>())
+            .BuildVisibilityPredicate<CrmContactPartyRef>(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CrmActiveGrants>()
+            )
             .Returns(_ => true);
         _visibilityPolicy
-            .BuildVisibilityPredicate<CrmAccountPartyRef>(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CrmActiveGrants>())
+            .BuildVisibilityPredicate<CrmAccountPartyRef>(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CrmActiveGrants>()
+            )
             .Returns(_ => true);
         _visibilityPolicy
-            .BuildVisibilityPredicate<CrmOpportunity>(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CrmActiveGrants>())
+            .BuildVisibilityPredicate<CrmOpportunity>(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CrmActiveGrants>()
+            )
             .Returns(_ => true);
 
         var partyRead = Substitute.For<ICrmPartyReadService>();
-        partyRead.SearchPartyIdsAsync("Sami", "Person", true, true, true, 500, Arg.Any<CancellationToken>())
+        partyRead
+            .SearchPartyIdsAsync(
+                "Sami",
+                "Person",
+                true,
+                true,
+                true,
+                500,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new[] { personPartyId });
-        partyRead.SearchPartyIdsAsync("Nassr", "Organization", true, true, true, 500, Arg.Any<CancellationToken>())
+        partyRead
+            .SearchPartyIdsAsync(
+                "Nassr",
+                "Organization",
+                true,
+                true,
+                true,
+                500,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new[] { orgPartyId });
-        partyRead.GetPartySummariesAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new Dictionary<Guid, CrmPartyMaskedSummaryDto>
-            {
-                [personPartyId] = new(personPartyId, "Sami Al-Jaber", null, "Person", true),
-                [orgPartyId] = new(orgPartyId, "Al-Nassr Commercial", null, "Organization", true),
-            });
+        partyRead
+            .GetPartySummariesAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new Dictionary<Guid, CrmPartyMaskedSummaryDto>
+                {
+                    [personPartyId] = new(personPartyId, "Sami Al-Jaber", null, "Person", true),
+                    [orgPartyId] = new(
+                        orgPartyId,
+                        "Al-Nassr Commercial",
+                        null,
+                        "Organization",
+                        true
+                    ),
+                }
+            );
 
         var contactRepo = Substitute.For<ICrmContactPartyRefRepository>();
-        var contactItem = new CrmContactPartyRef { Id = contactId, TenantId = _tenantId, PersonPartyId = personPartyId, JobTitleSnapshot = "CEO" };
-        contactRepo.GetPagedMatchingPartyIdsAsync(
-            1, 20, Arg.Any<Expression<Func<CrmContactPartyRef, bool>>?>(), "Sami", null,
-            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(personPartyId)), Arg.Any<CancellationToken>())
+        var contactItem = new CrmContactPartyRef
+        {
+            Id = contactId,
+            TenantId = _tenantId,
+            PersonPartyId = personPartyId,
+            JobTitleSnapshot = "CEO",
+        };
+        contactRepo
+            .GetPagedMatchingPartyIdsAsync(
+                1,
+                20,
+                Arg.Any<Expression<Func<CrmContactPartyRef, bool>>?>(),
+                "Sami",
+                null,
+                Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(personPartyId)),
+                Arg.Any<CancellationToken>()
+            )
             .Returns((new[] { contactItem }, 1));
 
         var accRepo = Substitute.For<ICrmAccountPartyRefRepository>();
-        var accItem = new CrmAccountPartyRef { Id = accountId, TenantId = _tenantId, PartyId = orgPartyId, CommercialTierCode = "VIP" };
-        accRepo.GetPagedMatchingPartyIdsAsync(
-            1, 20, Arg.Any<Expression<Func<CrmAccountPartyRef, bool>>?>(), "Nassr", null,
-            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(orgPartyId)), Arg.Any<CancellationToken>())
+        var accItem = new CrmAccountPartyRef
+        {
+            Id = accountId,
+            TenantId = _tenantId,
+            PartyId = orgPartyId,
+            CommercialTierCode = "VIP",
+        };
+        accRepo
+            .GetPagedMatchingPartyIdsAsync(
+                1,
+                20,
+                Arg.Any<Expression<Func<CrmAccountPartyRef, bool>>?>(),
+                "Nassr",
+                null,
+                Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(orgPartyId)),
+                Arg.Any<CancellationToken>()
+            )
             .Returns((new[] { accItem }, 1));
 
         var oppRepo = Substitute.For<ICrmOpportunityRepository>();
-        contactRepo.CountByAccountIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<Expression<Func<CrmContactPartyRef, bool>>>(), Arg.Any<CancellationToken>())
+        contactRepo
+            .CountByAccountIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<Expression<Func<CrmContactPartyRef, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new Dictionary<Guid, int>());
-        oppRepo.CountByAccountIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<Expression<Func<CrmOpportunity, bool>>>(), Arg.Any<CancellationToken>())
+        oppRepo
+            .CountByAccountIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<Expression<Func<CrmOpportunity, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new Dictionary<Guid, int>());
 
-        var contactsHandler = new GetContactsQueryHandler(contactRepo, accRepo, _visibilityPolicy, _currentUser, _idEncryption, partyRead, _restrictedFieldsResolver);
-        var contactsRes = await contactsHandler.Handle(new GetContactsQuery(Search: "Sami"), CancellationToken.None);
+        var contactsHandler = new GetContactsQueryHandler(
+            contactRepo,
+            accRepo,
+            _visibilityPolicy,
+            _currentUser,
+            _idEncryption,
+            partyRead,
+            _restrictedFieldsResolver
+        );
+        var contactsRes = await contactsHandler.Handle(
+            new GetContactsQuery(Search: "Sami"),
+            CancellationToken.None
+        );
 
         contactsRes.IsSuccess.Should().BeTrue();
         contactsRes.Value.Items.Should().ContainSingle(c => c.PersonLegalNameEn == "Sami Al-Jaber");
 
-        var accountsHandler = new GetAccountsQueryHandler(accRepo, contactRepo, oppRepo, _visibilityPolicy, _currentUser, _idEncryption, partyRead);
-        var accountsRes = await accountsHandler.Handle(new GetAccountsQuery(Search: "Nassr"), CancellationToken.None);
+        var accountsHandler = new GetAccountsQueryHandler(
+            accRepo,
+            contactRepo,
+            oppRepo,
+            _visibilityPolicy,
+            _currentUser,
+            _idEncryption,
+            partyRead
+        );
+        var accountsRes = await accountsHandler.Handle(
+            new GetAccountsQuery(Search: "Nassr"),
+            CancellationToken.None
+        );
 
         accountsRes.IsSuccess.Should().BeTrue();
-        accountsRes.Value.Items.Should().ContainSingle(a => a.PartyLegalNameEn == "Al-Nassr Commercial");
+        accountsRes
+            .Value.Items.Should()
+            .ContainSingle(a => a.PartyLegalNameEn == "Al-Nassr Commercial");
     }
 
     [Fact]
@@ -320,26 +478,68 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
             NameEn = "Lead Workflow",
             Stages = new List<CrmPipelineStage>
             {
-                new() { Id = stageNewId, TenantId = _tenantId, PipelineId = pipelineId, StageKey = "lead.new", SortOrder = 1, LabelEn = "New", StatusCategory = "todo" },
-                new() { Id = stageWorkId, TenantId = _tenantId, PipelineId = pipelineId, StageKey = "lead.working", SortOrder = 2, LabelEn = "Working", StatusCategory = "in_progress" },
-            },
-            TransitionsJson = JsonSerializer.Serialize(new[]
-            {
-                new
+                new()
                 {
-                    id = "tr-lead-work",
-                    nameEn = "Start Working",
-                    fromStageKeys = new[] { "lead.new" },
-                    toStageKey = "lead.working",
-                    catalogRules = new object[]
-                    {
-                        new { ruleTypeKey = "input.require_reason_and_note", category = "input" },
-                        new { ruleTypeKey = "action.create_followup_task", category = "actions", config = new Dictionary<string, string> { ["taskSubject"] = "Call Lead SLA", ["dueInDays"] = "1" } },
-                        new { ruleTypeKey = "action.update_field", category = "actions", config = new Dictionary<string, string> { ["fieldKey"] = "estimatedValue", ["value"] = "75000" } },
-                    },
-                    rules = new { allowRollback = true, promptForComment = true },
+                    Id = stageNewId,
+                    TenantId = _tenantId,
+                    PipelineId = pipelineId,
+                    StageKey = "lead.new",
+                    SortOrder = 1,
+                    LabelEn = "New",
+                    StatusCategory = "todo",
                 },
-            }),
+                new()
+                {
+                    Id = stageWorkId,
+                    TenantId = _tenantId,
+                    PipelineId = pipelineId,
+                    StageKey = "lead.working",
+                    SortOrder = 2,
+                    LabelEn = "Working",
+                    StatusCategory = "in_progress",
+                },
+            },
+            TransitionsJson = JsonSerializer.Serialize(
+                new[]
+                {
+                    new
+                    {
+                        id = "tr-lead-work",
+                        nameEn = "Start Working",
+                        fromStageKeys = new[] { "lead.new" },
+                        toStageKey = "lead.working",
+                        catalogRules = new object[]
+                        {
+                            new
+                            {
+                                ruleTypeKey = "input.require_reason_and_note",
+                                category = "input",
+                            },
+                            new
+                            {
+                                ruleTypeKey = "action.create_followup_task",
+                                category = "actions",
+                                config = new Dictionary<string, string>
+                                {
+                                    ["taskSubject"] = "Call Lead SLA",
+                                    ["dueInDays"] = "1",
+                                },
+                            },
+                            new
+                            {
+                                ruleTypeKey = "action.update_field",
+                                category = "actions",
+                                config = new Dictionary<string, string>
+                                {
+                                    ["fieldKey"] = "estimatedValue",
+                                    ["value"] = "75000",
+                                },
+                            },
+                        },
+                        rules = new { allowRollback = true, promptForComment = true },
+                    },
+                }
+            ),
         };
 
         var lead = new CrmLead
@@ -356,9 +556,13 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
         var leadRepo = Substitute.For<ICrmLeadRepository>();
         leadRepo.GetByIdAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
         var pipelineRepo = Substitute.For<ICrmPipelineRepository>();
-        pipelineRepo.GetByIdWithStagesAsync(pipelineId, Arg.Any<CancellationToken>()).Returns(pipeline);
+        pipelineRepo
+            .GetByIdWithStagesAsync(pipelineId, Arg.Any<CancellationToken>())
+            .Returns(pipeline);
         var activityRepo = Substitute.For<ICrmSalesActivityRepository>();
-        activityRepo.GetActivitiesByParentAsync(leadId, null, null, Arg.Any<CancellationToken>()).Returns(Array.Empty<CrmSalesActivity>());
+        activityRepo
+            .GetActivitiesByParentAsync(leadId, null, null, Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<CrmSalesActivity>());
 
         var handler = new MoveLeadStageCommandHandler(
             leadRepo,
@@ -380,15 +584,25 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
 
         // Providing valid reason executes follow-up task and updates field on Lead
         var validRes = await handler.Handle(
-            new MoveLeadStageCommand($"enc_{leadId:N}", "lead.working", Reason: "Qualified initial outreach call"),
+            new MoveLeadStageCommand(
+                $"enc_{leadId:N}",
+                "lead.working",
+                Reason: "Qualified initial outreach call"
+            ),
             CancellationToken.None
         );
         validRes.IsSuccess.Should().BeTrue();
         lead.EstimatedValue.Should().Be(75000m);
-        await activityRepo.Received(1).AddAsync(
-            Arg.Is<CrmSalesActivity>(a => a.LeadId == leadId && a.Summary == "Call Lead SLA" && a.ActivityKind == SalesActivityKind.FollowUpLinked),
-            Arg.Any<CancellationToken>()
-        );
+        await activityRepo
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CrmSalesActivity>(a =>
+                    a.LeadId == leadId
+                    && a.Summary == "Call Lead SLA"
+                    && a.ActivityKind == SalesActivityKind.FollowUpLinked
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -407,24 +621,44 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
             NameEn = "Quote Gate Pipeline",
             Stages = new List<CrmPipelineStage>
             {
-                new() { Id = Guid.NewGuid(), TenantId = _tenantId, PipelineId = pipelineId, StageKey = "default.proposal", SortOrder = 4, LabelEn = "Proposal", StatusCategory = "in_progress" },
-                new() { Id = Guid.NewGuid(), TenantId = _tenantId, PipelineId = pipelineId, StageKey = "default.negotiation", SortOrder = 5, LabelEn = "Negotiation", StatusCategory = "in_progress" },
-            },
-            TransitionsJson = JsonSerializer.Serialize(new[]
-            {
-                new
+                new()
                 {
-                    id = "tr-prop-neg",
-                    nameEn = "Enter Negotiation",
-                    fromStageKeys = new[] { "default.proposal" },
-                    toStageKey = "default.negotiation",
-                    catalogRules = new object[]
-                    {
-                        new { ruleTypeKey = "validate.active_quote", category = "validate" },
-                    },
-                    rules = new { allowRollback = true, promptForComment = false },
+                    Id = Guid.NewGuid(),
+                    TenantId = _tenantId,
+                    PipelineId = pipelineId,
+                    StageKey = "default.proposal",
+                    SortOrder = 4,
+                    LabelEn = "Proposal",
+                    StatusCategory = "in_progress",
                 },
-            }),
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = _tenantId,
+                    PipelineId = pipelineId,
+                    StageKey = "default.negotiation",
+                    SortOrder = 5,
+                    LabelEn = "Negotiation",
+                    StatusCategory = "in_progress",
+                },
+            },
+            TransitionsJson = JsonSerializer.Serialize(
+                new[]
+                {
+                    new
+                    {
+                        id = "tr-prop-neg",
+                        nameEn = "Enter Negotiation",
+                        fromStageKeys = new[] { "default.proposal" },
+                        toStageKey = "default.negotiation",
+                        catalogRules = new object[]
+                        {
+                            new { ruleTypeKey = "validate.active_quote", category = "validate" },
+                        },
+                        rules = new { allowRollback = true, promptForComment = false },
+                    },
+                }
+            ),
         };
 
         var opp = new CrmOpportunity
@@ -443,11 +677,17 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
 
         var oppRepo = Substitute.For<ICrmOpportunityRepository>();
         oppRepo.GetByIdWithTrackingAsync(oppId, Arg.Any<CancellationToken>()).Returns(opp);
-        oppRepo.GetContactRolesAsync(oppId, Arg.Any<CancellationToken>()).Returns(Array.Empty<CrmDealContactRole>());
-        oppRepo.GetStageHistoryAsync(oppId, Arg.Any<CancellationToken>()).Returns(Array.Empty<CrmOpportunityStageHistory>());
+        oppRepo
+            .GetContactRolesAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<CrmDealContactRole>());
+        oppRepo
+            .GetStageHistoryAsync(oppId, Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<CrmOpportunityStageHistory>());
 
         var pipelineRepo = Substitute.For<ICrmPipelineRepository>();
-        pipelineRepo.GetByIdWithStagesAsync(pipelineId, Arg.Any<CancellationToken>()).Returns(pipeline);
+        pipelineRepo
+            .GetByIdWithStagesAsync(pipelineId, Arg.Any<CancellationToken>())
+            .Returns(pipeline);
 
         var handler = new MoveOpportunityStageCommandHandler(
             oppRepo,

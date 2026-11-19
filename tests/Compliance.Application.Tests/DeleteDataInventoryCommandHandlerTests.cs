@@ -71,9 +71,7 @@ public sealed class DeleteDataInventoryCommandHandlerTests
             CancellationToken.None
         );
 
-        result
-            .IsSuccess.Should()
-            .BeFalse();
+        result.IsSuccess.Should().BeFalse();
         _repository.DidNotReceive().Delete(Arg.Any<DataInventoryItem>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -96,9 +94,7 @@ public sealed class DeleteDataInventoryCommandHandlerTests
             CancellationToken.None
         );
 
-        result
-            .IsSuccess.Should()
-            .BeTrue();
+        result.IsSuccess.Should().BeTrue();
         _repository.Received(1).Delete(item);
     }
 

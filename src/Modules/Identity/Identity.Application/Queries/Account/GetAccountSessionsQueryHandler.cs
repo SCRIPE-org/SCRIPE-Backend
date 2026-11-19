@@ -81,7 +81,8 @@ public sealed class GetAccountSessionsQueryHandler
             );
         }
 
-        var currentNodeId = nodes.FirstOrDefault(static n => n.IsCurrentSession)?.SessionId ?? string.Empty;
+        var currentNodeId =
+            nodes.FirstOrDefault(static n => n.IsCurrentSession)?.SessionId ?? string.Empty;
         return new AccountSessionsDto(nodes.Count, currentNodeId, nodes);
     }
 
@@ -90,7 +91,9 @@ public sealed class GetAccountSessionsQueryHandler
         bool isCurrent
     )
     {
-        var fallbackLabel = isCurrent ? "Current Administrator Session" : "Active Administrator Session";
+        var fallbackLabel = isCurrent
+            ? "Current Administrator Session"
+            : "Active Administrator Session";
         if (string.IsNullOrWhiteSpace(rawDeviceInfo))
         {
             return (fallbackLabel, "Unknown", "Unknown");
@@ -108,9 +111,15 @@ public sealed class GetAccountSessionsQueryHandler
                 var root = doc.RootElement;
                 if (root.TryGetProperty("device", out var d) && d.ValueKind == JsonValueKind.String)
                     explicitDevice = d.GetString();
-                if (root.TryGetProperty("userAgent", out var u) && u.ValueKind == JsonValueKind.String)
+                if (
+                    root.TryGetProperty("userAgent", out var u)
+                    && u.ValueKind == JsonValueKind.String
+                )
                     ua = u.GetString() ?? trimmed;
-                else if (root.TryGetProperty("browser", out var b) && b.ValueKind == JsonValueKind.String)
+                else if (
+                    root.TryGetProperty("browser", out var b)
+                    && b.ValueKind == JsonValueKind.String
+                )
                     ua = b.GetString() ?? trimmed;
             }
             catch (JsonException)
@@ -130,15 +139,27 @@ public sealed class GetAccountSessionsQueryHandler
 
     private static string DetectBrowser(string ua)
     {
-        if (ua.Contains("Edg/", StringComparison.OrdinalIgnoreCase) || ua.Contains("Edge", StringComparison.OrdinalIgnoreCase))
+        if (
+            ua.Contains("Edg/", StringComparison.OrdinalIgnoreCase)
+            || ua.Contains("Edge", StringComparison.OrdinalIgnoreCase)
+        )
             return "Microsoft Edge";
         if (ua.Contains("Firefox/", StringComparison.OrdinalIgnoreCase))
             return "Mozilla Firefox";
-        if (ua.Contains("Chrome/", StringComparison.OrdinalIgnoreCase) && !ua.Contains("Edg/", StringComparison.OrdinalIgnoreCase))
+        if (
+            ua.Contains("Chrome/", StringComparison.OrdinalIgnoreCase)
+            && !ua.Contains("Edg/", StringComparison.OrdinalIgnoreCase)
+        )
             return "Google Chrome";
-        if (ua.Contains("Safari/", StringComparison.OrdinalIgnoreCase) && !ua.Contains("Chrome/", StringComparison.OrdinalIgnoreCase))
+        if (
+            ua.Contains("Safari/", StringComparison.OrdinalIgnoreCase)
+            && !ua.Contains("Chrome/", StringComparison.OrdinalIgnoreCase)
+        )
             return "Apple Safari";
-        if (ua.Contains("curl", StringComparison.OrdinalIgnoreCase) || ua.Contains("Postman", StringComparison.OrdinalIgnoreCase))
+        if (
+            ua.Contains("curl", StringComparison.OrdinalIgnoreCase)
+            || ua.Contains("Postman", StringComparison.OrdinalIgnoreCase)
+        )
             return "API / CLI Client";
         return "Unknown";
     }
@@ -147,11 +168,17 @@ public sealed class GetAccountSessionsQueryHandler
     {
         if (ua.Contains("Windows", StringComparison.OrdinalIgnoreCase))
             return "Windows";
-        if (ua.Contains("Mac OS X", StringComparison.OrdinalIgnoreCase) || ua.Contains("Macintosh", StringComparison.OrdinalIgnoreCase))
+        if (
+            ua.Contains("Mac OS X", StringComparison.OrdinalIgnoreCase)
+            || ua.Contains("Macintosh", StringComparison.OrdinalIgnoreCase)
+        )
             return "macOS";
         if (ua.Contains("Android", StringComparison.OrdinalIgnoreCase))
             return "Android";
-        if (ua.Contains("iPhone", StringComparison.OrdinalIgnoreCase) || ua.Contains("iPad", StringComparison.OrdinalIgnoreCase))
+        if (
+            ua.Contains("iPhone", StringComparison.OrdinalIgnoreCase)
+            || ua.Contains("iPad", StringComparison.OrdinalIgnoreCase)
+        )
             return "iOS";
         if (ua.Contains("Linux", StringComparison.OrdinalIgnoreCase))
             return "Linux";

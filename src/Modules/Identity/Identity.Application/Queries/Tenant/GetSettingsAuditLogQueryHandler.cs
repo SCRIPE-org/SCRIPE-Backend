@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -53,6 +54,17 @@ public sealed class GetSettingsAuditLogQueryHandler
     )
     {
         var tenantId = _currentUser.TenantId; // null for system admin
+        if (
+            !tenantId.HasValue
+            && (
+                _currentUser.ContextTenantId.HasValue
+                || !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+                || !AccountScopePolicyHelper.HasPermission(_currentUser, "system_settings.view")
+            )
+        )
+        {
+            return AccountScopePolicyHelper.Forbidden(_l);
+        }
 
         var (items, totalCount) = await _customizationRepo.GetAuditLogPagedAsync(
             tenantId,

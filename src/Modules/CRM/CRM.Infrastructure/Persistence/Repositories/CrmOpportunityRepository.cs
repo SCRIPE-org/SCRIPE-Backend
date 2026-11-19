@@ -179,7 +179,11 @@ public class CrmOpportunityRepository : Repository<CrmOpportunity, Guid>, ICrmOp
             return Array.Empty<CrmDealContactRole>();
         }
 
-        var distinctIds = opportunityIds.Where(id => id != Guid.Empty).Distinct().Take(200).ToList();
+        var distinctIds = opportunityIds
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .Take(200)
+            .ToList();
         if (distinctIds.Count == 0)
         {
             return Array.Empty<CrmDealContactRole>();

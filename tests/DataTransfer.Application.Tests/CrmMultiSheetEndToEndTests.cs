@@ -45,15 +45,19 @@ public sealed class CrmMultiSheetEndToEndTests
         );
         inspect.IsSuccess.Should().BeTrue(inspect.Error?.Message);
         inspect.Value.Sheets.Should().HaveCount(5);
-        inspect.Value.Sheets.ToDictionary(s => s.SheetName, s => s.SuggestedEntityKey)
-            .Should().BeEquivalentTo(new Dictionary<string, string>
-            {
-                ["Activities"] = "crm.activity",
-                ["Opportunities"] = "crm.opportunity",
-                ["Leads"] = "crm.lead",
-                ["Contacts"] = "crm.contact",
-                ["Accounts"] = "crm.account",
-            });
+        inspect
+            .Value.Sheets.ToDictionary(s => s.SheetName, s => s.SuggestedEntityKey)
+            .Should()
+            .BeEquivalentTo(
+                new Dictionary<string, string>
+                {
+                    ["Activities"] = "crm.activity",
+                    ["Opportunities"] = "crm.opportunity",
+                    ["Leads"] = "crm.lead",
+                    ["Contacts"] = "crm.contact",
+                    ["Accounts"] = "crm.account",
+                }
+            );
 
         // Intentionally submit sheet mappings in reverse topological order:
         // Activities -> Opportunities -> Leads -> Contacts -> Accounts
@@ -81,7 +85,9 @@ public sealed class CrmMultiSheetEndToEndTests
         dryRun.IsSuccess.Should().BeTrue(dryRun.Error?.Message);
         dryRun.Value.QuotaPassed.Should().BeTrue();
         var dryOrder = dryRun.Value.SheetSummaries.Select(s => s.EntityKey).ToList();
-        dryOrder.OrderBy(x => x, StringComparer.Ordinal).ToArray()
+        dryOrder
+            .OrderBy(x => x, StringComparer.Ordinal)
+            .ToArray()
             .Should()
             .Equal(["crm.account", "crm.activity", "crm.contact", "crm.lead", "crm.opportunity"]);
         dryOrder.IndexOf("crm.account").Should().BeLessThan(dryOrder.IndexOf("crm.contact"));
@@ -120,16 +126,19 @@ public sealed class CrmMultiSheetEndToEndTests
         execute.Value.HasRejectedWorkbook.Should().BeTrue();
 
         // 3. Assert persisted cross-entity FK links in CRMDbContext & PartyKernelDbContext
-        var acc1 = await harness.CrmDb.AccountPartyRefs.AsNoTracking()
+        var acc1 = await harness
+            .CrmDb.AccountPartyRefs.AsNoTracking()
             .SingleAsync(a => a.CommercialTierCode == "Gold");
-        var acc2 = await harness.CrmDb.AccountPartyRefs.AsNoTracking()
+        var acc2 = await harness
+            .CrmDb.AccountPartyRefs.AsNoTracking()
             .SingleAsync(a => a.CommercialTierCode == "Platinum");
 
         var validLead = await harness.CrmDb.Leads.AsNoTracking().SingleAsync();
         validLead.Title.Should().Be("Academy Expansion Lead");
         validLead.Email.Should().Be("tariq@hilal.sa");
 
-        var opportunities = await harness.CrmDb.Opportunities.AsNoTracking()
+        var opportunities = await harness
+            .CrmDb.Opportunities.AsNoTracking()
             .OrderBy(o => o.Title)
             .ToListAsync();
         opportunities.Should().HaveCount(2);
@@ -144,7 +153,8 @@ public sealed class CrmMultiSheetEndToEndTests
         opp2.AccountId.Should().Be(acc2.Id);
         opp2.LeadId.Should().Be(validLead.Id);
 
-        var activities = await harness.CrmDb.SalesActivities.AsNoTracking()
+        var activities = await harness
+            .CrmDb.SalesActivities.AsNoTracking()
             .OrderBy(a => a.Summary)
             .ToListAsync();
         activities.Should().HaveCount(2);
@@ -163,27 +173,41 @@ public sealed class CrmMultiSheetEndToEndTests
 
         var contacts = await harness.CrmDb.ContactPartyRefs.AsNoTracking().ToListAsync();
         contacts.Should().HaveCount(2);
-        contacts.Select(c => c.PrimaryAccountId.GetValueOrDefault()).OrderBy(id => id).ToArray()
+        contacts
+            .Select(c => c.PrimaryAccountId.GetValueOrDefault())
+            .OrderBy(id => id)
+            .ToArray()
             .Should()
             .Equal([.. new[] { acc1.Id, acc2.Id }.OrderBy(id => id)]);
 
         // 4. Download and inspect the rejected.xlsx artifact for cascade diagnostics
-        var rejectedArtifact = await harness.Orchestrator.DownloadArtifactAsync(execute.Value.JobId, "rejected");
+        var rejectedArtifact = await harness.Orchestrator.DownloadArtifactAsync(
+            execute.Value.JobId,
+            "rejected"
+        );
         rejectedArtifact.IsSuccess.Should().BeTrue(rejectedArtifact.Error?.Message);
         using var rejMs = new MemoryStream();
         await rejectedArtifact.Value.Content.CopyToAsync(rejMs);
         rejMs.Position = 0;
         using var rejWb = new XLWorkbook(rejMs);
 
-        var oppRej = rejWb.Worksheets.FirstOrDefault(w => w.Name.StartsWith("Opportunities", StringComparison.OrdinalIgnoreCase));
+        var oppRej = rejWb.Worksheets.FirstOrDefault(w =>
+            w.Name.StartsWith("Opportunities", StringComparison.OrdinalIgnoreCase)
+        );
         oppRej.Should().NotBeNull();
         AssertSheetContainsDiagnostic(oppRej!, "PARENT_ROW_FAILED", "crm.lead:bad-email-address");
 
-        var actRej = rejWb.Worksheets.FirstOrDefault(w => w.Name.StartsWith("Activities", StringComparison.OrdinalIgnoreCase));
+        var actRej = rejWb.Worksheets.FirstOrDefault(w =>
+            w.Name.StartsWith("Activities", StringComparison.OrdinalIgnoreCase)
+        );
         actRej.Should().NotBeNull();
         // Act-3 deferred by broken Account OrganizationNameEn, Act-4 deferred by broken Lead Title secondary key
         AssertSheetContainsDiagnostic(actRej!, "PARENT_ROW_FAILED", "crm.account:Bad Account Co");
-        AssertSheetContainsDiagnostic(actRej!, "PARENT_ROW_FAILED", "crm.lead:Broken Lead Without Valid Email");
+        AssertSheetContainsDiagnostic(
+            actRej!,
+            "PARENT_ROW_FAILED",
+            "crm.lead:Broken Lead Without Valid Email"
+        );
     }
 
     [Fact]
@@ -194,7 +218,12 @@ public sealed class CrmMultiSheetEndToEndTests
 
         // Job 1: Seed Accounts, Contacts (with Arabic name), and Leads
         using var seedWb = BuildFollowUpSeedWorkbook();
-        var seedInspect = await harness.Orchestrator.InspectUploadAsync("crm.account", seedWb, "seed.xlsx", multiSheet: true);
+        var seedInspect = await harness.Orchestrator.InspectUploadAsync(
+            "crm.account",
+            seedWb,
+            "seed.xlsx",
+            multiSheet: true
+        );
         seedInspect.IsSuccess.Should().BeTrue(seedInspect.Error?.Message);
 
         var seedResult = await harness.Orchestrator.ExecuteImportAsync(
@@ -221,7 +250,12 @@ public sealed class CrmMultiSheetEndToEndTests
 
         // Job 2: Independent import referencing Job 1 records via DB lookup + ExternalLegacyKeyMaps (case-insensitive)
         using var followUpWb = BuildFollowUpChildWorkbook();
-        var followInspect = await harness.Orchestrator.InspectUploadAsync("crm.opportunity", followUpWb, "followup.xlsx", multiSheet: true);
+        var followInspect = await harness.Orchestrator.InspectUploadAsync(
+            "crm.opportunity",
+            followUpWb,
+            "followup.xlsx",
+            multiSheet: true
+        );
         followInspect.IsSuccess.Should().BeTrue(followInspect.Error?.Message);
 
         var followResult = await harness.Orchestrator.ExecuteImportAsync(
@@ -270,7 +304,10 @@ public sealed class CrmMultiSheetEndToEndTests
         );
         contactLookup.IsSuccess.Should().BeTrue();
         contactLookup.Value.Should().ContainKeys("Fahad Al-Dosari", "fahad@ittihad.sa");
-        contactLookup.Value["Fahad Al-Dosari"].Id.Should().Be(contactLookup.Value["fahad@ittihad.sa"].Id);
+        contactLookup
+            .Value["Fahad Al-Dosari"]
+            .Id.Should()
+            .Be(contactLookup.Value["fahad@ittihad.sa"].Id);
     }
 
     [Fact]
@@ -322,58 +359,101 @@ public sealed class CrmMultiSheetEndToEndTests
 
         var summariesMap = new Dictionary<Guid, CrmPartyMaskedSummaryDto>
         {
-            [accPartyId] = new(accPartyId, "Jeddah Sports Holdings", "شركة جدة القابضة", "Organization", true),
+            [accPartyId] = new(
+                accPartyId,
+                "Jeddah Sports Holdings",
+                "شركة جدة القابضة",
+                "Organization",
+                true
+            ),
             [contactParty1] = new(contactParty1, "Fahad Al-Dosari", "فهد الدوسري", "Person", true),
             [contactParty2] = new(contactParty2, "fahad@club.sa", "سارة علي", "Person", true),
         };
         var contactsMap = new Dictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>
         {
-            [contactParty1] = [new(Guid.NewGuid(), contactParty1, "Email", "fahad@club.sa", true, true)],
-            [contactParty2] = [new(Guid.NewGuid(), contactParty2, "Email", "sara@club.sa", true, true)],
+            [contactParty1] =
+            [
+                new(Guid.NewGuid(), contactParty1, "Email", "fahad@club.sa", true, true),
+            ],
+            [contactParty2] =
+            [
+                new(Guid.NewGuid(), contactParty2, "Email", "sara@club.sa", true, true),
+            ],
         };
 
         var partyRead = Substitute.For<ICrmPartyReadService>();
-        partyRead.GetPartySummaryAsync(accPartyId, Arg.Any<CancellationToken>()).Returns(summariesMap[accPartyId]);
-        partyRead.GetPartySummaryAsync(contactParty1, Arg.Any<CancellationToken>()).Returns(summariesMap[contactParty1]);
-        partyRead.GetPartyContactPointsAsync(contactParty1, Arg.Any<CancellationToken>()).Returns(contactsMap[contactParty1]);
-        // Deliberately give newer contact2 a LegalNameEn matching contact1's Email to confirm exact Email wins over name match
-        partyRead.GetPartySummaryAsync(contactParty2, Arg.Any<CancellationToken>()).Returns(summariesMap[contactParty2]);
-        partyRead.GetPartyContactPointsAsync(contactParty2, Arg.Any<CancellationToken>()).Returns(contactsMap[contactParty2]);
         partyRead
-            .GetPartySummariesBatchAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .GetPartySummaryAsync(accPartyId, Arg.Any<CancellationToken>())
+            .Returns(summariesMap[accPartyId]);
+        partyRead
+            .GetPartySummaryAsync(contactParty1, Arg.Any<CancellationToken>())
+            .Returns(summariesMap[contactParty1]);
+        partyRead
+            .GetPartyContactPointsAsync(contactParty1, Arg.Any<CancellationToken>())
+            .Returns(contactsMap[contactParty1]);
+        // Deliberately give newer contact2 a LegalNameEn matching contact1's Email to confirm exact Email wins over name match
+        partyRead
+            .GetPartySummaryAsync(contactParty2, Arg.Any<CancellationToken>())
+            .Returns(summariesMap[contactParty2]);
+        partyRead
+            .GetPartyContactPointsAsync(contactParty2, Arg.Any<CancellationToken>())
+            .Returns(contactsMap[contactParty2]);
+        partyRead
+            .GetPartySummariesBatchAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(ci =>
             {
                 var ids = ci.ArgAt<IReadOnlyCollection<Guid>>(0);
-                IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto> res = ids
-                    .Where(summariesMap.ContainsKey)
+                IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto> res = ids.Where(
+                        summariesMap.ContainsKey
+                    )
                     .ToDictionary(id => id, id => summariesMap[id]);
                 return Task.FromResult(res);
             });
         partyRead
-            .GetPartyContactPointsBatchAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .GetPartyContactPointsBatchAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(ci =>
             {
                 var ids = ci.ArgAt<IReadOnlyCollection<Guid>>(0);
-                IReadOnlyDictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>> res = ids
-                    .ToDictionary(
+                IReadOnlyDictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>> res =
+                    ids.ToDictionary(
                         id => id,
-                        id => contactsMap.TryGetValue(id, out var pts) ? pts : (IReadOnlyList<CrmPartyContactPointDto>)[]
+                        id =>
+                            contactsMap.TryGetValue(id, out var pts)
+                                ? pts
+                                : (IReadOnlyList<CrmPartyContactPointDto>)[]
                     );
                 return Task.FromResult(res);
             });
 
         var flsResolver = Substitute.For<IRestrictedFieldsResolver>();
-        flsResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        flsResolver
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
         var provider = new CrmEntityLookupProvider(crmDb, partyRead, flsResolver);
         var scope = EntityLookupScope.ForTenants([tenantId]);
 
-        var accRes = await provider.ResolveByNaturalKeysBatchAsync("crm.account", ["  شركة جدة القابضة  "], scope, CancellationToken.None);
+        var accRes = await provider.ResolveByNaturalKeysBatchAsync(
+            "crm.account",
+            ["  شركة جدة القابضة  "],
+            scope,
+            CancellationToken.None
+        );
         accRes.Should().ContainKey("شركة جدة القابضة");
         accRes["شركة جدة القابضة"].Item.Id.Should().Be(account.Id);
 
-        var conRes = await provider.ResolveByNaturalKeysBatchAsync("crm.contact", ["  فهد الدوسري ", "FAHAD@CLUB.SA", "سارة علي"], scope, CancellationToken.None);
+        var conRes = await provider.ResolveByNaturalKeysBatchAsync(
+            "crm.contact",
+            ["  فهد الدوسري ", "FAHAD@CLUB.SA", "سارة علي"],
+            scope,
+            CancellationToken.None
+        );
         conRes["فهد الدوسري"].Item.Id.Should().Be(contact1.Id);
         // Exact Email on contact1 wins over newer contact2's LegalNameEn
         conRes["FAHAD@CLUB.SA"].Item.Id.Should().Be(contact1.Id);
@@ -402,11 +482,19 @@ public sealed class CrmMultiSheetEndToEndTests
         }
         wb.Position = 0;
 
-        var inspect = await harness.Orchestrator.InspectUploadAsync("crm.lead", wb, "leads.xlsx", multiSheet: false);
+        var inspect = await harness.Orchestrator.InspectUploadAsync(
+            "crm.lead",
+            wb,
+            "leads.xlsx",
+            multiSheet: false
+        );
         inspect.IsSuccess.Should().BeTrue(inspect.Error?.Message);
 
-        var mappings = inspect.Value.Sheets[0].SuggestedMappings
-            .Where(m => !m.IsDiagnosticColumn && !string.IsNullOrWhiteSpace(m.TargetFieldKey))
+        var mappings = inspect
+            .Value.Sheets[0]
+            .SuggestedMappings.Where(m =>
+                !m.IsDiagnosticColumn && !string.IsNullOrWhiteSpace(m.TargetFieldKey)
+            )
             .Select(m => new DataExchangeColumnMapping(m.SourceColumnHeader, m.TargetFieldKey!))
             .ToList();
 
@@ -429,18 +517,22 @@ public sealed class CrmMultiSheetEndToEndTests
         execute.IsSuccess.Should().BeTrue(execute.Error?.Message);
         execute.Value.CommittedRows.Should().Be(1);
 
-        await harness.NotificationService.Received(1).SendAsync(
-            title: "Data Exchange Completed: Commercial Leads",
-            body: Arg.Is<string>(b => !string.IsNullOrEmpty(b) && b.Contains("Committed 1 row(s)")),
-            type: NotificationType.Success,
-            target: NotificationTarget.User,
-            userId: harness.CurrentUser.Id,
-            tenantId: tenantId,
-            category: NotificationCategory.System,
-            actionUrl: "/data-exchange",
-            metadataJson: Arg.Any<string?>(),
-            ct: Arg.Any<CancellationToken>()
-        );
+        await harness
+            .NotificationService.Received(1)
+            .SendAsync(
+                title: "Data Exchange Completed: Commercial Leads",
+                body: Arg.Is<string>(b =>
+                    !string.IsNullOrEmpty(b) && b.Contains("Committed 1 row(s)")
+                ),
+                type: NotificationType.Success,
+                target: NotificationTarget.User,
+                userId: harness.CurrentUser.Id,
+                tenantId: tenantId,
+                category: NotificationCategory.System,
+                actionUrl: "/data-exchange",
+                metadataJson: Arg.Any<string?>(),
+                ct: Arg.Any<CancellationToken>()
+            );
     }
 
     private sealed record RealCrmTestHarness(
@@ -497,16 +589,22 @@ public sealed class CrmMultiSheetEndToEndTests
         new CrmEntityTypeCatalog().Register(entityTypes);
 
         var flsResolver = Substitute.For<IRestrictedFieldsResolver>();
-        flsResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        flsResolver
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
         var dataScope = Substitute.For<IDataScopeService>();
-        dataScope.GetEffectiveScopeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        dataScope
+            .GetEffectiveScopeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(DataScope.OwnTenant);
-        dataScope.GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        dataScope
+            .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns<IReadOnlyList<Guid>?>(_ => new List<Guid> { tenantId });
 
-        IEntityLookupProvider[] lookupProviders = [new CrmEntityLookupProvider(crmDb, partyRead, flsResolver)];
+        IEntityLookupProvider[] lookupProviders =
+        [
+            new CrmEntityLookupProvider(crmDb, partyRead, flsResolver),
+        ];
         var lookupRegistry = new EntityLookupRegistry(
             lookupProviders,
             entityTypes,
@@ -516,14 +614,34 @@ public sealed class CrmMultiSheetEndToEndTests
         );
 
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
-        featureChecker.GetLimitAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+        featureChecker
+            .IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        featureChecker
+            .GetLimitAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
 
         var quotaCounter = Substitute.For<IQuotaCounterService>();
-        quotaCounter.GetQuotaStatusAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+        quotaCounter
+            .GetQuotaStatusAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new QuotaStatusSnapshot(false, 0, 0, -1, -1));
-        quotaCounter.TryReserveSlotsAsync(tenantId, Arg.Any<string>(), Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(ci => new QuotaReservationLeaseResult(true, Guid.NewGuid(), ci.ArgAt<int>(2), 1000, -1, null));
+        quotaCounter
+            .TryReserveSlotsAsync(
+                tenantId,
+                Arg.Any<string>(),
+                Arg.Any<int>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => new QuotaReservationLeaseResult(
+                true,
+                Guid.NewGuid(),
+                ci.ArgAt<int>(2),
+                1000,
+                -1,
+                null
+            ));
 
         var notificationService = Substitute.For<INotificationService>();
         var orchestrator = new DataExchangeOrchestrator(
@@ -560,16 +678,28 @@ public sealed class CrmMultiSheetEndToEndTests
         DataExchangeImportMode mode
     )
     {
-        var byName = inspectedSheets.ToDictionary(s => s.SheetName, StringComparer.OrdinalIgnoreCase);
+        var byName = inspectedSheets.ToDictionary(
+            s => s.SheetName,
+            StringComparer.OrdinalIgnoreCase
+        );
         var list = new List<DataExchangeSheetMappingInputDto>();
         foreach (var sheetName in orderedSheetNames)
         {
             var sheet = byName[sheetName];
-            var cols = sheet.SuggestedMappings
-                .Where(m => !m.IsDiagnosticColumn && !string.IsNullOrWhiteSpace(m.TargetFieldKey))
+            var cols = sheet
+                .SuggestedMappings.Where(m =>
+                    !m.IsDiagnosticColumn && !string.IsNullOrWhiteSpace(m.TargetFieldKey)
+                )
                 .Select(m => new DataExchangeColumnMapping(m.SourceColumnHeader, m.TargetFieldKey!))
                 .ToList();
-            list.Add(new DataExchangeSheetMappingInputDto(sheet.SheetName, sheet.SuggestedEntityKey!, mode, cols));
+            list.Add(
+                new DataExchangeSheetMappingInputDto(
+                    sheet.SheetName,
+                    sheet.SuggestedEntityKey!,
+                    mode,
+                    cols
+                )
+            );
         }
 
         return list;
@@ -586,10 +716,31 @@ public sealed class CrmMultiSheetEndToEndTests
             activities,
             ["ExternalKey", "ActivityKind", "Summary", "Account", "Lead", "Opportunity"],
             [
-                ["ACT-1", "CallLog", "Intro Call With Committee", "al-nassr sports holding", "  academy expansion lead  ", "pitch floodlights deal"],
-                ["ACT-2", "MeetingLog", "Stadium Walkthrough Notes", "نادي الهلال الرياضي", "lead-valid-1", "VIP Box Renewal"],
+                [
+                    "ACT-1",
+                    "CallLog",
+                    "Intro Call With Committee",
+                    "al-nassr sports holding",
+                    "  academy expansion lead  ",
+                    "pitch floodlights deal",
+                ],
+                [
+                    "ACT-2",
+                    "MeetingLog",
+                    "Stadium Walkthrough Notes",
+                    "نادي الهلال الرياضي",
+                    "lead-valid-1",
+                    "VIP Box Renewal",
+                ],
                 ["ACT-3", "Note", "Blocked On Bad Account", "Bad Account Co", "LEAD-VALID-1", ""],
-                ["ACT-4", "Note", "Blocked On Bad Lead Title", "", "Broken Lead Without Valid Email", ""],
+                [
+                    "ACT-4",
+                    "Note",
+                    "Blocked On Bad Lead Title",
+                    "",
+                    "Broken Lead Without Valid Email",
+                    "",
+                ],
             ]
         );
 
@@ -599,8 +750,22 @@ public sealed class CrmMultiSheetEndToEndTests
             opps,
             ["ExternalKey", "Title", "Account", "Lead", "DealKind", "EstimatedAmount"],
             [
-                ["OPP-1", "Pitch Floodlights Deal", "ACC-1", "  academy expansion lead  ", "NewBusiness", "150000"],
-                ["OPP-2", "VIP Box Renewal", "نادي الهلال الرياضي", "TARIQ@HILAL.SA", "Renewal", "90000"],
+                [
+                    "OPP-1",
+                    "Pitch Floodlights Deal",
+                    "ACC-1",
+                    "  academy expansion lead  ",
+                    "NewBusiness",
+                    "150000",
+                ],
+                [
+                    "OPP-2",
+                    "VIP Box Renewal",
+                    "نادي الهلال الرياضي",
+                    "TARIQ@HILAL.SA",
+                    "Renewal",
+                    "90000",
+                ],
                 ["OPP-3", "Blocked Email Opp", "", "bad-email-address", "Expansion", "50000"],
             ]
         );
@@ -611,8 +776,20 @@ public sealed class CrmMultiSheetEndToEndTests
             leads,
             ["ExternalKey", "Title", "Email", "CompanyName", "Status"],
             [
-                ["LEAD-VALID-1", "Academy Expansion Lead", "tariq@hilal.sa", "Al-Hilal Club", "New"],
-                ["LEAD-BAD-1", "Broken Lead Without Valid Email", "bad-email-address", "Broken Co", "New"],
+                [
+                    "LEAD-VALID-1",
+                    "Academy Expansion Lead",
+                    "tariq@hilal.sa",
+                    "Al-Hilal Club",
+                    "New",
+                ],
+                [
+                    "LEAD-BAD-1",
+                    "Broken Lead Without Valid Email",
+                    "bad-email-address",
+                    "Broken Co",
+                    "New",
+                ],
             ]
         );
 
@@ -622,7 +799,14 @@ public sealed class CrmMultiSheetEndToEndTests
             contacts,
             ["ExternalKey", "FullNameEn", "FullNameAr", "Email", "PrimaryAccount", "IsActive"],
             [
-                ["CON-1", "Layla Al-Mansour", "ليلى المنصور", "layla@nassr.sa", "Al-Nassr Sports Holding", "true"],
+                [
+                    "CON-1",
+                    "Layla Al-Mansour",
+                    "ليلى المنصور",
+                    "layla@nassr.sa",
+                    "Al-Nassr Sports Holding",
+                    "true",
+                ],
                 ["CON-2", "Omar Al-Harbi", "عمر الحربي", "omar@hilal.sa", "ACC-2", "نعم"],
                 ["CON-3", "Blocked Contact", "جهة محجوبة", "blocked@bad.sa", "ACC-BAD", "true"],
             ]
@@ -632,11 +816,39 @@ public sealed class CrmMultiSheetEndToEndTests
         var accounts = wb.Worksheets.Add("Accounts");
         WriteRows(
             accounts,
-            ["ExternalKey", "OrganizationNameEn", "OrganizationNameAr", "Email", "CommercialTierCode", "IsActive"],
             [
-                ["ACC-1", "Al-Nassr Sports Holding", "شركة النصر الرياضية", "commercial@nassr.sa", "Gold", "true"],
-                ["ACC-2", "Al-Hilal Sports Co", "نادي الهلال الرياضي", "info@hilal.sa", "Platinum", "true"],
-                ["ACC-BAD", "Bad Account Co", "حساب غير صالح", "not-a-valid-email", "Standard", "true"],
+                "ExternalKey",
+                "OrganizationNameEn",
+                "OrganizationNameAr",
+                "Email",
+                "CommercialTierCode",
+                "IsActive",
+            ],
+            [
+                [
+                    "ACC-1",
+                    "Al-Nassr Sports Holding",
+                    "شركة النصر الرياضية",
+                    "commercial@nassr.sa",
+                    "Gold",
+                    "true",
+                ],
+                [
+                    "ACC-2",
+                    "Al-Hilal Sports Co",
+                    "نادي الهلال الرياضي",
+                    "info@hilal.sa",
+                    "Platinum",
+                    "true",
+                ],
+                [
+                    "ACC-BAD",
+                    "Bad Account Co",
+                    "حساب غير صالح",
+                    "not-a-valid-email",
+                    "Standard",
+                    "true",
+                ],
             ]
         );
 
@@ -651,18 +863,45 @@ public sealed class CrmMultiSheetEndToEndTests
         using var wb = new XLWorkbook();
         WriteRows(
             wb.Worksheets.Add("Accounts"),
-            ["ExternalKey", "OrganizationNameEn", "OrganizationNameAr", "Email", "CommercialTierCode", "IsActive"],
-            [["SEED-ACC-1", "Al-Ittihad Club", "نادي الاتحاد", "corp@ittihad.sa", "Enterprise", "true"]]
+            [
+                "ExternalKey",
+                "OrganizationNameEn",
+                "OrganizationNameAr",
+                "Email",
+                "CommercialTierCode",
+                "IsActive",
+            ],
+            [
+                [
+                    "SEED-ACC-1",
+                    "Al-Ittihad Club",
+                    "نادي الاتحاد",
+                    "corp@ittihad.sa",
+                    "Enterprise",
+                    "true",
+                ],
+            ]
         );
         WriteRows(
             wb.Worksheets.Add("Contacts"),
             ["ExternalKey", "FullNameEn", "FullNameAr", "Email", "PrimaryAccount", "IsActive"],
-            [["SEED-CON-1", "Fahad Al-Dosari", "فهد الدوسري", "fahad@ittihad.sa", "SEED-ACC-1", "true"]]
+            [
+                [
+                    "SEED-CON-1",
+                    "Fahad Al-Dosari",
+                    "فهد الدوسري",
+                    "fahad@ittihad.sa",
+                    "SEED-ACC-1",
+                    "true",
+                ],
+            ]
         );
         WriteRows(
             wb.Worksheets.Add("Leads"),
             ["ExternalKey", "Title", "Email", "Status"],
-            [["SEED-LEAD-1", "Stadium LED Sponsorship", "sponsor@club.sa", "New"]]
+            [
+                ["SEED-LEAD-1", "Stadium LED Sponsorship", "sponsor@club.sa", "New"],
+            ]
         );
         wb.SaveAs(ms);
         ms.Position = 0;
@@ -676,12 +915,30 @@ public sealed class CrmMultiSheetEndToEndTests
         WriteRows(
             wb.Worksheets.Add("Opportunities"),
             ["ExternalKey", "Title", "Account", "Lead", "DealKind", "EstimatedAmount"],
-            [["FOLLOW-OPP-1", "Follow-Up LED Deal", "seed-acc-1", "  stadium led sponsorship  ", "NewBusiness", "200000"]]
+            [
+                [
+                    "FOLLOW-OPP-1",
+                    "Follow-Up LED Deal",
+                    "seed-acc-1",
+                    "  stadium led sponsorship  ",
+                    "NewBusiness",
+                    "200000",
+                ],
+            ]
         );
         WriteRows(
             wb.Worksheets.Add("Activities"),
             ["ExternalKey", "ActivityKind", "Summary", "Account", "Lead", "Opportunity"],
-            [["FOLLOW-ACT-1", "MeetingLog", "Follow-Up Deal Kickoff", "  al-ittihad club  ", "Stadium LED Sponsorship", "Follow-Up LED Deal"]]
+            [
+                [
+                    "FOLLOW-ACT-1",
+                    "MeetingLog",
+                    "Follow-Up Deal Kickoff",
+                    "  al-ittihad club  ",
+                    "Stadium LED Sponsorship",
+                    "Follow-Up LED Deal",
+                ],
+            ]
         );
         wb.SaveAs(ms);
         ms.Position = 0;
@@ -704,24 +961,47 @@ public sealed class CrmMultiSheetEndToEndTests
         }
     }
 
-    private static void AssertSheetContainsDiagnostic(IXLWorksheet sheet, string expectedErrorCode, string expectedCascadeRef)
+    private static void AssertSheetContainsDiagnostic(
+        IXLWorksheet sheet,
+        string expectedErrorCode,
+        string expectedCascadeRef
+    )
     {
         var lastCol = sheet.LastColumnUsed()?.ColumnNumber() ?? 0;
         var lastRow = sheet.LastRowUsed()?.RowNumber() ?? 0;
         lastCol.Should().BeGreaterThan(0);
         lastRow.Should().BeGreaterThan(1);
 
-        var headers = Enumerable.Range(1, lastCol)
-            .ToDictionary(c => sheet.Cell(1, c).GetString(), c => c, StringComparer.OrdinalIgnoreCase);
+        var headers = Enumerable
+            .Range(1, lastCol)
+            .ToDictionary(
+                c => sheet.Cell(1, c).GetString(),
+                c => c,
+                StringComparer.OrdinalIgnoreCase
+            );
         headers.Should().ContainKeys("_ErrorCode", "_CascadeParentRef");
 
         var errCol = headers["_ErrorCode"];
         var cascadeCol = headers["_CascadeParentRef"];
-        var matched = Enumerable.Range(2, lastRow - 1).Any(r =>
-            string.Equals(sheet.Cell(r, errCol).GetString(), expectedErrorCode, StringComparison.OrdinalIgnoreCase)
-            && string.Equals(sheet.Cell(r, cascadeCol).GetString(), expectedCascadeRef, StringComparison.OrdinalIgnoreCase)
-        );
-        matched.Should().BeTrue($"expected row with _ErrorCode='{expectedErrorCode}' and _CascadeParentRef='{expectedCascadeRef}' in sheet '{sheet.Name}'");
+        var matched = Enumerable
+            .Range(2, lastRow - 1)
+            .Any(r =>
+                string.Equals(
+                    sheet.Cell(r, errCol).GetString(),
+                    expectedErrorCode,
+                    StringComparison.OrdinalIgnoreCase
+                )
+                && string.Equals(
+                    sheet.Cell(r, cascadeCol).GetString(),
+                    expectedCascadeRef,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            );
+        matched
+            .Should()
+            .BeTrue(
+                $"expected row with _ErrorCode='{expectedErrorCode}' and _CascadeParentRef='{expectedCascadeRef}' in sheet '{sheet.Name}'"
+            );
     }
 
     private sealed class FullAccessTestCurrentUser(Guid tenantId) : ICurrentUser
@@ -740,15 +1020,23 @@ public sealed class CrmMultiSheetEndToEndTests
         public Guid? EffectiveTenantId => tenantId;
         public IEnumerable<string> Roles => ["Admin"];
         public IEnumerable<string> Permissions => [];
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } = new Dictionary<string, List<string>>();
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } = new Dictionary<string, string>();
+        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
+            new Dictionary<string, List<string>>();
+        public IReadOnlyDictionary<string, string> PermissionScopes { get; } =
+            new Dictionary<string, string>();
         public string? IpAddress => "127.0.0.1";
         public string? UserAgent => "UnitTest";
 
         public bool HasPermission(string permission) => true;
-        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => targetTenantId == tenantId;
+
+        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) =>
+            targetTenantId == tenantId;
+
         public bool CanAccessTenant(Guid? targetTenantId) => targetTenantId == tenantId;
-        public bool HasRole(string role) => role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+
+        public bool HasRole(string role) =>
+            role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+
         public string? GetClaim(string claimType) => null;
     }
 
@@ -756,7 +1044,13 @@ public sealed class CrmMultiSheetEndToEndTests
     {
         private readonly Dictionary<(string Container, string FileName), byte[]> _store = new();
 
-        public async Task<string> UploadAsync(string container, string fileName, Stream data, string? contentType = null, CancellationToken ct = default)
+        public async Task<string> UploadAsync(
+            string container,
+            string fileName,
+            Stream data,
+            string? contentType = null,
+            CancellationToken ct = default
+        )
         {
             using var ms = new MemoryStream();
             await data.CopyToAsync(ms, ct);
@@ -764,18 +1058,32 @@ public sealed class CrmMultiSheetEndToEndTests
             return $"{container}/{fileName}";
         }
 
-        public Task<Stream?> DownloadAsync(string container, string fileName, CancellationToken ct = default) =>
+        public Task<Stream?> DownloadAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        ) =>
             _store.TryGetValue((container, fileName), out var bytes)
                 ? Task.FromResult<Stream?>(new MemoryStream(bytes, writable: false))
                 : Task.FromResult<Stream?>(null);
 
-        public Task<bool> DeleteAsync(string container, string fileName, CancellationToken ct = default) =>
-            Task.FromResult(_store.Remove((container, fileName)));
+        public Task<bool> DeleteAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        ) => Task.FromResult(_store.Remove((container, fileName)));
 
-        public Task<string> GetUrlAsync(string container, string fileName, TimeSpan? expiry = null, CancellationToken ct = default) =>
-            Task.FromResult($"memory://{container}/{fileName}");
+        public Task<string> GetUrlAsync(
+            string container,
+            string fileName,
+            TimeSpan? expiry = null,
+            CancellationToken ct = default
+        ) => Task.FromResult($"memory://{container}/{fileName}");
 
-        public Task<bool> ExistsAsync(string container, string fileName, CancellationToken ct = default) =>
-            Task.FromResult(_store.ContainsKey((container, fileName)));
+        public Task<bool> ExistsAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        ) => Task.FromResult(_store.ContainsKey((container, fileName)));
     }
 }

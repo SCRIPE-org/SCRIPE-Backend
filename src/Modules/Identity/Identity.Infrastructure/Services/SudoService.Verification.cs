@@ -1,7 +1,9 @@
 using System.Text.Json;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Identity.Application.Commands.Passkey;
 using Identity.Application.DTOs.Auth;
+using Identity.Domain.Entities;
 using Microsoft.Extensions.Caching.Distributed;
 
 namespace Identity.Infrastructure.Services;
@@ -27,7 +29,8 @@ public sealed partial class SudoService
             );
         }
 
-        var admin = await _adminRepository.GetWithRolesAsync(adminId, ct)
+        var admin =
+            await _adminRepository.GetWithRolesAsync(adminId, ct)
             ?? throw new InvalidOperationException($"Administrator '{adminId}' not found.");
         var policyEval = await EvaluateFactorPolicyAsync(admin, ct);
 
@@ -65,7 +68,10 @@ public sealed partial class SudoService
         var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
         if (admin is null || admin.IsDeleted || !admin.IsActive)
         {
-            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "Administrator account is inactive.");
+            return Error.Unauthorized(
+                ErrorCodes.NotAuthenticated,
+                "Administrator account is inactive."
+            );
         }
 
         var policyEval = await EvaluateFactorPolicyAsync(admin, ct);
@@ -218,5 +224,34 @@ public sealed partial class SudoService
             ExpiresInSeconds: ElevationTtlSeconds,
             MandatoryFactorPolicy: mandatoryFactorPolicy
         );
+    }
+
+    private async Task<AdminPasskey?> FindOwnedPasskeyAsync(
+        string credentialIdInput,
+        CancellationToken ct
+    )
+    {
+        var rawBytes = WebAuthnChallengeHelper.FromBase64Url(credentialIdInput);
+        if (rawBytes.Length > 0)
+        {
+            var b64Url = WebAuthnChallengeHelper.ToBase64Url(rawBytes);
+            var std = Convert.ToBase64String(rawBytes);
+            var byB64Url = await _passkeyRepository.GetByCredentialIdAsync(b64Url, ct);
+            if (byB64Url is not null)
+            {
+                return byB64Url;
+            }
+
+            if (!string.Equals(b64Url, std, StringComparison.Ordinal))
+            {
+                var byStd = await _passkeyRepository.GetByCredentialIdAsync(std, ct);
+                if (byStd is not null)
+                {
+                    return byStd;
+                }
+            }
+        }
+
+        return await _passkeyRepository.GetByCredentialIdAsync(credentialIdInput.Trim(), ct);
     }
 }

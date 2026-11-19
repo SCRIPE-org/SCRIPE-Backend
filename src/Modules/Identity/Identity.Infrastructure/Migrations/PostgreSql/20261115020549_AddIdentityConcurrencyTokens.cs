@@ -17,7 +17,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "workspaces",
                 type: "bytea",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "row_version",
@@ -25,7 +26,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "users",
                 type: "bytea",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "row_version",
@@ -33,7 +35,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "user_groups",
                 type: "bytea",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "row_version",
@@ -41,7 +44,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "tenants",
                 type: "bytea",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<DateTime>(
                 name: "created_at",
@@ -49,28 +53,32 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "tenant_theme_favorites",
                 type: "timestamp with time zone",
                 nullable: false,
-                defaultValue: new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified));
+                defaultValue: new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified)
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "created_by",
                 schema: "identity",
                 table: "tenant_theme_favorites",
                 type: "uuid",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<DateTime>(
                 name: "modified_at",
                 schema: "identity",
                 table: "tenant_theme_favorites",
                 type: "timestamp with time zone",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "modified_by",
                 schema: "identity",
                 table: "tenant_theme_favorites",
                 type: "uuid",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "row_version",
@@ -78,7 +86,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "tenant_settings",
                 type: "bytea",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "row_version",
@@ -86,7 +95,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "tenant_menu_overrides",
                 type: "bytea",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "row_version",
@@ -94,7 +104,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "tenant_domains",
                 type: "bytea",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "row_version",
@@ -102,28 +113,32 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "system_settings",
                 type: "bytea",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "created_by",
                 schema: "identity",
                 table: "signup_sessions",
                 type: "uuid",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<DateTime>(
                 name: "modified_at",
                 schema: "identity",
                 table: "signup_sessions",
                 type: "timestamp with time zone",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "modified_by",
                 schema: "identity",
                 table: "signup_sessions",
                 type: "uuid",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "row_version",
@@ -131,7 +146,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "roles",
                 type: "bytea",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "row_version",
@@ -139,7 +155,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "o_auth_applications",
                 type: "bytea",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<DateTime>(
                 name: "created_at",
@@ -147,28 +164,32 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "notification_preferences",
                 type: "timestamp with time zone",
                 nullable: false,
-                defaultValue: new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified));
+                defaultValue: new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified)
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "created_by",
                 schema: "identity",
                 table: "notification_preferences",
                 type: "uuid",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<DateTime>(
                 name: "deleted_at",
                 schema: "identity",
                 table: "notification_preferences",
                 type: "timestamp with time zone",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "deleted_by",
                 schema: "identity",
                 table: "notification_preferences",
                 type: "uuid",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<bool>(
                 name: "is_active",
@@ -176,7 +197,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "notification_preferences",
                 type: "boolean",
                 nullable: false,
-                defaultValue: false);
+                defaultValue: false
+            );
 
             migrationBuilder.AddColumn<bool>(
                 name: "is_deleted",
@@ -184,21 +206,24 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "notification_preferences",
                 type: "boolean",
                 nullable: false,
-                defaultValue: false);
+                defaultValue: false
+            );
 
             migrationBuilder.AddColumn<DateTime>(
                 name: "modified_at",
                 schema: "identity",
                 table: "notification_preferences",
                 type: "timestamp with time zone",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "modified_by",
                 schema: "identity",
                 table: "notification_preferences",
                 type: "uuid",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "notes",
@@ -206,7 +231,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "notification_preferences",
                 type: "character varying(500)",
                 maxLength: 500,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "row_version",
@@ -214,7 +240,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "notification_preferences",
                 type: "bytea",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "row_version",
@@ -222,7 +249,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "menu_items",
                 type: "bytea",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "row_version",
@@ -230,7 +258,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "login_themes",
                 type: "bytea",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "row_version",
@@ -238,7 +267,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "identity_providers",
                 type: "bytea",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "row_version",
@@ -246,7 +276,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "dashboard_presets",
                 type: "bytea",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "row_version",
@@ -254,7 +285,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "admins",
                 type: "bytea",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "row_version",
@@ -262,7 +294,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "admin_security_profiles",
                 type: "bytea",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "row_version",
@@ -270,7 +303,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "admin_preferences",
                 type: "bytea",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "row_version",
@@ -278,7 +312,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "admin_passkeys",
                 type: "bytea",
                 maxLength: 16,
-                nullable: true);
+                nullable: true
+            );
         }
 
         /// <inheritdoc />
@@ -287,177 +322,196 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
             migrationBuilder.DropColumn(
                 name: "row_version",
                 schema: "identity",
-                table: "workspaces");
+                table: "workspaces"
+            );
+
+            migrationBuilder.DropColumn(name: "row_version", schema: "identity", table: "users");
 
             migrationBuilder.DropColumn(
                 name: "row_version",
                 schema: "identity",
-                table: "users");
+                table: "user_groups"
+            );
 
-            migrationBuilder.DropColumn(
-                name: "row_version",
-                schema: "identity",
-                table: "user_groups");
-
-            migrationBuilder.DropColumn(
-                name: "row_version",
-                schema: "identity",
-                table: "tenants");
+            migrationBuilder.DropColumn(name: "row_version", schema: "identity", table: "tenants");
 
             migrationBuilder.DropColumn(
                 name: "created_at",
                 schema: "identity",
-                table: "tenant_theme_favorites");
+                table: "tenant_theme_favorites"
+            );
 
             migrationBuilder.DropColumn(
                 name: "created_by",
                 schema: "identity",
-                table: "tenant_theme_favorites");
+                table: "tenant_theme_favorites"
+            );
 
             migrationBuilder.DropColumn(
                 name: "modified_at",
                 schema: "identity",
-                table: "tenant_theme_favorites");
+                table: "tenant_theme_favorites"
+            );
 
             migrationBuilder.DropColumn(
                 name: "modified_by",
                 schema: "identity",
-                table: "tenant_theme_favorites");
+                table: "tenant_theme_favorites"
+            );
 
             migrationBuilder.DropColumn(
                 name: "row_version",
                 schema: "identity",
-                table: "tenant_settings");
+                table: "tenant_settings"
+            );
 
             migrationBuilder.DropColumn(
                 name: "row_version",
                 schema: "identity",
-                table: "tenant_menu_overrides");
+                table: "tenant_menu_overrides"
+            );
 
             migrationBuilder.DropColumn(
                 name: "row_version",
                 schema: "identity",
-                table: "tenant_domains");
+                table: "tenant_domains"
+            );
 
             migrationBuilder.DropColumn(
                 name: "row_version",
                 schema: "identity",
-                table: "system_settings");
+                table: "system_settings"
+            );
 
             migrationBuilder.DropColumn(
                 name: "created_by",
                 schema: "identity",
-                table: "signup_sessions");
+                table: "signup_sessions"
+            );
 
             migrationBuilder.DropColumn(
                 name: "modified_at",
                 schema: "identity",
-                table: "signup_sessions");
+                table: "signup_sessions"
+            );
 
             migrationBuilder.DropColumn(
                 name: "modified_by",
                 schema: "identity",
-                table: "signup_sessions");
+                table: "signup_sessions"
+            );
+
+            migrationBuilder.DropColumn(name: "row_version", schema: "identity", table: "roles");
 
             migrationBuilder.DropColumn(
                 name: "row_version",
                 schema: "identity",
-                table: "roles");
-
-            migrationBuilder.DropColumn(
-                name: "row_version",
-                schema: "identity",
-                table: "o_auth_applications");
+                table: "o_auth_applications"
+            );
 
             migrationBuilder.DropColumn(
                 name: "created_at",
                 schema: "identity",
-                table: "notification_preferences");
+                table: "notification_preferences"
+            );
 
             migrationBuilder.DropColumn(
                 name: "created_by",
                 schema: "identity",
-                table: "notification_preferences");
+                table: "notification_preferences"
+            );
 
             migrationBuilder.DropColumn(
                 name: "deleted_at",
                 schema: "identity",
-                table: "notification_preferences");
+                table: "notification_preferences"
+            );
 
             migrationBuilder.DropColumn(
                 name: "deleted_by",
                 schema: "identity",
-                table: "notification_preferences");
+                table: "notification_preferences"
+            );
 
             migrationBuilder.DropColumn(
                 name: "is_active",
                 schema: "identity",
-                table: "notification_preferences");
+                table: "notification_preferences"
+            );
 
             migrationBuilder.DropColumn(
                 name: "is_deleted",
                 schema: "identity",
-                table: "notification_preferences");
+                table: "notification_preferences"
+            );
 
             migrationBuilder.DropColumn(
                 name: "modified_at",
                 schema: "identity",
-                table: "notification_preferences");
+                table: "notification_preferences"
+            );
 
             migrationBuilder.DropColumn(
                 name: "modified_by",
                 schema: "identity",
-                table: "notification_preferences");
+                table: "notification_preferences"
+            );
 
             migrationBuilder.DropColumn(
                 name: "notes",
                 schema: "identity",
-                table: "notification_preferences");
+                table: "notification_preferences"
+            );
 
             migrationBuilder.DropColumn(
                 name: "row_version",
                 schema: "identity",
-                table: "notification_preferences");
+                table: "notification_preferences"
+            );
 
             migrationBuilder.DropColumn(
                 name: "row_version",
                 schema: "identity",
-                table: "menu_items");
+                table: "menu_items"
+            );
 
             migrationBuilder.DropColumn(
                 name: "row_version",
                 schema: "identity",
-                table: "login_themes");
+                table: "login_themes"
+            );
 
             migrationBuilder.DropColumn(
                 name: "row_version",
                 schema: "identity",
-                table: "identity_providers");
+                table: "identity_providers"
+            );
 
             migrationBuilder.DropColumn(
                 name: "row_version",
                 schema: "identity",
-                table: "dashboard_presets");
+                table: "dashboard_presets"
+            );
+
+            migrationBuilder.DropColumn(name: "row_version", schema: "identity", table: "admins");
 
             migrationBuilder.DropColumn(
                 name: "row_version",
                 schema: "identity",
-                table: "admins");
+                table: "admin_security_profiles"
+            );
 
             migrationBuilder.DropColumn(
                 name: "row_version",
                 schema: "identity",
-                table: "admin_security_profiles");
+                table: "admin_preferences"
+            );
 
             migrationBuilder.DropColumn(
                 name: "row_version",
                 schema: "identity",
-                table: "admin_preferences");
-
-            migrationBuilder.DropColumn(
-                name: "row_version",
-                schema: "identity",
-                table: "admin_passkeys");
+                table: "admin_passkeys"
+            );
         }
     }
 }

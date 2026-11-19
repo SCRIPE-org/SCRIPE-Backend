@@ -14,9 +14,7 @@ public static class ResultAssertions
     /// </summary>
     public static void ShouldBeSuccess(this Result result)
     {
-        result
-            .IsSuccess.Should()
-            .BeTrue();
+        result.IsSuccess.Should().BeTrue();
     }
 
     /// <summary>
@@ -24,9 +22,7 @@ public static class ResultAssertions
     /// </summary>
     public static TValue ShouldBeSuccess<TValue>(this Result<TValue> result)
     {
-        result
-            .IsSuccess.Should()
-            .BeTrue();
+        result.IsSuccess.Should().BeTrue();
         return result.Value;
     }
 
@@ -47,7 +43,10 @@ public static class ResultAssertions
         result.IsFailure.Should().BeTrue("Expected Failure but got Success");
         result
             .Error.Code.Should()
-            .Be(expectedCode, $"Expected error code '{expectedCode}' but got '{result.Error.Code}'");
+            .Be(
+                expectedCode,
+                $"Expected error code '{expectedCode}' but got '{result.Error.Code}'"
+            );
         return result.Error;
     }
 
@@ -59,7 +58,10 @@ public static class ResultAssertions
         result.IsFailure.Should().BeTrue("Expected Failure but got Success");
         result
             .Error.Type.Should()
-            .Be(expectedType, $"Expected error type '{expectedType}' but got '{result.Error.Type}'");
+            .Be(
+                expectedType,
+                $"Expected error type '{expectedType}' but got '{result.Error.Type}'"
+            );
         return result.Error;
     }
 
@@ -71,7 +73,10 @@ public static class ResultAssertions
         result.IsFailure.Should().BeTrue("Expected Failure but got Success");
         result
             .Error.Code.Should()
-            .Be(expectedCode, $"Expected error code '{expectedCode}' but got '{result.Error.Code}'");
+            .Be(
+                expectedCode,
+                $"Expected error code '{expectedCode}' but got '{result.Error.Code}'"
+            );
         return result.Error;
     }
 }

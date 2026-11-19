@@ -23,10 +23,7 @@ public class CrmContactDtoProjection
     public string? Phone { get; set; }
     public string RowVersion { get; set; } = string.Empty;
 
-    [AstraValueConverter(
-        typeof(CrmContactDtoMapper),
-        nameof(CrmContactDtoMapper.IdentityDateTime)
-    )]
+    [AstraValueConverter(typeof(CrmContactDtoMapper), nameof(CrmContactDtoMapper.IdentityDateTime))]
     public DateTime CreatedAt { get; set; }
 
     [AstraValueConverter(

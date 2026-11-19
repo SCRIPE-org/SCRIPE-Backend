@@ -1,6 +1,6 @@
-using API.Controllers.Venue;
-using AstraFlow.Mediator;
+﻿using API.Controllers.Venue;
 using AstraFlow.Assertions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Microsoft.AspNetCore.Hosting;
@@ -96,7 +96,7 @@ public sealed class GuestBookingsControllerTests
         responsePayload.Reservation.ReservationNumber.Should().Be("RES-100");
 
         // Set-Cookie must be HttpOnly and Secure
-        var setCookieHeaders = httpContext.Response.Headers["Set-Cookie"].ToString();
+        var setCookieHeaders = httpContext.Response.Headers.SetCookie.ToString();
         setCookieHeaders.Should().Contain("scr_guest_session=");
         setCookieHeaders.Should().Contain("httponly");
         setCookieHeaders.Should().Contain("samesite=lax");
@@ -118,8 +118,14 @@ public sealed class GuestBookingsControllerTests
         );
 
         // Must reject with 401 Unauthorized
-        var unauthorizedResult = result.Should().BeOfTypeAndWhich<UnauthorizedObjectResult>().Subject;
-        var errorResponse = unauthorizedResult.Value.Should().BeOfTypeAndWhich<ErrorResponse>().Subject;
+        var unauthorizedResult = result
+            .Should()
+            .BeOfTypeAndWhich<UnauthorizedObjectResult>()
+            .Subject;
+        var errorResponse = unauthorizedResult
+            .Value.Should()
+            .BeOfTypeAndWhich<ErrorResponse>()
+            .Subject;
         errorResponse.StatusCode.Should().Be(StatusCodes.Status401Unauthorized);
 
         // Mediator should never be reached
@@ -267,7 +273,7 @@ public sealed class GuestBookingsControllerTests
         var result = controller.Logout();
 
         result.Should().BeOfType<OkObjectResult>();
-        var setCookieHeader = httpContext.Response.Headers["Set-Cookie"].ToString();
+        var setCookieHeader = httpContext.Response.Headers.SetCookie.ToString();
         setCookieHeader.Should().Contain("scr_guest_session=;");
         setCookieHeader.Should().Contain("httponly");
     }

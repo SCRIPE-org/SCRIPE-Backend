@@ -111,7 +111,10 @@ public class WebAuthnChallengeRepository
             var affected = await DbSet
                 .Where(c => c.Id == candidate.Id && !c.IsUsed && c.ExpiresAt > now)
                 .ExecuteUpdateAsync(
-                    setters => setters.SetProperty(c => c.IsUsed, true).SetProperty(c => c.ModifiedAt, now),
+                    setters =>
+                        setters
+                            .SetProperty(c => c.IsUsed, true)
+                            .SetProperty(c => c.ModifiedAt, now),
                     ct
                 );
 

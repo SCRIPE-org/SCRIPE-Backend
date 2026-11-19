@@ -98,7 +98,11 @@ public sealed partial class CreateActivityFollowUpCommandHandler
     )
     {
         var encWorkItemId = _idEncryption.Encrypt(workItemId);
-        var model = followUpActivity.ToModel(_idEncryption, followUpActivity.BodyText, workItemStatus);
+        var model = followUpActivity.ToModel(
+            _idEncryption,
+            followUpActivity.BodyText,
+            workItemStatus
+        );
         var activityDto = new SalesActivityDto(
             ActivityId: model.ActivityId,
             LeadId: model.LeadId,

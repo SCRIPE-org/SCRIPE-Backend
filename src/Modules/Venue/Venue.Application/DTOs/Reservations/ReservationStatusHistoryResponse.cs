@@ -15,4 +15,5 @@ public sealed record ReservationStatusHistoryResponse(
     ReservationStatus ToStatus,
     string TransitionCode,
     DateTime OccurredAtUtc,
-    string? Reason);
+    string? Reason
+);

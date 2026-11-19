@@ -9,6 +9,7 @@ using Identity.Application.DTOs.Account;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Services;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Queries.Account;
 
@@ -28,6 +29,11 @@ public sealed class GetAccountSecurityQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
     private readonly IFeatureChecker? _featureChecker;
+    private readonly IIdentityProviderRepository? _idpRepository;
+    private readonly ITenantRepository? _tenantRepository;
+    private readonly IExternalLoginRepository? _externalLoginRepository;
+    private readonly IDownloadService? _downloadService;
+    private readonly ILogger<GetAccountSecurityQueryHandler>? _logger;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetAccountSecurityQueryHandler"/>.
@@ -41,7 +47,12 @@ public sealed class GetAccountSecurityQueryHandler
         ISudoService sudoService,
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
-        IFeatureChecker? featureChecker = null
+        IFeatureChecker? featureChecker = null,
+        IIdentityProviderRepository? idpRepository = null,
+        ITenantRepository? tenantRepository = null,
+        IExternalLoginRepository? externalLoginRepository = null,
+        IDownloadService? downloadService = null,
+        ILogger<GetAccountSecurityQueryHandler>? logger = null
     )
     {
         _currentUser = currentUser;
@@ -53,6 +64,11 @@ public sealed class GetAccountSecurityQueryHandler
         _idEncryption = idEncryption;
         _l = localizer;
         _featureChecker = featureChecker;
+        _idpRepository = idpRepository;
+        _tenantRepository = tenantRepository;
+        _externalLoginRepository = externalLoginRepository;
+        _downloadService = downloadService;
+        _logger = logger;
     }
 
     /// <summary>
@@ -129,25 +145,35 @@ public sealed class GetAccountSecurityQueryHandler
             : null;
 
         var isPlatformAdmin = !admin.TenantId.HasValue || admin.TenantId.Value == Guid.Empty;
-        var configuredExternalIdpCount = 0;
-        if (isPlatformAdmin)
-        {
-            var idps = await _sovereignRepository.GetIdentityProvidersWithLinksAsync(
-                adminId,
-                null,
-                ct
-            );
-            configuredExternalIdpCount = idps?.Count ?? 0;
-        }
-
         var (isTwoFactorFeatureEnabled, isSsoFeatureEnabled, isSecurityPageEnabled) =
             await AccountFeatureGateEvaluator.ResolveSecurityFeatureFlagsAsync(
                 isPlatformAdmin,
-                configuredExternalIdpCount,
                 admin.TenantId,
                 _featureChecker,
                 ct
             );
+
+        IReadOnlyList<AvailableSsoProviderDto> availableSso = [];
+        if (
+            isSsoFeatureEnabled
+            && _idpRepository is not null
+            && _tenantRepository is not null
+            && _externalLoginRepository is not null
+            && _downloadService is not null
+        )
+        {
+            availableSso = await AccountSsoProviderResolver.ResolveAsync(
+                adminId,
+                admin.TenantId,
+                _idpRepository,
+                _tenantRepository,
+                _externalLoginRepository,
+                _idEncryption,
+                _downloadService,
+                (ILogger?)_logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
+                ct
+            );
+        }
 
         return new AccountSecurityDto(
             score,
@@ -168,7 +194,8 @@ public sealed class GetAccountSecurityQueryHandler
             sudoStatus.AvailableMethods,
             isTwoFactorFeatureEnabled,
             isSsoFeatureEnabled,
-            isSecurityPageEnabled
+            isSecurityPageEnabled,
+            availableSso
         );
     }
 }

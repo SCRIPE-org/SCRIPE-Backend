@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -54,6 +55,15 @@ public sealed class DiscardDraftBrandingCommandHandler
         // ── System Admin → discard system-level draft ──
         if (!tenantId.HasValue)
         {
+            if (
+                _currentUser.ContextTenantId.HasValue
+                || !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+                || !AccountScopePolicyHelper.HasPermission(_currentUser, "system_settings.update")
+            )
+            {
+                return AccountScopePolicyHelper.Forbidden(_l);
+            }
+
             var sys = await _customizationRepo.GetSystemSettingsAsync(ct);
             if (sys != null)
             {

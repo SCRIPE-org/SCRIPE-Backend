@@ -55,21 +55,39 @@ public sealed class AssignLeadOwnerCommandHandler
         _tenantTeamLookupReader = tenantTeamLookupReader;
     }
 
-    public async Task<Result<CrmLeadDto>> Handle(AssignLeadOwnerCommand request, CancellationToken ct)
+    public async Task<Result<CrmLeadDto>> Handle(
+        AssignLeadOwnerCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
 
         var callerUserId = _currentUser.Id;
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
 
-        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.records.assign") && !_currentUser.HasPermission("crm.leads.update"))
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.records.assign")
+            && !_currentUser.HasPermission("crm.leads.update")
+        )
             return Error.Forbidden("Forbidden", "You do not have permission to assign leads.");
 
         var resolved = await AssignLeadOwnerValidationHelper.ValidateAndResolveTargetsAsync(
-            request, tenantId.Value, _idEncryption, _tenantUserLookupReader, _tenantTeamLookupReader, ct
+            request,
+            tenantId.Value,
+            _idEncryption,
+            _tenantUserLookupReader,
+            _tenantTeamLookupReader,
+            ct
         );
         if (resolved.IsFailure)
             return resolved.Error;
@@ -81,14 +99,27 @@ public sealed class AssignLeadOwnerCommandHandler
         {
             var trimmedKey = request.IdempotencyKey.Trim();
             if (trimmedKey.Length > 255)
-                return Error.Validation("CRM_VALIDATION_FAILED", "IdempotencyKey cannot exceed 255 characters.");
+                return Error.Validation(
+                    "CRM_VALIDATION_FAILED",
+                    "IdempotencyKey cannot exceed 255 characters."
+                );
 
             keyHash = CrmIdempotencyHelper.ComputeSha256(trimmedKey);
-            payloadHash = AssignLeadOwnerValidationHelper.ComputePayloadHash(leadId, ownerUserId, teamId, request);
+            payloadHash = AssignLeadOwnerValidationHelper.ComputePayloadHash(
+                leadId,
+                ownerUserId,
+                teamId,
+                request
+            );
 
             if (_idempotencyStore is not null)
             {
-                var existingReceipt = await _idempotencyStore.GetReceiptAsync(tenantId.Value, OperationKey, keyHash, ct);
+                var existingReceipt = await _idempotencyStore.GetReceiptAsync(
+                    tenantId.Value,
+                    OperationKey,
+                    keyHash,
+                    ct
+                );
                 if (existingReceipt is not null)
                 {
                     if (!CrmIdempotencyHelper.HashesMatch(existingReceipt.PayloadHash, payloadHash))
@@ -104,49 +135,91 @@ public sealed class AssignLeadOwnerCommandHandler
             return Error.NotFound("NotFound", "Lead was not found.");
 
         var canView = await _visibilityPolicy.CanViewRecordAsync(
-            lead, tenantId.Value, callerUserId.Value, Array.Empty<Guid>(), DateTime.UtcNow, CrmGrantEntityType.Lead, ct
+            lead,
+            tenantId.Value,
+            callerUserId.Value,
+            Array.Empty<Guid>(),
+            DateTime.UtcNow,
+            CrmGrantEntityType.Lead,
+            ct
         );
         if (!canView)
             return Error.NotFound("NotFound", "Lead was not found.");
 
         if (string.IsNullOrWhiteSpace(request.ExpectedRowVersion))
-            return Error.Validation("CRM_VALIDATION_FAILED", "ExpectedRowVersion is required for concurrency control.");
+            return Error.Validation(
+                "CRM_VALIDATION_FAILED",
+                "ExpectedRowVersion is required for concurrency control."
+            );
 
-        var currentBase64 = lead.RowVersion != null ? Convert.ToBase64String(lead.RowVersion) : string.Empty;
+        var currentBase64 =
+            lead.RowVersion != null ? Convert.ToBase64String(lead.RowVersion) : string.Empty;
         if (!string.Equals(currentBase64, request.ExpectedRowVersion, StringComparison.Ordinal))
-            return Error.Conflict("CRM_CONCURRENCY_CONFLICT", "The lead was modified by another operation.");
+            return Error.Conflict(
+                "CRM_CONCURRENCY_CONFLICT",
+                "The lead was modified by another operation."
+            );
 
         lead.AssignOwner(ownerUserId, teamId);
         lead.RowVersion = Guid.NewGuid().ToByteArray();
 
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.leads", ct);
+        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.leads",
+            ct
+        );
         var displayNames = await CrmDisplayNameResolutionHelper.ResolveForLeadsAsync(
-            tenantId.Value, [lead], null, null, _tenantUserLookupReader, _tenantTeamLookupReader, ct
+            tenantId.Value,
+            [lead],
+            null,
+            null,
+            _tenantUserLookupReader,
+            _tenantTeamLookupReader,
+            ct
         );
         var resolvedDisplay = displayNames.GetValueOrDefault(lead.Id);
-        var responseDto = CrmLeadDtoMapper.MapToDto(lead, restrictedFields, _idEncryption, isReplay: false, resolvedDisplay);
+        var responseDto = CrmLeadDtoMapper.MapToDto(
+            lead,
+            restrictedFields,
+            _idEncryption,
+            isReplay: false,
+            resolvedDisplay
+        );
 
         if (!string.IsNullOrEmpty(keyHash) && _idempotencyStore is not null)
         {
-            var replayDto = CrmLeadDtoMapper.MapToDto(lead, restrictedFields, _idEncryption, isReplay: true, resolvedDisplay);
-            _idempotencyStore.AddReceipt(new CrmIdempotencyReceipt
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId.Value,
-                OperationKey = OperationKey,
-                IdempotencyKeyHash = keyHash,
-                PayloadHash = payloadHash,
-                TargetEntityId = lead.Id,
-                StatusCode = 200,
-                ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(replayDto),
-                ExpiresAtUtc = DateTime.UtcNow.AddHours(24),
-                ReplayCount = 0,
-            });
+            var replayDto = CrmLeadDtoMapper.MapToDto(
+                lead,
+                restrictedFields,
+                _idEncryption,
+                isReplay: true,
+                resolvedDisplay
+            );
+            _idempotencyStore.AddReceipt(
+                new CrmIdempotencyReceipt
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId.Value,
+                    OperationKey = OperationKey,
+                    IdempotencyKeyHash = keyHash,
+                    PayloadHash = payloadHash,
+                    TargetEntityId = lead.Id,
+                    StatusCode = 200,
+                    ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(replayDto),
+                    ExpiresAtUtc = DateTime.UtcNow.AddHours(24),
+                    ReplayCount = 0,
+                }
+            );
         }
 
         var raceOutcome = await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
-            _unitOfWork, _idempotencyStore, tenantId.Value, OperationKey, keyHash, payloadHash,
-            winningReceipt => RehydrateReplayResponseAsync(winningReceipt, leadId, ct), ct
+            _unitOfWork,
+            _idempotencyStore,
+            tenantId.Value,
+            OperationKey,
+            keyHash,
+            payloadHash,
+            winningReceipt => RehydrateReplayResponseAsync(winningReceipt, leadId, ct),
+            ct
         );
 
         return raceOutcome.HasValue ? raceOutcome.Value : responseDto;
@@ -161,15 +234,25 @@ public sealed class AssignLeadOwnerCommandHandler
         if (_idempotencyStore is not null)
             await _idempotencyStore.UpdateReplayAsync(receipt.Id, DateTime.UtcNow, ct);
 
-        var cachedDto = CrmIdempotencyHelper.TryDeserializeSnapshot<CrmLeadDto>(receipt.ResponsePayloadJson);
+        var cachedDto = CrmIdempotencyHelper.TryDeserializeSnapshot<CrmLeadDto>(
+            receipt.ResponsePayloadJson
+        );
         if (cachedDto is not null)
             return Result.Replay(cachedDto with { IsReplay = true });
 
-        var existingLead = await _leadRepository.GetByIdAsync(receipt.TargetEntityId ?? fallbackLeadId, ct);
+        var existingLead = await _leadRepository.GetByIdAsync(
+            receipt.TargetEntityId ?? fallbackLeadId,
+            ct
+        );
         if (existingLead is null)
             return Error.NotFound("NotFound", "Lead was not found.");
 
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.leads", ct);
-        return Result.Replay(CrmLeadDtoMapper.MapToDto(existingLead, restrictedFields, _idEncryption, isReplay: true));
+        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.leads",
+            ct
+        );
+        return Result.Replay(
+            CrmLeadDtoMapper.MapToDto(existingLead, restrictedFields, _idEncryption, isReplay: true)
+        );
     }
 }

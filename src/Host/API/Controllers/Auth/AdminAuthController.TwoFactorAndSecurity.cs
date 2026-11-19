@@ -77,7 +77,9 @@ public sealed partial class AdminAuthController
             request.Identifier,
             request.Password,
             request.Code,
-            request.TenantId
+            request.TenantId,
+            request.TwoFactorPendingToken,
+            request.StaySignedIn
         );
 
         var result = await _mediator.Send(command);

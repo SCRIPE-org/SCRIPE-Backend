@@ -8,7 +8,9 @@ namespace CRM.Application.Commands.Opportunities;
 /// </summary>
 public sealed partial class MoveOpportunityStageCommandHandler
 {
-    private static readonly HashSet<string> ReservedWorkflowEvaluationKeys = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> ReservedWorkflowEvaluationKeys = new(
+        StringComparer.OrdinalIgnoreCase
+    )
     {
         "userRoles",
         "approvedByRoles",
@@ -21,7 +23,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
         "lastTransitionActorUserId",
         "__proto__",
         "constructor",
-        "prototype"
+        "prototype",
     };
 
     private static CrmPipelineStage? ResolveTargetStage(
@@ -39,21 +41,33 @@ public sealed partial class MoveOpportunityStageCommandHandler
         if (direct != null)
             return direct;
 
-        if (string.Equals(trimmed, "terminal-won", StringComparison.OrdinalIgnoreCase)
-            || trimmed.EndsWith(".closed_won", StringComparison.OrdinalIgnoreCase))
+        if (
+            string.Equals(trimmed, "terminal-won", StringComparison.OrdinalIgnoreCase)
+            || trimmed.EndsWith(".closed_won", StringComparison.OrdinalIgnoreCase)
+        )
         {
             return stages.FirstOrDefault(s =>
                 string.Equals(s.StatusCategory, "done", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(s.StageKey, "default.closed_won", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(
+                    s.StageKey,
+                    "default.closed_won",
+                    StringComparison.OrdinalIgnoreCase
+                )
             );
         }
 
-        if (string.Equals(trimmed, "terminal-lost", StringComparison.OrdinalIgnoreCase)
-            || trimmed.EndsWith(".closed_lost", StringComparison.OrdinalIgnoreCase))
+        if (
+            string.Equals(trimmed, "terminal-lost", StringComparison.OrdinalIgnoreCase)
+            || trimmed.EndsWith(".closed_lost", StringComparison.OrdinalIgnoreCase)
+        )
         {
             return stages.FirstOrDefault(s =>
                 string.Equals(s.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(s.StageKey, "default.closed_lost", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(
+                    s.StageKey,
+                    "default.closed_lost",
+                    StringComparison.OrdinalIgnoreCase
+                )
             );
         }
 

@@ -18,7 +18,8 @@ namespace DataTransfer.Infrastructure.Migrations.PostgreSql
                 nullable: false,
                 oldClrType: typeof(string),
                 oldType: "character varying(16000)",
-                oldMaxLength: 16000);
+                oldMaxLength: 16000
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "sheet_mappings_json",
@@ -29,7 +30,8 @@ namespace DataTransfer.Infrastructure.Migrations.PostgreSql
                 oldClrType: typeof(string),
                 oldType: "character varying(16000)",
                 oldMaxLength: 16000,
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "mapping_json",
@@ -40,7 +42,8 @@ namespace DataTransfer.Infrastructure.Migrations.PostgreSql
                 oldClrType: typeof(string),
                 oldType: "character varying(16000)",
                 oldMaxLength: 16000,
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "error_summary",
@@ -51,7 +54,8 @@ namespace DataTransfer.Infrastructure.Migrations.PostgreSql
                 oldClrType: typeof(string),
                 oldType: "character varying(2000)",
                 oldMaxLength: 2000,
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "actor_snapshot_json",
@@ -62,7 +66,8 @@ namespace DataTransfer.Infrastructure.Migrations.PostgreSql
                 oldClrType: typeof(string),
                 oldType: "character varying(8000)",
                 oldMaxLength: 8000,
-                oldNullable: true);
+                oldNullable: true
+            );
         }
 
         /// <inheritdoc />
@@ -76,7 +81,8 @@ namespace DataTransfer.Infrastructure.Migrations.PostgreSql
                 maxLength: 16000,
                 nullable: false,
                 oldClrType: typeof(string),
-                oldType: "text");
+                oldType: "text"
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "sheet_mappings_json",
@@ -87,7 +93,8 @@ namespace DataTransfer.Infrastructure.Migrations.PostgreSql
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "text",
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "mapping_json",
@@ -98,7 +105,8 @@ namespace DataTransfer.Infrastructure.Migrations.PostgreSql
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "text",
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "error_summary",
@@ -109,7 +117,8 @@ namespace DataTransfer.Infrastructure.Migrations.PostgreSql
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "text",
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "actor_snapshot_json",
@@ -120,7 +129,8 @@ namespace DataTransfer.Infrastructure.Migrations.PostgreSql
                 nullable: true,
                 oldClrType: typeof(string),
                 oldType: "text",
-                oldNullable: true);
+                oldNullable: true
+            );
         }
     }
 }

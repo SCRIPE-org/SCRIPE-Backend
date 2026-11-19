@@ -14,8 +14,10 @@ namespace Identity.Application.Tests;
 /// </summary>
 public sealed class ExternalAccountLinkingTests
 {
-    private readonly IExternalLoginRepository _externalLoginRepo = Substitute.For<IExternalLoginRepository>();
-    private readonly IIdentityProviderRepository _idpRepo = Substitute.For<IIdentityProviderRepository>();
+    private readonly IExternalLoginRepository _externalLoginRepo =
+        Substitute.For<IExternalLoginRepository>();
+    private readonly IIdentityProviderRepository _idpRepo =
+        Substitute.For<IIdentityProviderRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
     private readonly IUserRepository _userRepo = Substitute.For<IUserRepository>();
@@ -128,7 +130,9 @@ public sealed class ExternalAccountLinkingTests
         result.IsSuccess.Should().BeTrue();
         result.Value.ProviderName.Should().Be("Club Okta");
         result.Value.Email.Should().Be("admin@club.com");
-        await _externalLoginRepo.Received(1).AddAsync(Arg.Any<ExternalLogin>(), Arg.Any<CancellationToken>());
+        await _externalLoginRepo
+            .Received(1)
+            .AddAsync(Arg.Any<ExternalLogin>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 

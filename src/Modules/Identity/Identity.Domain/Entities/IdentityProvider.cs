@@ -119,7 +119,7 @@ public class IdentityProvider : AuditableEntity<Guid>, ITenantAwareEntity, IConc
     /// Example: {"sub":"oid", "email":"preferred_username", "name":"display_name"}
     /// Null means use standard OIDC claim names.
     /// </summary>
-    [MaxLength(2000)]
+    [MaxLength(4000)]
     public string? ClaimMappingJson { get; set; }
 
     // ═══════ Admin/User Targeting (Complete Isolation) ═══════
@@ -133,6 +133,13 @@ public class IdentityProvider : AuditableEntity<Guid>, ITenantAwareEntity, IConc
     /// Whether this provider appears on the User login page.
     /// </summary>
     public bool EnabledForUsers { get; set; }
+
+    /// <summary>
+    /// Hybrid IdP MFA trust. When true, a successful sign-in through this provider is accepted
+    /// as satisfying multi-factor authentication, so SCRIPE does not prompt for its own TOTP/passkey.
+    /// When false, SCRIPE only trusts MFA proven by the provider's <c>amr</c>/<c>acr</c> claims.
+    /// </summary>
+    public bool TrustIdpMfa { get; set; }
 
     // ═══════ Branding ═══════
 

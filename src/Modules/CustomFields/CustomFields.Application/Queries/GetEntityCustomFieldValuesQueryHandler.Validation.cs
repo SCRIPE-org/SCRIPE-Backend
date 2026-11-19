@@ -6,10 +6,11 @@ namespace CustomFields.Application.Queries;
 
 public sealed partial class GetEntityCustomFieldValuesQueryHandler
 {
-    private async Task<(EntityTypeItem? entityType, Guid? ownerId, Error? error)> ValidateRequestGatesAsync(
-        GetEntityCustomFieldValuesQuery request,
-        CancellationToken ct
-    )
+    private async Task<(
+        EntityTypeItem? entityType,
+        Guid? ownerId,
+        Error? error
+    )> ValidateRequestGatesAsync(GetEntityCustomFieldValuesQuery request, CancellationToken ct)
     {
         var normalizedKey = request.EntityTypeKey?.Trim() switch
         {
@@ -63,10 +64,7 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
                 return (
                     null,
                     null,
-                    Error.NotFound(
-                        ErrorCodes.InvalidId,
-                        _l["customFields.values.invalidOwnerId"]
-                    )
+                    Error.NotFound(ErrorCodes.InvalidId, _l["customFields.values.invalidOwnerId"])
                 );
             }
 

@@ -10,7 +10,9 @@ namespace CRM.Application.Commands.Leads;
 /// </summary>
 public sealed partial class ConvertLeadToOpportunityCommandHandler
 {
-    private async Task<Result<(CrmLead Lead, CrmPipeline Pipeline, CrmPipelineStage Stage)>> ValidateConversionPrerequisitesAsync(
+    private async Task<
+        Result<(CrmLead Lead, CrmPipeline Pipeline, CrmPipelineStage Stage)>
+    > ValidateConversionPrerequisitesAsync(
         ConvertLeadToOpportunityCommand request,
         Guid leadId,
         Guid tenantId,
@@ -98,10 +100,12 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
 
         var stage = hasExplicitTargetStage
             ? pipeline.Stages.FirstOrDefault(s => s.StageKey == targetStageKey)
-            : pipeline.Stages.OrderBy(s => s.SortOrder).FirstOrDefault(s =>
-                !string.Equals(s.StatusCategory, "done", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(s.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase)
-            );
+            : pipeline
+                .Stages.OrderBy(s => s.SortOrder)
+                .FirstOrDefault(s =>
+                    !string.Equals(s.StatusCategory, "done", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(s.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase)
+                );
 
         if (
             targetStageKey is "default.closed_won" or "default.closed_lost"

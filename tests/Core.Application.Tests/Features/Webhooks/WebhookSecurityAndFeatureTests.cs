@@ -32,7 +32,9 @@ public sealed class WebhookSecurityAndFeatureTests
             new GetWebhookHealthSummaryQuery(),
         ];
 
-        queries.Should().AllSatisfy(q => q.RequiredFeatureName.Should().Be("Integrations.Webhooks.Enabled"));
+        queries
+            .Should()
+            .AllSatisfy(q => q.RequiredFeatureName.Should().Be("Integrations.Webhooks.Enabled"));
     }
 
     [Fact]
@@ -84,33 +86,39 @@ public sealed class WebhookSecurityAndFeatureTests
 
         var repo = Substitute.For<IWebhookRepository>();
         repo.GetByIdAsync(tenantAId, Arg.Any<CancellationToken>())
-            .Returns(new WebhookSubscription
-            {
-                Id = tenantAId,
-                TenantId = TenantA,
-                Url = "https://tenanta.example.test/hook",
-                Events = ["user.created"],
-                Secret = "abc",
-            });
+            .Returns(
+                new WebhookSubscription
+                {
+                    Id = tenantAId,
+                    TenantId = TenantA,
+                    Url = "https://tenanta.example.test/hook",
+                    Events = ["user.created"],
+                    Secret = "abc",
+                }
+            );
         repo.GetByIdAsync(tenantBId, Arg.Any<CancellationToken>())
-            .Returns(new WebhookSubscription
-            {
-                Id = tenantBId,
-                TenantId = TenantB,
-                Url = "https://tenantb.example.test/hook",
-                Events = ["user.created"],
-                Secret = "abc",
-            });
+            .Returns(
+                new WebhookSubscription
+                {
+                    Id = tenantBId,
+                    TenantId = TenantB,
+                    Url = "https://tenantb.example.test/hook",
+                    Events = ["user.created"],
+                    Secret = "abc",
+                }
+            );
         repo.GetByIdAsync(globalId, Arg.Any<CancellationToken>())
-            .Returns(new WebhookSubscription
-            {
-                Id = globalId,
-                TenantId = null,
-                Scope = WebhookScope.PlatformOnly,
-                Url = "https://global.example.test/hook",
-                Events = ["user.created"],
-                Secret = "abc",
-            });
+            .Returns(
+                new WebhookSubscription
+                {
+                    Id = globalId,
+                    TenantId = null,
+                    Scope = WebhookScope.PlatformOnly,
+                    Url = "https://global.example.test/hook",
+                    Events = ["user.created"],
+                    Secret = "abc",
+                }
+            );
 
         var idEnc = Substitute.For<IIdEncryptionService>();
         idEnc.TryDecrypt("enc_a").Returns(tenantAId);
@@ -121,16 +129,28 @@ public sealed class WebhookSecurityAndFeatureTests
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>()].Returns(ci => ci.ArgAt<string>(0));
 
-        var handler = new GetWebhookSubscriptionByIdQueryHandler(repo, idEnc, drilledInAdmin, localizer);
+        var handler = new GetWebhookSubscriptionByIdQueryHandler(
+            repo,
+            idEnc,
+            drilledInAdmin,
+            localizer
+        );
 
         (await handler.Handle(new GetWebhookSubscriptionByIdQuery("enc_a"), CancellationToken.None))
-            .IsSuccess.Should().BeTrue();
+            .IsSuccess.Should()
+            .BeTrue();
 
-        var tenantBResult = await handler.Handle(new GetWebhookSubscriptionByIdQuery("enc_b"), CancellationToken.None);
+        var tenantBResult = await handler.Handle(
+            new GetWebhookSubscriptionByIdQuery("enc_b"),
+            CancellationToken.None
+        );
         tenantBResult.IsSuccess.Should().BeFalse();
         tenantBResult.Error.Code.Should().Contain("NotFound");
 
-        var globalResult = await handler.Handle(new GetWebhookSubscriptionByIdQuery("enc_global"), CancellationToken.None);
+        var globalResult = await handler.Handle(
+            new GetWebhookSubscriptionByIdQuery("enc_global"),
+            CancellationToken.None
+        );
         globalResult.IsSuccess.Should().BeFalse();
         globalResult.Error.Code.Should().Contain("NotFound");
     }
@@ -155,8 +175,14 @@ public sealed class WebhookSecurityAndFeatureTests
         var bulkHandler = new BulkToggleWebhooksCommandHandler(repo, uow, drilledInAdmin, logger);
         var healthHandler = new GetWebhookHealthSummaryQueryHandler(repo, drilledInAdmin);
 
-        var bulkResult = await bulkHandler.Handle(new BulkToggleWebhooksCommand(true), CancellationToken.None);
-        var healthResult = await healthHandler.Handle(new GetWebhookHealthSummaryQuery(), CancellationToken.None);
+        var bulkResult = await bulkHandler.Handle(
+            new BulkToggleWebhooksCommand(true),
+            CancellationToken.None
+        );
+        var healthResult = await healthHandler.Handle(
+            new GetWebhookHealthSummaryQuery(),
+            CancellationToken.None
+        );
 
         bulkResult.IsSuccess.Should().BeTrue();
         healthResult.IsSuccess.Should().BeTrue();

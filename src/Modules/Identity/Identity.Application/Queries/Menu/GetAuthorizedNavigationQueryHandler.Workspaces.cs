@@ -15,17 +15,14 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
         bool bypassesPbac
     )
     {
-        var included = evaluation.Workspaces
-            .Where(w => w.IsIncludedInRail)
-            .ToList();
+        var included = evaluation.Workspaces.Where(w => w.IsIncludedInRail).ToList();
 
         var defaultWorkspace =
             included.FirstOrDefault(w =>
                 !w.IsLocked
                 && w.Workspace.Type == WorkspaceType.Admin
                 && string.IsNullOrEmpty(w.Workspace.FeatureFlag)
-            )
-            ?? included.FirstOrDefault(w => !w.IsLocked);
+            ) ?? included.FirstOrDefault(w => !w.IsLocked);
 
         IReadOnlyList<MenuItemResponse> defaultPruned = [];
         IReadOnlyList<string> defaultRoutes = [];

@@ -1219,7 +1219,10 @@ public sealed class GetBulkEntityCustomFieldValuesQueryHandlerTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Columns.Select(c => c.Key).Should().BeEquivalentTo("nickname");
+        result
+            .Value.Columns.Select(c => c.Key)
+            .Should()
+            .BeEquivalentTo(["nickname"], options => options.IgnoringCollectionOrder());
         var row = result.Value.ValuesByOwnerId["owner-1"];
         // The value map must not carry the key at all -- not the key with a null value.
         row.Should().NotContainKey("salary");

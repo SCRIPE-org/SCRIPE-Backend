@@ -145,14 +145,8 @@ public sealed class LiveFullHappyPathGateTests
                 checkCmd.Parameters.AddWithValue("id", venueProfileId);
                 await using var reader = await checkCmd.ExecuteReaderAsync();
                 (await reader.ReadAsync()).Should().BeTrue();
-                reader
-                    .GetBoolean(0)
-                    .Should()
-                    .BeFalse();
-                reader
-                    .GetBoolean(1)
-                    .Should()
-                    .BeFalse();
+                reader.GetBoolean(0).Should().BeFalse();
+                reader.GetBoolean(1).Should().BeFalse();
             }
 
             // ── Step 5: Enable Guest Experience (A1.5) ──
@@ -517,10 +511,7 @@ public sealed class LiveFullHappyPathGateTests
                     .GetGuid(1)
                     .Should()
                     .Be(accessId, "GuestAccessId must record the guest access ID");
-                reader
-                    .IsDBNull(2)
-                    .Should()
-                    .BeTrue();
+                reader.IsDBNull(2).Should().BeTrue();
                 reader.GetString(3).Should().Contain("Family emergency conflict");
             }
 

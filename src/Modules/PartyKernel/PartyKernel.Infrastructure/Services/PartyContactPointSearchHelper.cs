@@ -25,14 +25,18 @@ internal static class PartyContactPointSearchHelper
             return;
 
         var lowerTerm = term.ToLowerInvariant();
-        var cpQuery = dbContext.ContactPoints.AsNoTracking().Where(cp => cp.TenantId == tenantId && !cp.IsDeleted);
+        var cpQuery = dbContext
+            .ContactPoints.AsNoTracking()
+            .Where(cp => cp.TenantId == tenantId && !cp.IsDeleted);
 
         if (includeEmail && !includePhone)
             cpQuery = cpQuery.Where(cp => cp.Type == ContactPointType.Email);
         else if (!includeEmail && includePhone)
             cpQuery = cpQuery.Where(cp => cp.Type == ContactPointType.Phone);
         else
-            cpQuery = cpQuery.Where(cp => cp.Type == ContactPointType.Email || cp.Type == ContactPointType.Phone);
+            cpQuery = cpQuery.Where(cp =>
+                cp.Type == ContactPointType.Email || cp.Type == ContactPointType.Phone
+            );
 
         if (kindFilter.HasValue)
         {
@@ -48,7 +52,10 @@ internal static class PartyContactPointSearchHelper
         }
 
         var cpRows = await cpQuery
-            .Where(cp => EF.Functions.Like(cp.Value, $"%{lowerTerm}%") || EF.Functions.Like(cp.Value, $"%{term}%"))
+            .Where(cp =>
+                EF.Functions.Like(cp.Value, $"%{lowerTerm}%")
+                || EF.Functions.Like(cp.Value, $"%{term}%")
+            )
             .Select(cp => cp.PartyId)
             .Distinct()
             .Take(take)
@@ -58,9 +65,14 @@ internal static class PartyContactPointSearchHelper
         {
             foreach (var chunk in cpRows.Chunk(200))
             {
-                var matchingKindIds = await dbContext.Parties
-                    .AsNoTracking()
-                    .Where(p => p.TenantId == tenantId && !p.IsDeleted && p.Type == kindFilter.Value && chunk.Contains(p.Id))
+                var matchingKindIds = await dbContext
+                    .Parties.AsNoTracking()
+                    .Where(p =>
+                        p.TenantId == tenantId
+                        && !p.IsDeleted
+                        && p.Type == kindFilter.Value
+                        && chunk.Contains(p.Id)
+                    )
                     .Select(p => p.Id)
                     .ToListAsync(cancellationToken);
                 foreach (var pid in matchingKindIds)

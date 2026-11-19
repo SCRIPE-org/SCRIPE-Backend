@@ -31,30 +31,47 @@ public sealed partial class DataExchangeOrchestrator
     {
         var tenantId = ResolveTenantIdOrEmpty();
         if (tenantId == Guid.Empty)
-            return Result.Failure<DataExchangeBinaryFile>(Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first."));
+            return Result.Failure<DataExchangeBinaryFile>(
+                Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first.")
+            );
 
         if (!await IsFeatureEnabledAsync(tenantId, "DataTransfer.Access", ct))
-            return Result.Failure<DataExchangeBinaryFile>(Error.Forbidden("FeatureDisabled", "Data Exchange Studio is not enabled for this edition."));
+            return Result.Failure<DataExchangeBinaryFile>(
+                Error.Forbidden(
+                    "FeatureDisabled",
+                    "Data Exchange Studio is not enabled for this edition."
+                )
+            );
 
         if (multiSheet)
         {
             if (!await IsFeatureEnabledAsync(tenantId, "DataTransfer.MultiSheetMigration", ct))
-                return Result.Failure<DataExchangeBinaryFile>(Error.Forbidden("FeatureDisabled", "Multi-Sheet Migration Workbooks are not enabled for this edition."));
+                return Result.Failure<DataExchangeBinaryFile>(
+                    Error.Forbidden(
+                        "FeatureDisabled",
+                        "Multi-Sheet Migration Workbooks are not enabled for this edition."
+                    )
+                );
 
             if (!HasPerm("datatransfer.migrations.execute"))
-                return Result.Failure<DataExchangeBinaryFile>(Error.Forbidden("DataTransfer.Forbidden", "Missing permission datatransfer.migrations.execute."));
+                return Result.Failure<DataExchangeBinaryFile>(
+                    Error.Forbidden(
+                        "DataTransfer.Forbidden",
+                        "Missing permission datatransfer.migrations.execute."
+                    )
+                );
         }
 
         var fmt = ParseFormat(format);
         if (multiSheet && fmt != SpreadsheetFormat.Xlsx)
             fmt = SpreadsheetFormat.Xlsx;
 
-        var requestedKeys = multiSheet && entityKeys is { Count: > 0 }
-            ? entityKeys
-            : [entityKey];
+        var requestedKeys = multiSheet && entityKeys is { Count: > 0 } ? entityKeys : [entityKey];
 
         var specs = new List<MultiTabTemplateSheetSpec>();
-        var descriptors = new Dictionary<string, DataExchangeEntityDescriptor>(StringComparer.OrdinalIgnoreCase);
+        var descriptors = new Dictionary<string, DataExchangeEntityDescriptor>(
+            StringComparer.OrdinalIgnoreCase
+        );
 
         foreach (var key in requestedKeys.Distinct(StringComparer.OrdinalIgnoreCase))
         {
@@ -69,18 +86,32 @@ public sealed partial class DataExchangeOrchestrator
                 && !await IsFeatureEnabledAsync(tenantId, desc.RequiredFeatureKey, ct)
             )
             {
-                return Result.Failure<DataExchangeBinaryFile>(Error.Forbidden("FeatureDisabled", $"Feature '{desc.RequiredFeatureKey}' is not enabled for this tenant."));
+                return Result.Failure<DataExchangeBinaryFile>(
+                    Error.Forbidden(
+                        "FeatureDisabled",
+                        $"Feature '{desc.RequiredFeatureKey}' is not enabled for this tenant."
+                    )
+                );
             }
 
             if (!HasPerm(desc.RequiredImportPermission))
-                return Result.Failure<DataExchangeBinaryFile>(Error.Forbidden("DataTransfer.Forbidden", $"Missing required import permission '{desc.RequiredImportPermission}' for '{key}'."));
+                return Result.Failure<DataExchangeBinaryFile>(
+                    Error.Forbidden(
+                        "DataTransfer.Forbidden",
+                        $"Missing required import permission '{desc.RequiredImportPermission}' for '{key}'."
+                    )
+                );
 
             descriptors[key] = desc;
             var tabName = MakeSafeSheetName(desc.DisplayNameEn);
             specs.Add(new MultiTabTemplateSheetSpec(tabName, key, desc));
         }
 
-        var sortResult = DataExchangeMappingHelper.TryTopologicalSortSheets(specs, s => s.EntityKey, descriptors);
+        var sortResult = DataExchangeMappingHelper.TryTopologicalSortSheets(
+            specs,
+            s => s.EntityKey,
+            descriptors
+        );
         if (sortResult.IsFailure)
             return Result.Failure<DataExchangeBinaryFile>(sortResult.Error);
 
@@ -89,13 +120,19 @@ public sealed partial class DataExchangeOrchestrator
 
         var ext = FormatToExtension(fmt);
         var contentType = FormatToContentType(fmt);
-        var baseName = multiSheet ? "scripe-migration-template" : $"{entityKey.Replace('.', '-')}-template";
-        return Result.Success(new DataExchangeBinaryFile(ms.ToArray(), contentType, $"{baseName}.{ext}"));
+        var baseName = multiSheet
+            ? "scripe-migration-template"
+            : $"{entityKey.Replace('.', '-')}-template";
+        return Result.Success(
+            new DataExchangeBinaryFile(ms.ToArray(), contentType, $"{baseName}.{ext}")
+        );
     }
 
     private static string MakeSafeSheetName(string title)
     {
-        var clean = new string(title.Where(c => c is not ('\\' or '/' or '?' or '*' or '[' or ']' or ':')).ToArray()).Trim();
+        var clean = new string(
+            title.Where(c => c is not ('\\' or '/' or '?' or '*' or '[' or ']' or ':')).ToArray()
+        ).Trim();
         if (string.IsNullOrWhiteSpace(clean))
             return "Data";
         return clean.Length <= 31 ? clean : clean[..31];

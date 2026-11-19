@@ -137,10 +137,7 @@ public sealed class ReservationLifecycleTests
     {
         foreach (var status in AllStatuses.Except(TerminalStatuses))
         {
-            ReservationLifecycle
-                .IsTerminal(status)
-                .Should()
-                .BeFalse();
+            ReservationLifecycle.IsTerminal(status).Should().BeFalse();
         }
     }
 
@@ -151,10 +148,7 @@ public sealed class ReservationLifecycleTests
         // status is not a transition, and permitting one would let a double-confirm read as success.
         foreach (var status in AllStatuses)
         {
-            ReservationLifecycle
-                .IsAllowed(status, status)
-                .Should()
-                .BeFalse();
+            ReservationLifecycle.IsAllowed(status, status).Should().BeFalse();
         }
     }
 
@@ -246,6 +240,6 @@ public sealed class ReservationLifecycleTests
             }
         }
 
-        reached.Should().BeEquivalentTo(AllStatuses);
+        reached.Should().BeEquivalentTo(AllStatuses, options => options.IgnoringCollectionOrder());
     }
 }

@@ -34,7 +34,12 @@ public sealed class DataTransferJobConfiguration : IEntityTypeConfiguration<Data
         builder.Property(x => x.ProcessedRows).HasDefaultValue(0);
         builder.Property(x => x.RowVersion).IsConcurrencyToken();
 
-        builder.HasIndex(x => new { x.TenantId, x.Status, x.CreatedAt });
+        builder.HasIndex(x => new
+        {
+            x.TenantId,
+            x.Status,
+            x.CreatedAt,
+        });
         builder.HasIndex(x => x.ExpiresAtUtc);
     }
 }

@@ -6,8 +6,16 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Defines utility methods and parameters for the Qr Login Session Repository component within the identity, billing, or system layers.
+/// Repository for QR cross-device login sessions.
 /// </summary>
+/// <remarks>
+/// Every method bypasses the ambient tenant query filter (<c>IgnoreQueryFilters</c>): the desktop poll
+/// is anonymous (no tenant context, the filter would collapse to <c>TenantId IS NULL</c> and hide every
+/// tenant session) and the approver may be tenant-scoped. Tenant isolation is therefore enforced
+/// explicitly by the handlers (<c>session.TenantId == approver.TenantId</c>). Soft-deleted rows are
+/// always excluded, and every state transition is a single conditional UPDATE so concurrent callers
+/// can never both win.
+/// </remarks>
 public class QrLoginSessionRepository : Repository<QrLoginSession, Guid>, IQrLoginSessionRepository
 {
     /// <summary>
@@ -22,7 +30,12 @@ public class QrLoginSessionRepository : Repository<QrLoginSession, Guid>, IQrLog
         CancellationToken ct = default
     )
     {
-        return await AsQueryable().FirstOrDefaultAsync(s => s.SessionToken == sessionToken, ct);
+        if (string.IsNullOrWhiteSpace(sessionToken))
+            return null;
+
+        var now = DateTime.UtcNow;
+        return await AsQueryableIgnoreFilters()
+            .FirstOrDefaultAsync(s => s.SessionToken == sessionToken && s.ExpiresAt > now, ct);
     }
 
     /// <inheritdoc />
@@ -33,12 +46,53 @@ public class QrLoginSessionRepository : Repository<QrLoginSession, Guid>, IQrLog
         CancellationToken ct = default
     )
     {
-        var session = await GetByIdAsync(sessionId, ct);
-        if (session is null || session.Status != expectedCurrentStatus)
-            return false;
+        var now = DateTime.UtcNow;
 
-        session.Status = newStatus;
-        return true;
+        // Terminal states never keep session-bound secrets (legacy rows may still carry some).
+        var changed = await DbSet
+            .IgnoreQueryFilters()
+            .Where(s => s.Id == sessionId && !s.IsDeleted && s.Status == expectedCurrentStatus)
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(s => s.Status, newStatus)
+                        .SetProperty(s => s.AccessToken, (string?)null)
+                        .SetProperty(s => s.RefreshTokenValue, (string?)null)
+                        .SetProperty(s => s.ModifiedAt, now),
+                ct
+            );
+
+        return changed == 1;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> TryApproveAsync(
+        Guid sessionId,
+        Guid approvedByAdminId,
+        CancellationToken ct = default
+    )
+    {
+        var now = DateTime.UtcNow;
+
+        var changed = await DbSet
+            .IgnoreQueryFilters()
+            .Where(s =>
+                s.Id == sessionId
+                && !s.IsDeleted
+                && s.ExpiresAt > now
+                && (s.Status == QrSessionStatus.Pending || s.Status == QrSessionStatus.Scanned)
+            )
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(s => s.Status, QrSessionStatus.Approved)
+                        .SetProperty(s => s.ApprovedByAdminId, (Guid?)approvedByAdminId)
+                        .SetProperty(s => s.ApprovedAt, (DateTime?)now)
+                        .SetProperty(s => s.ModifiedAt, now),
+                ct
+            );
+
+        return changed == 1;
     }
 
     /// <inheritdoc />
@@ -51,6 +105,13 @@ public class QrLoginSessionRepository : Repository<QrLoginSession, Guid>, IQrLog
             .Where(s => s.ExpiresAt < DateTime.UtcNow)
             .ToListAsync(ct);
 
+        // Defensive wipe: sessions no longer hold tokens, but pre-existing rows might.
+        foreach (var session in expired)
+        {
+            session.AccessToken = null;
+            session.RefreshTokenValue = null;
+        }
+
         DeleteRange(expired);
         return expired.Count;
     }
@@ -61,6 +122,8 @@ public class QrLoginSessionRepository : Repository<QrLoginSession, Guid>, IQrLog
         CancellationToken ct = default
     )
     {
-        return await AsNoTracking().FirstOrDefaultAsync(s => s.Id == sessionId, ct);
+        // Read-only. Expired rows are intentionally returned so the poller can report "expired";
+        // the handler never hands out anything for them.
+        return await AsNoTrackingIgnoreFilters().FirstOrDefaultAsync(s => s.Id == sessionId, ct);
     }
 }

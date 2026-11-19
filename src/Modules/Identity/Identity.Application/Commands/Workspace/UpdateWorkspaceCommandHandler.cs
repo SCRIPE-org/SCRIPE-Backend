@@ -49,7 +49,8 @@ public sealed class UpdateWorkspaceCommandHandler : IRequestHandler<UpdateWorksp
             var conflictMsg = _l["entity.concurrencyConflict"];
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
-                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
                     ? "The workspace record was modified by another operation. Please refresh and retry."
                     : conflictMsg
             );
@@ -75,7 +76,8 @@ public sealed class UpdateWorkspaceCommandHandler : IRequestHandler<UpdateWorksp
             var conflictMsg = _l["entity.concurrencyConflict"];
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
-                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
                     ? "The workspace record was modified by another operation. Please refresh and retry."
                     : conflictMsg
             );

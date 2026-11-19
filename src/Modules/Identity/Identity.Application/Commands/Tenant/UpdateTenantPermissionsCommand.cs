@@ -26,7 +26,8 @@ public sealed record UpdateTenantPermissionsCommand(string TenantId, List<string
     public byte[]? RowVersion { get; set; }
 
     /// <summary>Gets the cache key prefixes invalidated when tenant permissions are updated.</summary>
-    public string[] CachePrefixesToInvalidate => ["Tenant:", "Permissions:", "Roles:", "AuthorizedNavigation:"];
+    public string[] CachePrefixesToInvalidate =>
+        ["Tenant:", "Permissions:", "Roles:", "AuthorizedNavigation:"];
 
     /// <summary>Gets the required feature gate name.</summary>
     public string RequiredFeatureName => "Tenancy.PermissionCustomize.Enabled";

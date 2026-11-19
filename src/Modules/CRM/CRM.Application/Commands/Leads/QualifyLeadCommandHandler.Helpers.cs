@@ -45,10 +45,7 @@ public sealed partial class QualifyLeadCommandHandler
                     lead.ConvertedOpportunityId.Value,
                     ct
                 )
-                ?? await _opportunityRepository.GetByIdAsync(
-                    lead.ConvertedOpportunityId.Value,
-                    ct
-                );
+                ?? await _opportunityRepository.GetByIdAsync(lead.ConvertedOpportunityId.Value, ct);
             if (opportunity != null && !opportunity.IsDeleted)
             {
                 var pipeline =

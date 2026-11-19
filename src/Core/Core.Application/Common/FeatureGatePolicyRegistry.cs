@@ -95,6 +95,7 @@ public static class FeatureGatePolicyRegistry
         "BiometricSudoVerifyCommand",
         "ResendAccountSetupEmailCommand",
         "LinkAdminExternalAccountCommand",
+        "InitiateAdminExternalLoginLinkCommand",
         "UnlinkAdminExternalAccountCommand",
         "LinkUserExternalAccountCommand",
         "UnlinkUserExternalAccountCommand",
@@ -417,6 +418,15 @@ public static class FeatureGatePolicyRegistry
         "RevokeGuestAccessCommand",
     };
 
+    // Identity account commands with explicit in-handler feature or security policies:
+    // - Deactivation is a Sudo-protected self-service security control available on every plan.
+    // - Personal-access-token updates enforce the Integrations.ApiKeys entitlement in the handler.
+    public static readonly HashSet<string> IdentityAccountPolicyCommands = new()
+    {
+        "DeactivateAccountCommand",
+        "UpdatePersonalAccessTokenCommand",
+    };
+
     // Consolidated Set of all Excluded Command Names
     private static readonly HashSet<string> ExcludedCommandNames = new();
 
@@ -427,6 +437,7 @@ public static class FeatureGatePolicyRegistry
         ExcludedCommandNames.UnionWith(PlatformAdministrationCommands);
         ExcludedCommandNames.UnionWith(NumericQuotaEnforcementCommands);
         ExcludedCommandNames.UnionWith(VenueGuestExperiencePolicyCommands);
+        ExcludedCommandNames.UnionWith(IdentityAccountPolicyCommands);
     }
 
     /// <summary>

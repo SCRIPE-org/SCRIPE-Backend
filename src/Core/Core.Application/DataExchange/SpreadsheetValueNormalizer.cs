@@ -149,9 +149,18 @@ public static partial class SpreadsheetValueNormalizer
 
         return clean.ToLowerInvariant() switch
         {
-            "n/a" or "#n/a" or "na" or "null" or "nil" or "none" or "-" or "—" or "–" or "--"
-                or "غير متاح"
-                or "لا يوجد" => true,
+            "n/a"
+            or "#n/a"
+            or "na"
+            or "null"
+            or "nil"
+            or "none"
+            or "-"
+            or "—"
+            or "–"
+            or "--"
+            or "غير متاح"
+            or "لا يوجد" => true,
             _ => false,
         };
     }
@@ -678,7 +687,10 @@ public static partial class SpreadsheetValueNormalizer
             return DateTime.SpecifyKind(dt, DateTimeKind.Utc);
 
         var unspecified = DateTime.SpecifyKind(dt, DateTimeKind.Unspecified);
-        return DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeToUtc(unspecified, tz), DateTimeKind.Utc);
+        return DateTime.SpecifyKind(
+            TimeZoneInfo.ConvertTimeToUtc(unspecified, tz),
+            DateTimeKind.Utc
+        );
     }
 
     private static TimeZoneInfo ResolveTimeZone(string? id)
@@ -718,7 +730,10 @@ public static partial class SpreadsheetValueNormalizer
         return TimeZoneInfo.Utc;
     }
 
-    private static string SanitizeInvisibleAndCompatibility(string input, bool normalizeCompatibility)
+    private static string SanitizeInvisibleAndCompatibility(
+        string input,
+        bool normalizeCompatibility
+    )
     {
         var working = normalizeCompatibility ? input.Normalize(NormalizationForm.FormKC) : input;
         var bidiCleaned = CsvFormulaGuard.StripBidiControls(working);
@@ -931,14 +946,12 @@ public static partial class SpreadsheetValueNormalizer
             return false;
 
         var cleaned = SanitizeInvisibleAndCompatibility(
-            raw,
-            rule?.NormalizeUnicodeCompatibility ?? true
-        ).Trim();
+                raw,
+                rule?.NormalizeUnicodeCompatibility ?? true
+            )
+            .Trim();
 
-        if (
-            cleaned.Length == 0
-            || cleaned[0] is '=' or '\'' or '@' or '\t' or '\r' or '\n'
-        )
+        if (cleaned.Length == 0 || cleaned[0] is '=' or '\'' or '@' or '\t' or '\r' or '\n')
         {
             return false;
         }
@@ -1000,7 +1013,12 @@ public static partial class SpreadsheetValueNormalizer
         if (!currencyStripped && stripCurrencyAndGrouping)
             _ = TryPeelTrailingCurrency(ref span);
 
-        if (!percentStripped && !stripCurrencyAndGrouping && span.Length > 0 && span[^1] is '%' or '\u066A')
+        if (
+            !percentStripped
+            && !stripCurrencyAndGrouping
+            && span.Length > 0
+            && span[^1] is '%' or '\u066A'
+        )
             return false;
 
         if (span.IsEmpty)
@@ -1152,11 +1170,7 @@ public static partial class SpreadsheetValueNormalizer
                 if (!AllAsciiDigits(before) || !AllAsciiDigits(after))
                     return null;
 
-                if (
-                    before.Length is >= 1 and <= 3
-                    && before[0] != '0'
-                    && after.Length == 3
-                )
+                if (before.Length is >= 1 and <= 3 && before[0] != '0' && after.Length == 3)
                 {
                     return allowGrouping ? string.Concat(before, after) : null;
                 }

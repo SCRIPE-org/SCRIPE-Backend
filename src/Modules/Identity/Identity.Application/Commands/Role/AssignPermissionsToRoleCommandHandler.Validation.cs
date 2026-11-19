@@ -19,7 +19,9 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
     /// <summary>
     /// Parses incoming permission IDs and enforces escalation, platform-only, tenant-entitlement, and required-field guards.
     /// </summary>
-    private async Task<Result<List<(Guid PermissionId, string? Scope, List<string>? Restrictions)>>> ParseAndValidateAssignmentsAsync(
+    private async Task<
+        Result<List<(Guid PermissionId, string? Scope, List<string>? Restrictions)>>
+    > ParseAndValidateAssignmentsAsync(
         Identity.Domain.Entities.Role role,
         AssignPermissionsToRoleCommand request,
         CancellationToken ct
@@ -113,7 +115,60 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
                 );
             }
 
-            validAssignments.Add((permissionId, scope, restrictions));
+            var effectiveScope = scope;
+            List<string>? effectiveRestrictions = restrictions;
+
+            if (!_currentUser.IsSystemProtectedAdmin)
+            {
+                if (
+                    !string.IsNullOrWhiteSpace(effectiveScope)
+                    && AccountScopePolicyHelper.ScopeRank(effectiveScope) >= 3
+                )
+                {
+                    return Error.Forbidden(
+                        ErrorCodes.PermissionEscalation,
+                        _l["role.permissionEscalation", new { permission = permissionCode }]
+                    );
+                }
+
+                if (_currentUser.PermissionScopes.TryGetValue(permissionCode, out var callerScope))
+                {
+                    if (string.IsNullOrWhiteSpace(effectiveScope))
+                    {
+                        effectiveScope = callerScope;
+                    }
+                    else if (
+                        AccountScopePolicyHelper.ScopeRank(effectiveScope)
+                        > AccountScopePolicyHelper.ScopeRank(callerScope)
+                    )
+                    {
+                        return Error.Forbidden(
+                            ErrorCodes.PermissionEscalation,
+                            _l["role.permissionEscalation", new { permission = permissionCode }]
+                        );
+                    }
+                }
+
+                var callerRestricted = _currentUser
+                    .RestrictedFields.Where(kv =>
+                        string.Equals(
+                            kv.Key,
+                            permission.Resource,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
+                    .SelectMany(kv => kv.Value)
+                    .ToList();
+                if (callerRestricted.Count > 0)
+                {
+                    effectiveRestrictions = (effectiveRestrictions ?? [])
+                        .Concat(callerRestricted)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+                }
+            }
+
+            validAssignments.Add((permissionId, effectiveScope, effectiveRestrictions));
         }
 
         // Tier 1 field-level security, ruling R6, the ROLE-RESTRICTION half of the guard.

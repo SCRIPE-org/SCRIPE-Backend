@@ -9,15 +9,13 @@ namespace CRM.Application.Commands.Opportunities;
 /// </summary>
 public sealed partial class CreateOpportunityCommandHandler
 {
-    private async Task<
-        Core.Application.Common.Result<(
-            Guid? PartyId,
-            Guid? AccountId,
-            Guid? LeadId,
-            Guid OwnerUserId,
-            Guid? OwnerTeamId
-        )>
-    > ResolveOpportunityReferencesAsync(
+    private async Task<Core.Application.Common.Result<(
+        Guid? PartyId,
+        Guid? AccountId,
+        Guid? LeadId,
+        Guid OwnerUserId,
+        Guid? OwnerTeamId
+    )>> ResolveOpportunityReferencesAsync(
         CreateOpportunityCommand request,
         Guid tenantId,
         Guid callerUserId,
@@ -167,7 +165,10 @@ public sealed partial class CreateOpportunityCommandHandler
         return (partyId, accountId, leadId, ownerUserId, ownerTeamId);
     }
 
-    private static (CrmOpportunity Opportunity, CrmOpportunityStageHistory History) BuildOpportunityAndHistory(
+    private static (
+        CrmOpportunity Opportunity,
+        CrmOpportunityStageHistory History
+    ) BuildOpportunityAndHistory(
         CreateOpportunityCommand request,
         Guid tenantId,
         Guid callerUserId,

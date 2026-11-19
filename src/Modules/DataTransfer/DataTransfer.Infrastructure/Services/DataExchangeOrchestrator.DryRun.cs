@@ -25,7 +25,9 @@ public sealed partial class DataExchangeOrchestrator
     {
         var tenantId = ResolveTenantIdOrEmpty();
         if (tenantId == Guid.Empty)
-            return Result.Failure<DataExchangeDryRunResponseDto>(Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first."));
+            return Result.Failure<DataExchangeDryRunResponseDto>(
+                Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first.")
+            );
 
         var sheetSpecs = NormalizeSheetInputs(
             request.IsMultiSheet,
@@ -35,11 +37,23 @@ public sealed partial class DataExchangeOrchestrator
             request.SheetMappings
         );
         if (sheetSpecs.Count == 0)
-            return Result.Failure<DataExchangeDryRunResponseDto>(Error.Validation("DataTransfer.MissingMappings", "Map at least one column before validating."));
+            return Result.Failure<DataExchangeDryRunResponseDto>(
+                Error.Validation(
+                    "DataTransfer.MissingMappings",
+                    "Map at least one column before validating."
+                )
+            );
 
         foreach (var spec in sheetSpecs)
         {
-            var gate = await EnsureImportGateAsync(tenantId, spec.EntityKey, spec.Mode, request.IsMultiSheet, requireWriteModes: true, ct);
+            var gate = await EnsureImportGateAsync(
+                tenantId,
+                spec.EntityKey,
+                spec.Mode,
+                request.IsMultiSheet,
+                requireWriteModes: true,
+                ct
+            );
             if (gate.IsFailure)
                 return Result.Failure<DataExchangeDryRunResponseDto>(gate.Error);
         }
@@ -51,7 +65,12 @@ public sealed partial class DataExchangeOrchestrator
         {
             var sourceStream = await _blobStorage.DownloadAsync(BlobContainer, stagingKey, ct);
             if (sourceStream is null)
-                return Result.Failure<DataExchangeDryRunResponseDto>(Error.NotFound("DataTransfer.StagingExpired", "Uploaded session expired or was not found. Re-upload the file."));
+                return Result.Failure<DataExchangeDryRunResponseDto>(
+                    Error.NotFound(
+                        "DataTransfer.StagingExpired",
+                        "Uploaded session expired or was not found. Re-upload the file."
+                    )
+                );
 
             await using var ownedSourceStream = sourceStream;
             await ownedSourceStream.CopyToAsync(ms, ct);
@@ -63,7 +82,10 @@ public sealed partial class DataExchangeOrchestrator
                 Error.Validation("DataTransfer.InvalidFile", ex.Message)
             );
         }
-        catch (Exception ex) when (OwaspSpreadsheetSecurityValidator.IsStorageTransportException(ex) || ex is IOException)
+        catch (Exception ex)
+            when (OwaspSpreadsheetSecurityValidator.IsStorageTransportException(ex)
+                || ex is IOException
+            )
         {
             return Result.Failure<DataExchangeDryRunResponseDto>(
                 Error.ServiceUnavailable(
@@ -73,8 +95,12 @@ public sealed partial class DataExchangeOrchestrator
             );
         }
 
-        var descriptors = new Dictionary<string, DataExchangeEntityDescriptor>(StringComparer.OrdinalIgnoreCase);
-        var providers = new Dictionary<string, IEntityDataExchangeProvider>(StringComparer.OrdinalIgnoreCase);
+        var descriptors = new Dictionary<string, DataExchangeEntityDescriptor>(
+            StringComparer.OrdinalIgnoreCase
+        );
+        var providers = new Dictionary<string, IEntityDataExchangeProvider>(
+            StringComparer.OrdinalIgnoreCase
+        );
         foreach (var spec in sheetSpecs)
         {
             var providerResult = ResolveProviderResult(spec.EntityKey);
@@ -106,18 +132,27 @@ public sealed partial class DataExchangeOrchestrator
         var allQuotaPassed = true;
         string? firstDenialReason = null;
         var summaries = new List<DataExchangeDryRunSheetSummaryDto>();
-        var snapshotsByEntity = new Dictionary<string, (bool IsEnforced, int Used, int Reserved, int MaxLimit, int RemainingSlots)>(
-            StringComparer.OrdinalIgnoreCase
-        );
+        var snapshotsByEntity = new Dictionary<
+            string,
+            (bool IsEnforced, int Used, int Reserved, int MaxLimit, int RemainingSlots)
+        >(StringComparer.OrdinalIgnoreCase);
         var sampleErrors = new List<DataExchangeRowValidationError>();
 
-        var sessionResolvedKeys = new Dictionary<(string EntityKey, string Key), Guid>(SessionEntityKeyComparer.Instance);
+        var sessionResolvedKeys = new Dictionary<(string EntityKey, string Key), Guid>(
+            SessionEntityKeyComparer.Instance
+        );
 
         foreach (var spec in orderedSpecs)
         {
             DataExchangeDryRunSheetSummaryDto summary;
             string? quotaDenial;
-            (bool IsEnforced, int Used, int Reserved, int MaxLimit, int RemainingSlots) quotaSnapshot;
+            (
+                bool IsEnforced,
+                int Used,
+                int Reserved,
+                int MaxLimit,
+                int RemainingSlots
+            ) quotaSnapshot;
             try
             {
                 (summary, quotaDenial, quotaSnapshot) = await EvaluateDryRunSheetAsync(
@@ -133,7 +168,10 @@ public sealed partial class DataExchangeOrchestrator
                     ct
                 );
             }
-            catch (Exception ex) when (OwaspSpreadsheetSecurityValidator.IsFileParseException(ex) || ex is IOException)
+            catch (Exception ex)
+                when (OwaspSpreadsheetSecurityValidator.IsFileParseException(ex)
+                    || ex is IOException
+                )
             {
                 return Result.Failure<DataExchangeDryRunResponseDto>(
                     Error.Validation("DataTransfer.InvalidFile", ex.Message)
@@ -159,7 +197,11 @@ public sealed partial class DataExchangeOrchestrator
         var pooledGroups = Enumerable
             .Range(0, summaries.Count)
             .GroupBy(
-                i => ResolveQuotaPoolKey(descriptors[summaries[i].EntityKey], summaries[i].EntityKey),
+                i =>
+                    ResolveQuotaPoolKey(
+                        descriptors[summaries[i].EntityKey],
+                        summaries[i].EntityKey
+                    ),
                 StringComparer.OrdinalIgnoreCase
             );
 
@@ -187,9 +229,10 @@ public sealed partial class DataExchangeOrchestrator
                     ? firstDesc.QuotaResourceType!
                     : firstDesc.QuotaFeatureKey ?? firstDesc.DisplayNameEn;
 
-                var poolDenial = indices.Count > 1
-                    ? $"Hard quota block for shared resource '{poolLabel}': {poolRequestedNew} combined net new record(s) requested across multiple sheets, only {poolRemaining} of {poolMaxLimit} slot(s) remaining."
-                    : $"Hard quota block for '{firstDesc.DisplayNameEn}': {poolRequestedNew} net new record(s) required, only {poolRemaining} of {poolMaxLimit} slot(s) remaining.";
+                var poolDenial =
+                    indices.Count > 1
+                        ? $"Hard quota block for shared resource '{poolLabel}': {poolRequestedNew} combined net new record(s) requested across multiple sheets, only {poolRemaining} of {poolMaxLimit} slot(s) remaining."
+                        : $"Hard quota block for '{firstDesc.DisplayNameEn}': {poolRequestedNew} net new record(s) required, only {poolRemaining} of {poolMaxLimit} slot(s) remaining.";
 
                 allQuotaPassed = false;
                 firstDenialReason = poolDenial;
@@ -199,9 +242,10 @@ public sealed partial class DataExchangeOrchestrator
                     summaries[idx] = summaries[idx] with
                     {
                         QuotaPassed = false,
-                        QuotaDenialReason = indices.Count > 1
-                            ? poolDenial
-                            : summaries[idx].QuotaDenialReason ?? poolDenial,
+                        QuotaDenialReason =
+                            indices.Count > 1
+                                ? poolDenial
+                                : summaries[idx].QuotaDenialReason ?? poolDenial,
                     };
                 }
             }
@@ -219,7 +263,10 @@ public sealed partial class DataExchangeOrchestrator
 
         var syncEligible =
             totalRows <= SyncRowThreshold
-            && (request.OnboardingMode != DataExchangeIdentityOnboardingMode.OneTimeAutoPassword || totalRows <= OneTimePasswordSyncLimit);
+            && (
+                request.OnboardingMode != DataExchangeIdentityOnboardingMode.OneTimeAutoPassword
+                || totalRows <= OneTimePasswordSyncLimit
+            );
 
         return Result.Success(
             new DataExchangeDryRunResponseDto(
@@ -260,8 +307,10 @@ public sealed partial class DataExchangeOrchestrator
         var naturalKeyCols = desc.Columns.Where(c => c.IsNaturalKey).ToList();
         var naturalKeyCol = naturalKeyCols.FirstOrDefault();
         var permissionResource = ResolvePermissionResource(desc);
-        var mappedCfKeys = spec.Mappings
-            .Where(m => m.TargetFieldKey.StartsWith("cf:", StringComparison.OrdinalIgnoreCase))
+        var mappedCfKeys = spec
+            .Mappings.Where(m =>
+                m.TargetFieldKey.StartsWith("cf:", StringComparison.OrdinalIgnoreCase)
+            )
             .Select(m => m.TargetFieldKey)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -273,7 +322,14 @@ public sealed partial class DataExchangeOrchestrator
         var seenNaturalKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var syntaxValidPayloads = new List<DataExchangeRowPayload>();
 
-        await foreach (var row in _streamEngine.ReadRowsAsync(ms, $"staging.{ext}", request.IsMultiSheet ? spec.SheetName : null, ct))
+        await foreach (
+            var row in _streamEngine.ReadRowsAsync(
+                ms,
+                $"staging.{ext}",
+                request.IsMultiSheet ? spec.SheetName : null,
+                ct
+            )
+        )
         {
             sTotal++;
             var rowErrs = DataExchangeMappingHelper.ValidateAndNormalizeRow(
@@ -319,8 +375,8 @@ public sealed partial class DataExchangeOrchestrator
 
             if (extLowerKeys.Count > 0)
             {
-                var foundExt = await _db.ExternalLegacyKeyMaps
-                    .IgnoreQueryFilters()
+                var foundExt = await _db
+                    .ExternalLegacyKeyMaps.IgnoreQueryFilters()
                     .AsNoTracking()
                     .Where(m =>
                         !m.IsDeleted
@@ -355,14 +411,24 @@ public sealed partial class DataExchangeOrchestrator
         foreach (var chunk in syntaxValidPayloads.Chunk(ChunkSize))
         {
             var chunkList = chunk.ToList();
-            await ResolveChunkLookupsAsync(tenantId, desc, chunkList, sessionResolvedKeys, ct, spec.Mode);
+            await ResolveChunkLookupsAsync(
+                tenantId,
+                desc,
+                chunkList,
+                sessionResolvedKeys,
+                ct,
+                spec.Mode
+            );
 
             foreach (var payload in chunkList)
             {
                 var cleanExt = ResolveTrimmedExternalKey(payload);
                 if (cleanExt is not null)
                 {
-                    if (spec.Mode == DataExchangeImportMode.Insert && existingExtKeys.Contains(cleanExt))
+                    if (
+                        spec.Mode == DataExchangeImportMode.Insert
+                        && existingExtKeys.Contains(cleanExt)
+                    )
                     {
                         sInvalid++;
                         if (sampleErrors.Count < 50)
@@ -440,8 +506,16 @@ public sealed partial class DataExchangeOrchestrator
 
         if (mappedCfKeys.Count > 0 && sheetValidPayloads.Count > 0)
         {
-            var cfItems = sheetValidPayloads.Select(p => new CustomFieldBatchValidationItem(p.RowNumber, p.Values)).ToList();
-            var cfErrors = await _customFieldBridge.ValidateBatchAsync(desc.EntityKey, permissionResource, mappedCfKeys, cfItems, ct);
+            var cfItems = sheetValidPayloads
+                .Select(p => new CustomFieldBatchValidationItem(p.RowNumber, p.Values))
+                .ToList();
+            var cfErrors = await _customFieldBridge.ValidateBatchAsync(
+                desc.EntityKey,
+                permissionResource,
+                mappedCfKeys,
+                cfItems,
+                ct
+            );
             if (cfErrors.Count > 0)
             {
                 var badRows = cfErrors.Select(e => e.RowNumber).ToHashSet();
@@ -452,7 +526,13 @@ public sealed partial class DataExchangeOrchestrator
             }
         }
 
-        var (sheetNew, sheetUpd) = await EstimateNetNewInsertsAsync(tenantId, desc, spec.Mode, sheetValidPayloads, ct);
+        var (sheetNew, sheetUpd) = await EstimateNetNewInsertsAsync(
+            tenantId,
+            desc,
+            spec.Mode,
+            sheetValidPayloads,
+            ct
+        );
         var quota = await GetEffectiveQuotaSnapshotAsync(tenantId, desc, provider, ct);
         var sheetQuotaPassed = true;
         string? sheetDenial = null;
@@ -482,7 +562,10 @@ public sealed partial class DataExchangeOrchestrator
         );
     }
 
-    private static string ResolveQuotaPoolKey(DataExchangeEntityDescriptor desc, string fallbackEntityKey)
+    private static string ResolveQuotaPoolKey(
+        DataExchangeEntityDescriptor desc,
+        string fallbackEntityKey
+    )
     {
         if (!string.IsNullOrWhiteSpace(desc.QuotaResourceType))
             return $"res:{desc.QuotaResourceType.Trim().ToLowerInvariant()}";

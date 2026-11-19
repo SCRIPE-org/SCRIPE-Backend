@@ -29,13 +29,19 @@ public sealed class QualificationDto
     public string Title { get; set; } = string.Empty;
     public string? Institution { get; set; }
 
-    [AstraValueConverter(typeof(QualificationMaps), nameof(QualificationMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(QualificationMaps),
+        nameof(QualificationMaps.IdentityNullableDateTime)
+    )]
     public DateTime? AwardedOn { get; set; }
 
     [AstraValueConverter(typeof(QualificationMaps), nameof(QualificationMaps.IdentityDateTime))]
     public DateTime CreatedAt { get; set; }
 
-    [AstraValueConverter(typeof(QualificationMaps), nameof(QualificationMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(QualificationMaps),
+        nameof(QualificationMaps.IdentityNullableDateTime)
+    )]
     public DateTime? ModifiedAt { get; set; }
 }
 
@@ -49,7 +55,10 @@ public sealed class QualificationListDto
     public string Title { get; set; } = string.Empty;
     public string? Institution { get; set; }
 
-    [AstraValueConverter(typeof(QualificationMaps), nameof(QualificationMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(QualificationMaps),
+        nameof(QualificationMaps.IdentityNullableDateTime)
+    )]
     public DateTime? AwardedOn { get; set; }
 }
 

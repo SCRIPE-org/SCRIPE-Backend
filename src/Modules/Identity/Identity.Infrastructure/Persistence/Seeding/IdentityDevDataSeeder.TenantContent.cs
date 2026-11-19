@@ -116,11 +116,37 @@ public partial class IdentityDevDataSeeder
         var allPermissions = await context.Permissions.AsNoTracking().ToListAsync(ct);
         foreach (var tc in GetTenantContentConfigs())
         {
-            var tenantEligiblePerms = await SeedTenantPermissionPoolAsync(context, tc.TenantId, allPermissions, ct);
-            var (superRoleId, venueMgrRoleId) = await SeedTenantCoreRolesAsync(context, tc, tenantEligiblePerms, ct);
-            var actualSuperAdminId = await SeedTenantCoreAdminsAsync(context, tc, superRoleId, venueMgrRoleId, hashedPassword, logger, ct);
+            var tenantEligiblePerms = await SeedTenantPermissionPoolAsync(
+                context,
+                tc.TenantId,
+                allPermissions,
+                ct
+            );
+            var (superRoleId, venueMgrRoleId) = await SeedTenantCoreRolesAsync(
+                context,
+                tc,
+                tenantEligiblePerms,
+                ct
+            );
+            var actualSuperAdminId = await SeedTenantCoreAdminsAsync(
+                context,
+                tc,
+                superRoleId,
+                venueMgrRoleId,
+                hashedPassword,
+                logger,
+                ct
+            );
             await SeedTenantUserGroupsAsync(context, tc, actualSuperAdminId, ct);
-            await SeedDepartmentalPersonasForTenantAsync(context, tc.TenantId, tc.Code, hashedPassword, tenantEligiblePerms, logger, ct);
+            await SeedDepartmentalPersonasForTenantAsync(
+                context,
+                tc.TenantId,
+                tc.Code,
+                hashedPassword,
+                tenantEligiblePerms,
+                logger,
+                ct
+            );
         }
     }
 

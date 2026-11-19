@@ -30,7 +30,10 @@ public sealed class QuotaLeaseExpiryCleanupJob : IAutoRegisteredJob
         var released = await _quotaCounterService.ReleaseExpiredReservationLeasesAsync(ct);
         if (released > 0)
         {
-            _logger.LogInformation("Released {Count} expired QuotaReservationLease hold(s).", released);
+            _logger.LogInformation(
+                "Released {Count} expired QuotaReservationLease hold(s).",
+                released
+            );
         }
     }
 }

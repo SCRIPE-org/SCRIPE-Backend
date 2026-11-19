@@ -75,8 +75,7 @@ public sealed class OperationalScopeGrantRepository
             .AsNoTracking()
             .Where(g =>
                 g.AdminId == adminId
-                && g.TargetKind
-                    == Identity.Domain.Enums.OperationalScopeTargetKind.TenantContext
+                && g.TargetKind == Identity.Domain.Enums.OperationalScopeTargetKind.TenantContext
                 && g.TargetId == g.TenantId
                 && !g.IsDeleted
                 && !g.IsRevoked

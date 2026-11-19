@@ -27,12 +27,7 @@ public sealed class GetContactPointsQueryHandlerTests
         _restrictions
             .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
-        _handler = new GetContactPointsQueryHandler(
-            _repository,
-            _ids,
-            _currentUser,
-            _restrictions
-        );
+        _handler = new GetContactPointsQueryHandler(_repository, _ids, _currentUser, _restrictions);
     }
 
     [Fact]

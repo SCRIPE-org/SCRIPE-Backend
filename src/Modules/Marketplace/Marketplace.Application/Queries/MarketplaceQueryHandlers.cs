@@ -506,9 +506,7 @@ public sealed class GetAppPurchasesQueryHandler(
     )
     {
         Guid? callerTenantId =
-            currentUser.ContextTenantId
-            ?? currentUser.EffectiveTenantId
-            ?? currentUser.TenantId;
+            currentUser.ContextTenantId ?? currentUser.EffectiveTenantId ?? currentUser.TenantId;
 
         Guid? scopedTenantId;
         if (callerTenantId.HasValue)

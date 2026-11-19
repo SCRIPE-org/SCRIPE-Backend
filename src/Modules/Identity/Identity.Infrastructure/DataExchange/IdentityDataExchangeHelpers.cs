@@ -13,7 +13,9 @@ internal static partial class IdentityDataExchangeHelpers
     /// <summary>
     /// Normalized column names that are blocked from data-exchange import and export for OWASP security hygiene.
     /// </summary>
-    public static readonly HashSet<string> BlockedSensitiveColumnNames = new(StringComparer.OrdinalIgnoreCase)
+    public static readonly HashSet<string> BlockedSensitiveColumnNames = new(
+        StringComparer.OrdinalIgnoreCase
+    )
     {
         "Password",
         "PasswordHash",
@@ -190,7 +192,10 @@ internal static partial class IdentityDataExchangeHelpers
         if (GetValue(row.Values, "Id") is { } rawId && Guid.TryParse(rawId, out var parsedId))
             return parsedId;
 
-        if (row.ResolvedLookups is not null && row.ResolvedLookups.TryGetValue("ExternalKey", out var extId))
+        if (
+            row.ResolvedLookups is not null
+            && row.ResolvedLookups.TryGetValue("ExternalKey", out var extId)
+        )
             return extId;
 
         return null;

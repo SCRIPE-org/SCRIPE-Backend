@@ -31,6 +31,7 @@ public partial class UserGroupRepository : Repository<UserGroup, Guid>, IUserGro
     )
     {
         var query = AsNoTrackingIgnoreFilters()
+            .Where(g => !g.IsDeleted)
             .AsSplitQuery()
             .Include(g => g.AdminUserGroups)
             .Include(g => g.UserGroupRoles)

@@ -191,7 +191,10 @@ public sealed partial class UpdateDefaultPipelineCommandHandler
         }
 
         pipeline.NameEn = request.NameEn.Trim();
-        if (!string.IsNullOrWhiteSpace(request.NameAr) && request.NameAr.Trim() != request.NameEn.Trim())
+        if (
+            !string.IsNullOrWhiteSpace(request.NameAr)
+            && request.NameAr.Trim() != request.NameEn.Trim()
+        )
         {
             pipeline.NameAr = request.NameAr.Trim();
         }

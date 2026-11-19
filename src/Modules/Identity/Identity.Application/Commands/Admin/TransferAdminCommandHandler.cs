@@ -14,7 +14,8 @@ namespace Identity.Application.Commands.Admin;
 /// <summary>
 /// Handler for transferring admin to another tenant
 /// </summary>
-public sealed partial class TransferAdminCommandHandler : IRequestHandler<TransferAdminCommand, Result>
+public sealed partial class TransferAdminCommandHandler
+    : IRequestHandler<TransferAdminCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly ITenantRepository _tenantRepository;

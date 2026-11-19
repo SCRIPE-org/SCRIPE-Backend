@@ -63,7 +63,11 @@ public sealed partial class AccountController
     public Task<IActionResult> SendTestNotification(
         [FromBody] SendTestAccountNotificationRequest? request,
         CancellationToken ct
-    ) => SendIdempotentResult(new SendTestAccountNotificationCommand(request?.Category ?? "Security"), ct);
+    ) =>
+        SendIdempotentResult(
+            new SendTestAccountNotificationCommand(request?.Category ?? "Security"),
+            ct
+        );
 
     /// <summary>
     /// Marks a specific notification entry as read for the current administrator.

@@ -85,7 +85,9 @@ public sealed class FieldRestrictionQueryServiceTests
         var result = await Build()
             .GetFieldsRestrictedByAnyoneAsync(Resource, CancellationToken.None);
 
-        result.Should().BeEquivalentTo("nationalId");
+        // Pass an explicit sequence so AstraFlow.Assertions selects its collection
+        // overload instead of treating the lone string as an object-graph expectation.
+        result.Should().BeEquivalentTo(new[] { "nationalId" });
     }
 
     [Fact]

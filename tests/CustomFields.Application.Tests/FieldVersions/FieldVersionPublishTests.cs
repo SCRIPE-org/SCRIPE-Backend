@@ -262,7 +262,7 @@ public class FieldVersionPublishTests
             .Should()
             .BeEquivalentTo(
                 [TenantId, OtherTenantId, (Guid?)null],
-                "each clone must keep its SOURCE rule's tenant, never the publisher's"
+                options => options.IgnoringCollectionOrder()
             );
     }
 
@@ -454,9 +454,7 @@ public class FieldVersionPublishTests
 
         var result = await Publish().Handle(PublishCmd(), default);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse();
+        result.IsSuccess.Should().BeFalse();
 
         using var verify = NewDb();
         (await verify.FieldVersions.FindAsync(v1.Id))!

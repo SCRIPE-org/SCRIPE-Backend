@@ -15,8 +15,6 @@ public sealed class CheckInReservationCommandValidator
     public CheckInReservationCommandValidator()
     {
         RuleFor(v => v.ReservationId).NotEmpty();
-        RuleFor(v => v.IdempotencyKey)
-            .NotEmpty()
-            .MaximumLength(IdempotencyConstants.MaxKeyLength);
+        RuleFor(v => v.IdempotencyKey).NotEmpty().MaximumLength(IdempotencyConstants.MaxKeyLength);
     }
 }

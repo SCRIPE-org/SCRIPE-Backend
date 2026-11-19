@@ -28,16 +28,28 @@ public sealed class EmploymentRecordDto
     public string StaffMemberId { get; set; } = string.Empty;
     public string EmploymentType { get; set; } = string.Empty;
 
-    [AstraValueConverter(typeof(EmploymentRecordMaps), nameof(EmploymentRecordMaps.IdentityDateTime))]
+    [AstraValueConverter(
+        typeof(EmploymentRecordMaps),
+        nameof(EmploymentRecordMaps.IdentityDateTime)
+    )]
     public DateTime StartDate { get; set; }
 
-    [AstraValueConverter(typeof(EmploymentRecordMaps), nameof(EmploymentRecordMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(EmploymentRecordMaps),
+        nameof(EmploymentRecordMaps.IdentityNullableDateTime)
+    )]
     public DateTime? EndDate { get; set; }
 
-    [AstraValueConverter(typeof(EmploymentRecordMaps), nameof(EmploymentRecordMaps.IdentityDateTime))]
+    [AstraValueConverter(
+        typeof(EmploymentRecordMaps),
+        nameof(EmploymentRecordMaps.IdentityDateTime)
+    )]
     public DateTime CreatedAt { get; set; }
 
-    [AstraValueConverter(typeof(EmploymentRecordMaps), nameof(EmploymentRecordMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(EmploymentRecordMaps),
+        nameof(EmploymentRecordMaps.IdentityNullableDateTime)
+    )]
     public DateTime? ModifiedAt { get; set; }
 }
 
@@ -50,10 +62,16 @@ public sealed class EmploymentRecordListDto
     public string StaffMemberId { get; set; } = string.Empty;
     public string EmploymentType { get; set; } = string.Empty;
 
-    [AstraValueConverter(typeof(EmploymentRecordMaps), nameof(EmploymentRecordMaps.IdentityDateTime))]
+    [AstraValueConverter(
+        typeof(EmploymentRecordMaps),
+        nameof(EmploymentRecordMaps.IdentityDateTime)
+    )]
     public DateTime StartDate { get; set; }
 
-    [AstraValueConverter(typeof(EmploymentRecordMaps), nameof(EmploymentRecordMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(EmploymentRecordMaps),
+        nameof(EmploymentRecordMaps.IdentityNullableDateTime)
+    )]
     public DateTime? EndDate { get; set; }
 }
 

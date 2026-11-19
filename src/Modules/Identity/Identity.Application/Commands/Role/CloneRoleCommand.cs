@@ -27,7 +27,8 @@ public sealed record CloneRoleCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when a role is cloned.</summary>
-    public string[] CachePrefixesToInvalidate => ["Roles:", "Permissions:", "AuthorizedNavigation:"];
+    public string[] CachePrefixesToInvalidate =>
+        ["Roles:", "Permissions:", "AuthorizedNavigation:"];
 
     /// <summary>Gets the required feature gate name.</summary>
     public string RequiredFeatureName => "Identity.Roles.Clone.Enabled";

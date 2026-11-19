@@ -17,7 +17,10 @@ public sealed class GetStaffAssignmentsQueryHandler
     private readonly IStaffAssignmentRepository _repository;
     private readonly SecureIdMapper _ids;
 
-    public GetStaffAssignmentsQueryHandler(IStaffAssignmentRepository repository, SecureIdMapper ids)
+    public GetStaffAssignmentsQueryHandler(
+        IStaffAssignmentRepository repository,
+        SecureIdMapper ids
+    )
     {
         _repository = repository;
         _ids = ids;

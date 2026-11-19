@@ -101,14 +101,9 @@ public class CourtMapsTests
         var court1Id = Guid.NewGuid();
         var court2Id = Guid.NewGuid();
 
-        var cluster = new CourtCluster
-        {
-            Id = clusterId,
-            Name = "West Padel Pavilion",
-        };
+        var cluster = new CourtCluster { Id = clusterId, Name = "West Padel Pavilion" };
         cluster.AddSurfaceTypes(["Glass", "Mondo Super-Turf"]);
-        cluster.AddCourts(
-        [
+        cluster.AddCourts([
             new Court
             {
                 Id = court1Id,

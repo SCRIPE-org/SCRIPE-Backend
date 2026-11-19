@@ -63,9 +63,14 @@ public sealed class MoveOpportunityStageCommandValidator
         RuleFor(x => x.CustomFields)
             .Must(cf => cf == null || cf.Count <= 50)
             .WithMessage("Custom fields count cannot exceed 50.")
-            .Must(cf => cf == null || !cf.Keys.Any(k => string.Equals(k, "__proto__", StringComparison.OrdinalIgnoreCase)
-                                                     || string.Equals(k, "constructor", StringComparison.OrdinalIgnoreCase)
-                                                     || string.Equals(k, "prototype", StringComparison.OrdinalIgnoreCase)))
+            .Must(cf =>
+                cf == null
+                || !cf.Keys.Any(k =>
+                    string.Equals(k, "__proto__", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(k, "constructor", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(k, "prototype", StringComparison.OrdinalIgnoreCase)
+                )
+            )
             .WithMessage("Custom fields contain invalid or reserved keys.");
     }
 }

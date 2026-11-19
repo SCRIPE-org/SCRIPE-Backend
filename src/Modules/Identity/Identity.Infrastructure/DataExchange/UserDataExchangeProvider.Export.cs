@@ -21,7 +21,9 @@ public sealed partial class UserDataExchangeProvider
         var restricted = query.RestrictedFields;
         var maxRows = Math.Clamp(query.MaxRows, 1, 50_000);
 
-        var baseQuery = db.Users.AsNoTracking().Where(u => !u.IsDeleted && u.TenantId == query.TenantId);
+        var baseQuery = db
+            .Users.AsNoTracking()
+            .Where(u => !u.IsDeleted && u.TenantId == query.TenantId);
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
@@ -95,26 +97,140 @@ public sealed partial class UserDataExchangeProvider
             foreach (var u in items)
             {
                 var row = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "Id", u.Id.ToString());
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "Username", u.Username);
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "Email", u.Email);
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "FirstName", u.FirstName);
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "LastName", u.LastName);
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "MiddleName", u.MiddleName);
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "PhoneNumber", u.PhoneNumber);
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "NationalId", u.NationalId);
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "BirthDate", u.BirthDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "Gender", IdentityDataExchangeHelpers.FormatGender(u.Gender));
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "Country", u.Country);
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "Government", u.Government);
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "Id",
+                    u.Id.ToString()
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "Username",
+                    u.Username
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "Email",
+                    u.Email
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "FirstName",
+                    u.FirstName
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "LastName",
+                    u.LastName
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "MiddleName",
+                    u.MiddleName
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "PhoneNumber",
+                    u.PhoneNumber
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "NationalId",
+                    u.NationalId
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "BirthDate",
+                    u.BirthDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "Gender",
+                    IdentityDataExchangeHelpers.FormatGender(u.Gender)
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "Country",
+                    u.Country
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "Government",
+                    u.Government
+                );
                 IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "City", u.City);
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "IsActive", u.IsActive ? "true" : "false");
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "IsEmailVerified", u.IsEmailVerified ? "true" : "false");
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "IsPhoneVerified", u.IsPhoneVerified ? "true" : "false");
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "IsAccountActivated", u.IsAccountActivated ? "true" : "false");
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "LastLoginAt", IdentityDataExchangeHelpers.FormatUtcTimestamp(u.LastLoginAt));
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "CreatedAt", IdentityDataExchangeHelpers.FormatUtcTimestamp(u.CreatedAt));
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "UpdatedAt", IdentityDataExchangeHelpers.FormatUtcTimestamp(u.ModifiedAt ?? u.CreatedAt));
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "IsActive",
+                    u.IsActive ? "true" : "false"
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "IsEmailVerified",
+                    u.IsEmailVerified ? "true" : "false"
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "IsPhoneVerified",
+                    u.IsPhoneVerified ? "true" : "false"
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "IsAccountActivated",
+                    u.IsAccountActivated ? "true" : "false"
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "LastLoginAt",
+                    IdentityDataExchangeHelpers.FormatUtcTimestamp(u.LastLoginAt)
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "CreatedAt",
+                    IdentityDataExchangeHelpers.FormatUtcTimestamp(u.CreatedAt)
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "UpdatedAt",
+                    IdentityDataExchangeHelpers.FormatUtcTimestamp(u.ModifiedAt ?? u.CreatedAt)
+                );
                 yield return row;
             }
 

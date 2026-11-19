@@ -86,4 +86,3 @@ public sealed class GetSetupAccountCustomFieldsQueryHandler
         return Convert.ToBase64String(bytes);
     }
 }
-

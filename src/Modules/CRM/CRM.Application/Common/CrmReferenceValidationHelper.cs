@@ -127,7 +127,9 @@ public static class CrmReferenceValidationHelper
         );
     }
 
-    public static async Task<Result<(Guid PersonPartyId, Guid? ContactRefId, Guid? PrimaryAccountId)>> ResolveTenantContactOrPartyAsync(
+    public static async Task<
+        Result<(Guid PersonPartyId, Guid? ContactRefId, Guid? PrimaryAccountId)>
+    > ResolveTenantContactOrPartyAsync(
         Guid tenantId,
         Guid contactOrPartyId,
         ICrmContactPartyRefRepository? contactRepository,
@@ -148,9 +150,11 @@ public static class CrmReferenceValidationHelper
                     );
                 }
 
-                return Result.Success<(Guid PersonPartyId, Guid? ContactRefId, Guid? PrimaryAccountId)>(
-                    (contactById.PersonPartyId, contactById.Id, contactById.PrimaryAccountId)
-                );
+                return Result.Success<(
+                    Guid PersonPartyId,
+                    Guid? ContactRefId,
+                    Guid? PrimaryAccountId
+                )>((contactById.PersonPartyId, contactById.Id, contactById.PrimaryAccountId));
             }
 
             var contactByPerson = await contactRepository.GetByPersonPartyIdAsync(
@@ -167,7 +171,11 @@ public static class CrmReferenceValidationHelper
                     );
                 }
 
-                return Result.Success<(Guid PersonPartyId, Guid? ContactRefId, Guid? PrimaryAccountId)>(
+                return Result.Success<(
+                    Guid PersonPartyId,
+                    Guid? ContactRefId,
+                    Guid? PrimaryAccountId
+                )>(
                     (
                         contactByPerson.PersonPartyId,
                         contactByPerson.Id,
@@ -182,9 +190,11 @@ public static class CrmReferenceValidationHelper
             var summary = await partyReadService.GetPartySummaryAsync(contactOrPartyId, ct);
             if (summary != null && summary.IsActive)
             {
-                return Result.Success<(Guid PersonPartyId, Guid? ContactRefId, Guid? PrimaryAccountId)>(
-                    (summary.PartyId, null, null)
-                );
+                return Result.Success<(
+                    Guid PersonPartyId,
+                    Guid? ContactRefId,
+                    Guid? PrimaryAccountId
+                )>((summary.PartyId, null, null));
             }
         }
 

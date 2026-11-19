@@ -321,7 +321,13 @@ public sealed class CrmUniversalWorkflowEngineTests
         lead.MoveWorkflowStage("lead.qualified", "in_progress", "Qualified", "مؤهل");
         lead.Status.Should().Be(LeadStatus.Qualified);
 
-        lead.MoveWorkflowStage("lead.converted", "done", "Converted", "تم التحويل", triggersDealConversion: true);
+        lead.MoveWorkflowStage(
+            "lead.converted",
+            "done",
+            "Converted",
+            "تم التحويل",
+            triggersDealConversion: true
+        );
         lead.Status.Should().Be(LeadStatus.Converted);
     }
 
@@ -1232,13 +1238,27 @@ public sealed class CrmUniversalWorkflowEngineTests
             ("bottom-3", "top-3"),
             ("left-1", "right-1"),
             ("left-2", "right-2"),
-            ("left-3", "right-3")
+            ("left-3", "right-3"),
         };
 
         var stages = new List<CrmPipelineStage>
         {
-            new() { Id = Guid.NewGuid(), StageKey = "stage_a", SortOrder = 1, LabelEn = "Stage A", StatusCategory = "todo" },
-            new() { Id = Guid.NewGuid(), StageKey = "stage_b", SortOrder = 2, LabelEn = "Stage B", StatusCategory = "in_progress" }
+            new()
+            {
+                Id = Guid.NewGuid(),
+                StageKey = "stage_a",
+                SortOrder = 1,
+                LabelEn = "Stage A",
+                StatusCategory = "todo",
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                StageKey = "stage_b",
+                SortOrder = 2,
+                LabelEn = "Stage B",
+                StatusCategory = "in_progress",
+            },
         };
 
         var pipeline = new CrmPipeline
@@ -1247,25 +1267,27 @@ public sealed class CrmUniversalWorkflowEngineTests
             Key = "pipe_ports",
             EntityType = "deal",
             NameEn = "12-Port Test Pipeline",
-            Stages = stages
+            Stages = stages,
         };
 
         var jsonItems = new List<object>();
         for (var i = 0; i < ports.Length; i++)
         {
             var (sp, tp) = ports[i];
-            jsonItems.Add(new
-            {
-                id = $"tr-port-{i + 1}",
-                nameEn = $"Port Transition {i + 1} ({sp} -> {tp})",
-                fromStageKey = "stage_a",
-                fromStageKeys = new[] { "stage_a" },
-                toStageKey = "stage_b",
-                direction = "forward",
-                sourcePort = sp,
-                targetPort = tp,
-                rules = new { allowRollback = true }
-            });
+            jsonItems.Add(
+                new
+                {
+                    id = $"tr-port-{i + 1}",
+                    nameEn = $"Port Transition {i + 1} ({sp} -> {tp})",
+                    fromStageKey = "stage_a",
+                    fromStageKeys = new[] { "stage_a" },
+                    toStageKey = "stage_b",
+                    direction = "forward",
+                    sourcePort = sp,
+                    targetPort = tp,
+                    rules = new { allowRollback = true },
+                }
+            );
         }
         pipeline.TransitionsJson = System.Text.Json.JsonSerializer.Serialize(jsonItems);
 
@@ -1290,9 +1312,33 @@ public sealed class CrmUniversalWorkflowEngineTests
         // Arrange: Negative coordinates and large coordinates (x > 1100)
         var stages = new List<CrmPipelineStage>
         {
-            new() { Id = Guid.NewGuid(), StageKey = "pan_left", SortOrder = 1, LabelEn = "Pan Left", CanvasX = -650, CanvasY = -320 },
-            new() { Id = Guid.NewGuid(), StageKey = "standard", SortOrder = 2, LabelEn = "Center", CanvasX = 460, CanvasY = 120 },
-            new() { Id = Guid.NewGuid(), StageKey = "deep_right", SortOrder = 3, LabelEn = "Far Right", CanvasX = 3200, CanvasY = 1450 }
+            new()
+            {
+                Id = Guid.NewGuid(),
+                StageKey = "pan_left",
+                SortOrder = 1,
+                LabelEn = "Pan Left",
+                CanvasX = -650,
+                CanvasY = -320,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                StageKey = "standard",
+                SortOrder = 2,
+                LabelEn = "Center",
+                CanvasX = 460,
+                CanvasY = 120,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                StageKey = "deep_right",
+                SortOrder = 3,
+                LabelEn = "Far Right",
+                CanvasX = 3200,
+                CanvasY = 1450,
+            },
         };
 
         var pipeline = new CrmPipeline
@@ -1301,7 +1347,7 @@ public sealed class CrmUniversalWorkflowEngineTests
             Key = "pipe_coords",
             EntityType = "deal",
             NameEn = "Arbitrary Coords Pipeline",
-            Stages = stages
+            Stages = stages,
         };
 
         // Act
@@ -1322,8 +1368,22 @@ public sealed class CrmUniversalWorkflowEngineTests
         // Arrange: 2 parallel transitions between "proposal" and "negotiation"
         var stages = new List<CrmPipelineStage>
         {
-            new() { Id = Guid.NewGuid(), StageKey = "proposal", SortOrder = 1, LabelEn = "Proposal", StatusCategory = "in_progress" },
-            new() { Id = Guid.NewGuid(), StageKey = "negotiation", SortOrder = 2, LabelEn = "Negotiation", StatusCategory = "in_progress" }
+            new()
+            {
+                Id = Guid.NewGuid(),
+                StageKey = "proposal",
+                SortOrder = 1,
+                LabelEn = "Proposal",
+                StatusCategory = "in_progress",
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                StageKey = "negotiation",
+                SortOrder = 2,
+                LabelEn = "Negotiation",
+                StatusCategory = "in_progress",
+            },
         };
 
         var pipeline = new CrmPipeline
@@ -1333,41 +1393,35 @@ public sealed class CrmUniversalWorkflowEngineTests
             EntityType = "deal",
             NameEn = "Parallel Transitions Pipeline",
             Stages = stages,
-            TransitionsJson = System.Text.Json.JsonSerializer.Serialize(new object[]
-            {
-                new
+            TransitionsJson = System.Text.Json.JsonSerializer.Serialize(
+                new object[]
                 {
-                    id = "tr-fast-track",
-                    nameEn = "Fast-Track Approval",
-                    fromStageKey = "proposal",
-                    fromStageKeys = new[] { "proposal" },
-                    toStageKey = "negotiation",
-                    direction = "forward",
-                    sourcePort = "right-1",
-                    targetPort = "left-1",
-                    rules = new
+                    new
                     {
-                        requiredPermission = "crm.admin",
-                        allowRollback = true
-                    }
-                },
-                new
-                {
-                    id = "tr-standard-review",
-                    nameEn = "Standard Review",
-                    fromStageKey = "proposal",
-                    fromStageKeys = new[] { "proposal" },
-                    toStageKey = "negotiation",
-                    direction = "forward",
-                    sourcePort = "right-2",
-                    targetPort = "left-2",
-                    rules = new
+                        id = "tr-fast-track",
+                        nameEn = "Fast-Track Approval",
+                        fromStageKey = "proposal",
+                        fromStageKeys = new[] { "proposal" },
+                        toStageKey = "negotiation",
+                        direction = "forward",
+                        sourcePort = "right-1",
+                        targetPort = "left-1",
+                        rules = new { requiredPermission = "crm.admin", allowRollback = true },
+                    },
+                    new
                     {
-                        requiredPermission = (string?)null,
-                        allowRollback = true
-                    }
+                        id = "tr-standard-review",
+                        nameEn = "Standard Review",
+                        fromStageKey = "proposal",
+                        fromStageKeys = new[] { "proposal" },
+                        toStageKey = "negotiation",
+                        direction = "forward",
+                        sourcePort = "right-2",
+                        targetPort = "left-2",
+                        rules = new { requiredPermission = (string?)null, allowRollback = true },
+                    },
                 }
-            })
+            ),
         };
 
         var spec = WorkflowPipelineMapper.BuildSpec(pipeline, stages, out _);

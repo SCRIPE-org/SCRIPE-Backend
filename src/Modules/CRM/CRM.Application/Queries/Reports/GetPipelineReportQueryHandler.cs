@@ -59,14 +59,23 @@ public sealed partial class GetPipelineReportQueryHandler
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
 
         var callerUserId = _currentUser.Id;
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
 
         if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.reports.read"))
-            return Error.Forbidden("CRM_FORBIDDEN", "Missing required permission: crm.reports.read.");
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.reports.read."
+            );
 
         var callerTeamIds = request.CallerTeamIds ?? Array.Empty<Guid>();
         var utcNow = DateTime.UtcNow;
@@ -76,29 +85,53 @@ public sealed partial class GetPipelineReportQueryHandler
             ?? await _pipelineRepository.GetActivePipelineAsync("deal", ct)
             ?? GetDefaultPipelineQueryHandler.BuildTransientDefaultPipeline(tenantId.Value);
         var orderedStages = pipeline.Stages.OrderBy(s => s.SortOrder).ToList();
-        var proposalSortOrder = orderedStages.FirstOrDefault(s => s.StageKey == DefaultStageKeys.Proposal)?.SortOrder ?? 4;
+        var proposalSortOrder =
+            orderedStages.FirstOrDefault(s => s.StageKey == DefaultStageKeys.Proposal)?.SortOrder
+            ?? 4;
 
         var oppGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
-            tenantId.Value, callerUserId.Value, utcNow, CrmGrantEntityType.Opportunity, ct
+            tenantId.Value,
+            callerUserId.Value,
+            utcNow,
+            CrmGrantEntityType.Opportunity,
+            ct
         );
         var oppPredicate = _visibilityPolicy.BuildVisibilityPredicate<CrmOpportunity>(
-            tenantId.Value, callerUserId.Value, callerTeamIds, oppGrants
+            tenantId.Value,
+            callerUserId.Value,
+            callerTeamIds,
+            oppGrants
         );
 
         var visibleOpportunities = new List<CrmOpportunity>();
         for (var page = 1; page <= MaxSafetyPages; page++)
         {
             var (pageItems, totalCount) = await _opportunityRepository.GetPagedAsync(
-                page, MaxReportPageSize, oppPredicate, null, null, null, null, ct
+                page,
+                MaxReportPageSize,
+                oppPredicate,
+                null,
+                null,
+                null,
+                null,
+                ct
             );
-            if (pageItems.Count == 0) break;
+            if (pageItems.Count == 0)
+                break;
 
             visibleOpportunities.AddRange(pageItems);
-            if (visibleOpportunities.Count >= totalCount || pageItems.Count < MaxReportPageSize) break;
+            if (visibleOpportunities.Count >= totalCount || pageItems.Count < MaxReportPageSize)
+                break;
         }
 
-        var oppRestrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.opportunities", ct);
-        var isAmountMasked = oppRestrictedFields.Contains("estimatedAmount", StringComparer.OrdinalIgnoreCase);
+        var oppRestrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.opportunities",
+            ct
+        );
+        var isAmountMasked = oppRestrictedFields.Contains(
+            "estimatedAmount",
+            StringComparer.OrdinalIgnoreCase
+        );
 
         var currencyBreakdowns = await PipelineReportMetricsCalculator.BuildCurrencyBreakdownsAsync(
             visibleOpportunities,

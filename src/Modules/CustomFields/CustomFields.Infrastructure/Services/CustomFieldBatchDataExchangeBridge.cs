@@ -68,7 +68,10 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
         CancellationToken ct = default
     )
     {
-        var (restrictionsAvailable, restricted) = await ResolveRestrictionsStrictAsync(permissionResource, ct);
+        var (restrictionsAvailable, restricted) = await ResolveRestrictionsStrictAsync(
+            permissionResource,
+            ct
+        );
         if (!restrictionsAvailable)
             return Array.Empty<DataExchangeColumnDescriptor>();
 
@@ -78,13 +81,19 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
         var columns = new List<DataExchangeColumnDescriptor>();
         foreach (var def in defs)
         {
-            if (restricted.Contains(def.Key) || DataExchangeSecurityPolicy.IsHardDeniedField(def.Key))
+            if (
+                restricted.Contains(def.Key)
+                || DataExchangeSecurityPolicy.IsHardDeniedField(def.Key)
+            )
                 continue;
             if (!canViewSensitive && def.Sensitivity >= FieldSensitivity.Confidential)
                 continue;
 
             var allowed = !string.IsNullOrWhiteSpace(def.Options)
-                ? def.Options.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                ? def.Options.Split(
+                    '\n',
+                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                )
                 : null;
 
             columns.Add(
@@ -122,7 +131,10 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
         if (mappedCustomFieldKeys.Count == 0 || rows.Count == 0)
             return errors;
 
-        var (restrictionsAvailable, restricted) = await ResolveRestrictionsStrictAsync(permissionResource, ct);
+        var (restrictionsAvailable, restricted) = await ResolveRestrictionsStrictAsync(
+            permissionResource,
+            ct
+        );
         if (!restrictionsAvailable)
         {
             foreach (var row in rows)
@@ -158,7 +170,11 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
         var missingOrInvalidEncryptionKey = false;
         if (hasAuthorizedConfidentialDefs)
         {
-            var tenantId = _currentUser.EffectiveTenantId ?? _currentUser.TenantId ?? DataExchangeAmbientContext.Current?.ContextTenantId ?? Guid.Empty;
+            var tenantId =
+                _currentUser.EffectiveTenantId
+                ?? _currentUser.TenantId
+                ?? DataExchangeAmbientContext.Current?.ContextTenantId
+                ?? Guid.Empty;
             if (_fieldEncryption is null || _tenantKeys is null || tenantId == Guid.Empty)
             {
                 missingOrInvalidEncryptionKey = true;
@@ -166,7 +182,11 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
             else
             {
                 var tKey = await _tenantKeys.GetByTenantIdAsync(tenantId, ct);
-                if (tKey is null || tKey.Status != EncryptionKeyStatus.Active || string.IsNullOrEmpty(tKey.EncryptedTenantSecret))
+                if (
+                    tKey is null
+                    || tKey.Status != EncryptionKeyStatus.Active
+                    || string.IsNullOrEmpty(tKey.EncryptedTenantSecret)
+                )
                 {
                     missingOrInvalidEncryptionKey = true;
                 }
@@ -178,7 +198,11 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogError(ex, "Failed to decrypt tenant encryption secret during validation for {EntityTypeKey}.", entityTypeKey);
+                        _logger.LogError(
+                            ex,
+                            "Failed to decrypt tenant encryption secret during validation for {EntityTypeKey}.",
+                            entityTypeKey
+                        );
                         missingOrInvalidEncryptionKey = true;
                     }
                 }
@@ -189,13 +213,18 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
         {
             foreach (var def in mappedDefs)
             {
-                var hasPrefixed = row.Values.TryGetValue(CustomFieldPrefix + def.Key, out var rawVal);
+                var hasPrefixed = row.Values.TryGetValue(
+                    CustomFieldPrefix + def.Key,
+                    out var rawVal
+                );
                 var hasUnprefixed = !hasPrefixed && row.Values.TryGetValue(def.Key, out rawVal);
                 var hasKey = hasPrefixed || hasUnprefixed;
 
-                if (restricted.Contains(def.Key)
+                if (
+                    restricted.Contains(def.Key)
                     || DataExchangeSecurityPolicy.IsHardDeniedField(def.Key)
-                    || (!canViewSensitive && def.Sensitivity >= FieldSensitivity.Confidential))
+                    || (!canViewSensitive && def.Sensitivity >= FieldSensitivity.Confidential)
+                )
                 {
                     if (hasKey && !SpreadsheetValueNormalizer.LooksLikeMaskedSentinel(rawVal))
                     {
@@ -212,11 +241,13 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
                     continue;
                 }
 
-                if (missingOrInvalidEncryptionKey
+                if (
+                    missingOrInvalidEncryptionKey
                     && def.Sensitivity >= FieldSensitivity.Confidential
                     && hasKey
                     && !string.IsNullOrWhiteSpace(rawVal)
-                    && !SpreadsheetValueNormalizer.LooksLikeMaskedSentinel(rawVal))
+                    && !SpreadsheetValueNormalizer.LooksLikeMaskedSentinel(rawVal)
+                )
                 {
                     errors.Add(
                         new DataExchangeRowValidationError(
@@ -320,7 +351,10 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
         if (mappedCustomFieldKeys.Count == 0 || rows.Count == 0)
             return errors;
 
-        var (restrictionsAvailable, restricted) = await ResolveRestrictionsStrictAsync(permissionResource, ct);
+        var (restrictionsAvailable, restricted) = await ResolveRestrictionsStrictAsync(
+            permissionResource,
+            ct
+        );
         if (!restrictionsAvailable)
         {
             foreach (var row in rows)
@@ -361,9 +395,15 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
         {
             foreach (var def in unauthorizedDefs)
             {
-                var hasPrefixed = row.Values.TryGetValue(CustomFieldPrefix + def.Key, out var rawVal);
+                var hasPrefixed = row.Values.TryGetValue(
+                    CustomFieldPrefix + def.Key,
+                    out var rawVal
+                );
                 var hasUnprefixed = !hasPrefixed && row.Values.TryGetValue(def.Key, out rawVal);
-                if ((hasPrefixed || hasUnprefixed) && !SpreadsheetValueNormalizer.LooksLikeMaskedSentinel(rawVal))
+                if (
+                    (hasPrefixed || hasUnprefixed)
+                    && !SpreadsheetValueNormalizer.LooksLikeMaskedSentinel(rawVal)
+                )
                 {
                     forbiddenKeysPerRow.Add((row.RowNumber, def.Key));
                     errors.Add(
@@ -397,11 +437,17 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
             .GroupBy(v => (v.OwnerEntityId, v.CustomFieldId))
             .ToDictionary(g => g.Key, g => g.OrderByDescending(v => v.TenantId.HasValue).First());
 
-        var tenantId = _currentUser.EffectiveTenantId ?? _currentUser.TenantId ?? DataExchangeAmbientContext.Current?.ContextTenantId ?? Guid.Empty;
+        var tenantId =
+            _currentUser.EffectiveTenantId
+            ?? _currentUser.TenantId
+            ?? DataExchangeAmbientContext.Current?.ContextTenantId
+            ?? Guid.Empty;
         string? tenantSecret = null;
         var tenantCode = "default";
         int? tenantVersion = null;
-        var hasConfidentialPatchDefs = patchDefs.Any(d => d.Sensitivity >= FieldSensitivity.Confidential);
+        var hasConfidentialPatchDefs = patchDefs.Any(d =>
+            d.Sensitivity >= FieldSensitivity.Confidential
+        );
         var missingOrInvalidEncryptionKey = false;
         if (hasConfidentialPatchDefs)
         {
@@ -412,17 +458,27 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
             else
             {
                 var tKey = await _tenantKeys.GetByTenantIdAsync(tenantId, ct);
-                if (tKey is not null && tKey.Status == EncryptionKeyStatus.Active && !string.IsNullOrEmpty(tKey.EncryptedTenantSecret))
+                if (
+                    tKey is not null
+                    && tKey.Status == EncryptionKeyStatus.Active
+                    && !string.IsNullOrEmpty(tKey.EncryptedTenantSecret)
+                )
                 {
                     tenantCode = tKey.TenantCode;
                     tenantVersion = tKey.ActiveVersion;
                     try
                     {
-                        tenantSecret = _fieldEncryption.DecryptTenantSecret(tKey.EncryptedTenantSecret);
+                        tenantSecret = _fieldEncryption.DecryptTenantSecret(
+                            tKey.EncryptedTenantSecret
+                        );
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogError(ex, "Failed to decrypt tenant encryption secret for {EntityTypeKey}.", entityTypeKey);
+                        _logger.LogError(
+                            ex,
+                            "Failed to decrypt tenant encryption secret for {EntityTypeKey}.",
+                            entityTypeKey
+                        );
                         missingOrInvalidEncryptionKey = true;
                     }
                 }
@@ -439,16 +495,27 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
         }
 
         // Load visibility rules once per batch (no per-row rule query)
-        IReadOnlyList<FieldVisibilityRuleInput> visibilityRules = Array.Empty<FieldVisibilityRuleInput>();
-        if (_visibilityRuleLoader is not null && _visibilityEvaluator is not null && allDefs.Count > 0)
+        IReadOnlyList<FieldVisibilityRuleInput> visibilityRules =
+            Array.Empty<FieldVisibilityRuleInput>();
+        if (
+            _visibilityRuleLoader is not null
+            && _visibilityEvaluator is not null
+            && allDefs.Count > 0
+        )
         {
             IReadOnlyDictionary<Guid, FieldVersion>? versionsByDefId = null;
             if (_fieldVersions is not null)
             {
-                var versions = await _fieldVersions.GetByDefinitionIdsAsync(allDefs.Select(d => d.Id).ToList(), ct);
+                var versions = await _fieldVersions.GetByDefinitionIdsAsync(
+                    allDefs.Select(d => d.Id).ToList(),
+                    ct
+                );
                 versionsByDefId = versions
                     .GroupBy(v => v.FieldDefinitionId)
-                    .ToDictionary(g => g.Key, g => g.OrderByDescending(v => v.VersionNumber).First());
+                    .ToDictionary(
+                        g => g.Key,
+                        g => g.OrderByDescending(v => v.VersionNumber).First()
+                    );
             }
 
             visibilityRules = await _visibilityRuleLoader.LoadAsync(allDefs, versionsByDefId, ct);
@@ -457,7 +524,8 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
         foreach (var row in rows)
         {
             // Parse & validate all mapped row values up front so post-merge visibility rules evaluate accurate target state
-            var parsedRowValues = new Dictionary<Guid, (object? Scalar, bool WasSkippedOrInvalid)>();
+            var parsedRowValues =
+                new Dictionary<Guid, (object? Scalar, bool WasSkippedOrInvalid)>();
             foreach (var def in patchDefs)
             {
                 if (!_registry.TryGet(def.ValueType, out var handler) || handler is null)
@@ -549,12 +617,17 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
                     tenantCode,
                     tenantSecret
                 );
-                hiddenKeys = _visibilityEvaluator.Evaluate(visibilityRules, postMerge).HiddenFieldKeys;
+                hiddenKeys = _visibilityEvaluator
+                    .Evaluate(visibilityRules, postMerge)
+                    .HiddenFieldKeys;
             }
 
             foreach (var def in patchDefs)
             {
-                if (!parsedRowValues.TryGetValue(def.Id, out var parsed) || parsed.WasSkippedOrInvalid)
+                if (
+                    !parsedRowValues.TryGetValue(def.Id, out var parsed)
+                    || parsed.WasSkippedOrInvalid
+                )
                     continue;
 
                 // Decision PD-7: hidden fields preserve their stored value unchanged
@@ -564,7 +637,10 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
                 if (!_registry.TryGet(def.ValueType, out var handler) || handler is null)
                     continue;
 
-                if (missingOrInvalidEncryptionKey && def.Sensitivity >= FieldSensitivity.Confidential)
+                if (
+                    missingOrInvalidEncryptionKey
+                    && def.Sensitivity >= FieldSensitivity.Confidential
+                )
                 {
                     errors.Add(
                         new DataExchangeRowValidationError(
@@ -579,7 +655,10 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
                 }
 
                 var validatedScalar = parsed.Scalar;
-                var isNew = !existingLookup.TryGetValue((row.OwnerEntityId, def.Id), out var entityRow);
+                var isNew = !existingLookup.TryGetValue(
+                    (row.OwnerEntityId, def.Id),
+                    out var entityRow
+                );
                 entityRow ??= new CustomFieldValue
                 {
                     Id = Guid.NewGuid(),
@@ -591,7 +670,10 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
 
                 try
                 {
-                    if (_fieldEncryption is not null && def.Sensitivity >= FieldSensitivity.Confidential)
+                    if (
+                        _fieldEncryption is not null
+                        && def.Sensitivity >= FieldSensitivity.Confidential
+                    )
                     {
                         var scratch = new CustomFieldValue
                         {
@@ -604,9 +686,25 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
                         handler.Write(validatedScalar, scratch.ToWriter());
 
                         if (scratch.ValueText is not null)
-                            scratch.ValueText = _fieldEncryption.Encrypt(scratch.ValueText, tenantId, tenantCode, row.OwnerEntityId, def.Id, tenantVersion, tenantSecret);
+                            scratch.ValueText = _fieldEncryption.Encrypt(
+                                scratch.ValueText,
+                                tenantId,
+                                tenantCode,
+                                row.OwnerEntityId,
+                                def.Id,
+                                tenantVersion,
+                                tenantSecret
+                            );
                         if (scratch.ValueLongText is not null)
-                            scratch.ValueLongText = _fieldEncryption.Encrypt(scratch.ValueLongText, tenantId, tenantCode, row.OwnerEntityId, def.Id, tenantVersion, tenantSecret);
+                            scratch.ValueLongText = _fieldEncryption.Encrypt(
+                                scratch.ValueLongText,
+                                tenantId,
+                                tenantCode,
+                                row.OwnerEntityId,
+                                def.Id,
+                                tenantVersion,
+                                tenantSecret
+                            );
 
                         entityRow.ValueText = scratch.ValueText;
                         entityRow.ValueLongText = scratch.ValueLongText;
@@ -636,7 +734,13 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogWarning(ex, "Custom field encryption/staging failed for {EntityTypeKey} row {RowNumber}, field {FieldKey}.", entityTypeKey, row.RowNumber, def.Key);
+                    _logger.LogWarning(
+                        ex,
+                        "Custom field encryption/staging failed for {EntityTypeKey} row {RowNumber}, field {FieldKey}.",
+                        entityTypeKey,
+                        row.RowNumber,
+                        def.Key
+                    );
                     errors.Add(
                         new DataExchangeRowValidationError(
                             row.RowNumber,
@@ -660,7 +764,11 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Custom field batch persistence failed for {EntityTypeKey}.", entityTypeKey);
+            _logger.LogError(
+                ex,
+                "Custom field batch persistence failed for {EntityTypeKey}.",
+                entityTypeKey
+            );
             foreach (var row in rows)
             {
                 errors.Add(
@@ -675,11 +783,17 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
             }
             return errors;
         }
-        _logger.LogDebug("Applied FieldMask PATCH across {RowCount} owner(s) for {EntityTypeKey}.", rows.Count, entityTypeKey);
+        _logger.LogDebug(
+            "Applied FieldMask PATCH across {RowCount} owner(s) for {EntityTypeKey}.",
+            rows.Count,
+            entityTypeKey
+        );
         return errors;
     }
 
-    public async Task<IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, string?>>> GetExportValuesBatchAsync(
+    public async Task<
+        IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, string?>>
+    > GetExportValuesBatchAsync(
         string entityTypeKey,
         string permissionResource,
         IReadOnlyCollection<Guid> ownerIds,
@@ -691,7 +805,10 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
         if (ownerIds.Count == 0)
             return result;
 
-        var (restrictionsAvailable, restricted) = await ResolveRestrictionsStrictAsync(permissionResource, ct);
+        var (restrictionsAvailable, restricted) = await ResolveRestrictionsStrictAsync(
+            permissionResource,
+            ct
+        );
         if (!restrictionsAvailable)
             return result;
 
@@ -715,10 +832,20 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
         var tenantCode = "default";
         string? tenantSecret = null;
         var tenantKeyDecryptFailed = false;
-        if (canViewSensitive && _fieldEncryption is not null && _tenantKeys is not null && tenantId != Guid.Empty && defs.Values.Any(d => d.Sensitivity >= FieldSensitivity.Confidential))
+        if (
+            canViewSensitive
+            && _fieldEncryption is not null
+            && _tenantKeys is not null
+            && tenantId != Guid.Empty
+            && defs.Values.Any(d => d.Sensitivity >= FieldSensitivity.Confidential)
+        )
         {
             var tKey = await _tenantKeys.GetByTenantIdAsync(tenantId, ct);
-            if (tKey is not null && tKey.Status == EncryptionKeyStatus.Active && !string.IsNullOrEmpty(tKey.EncryptedTenantSecret))
+            if (
+                tKey is not null
+                && tKey.Status == EncryptionKeyStatus.Active
+                && !string.IsNullOrEmpty(tKey.EncryptedTenantSecret)
+            )
             {
                 tenantCode = tKey.TenantCode;
                 try
@@ -727,7 +854,11 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogWarning(ex, "Failed to decrypt tenant encryption secret during export for {EntityTypeKey}.", entityTypeKey);
+                    _logger.LogWarning(
+                        ex,
+                        "Failed to decrypt tenant encryption secret during export for {EntityTypeKey}.",
+                        entityTypeKey
+                    );
                     tenantKeyDecryptFailed = true;
                 }
             }
@@ -747,7 +878,11 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
                     continue;
 
                 object? projected;
-                if (canViewSensitive && def.Sensitivity >= FieldSensitivity.Confidential && _fieldEncryption is not null)
+                if (
+                    canViewSensitive
+                    && def.Sensitivity >= FieldSensitivity.Confidential
+                    && _fieldEncryption is not null
+                )
                 {
                     if (tenantKeyDecryptFailed)
                     {
@@ -756,15 +891,36 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
 
                     try
                     {
-                        var decText = val.ValueText is not null && _fieldEncryption.IsEncrypted(val.ValueText)
-                            ? _fieldEncryption.Decrypt(val.ValueText, tenantId, tenantCode, val.OwnerEntityId, def.Id, tenantSecret)
-                            : val.ValueText;
-                        var decLongText = val.ValueLongText is not null && _fieldEncryption.IsEncrypted(val.ValueLongText)
-                            ? _fieldEncryption.Decrypt(val.ValueLongText, tenantId, tenantCode, val.OwnerEntityId, def.Id, tenantSecret)
-                            : val.ValueLongText;
+                        var decText =
+                            val.ValueText is not null && _fieldEncryption.IsEncrypted(val.ValueText)
+                                ? _fieldEncryption.Decrypt(
+                                    val.ValueText,
+                                    tenantId,
+                                    tenantCode,
+                                    val.OwnerEntityId,
+                                    def.Id,
+                                    tenantSecret
+                                )
+                                : val.ValueText;
+                        var decLongText =
+                            val.ValueLongText is not null
+                            && _fieldEncryption.IsEncrypted(val.ValueLongText)
+                                ? _fieldEncryption.Decrypt(
+                                    val.ValueLongText,
+                                    tenantId,
+                                    tenantCode,
+                                    val.OwnerEntityId,
+                                    def.Id,
+                                    tenantSecret
+                                )
+                                : val.ValueLongText;
 
-                        if (decText == "[ENCRYPTED_VALUE_UNREADABLE]" || decText == "[KEY_DECOMMISSIONED]"
-                            || decLongText == "[ENCRYPTED_VALUE_UNREADABLE]" || decLongText == "[KEY_DECOMMISSIONED]")
+                        if (
+                            decText == "[ENCRYPTED_VALUE_UNREADABLE]"
+                            || decText == "[KEY_DECOMMISSIONED]"
+                            || decLongText == "[ENCRYPTED_VALUE_UNREADABLE]"
+                            || decLongText == "[KEY_DECOMMISSIONED]"
+                        )
                         {
                             continue;
                         }
@@ -791,7 +947,12 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogWarning(ex, "Custom field decryption failed during export for {EntityTypeKey}, field {FieldKey}.", entityTypeKey, def.Key);
+                        _logger.LogWarning(
+                            ex,
+                            "Custom field decryption failed during export for {EntityTypeKey}, field {FieldKey}.",
+                            entityTypeKey,
+                            def.Key
+                        );
                         continue;
                     }
                 }
@@ -802,7 +963,10 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
                 dict[CustomFieldPrefix + def.Key] = projected switch
                 {
                     null => null,
-                    DateTime dt => dt.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
+                    DateTime dt => dt.ToString(
+                        "yyyy-MM-ddTHH:mm:ssZ",
+                        CultureInfo.InvariantCulture
+                    ),
                     DateOnly d => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                     IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
                     _ => projected.ToString(),
@@ -829,7 +993,10 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
         var values = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
         foreach (var def in allDefs)
         {
-            if (restricted.Contains(def.Key) || (!canViewSensitive && def.Sensitivity >= FieldSensitivity.Confidential))
+            if (
+                restricted.Contains(def.Key)
+                || (!canViewSensitive && def.Sensitivity >= FieldSensitivity.Confidential)
+            )
                 continue;
 
             if (parsedRowValues.TryGetValue(def.Id, out var parsed) && !parsed.WasSkippedOrInvalid)
@@ -838,18 +1005,41 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
                 continue;
             }
 
-            if (existingLookup.TryGetValue((ownerEntityId, def.Id), out var stored)
+            if (
+                existingLookup.TryGetValue((ownerEntityId, def.Id), out var stored)
                 && _registry.TryGet(def.ValueType, out var handler)
-                && handler is not null)
+                && handler is not null
+            )
             {
-                if (def.Sensitivity >= FieldSensitivity.Confidential && _fieldEncryption is not null)
+                if (
+                    def.Sensitivity >= FieldSensitivity.Confidential
+                    && _fieldEncryption is not null
+                )
                 {
-                    var decText = stored.ValueText is not null && _fieldEncryption.IsEncrypted(stored.ValueText)
-                        ? _fieldEncryption.Decrypt(stored.ValueText, tenantId, tenantCode, ownerEntityId, def.Id, tenantSecret)
-                        : stored.ValueText;
-                    var decLong = stored.ValueLongText is not null && _fieldEncryption.IsEncrypted(stored.ValueLongText)
-                        ? _fieldEncryption.Decrypt(stored.ValueLongText, tenantId, tenantCode, ownerEntityId, def.Id, tenantSecret)
-                        : stored.ValueLongText;
+                    var decText =
+                        stored.ValueText is not null
+                        && _fieldEncryption.IsEncrypted(stored.ValueText)
+                            ? _fieldEncryption.Decrypt(
+                                stored.ValueText,
+                                tenantId,
+                                tenantCode,
+                                ownerEntityId,
+                                def.Id,
+                                tenantSecret
+                            )
+                            : stored.ValueText;
+                    var decLong =
+                        stored.ValueLongText is not null
+                        && _fieldEncryption.IsEncrypted(stored.ValueLongText)
+                            ? _fieldEncryption.Decrypt(
+                                stored.ValueLongText,
+                                tenantId,
+                                tenantCode,
+                                ownerEntityId,
+                                def.Id,
+                                tenantSecret
+                            )
+                            : stored.ValueLongText;
                     var decoupled = new CustomFieldValue
                     {
                         Id = stored.Id,
@@ -880,10 +1070,10 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
         return values;
     }
 
-    private async Task<(bool IsAvailable, IReadOnlySet<string> RestrictedKeys)> ResolveRestrictionsStrictAsync(
-        string permissionResource,
-        CancellationToken ct
-    )
+    private async Task<(
+        bool IsAvailable,
+        IReadOnlySet<string> RestrictedKeys
+    )> ResolveRestrictionsStrictAsync(string permissionResource, CancellationToken ct)
     {
         if (_currentUser.IsSystemProtectedAdmin)
             return (true, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
@@ -896,11 +1086,15 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
 
     private bool HasSensitiveViewPermission()
     {
-        if (_currentUser.IsSystemProtectedAdmin || _currentUser.HasPermission("custom-fields.view-sensitive"))
+        if (
+            _currentUser.IsSystemProtectedAdmin
+            || _currentUser.HasPermission("custom-fields.view-sensitive")
+        )
             return true;
 
         var ambient = DataExchangeAmbientContext.Current;
-        return ambient is not null && (ambient.IsSystemProtectedAdmin || ambient.CanViewSensitiveCustomFields);
+        return ambient is not null
+            && (ambient.IsSystemProtectedAdmin || ambient.CanViewSensitiveCustomFields);
     }
 
     private static string StripPrefix(string key) =>

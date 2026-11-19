@@ -65,7 +65,12 @@ public sealed class CompleteSamlLoginCommandHandler
             Type: pending.Type,
             SubscriptionStatus: pending.SubscriptionStatus,
             GracePhase: pending.GracePhase,
-            EditionName: pending.EditionName
+            EditionName: pending.EditionName,
+            Requires2FA: pending.Requires2FA,
+            TwoFactorPendingToken: pending.TwoFactorPendingToken,
+            ExpiresAt: pending.ExpiresAt,
+            MustChangePassword: pending.MustChangePassword,
+            StaySignedIn: pending.StaySignedIn
         );
     }
 }

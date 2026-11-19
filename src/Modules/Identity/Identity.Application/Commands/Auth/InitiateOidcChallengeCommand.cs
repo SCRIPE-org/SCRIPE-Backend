@@ -11,7 +11,11 @@ namespace Identity.Application.Commands.Auth;
 public sealed record InitiateOidcChallengeCommand(
     string ProviderId, // Encrypted
     string CallbackUrl
-) : ICommand<OidcChallengeResultDto>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse
+)
+    : ICommand<OidcChallengeResultDto>,
+        IInvalidatesCache,
+        IIdempotentCommand,
+        IContainsSecretsInResponse
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

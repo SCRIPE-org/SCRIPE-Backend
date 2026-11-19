@@ -94,6 +94,30 @@ public partial class RoleRepository : Repository<Role, Guid>, IRoleRepository
     }
 
     /// <summary>
+    /// Checks whether a role code is already in use within an explicit tenant scope (or platform scope
+    /// when <paramref name="tenantId"/> is null), bypassing ambient tenant query filters.
+    /// </summary>
+    public async Task<bool> CodeExistsAsync(
+        string code,
+        Guid? tenantId,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    )
+    {
+        return await DbSet
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .AnyAsync(
+                r =>
+                    !r.IsDeleted
+                    && r.Code == code
+                    && r.TenantId == tenantId
+                    && (!excludeId.HasValue || r.Id != excludeId.Value),
+                ct
+            );
+    }
+
+    /// <summary>
     /// Filters the supplied role IDs down to those that currently exist.
     /// </summary>
     public async Task<IReadOnlyList<Guid>> GetExistingIdsAsync(
@@ -150,7 +174,7 @@ public partial class RoleRepository : Repository<Role, Guid>, IRoleRepository
         CancellationToken ct = default
     )
     {
-        var query = AsNoTrackingIgnoreFilters();
+        var query = AsNoTrackingIgnoreFilters().Where(r => !r.IsDeleted);
 
         if (accessibleTenantIds != null)
         {

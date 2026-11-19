@@ -47,10 +47,7 @@ public class EntityShapeTests
     [MemberData(nameof(AllEntityTypes))]
     public void Entity_ImplementsITenantAwareEntity(Type entityType)
     {
-        typeof(ITenantAwareEntity)
-            .IsAssignableFrom(entityType)
-            .Should()
-            .BeTrue();
+        typeof(ITenantAwareEntity).IsAssignableFrom(entityType).Should().BeTrue();
     }
 
     [Theory]

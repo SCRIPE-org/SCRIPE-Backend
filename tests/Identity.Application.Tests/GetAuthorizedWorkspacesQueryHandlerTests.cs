@@ -68,7 +68,10 @@ public sealed class GetAuthorizedWorkspacesQueryHandlerTests
         _currentUser.IsSuperAdmin.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
 
-        var result = await _handler.Handle(new GetAuthorizedWorkspacesQuery(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetAuthorizedWorkspacesQuery(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result
@@ -101,7 +104,10 @@ public sealed class GetAuthorizedWorkspacesQueryHandlerTests
         _currentUser.Permissions.Returns(new[] { "some.other.permission" });
         _currentUser.TenantId.Returns((Guid?)null);
 
-        var result = await _handler.Handle(new GetAuthorizedWorkspacesQuery(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetAuthorizedWorkspacesQuery(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeEmpty();
@@ -128,7 +134,10 @@ public sealed class GetAuthorizedWorkspacesQueryHandlerTests
         _currentUser.IsSuperAdmin.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
 
-        var result = await _handler.Handle(new GetAuthorizedWorkspacesQuery(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetAuthorizedWorkspacesQuery(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result
@@ -162,7 +171,10 @@ public sealed class GetAuthorizedWorkspacesQueryHandlerTests
         _currentUser.ContextTenantId.Returns(tenantId);
         _currentUser.TenantId.Returns(tenantId);
 
-        var result = await _handler.Handle(new GetAuthorizedWorkspacesQuery(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetAuthorizedWorkspacesQuery(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result

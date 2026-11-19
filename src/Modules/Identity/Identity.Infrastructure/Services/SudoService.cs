@@ -90,9 +90,7 @@ public sealed partial class SudoService : ISudoService
         _logger = logger;
         _httpContextAccessor = httpContextAccessor;
 
-        var rawSecret =
-            configuration?["Security:SudoSigningKey"]
-            ?? jwtOptions.Value.Secret;
+        var rawSecret = configuration?["Security:SudoSigningKey"] ?? jwtOptions.Value.Secret;
 
         if (string.IsNullOrWhiteSpace(rawSecret))
         {
@@ -174,7 +172,10 @@ public sealed partial class SudoService : ISudoService
     }
 
     /// <inheritdoc />
-    public async Task<Result<SudoLockResponseDto>> LockAsync(Guid adminId, CancellationToken ct = default)
+    public async Task<Result<SudoLockResponseDto>> LockAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
     {
         var sessionHash = ResolveCurrentSessionHash();
         if (!string.IsNullOrEmpty(sessionHash))
@@ -219,8 +220,7 @@ public sealed partial class SudoService : ISudoService
         }
 
         var tenantRequires2Fa = await GetTenantRequires2FaAsync(admin.TenantId, ct);
-        var hasTotp =
-            admin.IsTwoFactorEnabled && !string.IsNullOrWhiteSpace(admin.TwoFactorSecret);
+        var hasTotp = admin.IsTwoFactorEnabled && !string.IsNullOrWhiteSpace(admin.TwoFactorSecret);
         var hasPassword = !string.IsNullOrWhiteSpace(admin.PasswordHash);
 
         if ((tenantRequires2Fa || !hasPassword) && !hasTotp)

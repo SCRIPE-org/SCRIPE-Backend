@@ -1,12 +1,15 @@
 using System.Security.Claims;
 using Asp.Versioning;
 using AstraFlow.Mediator;
+using Core.Application.Settings;
 using Core.Infrastructure.Architecture;
+using global::Identity.Application.Queries.GetOidcIdentity;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
 
@@ -32,6 +35,7 @@ public sealed partial class OidcServerController : ControllerBase
     private readonly IDataProtector _protector;
     private readonly ILogger<OidcServerController> _logger;
     private readonly ISender _mediator;
+    private readonly string _refreshCookieName;
 
     /// <summary>
     /// Initializes a new instance of <see cref="OidcServerController"/>.
@@ -41,7 +45,8 @@ public sealed partial class OidcServerController : ControllerBase
         IConfiguration configuration,
         IDataProtectionProvider dataProtectionProvider,
         ILogger<OidcServerController> logger,
-        ISender mediator
+        ISender mediator,
+        IOptions<BrandingSettings>? brandingOptions = null
     )
     {
         _applicationManager = applicationManager;
@@ -50,6 +55,7 @@ public sealed partial class OidcServerController : ControllerBase
         _protector = dataProtectionProvider.CreateProtector("OidcConsent.Ticket");
         _logger = logger;
         _mediator = mediator;
+        _refreshCookieName = brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -80,11 +86,22 @@ public sealed partial class OidcServerController : ControllerBase
                 "The OpenID Connect request cannot be retrieved."
             );
 
-        // Step 1: Authenticate via OidcSession COOKIE
+        // Step 1: Authenticate via OidcSession COOKIE and bind to a live refresh-token session
         var result = await HttpContext.AuthenticateAsync("OidcSession");
 
-        if (result is not { Succeeded: true })
+        var sessionPrincipal = result.Principal;
+        var sessionValid =
+            result is { Succeeded: true }
+            && sessionPrincipal is not null
+            && await IsOidcSessionActiveAsync(sessionPrincipal, HttpContext.RequestAborted);
+
+        if (!sessionValid)
         {
+            if (result is { Succeeded: true })
+            {
+                await HttpContext.SignOutAsync("OidcSession");
+            }
+
             var returnUrl =
                 Request.PathBase
                 + Request.Path
@@ -102,7 +119,7 @@ public sealed partial class OidcServerController : ControllerBase
         }
 
         // Step 2: User IS authenticated — look up the OAuth app
-        var principal = result.Principal!;
+        var principal = sessionPrincipal!;
         var clientId = request.ClientId;
         var userId =
             principal.FindFirst(ClaimTypes.NameIdentifier)?.Value
@@ -134,6 +151,11 @@ public sealed partial class OidcServerController : ControllerBase
             }
 
             oauthApp = appResult.Value;
+
+            if (!oauthApp.IsActive || oauthApp.IsDeleted)
+            {
+                return Forbid(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+            }
 
             if (oauthApp.TenantId.HasValue && oauthApp.TenantId != userTenantId)
             {
@@ -169,16 +191,51 @@ public sealed partial class OidcServerController : ControllerBase
                 return Redirect(consentUrl);
             }
         }
-        else if (HttpMethods.IsPost(Request.Method) && requireConsent)
+        else if (HttpMethods.IsPost(Request.Method))
         {
-            if (!ValidateConsentTicket(Request.Form["consent_ticket"].ToString(), userId, clientId, request.Scope))
+            if (!Request.HasFormContentType)
             {
                 return Forbid("OidcSession");
+            }
+
+            if (
+                requireConsent
+                && !ValidateConsentTicket(
+                    Request.Form["consent_ticket"].ToString(),
+                    userId,
+                    clientId,
+                    request.Scope
+                )
+            )
+            {
+                return Forbid("OidcSession");
+            }
+
+            // Explicit Deny: let OpenIddict redirect ONLY to the pre-registered redirect_uri
+            // with error=access_denied (blocks client-side open redirect and javascript: XSS).
+            if (IsConsentDenied(Request.Form))
+            {
+                return Forbid(
+                    properties: new AuthenticationProperties(
+                        new Dictionary<string, string?>
+                        {
+                            [OpenIddictServerAspNetCoreConstants.Properties.Error] =
+                                OpenIddictConstants.Errors.AccessDenied,
+                            [OpenIddictServerAspNetCoreConstants.Properties.ErrorDescription] =
+                                "The user denied access to this application.",
+                        }
+                    ),
+                    authenticationSchemes: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme
+                );
             }
         }
 
         // Step 4: Build OIDC principal + issue auth code
         var oidcPrincipal = await BuildOidcPrincipalAsync(principal, request);
+        if (oidcPrincipal is null)
+        {
+            return Forbid("OidcSession");
+        }
 
         if (oauthApp.AccessTokenLifetimeMinutes > 0)
             oidcPrincipal.SetAccessTokenLifetime(
@@ -190,5 +247,31 @@ public sealed partial class OidcServerController : ControllerBase
             );
 
         return SignIn(oidcPrincipal, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+    }
+
+    private static bool IsConsentDenied(IFormCollection form)
+    {
+        if (
+            string.Equals(form["decision"].ToString(), "deny", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(
+                form["consent_action"].ToString(),
+                "deny",
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
+        {
+            return true;
+        }
+
+        var denyFlag = form["deny"].ToString();
+        if (
+            string.Equals(denyFlag, "true", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(denyFlag, "1", StringComparison.Ordinal)
+        )
+        {
+            return true;
+        }
+
+        return form.ContainsKey("submit.Deny");
     }
 }

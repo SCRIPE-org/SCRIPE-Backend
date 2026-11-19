@@ -158,16 +158,12 @@ public sealed class BackgroundJobLifecycleExecutionTests
 
         _unitOfWork
             .ExecuteInTransactionAsync(
-                Arg.Any<
-                    Func<CancellationToken, Task<Result<ExpiryOutcome>>>
-                >(),
+                Arg.Any<Func<CancellationToken, Task<Result<ExpiryOutcome>>>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(async callInfo =>
             {
-                var op = callInfo.Arg<
-                    Func<CancellationToken, Task<Result<ExpiryOutcome>>>
-                >();
+                var op = callInfo.Arg<Func<CancellationToken, Task<Result<ExpiryOutcome>>>>();
                 var ct = callInfo.Arg<CancellationToken>();
                 var result = await op(ct);
                 if (result.IsSuccess)

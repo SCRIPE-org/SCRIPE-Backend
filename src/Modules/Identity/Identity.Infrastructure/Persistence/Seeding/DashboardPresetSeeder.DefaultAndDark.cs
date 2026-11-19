@@ -7,10 +7,13 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// </summary>
 public static partial class DashboardPresetSeeder
 {
-    private static void AddDefaultAndDarkPresets(List<DashboardPreset> presets, ref int order, DateTime now)
+    private static void AddDefaultAndDarkPresets(
+        List<DashboardPreset> presets,
+        ref int order,
+        DateTime now
+    )
     {
-        presets.AddRange(
-            [
+        presets.AddRange([
             // ═══════════════════════════════════════════════════════════
             // #1 — SCRIPE Default
             //
@@ -186,7 +189,6 @@ public static partial class DashboardPresetSeeder
 }
 """
             ),
-            ]
-        );
+        ]);
     }
 }

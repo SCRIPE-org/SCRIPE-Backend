@@ -184,7 +184,11 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
                 if (
                     existingReceipt is not null
                     && !string.IsNullOrEmpty(existingReceipt.ActorScope)
-                    && !string.Equals(existingReceipt.ActorScope, actorScope, StringComparison.Ordinal)
+                    && !string.Equals(
+                        existingReceipt.ActorScope,
+                        actorScope,
+                        StringComparison.Ordinal
+                    )
                 )
                 {
                     existingReceipt = null;
@@ -399,6 +403,7 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
 
         // 2. Transaction 1: Claim-First Insert (Autonomous short Claim TX)
         var existing = await receiptSet
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(
                 r =>
@@ -479,6 +484,7 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
             moduleContext.Entry(claim).State = EntityState.Detached;
 
             var raced = await receiptSet
+                .IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstOrDefaultAsync(
                     r =>
@@ -1038,8 +1044,8 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
             ResponseMetadata.ResultValueType is not null
             && (
                 typeof(System.IO.Stream).IsAssignableFrom(ResponseMetadata.ResultValueType)
-                || ResponseMetadata.ResultValueType
-                    .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                || ResponseMetadata
+                    .ResultValueType.GetProperties(BindingFlags.Public | BindingFlags.Instance)
                     .Any(p => typeof(System.IO.Stream).IsAssignableFrom(p.PropertyType))
             )
         )

@@ -51,7 +51,11 @@ public sealed class CrmPartyWriteFacade : ICrmPartyWriteFacade
         CancellationToken cancellationToken = default
     )
     {
-        if (partyId == Guid.Empty || !TryGetTenantId(out var tenantId) || string.IsNullOrWhiteSpace(value))
+        if (
+            partyId == Guid.Empty
+            || !TryGetTenantId(out var tenantId)
+            || string.IsNullOrWhiteSpace(value)
+        )
             return;
 
         await PartyContactPointUpsertHelper.EnsureContactPointInternalAsync(
@@ -73,7 +77,11 @@ public sealed class CrmPartyWriteFacade : ICrmPartyWriteFacade
         CancellationToken cancellationToken = default
     )
     {
-        if (sourcePartyId == Guid.Empty || targetPartyId == Guid.Empty || !TryGetTenantId(out var tenantId))
+        if (
+            sourcePartyId == Guid.Empty
+            || targetPartyId == Guid.Empty
+            || !TryGetTenantId(out var tenantId)
+        )
             return;
 
         await PartyRelationshipUpsertHelper.EnsureRelationshipInternalAsync(

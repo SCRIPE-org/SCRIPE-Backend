@@ -94,7 +94,13 @@ public class PlatformOptionSetSeederTests
         var items = await ItemsOfAsync(context, PlatformOptionSetCatalog.CountriesStableKey);
 
         items.Should().HaveCount(Iso3166.All.Count);
-        items.Select(i => i.Key).Should().BeEquivalentTo(Iso3166.All.Select(c => c.Alpha2));
+        items
+            .Select(i => i.Key)
+            .Should()
+            .BeEquivalentTo(
+                Iso3166.All.Select(c => c.Alpha2),
+                options => options.IgnoringCollectionOrder()
+            );
         items.Should().OnlyContain(i => i.Status == FieldOptionStatus.Active);
         items.Should().OnlyContain(i => i.TenantId == null);
         // IconKey stays empty: the alpha-2 key already IS the flag identifier every flag asset set
@@ -113,14 +119,23 @@ public class PlatformOptionSetSeederTests
 
         var currencies = await ItemsOfAsync(context, PlatformOptionSetCatalog.CurrenciesStableKey);
         currencies.Should().HaveCount(Iso4217.All.Count);
-        currencies.Select(i => i.Key).Should().BeEquivalentTo(Iso4217.All.Select(c => c.Code));
+        currencies
+            .Select(i => i.Key)
+            .Should()
+            .BeEquivalentTo(
+                Iso4217.All.Select(c => c.Code),
+                options => options.IgnoringCollectionOrder()
+            );
 
         var languages = await ItemsOfAsync(context, PlatformOptionSetCatalog.LanguagesStableKey);
         languages.Should().HaveCount(Bcp47.AllLanguages.Count);
         languages
             .Select(i => i.Key)
             .Should()
-            .BeEquivalentTo(Bcp47.AllLanguages.Select(l => l.Subtag));
+            .BeEquivalentTo(
+                Bcp47.AllLanguages.Select(l => l.Subtag),
+                options => options.IgnoringCollectionOrder()
+            );
     }
 
     [Fact]

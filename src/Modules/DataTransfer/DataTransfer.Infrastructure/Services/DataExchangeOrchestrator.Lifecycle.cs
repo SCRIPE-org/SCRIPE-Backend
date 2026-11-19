@@ -25,8 +25,8 @@ public sealed partial class DataExchangeOrchestrator
 
         // Background worker scopes run outside HttpContext with CurrentTenantId == null until the
         // claimed job's ActorSnapshotJson / TenantId restores DataExchangeAmbientContext.
-        var pendingJobs = await _db.Jobs
-            .IgnoreQueryFilters()
+        var pendingJobs = await _db
+            .Jobs.IgnoreQueryFilters()
             .Where(j =>
                 !j.IsDeleted
                 && j.Status == DataTransferJobStatus.Queued
@@ -52,8 +52,8 @@ public sealed partial class DataExchangeOrchestrator
     private async Task RecoverOrphanedRunningJobsAsync(CancellationToken ct)
     {
         var cutoff = DateTime.UtcNow.AddMinutes(-10);
-        var staleRunning = await _db.Jobs
-            .IgnoreQueryFilters()
+        var staleRunning = await _db
+            .Jobs.IgnoreQueryFilters()
             .Where(j =>
                 !j.IsDeleted
                 && j.Status == DataTransferJobStatus.Running
@@ -119,8 +119,8 @@ public sealed partial class DataExchangeOrchestrator
     /// <returns><c>true</c> if the job ran without cancellation; otherwise <c>false</c>.</returns>
     public async Task<bool> ProcessSingleJobAsync(Guid jobId, CancellationToken ct = default)
     {
-        var job = await _db.Jobs
-            .IgnoreQueryFilters()
+        var job = await _db
+            .Jobs.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 j => !j.IsDeleted && j.Id == jobId && j.Status == DataTransferJobStatus.Queued,
                 ct
@@ -139,8 +139,8 @@ public sealed partial class DataExchangeOrchestrator
     public async Task<int> CleanupExpiredArtifactsAsync(CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
-        var expiredJobs = await _db.Jobs
-            .IgnoreQueryFilters()
+        var expiredJobs = await _db
+            .Jobs.IgnoreQueryFilters()
             .Where(j =>
                 !j.IsDeleted
                 && j.ExpiresAtUtc <= now
@@ -178,7 +178,9 @@ public sealed partial class DataExchangeOrchestrator
             return false;
 
         var snapshot = ResolveWorkerActorSnapshot(job);
-        IDisposable? ambientScope = snapshot is not null ? DataExchangeAmbientContext.Begin(snapshot) : null;
+        IDisposable? ambientScope = snapshot is not null
+            ? DataExchangeAmbientContext.Begin(snapshot)
+            : null;
         var leaseTracker = new LeaseReconciliationTracker();
         try
         {
@@ -191,13 +193,22 @@ public sealed partial class DataExchangeOrchestrator
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            _logger.LogInformation("Queued DataTransfer job {JobId} was cancelled mid-execution.", job.Id);
+            _logger.LogInformation(
+                "Queued DataTransfer job {JobId} was cancelled mid-execution.",
+                job.Id
+            );
             await SaveCancelledJobSafeAsync(job, "Job cancelled by user.", CancellationToken.None);
 
             if (!leaseTracker.Reconciled)
             {
                 var (_, leaseSpecs) = ParseJobPlanAndLeases(job);
-                await ReconcileJobLeasesAsync(leaseSpecs, job, state: null, useZeroConfirmedCount: false, CancellationToken.None);
+                await ReconcileJobLeasesAsync(
+                    leaseSpecs,
+                    job,
+                    state: null,
+                    useZeroConfirmedCount: false,
+                    CancellationToken.None
+                );
                 leaseTracker.Reconciled = true;
             }
             return false;
@@ -215,13 +226,26 @@ public sealed partial class DataExchangeOrchestrator
 
             if (job.Status == DataTransferJobStatus.Cancelled)
             {
-                _logger.LogInformation("Queued DataTransfer job {JobId} was concurrently cancelled; preserving Cancelled state.", job.Id);
-                await SaveCancelledJobSafeAsync(job, "Job cancelled by user.", CancellationToken.None);
+                _logger.LogInformation(
+                    "Queued DataTransfer job {JobId} was concurrently cancelled; preserving Cancelled state.",
+                    job.Id
+                );
+                await SaveCancelledJobSafeAsync(
+                    job,
+                    "Job cancelled by user.",
+                    CancellationToken.None
+                );
 
                 if (!leaseTracker.Reconciled)
                 {
                     var (_, leaseSpecs) = ParseJobPlanAndLeases(job);
-                    await ReconcileJobLeasesAsync(leaseSpecs, job, state: null, useZeroConfirmedCount: false, CancellationToken.None);
+                    await ReconcileJobLeasesAsync(
+                        leaseSpecs,
+                        job,
+                        state: null,
+                        useZeroConfirmedCount: false,
+                        CancellationToken.None
+                    );
                     leaseTracker.Reconciled = true;
                 }
                 return false;
@@ -229,7 +253,11 @@ public sealed partial class DataExchangeOrchestrator
 
             _logger.LogError(ex, "Queued DataTransfer job {JobId} failed.", job.Id);
             if (job.Status != DataTransferJobStatus.Failed)
-                await SaveFailedJobSafeAsync(job, "Unexpected processing failure. Quota hold has been released.", CancellationToken.None);
+                await SaveFailedJobSafeAsync(
+                    job,
+                    "Unexpected processing failure. Quota hold has been released.",
+                    CancellationToken.None
+                );
 
             if (!leaseTracker.Reconciled)
             {
@@ -238,7 +266,8 @@ public sealed partial class DataExchangeOrchestrator
                     leaseSpecs,
                     job,
                     state: null,
-                    useZeroConfirmedCount: job.Status != DataTransferJobStatus.Cancelled && job.CreatedRows <= 0,
+                    useZeroConfirmedCount: job.Status != DataTransferJobStatus.Cancelled
+                        && job.CreatedRows <= 0,
                     CancellationToken.None
                 );
                 leaseTracker.Reconciled = true;
@@ -251,7 +280,10 @@ public sealed partial class DataExchangeOrchestrator
         }
     }
 
-    private static string FormatSanitizedFailureSummary(Exception ex, string defaultGenericMessage) =>
+    private static string FormatSanitizedFailureSummary(
+        Exception ex,
+        string defaultGenericMessage
+    ) =>
         ex switch
         {
             _ when OwaspSpreadsheetSecurityValidator.IsFileParseException(ex) => ex.Message,
@@ -264,11 +296,17 @@ public sealed partial class DataExchangeOrchestrator
     {
         DataTransferActorSnapshot? snapshot = null;
         if (!string.IsNullOrWhiteSpace(job.ActorSnapshotJson))
-            snapshot = JsonSerializer.Deserialize<DataTransferActorSnapshot>(job.ActorSnapshotJson, JsonOpts);
+            snapshot = JsonSerializer.Deserialize<DataTransferActorSnapshot>(
+                job.ActorSnapshotJson,
+                JsonOpts
+            );
 
         if (snapshot is not null)
         {
-            if (job.TenantId.HasValue && (snapshot.ContextTenantId ?? snapshot.ClaimTenantId) != job.TenantId)
+            if (
+                job.TenantId.HasValue
+                && (snapshot.ContextTenantId ?? snapshot.ClaimTenantId) != job.TenantId
+            )
                 snapshot = snapshot with { ContextTenantId = job.TenantId };
             return snapshot;
         }

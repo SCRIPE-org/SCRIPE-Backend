@@ -104,7 +104,7 @@ public sealed class GetAdminByIdQueryHandler
                     .ToList();
 
                 // If admin has no tenant roles (Global only) AND I am restricted -> Hidden
-                if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
+                if (adminTenantIds.Count == 0)
                 {
                     return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
                 }

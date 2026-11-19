@@ -70,7 +70,7 @@ public sealed class GetTenantSettingsQueryHandler
         }
 
         // Verify tenant exists
-        var tenant = await _tenantRepository.GetByIdAsync(tenantId, ["Settings"], ct);
+        var tenant = await _tenantRepository.GetByIdWithSettingsAsync(tenantId, ct);
         if (tenant == null || tenant.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));

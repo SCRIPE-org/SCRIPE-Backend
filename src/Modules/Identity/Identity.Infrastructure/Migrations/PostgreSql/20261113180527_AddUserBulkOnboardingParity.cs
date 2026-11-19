@@ -16,7 +16,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 schema: "identity",
                 table: "users",
                 type: "timestamp with time zone",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "account_setup_token_hash",
@@ -24,7 +25,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "users",
                 type: "character varying(200)",
                 maxLength: 200,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<bool>(
                 name: "is_account_activated",
@@ -32,7 +34,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "users",
                 type: "boolean",
                 nullable: false,
-                defaultValue: true);
+                defaultValue: true
+            );
 
             migrationBuilder.AddColumn<bool>(
                 name: "must_change_password",
@@ -40,7 +43,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "users",
                 type: "boolean",
                 nullable: false,
-                defaultValue: false);
+                defaultValue: false
+            );
         }
 
         /// <inheritdoc />
@@ -49,22 +53,26 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
             migrationBuilder.DropColumn(
                 name: "account_setup_token_expiry",
                 schema: "identity",
-                table: "users");
+                table: "users"
+            );
 
             migrationBuilder.DropColumn(
                 name: "account_setup_token_hash",
                 schema: "identity",
-                table: "users");
+                table: "users"
+            );
 
             migrationBuilder.DropColumn(
                 name: "is_account_activated",
                 schema: "identity",
-                table: "users");
+                table: "users"
+            );
 
             migrationBuilder.DropColumn(
                 name: "must_change_password",
                 schema: "identity",
-                table: "users");
+                table: "users"
+            );
         }
     }
 }

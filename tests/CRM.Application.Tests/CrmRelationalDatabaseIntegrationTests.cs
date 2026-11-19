@@ -322,14 +322,8 @@ public class CrmRelationalDatabaseIntegrationTests
         using (var readContextA = CreateContext(tenantA))
         {
             var visibleLeads = await readContextA.Leads.ToListAsync();
-            visibleLeads
-                .Any(l => l.Id == leadAId)
-                .Should()
-                .BeTrue();
-            visibleLeads
-                .Any(l => l.Id == leadBId)
-                .Should()
-                .BeFalse();
+            visibleLeads.Any(l => l.Id == leadAId).Should().BeTrue();
+            visibleLeads.Any(l => l.Id == leadBId).Should().BeFalse();
         }
     }
 
@@ -1203,9 +1197,7 @@ public class CrmRelationalDatabaseIntegrationTests
             );
 
             var swapResult = await commandHandler.Handle(swapCommand, CancellationToken.None);
-            swapResult
-                .IsSuccess.Should()
-                .BeTrue();
+            swapResult.IsSuccess.Should().BeTrue();
             swapResult.Value.Stages[0].StageKey.Should().Be("default.qualification");
             swapResult.Value.Stages[0].SortOrder.Should().Be(1);
             swapResult.Value.Stages[0].RequiresVerifiedParty.Should().BeFalse();

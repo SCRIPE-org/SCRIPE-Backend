@@ -12,10 +12,11 @@ namespace Identity.Application.Commands.Auth;
 public sealed record ProcessOidcCallbackCommand(
     string ProviderId, // Encrypted
     string Code,
-    string CodeVerifier,
+    string? CodeVerifier, // Legacy/informational: the PKCE verifier now lives in the server-side state ticket
     string State,
     string CallbackUrl,
-    string? IpAddress
+    string? IpAddress,
+    bool StaySignedIn = false
 ) : ICommand<OidcAuthResult>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse
 {
     /// <summary>Gets the idempotency key for this request.</summary>

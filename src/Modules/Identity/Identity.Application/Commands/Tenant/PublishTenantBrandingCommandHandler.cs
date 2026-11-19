@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
+using Identity.Application.Services;
 using Identity.Application.Validation;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -55,7 +56,18 @@ public sealed class PublishTenantBrandingCommandHandler
 
         // ── System Admin → publish system-level branding ──
         if (!tenantId.HasValue)
+        {
+            if (
+                _currentUser.ContextTenantId.HasValue
+                || !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+                || !AccountScopePolicyHelper.HasPermission(_currentUser, "system_settings.update")
+            )
+            {
+                return AccountScopePolicyHelper.Forbidden(_l);
+            }
+
             return await HandleSystemPublish(request, ct);
+        }
 
         var tenant = await _tenantRepository.GetByIdAsync(tenantId.Value, ["Settings"], ct);
         if (tenant?.Settings == null)

@@ -214,6 +214,7 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
 
         await _sovereignRepository.AddDelegationAsync(delegation, ct);
         await _unitOfWork.SaveChangesAsync(ct);
+        _permissionCache?.InvalidateAdmin(caller.Id);
 
         await _auditService.LogSecurityEventAsync(
             "Account.BreakGlassElevated",

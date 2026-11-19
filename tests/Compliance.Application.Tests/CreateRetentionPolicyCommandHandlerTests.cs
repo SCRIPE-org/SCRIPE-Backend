@@ -70,9 +70,7 @@ public sealed class CreateRetentionPolicyCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         saved.Should().NotBeNull();
-        saved!
-            .TenantId.Should()
-            .BeNull();
+        saved!.TenantId.Should().BeNull();
 
         // The real bug: previously this coalesced to Guid.Empty and DID call GetLimitAsync,
         // sharing one fake platform-wide quota bucket of size 1 across every no-tenant caller.

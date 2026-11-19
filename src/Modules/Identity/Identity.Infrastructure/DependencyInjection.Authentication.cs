@@ -21,6 +21,26 @@ public static partial class DependencyInjection
         IHostEnvironment environment
     )
     {
+        // Shared single-use server-side tickets (SSO state/nonce/purpose, passwordless 2FA pending tokens)
+        // and the redirect-URI allow-list used by every federated flow.
+        services.AddHttpContextAccessor();
+        services.AddSingleton<
+            Identity.Application.Abstractions.IExternalAuthStateStore,
+            Services.ExternalAuthStateStore
+        >();
+        services.AddSingleton<
+            Identity.Application.Abstractions.ITwoFactorPendingTicketService,
+            Services.TwoFactorPendingTicketService
+        >();
+        services.AddScoped<
+            Identity.Application.Abstractions.IExternalRedirectUriValidator,
+            Services.ExternalRedirectUriValidator
+        >();
+        services.AddScoped<
+            Identity.Application.Abstractions.IExternalAdminSessionService,
+            Identity.Application.Services.ExternalAdminSessionService
+        >();
+
         services.Configure<JwtBearerOptions>(
             JwtBearerDefaults.AuthenticationScheme,
             options =>
@@ -93,7 +113,7 @@ public static partial class DependencyInjection
 
                 options.RequireProofKeyForCodeExchange();
 
-                if (environment.IsDevelopment())
+                if (Services.SecurityCertificateLoader.IsDevelopmentLike(environment))
                 {
                     options
                         .AddDevelopmentEncryptionCertificate()
@@ -101,9 +121,36 @@ public static partial class DependencyInjection
                 }
                 else
                 {
-                    options
-                        .AddEphemeralSigningKey()
-                        .AddEphemeralEncryptionKey();
+                    // Fail-closed: ephemeral keys would invalidate every issued token/code on restart
+                    // and break multi-instance deployments, so persistent certificates are mandatory.
+                    var signingCertificate =
+                        Services.SecurityCertificateLoader.TryLoad(
+                            configuration,
+                            Services.SecurityCertificateLoader.SigningPfxKey,
+                            Services.SecurityCertificateLoader.SigningPasswordKey
+                        )
+                        ?? throw new InvalidOperationException(
+                            $"OpenIddict signing certificate is not configured. Set "
+                                + $"'{Services.SecurityCertificateLoader.SigningPfxKey}' (Base64 PFX) and "
+                                + $"'{Services.SecurityCertificateLoader.SigningPasswordKey}' for the "
+                                + $"{environment.EnvironmentName} environment."
+                        );
+                    var encryptionCertificate =
+                        Services.SecurityCertificateLoader.TryLoad(
+                            configuration,
+                            Services.SecurityCertificateLoader.EncryptionPfxKey,
+                            Services.SecurityCertificateLoader.EncryptionPasswordKey,
+                            Services.SecurityCertificateLoader.SigningPasswordKey
+                        )
+                        ?? throw new InvalidOperationException(
+                            $"OpenIddict encryption certificate is not configured. Set "
+                                + $"'{Services.SecurityCertificateLoader.EncryptionPfxKey}' (Base64 PFX) and "
+                                + $"'{Services.SecurityCertificateLoader.EncryptionPasswordKey}' for the "
+                                + $"{environment.EnvironmentName} environment."
+                        );
+
+                    options.AddSigningCertificate(signingCertificate);
+                    options.AddEncryptionCertificate(encryptionCertificate);
                 }
 
                 var aspNetCoreBuilder = options
@@ -146,12 +193,27 @@ public static partial class DependencyInjection
                     .Admins.IgnoreQueryFilters()
                     .AsNoTracking()
                     .Where(a => a.Id == id && !a.IsDeleted)
-                    .Select(a => (bool?)a.IsActive)
+                    .Select(a =>
+                        (bool?)(
+                            a.IsActive
+                            && (
+                                a.TenantId == null
+                                || (
+                                    a.Tenant != null
+                                    && a.Tenant.IsActive
+                                    && !a.Tenant.IsSuspended
+                                    && !a.Tenant.IsDeleted
+                                )
+                            )
+                        )
+                    )
                     .FirstOrDefaultAsync(ct);
 
                 if (adminActive != true)
                 {
-                    context.Fail("Admin no longer exists or is inactive");
+                    context.Fail(
+                        "Admin no longer exists, is inactive, or belongs to an inactive tenant"
+                    );
                 }
             }
             else
@@ -160,12 +222,22 @@ public static partial class DependencyInjection
                     .Users.IgnoreQueryFilters()
                     .AsNoTracking()
                     .Where(u => u.Id == id && !u.IsDeleted)
-                    .Select(u => (bool?)u.IsActive)
+                    .Select(u =>
+                        (bool?)(
+                            u.IsActive
+                            && u.Tenant != null
+                            && u.Tenant.IsActive
+                            && !u.Tenant.IsSuspended
+                            && !u.Tenant.IsDeleted
+                        )
+                    )
                     .FirstOrDefaultAsync(ct);
 
                 if (userActive != true)
                 {
-                    context.Fail("User no longer exists or is inactive");
+                    context.Fail(
+                        "User no longer exists, is inactive, or belongs to an inactive tenant"
+                    );
                 }
             }
         }

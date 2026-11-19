@@ -1,5 +1,5 @@
-using AstraFlow.Mapper;
 using AstraFlow.Assertions;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -84,7 +84,14 @@ public sealed class GetReservationsQueryHandlerTests
         };
 
         _repository
-            .GetPagedAsync(1, 20, null, Arg.Any<IReadOnlyCollection<Guid>?>(), null, Arg.Any<CancellationToken>())
+            .GetPagedAsync(
+                1,
+                20,
+                null,
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                null,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(((IReadOnlyList<Entity>)items, items.Count));
 
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -112,7 +119,14 @@ public sealed class GetReservationsQueryHandlerTests
     {
         var query = new GetReservationsQuery(Page: 1, PageSize: 20);
         _repository
-            .GetPagedAsync(1, 20, null, Arg.Any<IReadOnlyCollection<Guid>?>(), null, Arg.Any<CancellationToken>())
+            .GetPagedAsync(
+                1,
+                20,
+                null,
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                null,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(((IReadOnlyList<Entity>)new List<Entity>(), 0));
 
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -128,10 +142,21 @@ public sealed class GetReservationsQueryHandlerTests
     public async Task Handle_ShouldDecryptAndForwardResourceIdFilter_ToRepository()
     {
         var resourceGuid = Guid.NewGuid();
-        var query = new GetReservationsQuery(Page: 2, PageSize: 10, ResourceId: "encrypted-resource-id");
+        var query = new GetReservationsQuery(
+            Page: 2,
+            PageSize: 10,
+            ResourceId: "encrypted-resource-id"
+        );
         _idEncryption.TryDecrypt("encrypted-resource-id").Returns(resourceGuid);
         _repository
-            .GetPagedAsync(2, 10, resourceGuid, Arg.Any<IReadOnlyCollection<Guid>?>(), null, Arg.Any<CancellationToken>())
+            .GetPagedAsync(
+                2,
+                10,
+                resourceGuid,
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                null,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(((IReadOnlyList<Entity>)new List<Entity>(), 0));
 
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -139,7 +164,14 @@ public sealed class GetReservationsQueryHandlerTests
         result.IsSuccess.Should().BeTrue();
         await _repository
             .Received(1)
-            .GetPagedAsync(2, 10, resourceGuid, Arg.Any<IReadOnlyCollection<Guid>?>(), null, Arg.Any<CancellationToken>());
+            .GetPagedAsync(
+                2,
+                10,
+                resourceGuid,
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                null,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     /// <summary>Verifies malformed resource filter identifiers fail with InvalidFormat.</summary>
@@ -155,7 +187,14 @@ public sealed class GetReservationsQueryHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
         await _repository
             .DidNotReceive()
-            .GetPagedAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<Guid?>(), Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     /// <summary>Verifies an encrypted customer party filter is decrypted and forwarded to the repository.</summary>
@@ -163,10 +202,21 @@ public sealed class GetReservationsQueryHandlerTests
     public async Task Handle_ShouldDecryptAndForwardCustomerPartyIdFilter_ToRepository()
     {
         var customerGuid = Guid.NewGuid();
-        var query = new GetReservationsQuery(Page: 1, PageSize: 20, CustomerPartyId: "enc-customer-party-id");
+        var query = new GetReservationsQuery(
+            Page: 1,
+            PageSize: 20,
+            CustomerPartyId: "enc-customer-party-id"
+        );
         _idEncryption.TryDecrypt("enc-customer-party-id").Returns(customerGuid);
         _repository
-            .GetPagedAsync(1, 20, null, Arg.Any<IReadOnlyCollection<Guid>?>(), customerGuid, Arg.Any<CancellationToken>())
+            .GetPagedAsync(
+                1,
+                20,
+                null,
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                customerGuid,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(((IReadOnlyList<Entity>)new List<Entity>(), 0));
 
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -174,7 +224,14 @@ public sealed class GetReservationsQueryHandlerTests
         result.IsSuccess.Should().BeTrue();
         await _repository
             .Received(1)
-            .GetPagedAsync(1, 20, null, Arg.Any<IReadOnlyCollection<Guid>?>(), customerGuid, Arg.Any<CancellationToken>());
+            .GetPagedAsync(
+                1,
+                20,
+                null,
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                customerGuid,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     /// <summary>Verifies a raw GUID customer party filter is accepted when decryption returns null.</summary>
@@ -182,10 +239,21 @@ public sealed class GetReservationsQueryHandlerTests
     public async Task Handle_ShouldAcceptRawGuidCustomerPartyId_WhenEncryptionFails()
     {
         var rawGuid = Guid.NewGuid();
-        var query = new GetReservationsQuery(Page: 1, PageSize: 20, CustomerPartyId: rawGuid.ToString());
+        var query = new GetReservationsQuery(
+            Page: 1,
+            PageSize: 20,
+            CustomerPartyId: rawGuid.ToString()
+        );
         _idEncryption.TryDecrypt(rawGuid.ToString()).Returns((Guid?)null);
         _repository
-            .GetPagedAsync(1, 20, null, Arg.Any<IReadOnlyCollection<Guid>?>(), rawGuid, Arg.Any<CancellationToken>())
+            .GetPagedAsync(
+                1,
+                20,
+                null,
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                rawGuid,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(((IReadOnlyList<Entity>)new List<Entity>(), 0));
 
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -193,7 +261,14 @@ public sealed class GetReservationsQueryHandlerTests
         result.IsSuccess.Should().BeTrue();
         await _repository
             .Received(1)
-            .GetPagedAsync(1, 20, null, Arg.Any<IReadOnlyCollection<Guid>?>(), rawGuid, Arg.Any<CancellationToken>());
+            .GetPagedAsync(
+                1,
+                20,
+                null,
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                rawGuid,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     /// <summary>Verifies malformed customer party filter identifiers fail with InvalidFormat.</summary>
@@ -209,7 +284,14 @@ public sealed class GetReservationsQueryHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
         await _repository
             .DidNotReceive()
-            .GetPagedAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<Guid?>(), Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     /// <summary>Verifies default page number and page size are applied when omitted.</summary>
@@ -218,7 +300,14 @@ public sealed class GetReservationsQueryHandlerTests
     {
         var query = new GetReservationsQuery();
         _repository
-            .GetPagedAsync(1, 20, null, Arg.Any<IReadOnlyCollection<Guid>?>(), null, Arg.Any<CancellationToken>())
+            .GetPagedAsync(
+                1,
+                20,
+                null,
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                null,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(((IReadOnlyList<Entity>)new List<Entity>(), 0));
 
         var result = await _handler.Handle(query, CancellationToken.None);

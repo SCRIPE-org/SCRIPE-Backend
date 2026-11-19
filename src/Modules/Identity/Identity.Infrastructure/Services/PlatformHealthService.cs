@@ -73,7 +73,13 @@ public sealed partial class PlatformHealthService : IPlatformHealthService
         var healthScore =
             totalChecks > 0 ? (int)Math.Round((double)healthyChecks / totalChecks * 100) : 100;
 
-        var overallStatus = EvaluateOverallStatus(dbHealth, redisHealth, healthCheckItems, healthyChecks, totalChecks);
+        var overallStatus = EvaluateOverallStatus(
+            dbHealth,
+            redisHealth,
+            healthCheckItems,
+            healthyChecks,
+            totalChecks
+        );
 
         return new PlatformHealthResponse
         {
@@ -112,9 +118,12 @@ public sealed partial class PlatformHealthService : IPlatformHealthService
             return "Healthy";
         }
 
-        return dbHealth.Status == "Unhealthy"
+        return
+            dbHealth.Status == "Unhealthy"
             || redisHealth.Status == "Unhealthy"
-            || healthCheckItems.Any(c => c.Status.Equals("Unhealthy", StringComparison.OrdinalIgnoreCase))
+            || healthCheckItems.Any(c =>
+                c.Status.Equals("Unhealthy", StringComparison.OrdinalIgnoreCase)
+            )
             ? "Unhealthy"
             : "Degraded";
     }

@@ -13,7 +13,8 @@ public partial class VenueDevDataSeeder
                 TenantId = DevSeedConstants.ArabContractorsTenantId,
                 SiteId = DevSeedConstants.ArabContractorsMainSiteId,
                 VenueCode = "ACFC-NASR",
-                VenueName = "Othman Ahmed Othman Stadium Campus / ستاد عثمان أحمد عثمان (مدينة نصر)",
+                VenueName =
+                    "Othman Ahmed Othman Stadium Campus / ستاد عثمان أحمد عثمان (مدينة نصر)",
                 FacilityId = DevSeedConstants.ArabContractorsStadiumFacilityId,
                 FacilityCode = "ACFC-STAD-01",
                 FacilityName = "Othman Ahmed Othman Main Stadium / الملعب الرئيسي بستاد المقاولون",
@@ -22,14 +23,16 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Stadium Pitch 1 (11v11 FIFA Pro Turf)",
                 KindCode = "Football",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://images.unsplash.com/photo-1529900748604-07564a03e7a6?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1529900748604-07564a03e7a6?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
                 TenantId = DevSeedConstants.ArabContractorsTenantId,
                 SiteId = DevSeedConstants.ArabContractorsMainSiteId,
                 VenueCode = "ACFC-NASR",
-                VenueName = "Othman Ahmed Othman Stadium Campus / ستاد عثمان أحمد عثمان (مدينة نصر)",
+                VenueName =
+                    "Othman Ahmed Othman Stadium Campus / ستاد عثمان أحمد عثمان (مدينة نصر)",
                 FacilityId = DevSeedConstants.ArabContractorsTrainingFacilityId,
                 FacilityCode = "ACFC-TRAIN-01",
                 FacilityName = "El-Gabal El-Akhdar Academy Pitches / ملاعب أكاديمية الجبل الأخضر",
@@ -38,14 +41,16 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Academy Pitch B (7v7 Floodlit Hybrid Turf)",
                 KindCode = "7-a-side",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQmIfgRRmFGoCe2Djf5LkbI-iOxatd3LbTiUzaCd7qA7w&s=10",
+                ImageUrl =
+                    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQmIfgRRmFGoCe2Djf5LkbI-iOxatd3LbTiUzaCd7qA7w&s=10",
             },
             new()
             {
                 TenantId = DevSeedConstants.ArabContractorsTenantId,
                 SiteId = DevSeedConstants.ArabContractorsMainSiteId,
                 VenueCode = "ACFC-NASR",
-                VenueName = "Othman Ahmed Othman Stadium Campus / ستاد عثمان أحمد عثمان (مدينة نصر)",
+                VenueName =
+                    "Othman Ahmed Othman Stadium Campus / ستاد عثمان أحمد عثمان (مدينة نصر)",
                 FacilityId = DevSeedConstants.ArabContractorsTrainingFacilityId,
                 FacilityCode = "ACFC-TRAIN-01",
                 FacilityName = "El-Gabal El-Akhdar Academy Pitches / ملاعب أكاديمية الجبل الأخضر",
@@ -54,14 +59,16 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Nasr City 5-a-side Technical Cage",
                 KindCode = "5-a-side",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://images.unsplash.com/photo-1575361204480-aadea25e6e68?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1575361204480-aadea25e6e68?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
                 TenantId = DevSeedConstants.ArabContractorsTenantId,
                 SiteId = DevSeedConstants.ArabContractorsMainSiteId,
                 VenueCode = "ACFC-NASR",
-                VenueName = "Othman Ahmed Othman Stadium Campus / ستاد عثمان أحمد عثمان (مدينة نصر)",
+                VenueName =
+                    "Othman Ahmed Othman Stadium Campus / ستاد عثمان أحمد عثمان (مدينة نصر)",
                 FacilityId = DevSeedConstants.ArabContractorsAquaticsFacilityId,
                 FacilityCode = "ACFC-AQUA-01",
                 FacilityName = "Mokawloon Olympic Aquatics Complex / مجمع السباحة الأولمبي",
@@ -70,14 +77,16 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Arab Contractors 50m Olympic Swimming Pool",
                 KindCode = "Swimming",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQwwqijfz7KbsSJCPoFNNoPFQkQDTFfLkATIFBOv4JusQ&s=10",
+                ImageUrl =
+                    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQwwqijfz7KbsSJCPoFNNoPFQkQDTFfLkATIFBOv4JusQ&s=10",
             },
             new()
             {
                 TenantId = DevSeedConstants.ArabContractorsTenantId,
                 SiteId = DevSeedConstants.ArabContractorsMainSiteId,
                 VenueCode = "ACFC-NASR",
-                VenueName = "Othman Ahmed Othman Stadium Campus / ستاد عثمان أحمد عثمان (مدينة نصر)",
+                VenueName =
+                    "Othman Ahmed Othman Stadium Campus / ستاد عثمان أحمد عثمان (مدينة نصر)",
                 FacilityId = DevSeedConstants.ArabContractorsFitnessFacilityId,
                 FacilityCode = "ACFC-GYM-01",
                 FacilityName = "First Team Performance & Conditioning Gym / صالة الإعداد البدني",
@@ -86,7 +95,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Arab Contractors Conditioning & Recovery Gym",
                 KindCode = "CrossFit/Gym",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=1200&q=80",
             },
             // ── ARAB CONTRACTORS FC (5th Settlement Branch) ──
             new()
@@ -103,7 +113,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "5th Settlement Panoramic Padel Court 1",
                 KindCode = "Padel",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://images.unsplash.com/photo-1626248801379-51a0748a5f96?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1626248801379-51a0748a5f96?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -119,7 +130,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "5th Settlement Panoramic Padel Court 2",
                 KindCode = "Padel",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://images.unsplash.com/photo-1599474924187-334a4ae5bd3c?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1599474924187-334a4ae5bd3c?auto=format&fit=crop&w=1200&q=80",
             },
         ];
 }

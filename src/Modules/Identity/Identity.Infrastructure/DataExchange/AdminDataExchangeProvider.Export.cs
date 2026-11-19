@@ -20,7 +20,8 @@ public sealed partial class AdminDataExchangeProvider
         var restricted = query.RestrictedFields;
         var maxRows = Math.Clamp(query.MaxRows, 1, 50_000);
 
-        var baseQuery = db.Admins.AsNoTracking()
+        var baseQuery = db
+            .Admins.AsNoTracking()
             .Where(a => !a.IsDeleted && a.TenantId == query.TenantId);
 
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -42,8 +43,12 @@ public sealed partial class AdminDataExchangeProvider
             );
         }
 
-        var includeRoles = (selected is null || selected.Contains("RoleCodes")) && !restricted.Contains("RoleCodes");
-        var includeGroups = (selected is null || selected.Contains("UserGroupCodes")) && !restricted.Contains("UserGroupCodes");
+        var includeRoles =
+            (selected is null || selected.Contains("RoleCodes"))
+            && !restricted.Contains("RoleCodes");
+        var includeGroups =
+            (selected is null || selected.Contains("UserGroupCodes"))
+            && !restricted.Contains("UserGroupCodes");
 
         var remaining = maxRows;
         DateTime? lastCreatedAt = null;
@@ -100,8 +105,15 @@ public sealed partial class AdminDataExchangeProvider
                 var roleRows = new List<(Guid AdminId, string Code)>();
                 foreach (var idBatch in adminIds.Chunk(200))
                 {
-                    var batchRoles = await db.AdminRoles.AsNoTracking()
-                        .Where(ar => !ar.IsDeleted && ar.IsActive && idBatch.Contains(ar.AdminId) && ar.Role != null && !ar.Role.IsDeleted)
+                    var batchRoles = await db
+                        .AdminRoles.AsNoTracking()
+                        .Where(ar =>
+                            !ar.IsDeleted
+                            && ar.IsActive
+                            && idBatch.Contains(ar.AdminId)
+                            && ar.Role != null
+                            && !ar.Role.IsDeleted
+                        )
                         .Select(ar => new { ar.AdminId, ar.Role.Code })
                         .ToListAsync(ct);
                     roleRows.AddRange(batchRoles.Select(x => (x.AdminId, x.Code)));
@@ -117,8 +129,16 @@ public sealed partial class AdminDataExchangeProvider
                 var groupRows = new List<(Guid AdminId, string Code)>();
                 foreach (var idBatch in adminIds.Chunk(200))
                 {
-                    var batchGroups = await db.AdminUserGroups.AsNoTracking()
-                        .Where(aug => !aug.IsDeleted && aug.IsActive && idBatch.Contains(aug.AdminId) && aug.UserGroup != null && !aug.UserGroup.IsDeleted && aug.UserGroup.IsActive)
+                    var batchGroups = await db
+                        .AdminUserGroups.AsNoTracking()
+                        .Where(aug =>
+                            !aug.IsDeleted
+                            && aug.IsActive
+                            && idBatch.Contains(aug.AdminId)
+                            && aug.UserGroup != null
+                            && !aug.UserGroup.IsDeleted
+                            && aug.UserGroup.IsActive
+                        )
                         .Select(aug => new { aug.AdminId, aug.UserGroup.Code })
                         .ToListAsync(ct);
                     groupRows.AddRange(batchGroups.Select(x => (x.AdminId, x.Code)));
@@ -133,25 +153,133 @@ public sealed partial class AdminDataExchangeProvider
                 var roles = rolesByAdminId.GetValueOrDefault(a.Id, string.Empty);
                 var userGroups = groupsByAdminId.GetValueOrDefault(a.Id, string.Empty);
                 var row = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "Id", a.Id.ToString());
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "Username", a.Username);
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "Email", a.Email);
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "FirstName", a.FirstName);
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "LastName", a.LastName);
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "PhoneNumber", a.PhoneNumber);
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "RoleCodes", roles);
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "UserGroupCodes", userGroups);
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "StaffCode", a.StaffCode);
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "Id",
+                    a.Id.ToString()
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "Username",
+                    a.Username
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "Email",
+                    a.Email
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "FirstName",
+                    a.FirstName
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "LastName",
+                    a.LastName
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "PhoneNumber",
+                    a.PhoneNumber
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "RoleCodes",
+                    roles
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "UserGroupCodes",
+                    userGroups
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "StaffCode",
+                    a.StaffCode
+                );
                 IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "Bio", a.Bio);
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "ClubAffiliation", a.ClubAffiliation);
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "ActiveBranchName", a.ActiveBranchName);
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "IsAvailableForOperations", a.IsAvailableForOperations ? "true" : "false");
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "Notes", a.Notes);
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "IsActive", a.IsActive ? "true" : "false");
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "IsAccountActivated", a.IsAccountActivated ? "true" : "false");
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "LastLoginAt", IdentityDataExchangeHelpers.FormatUtcTimestamp(a.LastLoginAt));
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "CreatedAt", IdentityDataExchangeHelpers.FormatUtcTimestamp(a.CreatedAt));
-                IdentityDataExchangeHelpers.TryAddColumn(row, selected, restricted, "UpdatedAt", IdentityDataExchangeHelpers.FormatUtcTimestamp(a.ModifiedAt ?? a.CreatedAt));
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "ClubAffiliation",
+                    a.ClubAffiliation
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "ActiveBranchName",
+                    a.ActiveBranchName
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "IsAvailableForOperations",
+                    a.IsAvailableForOperations ? "true" : "false"
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "Notes",
+                    a.Notes
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "IsActive",
+                    a.IsActive ? "true" : "false"
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "IsAccountActivated",
+                    a.IsAccountActivated ? "true" : "false"
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "LastLoginAt",
+                    IdentityDataExchangeHelpers.FormatUtcTimestamp(a.LastLoginAt)
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "CreatedAt",
+                    IdentityDataExchangeHelpers.FormatUtcTimestamp(a.CreatedAt)
+                );
+                IdentityDataExchangeHelpers.TryAddColumn(
+                    row,
+                    selected,
+                    restricted,
+                    "UpdatedAt",
+                    IdentityDataExchangeHelpers.FormatUtcTimestamp(a.ModifiedAt ?? a.CreatedAt)
+                );
                 yield return row;
             }
 

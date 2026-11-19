@@ -11,7 +11,9 @@ namespace CRM.Application.Queries.Reports;
 /// </summary>
 internal static class PipelineReportMetricsCalculator
 {
-    private static readonly Dictionary<string, decimal> FallbackUsdRates = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, decimal> FallbackUsdRates = new(
+        StringComparer.OrdinalIgnoreCase
+    )
     {
         ["USD"] = 1.0000m,
         ["EUR"] = 0.9200m,
@@ -27,7 +29,9 @@ internal static class PipelineReportMetricsCalculator
         ["TRY"] = 34.2000m,
     };
 
-    public static async Task<IReadOnlyList<CurrencyPipelineBreakdownDto>> BuildCurrencyBreakdownsAsync(
+    public static async Task<
+        IReadOnlyList<CurrencyPipelineBreakdownDto>
+    > BuildCurrencyBreakdownsAsync(
         IReadOnlyList<CrmOpportunity> visibleOpportunities,
         List<CrmPipelineStage> orderedStages,
         int proposalSortOrder,
@@ -41,9 +45,12 @@ internal static class PipelineReportMetricsCalculator
             : requestedCurrencyCode.Trim().ToUpperInvariant();
 
         var rateCache = new Dictionary<(string From, string To), decimal>();
-        var projected = new List<(string Currency, OpportunityStatus Status, string StageKey, decimal EstimatedAmount)>(
-            visibleOpportunities.Count
-        );
+        var projected = new List<(
+            string Currency,
+            OpportunityStatus Status,
+            string StageKey,
+            decimal EstimatedAmount
+        )>(visibleOpportunities.Count);
 
         foreach (var o in visibleOpportunities)
         {
@@ -51,15 +58,21 @@ internal static class PipelineReportMetricsCalculator
                 ? "SAR"
                 : o.CurrencyCode.Trim().ToUpperInvariant();
 
-            if (string.IsNullOrEmpty(requestedTargetCurrency)
-                || string.Equals(nativeCurrency, requestedTargetCurrency, StringComparison.Ordinal))
+            if (
+                string.IsNullOrEmpty(requestedTargetCurrency)
+                || string.Equals(nativeCurrency, requestedTargetCurrency, StringComparison.Ordinal)
+            )
             {
                 projected.Add((nativeCurrency, o.Status, o.StageKey, o.EstimatedAmount));
                 continue;
             }
 
             var converted = await TryConvertCurrencyAsync(
-                o.EstimatedAmount, nativeCurrency, requestedTargetCurrency, currencyExchangeService, rateCache
+                o.EstimatedAmount,
+                nativeCurrency,
+                requestedTargetCurrency,
+                currencyExchangeService,
+                rateCache
             );
             projected.Add(
                 converted.HasValue
@@ -68,7 +81,10 @@ internal static class PipelineReportMetricsCalculator
             );
         }
 
-        var currencyGroups = projected.GroupBy(o => o.Currency).OrderByDescending(g => g.Count()).ToList();
+        var currencyGroups = projected
+            .GroupBy(o => o.Currency)
+            .OrderByDescending(g => g.Count())
+            .ToList();
         if (currencyGroups.Count == 0)
         {
             var defaultCode = string.IsNullOrWhiteSpace(requestedCurrencyCode)
@@ -101,7 +117,7 @@ internal static class PipelineReportMetricsCalculator
                     WonDealsCount: 0,
                     LostDealsCount: 0,
                     Stages: emptyStages
-                )
+                ),
             ];
         }
 
@@ -117,7 +133,13 @@ internal static class PipelineReportMetricsCalculator
                 .Select(s =>
                 {
                     var stageDeals = openOpps
-                        .Where(o => string.Equals(o.StageKey, s.StageKey, StringComparison.OrdinalIgnoreCase))
+                        .Where(o =>
+                            string.Equals(
+                                o.StageKey,
+                                s.StageKey,
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
                         .ToList();
                     var rawTotal = isAmountMasked ? 0m : stageDeals.Sum(o => o.EstimatedAmount);
                     var probFactor = (s.ProbabilityPercent ?? 0m) / 100m;
@@ -171,18 +193,23 @@ internal static class PipelineReportMetricsCalculator
         if (!rateCache.TryGetValue(key, out var rate))
         {
             rate = 0m;
-            if (currencyExchangeService != null
+            if (
+                currencyExchangeService != null
                 && Enum.TryParse<Currency>(fromCurrency, true, out var fromEnum)
-                && Enum.TryParse<Currency>(targetCurrency, true, out var toEnum))
+                && Enum.TryParse<Currency>(targetCurrency, true, out var toEnum)
+            )
             {
                 var liveRate = await currencyExchangeService.GetExchangeRateAsync(fromEnum, toEnum);
-                if (liveRate > 0m) rate = liveRate;
+                if (liveRate > 0m)
+                    rate = liveRate;
             }
 
-            if (rate <= 0m
+            if (
+                rate <= 0m
                 && FallbackUsdRates.TryGetValue(fromCurrency, out var fromUsd)
                 && FallbackUsdRates.TryGetValue(targetCurrency, out var toUsd)
-                && fromUsd > 0m)
+                && fromUsd > 0m
+            )
             {
                 rate = toUsd / fromUsd;
             }

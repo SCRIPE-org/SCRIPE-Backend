@@ -9,11 +9,12 @@ namespace CRM.Application.Commands.Opportunities;
 /// </summary>
 public sealed partial class MoveOpportunityStageCommandHandler
 {
-    private static (CrmPipelineStage? TargetStage, CrmPipelineStage? CurrentStage, string EffectiveFromStageKey, Error? Error) ResolveStages(
-        CrmPipeline pipeline,
-        CrmOpportunity opportunity,
-        string targetStageKey
-    )
+    private static (
+        CrmPipelineStage? TargetStage,
+        CrmPipelineStage? CurrentStage,
+        string EffectiveFromStageKey,
+        Error? Error
+    ) ResolveStages(CrmPipeline pipeline, CrmOpportunity opportunity, string targetStageKey)
     {
         var stages = pipeline.Stages.OrderBy(s => s.SortOrder).ToList();
         var targetStage = ResolveTargetStage(stages, targetStageKey);
@@ -50,14 +51,32 @@ public sealed partial class MoveOpportunityStageCommandHandler
         var effectiveFromStageKey = opportunity.StageKey;
         if (currentStage == null)
         {
-            if (opportunity.Status == OpportunityStatus.Won || string.Equals(opportunity.StageKey, "terminal-won", StringComparison.OrdinalIgnoreCase))
+            if (
+                opportunity.Status == OpportunityStatus.Won
+                || string.Equals(
+                    opportunity.StageKey,
+                    "terminal-won",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
             {
-                currentStage = stages.FirstOrDefault(s => string.Equals(s.StatusCategory, "done", StringComparison.OrdinalIgnoreCase));
+                currentStage = stages.FirstOrDefault(s =>
+                    string.Equals(s.StatusCategory, "done", StringComparison.OrdinalIgnoreCase)
+                );
                 effectiveFromStageKey = currentStage?.StageKey ?? "default.closed_won";
             }
-            else if (opportunity.Status == OpportunityStatus.Lost || string.Equals(opportunity.StageKey, "terminal-lost", StringComparison.OrdinalIgnoreCase))
+            else if (
+                opportunity.Status == OpportunityStatus.Lost
+                || string.Equals(
+                    opportunity.StageKey,
+                    "terminal-lost",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
             {
-                currentStage = stages.FirstOrDefault(s => string.Equals(s.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase));
+                currentStage = stages.FirstOrDefault(s =>
+                    string.Equals(s.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase)
+                );
                 effectiveFromStageKey = currentStage?.StageKey ?? "default.closed_lost";
             }
             else

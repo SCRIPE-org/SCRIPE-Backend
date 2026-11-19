@@ -71,6 +71,7 @@ public partial class IdentityDevDataSeeder
                     FaviconUrl = def.FaviconUrl,
                     TermsOfServiceUrl = def.TermsOfServiceUrl,
                     PrivacyPolicyUrl = def.PrivacyPolicyUrl,
+                    IdentityProviderMode = def.IdentityProviderMode,
                     MaxAdmins = string.Equals(
                         def.EditionName,
                         "Enterprise",
@@ -97,6 +98,7 @@ public partial class IdentityDevDataSeeder
                 settings.FaviconUrl = def.FaviconUrl;
                 settings.TermsOfServiceUrl = def.TermsOfServiceUrl;
                 settings.PrivacyPolicyUrl = def.PrivacyPolicyUrl;
+                settings.IdentityProviderMode = def.IdentityProviderMode;
                 if (
                     string.Equals(def.EditionName, "Enterprise", StringComparison.OrdinalIgnoreCase)
                     && settings.MaxAdmins == 50

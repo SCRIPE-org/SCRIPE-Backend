@@ -1,6 +1,6 @@
 using System.Reflection;
-using AstraFlow.Security;
 using AstraFlow.Assertions;
+using AstraFlow.Security;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using CRM.Application.DTOs.Accounts;
@@ -144,7 +144,12 @@ public class CrmAccountMapsTests
         );
 
         // Act
-        var model = entity.ToModel(_idEncryption, summary, linkedContactsCount: 4, activeOpportunitiesCount: 2);
+        var model = entity.ToModel(
+            _idEncryption,
+            summary,
+            linkedContactsCount: 4,
+            activeOpportunitiesCount: 2
+        );
 
         // Assert
         model.Should().NotBeNull();
@@ -186,7 +191,12 @@ public class CrmAccountMapsTests
         );
 
         // Act
-        var response = entity.ToAccountResponse(_idEncryption, summary, linkedContactsCount: 8, activeOpportunitiesCount: 4);
+        var response = entity.ToAccountResponse(
+            _idEncryption,
+            summary,
+            linkedContactsCount: 8,
+            activeOpportunitiesCount: 4
+        );
 
         // Assert
         response.Should().NotBeNull();
@@ -223,7 +233,12 @@ public class CrmAccountMapsTests
         );
 
         // Act
-        var listResponse = entity.ToAccountListResponse(_idEncryption, summary, linkedContactsCount: 3, activeOpportunitiesCount: 2);
+        var listResponse = entity.ToAccountListResponse(
+            _idEncryption,
+            summary,
+            linkedContactsCount: 3,
+            activeOpportunitiesCount: 2
+        );
 
         // Assert
         listResponse.Should().NotBeNull();

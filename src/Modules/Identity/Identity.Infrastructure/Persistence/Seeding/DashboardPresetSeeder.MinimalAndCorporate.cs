@@ -7,10 +7,13 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// </summary>
 public static partial class DashboardPresetSeeder
 {
-    private static void AddMinimalAndCorporatePresets(List<DashboardPreset> presets, ref int order, DateTime now)
+    private static void AddMinimalAndCorporatePresets(
+        List<DashboardPreset> presets,
+        ref int order,
+        DateTime now
+    )
     {
-        presets.AddRange(
-            [
+        presets.AddRange([
             // ═══════════════════════════════════════════════════════════
             // #3 — Minimal White
             // ═══════════════════════════════════════════════════════════
@@ -173,7 +176,6 @@ public static partial class DashboardPresetSeeder
 }
 """
             ),
-            ]
-        );
+        ]);
     }
 }

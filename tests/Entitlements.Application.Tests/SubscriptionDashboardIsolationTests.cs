@@ -37,8 +37,7 @@ public sealed class SubscriptionDashboardIsolationTests
         kpis.TotalActiveSubscriptions.Should().Be(0);
         kpis.TrialSubscriptions.Should().Be(0);
         await repo.DidNotReceive().GetAllActiveAsync(Arg.Any<CancellationToken>());
-        await repo
-            .DidNotReceive()
+        await repo.DidNotReceive()
             .GetActiveByTenantIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
@@ -92,8 +91,7 @@ public sealed class SubscriptionDashboardIsolationTests
         kpis.TotalMrrUsd.Should().Be(149m);
         kpis.TotalActiveSubscriptions.Should().Be(1);
         await repo.DidNotReceive().GetAllActiveAsync(Arg.Any<CancellationToken>());
-        await repo
-            .Received(1)
+        await repo.Received(1)
             .GetActiveByTenantIdsAsync(
                 Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 1 && ids.Contains(TenantA)),
                 Arg.Any<CancellationToken>()
@@ -120,8 +118,7 @@ public sealed class SubscriptionDashboardIsolationTests
         await provider.GetKpisAsync(null, CancellationToken.None);
 
         await repo.DidNotReceive().GetAllActiveAsync(Arg.Any<CancellationToken>());
-        await repo
-            .Received(1)
+        await repo.Received(1)
             .GetActiveByTenantIdsAsync(
                 Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 1 && ids.Contains(TenantB)),
                 Arg.Any<CancellationToken>()

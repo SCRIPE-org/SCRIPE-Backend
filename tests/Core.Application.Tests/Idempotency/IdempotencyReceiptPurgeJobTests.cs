@@ -76,7 +76,9 @@ public sealed class IdempotencyReceiptPurgeJobTests
         crmPurger.LastCutoffReceived!.Value.Should().BeLessThanOrEqualTo(afterRun.AddDays(-45));
 
         venuePurger.LastCutoffReceived.Should().NotBeNull();
-        venuePurger.LastCutoffReceived!.Value.Should().BeGreaterThanOrEqualTo(beforeRun.AddDays(-45));
+        venuePurger
+            .LastCutoffReceived!.Value.Should()
+            .BeGreaterThanOrEqualTo(beforeRun.AddDays(-45));
         venuePurger.LastCutoffReceived!.Value.Should().BeLessThanOrEqualTo(afterRun.AddDays(-45));
     }
 

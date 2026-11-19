@@ -23,7 +23,9 @@ public sealed class CompletePasskeyRegistrationCommandValidator
             .WithMessage("Transports may include at most 16 valid entries.")
             .When(v => v.Transports != null);
         RuleFor(v => v.ChallengeToken).MaximumLength(128).When(v => v.ChallengeToken != null);
-        RuleFor(v => v.CredentialIdBase64).MaximumLength(2048).When(v => v.CredentialIdBase64 != null);
+        RuleFor(v => v.CredentialIdBase64)
+            .MaximumLength(2048)
+            .When(v => v.CredentialIdBase64 != null);
         RuleFor(v => v.IdempotencyKey).MaximumLength(IdempotencyConstants.MaxKeyLength);
     }
 }

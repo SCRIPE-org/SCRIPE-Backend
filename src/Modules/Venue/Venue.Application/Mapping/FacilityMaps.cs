@@ -33,7 +33,7 @@ public static partial class FacilityMaps
             Name = facility.Name,
             Description = facility.Description,
             Amenities = [.. facility.Amenities],
-            Courts = facility.Courts.Select(CourtMaps.ToMapModel).ToList()
+            Courts = facility.Courts.Select(CourtMaps.ToMapModel).ToList(),
         };
     }
 
@@ -57,9 +57,7 @@ public static partial class FacilityMaps
     /// Maps a <see cref="FacilityResponseModel"/> to a <see cref="FacilityListProjection"/> at compile time.
     /// </summary>
     [AstraGenerateMapping]
-    public static partial FacilityListProjection ToListProjection(
-        this FacilityResponseModel model
-    );
+    public static partial FacilityListProjection ToListProjection(this FacilityResponseModel model);
 
     /// <summary>Identity converter for <see cref="DateTime"/> properties.</summary>
     public static DateTime IdentityDateTime(DateTime value) => value;
@@ -80,18 +78,18 @@ public static partial class FacilityMaps
         return new FacilityResponseModel
         {
             Id = ids is not null ? ids.Encrypt(entity.Id) : entity.Id.ToString("D"),
-            VenueProfileId =
-                ids is not null
-                    ? ids.Encrypt(entity.VenueProfileId)
-                    : entity.VenueProfileId.ToString("D"),
+            VenueProfileId = ids is not null
+                ? ids.Encrypt(entity.VenueProfileId)
+                : entity.VenueProfileId.ToString("D"),
             Code = entity.Code,
             Name = entity.Name,
             Description = entity.Description,
             CreatedAt = entity.CreatedAt,
             ModifiedAt = entity.ModifiedAt,
             VenueProfileName = entity.VenueProfile?.Name,
-            RowVersionBase64 =
-                entity.RowVersion is not null ? Convert.ToBase64String(entity.RowVersion) : null,
+            RowVersionBase64 = entity.RowVersion is not null
+                ? Convert.ToBase64String(entity.RowVersion)
+                : null,
         };
     }
 

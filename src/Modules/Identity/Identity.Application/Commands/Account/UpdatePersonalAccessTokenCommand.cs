@@ -16,7 +16,8 @@ namespace Identity.Application.Commands.Account;
 public sealed record UpdatePersonalAccessTokenCommand(
     string EncryptedPatId,
     UpdatePersonalAccessTokenRequest Payload
-) : ICommand<AccountPersonalAccessTokenDto>,
+)
+    : ICommand<AccountPersonalAccessTokenDto>,
         IIdempotentCommand,
         IInvalidatesCache,
         ISovereignSudoProtectedCommand

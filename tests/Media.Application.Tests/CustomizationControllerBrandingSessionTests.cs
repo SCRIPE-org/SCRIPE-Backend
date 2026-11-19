@@ -3,8 +3,8 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using API.Controllers;
-using AstraFlow.Mediator;
 using AstraFlow.Assertions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using global::Identity.Application.DTOs.Tenant;
@@ -172,9 +172,6 @@ public sealed class CustomizationControllerBrandingSessionTests
         var method = typeof(CustomizationController).GetMethod(
             nameof(CustomizationController.ResolveTenantByDomain)
         );
-        method!
-            .GetCustomAttribute<AllowAnonymousAttribute>()
-            .Should()
-            .NotBeNull();
+        method!.GetCustomAttribute<AllowAnonymousAttribute>().Should().NotBeNull();
     }
 }

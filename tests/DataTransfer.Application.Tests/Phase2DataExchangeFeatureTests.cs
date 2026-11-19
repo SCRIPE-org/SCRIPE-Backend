@@ -49,13 +49,17 @@ public sealed class Phase2DataExchangeFeatureTests
 
         cancelResult.IsSuccess.Should().BeTrue();
         cancelResult.Value.Status.Should().Be(DataTransferJobStatus.Cancelled);
-        cancelResult.Value.ErrorSummary.Should().Contain("Cancelled by user before processing started");
+        cancelResult
+            .Value.ErrorSummary.Should()
+            .Contain("Cancelled by user before processing started");
 
         var updatedJob = await db.Jobs.FindAsync(job.Id);
         updatedJob!.Status.Should().Be(DataTransferJobStatus.Cancelled);
         updatedJob.CompletedAtUtc.Should().NotBeNull();
 
-        await quotaCounter.Received(1).ReconcileReservationLeaseAsync(leaseId, 0, Arg.Any<CancellationToken>());
+        await quotaCounter
+            .Received(1)
+            .ReconcileReservationLeaseAsync(leaseId, 0, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -101,17 +105,30 @@ public sealed class Phase2DataExchangeFeatureTests
     public async Task EnqueueExportAsync_ExecutesBackgroundExportUploadsArtifactAndAllowsDownload()
     {
         var tenantId = Guid.NewGuid();
-        var provider = new TestExportProvider("test.export-entity", [
-            new Dictionary<string, string?> { ["FullName"] = "Zizo", ["Email"] = "zizo@club.test" }
-        ]);
+        var provider = new TestExportProvider(
+            "test.export-entity",
+            [
+                new Dictionary<string, string?>
+                {
+                    ["FullName"] = "Zizo",
+                    ["Email"] = "zizo@club.test",
+                },
+            ]
+        );
 
-        var (orchestrator, db, blobStorage) = BuildHarness(tenantId, Substitute.For<IQuotaCounterService>(), [provider]);
+        var (orchestrator, db, blobStorage) = BuildHarness(
+            tenantId,
+            Substitute.For<IQuotaCounterService>(),
+            [provider]
+        );
 
-        var enqueueResult = await orchestrator.EnqueueExportAsync(new DataExchangeExportRequestDto(
-            EntityKey: "test.export-entity",
-            Format: "xlsx",
-            Locale: "en"
-        ));
+        var enqueueResult = await orchestrator.EnqueueExportAsync(
+            new DataExchangeExportRequestDto(
+                EntityKey: "test.export-entity",
+                Format: "xlsx",
+                Locale: "en"
+            )
+        );
 
         enqueueResult.IsSuccess.Should().BeTrue();
         var jobId = enqueueResult.Value.Id;
@@ -168,7 +185,11 @@ public sealed class Phase2DataExchangeFeatureTests
     {
         var tenantId = Guid.NewGuid();
         var provider = new TestExportProvider(registeredKey, []);
-        var (orchestrator, _, _) = BuildHarness(tenantId, Substitute.For<IQuotaCounterService>(), [provider]);
+        var (orchestrator, _, _) = BuildHarness(
+            tenantId,
+            Substitute.For<IQuotaCounterService>(),
+            [provider]
+        );
 
         var descriptorResult = await orchestrator.GetEntityDescriptorAsync(queriedKey);
 
@@ -179,7 +200,14 @@ public sealed class Phase2DataExchangeFeatureTests
     [Fact]
     public void IsImportDeniedField_PreventsMappingAuditTimestampsOnImport()
     {
-        var auditCols = new[] { "CreatedAt", "UpdatedAt", "ModifiedAt", "CreatedAtUtc", "UpdatedAtUtc" };
+        var auditCols = new[]
+        {
+            "CreatedAt",
+            "UpdatedAt",
+            "ModifiedAt",
+            "CreatedAtUtc",
+            "UpdatedAtUtc",
+        };
 
         foreach (var col in auditCols)
         {
@@ -187,22 +215,30 @@ public sealed class Phase2DataExchangeFeatureTests
             DataExchangeSecurityPolicy.IsHardDeniedField(col).Should().BeFalse(); // Can still be exported
         }
 
-        var columnsByKey = new Dictionary<string, DataExchangeColumnDescriptor>(StringComparer.OrdinalIgnoreCase)
+        var columnsByKey = new Dictionary<string, DataExchangeColumnDescriptor>(
+            StringComparer.OrdinalIgnoreCase
+        )
         {
             ["FullName"] = new("FullName", "Full Name", "الاسم", DataExchangeColumnType.String),
-            ["CreatedAt"] = new("CreatedAt", "Created At", "تاريخ الإنشاء", DataExchangeColumnType.DateTime, Direction: DataExchangeFieldDirection.ExportOnly),
+            ["CreatedAt"] = new(
+                "CreatedAt",
+                "Created At",
+                "تاريخ الإنشاء",
+                DataExchangeColumnType.DateTime,
+                Direction: DataExchangeFieldDirection.ExportOnly
+            ),
         };
 
         var rawCells = new Dictionary<string, string?>
         {
             ["FullName"] = "Ahmed",
-            ["CreatedAt"] = "2026-01-01T00:00:00Z"
+            ["CreatedAt"] = "2026-01-01T00:00:00Z",
         };
 
         DataExchangeColumnMapping[] mappings =
         [
             new("FullName", "FullName"),
-            new("CreatedAt", "CreatedAt")
+            new("CreatedAt", "CreatedAt"),
         ];
 
         var errors = DataExchangeMappingHelper.ValidateAndNormalizeRow(
@@ -215,7 +251,11 @@ public sealed class Phase2DataExchangeFeatureTests
             out _
         );
 
-        errors.Should().ContainSingle(e => e.ErrorCode == "UNMAPPABLE_SYSTEM_COLUMN" && e.ColumnKey == "CreatedAt");
+        errors
+            .Should()
+            .ContainSingle(e =>
+                e.ErrorCode == "UNMAPPABLE_SYSTEM_COLUMN" && e.ColumnKey == "CreatedAt"
+            );
     }
 
     [Fact]
@@ -223,24 +263,38 @@ public sealed class Phase2DataExchangeFeatureTests
     {
         var tenantId = Guid.NewGuid();
         var cfBridge = Substitute.For<ICustomFieldBatchDataExchangeBridge>();
-        cfBridge.GetCustomFieldColumnsAsync("test.entity", Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IReadOnlyList<DataExchangeColumnDescriptor>>([
-                new DataExchangeColumnDescriptor(
-                    Key: "cf:JerseyNumber",
-                    DisplayNameEn: "Jersey Number",
-                    DisplayNameAr: "رقم القميص",
-                    DataType: DataExchangeColumnType.Int,
-                    IsRequired: false
-                )
-            ]));
+        cfBridge
+            .GetCustomFieldColumnsAsync(
+                "test.entity",
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Task.FromResult<IReadOnlyList<DataExchangeColumnDescriptor>>([
+                    new DataExchangeColumnDescriptor(
+                        Key: "cf:JerseyNumber",
+                        DisplayNameEn: "Jersey Number",
+                        DisplayNameAr: "رقم القميص",
+                        DataType: DataExchangeColumnType.Int,
+                        IsRequired: false
+                    ),
+                ])
+            );
 
         var provider = new TestExportProvider("test.entity", []);
-        var (orchestrator, _, _) = BuildHarness(tenantId, Substitute.For<IQuotaCounterService>(), [provider], customFieldBridge: cfBridge);
+        var (orchestrator, _, _) = BuildHarness(
+            tenantId,
+            Substitute.For<IQuotaCounterService>(),
+            [provider],
+            customFieldBridge: cfBridge
+        );
 
         var descriptorResult = await orchestrator.GetEntityDescriptorAsync("test.entity");
 
         descriptorResult.IsSuccess.Should().BeTrue();
-        descriptorResult.Value.Descriptor.Columns.Should().Contain(c => c.Key == "cf:JerseyNumber" && c.DisplayNameEn == "Jersey Number");
+        descriptorResult
+            .Value.Descriptor.Columns.Should()
+            .Contain(c => c.Key == "cf:JerseyNumber" && c.DisplayNameEn == "Jersey Number");
     }
 
     [Fact]
@@ -250,12 +304,23 @@ public sealed class Phase2DataExchangeFeatureTests
 
         // 1. CrmSalesActivity descriptor
         var activityProvider = new TestExportProvider("crm.activity", []);
-        var (activityOrch, _, _) = BuildHarness(tenantId, Substitute.For<IQuotaCounterService>(), [activityProvider]);
+        var (activityOrch, _, _) = BuildHarness(
+            tenantId,
+            Substitute.For<IQuotaCounterService>(),
+            [activityProvider]
+        );
         var actDesc = await activityOrch.GetEntityDescriptorAsync("crm.activity");
         actDesc.IsSuccess.Should().BeTrue();
 
         // 2. Verify DataExchangeSecurityPolicy blocks sensitive fields across all providers
-        string[] secretFields = ["PasswordHash", "SecurityStamp", "TotpSecret", "ApiKey", "WebhookSecret"];
+        string[] secretFields =
+        [
+            "PasswordHash",
+            "SecurityStamp",
+            "TotpSecret",
+            "ApiKey",
+            "WebhookSecret",
+        ];
         foreach (var sec in secretFields)
         {
             DataExchangeSecurityPolicy.IsHardDeniedField(sec).Should().BeTrue();
@@ -289,11 +354,16 @@ public sealed class Phase2DataExchangeFeatureTests
         );
 
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
-        featureChecker.GetLimitAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+        featureChecker
+            .IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        featureChecker
+            .GetLimitAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
 
         var flsResolver = Substitute.For<IRestrictedFieldsResolver>();
-        flsResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        flsResolver
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
         var entityTypeRegistry = Substitute.For<IEntityTypeRegistry>();
@@ -360,41 +430,69 @@ public sealed class Phase2DataExchangeFeatureTests
     {
         public string EntityKey => entityKey;
 
-        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(Guid tenantId, CancellationToken ct = default) =>
-            ValueTask.FromResult(new DataExchangeEntityDescriptor(
-                EntityKey: entityKey,
-                OwningModule: "Test",
-                DisplayNameEn: "Test Entity",
-                DisplayNameAr: "كيان اختبار",
-                DescriptionEn: "Test",
-                DescriptionAr: "اختبار",
-                RequiredFeatureKey: string.Empty,
-                ModuleImportFeatureKey: string.Empty,
-                RequiredImportPermission: "test.import",
-                RequiredExportPermission: "test.export",
-                RequiredCreatePermission: "test.create",
-                RequiredUpdatePermission: "test.update",
-                RequiredViewPermission: "test.view",
-                QuotaResourceType: null,
-                SupportsBulkAutoCreateLookup: false,
-                SupportsIdentityOnboardingModes: false,
-                SupportedModes: [DataExchangeImportMode.Insert],
-                ParentEntityKeys: [],
-                Columns:
-                [
-                    new DataExchangeColumnDescriptor("FullName", "Full Name", "الاسم", DataExchangeColumnType.String),
-                    new DataExchangeColumnDescriptor("Email", "Email", "البريد الإلكتروني", DataExchangeColumnType.Email),
-                    new DataExchangeColumnDescriptor("CreatedAt", "Created At", "تاريخ الإنشاء", DataExchangeColumnType.DateTime, Direction: DataExchangeFieldDirection.ExportOnly),
-                ]
-            ));
+        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(
+            Guid tenantId,
+            CancellationToken ct = default
+        ) =>
+            ValueTask.FromResult(
+                new DataExchangeEntityDescriptor(
+                    EntityKey: entityKey,
+                    OwningModule: "Test",
+                    DisplayNameEn: "Test Entity",
+                    DisplayNameAr: "كيان اختبار",
+                    DescriptionEn: "Test",
+                    DescriptionAr: "اختبار",
+                    RequiredFeatureKey: string.Empty,
+                    ModuleImportFeatureKey: string.Empty,
+                    RequiredImportPermission: "test.import",
+                    RequiredExportPermission: "test.export",
+                    RequiredCreatePermission: "test.create",
+                    RequiredUpdatePermission: "test.update",
+                    RequiredViewPermission: "test.view",
+                    QuotaResourceType: null,
+                    SupportsBulkAutoCreateLookup: false,
+                    SupportsIdentityOnboardingModes: false,
+                    SupportedModes: [DataExchangeImportMode.Insert],
+                    ParentEntityKeys: [],
+                    Columns:
+                    [
+                        new DataExchangeColumnDescriptor(
+                            "FullName",
+                            "Full Name",
+                            "الاسم",
+                            DataExchangeColumnType.String
+                        ),
+                        new DataExchangeColumnDescriptor(
+                            "Email",
+                            "Email",
+                            "البريد الإلكتروني",
+                            DataExchangeColumnType.Email
+                        ),
+                        new DataExchangeColumnDescriptor(
+                            "CreatedAt",
+                            "Created At",
+                            "تاريخ الإنشاء",
+                            DataExchangeColumnType.DateTime,
+                            Direction: DataExchangeFieldDirection.ExportOnly
+                        ),
+                    ]
+                )
+            );
 
-        public ValueTask<IReadOnlyList<DataExchangeRowValidationError>> ValidateRowAsync(DataExchangeRowPayload row, DataExchangeExecutionContext context) =>
-            ValueTask.FromResult<IReadOnlyList<DataExchangeRowValidationError>>([]);
+        public ValueTask<IReadOnlyList<DataExchangeRowValidationError>> ValidateRowAsync(
+            DataExchangeRowPayload row,
+            DataExchangeExecutionContext context
+        ) => ValueTask.FromResult<IReadOnlyList<DataExchangeRowValidationError>>([]);
 
-        public ValueTask<DataExchangeChunkResult> ExecuteChunkAsync(IReadOnlyList<DataExchangeRowPayload> rows, DataExchangeExecutionContext context) =>
-            ValueTask.FromResult(new DataExchangeChunkResult([], 0));
+        public ValueTask<DataExchangeChunkResult> ExecuteChunkAsync(
+            IReadOnlyList<DataExchangeRowPayload> rows,
+            DataExchangeExecutionContext context
+        ) => ValueTask.FromResult(new DataExchangeChunkResult([], 0));
 
-        public async IAsyncEnumerable<IReadOnlyDictionary<string, string?>> ExportRowsAsync(DataExchangeExportQuery query, [EnumeratorCancellation] CancellationToken ct = default)
+        public async IAsyncEnumerable<IReadOnlyDictionary<string, string?>> ExportRowsAsync(
+            DataExchangeExportQuery query,
+            [EnumeratorCancellation] CancellationToken ct = default
+        )
         {
             await Task.Yield();
             foreach (var r in rowsToExport)
@@ -434,15 +532,23 @@ public sealed class Phase2DataExchangeFeatureTests
         public Guid? EffectiveTenantId => tenantId;
         public IEnumerable<string> Roles => ["Admin"];
         public IEnumerable<string> Permissions => AllPerms;
-        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } = new Dictionary<string, List<string>>();
-        public IReadOnlyDictionary<string, string> PermissionScopes { get; } = new Dictionary<string, string>();
+        public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
+            new Dictionary<string, List<string>>();
+        public IReadOnlyDictionary<string, string> PermissionScopes { get; } =
+            new Dictionary<string, string>();
         public string? IpAddress => "127.0.0.1";
         public string? UserAgent => "UnitTest";
 
         public bool HasPermission(string permission) => AllPerms.Contains(permission);
-        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => AllPerms.Contains(permission) && targetTenantId == tenantId;
+
+        public bool HasPermissionForTenant(string permission, Guid? targetTenantId) =>
+            AllPerms.Contains(permission) && targetTenantId == tenantId;
+
         public bool CanAccessTenant(Guid? targetTenantId) => targetTenantId == tenantId;
-        public bool HasRole(string role) => role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+
+        public bool HasRole(string role) =>
+            role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+
         public string? GetClaim(string claimType) => null;
     }
 
@@ -450,7 +556,13 @@ public sealed class Phase2DataExchangeFeatureTests
     {
         private readonly Dictionary<(string Container, string FileName), byte[]> _store = new();
 
-        public async Task<string> UploadAsync(string container, string fileName, Stream data, string? contentType = null, CancellationToken ct = default)
+        public async Task<string> UploadAsync(
+            string container,
+            string fileName,
+            Stream data,
+            string? contentType = null,
+            CancellationToken ct = default
+        )
         {
             using var ms = new MemoryStream();
             await data.CopyToAsync(ms, ct);
@@ -458,20 +570,34 @@ public sealed class Phase2DataExchangeFeatureTests
             return $"{container}/{fileName}";
         }
 
-        public Task<Stream?> DownloadAsync(string container, string fileName, CancellationToken ct = default)
+        public Task<Stream?> DownloadAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        )
         {
             if (_store.TryGetValue((container, fileName), out var bytes))
                 return Task.FromResult<Stream?>(new MemoryStream(bytes, writable: false));
             return Task.FromResult<Stream?>(null);
         }
 
-        public Task<bool> DeleteAsync(string container, string fileName, CancellationToken ct = default) =>
-            Task.FromResult(_store.Remove((container, fileName)));
+        public Task<bool> DeleteAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        ) => Task.FromResult(_store.Remove((container, fileName)));
 
-        public Task<string> GetUrlAsync(string container, string fileName, TimeSpan? expiry = null, CancellationToken ct = default) =>
-            Task.FromResult($"memory://{container}/{fileName}");
+        public Task<string> GetUrlAsync(
+            string container,
+            string fileName,
+            TimeSpan? expiry = null,
+            CancellationToken ct = default
+        ) => Task.FromResult($"memory://{container}/{fileName}");
 
-        public Task<bool> ExistsAsync(string container, string fileName, CancellationToken ct = default) =>
-            Task.FromResult(_store.ContainsKey((container, fileName)));
+        public Task<bool> ExistsAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        ) => Task.FromResult(_store.ContainsKey((container, fileName)));
     }
 }

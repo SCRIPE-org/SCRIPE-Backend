@@ -268,7 +268,9 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
             .Include(s => s.Edition)
             .Where(s =>
                 tenantIds.Contains(s.TenantId)
-                && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing)
+                && (
+                    s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing
+                )
                 && !s.IsDeleted
             )
             .ToListAsync(ct);

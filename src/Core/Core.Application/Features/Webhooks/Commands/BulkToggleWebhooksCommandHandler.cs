@@ -43,8 +43,9 @@ public sealed class BulkToggleWebhooksCommandHandler
         CancellationToken cancellationToken
     )
     {
-        Guid? resolvedTenantId =
-            CreateWebhookSubscriptionCommandHandler.ResolveEffectiveTenantId(_currentUser);
+        Guid? resolvedTenantId = CreateWebhookSubscriptionCommandHandler.ResolveEffectiveTenantId(
+            _currentUser
+        );
         if (!_currentUser.IsSystemProtectedAdmin && !resolvedTenantId.HasValue)
             return Result.Failure(
                 Error.Forbidden(

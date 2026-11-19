@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.RecycleBin;
@@ -19,6 +20,7 @@ public sealed class RestoreDeletedItemCommandHandler
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IDataScopeService? _dataScopeService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RestoreDeletedItemCommandHandler"/> class.
@@ -28,7 +30,8 @@ public sealed class RestoreDeletedItemCommandHandler
         IIdEncryptionService idEncryption,
         IAdminPermissionCache permissionCache,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IDataScopeService? dataScopeService = null
     )
     {
         _recycleBinRepository = recycleBinRepository;
@@ -36,6 +39,7 @@ public sealed class RestoreDeletedItemCommandHandler
         _permissionCache = permissionCache;
         _currentUser = currentUser;
         _l = localizer;
+        _dataScopeService = dataScopeService;
     }
 
     /// <summary>
@@ -59,10 +63,29 @@ public sealed class RestoreDeletedItemCommandHandler
         // no tenant to scope by and is platform-admin only. See
         // SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-9.
         var callerTenantId = _currentUser.TenantId;
+        var isProtected = AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser);
+        if (!callerTenantId.HasValue && !isProtected)
+        {
+            if (_dataScopeService == null)
+            {
+                return AccountScopePolicyHelper.Forbidden(_l);
+            }
+
+            var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+                "recycle_bin.restore",
+                ct
+            );
+            if (accessibleTenantIds == null || accessibleTenantIds.Count == 0)
+            {
+                return AccountScopePolicyHelper.Forbidden(_l);
+            }
+
+            callerTenantId = accessibleTenantIds[0];
+        }
 
         return entityType switch
         {
-            "tenant" => await RestoreTenantAsync(id, callerTenantId, ct),
+            "tenant" => await RestoreTenantAsync(id, callerTenantId, isProtected, ct),
             "admin" => await RestoreAdminAsync(id, callerTenantId, ct),
             "user" => await RestoreUserAsync(id, callerTenantId, ct),
             "role" => await RestoreRoleAsync(id, callerTenantId, ct),
@@ -82,11 +105,12 @@ public sealed class RestoreDeletedItemCommandHandler
     private async Task<Result> RestoreTenantAsync(
         Guid id,
         Guid? callerTenantId,
+        bool isProtected,
         CancellationToken ct
     )
     {
-        if (callerTenantId.HasValue)
-            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+        if (callerTenantId.HasValue || !isProtected)
+            return AccountScopePolicyHelper.Forbidden(_l);
 
         var entity = await _recycleBinRepository.RestoreTenantAsync(id, ct);
         if (entity == null)

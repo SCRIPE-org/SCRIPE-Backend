@@ -49,7 +49,10 @@ internal static partial class IdentityStructureGateScanner
     /// <param name="directory">Root directory to scan.</param>
     /// <param name="excludeMigrations">True to skip <c>Migrations</c> folders.</param>
     /// <returns>Sorted full file paths.</returns>
-    public static IReadOnlyList<string> EnumerateSourceFiles(string directory, bool excludeMigrations = false)
+    public static IReadOnlyList<string> EnumerateSourceFiles(
+        string directory,
+        bool excludeMigrations = false
+    )
     {
         if (!Directory.Exists(directory))
         {
@@ -57,7 +60,9 @@ internal static partial class IdentityStructureGateScanner
         }
 
         var results = new List<string>();
-        foreach (var file in Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
+        foreach (
+            var file in Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories)
+        )
         {
             if (!IsExcludedPath(file, excludeMigrations))
             {
@@ -100,7 +105,10 @@ internal static partial class IdentityStructureGateScanner
                 continue;
             }
 
-            if (braceDepth > namespaceDepth || (c != 'c' && c != 'r' && c != 's' && c != 'i' && c != 'e' && c != 'd'))
+            if (
+                braceDepth > namespaceDepth
+                || (c != 'c' && c != 'r' && c != 's' && c != 'i' && c != 'e' && c != 'd')
+            )
             {
                 continue;
             }
@@ -120,7 +128,10 @@ internal static partial class IdentityStructureGateScanner
 
             var afterKeyword = candidate.Slice(keywordLen).TrimStart();
             var nameEnd = 0;
-            while (nameEnd < afterKeyword.Length && (char.IsLetterOrDigit(afterKeyword[nameEnd]) || afterKeyword[nameEnd] == '_'))
+            while (
+                nameEnd < afterKeyword.Length
+                && (char.IsLetterOrDigit(afterKeyword[nameEnd]) || afterKeyword[nameEnd] == '_')
+            )
             {
                 nameEnd++;
             }
@@ -154,24 +165,35 @@ internal static partial class IdentityStructureGateScanner
         }
 
         var handlerMatch = RequestHandlerRegex.Match(code);
-        if (!handlerMatch.Success || code.Contains("IStreamRequestHandler<", StringComparison.Ordinal))
+        if (
+            !handlerMatch.Success
+            || code.Contains("IStreamRequestHandler<", StringComparison.Ordinal)
+        )
         {
             return null;
         }
 
-        var responseType = ExtractSecondGenericArgument(code, handlerMatch.Index + handlerMatch.Length);
+        var responseType = ExtractSecondGenericArgument(
+            code,
+            handlerMatch.Index + handlerMatch.Length
+        );
         if (string.IsNullOrEmpty(responseType))
         {
             return "implements IRequestHandler without Result return type";
         }
 
-        if (responseType == "Result" || responseType.StartsWith("Result<", StringComparison.Ordinal))
+        if (
+            responseType == "Result"
+            || responseType.StartsWith("Result<", StringComparison.Ordinal)
+        )
         {
             return null;
         }
 
-        if (fileName.EndsWith("QueryHandler.cs", StringComparison.Ordinal)
-            && allowedRawQueryHandlerNames.Contains(Path.GetFileNameWithoutExtension(fileName)))
+        if (
+            fileName.EndsWith("QueryHandler.cs", StringComparison.Ordinal)
+            && allowedRawQueryHandlerNames.Contains(Path.GetFileNameWithoutExtension(fileName))
+        )
         {
             return null;
         }
@@ -213,13 +235,17 @@ internal static partial class IdentityStructureGateScanner
     [GeneratedRegex(@"^\s*namespace\s+[\w.]+\s*\{", RegexOptions.Multiline)]
     private static partial Regex NamespaceBlockRegexImpl();
 
-    [GeneratedRegex(@"^\s*(?:(?:public|internal|private|protected|file|sealed|abstract|static|partial|readonly|ref|unsafe|new)\s+)*$")]
+    [GeneratedRegex(
+        @"^\s*(?:(?:public|internal|private|protected|file|sealed|abstract|static|partial|readonly|ref|unsafe|new)\s+)*$"
+    )]
     private static partial Regex TypeDeclPrefixRegexImpl();
 
     [GeneratedRegex(@"\bIRequestHandler\s*<")]
     private static partial Regex RequestHandlerRegexImpl();
 
-    [GeneratedRegex(@"\bthrow\s+new\s+(?:InvalidOperationException|ArgumentException|BusinessException|ApplicationException)\b")]
+    [GeneratedRegex(
+        @"\bthrow\s+new\s+(?:InvalidOperationException|ArgumentException|BusinessException|ApplicationException)\b"
+    )]
     private static partial Regex BusinessThrowRegexImpl();
 
     [GeneratedRegex(@"\bclass\s+\w+Controller\b")]

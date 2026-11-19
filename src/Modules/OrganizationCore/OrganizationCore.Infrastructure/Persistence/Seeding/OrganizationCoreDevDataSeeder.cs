@@ -118,7 +118,8 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                 MainSiteId = DevSeedConstants.ArabContractorsMainSiteId,
                 MainSiteName = "Othman Ahmed Othman Stadium (Nasr City) / ستاد عثمان أحمد عثمان (مدينة نصر)",
                 SecondSiteId = (Guid?)DevSeedConstants.ArabContractorsEastSiteId,
-                SecondSiteName = (string?)"Arab Contractors 5th Settlement Branch / فرع التجمع الخامس",
+                SecondSiteName = (string?)
+                    "Arab Contractors 5th Settlement Branch / فرع التجمع الخامس",
                 DeptName = "First Team & Youth Football Academy",
                 TeamName = "Arab Contractors U-21 Elite Squad",
             },

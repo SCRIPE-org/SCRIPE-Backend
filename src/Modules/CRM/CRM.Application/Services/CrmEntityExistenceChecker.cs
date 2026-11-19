@@ -29,18 +29,15 @@ public sealed class CrmEntityExistenceChecker(
     private readonly ICrmContactPartyRefRepository _contactRepository = contactRepository;
 
     public IReadOnlyList<string> HandledKeys { get; } =
-    [
-        "crm.lead",
-        "crm.account",
-        "crm.contact",
-        "crm.opportunity",
-    ];
+    ["crm.lead", "crm.account", "crm.contact", "crm.opportunity"];
 
     private static string NormalizeKey(string key) =>
         key?.ToLowerInvariant() switch
         {
-            "crm.account" or "crm.accounts" or "crm_account" or "account" or "accounts" => "crm.account",
-            "crm.contact" or "crm.contacts" or "crm_contact" or "contact" or "contacts" => "crm.contact",
+            "crm.account" or "crm.accounts" or "crm_account" or "account" or "accounts" =>
+                "crm.account",
+            "crm.contact" or "crm.contacts" or "crm_contact" or "contact" or "contacts" =>
+                "crm.contact",
             "crm.lead" or "crm.leads" or "crm_lead" or "lead" or "leads" => "crm.lead",
             "crm.opportunity"
             or "crm.opportunities"

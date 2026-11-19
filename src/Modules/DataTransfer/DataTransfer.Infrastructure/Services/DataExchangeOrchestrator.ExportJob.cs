@@ -17,7 +17,11 @@ public sealed partial class DataExchangeOrchestrator
         var tenantId = job.TenantId ?? Guid.Empty;
         if (job.Status == DataTransferJobStatus.Cancelled || ct.IsCancellationRequested)
         {
-            await SaveCancelledJobSafeAsync(job, "Export job cancelled by user.", CancellationToken.None);
+            await SaveCancelledJobSafeAsync(
+                job,
+                "Export job cancelled by user.",
+                CancellationToken.None
+            );
             return;
         }
 
@@ -58,7 +62,11 @@ public sealed partial class DataExchangeOrchestrator
 
         try
         {
-            var (effectiveDesc, restrictedFields) = await BuildEffectiveDescriptorAsync(tenantId, provider, runCt);
+            var (effectiveDesc, restrictedFields) = await BuildEffectiveDescriptorAsync(
+                tenantId,
+                provider,
+                runCt
+            );
             var fmt = ParseFormat(request.Format);
             var ext = FormatToExtension(fmt);
             var contentType = FormatToContentType(fmt);
@@ -77,13 +85,23 @@ public sealed partial class DataExchangeOrchestrator
 
             if (await IsCancellationRequestedAsync(job.Id, runCt, ct))
             {
-                await SaveCancelledJobSafeAsync(job, "Export job cancelled by user.", CancellationToken.None);
+                await SaveCancelledJobSafeAsync(
+                    job,
+                    "Export job cancelled by user.",
+                    CancellationToken.None
+                );
                 return;
             }
 
             var exportBlobKey = $"export/{tenantId:N}/{job.Id:N}.{ext}";
             uploadMs.Position = 0;
-            await _blobStorage.UploadAsync(BlobContainer, exportBlobKey, uploadMs, contentType, CancellationToken.None);
+            await _blobStorage.UploadAsync(
+                BlobContainer,
+                exportBlobKey,
+                uploadMs,
+                contentType,
+                CancellationToken.None
+            );
 
             if (
                 !await TrySaveJobMutationAsync(
@@ -115,7 +133,16 @@ public sealed partial class DataExchangeOrchestrator
 
             await _auditService.LogSecurityEventAsync(
                 "DATA_EXCHANGE_EXPORT",
-                JsonSerializer.Serialize(new { TenantId = tenantId, JobId = job.Id, EntityKey = effectiveDesc.EntityKey, Format = ext, Rows = rowCount }),
+                JsonSerializer.Serialize(
+                    new
+                    {
+                        TenantId = tenantId,
+                        JobId = job.Id,
+                        EntityKey = effectiveDesc.EntityKey,
+                        Format = ext,
+                        Rows = rowCount,
+                    }
+                ),
                 CancellationToken.None
             );
 
@@ -143,14 +170,21 @@ public sealed partial class DataExchangeOrchestrator
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            await SaveCancelledJobSafeAsync(job, "Export job cancelled by user.", CancellationToken.None);
+            await SaveCancelledJobSafeAsync(
+                job,
+                "Export job cancelled by user.",
+                CancellationToken.None
+            );
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex, "DataTransfer export execution failed for job {JobId}.", job.Id);
             await SaveFailedJobSafeAsync(
                 job,
-                FormatSanitizedFailureSummary(ex, "Export failed due to an internal processing error."),
+                FormatSanitizedFailureSummary(
+                    ex,
+                    "Export failed due to an internal processing error."
+                ),
                 CancellationToken.None
             );
         }

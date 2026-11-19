@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -67,7 +68,7 @@ public sealed class TransferProtectionCommandHandler
 
         // Load target admin
         var toAdmin = await _adminRepository.GetByIdIgnoreFiltersAsync(toId, ct);
-        if (toAdmin == null)
+        if (toAdmin == null || toAdmin.IsDeleted || !toAdmin.IsActive)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         // GetByIdIgnoreFiltersAsync bypasses the tenant filter — without this check, any admin
@@ -93,6 +94,15 @@ public sealed class TransferProtectionCommandHandler
         if (fromAdmin == null)
             return Error.NotFound(ErrorCodes.NotFound, _l["admin.noProtectedAdminFound"]);
 
+        var isOwnerOrProtected =
+            _currentUser.IsSystemProtectedAdmin
+            || (_currentUser.Id.HasValue && _currentUser.Id.Value == fromAdmin.Id);
+        var hasAssignRoles =
+            _currentUser.IsSystemProtectedAdmin
+            || _currentUser.HasPermissionForTenant("admins.assign_roles", toAdmin.TenantId);
+        if (!isOwnerOrProtected || !hasAssignRoles)
+            return AccountScopePolicyHelper.Forbidden(_l);
+
         if (fromAdmin.Id == toAdmin.Id)
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
@@ -113,6 +123,15 @@ public sealed class TransferProtectionCommandHandler
         );
         if (superAdminRole == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
+
+        if (superAdminRole.Code == "SYSTEM_SUPER_ADMIN" && !_currentUser.IsSystemProtectedAdmin)
+        {
+            return AccountScopePolicyHelper.Forbidden(
+                _l,
+                ErrorCodes.Forbidden,
+                "role.protectedRoleExclusive"
+            );
+        }
 
         // Execute in retriable transaction
         var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result>(

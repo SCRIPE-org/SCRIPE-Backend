@@ -43,16 +43,19 @@ public sealed class SovereignAccountDossierAndPlanTests
         };
         _ctx.AdminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _ctx.AdminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _ctx.SovereignRepo
-            .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+        _ctx.SovereignRepo.GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(new AdminPreference { Id = Guid.NewGuid(), AdminId = adminId });
-        _ctx.SovereignRepo
-            .GetClubMembershipsAsync(adminId, Arg.Any<CancellationToken>())
+        _ctx.SovereignRepo.GetClubMembershipsAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(Array.Empty<AdminClubMembershipReadModel>());
 
         var customFieldService = Substitute.For<ISetupAccountCustomFieldService>();
         customFieldService
-            .GetFieldsForSetupAsync("identity.admin", adminId, tenantId, Arg.Any<CancellationToken>())
+            .GetFieldsForSetupAsync(
+                "identity.admin",
+                adminId,
+                tenantId,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 new List<SetupCustomFieldDto>
                 {
@@ -92,7 +95,10 @@ public sealed class SovereignAccountDossierAndPlanTests
             customFieldService
         );
 
-        var dossierResult = await queryHandler.Handle(new GetAccountDossierQuery(), CancellationToken.None);
+        var dossierResult = await queryHandler.Handle(
+            new GetAccountDossierQuery(),
+            CancellationToken.None
+        );
 
         Assert.True(dossierResult.IsSuccess);
         Assert.True(dossierResult.Value.IsEmailVerified);
@@ -128,7 +134,9 @@ public sealed class SovereignAccountDossierAndPlanTests
                 "identity.admin",
                 adminId,
                 tenantId,
-                Arg.Is<IReadOnlyDictionary<string, object?>>(d => d.ContainsKey("executive_department")),
+                Arg.Is<IReadOnlyDictionary<string, object?>>(d =>
+                    d.ContainsKey("executive_department")
+                ),
                 Arg.Any<CancellationToken>()
             );
     }
@@ -241,8 +249,11 @@ public sealed class SovereignAccountDossierAndPlanTests
         Assert.True(blockedResult.IsFailure);
         Assert.Equal("Identity.SudoRequired", blockedResult.Error.Code);
 
-        _ctx.SudoService
-            .ValidateCurrentSessionElevationAsync(adminId, null, Arg.Any<CancellationToken>())
+        _ctx.SudoService.ValidateCurrentSessionElevationAsync(
+                adminId,
+                null,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 new SudoValidationOutcome(
                     IsValid: true,
@@ -279,11 +290,13 @@ public sealed class SovereignAccountDossierAndPlanTests
         Assert.True(result.IsSuccess);
         Assert.Equal("alex.executive@al-ahly.org", admin.Email);
         Assert.Equal("alex.executive", admin.Username);
-        await _ctx.NotificationService
-            .Received(1)
+        await _ctx
+            .NotificationService.Received(1)
             .SendAsync(
                 Arg.Is<string>(s => s.Contains("Verified Account Identifier Updated")),
-                Arg.Is<string>(s => s.Contains("alex.executive@al-ahly.org") && s.Contains("alex.executive")),
+                Arg.Is<string>(s =>
+                    s.Contains("alex.executive@al-ahly.org") && s.Contains("alex.executive")
+                ),
                 NotificationType.Warning,
                 NotificationTarget.User,
                 adminId,
@@ -313,8 +326,11 @@ public sealed class SovereignAccountDossierAndPlanTests
             PasswordHash = "hash",
         };
         _ctx.AdminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _ctx.SudoService
-            .ValidateCurrentSessionElevationAsync(adminId, null, Arg.Any<CancellationToken>())
+        _ctx.SudoService.ValidateCurrentSessionElevationAsync(
+                adminId,
+                null,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 new SudoValidationOutcome(
                     IsValid: true,
@@ -338,45 +354,90 @@ public sealed class SovereignAccountDossierAndPlanTests
             otpService: otpService
         );
 
-        _ctx.AdminRepo
-            .GetByEmailAsync("taken@al-ahly.org", tenantId, Arg.Any<CancellationToken>())
-            .Returns(new Admin { Id = Guid.NewGuid(), TenantId = tenantId, Email = "taken@al-ahly.org", Username = "other", PasswordHash = "x" });
+        _ctx.AdminRepo.GetByEmailAsync("taken@al-ahly.org", tenantId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Admin
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    Email = "taken@al-ahly.org",
+                    Username = "other",
+                    PasswordHash = "x",
+                }
+            );
 
         var emailConflict = await handler.Handle(
-            new UpdateAccountDossierCommand(adminId, null, null, null, Email: "taken@al-ahly.org", VerificationOtpCode: "123456"),
+            new UpdateAccountDossierCommand(
+                adminId,
+                null,
+                null,
+                null,
+                Email: "taken@al-ahly.org",
+                VerificationOtpCode: "123456"
+            ),
             CancellationToken.None
         );
         Assert.True(emailConflict.IsFailure);
         Assert.Equal("Identity.EmailAlreadyExists", emailConflict.Error.Code);
 
-        _ctx.AdminRepo
-            .UsernameExistsAsync("taken.user", adminId, Arg.Any<CancellationToken>())
+        _ctx.AdminRepo.UsernameExistsAsync("taken.user", adminId, Arg.Any<CancellationToken>())
             .Returns(true);
 
         var usernameConflict = await handler.Handle(
-            new UpdateAccountDossierCommand(adminId, null, null, null, Username: "taken.user", VerificationOtpCode: "123456"),
+            new UpdateAccountDossierCommand(
+                adminId,
+                null,
+                null,
+                null,
+                Username: "taken.user",
+                VerificationOtpCode: "123456"
+            ),
             CancellationToken.None
         );
         Assert.True(usernameConflict.IsFailure);
         Assert.Equal("Identity.UsernameAlreadyExists", usernameConflict.Error.Code);
 
         otpService
-            .VerifyOtpAsync("alex.morgan@al-ahly.org", "000000", OtpPurpose.EmailVerification, Arg.Any<CancellationToken>())
+            .VerifyOtpAsync(
+                "alex.morgan@al-ahly.org",
+                "000000",
+                OtpPurpose.EmailVerification,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new OtpVerificationResult(false, "Invalid verification code", 2));
 
         var badOtp = await handler.Handle(
-            new UpdateAccountDossierCommand(adminId, null, null, null, Username: "new.handle", VerificationOtpCode: "000000"),
+            new UpdateAccountDossierCommand(
+                adminId,
+                null,
+                null,
+                null,
+                Username: "new.handle",
+                VerificationOtpCode: "000000"
+            ),
             CancellationToken.None
         );
         Assert.True(badOtp.IsFailure);
         Assert.Equal("Identity.InvalidVerificationOtp", badOtp.Error.Code);
 
         otpService
-            .VerifyOtpAsync("alex.new@al-ahly.org", "654321", OtpPurpose.EmailVerification, Arg.Any<CancellationToken>())
+            .VerifyOtpAsync(
+                "alex.new@al-ahly.org",
+                "654321",
+                OtpPurpose.EmailVerification,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new OtpVerificationResult(true));
 
         var okResult = await handler.Handle(
-            new UpdateAccountDossierCommand(adminId, null, null, null, Email: "alex.new@al-ahly.org", VerificationOtpCode: "654321"),
+            new UpdateAccountDossierCommand(
+                adminId,
+                null,
+                null,
+                null,
+                Email: "alex.new@al-ahly.org",
+                VerificationOtpCode: "654321"
+            ),
             CancellationToken.None
         );
         Assert.True(okResult.IsSuccess);
@@ -407,10 +468,21 @@ public sealed class SovereignAccountDossierAndPlanTests
 
         var otpService = Substitute.For<IOtpService>();
         otpService
-            .CanSendOtpAsync(Arg.Any<string>(), OtpPurpose.EmailVerification, Arg.Any<CancellationToken>())
+            .CanSendOtpAsync(
+                Arg.Any<string>(),
+                OtpPurpose.EmailVerification,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new OtpSendCheckResult(true, null, null, 3));
         otpService
-            .GenerateOtpAsync(null, adminId, Arg.Any<string>(), null, OtpPurpose.EmailVerification, Arg.Any<CancellationToken>())
+            .GenerateOtpAsync(
+                null,
+                adminId,
+                "alex.morgan@al-ahly.org",
+                null,
+                OtpPurpose.EmailVerification,
+                Arg.Any<CancellationToken>()
+            )
             .Returns("654321");
 
         var emailSender = Substitute.For<IEmailSender>();
@@ -441,12 +513,24 @@ public sealed class SovereignAccountDossierAndPlanTests
             );
 
         // Email mode rejects duplicate email owned by another admin in same workspace.
-        _ctx.AdminRepo
-            .GetByEmailAsync("taken@al-ahly.org", tenantId, Arg.Any<CancellationToken>())
-            .Returns(new Admin { Id = Guid.NewGuid(), TenantId = tenantId, Email = "taken@al-ahly.org", Username = "other", PasswordHash = "x" });
+        _ctx.AdminRepo.GetByEmailAsync("taken@al-ahly.org", tenantId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Admin
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    Email = "taken@al-ahly.org",
+                    Username = "other",
+                    PasswordHash = "x",
+                }
+            );
 
         var duplicateTargetResult = await handler.Handle(
-            new SendAccountDossierVerificationCommand(adminId, TargetEmail: "taken@al-ahly.org", Mode: "email"),
+            new SendAccountDossierVerificationCommand(
+                adminId,
+                TargetEmail: "taken@al-ahly.org",
+                Mode: "email"
+            ),
             CancellationToken.None
         );
         Assert.True(duplicateTargetResult.IsFailure);

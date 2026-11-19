@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using AstraFlow.Assertions;
 
 namespace Entitlements.Application.Tests;
@@ -20,27 +20,15 @@ namespace Entitlements.Application.Tests;
 /// A broader cross-module version of this check is separate future work; this test is
 /// intentionally scoped to the Plugins module only.
 /// </summary>
-public sealed class PluginsFeatureEnforcementCatalogParityTests
+public sealed partial class PluginsFeatureEnforcementCatalogParityTests
 {
-    private static readonly Regex GetLimitCall = new(
-        @"GetLimitAsync\s*\(\s*[^,]+,\s*""([^""]+)""",
-        RegexOptions.Compiled
-    );
+    private static readonly Regex GetLimitCall = MyRegex();
 
-    private static readonly Regex IsEnabledCall = new(
-        @"IsEnabledAsync\s*\(\s*[^,]+,\s*""([^""]+)""",
-        RegexOptions.Compiled
-    );
+    private static readonly Regex IsEnabledCall = MyRegex1();
 
-    private static readonly Regex RequiredFeatureNameProperty = new(
-        @"RequiredFeatureName\s*=>\s*""([^""]+)""",
-        RegexOptions.Compiled
-    );
+    private static readonly Regex RequiredFeatureNameProperty = MyRegex2();
 
-    private static readonly Regex CatalogEntry = new(
-        @"new\(\s*""([^""]+)""",
-        RegexOptions.Compiled
-    );
+    private static readonly Regex CatalogEntry = MyRegex3();
 
     [Fact]
     public void AllEnforcedPluginsFeatureKeys_MustBeDeclaredInPluginsFeatureProviderCatalog()
@@ -137,4 +125,16 @@ public sealed class PluginsFeatureEnforcementCatalogParityTests
         }
         return line;
     }
+
+    [GeneratedRegex(@"GetLimitAsync\s*\(\s*[^,]+,\s*""([^""]+)""", RegexOptions.Compiled)]
+    private static partial Regex MyRegex();
+
+    [GeneratedRegex(@"IsEnabledAsync\s*\(\s*[^,]+,\s*""([^""]+)""", RegexOptions.Compiled)]
+    private static partial Regex MyRegex1();
+
+    [GeneratedRegex(@"RequiredFeatureName\s*=>\s*""([^""]+)""", RegexOptions.Compiled)]
+    private static partial Regex MyRegex2();
+
+    [GeneratedRegex(@"new\(\s*""([^""]+)""", RegexOptions.Compiled)]
+    private static partial Regex MyRegex3();
 }

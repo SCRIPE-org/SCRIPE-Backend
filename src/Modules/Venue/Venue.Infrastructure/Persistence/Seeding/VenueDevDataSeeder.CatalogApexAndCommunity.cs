@@ -1,5 +1,5 @@
-using Core.Infrastructure.Architecture;
 using Core.Domain.Primitives;
+using Core.Infrastructure.Architecture;
 
 namespace Venue.Infrastructure.Persistence.Seeding;
 
@@ -22,7 +22,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Olympic Competition Pool Lanes 1-4",
                 KindCode = "Swimming",
                 TimeZone = "America/Chicago",
-                ImageUrl = "https://images.unsplash.com/photo-1519315901367-f34ff9154487?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1519315901367-f34ff9154487?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -37,7 +38,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Olympic Competition Pool Lanes 5-8",
                 KindCode = "Swimming",
                 TimeZone = "America/Chicago",
-                ImageUrl = "https://images.unsplash.com/photo-1519315901367-f34ff9154487?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1519315901367-f34ff9154487?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -52,7 +54,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "25m Warm-up & Recovery Pool",
                 KindCode = "Swimming",
                 TimeZone = "America/Chicago",
-                ImageUrl = "https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -67,7 +70,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Apex Elite CrossFit Box",
                 KindCode = "CrossFit/Gym",
                 TimeZone = "America/Chicago",
-                ImageUrl = "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -82,7 +86,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "400m Championship Tartan Track",
                 KindCode = "Running/Athletics",
                 TimeZone = "America/Chicago",
-                ImageUrl = "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -97,7 +102,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Hardcourt Championship Tennis Court 1",
                 KindCode = "Tennis",
                 TimeZone = "America/Chicago",
-                ImageUrl = "https://images.unsplash.com/photo-1554068865-24cecd4e34b8?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1554068865-24cecd4e34b8?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -112,7 +118,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Fieldhouse Basketball Arena",
                 KindCode = "Basketball",
                 TimeZone = "America/Chicago",
-                ImageUrl = "https://images.unsplash.com/photo-1519861531473-9200262188bf?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1519861531473-9200262188bf?auto=format&fit=crop&w=1200&q=80",
             },
             // ── ALEXANDRIA COMMUNITY SPORTS ──
             new()
@@ -128,7 +135,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Community Field 1 (Full 11v11 Grass)",
                 KindCode = "Football",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://images.unsplash.com/photo-1529900748604-07564a03e7a6?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1529900748604-07564a03e7a6?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -143,7 +151,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "5-a-side Turf Pitch A",
                 KindCode = "5-a-side",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://images.unsplash.com/photo-1575361204480-aadea25e6e68?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1575361204480-aadea25e6e68?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -158,7 +167,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "5-a-side Turf Pitch B",
                 KindCode = "5-a-side",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://images.unsplash.com/photo-1575361204480-aadea25e6e68?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1575361204480-aadea25e6e68?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -173,7 +183,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Stanley Community Outdoor Basketball Court",
                 KindCode = "Basketball",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://images.unsplash.com/photo-1546519638-68e109498ffc?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1546519638-68e109498ffc?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -188,7 +199,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Alexandria Coastal Sand Volleyball Court",
                 KindCode = "Volleyball",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://images.unsplash.com/photo-1612872087720-bb876e2e67d1?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1612872087720-bb876e2e67d1?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -203,7 +215,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Alexandria Youth Community Padel Court",
                 KindCode = "Padel",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://images.unsplash.com/photo-1626248801379-51a0748a5f96?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1626248801379-51a0748a5f96?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -218,7 +231,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Community Youth 200m Running Track",
                 KindCode = "Running/Athletics",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=1200&q=80",
             },
         ];
 }

@@ -12,6 +12,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed record BeginSudoPasskeyCommand
     : ICommand<PasskeyAuthenticationOptions>,
         IInvalidatesCache,
+        IContainsSecretsInResponse,
         IIdempotentCommand
 {
     /// <summary>Gets or initializes the idempotency key for this request.</summary>

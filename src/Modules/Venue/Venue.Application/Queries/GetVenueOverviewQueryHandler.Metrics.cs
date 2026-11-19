@@ -44,7 +44,10 @@ public sealed partial class GetVenueOverviewQueryHandler
         var pagedFacilities = await _facilities.GetPagedAsync(1, 20, ct: ct);
         foreach (var candidate in pagedFacilities.Items)
         {
-            if (!candidate.IsDeleted && (await _facilityScope.EnsureCanAccessAsync(candidate, ct)).IsSuccess)
+            if (
+                !candidate.IsDeleted
+                && (await _facilityScope.EnsureCanAccessAsync(candidate, ct)).IsSuccess
+            )
             {
                 return candidate;
             }

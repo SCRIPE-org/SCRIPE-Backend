@@ -33,13 +33,19 @@ public sealed class CertificationDto
     [AstraValueConverter(typeof(CertificationMaps), nameof(CertificationMaps.IdentityDateTime))]
     public DateTime IssuedOn { get; set; }
 
-    [AstraValueConverter(typeof(CertificationMaps), nameof(CertificationMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(CertificationMaps),
+        nameof(CertificationMaps.IdentityNullableDateTime)
+    )]
     public DateTime? ExpiresOn { get; set; }
 
     [AstraValueConverter(typeof(CertificationMaps), nameof(CertificationMaps.IdentityDateTime))]
     public DateTime CreatedAt { get; set; }
 
-    [AstraValueConverter(typeof(CertificationMaps), nameof(CertificationMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(CertificationMaps),
+        nameof(CertificationMaps.IdentityNullableDateTime)
+    )]
     public DateTime? ModifiedAt { get; set; }
 }
 
@@ -56,7 +62,10 @@ public sealed class CertificationListDto
     [AstraValueConverter(typeof(CertificationMaps), nameof(CertificationMaps.IdentityDateTime))]
     public DateTime IssuedOn { get; set; }
 
-    [AstraValueConverter(typeof(CertificationMaps), nameof(CertificationMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(CertificationMaps),
+        nameof(CertificationMaps.IdentityNullableDateTime)
+    )]
     public DateTime? ExpiresOn { get; set; }
 }
 

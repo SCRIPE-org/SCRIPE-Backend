@@ -16,7 +16,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 schema: "identity",
                 table: "Users",
                 type: "datetime2",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "AccountSetupTokenHash",
@@ -24,7 +25,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "Users",
                 type: "nvarchar(200)",
                 maxLength: 200,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<bool>(
                 name: "IsAccountActivated",
@@ -32,7 +34,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "Users",
                 type: "bit",
                 nullable: false,
-                defaultValue: true);
+                defaultValue: true
+            );
 
             migrationBuilder.AddColumn<bool>(
                 name: "MustChangePassword",
@@ -40,7 +43,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "Users",
                 type: "bit",
                 nullable: false,
-                defaultValue: false);
+                defaultValue: false
+            );
         }
 
         /// <inheritdoc />
@@ -49,22 +53,26 @@ namespace Identity.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropColumn(
                 name: "AccountSetupTokenExpiry",
                 schema: "identity",
-                table: "Users");
+                table: "Users"
+            );
 
             migrationBuilder.DropColumn(
                 name: "AccountSetupTokenHash",
                 schema: "identity",
-                table: "Users");
+                table: "Users"
+            );
 
             migrationBuilder.DropColumn(
                 name: "IsAccountActivated",
                 schema: "identity",
-                table: "Users");
+                table: "Users"
+            );
 
             migrationBuilder.DropColumn(
                 name: "MustChangePassword",
                 schema: "identity",
-                table: "Users");
+                table: "Users"
+            );
         }
     }
 }

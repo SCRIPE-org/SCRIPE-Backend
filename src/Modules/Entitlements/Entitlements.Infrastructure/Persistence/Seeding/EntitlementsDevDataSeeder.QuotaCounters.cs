@@ -43,13 +43,12 @@ public partial class EntitlementsDevDataSeeder
                 devTenantIds.Contains(s.TenantId)
                 && !s.IsDeleted
                 && (
-                    s.Status == SubscriptionStatus.Active
-                    || s.Status == SubscriptionStatus.Trialing
+                    s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing
                 )
             )
             .Include(s => s.Edition)
-            .ThenInclude(e => e!.Features)
-            .ThenInclude(ef => ef.Feature)
+                .ThenInclude(e => e!.Features)
+                    .ThenInclude(ef => ef.Feature)
             .ToListAsync(ct);
 
         var devOverrides = await context

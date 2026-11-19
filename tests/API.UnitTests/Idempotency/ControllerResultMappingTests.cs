@@ -220,7 +220,10 @@ public sealed class ControllerResultMappingTests
         var filter = new IdempotencyResultFilter(idempotencyContext);
         filter.OnResultExecuting(resultExecutingContext);
 
-        var normalized = resultExecutingContext.Result.Should().BeOfTypeAndWhich<OkObjectResult>().Subject;
+        var normalized = resultExecutingContext
+            .Result.Should()
+            .BeOfTypeAndWhich<OkObjectResult>()
+            .Subject;
         normalized.StatusCode.Should().Be(StatusCodes.Status200OK);
         httpContext
             .Response.Headers[IdempotencyConstants.ReplayHeaderName]

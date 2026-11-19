@@ -27,12 +27,7 @@ public sealed partial class Fido2PasskeyService
                 true,
                 "platform"
             ),
-            "hybrid" => (
-                null,
-                ResidentKeyRequirement.Required,
-                true,
-                "hybrid"
-            ),
+            "hybrid" => (null, ResidentKeyRequirement.Required, true, "hybrid"),
             "cross-platform" => (
                 AuthenticatorAttachment.CrossPlatform,
                 ResidentKeyRequirement.Preferred,
@@ -101,7 +96,9 @@ public sealed partial class Fido2PasskeyService
         return results.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    private static AttestationConveyancePreference ParseAttestationPreference(string? attestation) =>
+    private static AttestationConveyancePreference ParseAttestationPreference(
+        string? attestation
+    ) =>
         attestation?.Trim().ToLowerInvariant() switch
         {
             "direct" => AttestationConveyancePreference.Direct,
@@ -127,7 +124,11 @@ public sealed partial class Fido2PasskeyService
         var mapCount = reader.ReadStartMap();
         byte[]? authDataBytes = null;
 
-        for (var i = 0; mapCount is null ? reader.PeekState() != CborReaderState.EndMap : i < mapCount; i++)
+        for (
+            var i = 0;
+            mapCount is null ? reader.PeekState() != CborReaderState.EndMap : i < mapCount;
+            i++
+        )
         {
             var key = reader.ReadTextString();
             if (string.Equals(key, "authData", StringComparison.Ordinal))

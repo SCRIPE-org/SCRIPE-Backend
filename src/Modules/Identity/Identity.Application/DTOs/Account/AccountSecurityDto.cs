@@ -18,6 +18,7 @@ namespace Identity.Application.DTOs.Account;
 /// <param name="ClientIpAddress">Caller IP address observed on the current request.</param>
 /// <param name="IsClientIpAllowed">Whether the caller's IP matches the configured CIDR allowlist.</param>
 /// <param name="RowVersion">Optimistic concurrency token for the security profile.</param>
+/// <param name="AvailableSsoProviders">Real, active, admin-enabled enterprise SSO providers the caller may link (scope-aware).</param>
 public sealed record AccountSecurityDto(
     int SecurityScore,
     bool IsTwoFactorEnabled,
@@ -37,5 +38,6 @@ public sealed record AccountSecurityDto(
     IReadOnlyList<string>? AvailableSudoMethods = null,
     bool IsTwoFactorFeatureEnabled = true,
     bool IsSsoFeatureEnabled = true,
-    bool IsSecurityPageEnabled = true
+    bool IsSecurityPageEnabled = true,
+    IReadOnlyList<AvailableSsoProviderDto>? AvailableSsoProviders = null
 );

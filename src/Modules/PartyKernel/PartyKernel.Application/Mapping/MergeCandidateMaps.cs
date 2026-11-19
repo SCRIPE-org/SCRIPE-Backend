@@ -38,7 +38,10 @@ public sealed class MergeCandidateDto
     [AstraValueConverter(typeof(MergeCandidateMaps), nameof(MergeCandidateMaps.IdentityDateTime))]
     public DateTime CreatedAt { get; set; }
 
-    [AstraValueConverter(typeof(MergeCandidateMaps), nameof(MergeCandidateMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(MergeCandidateMaps),
+        nameof(MergeCandidateMaps.IdentityNullableDateTime)
+    )]
     public DateTime? ModifiedAt { get; set; }
 }
 
@@ -103,10 +106,7 @@ public static partial class MergeCandidateMaps
     }
 
     /// <summary>Maps a <see cref="MergeCandidate"/> entity to <see cref="MergeCandidateResponse"/> via <see cref="ToDto"/>.</summary>
-    public static MergeCandidateResponse ToResponse(
-        this MergeCandidate entity,
-        SecureIdMapper ids
-    )
+    public static MergeCandidateResponse ToResponse(this MergeCandidate entity, SecureIdMapper ids)
     {
         var dto = entity.ToModel(ids).ToDto();
         return new MergeCandidateResponse(

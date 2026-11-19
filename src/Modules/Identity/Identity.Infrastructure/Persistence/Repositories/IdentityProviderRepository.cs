@@ -9,6 +9,13 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// Defines utility methods and parameters for the Identity Provider Repository component within the identity, billing, or system layers.
 /// </summary>
+/// <remarks>
+/// Identity providers are read in anonymous (pre-login) and cross-scope (platform admin managing a
+/// tenant, tenant admin reading inherited global providers) contexts where the ambient EF tenant
+/// query filter (<c>TenantId == CurrentTenantId</c>) would hide legitimate rows. Every query here
+/// therefore bypasses the ambient filter and applies an explicit <c>TenantId</c> predicate plus
+/// soft-delete filtering. Callers that mutate by id MUST verify ownership of the returned row.
+/// </remarks>
 public class IdentityProviderRepository
     : Repository<IdentityProvider, Guid>,
         IIdentityProviderRepository
@@ -24,6 +31,18 @@ public class IdentityProviderRepository
         _context = context;
     }
 
+    private IQueryable<IdentityProvider> Unfiltered() =>
+        _context.Set<IdentityProvider>().IgnoreQueryFilters().Where(ip => !ip.IsDeleted);
+
+    /// <inheritdoc />
+    public override async Task<IdentityProvider?> GetByIdAsync(
+        Guid id,
+        CancellationToken ct = default
+    )
+    {
+        return await Unfiltered().FirstOrDefaultAsync(ip => ip.Id == id, ct);
+    }
+
     /// <inheritdoc />
     public async Task<IdentityProvider?> GetBySlugAsync(
         string slug,
@@ -31,8 +50,11 @@ public class IdentityProviderRepository
         CancellationToken ct = default
     )
     {
-        return await AsNoTracking()
-            .FirstOrDefaultAsync(ip => ip.Slug == slug && ip.TenantId == tenantId, ct);
+        var query = Unfiltered().AsNoTracking().Where(ip => ip.Slug == slug);
+        query = tenantId.HasValue
+            ? query.Where(ip => ip.TenantId == tenantId.Value)
+            : query.Where(ip => ip.TenantId == null);
+        return await query.FirstOrDefaultAsync(ct);
     }
 
     /// <inheritdoc />
@@ -43,7 +65,17 @@ public class IdentityProviderRepository
         CancellationToken ct = default
     )
     {
-        var query = AsNoTracking().Where(ip => ip.Slug == slug && ip.TenantId == tenantId);
+        // Soft-deleted rows are intentionally INCLUDED: the unique (Slug, TenantId) index has no
+        // IsDeleted filter, so a soft-deleted row still blocks slug reuse at the database level.
+        var query = _context
+            .Set<IdentityProvider>()
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(ip => ip.Slug == slug);
+
+        query = tenantId.HasValue
+            ? query.Where(ip => ip.TenantId == tenantId.Value)
+            : query.Where(ip => ip.TenantId == null);
 
         if (excludeId.HasValue)
         {
@@ -75,6 +107,7 @@ public class IdentityProviderRepository
 
     /// <summary>
     /// Core dual-mode IdP visibility engine.
+    /// No tenant: only global providers (<c>TenantId == null</c>).
     /// "inherit": Global + tenant-specific, tenant shadows global by slug.
     /// "custom":  Only tenant-specific providers.
     /// </summary>
@@ -85,37 +118,39 @@ public class IdentityProviderRepository
         CancellationToken ct
     )
     {
-        // If no tenant context, always return only global providers
-        if (tenantId == null || mode.Equals("inherit", StringComparison.OrdinalIgnoreCase))
-        {
-            var all = await AsNoTracking()
-                .Where(enabledFilter)
-                .Where(ip => ip.IsActive && (ip.TenantId == null || ip.TenantId == tenantId))
-                .ToListAsync(ct);
+        var baseQuery = Unfiltered().AsNoTracking().Where(enabledFilter).Where(ip => ip.IsActive);
 
-            // Shadow: group by slug, prefer tenant-specific over global
-            var resolved = all.GroupBy(ip => ip.Slug.ToLowerInvariant())
-                .Select(g =>
-                    g.FirstOrDefault(ip => ip.TenantId == tenantId)
-                    ?? g.First(ip => ip.TenantId == null)
-                )
+        if (!tenantId.HasValue)
+        {
+            return await baseQuery
+                .Where(ip => ip.TenantId == null)
                 .OrderBy(ip => ip.DisplayOrder)
                 .ThenBy(ip => ip.Name)
-                .ToList();
-
-            return resolved;
+                .ToListAsync(ct);
         }
-        else // mode == "custom"
+
+        var tid = tenantId.Value;
+
+        if (mode.Equals("custom", StringComparison.OrdinalIgnoreCase))
         {
             // ONLY tenant-configured providers, no global fallback
-            return await AsNoTracking()
-                .Where(enabledFilter)
-                .Where(new IdentityProviderByTenantSpec(tenantId.Value))
-                .Where(ip => ip.IsActive)
+            return await baseQuery
+                .Where(ip => ip.TenantId == tid)
                 .OrderBy(ip => ip.DisplayOrder)
                 .ThenBy(ip => ip.Name)
                 .ToListAsync(ct);
         }
+
+        // "inherit" (default for any unknown mode value): global + tenant, tenant shadows global by slug.
+        var all = await baseQuery
+            .Where(ip => ip.TenantId == null || ip.TenantId == tid)
+            .ToListAsync(ct);
+
+        return all.GroupBy(ip => ip.Slug.ToLowerInvariant())
+            .Select(g => g.FirstOrDefault(ip => ip.TenantId == tid) ?? g.First())
+            .OrderBy(ip => ip.DisplayOrder)
+            .ThenBy(ip => ip.Name)
+            .ToList();
     }
 
     /// <inheritdoc />
@@ -127,16 +162,11 @@ public class IdentityProviderRepository
         CancellationToken ct = default
     )
     {
-        var query = AsNoTracking().AsQueryable();
+        var query = Unfiltered().AsNoTracking();
 
-        if (tenantId.HasValue)
-        {
-            query = query.Where(ip => ip.TenantId == tenantId.Value);
-        }
-        else
-        {
-            query = query.Where(ip => ip.TenantId == null);
-        }
+        query = tenantId.HasValue
+            ? query.Where(ip => ip.TenantId == tenantId.Value)
+            : query.Where(ip => ip.TenantId == null);
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -158,8 +188,6 @@ public class IdentityProviderRepository
     /// <inheritdoc />
     public async Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default)
     {
-        return await AsNoTracking()
-            .Where(new IdentityProviderByTenantSpec(tenantId))
-            .CountAsync(ct);
+        return await Unfiltered().Where(ip => ip.TenantId == tenantId).CountAsync(ct);
     }
 }

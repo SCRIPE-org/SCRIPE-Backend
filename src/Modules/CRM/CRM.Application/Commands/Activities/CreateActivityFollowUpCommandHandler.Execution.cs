@@ -204,12 +204,7 @@ public sealed partial class CreateActivityFollowUpCommandHandler
                 return raceError;
 
             if (winningReceipt is not null)
-                return await BuildReplayResponseAsync(
-                    winningReceipt,
-                    tenantId,
-                    callerUserId,
-                    ct
-                );
+                return await BuildReplayResponseAsync(winningReceipt, tenantId, callerUserId, ct);
         }
 
         return responseDto;

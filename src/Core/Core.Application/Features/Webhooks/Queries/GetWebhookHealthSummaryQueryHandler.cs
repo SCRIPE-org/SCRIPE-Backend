@@ -32,8 +32,8 @@ public sealed class GetWebhookHealthSummaryQueryHandler
         CancellationToken cancellationToken
     )
     {
-        Guid? resolvedTenantId = Commands
-            .CreateWebhookSubscriptionCommandHandler.ResolveEffectiveTenantId(_currentUser);
+        Guid? resolvedTenantId =
+            Commands.CreateWebhookSubscriptionCommandHandler.ResolveEffectiveTenantId(_currentUser);
         if (!_currentUser.IsSystemProtectedAdmin && !resolvedTenantId.HasValue)
             return Result.Failure<WebhookHealthSummaryResponse>(
                 Error.Forbidden(

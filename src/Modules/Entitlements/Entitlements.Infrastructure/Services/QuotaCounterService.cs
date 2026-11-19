@@ -254,7 +254,14 @@ public sealed partial class QuotaCounterService : IQuotaCounterService
         {
             using var scope = _serviceProvider.CreateScope();
             var repo = scope.ServiceProvider.GetRequiredService<IQuotaCounterRepository>();
-            var outcome = await repo.TryReserveSlotsAsync(tenantId, resourceType, count, ttl, correlationKey, ct);
+            var outcome = await repo.TryReserveSlotsAsync(
+                tenantId,
+                resourceType,
+                count,
+                ttl,
+                correlationKey,
+                ct
+            );
             return new QuotaReservationLeaseResult(
                 outcome.Allowed,
                 outcome.LeaseId,
@@ -267,7 +274,14 @@ public sealed partial class QuotaCounterService : IQuotaCounterService
         catch (Exception ex)
         {
             LogTryReserveSlotError(ex, tenantId, resourceType);
-            return new QuotaReservationLeaseResult(false, null, 0, 0, 0, "Quota verification failed (fail-closed).");
+            return new QuotaReservationLeaseResult(
+                false,
+                null,
+                0,
+                0,
+                0,
+                "Quota verification failed (fail-closed)."
+            );
         }
     }
 
@@ -328,7 +342,12 @@ public sealed partial class QuotaCounterService : IQuotaCounterService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error reading quota status for {TenantId}/{ResourceType}", tenantId, resourceType);
+            _logger.LogError(
+                ex,
+                "Error reading quota status for {TenantId}/{ResourceType}",
+                tenantId,
+                resourceType
+            );
             return new QuotaStatusSnapshot(true, 0, 0, 0, 0);
         }
     }

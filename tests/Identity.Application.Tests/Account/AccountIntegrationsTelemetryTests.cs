@@ -18,8 +18,7 @@ public sealed class AccountIntegrationsTelemetryTests
     private readonly SovereignAccountTestContext _ctx = new();
     private readonly ISovereignAccountRepository _sovereignRepo =
         Substitute.For<ISovereignAccountRepository>();
-    private readonly IAuditLogRepository _auditLogRepo =
-        Substitute.For<IAuditLogRepository>();
+    private readonly IAuditLogRepository _auditLogRepo = Substitute.For<IAuditLogRepository>();
 
     [Fact]
     public async Task Handle_WhenRateLimitingEnabled_ComputesRealHourlyRemainingPercentageAndPatMetrics()
@@ -110,7 +109,9 @@ public sealed class AccountIntegrationsTelemetryTests
                 Arg.Any<DateTime?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(new PagedResult<AuditLog>(auditItems, totalCount: 3, pageNumber: 1, pageSize: 100));
+            .Returns(
+                new PagedResult<AuditLog>(auditItems, totalCount: 3, pageNumber: 1, pageSize: 100)
+            );
 
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(
@@ -131,7 +132,10 @@ public sealed class AccountIntegrationsTelemetryTests
             configuration: config
         );
 
-        var result = await handler.Handle(new GetAccountIntegrationsQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAccountIntegrationsQuery(),
+            CancellationToken.None
+        );
 
         Assert.True(result.IsSuccess);
         var telemetry = result.Value.RateLimitTelemetry;
@@ -168,22 +172,20 @@ public sealed class AccountIntegrationsTelemetryTests
             .Returns([]);
         _sovereignRepo
             .GetPersonalAccessTokensAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(
-                [
-                    new PersonalAccessToken
-                    {
-                        Id = patId,
-                        AdminId = adminId,
-                        TenantId = tenantId,
-                        Name = "Dev Sync Token",
-                        TokenPrefix = "scr_pat_dev",
-                        TokenHash = "hash_dev",
-                        ScopesJson = "[\"admins.view\"]",
-                        ExpiresAtUtc = now.AddDays(30),
-                        CreatedAt = now.AddDays(-1),
-                    },
-                ]
-            );
+            .Returns([
+                new PersonalAccessToken
+                {
+                    Id = patId,
+                    AdminId = adminId,
+                    TenantId = tenantId,
+                    Name = "Dev Sync Token",
+                    TokenPrefix = "scr_pat_dev",
+                    TokenHash = "hash_dev",
+                    ScopesJson = "[\"admins.view\"]",
+                    ExpiresAtUtc = now.AddDays(30),
+                    CreatedAt = now.AddDays(-1),
+                },
+            ]);
 
         _auditLogRepo
             .GetSecurityEventsForUserPagedAsync(
@@ -233,7 +235,10 @@ public sealed class AccountIntegrationsTelemetryTests
             configuration: config
         );
 
-        var result = await handler.Handle(new GetAccountIntegrationsQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAccountIntegrationsQuery(),
+            CancellationToken.None
+        );
 
         Assert.True(result.IsSuccess);
         var telemetry = result.Value.RateLimitTelemetry!;
@@ -288,7 +293,9 @@ public sealed class AccountIntegrationsTelemetryTests
                 Arg.Any<DateTime?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(new PagedResult<AuditLog>(items, totalCount: 150, pageNumber: 1, pageSize: 100));
+            .Returns(
+                new PagedResult<AuditLog>(items, totalCount: 150, pageNumber: 1, pageSize: 100)
+            );
 
         _auditLogRepo
             .GetSecurityEventsForUserPagedAsync(
@@ -322,7 +329,10 @@ public sealed class AccountIntegrationsTelemetryTests
             configuration: config
         );
 
-        var result = await handler.Handle(new GetAccountIntegrationsQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAccountIntegrationsQuery(),
+            CancellationToken.None
+        );
 
         Assert.True(result.IsSuccess);
         var telemetry = result.Value.RateLimitTelemetry!;

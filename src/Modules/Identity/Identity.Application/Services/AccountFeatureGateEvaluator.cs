@@ -11,7 +11,6 @@ internal static class AccountFeatureGateEvaluator
 {
     internal static async Task<AccountFeatureFlagsDto> ResolveAccountFeatureFlagsAsync(
         bool isPlatformAdmin,
-        int configuredExternalIdpCount,
         Guid? tenantId,
         IFeatureChecker? featureChecker,
         CancellationToken ct
@@ -22,7 +21,10 @@ internal static class AccountFeatureGateEvaluator
             return new AccountFeatureFlagsDto(
                 IntegrationsEnabled: true,
                 TwoFactorEnabled: true,
-                ExternalSsoEnabled: configuredExternalIdpCount > 0,
+                // Platform admins are not edition-gated and the SSO section must NEVER be hidden just
+                // because nothing is linked yet (Catch-22): the real provider list / empty state is
+                // delivered via AccountSecurityDto.AvailableSsoProviders.
+                ExternalSsoEnabled: true,
                 VacationDelegationEnabled: true,
                 PlanAndQuotasEnabled: false
             );
@@ -63,7 +65,6 @@ internal static class AccountFeatureGateEvaluator
         bool IsSecurityPageEnabled
     )> ResolveSecurityFeatureFlagsAsync(
         bool isPlatformAdmin,
-        int configuredExternalIdpCount,
         Guid? tenantId,
         IFeatureChecker? featureChecker,
         CancellationToken ct
@@ -71,7 +72,7 @@ internal static class AccountFeatureGateEvaluator
     {
         if (isPlatformAdmin)
         {
-            return (true, configuredExternalIdpCount > 0, true);
+            return (true, true, true);
         }
 
         if (featureChecker is null || tenantId is not Guid tid || tid == Guid.Empty)
@@ -114,8 +115,16 @@ internal static class AccountFeatureGateEvaluator
         if (featureChecker is null || tenantId is not Guid tid || tid == Guid.Empty)
             return true;
 
-        var extLogin = await featureChecker.IsEnabledAsync(tid, "Identity.ExternalLogin.Enabled", ct);
-        var idpEnabled = await featureChecker.IsEnabledAsync(tid, "Identity.IdentityProviders.Enabled", ct);
+        var extLogin = await featureChecker.IsEnabledAsync(
+            tid,
+            "Identity.ExternalLogin.Enabled",
+            ct
+        );
+        var idpEnabled = await featureChecker.IsEnabledAsync(
+            tid,
+            "Identity.IdentityProviders.Enabled",
+            ct
+        );
         return extLogin || idpEnabled;
     }
 
@@ -126,7 +135,12 @@ internal static class AccountFeatureGateEvaluator
         CancellationToken ct
     )
     {
-        if (capability.IsPlatformAdmin || featureChecker is null || tenantId is not Guid tid || tid == Guid.Empty)
+        if (
+            capability.IsPlatformAdmin
+            || featureChecker is null
+            || tenantId is not Guid tid
+            || tid == Guid.Empty
+        )
             return capability;
 
         var cache = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
@@ -156,7 +170,8 @@ internal static class AccountFeatureGateEvaluator
                 return await CheckAsync("Compliance.Enabled");
 
             if (IsModuleMatch(code, moduleKey, "DataTransfer", "datatransfer."))
-                return await CheckAsync("DataTransfer.Access") || await CheckAsync("DataTransfer.Enabled");
+                return await CheckAsync("DataTransfer.Access")
+                    || await CheckAsync("DataTransfer.Enabled");
 
             if (IsModuleMatch(code, moduleKey, "CustomFields", "customfields."))
                 return await CheckAsync("CustomFields.Enabled");

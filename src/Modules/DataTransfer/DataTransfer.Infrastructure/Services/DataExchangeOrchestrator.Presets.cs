@@ -28,12 +28,21 @@ public sealed partial class DataExchangeOrchestrator
     {
         var tenantId = ResolveTenantIdOrEmpty();
         if (tenantId == Guid.Empty)
-            return Result.Failure<IReadOnlyList<DataExchangeSavedPresetDto>>(Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first."));
+            return Result.Failure<IReadOnlyList<DataExchangeSavedPresetDto>>(
+                Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first.")
+            );
 
         if (!HasPerm("datatransfer.presets.view"))
-            return Result.Failure<IReadOnlyList<DataExchangeSavedPresetDto>>(Error.Forbidden("DataTransfer.Forbidden", "Missing permission datatransfer.presets.view."));
+            return Result.Failure<IReadOnlyList<DataExchangeSavedPresetDto>>(
+                Error.Forbidden(
+                    "DataTransfer.Forbidden",
+                    "Missing permission datatransfer.presets.view."
+                )
+            );
 
-        var query = _db.MappingPresets.AsNoTracking().Where(p => !p.IsDeleted && p.TenantId == tenantId);
+        var query = _db
+            .MappingPresets.AsNoTracking()
+            .Where(p => !p.IsDeleted && p.TenantId == tenantId);
         if (!string.IsNullOrWhiteSpace(entityKey))
         {
             var canonicalKey = TryResolveProvider(entityKey, out var prov)
@@ -52,7 +61,10 @@ public sealed partial class DataExchangeOrchestrator
             );
         }
 
-        var rows = await query.OrderByDescending(p => p.IsDefault).ThenBy(p => p.Name).ToListAsync(ct);
+        var rows = await query
+            .OrderByDescending(p => p.IsDefault)
+            .ThenBy(p => p.Name)
+            .ToListAsync(ct);
         var dtos = rows.Select(MapPreset).ToList();
         return Result.Success<IReadOnlyList<DataExchangeSavedPresetDto>>(dtos);
     }
@@ -70,22 +82,36 @@ public sealed partial class DataExchangeOrchestrator
     {
         var tenantId = ResolveTenantIdOrEmpty();
         if (tenantId == Guid.Empty)
-            return Result.Failure<DataExchangeSavedPresetDto>(Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first."));
+            return Result.Failure<DataExchangeSavedPresetDto>(
+                Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first.")
+            );
 
         if (!HasPerm("datatransfer.presets.manage"))
-            return Result.Failure<DataExchangeSavedPresetDto>(Error.Forbidden("DataTransfer.Forbidden", "Missing permission datatransfer.presets.manage."));
+            return Result.Failure<DataExchangeSavedPresetDto>(
+                Error.Forbidden(
+                    "DataTransfer.Forbidden",
+                    "Missing permission datatransfer.presets.manage."
+                )
+            );
 
         if (string.IsNullOrWhiteSpace(request.Name))
-            return Result.Failure<DataExchangeSavedPresetDto>(Error.Validation("DataTransfer.PresetNameRequired", "Preset name is required."));
+            return Result.Failure<DataExchangeSavedPresetDto>(
+                Error.Validation("DataTransfer.PresetNameRequired", "Preset name is required.")
+            );
 
         if (!Enum.IsDefined(request.ImportMode))
-            return Result.Failure<DataExchangeSavedPresetDto>(Error.Validation("DataTransfer.InvalidImportMode", "Invalid import mode."));
+            return Result.Failure<DataExchangeSavedPresetDto>(
+                Error.Validation("DataTransfer.InvalidImportMode", "Invalid import mode.")
+            );
 
         var resolved = TryResolveProvider(request.EntityKey, out var resolvedProvider);
         if (!resolved && _providers.Count > 0)
         {
             return Result.Failure<DataExchangeSavedPresetDto>(
-                Error.NotFound("DataTransfer.UnknownEntity", $"Unknown Data Exchange entity '{request.EntityKey}'.")
+                Error.NotFound(
+                    "DataTransfer.UnknownEntity",
+                    $"Unknown Data Exchange entity '{request.EntityKey}'."
+                )
             );
         }
 
@@ -106,14 +132,21 @@ public sealed partial class DataExchangeOrchestrator
 
         if (resolved)
         {
-            var (effectiveDesc, flsRestricted) = await BuildEffectiveDescriptorAsync(tenantId, resolvedProvider, ct);
+            var (effectiveDesc, flsRestricted) = await BuildEffectiveDescriptorAsync(
+                tenantId,
+                resolvedProvider,
+                ct
+            );
             if (
                 !string.IsNullOrWhiteSpace(effectiveDesc.RequiredFeatureKey)
                 && !await IsFeatureEnabledAsync(tenantId, effectiveDesc.RequiredFeatureKey, ct)
             )
             {
                 return Result.Failure<DataExchangeSavedPresetDto>(
-                    Error.Forbidden("FeatureDisabled", $"Feature '{effectiveDesc.RequiredFeatureKey}' is not enabled for this tenant.")
+                    Error.Forbidden(
+                        "FeatureDisabled",
+                        $"Feature '{effectiveDesc.RequiredFeatureKey}' is not enabled for this tenant."
+                    )
                 );
             }
 
@@ -123,22 +156,30 @@ public sealed partial class DataExchangeOrchestrator
             )
             {
                 return Result.Failure<DataExchangeSavedPresetDto>(
-                    Error.Forbidden("FeatureDisabled", $"Bulk import feature '{effectiveDesc.ModuleImportFeatureKey}' is not enabled for this tenant.")
+                    Error.Forbidden(
+                        "FeatureDisabled",
+                        $"Bulk import feature '{effectiveDesc.ModuleImportFeatureKey}' is not enabled for this tenant."
+                    )
                 );
             }
 
             if (!HasPerm(effectiveDesc.RequiredImportPermission))
             {
                 return Result.Failure<DataExchangeSavedPresetDto>(
-                    Error.Forbidden("DataTransfer.Forbidden", $"Missing required import permission '{effectiveDesc.RequiredImportPermission}'.")
+                    Error.Forbidden(
+                        "DataTransfer.Forbidden",
+                        $"Missing required import permission '{effectiveDesc.RequiredImportPermission}'."
+                    )
                 );
             }
 
-            var allowedTargetKeys = effectiveDesc.Columns
-                .Where(c =>
+            var allowedTargetKeys = effectiveDesc
+                .Columns.Where(c =>
                     c.IsMappable
                     && !c.IsAutoGenerated
-                    && c.Direction is DataExchangeFieldDirection.Both or DataExchangeFieldDirection.ImportOnly
+                    && c.Direction
+                        is DataExchangeFieldDirection.Both
+                            or DataExchangeFieldDirection.ImportOnly
                 )
                 .Select(c => c.Key)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -148,17 +189,26 @@ public sealed partial class DataExchangeOrchestrator
                 if (flsRestricted.Contains(mapping.TargetFieldKey))
                 {
                     return Result.Failure<DataExchangeSavedPresetDto>(
-                        Error.Forbidden("DataTransfer.Forbidden", $"Field '{mapping.TargetFieldKey}' is restricted by field-level security.")
+                        Error.Forbidden(
+                            "DataTransfer.Forbidden",
+                            $"Field '{mapping.TargetFieldKey}' is restricted by field-level security."
+                        )
                     );
                 }
 
                 if (
-                    !string.Equals(mapping.TargetFieldKey, "ExternalKey", StringComparison.OrdinalIgnoreCase)
-                    && !allowedTargetKeys.Contains(mapping.TargetFieldKey)
+                    !string.Equals(
+                        mapping.TargetFieldKey,
+                        "ExternalKey",
+                        StringComparison.OrdinalIgnoreCase
+                    ) && !allowedTargetKeys.Contains(mapping.TargetFieldKey)
                 )
                 {
                     return Result.Failure<DataExchangeSavedPresetDto>(
-                        Error.Validation("DataTransfer.InvalidFieldMapping", $"Field '{mapping.TargetFieldKey}' is not a valid importable column for '{canonicalEntityKey}'.")
+                        Error.Validation(
+                            "DataTransfer.InvalidFieldMapping",
+                            $"Field '{mapping.TargetFieldKey}' is not a valid importable column for '{canonicalEntityKey}'."
+                        )
                     );
                 }
             }
@@ -173,7 +223,9 @@ public sealed partial class DataExchangeOrchestrator
                 ct
             );
             if (entity is null)
-                return Result.Failure<DataExchangeSavedPresetDto>(Error.NotFound("DataTransfer.PresetNotFound", "Mapping preset not found."));
+                return Result.Failure<DataExchangeSavedPresetDto>(
+                    Error.NotFound("DataTransfer.PresetNotFound", "Mapping preset not found.")
+                );
 
             entity.ModifiedAt = DateTime.UtcNow;
             entity.ModifiedBy = _currentUser.Id;
@@ -232,17 +284,26 @@ public sealed partial class DataExchangeOrchestrator
     {
         var tenantId = ResolveTenantIdOrEmpty();
         if (tenantId == Guid.Empty)
-            return Result.Failure<DataExchangeSavedPresetDto>(Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first."));
+            return Result.Failure<DataExchangeSavedPresetDto>(
+                Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first.")
+            );
 
         if (!HasPerm("datatransfer.presets.manage"))
-            return Result.Failure<DataExchangeSavedPresetDto>(Error.Forbidden("DataTransfer.Forbidden", "Missing permission datatransfer.presets.manage."));
+            return Result.Failure<DataExchangeSavedPresetDto>(
+                Error.Forbidden(
+                    "DataTransfer.Forbidden",
+                    "Missing permission datatransfer.presets.manage."
+                )
+            );
 
         var preset = await _db.MappingPresets.FirstOrDefaultAsync(
             p => p.Id == presetId && !p.IsDeleted && p.TenantId == tenantId,
             ct
         );
         if (preset is null)
-            return Result.Failure<DataExchangeSavedPresetDto>(Error.NotFound("DataTransfer.PresetNotFound", "Mapping preset not found."));
+            return Result.Failure<DataExchangeSavedPresetDto>(
+                Error.NotFound("DataTransfer.PresetNotFound", "Mapping preset not found.")
+            );
 
         await ClearSiblingDefaultPresetsAsync(tenantId, preset.EntityKey, preset.Id, ct);
 
@@ -280,17 +341,26 @@ public sealed partial class DataExchangeOrchestrator
     {
         var tenantId = ResolveTenantIdOrEmpty();
         if (tenantId == Guid.Empty)
-            return Result.Failure(Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first."));
+            return Result.Failure(
+                Error.Validation("DataTransfer.TenantRequired", "Select a tenant context first.")
+            );
 
         if (!HasPerm("datatransfer.presets.manage"))
-            return Result.Failure(Error.Forbidden("DataTransfer.Forbidden", "Missing permission datatransfer.presets.manage."));
+            return Result.Failure(
+                Error.Forbidden(
+                    "DataTransfer.Forbidden",
+                    "Missing permission datatransfer.presets.manage."
+                )
+            );
 
         var preset = await _db.MappingPresets.FirstOrDefaultAsync(
             p => p.Id == presetId && !p.IsDeleted && p.TenantId == tenantId,
             ct
         );
         if (preset is null)
-            return Result.Failure(Error.NotFound("DataTransfer.PresetNotFound", "Mapping preset not found."));
+            return Result.Failure(
+                Error.NotFound("DataTransfer.PresetNotFound", "Mapping preset not found.")
+            );
 
         preset.IsDeleted = true;
         preset.DeletedAt = DateTime.UtcNow;
@@ -323,8 +393,8 @@ public sealed partial class DataExchangeOrchestrator
     )
     {
         var now = DateTime.UtcNow;
-        var others = await _db.MappingPresets
-            .Where(p =>
+        var others = await _db
+            .MappingPresets.Where(p =>
                 !p.IsDeleted
                 && p.TenantId == tenantId
                 && p.EntityKey == entityKey
@@ -346,7 +416,10 @@ public sealed partial class DataExchangeOrchestrator
     {
         var mappings = string.IsNullOrWhiteSpace(entity.MappingJson)
             ? []
-            : JsonSerializer.Deserialize<List<DataExchangeColumnMapping>>(entity.MappingJson, JsonOpts) ?? [];
+            : JsonSerializer.Deserialize<List<DataExchangeColumnMapping>>(
+                entity.MappingJson,
+                JsonOpts
+            ) ?? [];
         var mode = Enum.TryParse<DataExchangeImportMode>(entity.ImportMode, true, out var m)
             ? m
             : DataExchangeImportMode.Upsert;

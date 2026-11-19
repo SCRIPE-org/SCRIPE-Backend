@@ -85,10 +85,7 @@ public sealed class LiveMigrationVerificationTests
                 var colName = reader.GetString(0);
                 var colDefault = reader.GetString(2);
                 foundColumns.Add(colName);
-                colDefault
-                    .ToLowerInvariant()
-                    .Should()
-                    .Contain("false");
+                colDefault.ToLowerInvariant().Should().Contain("false");
             }
             foundColumns.Should().Contain("enable_guest_experience");
             foundColumns.Should().Contain("expose_cancellation_to_guests");
@@ -183,9 +180,7 @@ public sealed class LiveMigrationVerificationTests
                 duplicateCaught = true;
             }
 
-            duplicateCaught
-                .Should()
-                .BeTrue();
+            duplicateCaught.Should().BeTrue();
         }
         finally
         {

@@ -16,7 +16,8 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
                 table: "data_transfer_jobs",
                 type: "NUMBER(10)",
                 nullable: false,
-                defaultValue: 0);
+                defaultValue: 0
+            );
         }
 
         /// <inheritdoc />
@@ -25,7 +26,8 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
             migrationBuilder.DropColumn(
                 name: "PROCESSED_ROWS",
                 schema: "datatransfer",
-                table: "data_transfer_jobs");
+                table: "data_transfer_jobs"
+            );
         }
     }
 }

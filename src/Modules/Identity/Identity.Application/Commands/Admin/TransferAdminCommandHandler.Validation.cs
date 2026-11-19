@@ -19,7 +19,12 @@ public sealed partial class TransferAdminCommandHandler
     /// <summary>
     /// Validates target tenant permissions, role compatibility, caller privilege, and guardian rules.
     /// </summary>
-    private async Task<Result<(Identity.Domain.Entities.Tenant? TargetTenant, Identity.Domain.Entities.Role TargetRole)>> ValidateTransferTargetsAsync(
+    private async Task<
+        Result<(
+            Identity.Domain.Entities.Tenant? TargetTenant,
+            Identity.Domain.Entities.Role TargetRole
+        )>
+    > ValidateTransferTargetsAsync(
         TransferAdminCommand request,
         Identity.Domain.Entities.Admin admin,
         IReadOnlyList<Guid>? accessibleTenantIds,
@@ -143,7 +148,6 @@ public sealed partial class TransferAdminCommandHandler
         {
             return guardianResult.Error;
         }
-
 
         return (targetTenant, targetRole);
     }

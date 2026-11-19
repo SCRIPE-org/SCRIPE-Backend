@@ -19,10 +19,9 @@ public partial class LoginThemeRepository
         CancellationToken ct = default
     )
     {
-        return await _dbContext.TenantThemeFavorites.AsNoTracking().AnyAsync(
-            f => f.AdminId == adminId && f.LoginThemeId == themeId,
-            ct
-        );
+        return await _dbContext
+            .TenantThemeFavorites.AsNoTracking()
+            .AnyAsync(f => f.AdminId == adminId && f.LoginThemeId == themeId, ct);
     }
 
     /// <summary>
@@ -91,10 +90,7 @@ public partial class LoginThemeRepository
             .OrderByDescending(t => t.LikeCount);
 
         var totalCount = await query.CountAsync(ct);
-        var items = await query
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(ct);
+        var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
 
         return (items, totalCount);
     }

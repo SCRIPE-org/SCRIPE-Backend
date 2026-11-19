@@ -1,5 +1,5 @@
-using AstraFlow.Mapper;
 using AstraFlow.Assertions;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -145,7 +145,9 @@ public sealed class ForceChangePasswordCommandHandlerTests
 
         _currentUser.Id.Returns(adminId);
         _adminRepository.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(adminWithRoles);
+        _adminRepository
+            .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(adminWithRoles);
         _passwordHasher.Verify("StrongNew#2026", "old-hash").Returns(false);
         _passwordHasher.Hash("StrongNew#2026").Returns("new-argon2-hash");
 
@@ -203,18 +205,24 @@ public sealed class ForceChangePasswordCommandHandlerTests
                 Arg.Any<CancellationToken>()
             );
         await _refreshTokenRepository
-            .DidNotReceive()
-            .RevokeAllForAdminAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            .Received(1)
+            .RevokeAllForAdminAsync(adminId, Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _refreshTokenRepository
             .Received(1)
             .AddAsync(
-                Arg.Is<RefreshToken>(rt => rt.AdminId == adminId && rt.Token == "rotated-refresh-token"),
+                Arg.Is<RefreshToken>(rt =>
+                    rt.AdminId == adminId && rt.Token == "rotated-refresh-token"
+                ),
                 Arg.Any<CancellationToken>()
             );
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         await _auditService
             .Received(1)
-            .LogSecurityEventAsync(AuditEventTypes.PasswordChange, Arg.Any<string>(), Arg.Any<CancellationToken>());
+            .LogSecurityEventAsync(
+                AuditEventTypes.PasswordChange,
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -226,7 +234,9 @@ public sealed class ForceChangePasswordCommandHandlerTests
 
         _currentUser.Id.Returns(adminId);
         _adminRepository.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(adminWithRoles);
+        _adminRepository
+            .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(adminWithRoles);
         _passwordHasher.Verify("StrongNew#2026", "old-hash").Returns(false);
         _passwordHasher.Hash("StrongNew#2026").Returns("new-hash");
         SetupTokenIssuance(admin);
@@ -243,7 +253,9 @@ public sealed class ForceChangePasswordCommandHandlerTests
         await _refreshTokenRepository
             .Received(1)
             .AddAsync(
-                Arg.Is<RefreshToken>(rt => rt.AdminId == adminId && rt.Token == "rotated-refresh-token"),
+                Arg.Is<RefreshToken>(rt =>
+                    rt.AdminId == adminId && rt.Token == "rotated-refresh-token"
+                ),
                 Arg.Any<CancellationToken>()
             );
     }
@@ -297,11 +309,18 @@ public sealed class ForceChangePasswordCommandHandlerTests
 
         _currentUser.Id.Returns(adminId);
         _adminRepository.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(adminWithRoles);
+        _adminRepository
+            .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(adminWithRoles);
         _passwordHasher.Verify("weak", "old-hash").Returns(false);
         _passwordValidator
             .ValidateAsync("weak", tenantId, Arg.Any<CancellationToken>())
-            .Returns(Error.Validation(ErrorCodes.ValidationFailed, "Password does not meet tenant policy."));
+            .Returns(
+                Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Password does not meet tenant policy."
+                )
+            );
 
         var result = await _handler.Handle(
             new ForceChangePasswordCommand("weak", "weak"),
@@ -323,6 +342,8 @@ public sealed class ForceChangePasswordCommandHandlerTests
         );
 
         validation.IsValid.Should().BeFalse();
-        validation.Errors.Should().Contain(e => e.PropertyName == nameof(ForceChangePasswordCommand.ConfirmPassword));
+        validation
+            .Errors.Should()
+            .Contain(e => e.PropertyName == nameof(ForceChangePasswordCommand.ConfirmPassword));
     }
 }

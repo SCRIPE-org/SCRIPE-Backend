@@ -169,10 +169,7 @@ public sealed partial class CreateContactCommandHandler
         }
         var (primaryAccountId, linkedAccountRef) = accountResult.Value;
 
-        var existing = await _contactRepository.GetByPersonPartyIdAsync(
-            decryptedPersonId,
-            ct
-        );
+        var existing = await _contactRepository.GetByPersonPartyIdAsync(decryptedPersonId, ct);
         if (existing != null && existing.TenantId == tenantId.Value && !existing.IsDeleted)
         {
             return Error.Conflict(

@@ -19,7 +19,9 @@ public sealed partial class SyncAdminRolesCommandHandler
     /// <summary>
     /// Decrypts incoming role assignments, enforces tenant compatibility, and checks privilege escalation.
     /// </summary>
-    private async Task<Result<List<(Guid RoleId, Guid? TenantId, bool InheritToChildren)>>> ValidateAndResolveAssignmentsAsync(
+    private async Task<
+        Result<List<(Guid RoleId, Guid? TenantId, bool InheritToChildren)>>
+    > ValidateAndResolveAssignmentsAsync(
         SyncAdminRolesCommand request,
         Identity.Domain.Entities.Admin admin,
         Guid? scopeTenantId,

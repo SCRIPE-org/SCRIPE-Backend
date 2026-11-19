@@ -59,16 +59,35 @@ public sealed partial class ResolveTenantByDomainQueryHandler
     {
         Identity.Domain.Entities.Tenant? tenant = null;
 
-        // Mode 1: Resolve by domain (production)
+        var hasExplicitLookup =
+            !string.IsNullOrWhiteSpace(request.DomainName)
+            || !string.IsNullOrWhiteSpace(request.Code);
+
+        // Mode 1: Resolve by domain (production + *.localhost subdomain dev host)
         if (!string.IsNullOrWhiteSpace(request.DomainName))
         {
-            var domainRecord = await _domainRepository.GetByDomainAsync(request.DomainName, ct);
+            var normalizedHost = request.DomainName.Trim();
+            var colonIdx = normalizedHost.IndexOf(':');
+            if (colonIdx > 0)
+                normalizedHost = normalizedHost[..colonIdx];
+
+            var domainRecord = await _domainRepository.GetByDomainAsync(normalizedHost, ct);
             if (domainRecord != null && domainRecord.IsVerified)
             {
                 tenant = domainRecord.Tenant;
             }
+            else if (normalizedHost.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase))
+            {
+                var sub = normalizedHost[..^".localhost".Length];
+                if (!string.IsNullOrWhiteSpace(sub) && !sub.Contains('.'))
+                {
+                    var bySub = await _tenantRepository.GetByCodeAsync(sub, ct);
+                    if (bySub != null)
+                        tenant = await _tenantRepository.GetByIdWithSettingsAsync(bySub.Id, ct);
+                }
+            }
         }
-        // Mode 2: Resolve by code (dev fallback)
+        // Mode 2: Resolve by code (dev / _tenant query parameter)
         else if (!string.IsNullOrWhiteSpace(request.Code))
         {
             tenant = await _tenantRepository.GetByCodeAsync(request.Code, ct);
@@ -78,19 +97,17 @@ public sealed partial class ResolveTenantByDomainQueryHandler
                 tenant = await _tenantRepository.GetByIdWithSettingsAsync(tenant.Id, ct);
             }
         }
-        // No domain or code → return system defaults (base domain / localhost)
-        // This allows the login page to display system-admin-published branding
 
-        if (tenant == null)
+        // BAM-04: an explicit tenant lookup that misses or resolves to a deleted/inactive tenant
+        // MUST fail closed — never silently fall back to the platform branding/provider list.
+        if (hasExplicitLookup)
         {
-            // No tenant resolved — return system-level defaults
-            return await ReturnSystemDefaults(ct);
+            if (tenant == null || tenant.IsDeleted || !tenant.IsActive)
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
-
-        // Deleted tenants are truly gone — return 404
-        if (tenant.IsDeleted)
+        else if (tenant == null)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+            return await ReturnSystemDefaults(ct);
         }
 
         // Determine tenant status for suspended/canceled tenants

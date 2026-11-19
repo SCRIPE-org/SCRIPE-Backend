@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -57,10 +57,22 @@ internal static partial class IdentityStructureGateScanner
 
     private static bool LooksLikeTypeKeywordAtStart(ReadOnlySpan<char> span, out int keywordLength)
     {
-        ReadOnlySpan<string> keywords = ["class", "record", "struct", "interface", "enum", "delegate"];
+        ReadOnlySpan<string> keywords =
+        [
+            "class",
+            "record",
+            "struct",
+            "interface",
+            "enum",
+            "delegate",
+        ];
         foreach (var kw in keywords)
         {
-            if (span.StartsWith(kw, StringComparison.Ordinal) && span.Length > kw.Length && char.IsWhiteSpace(span[kw.Length]))
+            if (
+                span.StartsWith(kw, StringComparison.Ordinal)
+                && span.Length > kw.Length
+                && char.IsWhiteSpace(span[kw.Length])
+            )
             {
                 keywordLength = kw.Length;
                 return true;
@@ -92,7 +104,8 @@ internal static partial class IdentityStructureGateScanner
                         return null;
                     }
 
-                    return Regex.Replace(code.Substring(commaIndex + 1, i - commaIndex - 1), @"\s+", string.Empty);
+                    return MyRegex()
+                        .Replace(code.Substring(commaIndex + 1, i - commaIndex - 1), string.Empty);
                 }
             }
             else if (c == ',' && depth == 1 && commaIndex < 0)
@@ -232,4 +245,7 @@ internal static partial class IdentityStructureGateScanner
 
         return s.Length;
     }
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex MyRegex();
 }

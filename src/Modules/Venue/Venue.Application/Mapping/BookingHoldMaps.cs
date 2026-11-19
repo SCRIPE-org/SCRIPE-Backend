@@ -41,10 +41,9 @@ public static partial class BookingHoldMaps
         return new BookingHoldModel
         {
             Id = ids is not null ? ids.Encrypt(entity.Id) : entity.Id.ToString("D"),
-            ReservationId =
-                ids is not null
-                    ? ids.Encrypt(entity.ReservationId)
-                    : entity.ReservationId.ToString("D"),
+            ReservationId = ids is not null
+                ? ids.Encrypt(entity.ReservationId)
+                : entity.ReservationId.ToString("D"),
             BookingRequestId = entity.BookingRequestId.HasValue
                 ? (
                     ids is not null

@@ -41,9 +41,15 @@ public static partial class CrmOpportunityMaps
         {
             Id = idEncryption.Encrypt(opportunity.Id),
             Title = opportunity.Title,
-            LeadId = opportunity.LeadId.HasValue ? idEncryption.Encrypt(opportunity.LeadId.Value) : null,
-            AccountId = opportunity.AccountId.HasValue ? idEncryption.Encrypt(opportunity.AccountId.Value) : null,
-            PartyId = opportunity.PartyId.HasValue ? idEncryption.Encrypt(opportunity.PartyId.Value) : null,
+            LeadId = opportunity.LeadId.HasValue
+                ? idEncryption.Encrypt(opportunity.LeadId.Value)
+                : null,
+            AccountId = opportunity.AccountId.HasValue
+                ? idEncryption.Encrypt(opportunity.AccountId.Value)
+                : null,
+            PartyId = opportunity.PartyId.HasValue
+                ? idEncryption.Encrypt(opportunity.PartyId.Value)
+                : null,
             PipelineId = idEncryption.Encrypt(opportunity.PipelineId),
             StageId = idEncryption.Encrypt(opportunity.StageId),
             StageKey = opportunity.StageKey,
@@ -51,11 +57,17 @@ public static partial class CrmOpportunityMaps
             StageLabelArSnapshot = opportunity.StageLabelArSnapshot,
             PipelineVersionSnapshot = opportunity.PipelineVersionSnapshot,
             LastActiveStageKey = opportunity.LastActiveStageKey,
-            OwnerUserId = opportunity.OwnerUserId.HasValue ? idEncryption.Encrypt(opportunity.OwnerUserId.Value) : null,
-            OwnerTeamId = opportunity.OwnerTeamId.HasValue ? idEncryption.Encrypt(opportunity.OwnerTeamId.Value) : null,
+            OwnerUserId = opportunity.OwnerUserId.HasValue
+                ? idEncryption.Encrypt(opportunity.OwnerUserId.Value)
+                : null,
+            OwnerTeamId = opportunity.OwnerTeamId.HasValue
+                ? idEncryption.Encrypt(opportunity.OwnerTeamId.Value)
+                : null,
             DealKind = opportunity.DealKind.ToString(),
             HqOutcomeKind = opportunity.HqOutcomeKind?.ToString(),
-            TargetExistingTenantId = opportunity.TargetExistingTenantId.HasValue ? idEncryption.Encrypt(opportunity.TargetExistingTenantId.Value) : null,
+            TargetExistingTenantId = opportunity.TargetExistingTenantId.HasValue
+                ? idEncryption.Encrypt(opportunity.TargetExistingTenantId.Value)
+                : null,
             EstimatedAmount = opportunity.EstimatedAmount,
             CurrencyCode = opportunity.CurrencyCode ?? "SAR",
             Status = opportunity.Status.ToString(),
@@ -64,11 +76,16 @@ public static partial class CrmOpportunityMaps
             CompetitorName = opportunity.CompetitorName,
             CloseNotes = opportunity.CloseNotes,
             ApprovalEvidenceRef = opportunity.ApprovalEvidenceRef,
-            ClosedByUserId = opportunity.ClosedByUserId.HasValue ? idEncryption.Encrypt(opportunity.ClosedByUserId.Value) : null,
+            ClosedByUserId = opportunity.ClosedByUserId.HasValue
+                ? idEncryption.Encrypt(opportunity.ClosedByUserId.Value)
+                : null,
             DirectCreateSource = opportunity.DirectCreateSource,
             DirectCreateRationale = opportunity.DirectCreateRationale,
             ExitChecklistJson = opportunity.ExitChecklistJson,
-            RowVersion = opportunity.RowVersion != null ? Convert.ToBase64String(opportunity.RowVersion) : string.Empty,
+            RowVersion =
+                opportunity.RowVersion != null
+                    ? Convert.ToBase64String(opportunity.RowVersion)
+                    : string.Empty,
             PrimaryContactRole = opportunity.PrimaryContactRole,
             SolutionFitConfirmed = opportunity.SolutionFitConfirmed,
         };

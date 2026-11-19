@@ -1001,7 +1001,10 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         // Omitted, not value-nulled: a labelled entry with a null Value would announce
         // the field's existence, render a control on the form for a field the caller may
         // not see, and be indistinguishable from "no value set".
-        result.Value.Select(v => v.Key).Should().BeEquivalentTo("nickname");
+        result
+            .Value.Select(v => v.Key)
+            .Should()
+            .BeEquivalentTo(["nickname"], options => options.IgnoringCollectionOrder());
         result.Value.Should().NotContain(v => v.Key == "salary");
     }
 
@@ -1284,7 +1287,10 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         );
 
         result.Value.Should().NotContain(v => v.Key == "reason");
-        result.Value.Select(v => v.Key).Should().BeEquivalentTo("status");
+        result
+            .Value.Select(v => v.Key)
+            .Should()
+            .BeEquivalentTo(["status"], options => options.IgnoringCollectionOrder());
     }
 
     [Fact]

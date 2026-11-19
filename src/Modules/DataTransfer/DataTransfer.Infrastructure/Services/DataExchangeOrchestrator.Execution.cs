@@ -13,7 +13,11 @@ namespace DataTransfer.Infrastructure.Services;
 /// </summary>
 public sealed partial class DataExchangeOrchestrator
 {
-    private sealed record DataTransferQuotaLeaseSpec(string ResourceType, Guid LeaseId, int ReservedSlots);
+    private sealed record DataTransferQuotaLeaseSpec(
+        string ResourceType,
+        Guid LeaseId,
+        int ReservedSlots
+    );
 
     private sealed record DataTransferJobPlanEnvelope(
         IReadOnlyList<DataExchangeSheetMappingInputDto> Sheets,
@@ -34,7 +38,11 @@ public sealed partial class DataExchangeOrchestrator
     private async Task<(
         DataExchangeExecuteImportResponseDto Result,
         IReadOnlyList<DataExchangeGeneratedCredential>? EphemeralCredentials
-    )> ExecuteJobCoreAsync(DataTransferJob job, LeaseReconciliationTracker? leaseTracker, CancellationToken ct)
+    )> ExecuteJobCoreAsync(
+        DataTransferJob job,
+        LeaseReconciliationTracker? leaseTracker,
+        CancellationToken ct
+    )
     {
         var tenantId = job.TenantId ?? Guid.Empty;
         var (sheetSpecs, leaseSpecs) = ParseJobPlanAndLeases(job);
@@ -42,7 +50,13 @@ public sealed partial class DataExchangeOrchestrator
         if (job.Status == DataTransferJobStatus.Cancelled || ct.IsCancellationRequested)
         {
             await SaveCancelledJobSafeAsync(job, "Job cancelled by user.", CancellationToken.None);
-            await ReconcileJobLeasesAsync(leaseSpecs, job, state: null, useZeroConfirmedCount: true, CancellationToken.None);
+            await ReconcileJobLeasesAsync(
+                leaseSpecs,
+                job,
+                state: null,
+                useZeroConfirmedCount: true,
+                CancellationToken.None
+            );
             if (leaseTracker is not null)
                 leaseTracker.Reconciled = true;
             return (BuildJobResult(job, 0), null);
@@ -66,7 +80,13 @@ public sealed partial class DataExchangeOrchestrator
             // Only release leases if job was concurrently cancelled/failed; never touch an active worker's claim.
             if (job.Status is DataTransferJobStatus.Cancelled or DataTransferJobStatus.Failed)
             {
-                await ReconcileJobLeasesAsync(leaseSpecs, job, state: null, useZeroConfirmedCount: true, CancellationToken.None);
+                await ReconcileJobLeasesAsync(
+                    leaseSpecs,
+                    job,
+                    state: null,
+                    useZeroConfirmedCount: true,
+                    CancellationToken.None
+                );
                 if (leaseTracker is not null)
                     leaseTracker.Reconciled = true;
             }
@@ -82,11 +102,21 @@ public sealed partial class DataExchangeOrchestrator
 
         try
         {
-            await using var sourceStream = await _blobStorage.DownloadAsync(BlobContainer, job.SourceBlobKey!, ct);
+            await using var sourceStream = await _blobStorage.DownloadAsync(
+                BlobContainer,
+                job.SourceBlobKey!,
+                ct
+            );
             if (sourceStream is null)
             {
                 await SaveFailedJobSafeAsync(job, "Source upload blob missing or expired.", ct);
-                await ReconcileJobLeasesAsync(leaseSpecs, job, state: null, useZeroConfirmedCount: true, CancellationToken.None);
+                await ReconcileJobLeasesAsync(
+                    leaseSpecs,
+                    job,
+                    state: null,
+                    useZeroConfirmedCount: true,
+                    CancellationToken.None
+                );
                 leasesReconciled = true;
                 if (leaseTracker is not null)
                     leaseTracker.Reconciled = true;
@@ -99,27 +129,55 @@ public sealed partial class DataExchangeOrchestrator
 
             if (await IsCancellationRequestedAsync(job.Id, runCt, ct))
             {
-                await SaveCancelledJobSafeAsync(job, "Cancelled by user before processing started.", CancellationToken.None);
-                await ReconcileJobLeasesAsync(leaseSpecs, job, state: null, useZeroConfirmedCount: true, CancellationToken.None);
+                await SaveCancelledJobSafeAsync(
+                    job,
+                    "Cancelled by user before processing started.",
+                    CancellationToken.None
+                );
+                await ReconcileJobLeasesAsync(
+                    leaseSpecs,
+                    job,
+                    state: null,
+                    useZeroConfirmedCount: true,
+                    CancellationToken.None
+                );
                 leasesReconciled = true;
                 if (leaseTracker is not null)
                     leaseTracker.Reconciled = true;
                 return (BuildJobResult(job, 0), null);
             }
 
-            var onboardingMode = Enum.TryParse<DataExchangeIdentityOnboardingMode>(job.OnboardingMode, true, out var om)
+            var onboardingMode = Enum.TryParse<DataExchangeIdentityOnboardingMode>(
+                job.OnboardingMode,
+                true,
+                out var om
+            )
                 ? om
                 : DataExchangeIdentityOnboardingMode.StagedPendingInvite;
 
-            var descriptors = new Dictionary<string, DataExchangeEntityDescriptor>(StringComparer.OrdinalIgnoreCase);
-            var providers = new Dictionary<string, IEntityDataExchangeProvider>(StringComparer.OrdinalIgnoreCase);
+            var descriptors = new Dictionary<string, DataExchangeEntityDescriptor>(
+                StringComparer.OrdinalIgnoreCase
+            );
+            var providers = new Dictionary<string, IEntityDataExchangeProvider>(
+                StringComparer.OrdinalIgnoreCase
+            );
             foreach (var spec in sheetSpecs)
             {
                 var providerResult = ResolveProviderResult(spec.EntityKey);
                 if (providerResult.IsFailure)
                 {
-                    await SaveFailedJobSafeAsync(job, providerResult.Error.Message, CancellationToken.None);
-                    await ReconcileJobLeasesAsync(leaseSpecs, job, state: null, useZeroConfirmedCount: true, CancellationToken.None);
+                    await SaveFailedJobSafeAsync(
+                        job,
+                        providerResult.Error.Message,
+                        CancellationToken.None
+                    );
+                    await ReconcileJobLeasesAsync(
+                        leaseSpecs,
+                        job,
+                        state: null,
+                        useZeroConfirmedCount: true,
+                        CancellationToken.None
+                    );
                     leasesReconciled = true;
                     if (leaseTracker is not null)
                         leaseTracker.Reconciled = true;
@@ -127,7 +185,11 @@ public sealed partial class DataExchangeOrchestrator
                 }
 
                 providers[spec.EntityKey] = providerResult.Value;
-                var (desc, _) = await BuildEffectiveDescriptorAsync(tenantId, providerResult.Value, ct);
+                var (desc, _) = await BuildEffectiveDescriptorAsync(
+                    tenantId,
+                    providerResult.Value,
+                    ct
+                );
                 descriptors[spec.EntityKey] = desc;
             }
 
@@ -141,7 +203,13 @@ public sealed partial class DataExchangeOrchestrator
             if (sortResult.IsFailure)
             {
                 await SaveFailedJobSafeAsync(job, sortResult.Error.Message, CancellationToken.None);
-                await ReconcileJobLeasesAsync(leaseSpecs, job, state: null, useZeroConfirmedCount: true, CancellationToken.None);
+                await ReconcileJobLeasesAsync(
+                    leaseSpecs,
+                    job,
+                    state: null,
+                    useZeroConfirmedCount: true,
+                    CancellationToken.None
+                );
                 leasesReconciled = true;
                 if (leaseTracker is not null)
                     leaseTracker.Reconciled = true;
@@ -185,22 +253,27 @@ public sealed partial class DataExchangeOrchestrator
                 await _streamEngine.WriteRejectedWorkbookAsync(rejMs, state.RejectedSheets, ct);
                 rejMs.Position = 0;
                 rejectedBlobKey = $"rejected/{tenantId:N}/{job.Id:N}.xlsx";
-                await _blobStorage.UploadAsync(BlobContainer, rejectedBlobKey, rejMs, FormatToContentType(SpreadsheetFormat.Xlsx), ct);
+                await _blobStorage.UploadAsync(
+                    BlobContainer,
+                    rejectedBlobKey,
+                    rejMs,
+                    FormatToContentType(SpreadsheetFormat.Xlsx),
+                    ct
+                );
             }
 
-            var terminalStatus = state.Cancelled
-                ? DataTransferJobStatus.Cancelled
-                : state.TotalRejected == 0
-                    ? DataTransferJobStatus.Completed
-                    : state.TotalCommitted > 0
-                        ? DataTransferJobStatus.CompletedWithErrors
-                        : DataTransferJobStatus.Failed;
+            var terminalStatus =
+                state.Cancelled ? DataTransferJobStatus.Cancelled
+                : state.TotalRejected == 0 ? DataTransferJobStatus.Completed
+                : state.TotalCommitted > 0 ? DataTransferJobStatus.CompletedWithErrors
+                : DataTransferJobStatus.Failed;
 
-            var terminalSummary = state.Cancelled
-                ? $"Job cancelled by user after {state.TotalProcessedRows} processed row(s) ({state.TotalCommitted} committed, {state.TotalCreated} created, {state.TotalUpdated} updated)."
+            var terminalSummary =
+                state.Cancelled
+                    ? $"Job cancelled by user after {state.TotalProcessedRows} processed row(s) ({state.TotalCommitted} committed, {state.TotalCreated} created, {state.TotalUpdated} updated)."
                 : state.TotalRejected > 0
                     ? $"{state.TotalCommitted} row(s) committed ({state.TotalCreated} created, {state.TotalUpdated} updated); {state.TotalRejected} row(s) rejected."
-                    : job.ErrorSummary;
+                : job.ErrorSummary;
 
             var finalSaved = await TrySaveJobMutationAsync(
                 job,
@@ -218,7 +291,11 @@ public sealed partial class DataExchangeOrchestrator
                     j.Status = terminalStatus;
                     j.ErrorSummary = terminalSummary;
 
-                    if (terminalStatus is DataTransferJobStatus.Completed or DataTransferJobStatus.CompletedWithErrors)
+                    if (
+                        terminalStatus
+                        is DataTransferJobStatus.Completed
+                            or DataTransferJobStatus.CompletedWithErrors
+                    )
                     {
                         j.RaiseCompletedEvent();
                     }
@@ -243,7 +320,13 @@ public sealed partial class DataExchangeOrchestrator
             if (!finalSaved)
                 state.Cancelled = true;
 
-            await ReconcileJobLeasesAsync(leaseSpecs, job, state, useZeroConfirmedCount: false, CancellationToken.None);
+            await ReconcileJobLeasesAsync(
+                leaseSpecs,
+                job,
+                state,
+                useZeroConfirmedCount: false,
+                CancellationToken.None
+            );
             leasesReconciled = true;
             if (leaseTracker is not null)
                 leaseTracker.Reconciled = true;
@@ -267,7 +350,14 @@ public sealed partial class DataExchangeOrchestrator
                 ct
             );
 
-            await SendImportCompletionNotificationAsync(tenantId, job, state, descriptors, orderedSpecs, ct);
+            await SendImportCompletionNotificationAsync(
+                tenantId,
+                job,
+                state,
+                descriptors,
+                orderedSpecs,
+                ct
+            );
 
             return (
                 BuildJobResult(job, state.TotalCascadeDeferred),
@@ -279,7 +369,13 @@ public sealed partial class DataExchangeOrchestrator
             await SaveCancelledJobSafeAsync(job, "Job cancelled by user.", CancellationToken.None);
             if (!leasesReconciled && leaseSpecs.Count > 0)
             {
-                await ReconcileJobLeasesAsync(leaseSpecs, job, state, useZeroConfirmedCount: state is null, CancellationToken.None);
+                await ReconcileJobLeasesAsync(
+                    leaseSpecs,
+                    job,
+                    state,
+                    useZeroConfirmedCount: state is null,
+                    CancellationToken.None
+                );
                 leasesReconciled = true;
                 if (leaseTracker is not null)
                     leaseTracker.Reconciled = true;
@@ -322,7 +418,13 @@ public sealed partial class DataExchangeOrchestrator
 
             if (!leasesReconciled && leaseSpecs.Count > 0)
             {
-                await ReconcileJobLeasesAsync(leaseSpecs, job, state, useZeroConfirmedCount: state is null, CancellationToken.None);
+                await ReconcileJobLeasesAsync(
+                    leaseSpecs,
+                    job,
+                    state,
+                    useZeroConfirmedCount: state is null,
+                    CancellationToken.None
+                );
                 leasesReconciled = true;
                 if (leaseTracker is not null)
                     leaseTracker.Reconciled = true;
@@ -370,7 +472,10 @@ public sealed partial class DataExchangeOrchestrator
             var trimmed = job.SheetMappingsJson.TrimStart();
             if (trimmed.StartsWith('{'))
             {
-                var env = JsonSerializer.Deserialize<DataTransferJobPlanEnvelope>(job.SheetMappingsJson, JsonOpts);
+                var env = JsonSerializer.Deserialize<DataTransferJobPlanEnvelope>(
+                    job.SheetMappingsJson,
+                    JsonOpts
+                );
                 sheets = env?.Sheets ?? [];
                 if (env?.QuotaLeases is { Count: > 0 })
                 {
@@ -384,16 +489,26 @@ public sealed partial class DataExchangeOrchestrator
             else
             {
                 sheets =
-                    JsonSerializer.Deserialize<List<DataExchangeSheetMappingInputDto>>(job.SheetMappingsJson, JsonOpts)
-                    ?? [];
+                    JsonSerializer.Deserialize<List<DataExchangeSheetMappingInputDto>>(
+                        job.SheetMappingsJson,
+                        JsonOpts
+                    ) ?? [];
             }
         }
 
-        if (job.QuotaLeaseId.HasValue && job.QuotaLeaseId.Value != Guid.Empty && seenLeaseIds.Add(job.QuotaLeaseId.Value))
+        if (
+            job.QuotaLeaseId.HasValue
+            && job.QuotaLeaseId.Value != Guid.Empty
+            && seenLeaseIds.Add(job.QuotaLeaseId.Value)
+        )
         {
             leases.Insert(
                 0,
-                new DataTransferQuotaLeaseSpec(job.QuotaResourceType ?? string.Empty, job.QuotaLeaseId.Value, job.ReservedQuotaSlots)
+                new DataTransferQuotaLeaseSpec(
+                    job.QuotaResourceType ?? string.Empty,
+                    job.QuotaLeaseId.Value,
+                    job.ReservedQuotaSlots
+                )
             );
         }
 
@@ -422,9 +537,21 @@ public sealed partial class DataExchangeOrchestrator
             }
             else if (state is not null)
             {
-                if (!string.IsNullOrWhiteSpace(lease.ResourceType) && state.QuotaResourceCreatedByType.TryGetValue(lease.ResourceType, out var exactCount))
+                if (
+                    !string.IsNullOrWhiteSpace(lease.ResourceType)
+                    && state.QuotaResourceCreatedByType.TryGetValue(
+                        lease.ResourceType,
+                        out var exactCount
+                    )
+                )
                     confirmed = exactCount;
-                else if (string.Equals(lease.ResourceType, job.QuotaResourceType, StringComparison.OrdinalIgnoreCase))
+                else if (
+                    string.Equals(
+                        lease.ResourceType,
+                        job.QuotaResourceType,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
                     confirmed = state.QuotaResourceCreated;
                 else
                     confirmed = 0;
@@ -439,7 +566,10 @@ public sealed partial class DataExchangeOrchestrator
             }
             else
             {
-                confirmed = lease.ReservedSlots > 0 ? Math.Min(lease.ReservedSlots, remainingJobCreated) : remainingJobCreated;
+                confirmed =
+                    lease.ReservedSlots > 0
+                        ? Math.Min(lease.ReservedSlots, remainingJobCreated)
+                        : remainingJobCreated;
                 remainingJobCreated = Math.Max(0, remainingJobCreated - confirmed);
             }
 
@@ -456,7 +586,10 @@ public sealed partial class DataExchangeOrchestrator
         CancellationToken ct
     )
     {
-        if (_notificationService is null || (job.IsMultiSheet && state.TotalRowsProcessed <= SyncRowThreshold))
+        if (
+            _notificationService is null
+            || (job.IsMultiSheet && state.TotalRowsProcessed <= SyncRowThreshold)
+        )
             return;
 
         try
@@ -466,10 +599,16 @@ public sealed partial class DataExchangeOrchestrator
                 primaryDisplayName = primaryDesc.DisplayNameEn;
             else if (TryResolveProvider(job.EntityKey, out var fallbackProvider))
             {
-                var fallbackDesc = await fallbackProvider.GetDescriptorAsync(tenantId, CancellationToken.None);
+                var fallbackDesc = await fallbackProvider.GetDescriptorAsync(
+                    tenantId,
+                    CancellationToken.None
+                );
                 primaryDisplayName = fallbackDesc.DisplayNameEn;
             }
-            else if (orderedSpecs.Count > 0 && descriptors.TryGetValue(orderedSpecs[0].EntityKey, out var firstDesc))
+            else if (
+                orderedSpecs.Count > 0
+                && descriptors.TryGetValue(orderedSpecs[0].EntityKey, out var firstDesc)
+            )
                 primaryDisplayName = firstDesc.DisplayNameEn;
             else
                 primaryDisplayName = job.EntityKey;

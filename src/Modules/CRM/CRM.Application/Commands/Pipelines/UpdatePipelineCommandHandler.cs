@@ -97,7 +97,10 @@ public sealed class UpdatePipelineCommandHandler
             pipeline.IsDefault = true;
         }
         pipeline.NameEn = request.NameEn.Trim();
-        if (!string.IsNullOrWhiteSpace(request.NameAr) && request.NameAr.Trim() != request.NameEn.Trim())
+        if (
+            !string.IsNullOrWhiteSpace(request.NameAr)
+            && request.NameAr.Trim() != request.NameEn.Trim()
+        )
         {
             pipeline.NameAr = request.NameAr.Trim();
         }
@@ -141,13 +144,24 @@ public sealed class UpdatePipelineCommandHandler
             {
                 existing.SortOrder = idx++;
                 existing.LabelEn = inputStage.LabelEn.Trim();
-                if (!string.IsNullOrWhiteSpace(inputStage.LabelAr) && inputStage.LabelAr.Trim() != inputStage.LabelEn.Trim())
+                if (
+                    !string.IsNullOrWhiteSpace(inputStage.LabelAr)
+                    && inputStage.LabelAr.Trim() != inputStage.LabelEn.Trim()
+                )
                 {
                     existing.LabelAr = inputStage.LabelAr.Trim();
                 }
-                else if (string.IsNullOrWhiteSpace(existing.LabelAr) || existing.LabelAr == existing.LabelEn)
+                else if (
+                    string.IsNullOrWhiteSpace(existing.LabelAr)
+                    || existing.LabelAr == existing.LabelEn
+                )
                 {
-                    if (CanonicalStageLocales.TryGetStageLabelAr(inputStage.StageKey, out var cStgAr))
+                    if (
+                        CanonicalStageLocales.TryGetStageLabelAr(
+                            inputStage.StageKey,
+                            out var cStgAr
+                        )
+                    )
                         existing.LabelAr = cStgAr;
                 }
                 existing.ProbabilityPercent = inputStage.ProbabilityPercent;
@@ -170,9 +184,20 @@ public sealed class UpdatePipelineCommandHandler
             }
             else
             {
-                var newLabelAr = (!string.IsNullOrWhiteSpace(inputStage.LabelAr) && inputStage.LabelAr.Trim() != inputStage.LabelEn.Trim())
-                    ? inputStage.LabelAr.Trim()
-                    : (CanonicalStageLocales.TryGetStageLabelAr(inputStage.StageKey, out var cNewAr) ? cNewAr : inputStage.LabelAr?.Trim());
+                var newLabelAr =
+                    (
+                        !string.IsNullOrWhiteSpace(inputStage.LabelAr)
+                        && inputStage.LabelAr.Trim() != inputStage.LabelEn.Trim()
+                    )
+                        ? inputStage.LabelAr.Trim()
+                        : (
+                            CanonicalStageLocales.TryGetStageLabelAr(
+                                inputStage.StageKey,
+                                out var cNewAr
+                            )
+                                ? cNewAr
+                                : inputStage.LabelAr?.Trim()
+                        );
 
                 pipeline.Stages.Add(
                     new CrmPipelineStage

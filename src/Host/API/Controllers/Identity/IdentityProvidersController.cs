@@ -105,7 +105,9 @@ public sealed class IdentityProvidersController : ControllerBase
             request.IconUrl,
             request.ButtonColor,
             request.ButtonLabel,
-            request.DisplayOrder
+            request.DisplayOrder,
+            request.IsActive,
+            request.TrustIdpMfa
         );
 
         var result = await _mediator.Send(command, ct);
@@ -154,8 +156,13 @@ public sealed class IdentityProvidersController : ControllerBase
             request.IconUrl,
             request.ButtonColor,
             request.ButtonLabel,
-            request.DisplayOrder
-        );
+            request.DisplayOrder,
+            request.IsActive,
+            request.TrustIdpMfa
+        )
+        {
+            RowVersion = request.RowVersion,
+        };
 
         var result = await _mediator.Send(command, ct);
 

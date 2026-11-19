@@ -26,7 +26,8 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
     private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
     private readonly ISovereignAccountRepository _sovereignRepo =
         Substitute.For<ISovereignAccountRepository>();
-    private readonly IPermissionRepository _permissionRepo = Substitute.For<IPermissionRepository>();
+    private readonly IPermissionRepository _permissionRepo =
+        Substitute.For<IPermissionRepository>();
     private readonly ITenantPermissionRepository _tenantPermissionRepo =
         Substitute.For<ITenantPermissionRepository>();
     private readonly IAuditService _auditService = Substitute.For<IAuditService>();
@@ -66,7 +67,12 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
         foreach (var perm in permissions)
         {
             role.RolePermissions.Add(
-                new RolePermission { RoleId = role.Id, PermissionId = perm.Id, Permission = perm }
+                new RolePermission
+                {
+                    RoleId = role.Id,
+                    PermissionId = perm.Id,
+                    Permission = perm,
+                }
             );
         }
 
@@ -84,7 +90,12 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
             MustChangePassword = false,
             IsDeleted = false,
             Tenant = tenantId.HasValue
-                ? new Tenant { Id = tenantId.Value, Name = "Tenant Org", IsActive = true }
+                ? new Tenant
+                {
+                    Id = tenantId.Value,
+                    Name = "Tenant Org",
+                    IsActive = true,
+                }
                 : null,
         };
         admin.AdminRoles.Add(
@@ -126,20 +137,18 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
 
         _sovereignRepo
             .GetClubMembershipsAsync(tenantAdminId, Arg.Any<CancellationToken>())
-            .Returns(
-                [
-                    new AdminClubMembershipReadModel(
-                        MembershipId: Guid.NewGuid(),
-                        TenantId: tenantId,
-                        TenantName: "Al-Ahly Sporting Club",
-                        TenantSlug: "al-ahly",
-                        EditionName: "Sports Enterprise",
-                        RoleTitle: "Super Admin",
-                        IsPrimary: true,
-                        JoinedAtUtc: DateTime.UtcNow.AddMonths(-6)
-                    ),
-                ]
-            );
+            .Returns([
+                new AdminClubMembershipReadModel(
+                    MembershipId: Guid.NewGuid(),
+                    TenantId: tenantId,
+                    TenantName: "Al-Ahly Sporting Club",
+                    TenantSlug: "al-ahly",
+                    EditionName: "Sports Enterprise",
+                    RoleTitle: "Super Admin",
+                    IsPrimary: true,
+                    JoinedAtUtc: DateTime.UtcNow.AddMonths(-6)
+                ),
+            ]);
         _sovereignRepo
             .CountActiveTenantSuperAdminsAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(2);
@@ -209,7 +218,10 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
             _ctx.IdEncryption
         );
 
-        var result = await handler.Handle(new GetAccountColleaguesQuery("a", 25), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAccountColleaguesQuery("a", 25),
+            CancellationToken.None
+        );
         Assert.True(result.IsSuccess);
         Assert.Single(result.Value);
         Assert.Equal("coach.ahly", result.Value[0].Username);
@@ -233,7 +245,13 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
         var permDeleteAll = MakePerm("billing.refund.approve");
 
         var caller = MakeAdminWithPermissions(callerId, tenantA, "lead.manager", false, permView);
-        var colleague = MakeAdminWithPermissions(colleagueId, tenantA, "colleague.a", false, permView);
+        var colleague = MakeAdminWithPermissions(
+            colleagueId,
+            tenantA,
+            "colleague.a",
+            false,
+            permView
+        );
         var outsider = MakeAdminWithPermissions(outsiderId, tenantB, "outsider.b", false);
 
         _ctx.CurrentUser.Id.Returns(callerId);
@@ -385,7 +403,13 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
         var permManage = MakePerm("venue.bookings.manage");
         var permPlatformOnly = MakePerm("tenants.manage", platformOnly: true);
 
-        var platAdmin = MakeAdminWithPermissions(platAdminId, null, "plat.su", true, permPlatformOnly);
+        var platAdmin = MakeAdminWithPermissions(
+            platAdminId,
+            null,
+            "plat.su",
+            true,
+            permPlatformOnly
+        );
         var standardAdmin = MakeAdminWithPermissions(
             standardAdminId,
             tenantId,
@@ -402,8 +426,12 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
         );
 
         _adminRepo.GetWithRolesAsync(platAdminId, Arg.Any<CancellationToken>()).Returns(platAdmin);
-        _adminRepo.GetWithRolesAsync(standardAdminId, Arg.Any<CancellationToken>()).Returns(standardAdmin);
-        _adminRepo.GetWithRolesAsync(tenantSuperId, Arg.Any<CancellationToken>()).Returns(tenantSuper);
+        _adminRepo
+            .GetWithRolesAsync(standardAdminId, Arg.Any<CancellationToken>())
+            .Returns(standardAdmin);
+        _adminRepo
+            .GetWithRolesAsync(tenantSuperId, Arg.Any<CancellationToken>())
+            .Returns(tenantSuper);
         _permissionRepo
             .GetFilteredAsync(null, null, Arg.Any<CancellationToken>())
             .Returns([permView, permManage, permPlatformOnly]);
@@ -547,8 +575,8 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
             CancellationToken.None
         );
         Assert.True(validBreakGlass.IsSuccess);
-        await _ctx.NotificationService
-            .Received(1)
+        await _ctx
+            .NotificationService.Received(1)
             .SendAsync(
                 Arg.Is<string>(s => s.Contains("Break-Glass", StringComparison.OrdinalIgnoreCase)),
                 Arg.Any<string>(),
@@ -705,7 +733,11 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
             CancellationToken.None
         );
         Assert.True(rollResult.IsSuccess);
-        Assert.StartsWith("scr_pat_", rollResult.Value.OneTimePlaintextSecret!, StringComparison.Ordinal);
+        Assert.StartsWith(
+            "scr_pat_",
+            rollResult.Value.OneTimePlaintextSecret!,
+            StringComparison.Ordinal
+        );
         Assert.NotEqual("old_hash", existingPat.TokenHash);
     }
 
@@ -744,7 +776,10 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
             principalResolver: resolver
         );
 
-        var planResult = await planHandler.Handle(new GetAccountPlanQuery(), CancellationToken.None);
+        var planResult = await planHandler.Handle(
+            new GetAccountPlanQuery(),
+            CancellationToken.None
+        );
         Assert.True(planResult.IsSuccess);
         Assert.True(planResult.Value.IsPlatformSovereign);
         Assert.Null(planResult.Value.SupportVerificationPin);
@@ -759,7 +794,9 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
             _ctx.Localizer
         );
         var rotatePinAttempt = await planActionHandler.Handle(
-            new CreateAccountPlanActionCommand(new CreateAccountPlanActionRequest("RotateSupportPin")),
+            new CreateAccountPlanActionCommand(
+                new CreateAccountPlanActionRequest("RotateSupportPin")
+            ),
             CancellationToken.None
         );
         Assert.True(rotatePinAttempt.IsFailure);
@@ -782,10 +819,28 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
         var permView = MakePerm("crm.leads.view");
         var permPlat = MakePerm("platform.tenants.view", platformOnly: true);
 
-        var tenantCaller = MakeAdminWithPermissions(callerId, tenantId, "lead.manager", false, permView);
-        var tenantColleague = MakeAdminWithPermissions(colleagueId, tenantId, "colleague.a", false, permView);
+        var tenantCaller = MakeAdminWithPermissions(
+            callerId,
+            tenantId,
+            "lead.manager",
+            false,
+            permView
+        );
+        var tenantColleague = MakeAdminWithPermissions(
+            colleagueId,
+            tenantId,
+            "colleague.a",
+            false,
+            permView
+        );
         var platCaller = MakeAdminWithPermissions(platAdminId, null, "plat.chief", true, permPlat);
-        var platColleague = MakeAdminWithPermissions(platColleagueId, null, "plat.ops", true, permPlat);
+        var platColleague = MakeAdminWithPermissions(
+            platColleagueId,
+            null,
+            "plat.ops",
+            true,
+            permPlat
+        );
 
         _adminRepo.GetWithRolesAsync(callerId, Arg.Any<CancellationToken>()).Returns(tenantCaller);
         _adminRepo.GetWithRolesAsync(platAdminId, Arg.Any<CancellationToken>()).Returns(platCaller);

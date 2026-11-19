@@ -38,33 +38,66 @@ internal static class LeadWorkflowPostActionRunner
                 string.Equals(r.RuleTypeKey, actionKey, StringComparison.OrdinalIgnoreCase)
             );
 
-            if (string.Equals(actionKey, "action.update_field", StringComparison.OrdinalIgnoreCase) && rule?.Parameters != null)
+            if (
+                string.Equals(actionKey, "action.update_field", StringComparison.OrdinalIgnoreCase)
+                && rule?.Parameters != null
+            )
             {
                 ApplyFieldUpdateAction(lead, rule.Parameters);
             }
             else if (
-                string.Equals(actionKey, "action.create_followup_task", StringComparison.OrdinalIgnoreCase)
+                string.Equals(
+                    actionKey,
+                    "action.create_followup_task",
+                    StringComparison.OrdinalIgnoreCase
+                )
                 && activityRepository != null
             )
             {
                 await AddFollowUpTaskActivityAsync(
-                    lead, targetStage, evalResult, rule, stageLabel, tenantId, callerUserId, currentUser, utcNow, activityRepository, ct
+                    lead,
+                    targetStage,
+                    evalResult,
+                    rule,
+                    stageLabel,
+                    tenantId,
+                    callerUserId,
+                    currentUser,
+                    utcNow,
+                    activityRepository,
+                    ct
                 );
             }
             else if (
-                string.Equals(actionKey, "action.emit_event_webhook", StringComparison.OrdinalIgnoreCase)
+                string.Equals(
+                    actionKey,
+                    "action.emit_event_webhook",
+                    StringComparison.OrdinalIgnoreCase
+                )
                 && activityRepository != null
                 && !string.IsNullOrWhiteSpace(evalResult.DomainEventToEmit)
             )
             {
                 await AddWebhookEventActivityAsync(
-                    lead, targetStage, evalResult, stageLabel, tenantId, callerUserId, currentUser, utcNow, activityRepository, ct
+                    lead,
+                    targetStage,
+                    evalResult,
+                    stageLabel,
+                    tenantId,
+                    callerUserId,
+                    currentUser,
+                    utcNow,
+                    activityRepository,
+                    ct
                 );
             }
         }
     }
 
-    private static void ApplyFieldUpdateAction(CrmLead lead, IReadOnlyDictionary<string, string> parameters)
+    private static void ApplyFieldUpdateAction(
+        CrmLead lead,
+        IReadOnlyDictionary<string, string> parameters
+    )
     {
         parameters.TryGetValue("fieldKey", out var fieldKey);
         parameters.TryGetValue("value", out var val);
@@ -72,30 +105,47 @@ internal static class LeadWorkflowPostActionRunner
             return;
 
         if (
-            (string.Equals(fieldKey, "estimatedValue", StringComparison.OrdinalIgnoreCase)
-             || string.Equals(fieldKey, "estimatedAmount", StringComparison.OrdinalIgnoreCase))
-            && decimal.TryParse(val, NumberStyles.Any, CultureInfo.InvariantCulture, out var parsedVal)
+            (
+                string.Equals(fieldKey, "estimatedValue", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(fieldKey, "estimatedAmount", StringComparison.OrdinalIgnoreCase)
+            )
+            && decimal.TryParse(
+                val,
+                NumberStyles.Any,
+                CultureInfo.InvariantCulture,
+                out var parsedVal
+            )
         )
         {
             lead.EstimatedValue = parsedVal;
         }
-        else if (string.Equals(fieldKey, "currency", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(val))
+        else if (
+            string.Equals(fieldKey, "currency", StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrWhiteSpace(val)
+        )
         {
             lead.Currency = val.Trim();
         }
         else if (
-            (string.Equals(fieldKey, "source", StringComparison.OrdinalIgnoreCase)
-             || string.Equals(fieldKey, "leadSourceChannel", StringComparison.OrdinalIgnoreCase))
-            && !string.IsNullOrWhiteSpace(val)
+            (
+                string.Equals(fieldKey, "source", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(fieldKey, "leadSourceChannel", StringComparison.OrdinalIgnoreCase)
+            ) && !string.IsNullOrWhiteSpace(val)
         )
         {
             lead.Source = val.Trim();
         }
-        else if (string.Equals(fieldKey, "qualificationNotes", StringComparison.OrdinalIgnoreCase) && val != null)
+        else if (
+            string.Equals(fieldKey, "qualificationNotes", StringComparison.OrdinalIgnoreCase)
+            && val != null
+        )
         {
             lead.QualificationNotes = val.Trim();
         }
-        else if (string.Equals(fieldKey, "notes", StringComparison.OrdinalIgnoreCase) && val != null)
+        else if (
+            string.Equals(fieldKey, "notes", StringComparison.OrdinalIgnoreCase)
+            && val != null
+        )
         {
             lead.Notes = val.Trim();
         }
@@ -119,9 +169,15 @@ internal static class LeadWorkflowPostActionRunner
         var dueInDays = "2";
         if (rule?.Parameters != null)
         {
-            if (rule.Parameters.TryGetValue("taskSubject", out var ts) && !string.IsNullOrWhiteSpace(ts))
+            if (
+                rule.Parameters.TryGetValue("taskSubject", out var ts)
+                && !string.IsNullOrWhiteSpace(ts)
+            )
                 taskSubject = ts;
-            if (rule.Parameters.TryGetValue("dueInDays", out var dd) && !string.IsNullOrWhiteSpace(dd))
+            if (
+                rule.Parameters.TryGetValue("dueInDays", out var dd)
+                && !string.IsNullOrWhiteSpace(dd)
+            )
                 dueInDays = dd;
         }
 
@@ -137,13 +193,15 @@ internal static class LeadWorkflowPostActionRunner
                 ActivityKind = SalesActivityKind.FollowUpLinked,
                 Summary = taskSubject,
                 BodyText = $"Auto-created workflow follow-up task (Due in {dueInDays} days)",
-                MetadataJson = JsonSerializer.Serialize(new
-                {
-                    autoCreatedByWorkflow = true,
-                    dueInDays,
-                    targetStageKey = targetStage?.StageKey ?? lead.StageKey,
-                    domainEventKey = evalResult.DomainEventToEmit,
-                }),
+                MetadataJson = JsonSerializer.Serialize(
+                    new
+                    {
+                        autoCreatedByWorkflow = true,
+                        dueInDays,
+                        targetStageKey = targetStage?.StageKey ?? lead.StageKey,
+                        domainEventKey = evalResult.DomainEventToEmit,
+                    }
+                ),
                 ContainsPii = false,
                 ActorUserId = callerUserId,
                 ActorDisplaySnapshot = currentUser.Username ?? "CRM Workflow Engine",
@@ -178,13 +236,16 @@ internal static class LeadWorkflowPostActionRunner
                 PartyId = lead.VerifiedPartyId ?? lead.OrganizationPartyId ?? lead.PersonPartyId,
                 ActivityKind = SalesActivityKind.StageMoved,
                 Summary = $"Workflow event emitted: {evalResult.DomainEventToEmit}",
-                BodyText = $"Dispatched domain event '{evalResult.DomainEventToEmit}' for stage '{stageLabel}'.",
-                MetadataJson = JsonSerializer.Serialize(new
-                {
-                    webhookEventEmitted = true,
-                    domainEventKey = evalResult.DomainEventToEmit,
-                    targetStageKey = targetStage?.StageKey ?? lead.StageKey,
-                }),
+                BodyText =
+                    $"Dispatched domain event '{evalResult.DomainEventToEmit}' for stage '{stageLabel}'.",
+                MetadataJson = JsonSerializer.Serialize(
+                    new
+                    {
+                        webhookEventEmitted = true,
+                        domainEventKey = evalResult.DomainEventToEmit,
+                        targetStageKey = targetStage?.StageKey ?? lead.StageKey,
+                    }
+                ),
                 ContainsPii = false,
                 ActorUserId = callerUserId,
                 ActorDisplaySnapshot = currentUser.Username ?? "CRM Workflow Engine",

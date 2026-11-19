@@ -104,7 +104,9 @@ public sealed partial class OtpService : IOtpService
     {
         // Offset windowStart because OtpCode exposes ExpiresAt rather than CreatedAt.
         var expiryMinutes = GetExpirationMinutes(purpose);
-        var windowStart = DateTime.UtcNow.AddMinutes(-(_settings.ResendWindowMinutes - expiryMinutes));
+        var windowStart = DateTime.UtcNow.AddMinutes(
+            -(_settings.ResendWindowMinutes - expiryMinutes)
+        );
         var recentCount = await _otpRepository.CountRecentAsync(
             email,
             (int)purpose,
@@ -157,14 +159,21 @@ public sealed partial class OtpService : IOtpService
                     return new OtpVerificationResult(false, "No valid verification code found");
 
                 if (otp.IsUsed)
-                    return new OtpVerificationResult(false, "Verification code has already been used");
+                    return new OtpVerificationResult(
+                        false,
+                        "Verification code has already been used"
+                    );
 
                 var now = DateTime.UtcNow;
                 if (otp.ExpiresAt <= now)
                     return new OtpVerificationResult(false, "Verification code has expired");
 
                 if (otp.Attempts >= otp.MaxAttempts)
-                    return new OtpVerificationResult(false, "Maximum verification attempts exceeded", 0);
+                    return new OtpVerificationResult(
+                        false,
+                        "Maximum verification attempts exceeded",
+                        0
+                    );
 
                 if (!MatchesCode(otp, code))
                 {
@@ -194,7 +203,11 @@ public sealed partial class OtpService : IOtpService
                     )
                 )
                 {
-                    return new OtpVerificationResult(false, "Verification code is no longer valid", 0);
+                    return new OtpVerificationResult(
+                        false,
+                        "Verification code is no longer valid",
+                        0
+                    );
                 }
 
                 return new OtpVerificationResult(true);

@@ -26,16 +26,17 @@ public sealed class DataExchangeNavigationAlignmentTests
         group.RequiresTenantContext.Should().BeTrue();
         group.FeatureFlag.Should().Be("DataTransfer.Access");
         group.Children.Should().HaveCount(3);
-        group.Children.Select(c => c.Route).Should().BeEquivalentTo(
-            "/data-exchange",
-            "/data-exchange/jobs",
-            "/data-exchange/presets"
-        );
-        group.Children.Should().AllSatisfy(c =>
-        {
-            c.RequiresTenantContext.Should().BeTrue();
-            c.FeatureFlag.Should().Be("DataTransfer.Access");
-        });
+        group
+            .Children.Select(c => c.Route)
+            .Should()
+            .BeEquivalentTo("/data-exchange", "/data-exchange/jobs", "/data-exchange/presets");
+        group
+            .Children.Should()
+            .AllSatisfy(c =>
+            {
+                c.RequiresTenantContext.Should().BeTrue();
+                c.FeatureFlag.Should().Be("DataTransfer.Access");
+            });
     }
 
     [Fact]
@@ -94,7 +95,10 @@ public sealed class DataExchangeNavigationAlignmentTests
             IsSystemProtectedAdmin: false,
             EnabledWorkspaces: [adminWs],
             ActiveMenuItems: [group, entitiesItem],
-            AdminPermissions: new HashSet<string>(["datatransfer.jobs.view"], StringComparer.OrdinalIgnoreCase),
+            AdminPermissions: new HashSet<string>(
+                ["datatransfer.jobs.view"],
+                StringComparer.OrdinalIgnoreCase
+            ),
             PlatformOnlyPermissions: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
             ExplicitlyHiddenByRole: new HashSet<Guid>(),
             OverridesByMenuItemId: new Dictionary<Guid, TenantMenuOverride>(),
@@ -102,23 +106,45 @@ public sealed class DataExchangeNavigationAlignmentTests
         );
 
         var r1 = await evaluator.EvaluateAsync(contextWithoutTenant, CancellationToken.None);
-        r1.RouteDescriptors.Should().ContainSingle(d =>
-            d.Route == "/data-exchange"
-            && d.AccessState == MenuAccessState.TenantContextRequired
-            && d.RequiresTenantContext);
+        r1.RouteDescriptors.Should()
+            .ContainSingle(d =>
+                d.Route == "/data-exchange"
+                && d.AccessState == MenuAccessState.TenantContextRequired
+                && d.RequiresTenantContext
+            );
 
         // Non-protected SuperAdmin drilled into tenant where DataTransfer.Access is disabled
-        featureChecker.IsEnabledAsync(tenantId, "DataTransfer.Access", Arg.Any<CancellationToken>()).Returns(false);
-        var r2 = await evaluator.EvaluateAsync(contextWithoutTenant with { EffectiveTenantId = tenantId }, CancellationToken.None);
-        r2.RouteDescriptors.Should().ContainSingle(d =>
-            d.Route == "/data-exchange"
-            && d.AccessState == MenuAccessState.FeatureDisabled
-            && d.RequiredFeature == "DataTransfer.Access");
+        featureChecker
+            .IsEnabledAsync(tenantId, "DataTransfer.Access", Arg.Any<CancellationToken>())
+            .Returns(false);
+        var r2 = await evaluator.EvaluateAsync(
+            contextWithoutTenant with
+            {
+                EffectiveTenantId = tenantId,
+            },
+            CancellationToken.None
+        );
+        r2.RouteDescriptors.Should()
+            .ContainSingle(d =>
+                d.Route == "/data-exchange"
+                && d.AccessState == MenuAccessState.FeatureDisabled
+                && d.RequiredFeature == "DataTransfer.Access"
+            );
 
         // Drilled into tenant where DataTransfer.Access is enabled
-        featureChecker.IsEnabledAsync(tenantId, "DataTransfer.Access", Arg.Any<CancellationToken>()).Returns(true);
-        var r3 = await evaluator.EvaluateAsync(contextWithoutTenant with { EffectiveTenantId = tenantId }, CancellationToken.None);
-        r3.RouteDescriptors.Should().ContainSingle(d =>
-            d.Route == "/data-exchange" && d.AccessState == MenuAccessState.Authorized);
+        featureChecker
+            .IsEnabledAsync(tenantId, "DataTransfer.Access", Arg.Any<CancellationToken>())
+            .Returns(true);
+        var r3 = await evaluator.EvaluateAsync(
+            contextWithoutTenant with
+            {
+                EffectiveTenantId = tenantId,
+            },
+            CancellationToken.None
+        );
+        r3.RouteDescriptors.Should()
+            .ContainSingle(d =>
+                d.Route == "/data-exchange" && d.AccessState == MenuAccessState.Authorized
+            );
     }
 }

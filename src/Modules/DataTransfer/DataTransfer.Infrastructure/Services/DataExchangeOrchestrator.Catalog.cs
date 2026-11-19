@@ -24,21 +24,32 @@ public sealed partial class DataExchangeOrchestrator
         if (tenantId == Guid.Empty)
         {
             return Result.Failure<IReadOnlyList<DataExchangeEntitySummaryDto>>(
-                Error.Validation("DataTransfer.TenantRequired", "Select a tenant context before opening Data Exchange Studio.")
+                Error.Validation(
+                    "DataTransfer.TenantRequired",
+                    "Select a tenant context before opening Data Exchange Studio."
+                )
             );
         }
 
         if (!await IsFeatureEnabledAsync(tenantId, "DataTransfer.Access", ct))
         {
             return Result.Failure<IReadOnlyList<DataExchangeEntitySummaryDto>>(
-                Error.Forbidden("FeatureDisabled", "Data Exchange Studio is not enabled for this edition.")
+                Error.Forbidden(
+                    "FeatureDisabled",
+                    "Data Exchange Studio is not enabled for this edition."
+                )
             );
         }
 
         var importStudioEnabled = await IsFeatureEnabledAsync(tenantId, "DataTransfer.Import", ct);
         var exportStudioEnabled = await IsFeatureEnabledAsync(tenantId, "DataTransfer.Export", ct);
 
-        var catalog = await LoadProviderCatalogAsync(tenantId, importStudioEnabled, exportStudioEnabled, ct);
+        var catalog = await LoadProviderCatalogAsync(
+            tenantId,
+            importStudioEnabled,
+            exportStudioEnabled,
+            ct
+        );
         var descriptorsByKey = catalog.ToDictionary(
             e => e.Descriptor.EntityKey,
             e => e.Descriptor,
@@ -121,12 +132,19 @@ public sealed partial class DataExchangeOrchestrator
         if (!await IsFeatureEnabledAsync(tenantId, "DataTransfer.Access", ct))
         {
             return Result.Failure<DataExchangeDescriptorResponseDto>(
-                Error.Forbidden("FeatureDisabled", "Data Exchange Studio is not enabled for this edition.")
+                Error.Forbidden(
+                    "FeatureDisabled",
+                    "Data Exchange Studio is not enabled for this edition."
+                )
             );
         }
 
         var provider = providerResult.Value;
-        var (effectiveDesc, restricted) = await BuildEffectiveDescriptorAsync(tenantId, provider, ct);
+        var (effectiveDesc, restricted) = await BuildEffectiveDescriptorAsync(
+            tenantId,
+            provider,
+            ct
+        );
         var quota = await GetEffectiveQuotaSnapshotAsync(tenantId, effectiveDesc, provider, ct);
 
         var importStudioEnabled = await IsFeatureEnabledAsync(tenantId, "DataTransfer.Import", ct);
@@ -153,7 +171,10 @@ public sealed partial class DataExchangeOrchestrator
         var canImport =
             importFeature
             && HasPerm(effectiveDesc.RequiredImportPermission)
-            && (HasPerm(effectiveDesc.RequiredCreatePermission) || HasPerm(effectiveDesc.RequiredUpdatePermission));
+            && (
+                HasPerm(effectiveDesc.RequiredCreatePermission)
+                || HasPerm(effectiveDesc.RequiredUpdatePermission)
+            );
         var canExport =
             exportFeature
             && HasPerm(effectiveDesc.RequiredExportPermission)
@@ -162,12 +183,24 @@ public sealed partial class DataExchangeOrchestrator
         if (!canImport && !canExport)
         {
             return Result.Failure<DataExchangeDescriptorResponseDto>(
-                Error.Forbidden("DataTransfer.Forbidden", "You do not hold required import or export permissions for this entity.")
+                Error.Forbidden(
+                    "DataTransfer.Forbidden",
+                    "You do not hold required import or export permissions for this entity."
+                )
             );
         }
 
-        var catalog = await LoadProviderCatalogAsync(tenantId, importStudioEnabled, exportStudioEnabled, ct);
-        var descriptorsByKey = catalog.ToDictionary(e => e.Descriptor.EntityKey, e => e.Descriptor, StringComparer.OrdinalIgnoreCase);
+        var catalog = await LoadProviderCatalogAsync(
+            tenantId,
+            importStudioEnabled,
+            exportStudioEnabled,
+            ct
+        );
+        var descriptorsByKey = catalog.ToDictionary(
+            e => e.Descriptor.EntityKey,
+            e => e.Descriptor,
+            StringComparer.OrdinalIgnoreCase
+        );
         descriptorsByKey[effectiveDesc.EntityKey] = effectiveDesc;
 
         var accessibleKeys = catalog

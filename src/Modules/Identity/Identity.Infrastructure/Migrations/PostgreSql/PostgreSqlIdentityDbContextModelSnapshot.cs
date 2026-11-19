@@ -1765,8 +1765,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("button_label");
 
                     b.Property<string>("ClaimMappingJson")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
                         .HasColumnName("claim_mapping_json");
 
                     b.Property<string>("ClientId")
@@ -1889,6 +1889,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("token_endpoint");
+
+                    b.Property<bool>("TrustIdpMfa")
+                        .HasColumnType("boolean")
+                        .HasColumnName("trust_idp_mfa");
 
                     b.Property<string>("UserInformationEndpoint")
                         .HasMaxLength(500)

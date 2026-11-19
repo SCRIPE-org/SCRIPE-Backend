@@ -12,10 +12,10 @@ namespace Identity.Application.Commands.Passkey;
 /// </summary>
 /// <param name="Identifier">Optional email/username for non-discoverable flow.</param>
 /// <param name="TenantId">Optional tenant-scoped login identifier.</param>
-public sealed record BeginPasskeyAuthenticationCommand(
-    string? Identifier,
-    string? TenantId
-) : ICommand<PasskeyAuthenticationOptions>, IInvalidatesCache, IIdempotentCommand
+public sealed record BeginPasskeyAuthenticationCommand(string? Identifier, string? TenantId)
+    : ICommand<PasskeyAuthenticationOptions>,
+        IInvalidatesCache,
+        IIdempotentCommand
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

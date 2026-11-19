@@ -10,7 +10,8 @@ namespace Marketplace.Application.Queries;
 /// Represents the GetMarketplaceCommissionSettingsQuery type.
 /// </summary>
 public sealed record GetMarketplaceCommissionSettingsQuery
-    : IQuery<Result<MarketplaceCommissionSettingsResponse>>, IRequireFeature
+    : IQuery<Result<MarketplaceCommissionSettingsResponse>>,
+        IRequireFeature
 {
     /// <inheritdoc />
     public string RequiredFeatureName => "Marketplace.Enabled";

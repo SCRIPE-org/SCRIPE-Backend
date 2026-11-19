@@ -1,5 +1,5 @@
-using Core.Infrastructure.Architecture;
 using Core.Domain.Primitives;
+using Core.Infrastructure.Architecture;
 
 namespace Venue.Infrastructure.Persistence.Seeding;
 
@@ -22,7 +22,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Pitch 1 (11v11 FIFA Grade Natural Turf)",
                 KindCode = "Football",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://images.unsplash.com/photo-1529900748604-07564a03e7a6?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1529900748604-07564a03e7a6?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -37,7 +38,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Athletics 400m Olympic Track",
                 KindCode = "Running/Athletics",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -52,7 +54,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Natural Turf Training Pitch B",
                 KindCode = "Football",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -67,7 +70,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Gezira 5-a-side Floodlit AstroTurf Pitch",
                 KindCode = "5-a-side",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://images.unsplash.com/photo-1575361204480-aadea25e6e68?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1575361204480-aadea25e6e68?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -82,7 +86,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Olympic 50m Swimming Pool (Lanes 1-8)",
                 KindCode = "Swimming",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://images.unsplash.com/photo-1519315901367-f34ff9154487?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1519315901367-f34ff9154487?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -97,7 +102,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Center Glass Showcourt / الملعب الزجاجي الرئيسي",
                 KindCode = "Squash",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -112,7 +118,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Standard Squash Court 1",
                 KindCode = "Squash",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -127,7 +134,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Al-Ahly Center Basketball Hardwood Arena",
                 KindCode = "Basketball",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://images.unsplash.com/photo-1519861531473-9200262188bf?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1519861531473-9200262188bf?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -142,7 +150,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Al-Ahly Championship Volleyball Hall",
                 KindCode = "Volleyball",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://images.unsplash.com/photo-1612872087720-bb876e2e67d1?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1612872087720-bb876e2e67d1?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -157,7 +166,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Al-Ahly Olympic Conditioning Box & Gym",
                 KindCode = "CrossFit/Gym",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=1200&q=80",
             },
             // ── AL-AHLY (Sheikh Zayed Branch) ──
             new()
@@ -173,7 +183,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Zayed Panoramic Padel Court 1",
                 KindCode = "Padel",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://images.unsplash.com/photo-1626248801379-51a0748a5f96?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1626248801379-51a0748a5f96?auto=format&fit=crop&w=1200&q=80",
             },
             new()
             {
@@ -188,7 +199,8 @@ public partial class VenueDevDataSeeder
                 ResourceName = "Zayed Panoramic Padel Court 2",
                 KindCode = "Padel",
                 TimeZone = "Africa/Cairo",
-                ImageUrl = "https://images.unsplash.com/photo-1599474924187-334a4ae5bd3c?auto=format&fit=crop&w=1200&q=80",
+                ImageUrl =
+                    "https://images.unsplash.com/photo-1599474924187-334a4ae5bd3c?auto=format&fit=crop&w=1200&q=80",
             },
         ];
 }

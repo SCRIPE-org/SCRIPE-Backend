@@ -31,6 +31,17 @@ public interface IRoleRepository : IRepository<Role, Guid>
     Task<bool> CodeExistsAsync(string code, Guid? excludeId = null, CancellationToken ct = default);
 
     /// <summary>
+    /// Checks whether a role code is already used within an explicit tenant scope (or platform scope
+    /// when <paramref name="tenantId"/> is null), bypassing ambient tenant query filters.
+    /// </summary>
+    Task<bool> CodeExistsAsync(
+        string code,
+        Guid? tenantId,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
     /// Returns the subset of requested role IDs that currently exists.
     /// Used by assignment flows to batch validate IDs and avoid duplicate junction rows.
     /// </summary>

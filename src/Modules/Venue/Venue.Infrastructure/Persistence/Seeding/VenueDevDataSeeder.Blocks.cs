@@ -1,5 +1,5 @@
-using Core.Infrastructure.Architecture;
 using Core.Domain.Primitives;
+using Core.Infrastructure.Architecture;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Venue.Domain.Entities;

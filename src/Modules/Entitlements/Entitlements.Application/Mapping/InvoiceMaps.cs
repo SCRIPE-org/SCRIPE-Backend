@@ -121,11 +121,7 @@ public static partial class InvoiceMaps
     /// <summary>
     /// Converts a domain <see cref="Invoice"/> entity into a flat <see cref="InvoiceMapModel"/>.
     /// </summary>
-    public static InvoiceMapModel ToModel(
-        this Invoice entity,
-        SecureIdMapper ids,
-        IMapper mapper
-    )
+    public static InvoiceMapModel ToModel(this Invoice entity, SecureIdMapper ids, IMapper mapper)
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ids);

@@ -54,12 +54,8 @@ public class TenantIsolationTests
         )
         {
             var tenantBRepo = new CatalogItemRepository(tenantBContext);
-            (await tenantBRepo.GetByIdAsync(itemId))
-                .Should()
-                .BeNull();
-            (await tenantBRepo.CodeExistsAsync("TENANT-A-ITEM"))
-                .Should()
-                .BeFalse();
+            (await tenantBRepo.GetByIdAsync(itemId)).Should().BeNull();
+            (await tenantBRepo.CodeExistsAsync("TENANT-A-ITEM")).Should().BeFalse();
         }
 
         await using (
@@ -70,9 +66,7 @@ public class TenantIsolationTests
         )
         {
             var tenantARepo = new CatalogItemRepository(tenantAContext);
-            (await tenantARepo.GetByIdAsync(itemId))
-                .Should()
-                .NotBeNull();
+            (await tenantARepo.GetByIdAsync(itemId)).Should().NotBeNull();
         }
     }
 

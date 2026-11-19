@@ -8,10 +8,13 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// </summary>
 public static partial class LoginThemeSeeder
 {
-    private static void AddStarterVibrantThemes(List<LoginTheme> themes, ref int order, DateTime now)
+    private static void AddStarterVibrantThemes(
+        List<LoginTheme> themes,
+        ref int order,
+        DateTime now
+    )
     {
-        themes.AddRange(
-            [
+        themes.AddRange([
             // ═══════════════════════════════════════════════════════════
             // STARTER TIER — Edition-gated, Level 1 (6 themes)
             // ═══════════════════════════════════════════════════════════
@@ -220,7 +223,6 @@ public static partial class LoginThemeSeeder
                     ),
                 }
             ),
-            ]
-        );
+        ]);
     }
 }

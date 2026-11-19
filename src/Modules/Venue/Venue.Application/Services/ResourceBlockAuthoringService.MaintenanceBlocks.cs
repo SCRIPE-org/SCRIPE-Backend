@@ -104,7 +104,11 @@ public sealed partial class ResourceBlockAuthoringService
         var snapshot = await _maintenance.GetSnapshotAsync(decrypted.Value, ct);
         if (snapshot is null)
             return NotFound("maintenance");
-        var versionCheck = ValidateConcurrencyToken(snapshot.RowVersion, expectedVersion, rowVersion);
+        var versionCheck = ValidateConcurrencyToken(
+            snapshot.RowVersion,
+            expectedVersion,
+            rowVersion
+        );
         if (!versionCheck.IsSuccess)
             return versionCheck.Error;
         var validated = await ResolveUpdateInputAsync(

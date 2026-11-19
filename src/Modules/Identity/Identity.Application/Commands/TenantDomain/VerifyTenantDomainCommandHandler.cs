@@ -6,6 +6,7 @@ using Core.Application.Localization;
 using Core.Application.Settings;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Options;
 
@@ -28,6 +29,8 @@ public sealed class VerifyTenantDomainCommandHandler
     private readonly IDnsVerificationService _dnsVerifier;
     private readonly ILocalizer _l;
     private readonly TenancySettings _tenancySettings;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IDataScopeService? _dataScopeService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="VerifyTenantDomainCommandHandler"/> class.
@@ -38,7 +41,9 @@ public sealed class VerifyTenantDomainCommandHandler
         IIdEncryptionService idEncryption,
         IDnsVerificationService dnsVerifier,
         ILocalizer l,
-        IOptions<TenancySettings> tenancySettings
+        IOptions<TenancySettings> tenancySettings,
+        ICurrentUser? currentUser = null,
+        IDataScopeService? dataScopeService = null
     )
     {
         _domainRepo = domainRepo;
@@ -47,6 +52,8 @@ public sealed class VerifyTenantDomainCommandHandler
         _dnsVerifier = dnsVerifier;
         _l = l;
         _tenancySettings = tenancySettings.Value;
+        _currentUser = currentUser;
+        _dataScopeService = dataScopeService;
     }
 
     /// <summary>
@@ -68,6 +75,34 @@ public sealed class VerifyTenantDomainCommandHandler
             return Error.NotFound(ErrorCodes.InvalidId, _l.NotFound("domain"));
         var tenantId = tenantIdDecrypted.Value;
         var domainId = domainIdDecrypted.Value;
+
+        if (_currentUser != null && !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser))
+        {
+            if (_dataScopeService != null)
+            {
+                var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+                    "tenants.update",
+                    ct
+                );
+                if (
+                    accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId)
+                    || (
+                        accessibleTenantIds == null
+                        && (
+                            !_currentUser.TenantId.HasValue
+                            || _currentUser.TenantId.Value != tenantId
+                        )
+                    )
+                )
+                {
+                    return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+                }
+            }
+            else if (!_currentUser.TenantId.HasValue || _currentUser.TenantId.Value != tenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+            }
+        }
 
         var domain = await _domainRepo.GetByIdAsync(domainId, ct: ct);
         if (domain == null || domain.TenantId != tenantId)

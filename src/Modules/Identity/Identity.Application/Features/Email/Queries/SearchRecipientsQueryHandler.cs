@@ -18,7 +18,10 @@ public sealed class SearchRecipientsQueryHandler
     /// <summary>
     /// Initializes a new instance of <see cref="SearchRecipientsQueryHandler"/>.
     /// </summary>
-    public SearchRecipientsQueryHandler(IAdminRepository adminRepo, IIdEncryptionService idEncryption)
+    public SearchRecipientsQueryHandler(
+        IAdminRepository adminRepo,
+        IIdEncryptionService idEncryption
+    )
     {
         _adminRepo = adminRepo;
         _idEncryption = idEncryption;

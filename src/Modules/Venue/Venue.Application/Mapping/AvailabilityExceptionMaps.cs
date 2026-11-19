@@ -52,8 +52,9 @@ public static partial class AvailabilityExceptionMaps
         return new AvailabilityExceptionModel
         {
             Id = ids is not null ? ids.Encrypt(entity.Id) : entity.Id.ToString("D"),
-            ResourceId =
-                ids is not null ? ids.Encrypt(entity.ResourceId) : entity.ResourceId.ToString("D"),
+            ResourceId = ids is not null
+                ? ids.Encrypt(entity.ResourceId)
+                : entity.ResourceId.ToString("D"),
             StartUtc = entity.StartUtc,
             EndUtc = entity.EndUtc,
             TimeZoneId = entity.TimeZoneId,

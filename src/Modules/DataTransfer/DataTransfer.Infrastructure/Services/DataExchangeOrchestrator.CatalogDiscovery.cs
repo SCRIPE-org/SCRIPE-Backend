@@ -45,19 +45,27 @@ public sealed partial class DataExchangeOrchestrator
             var moduleRequiredEnabled = await CheckCachedFeatureAsync(desc.RequiredFeatureKey);
 
             var canView = HasPerm(desc.RequiredViewPermission);
-            var canExport = exportStudioEnabled && moduleRequiredEnabled && HasPerm(desc.RequiredExportPermission) && canView;
+            var canExport =
+                exportStudioEnabled
+                && moduleRequiredEnabled
+                && HasPerm(desc.RequiredExportPermission)
+                && canView;
             var canImport =
                 importStudioEnabled
                 && moduleRequiredEnabled
                 && moduleImportEnabled
                 && HasPerm(desc.RequiredImportPermission)
-                && (HasPerm(desc.RequiredCreatePermission) || HasPerm(desc.RequiredUpdatePermission));
+                && (
+                    HasPerm(desc.RequiredCreatePermission) || HasPerm(desc.RequiredUpdatePermission)
+                );
 
             entries.Add(
                 new ProviderCatalogEntry(
                     Provider: provider,
                     Descriptor: desc,
-                    IsImportFeatureEnabled: importStudioEnabled && moduleImportEnabled && moduleRequiredEnabled,
+                    IsImportFeatureEnabled: importStudioEnabled
+                        && moduleImportEnabled
+                        && moduleRequiredEnabled,
                     IsExportFeatureEnabled: exportStudioEnabled && moduleRequiredEnabled,
                     CanImport: canImport,
                     CanExport: canExport
@@ -83,7 +91,9 @@ public sealed partial class DataExchangeOrchestrator
         {
             changed = false;
             var activeQuotaResources = clusterKeys
-                .Select(k => descriptorsByKey.TryGetValue(k, out var d) ? d.QuotaResourceType : null)
+                .Select(k =>
+                    descriptorsByKey.TryGetValue(k, out var d) ? d.QuotaResourceType : null
+                )
                 .Where(r => !string.IsNullOrWhiteSpace(r))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -93,7 +103,9 @@ public sealed partial class DataExchangeOrchestrator
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             var referencedParents = clusterKeys
-                .SelectMany(k => descriptorsByKey.TryGetValue(k, out var d) ? d.ParentEntityKeys : [])
+                .SelectMany(k =>
+                    descriptorsByKey.TryGetValue(k, out var d) ? d.ParentEntityKeys : []
+                )
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             foreach (var (key, desc) in descriptorsByKey)
@@ -110,7 +122,12 @@ public sealed partial class DataExchangeOrchestrator
                     !string.IsNullOrWhiteSpace(desc.QuotaFeatureKey)
                     && activeQuotaFeatures.Contains(desc.QuotaFeatureKey!);
 
-                if (isChildOfCluster || isParentOfCluster || sharesQuotaResource || sharesQuotaFeature)
+                if (
+                    isChildOfCluster
+                    || isParentOfCluster
+                    || sharesQuotaResource
+                    || sharesQuotaFeature
+                )
                 {
                     clusterKeys.Add(key);
                     changed = true;
@@ -126,7 +143,11 @@ public sealed partial class DataExchangeOrchestrator
         if (accessibleCluster.Count <= 1)
             return [];
 
-        var sortResult = DataExchangeMappingHelper.TryTopologicalSortSheets(accessibleCluster, k => k, descriptorsByKey);
+        var sortResult = DataExchangeMappingHelper.TryTopologicalSortSheets(
+            accessibleCluster,
+            k => k,
+            descriptorsByKey
+        );
         return sortResult.IsSuccess ? sortResult.Value : accessibleCluster;
     }
 }

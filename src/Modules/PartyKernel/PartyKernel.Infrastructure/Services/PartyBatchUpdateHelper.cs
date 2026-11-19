@@ -37,11 +37,29 @@ internal static class PartyBatchUpdateHelper
 
         foreach (var chunk in distinctIds.Chunk(200))
         {
-            foreach (var p in await dbContext.Parties.Where(x => x.TenantId == tenantId && !x.IsDeleted && chunk.Contains(x.Id)).ToListAsync(cancellationToken))
+            foreach (
+                var p in await dbContext
+                    .Parties.Where(x =>
+                        x.TenantId == tenantId && !x.IsDeleted && chunk.Contains(x.Id)
+                    )
+                    .ToListAsync(cancellationToken)
+            )
                 partiesById[p.Id] = p;
-            foreach (var o in await dbContext.PartyOrganizations.Where(x => x.TenantId == tenantId && !x.IsDeleted && chunk.Contains(x.PartyId)).ToListAsync(cancellationToken))
+            foreach (
+                var o in await dbContext
+                    .PartyOrganizations.Where(x =>
+                        x.TenantId == tenantId && !x.IsDeleted && chunk.Contains(x.PartyId)
+                    )
+                    .ToListAsync(cancellationToken)
+            )
                 orgsByPartyId[o.PartyId] = o;
-            foreach (var person in await dbContext.PartyPeople.Where(x => x.TenantId == tenantId && !x.IsDeleted && chunk.Contains(x.PartyId)).ToListAsync(cancellationToken))
+            foreach (
+                var person in await dbContext
+                    .PartyPeople.Where(x =>
+                        x.TenantId == tenantId && !x.IsDeleted && chunk.Contains(x.PartyId)
+                    )
+                    .ToListAsync(cancellationToken)
+            )
                 peopleByPartyId[person.PartyId] = person;
         }
 
@@ -59,7 +77,10 @@ internal static class PartyBatchUpdateHelper
                 party.ModifiedBy = actorId;
             }
 
-            if (party.Type == PartyType.Organization && orgsByPartyId.TryGetValue(partyId, out var org))
+            if (
+                party.Type == PartyType.Organization
+                && orgsByPartyId.TryGetValue(partyId, out var org)
+            )
             {
                 if (!string.Equals(org.LegalName, cleanName, StringComparison.Ordinal))
                 {
@@ -68,7 +89,10 @@ internal static class PartyBatchUpdateHelper
                     org.ModifiedBy = actorId;
                 }
             }
-            else if (party.Type == PartyType.Person && peopleByPartyId.TryGetValue(partyId, out var person))
+            else if (
+                party.Type == PartyType.Person
+                && peopleByPartyId.TryGetValue(partyId, out var person)
+            )
             {
                 if (!string.Equals(person.FullName, cleanName, StringComparison.Ordinal))
                 {

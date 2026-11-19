@@ -35,11 +35,7 @@ public sealed class AwsS3BlobStorage : IBlobStorage, IDisposable
 
     private IAmazonS3 CreateClient()
     {
-        var config = new AmazonS3Config
-        {
-            MaxErrorRetry = 2,
-            Timeout = TimeSpan.FromSeconds(15),
-        };
+        var config = new AmazonS3Config { MaxErrorRetry = 2, Timeout = TimeSpan.FromSeconds(15) };
 
         if (!string.IsNullOrWhiteSpace(_settings.ConnectionString))
         {
@@ -210,7 +206,9 @@ public sealed class AwsS3BlobStorage : IBlobStorage, IDisposable
             _ensuredBuckets.TryAdd(bucket, true);
         }
         catch (AmazonS3Exception ex)
-            when (ex.StatusCode == HttpStatusCode.Forbidden || ex.StatusCode == HttpStatusCode.Conflict)
+            when (ex.StatusCode == HttpStatusCode.Forbidden
+                || ex.StatusCode == HttpStatusCode.Conflict
+            )
         {
             _logger.LogDebug(
                 ex,

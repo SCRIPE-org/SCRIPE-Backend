@@ -44,13 +44,21 @@ public sealed class AccountConcurrencyTests
         var initialVersion = pref.RowVersion!.ToArray();
         var staleVersion = new byte[] { 9, 8, 7, 6 };
 
-        _ctx.SovereignRepo.GetOrCreatePreferenceAsync(adminId, tenantId, Arg.Any<CancellationToken>()).Returns(pref);
-        _ctx.SovereignRepo.GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>()).Returns(pref);
-        _ctx.Sender
-            .Send(Arg.Any<GetAccountPreferencesQuery>(), Arg.Any<CancellationToken>())
+        _ctx.SovereignRepo.GetOrCreatePreferenceAsync(
+                adminId,
+                tenantId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(pref);
+        _ctx.SovereignRepo.GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(pref);
+        _ctx.Sender.Send(Arg.Any<GetAccountPreferencesQuery>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
-                new GetAccountPreferencesQueryHandler(_ctx.CurrentUser, _ctx.SovereignRepo, _ctx.Localizer)
-                    .Handle(new GetAccountPreferencesQuery(), CancellationToken.None)
+                new GetAccountPreferencesQueryHandler(
+                    _ctx.CurrentUser,
+                    _ctx.SovereignRepo,
+                    _ctx.Localizer
+                ).Handle(new GetAccountPreferencesQuery(), CancellationToken.None)
             );
 
         var handler = new UpdateAccountPreferencesCommandHandler(
@@ -63,7 +71,10 @@ public sealed class AccountConcurrencyTests
 
         var conflictResult = await handler.Handle(
             new UpdateAccountPreferencesCommand(
-                new UpdateAccountPreferencesRequest(ThemeMode: "light") { RowVersion = staleVersion }
+                new UpdateAccountPreferencesRequest(ThemeMode: "light")
+                {
+                    RowVersion = staleVersion,
+                }
             ),
             CancellationToken.None
         );
@@ -77,7 +88,10 @@ public sealed class AccountConcurrencyTests
 
         var okResult = await handler.Handle(
             new UpdateAccountPreferencesCommand(
-                new UpdateAccountPreferencesRequest(ThemeMode: "light") { RowVersion = initialVersion }
+                new UpdateAccountPreferencesRequest(ThemeMode: "light")
+                {
+                    RowVersion = initialVersion,
+                }
             ),
             CancellationToken.None
         );
@@ -109,11 +123,21 @@ public sealed class AccountConcurrencyTests
             Email = "seif@scripe.org",
             PasswordHash = "hash",
         };
-        var secProfile = new AdminSecurityProfile { Id = Guid.NewGuid(), AdminId = adminId, TenantId = tenantId };
+        var secProfile = new AdminSecurityProfile
+        {
+            Id = Guid.NewGuid(),
+            AdminId = adminId,
+            TenantId = tenantId,
+        };
         var staleVersion = new byte[] { 1, 2, 3, 4 };
 
         _ctx.AdminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _ctx.SovereignRepo.GetOrCreateSecurityProfileAsync(adminId, tenantId, Arg.Any<CancellationToken>()).Returns(secProfile);
+        _ctx.SovereignRepo.GetOrCreateSecurityProfileAsync(
+                adminId,
+                tenantId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(secProfile);
 
         var handler = new UpdateAccountSecurityCommandHandler(
             _ctx.CurrentUser,
@@ -143,9 +167,13 @@ public sealed class AccountConcurrencyTests
         Assert.True(conflictResult.IsFailure);
         Assert.Equal(ErrorType.Conflict, conflictResult.Error.Type);
         Assert.Equal(ErrorCodes.ConcurrencyConflict, conflictResult.Error.Code);
-        await _ctx.RefreshTokenRepo
-            .DidNotReceive()
-            .RevokeAllForAdminAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _ctx
+            .RefreshTokenRepo.DidNotReceive()
+            .RevokeAllForAdminAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            );
         await _ctx.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -181,7 +209,14 @@ public sealed class AccountConcurrencyTests
         List<NotificationPreference> rows = [pref1, pref2];
         prefRepo.GetByUserIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(rows);
         notifRepo
-            .GetByUserIdAsync(adminId, Arg.Any<int>(), Arg.Any<int>(), Arg.Any<bool?>(), Arg.Any<NotificationCategory?>(), Arg.Any<CancellationToken>())
+            .GetByUserIdAsync(
+                adminId,
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<bool?>(),
+                Arg.Any<NotificationCategory?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns((new List<UserNotification>(), 0));
 
         var getHandler = new GetAccountNotificationsQueryHandler(
@@ -191,7 +226,10 @@ public sealed class AccountConcurrencyTests
             _ctx.IdEncryption,
             _ctx.Localizer
         );
-        var snapshot = await getHandler.Handle(new GetAccountNotificationsQuery(), CancellationToken.None);
+        var snapshot = await getHandler.Handle(
+            new GetAccountNotificationsQuery(),
+            CancellationToken.None
+        );
         Assert.True(snapshot.IsSuccess);
         Assert.NotNull(snapshot.Value.RowVersion);
 

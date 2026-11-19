@@ -72,31 +72,48 @@ public sealed partial class PlatformHealthService
                     {
                         Name = entry.Key,
                         Status = statusStr,
-                        Description = entry.Value.Description ?? $"{entry.Key} check is {statusStr}",
+                        Description =
+                            entry.Value.Description ?? $"{entry.Key} check is {statusStr}",
                         DurationMs = durationMs,
                         Tags = entry.Value.Tags.ToList(),
-                        Data = entry.Value.Data.Count > 0
-                            ? entry.Value.Data.ToDictionary(k => k.Key, v => v.Value?.ToString() ?? string.Empty)
-                            : null,
+                        Data =
+                            entry.Value.Data.Count > 0
+                                ? entry.Value.Data.ToDictionary(
+                                    k => k.Key,
+                                    v => v.Value?.ToString() ?? string.Empty
+                                )
+                                : null,
                     }
                 );
 
-                AddExternalDependencyIfMatched(externalDeps, entry.Key, entry.Value, statusStr, durationMs);
+                AddExternalDependencyIfMatched(
+                    externalDeps,
+                    entry.Key,
+                    entry.Value,
+                    statusStr,
+                    durationMs
+                );
 
                 if (entry.Value.Status != HealthStatus.Healthy)
                 {
                     incidents.Add(
                         new HealthIncidentDto
                         {
-                            Id = $"inc-{entry.Key.ToLowerInvariant()}-{DateTime.UtcNow.Ticks % 100000}",
+                            Id =
+                                $"inc-{entry.Key.ToLowerInvariant()}-{DateTime.UtcNow.Ticks % 100000}",
                             Title = $"{entry.Key} dependency {statusStr.ToLowerInvariant()}",
                             AffectedService = entry.Key,
-                            Severity = entry.Value.Status == HealthStatus.Unhealthy ? "Critical" : "Warning",
+                            Severity =
+                                entry.Value.Status == HealthStatus.Unhealthy
+                                    ? "Critical"
+                                    : "Warning",
                             Status = "Investigating",
-                            Description = entry.Value.Description ?? $"Service check returned {statusStr}",
-                            Impact = entry.Value.Status == HealthStatus.Unhealthy
-                                ? $"Service {entry.Key} is currently unavailable"
-                                : $"Service {entry.Key} is operating with degraded latency",
+                            Description =
+                                entry.Value.Description ?? $"Service check returned {statusStr}",
+                            Impact =
+                                entry.Value.Status == HealthStatus.Unhealthy
+                                    ? $"Service {entry.Key} is currently unavailable"
+                                    : $"Service {entry.Key} is operating with degraded latency",
                             DetectedAt = DateTime.UtcNow.AddMinutes(-12),
                         }
                     );
@@ -124,39 +141,51 @@ public sealed partial class PlatformHealthService
     {
         if (entry.Tags.Contains("smtp") || key.Contains("smtp", StringComparison.OrdinalIgnoreCase))
         {
-            externalDeps.Add(new ExternalDependencyDto
-            {
-                Name = "Email Delivery (SMTP)",
-                Category = "Messaging",
-                Status = statusStr,
-                LatencyMs = durationMs,
-                Description = entry.Description ?? "Outbound transactional email service",
-                LastCheckedAt = DateTime.UtcNow,
-            });
+            externalDeps.Add(
+                new ExternalDependencyDto
+                {
+                    Name = "Email Delivery (SMTP)",
+                    Category = "Messaging",
+                    Status = statusStr,
+                    LatencyMs = durationMs,
+                    Description = entry.Description ?? "Outbound transactional email service",
+                    LastCheckedAt = DateTime.UtcNow,
+                }
+            );
         }
-        else if (entry.Tags.Contains("storage") || key.Contains("storage", StringComparison.OrdinalIgnoreCase))
+        else if (
+            entry.Tags.Contains("storage")
+            || key.Contains("storage", StringComparison.OrdinalIgnoreCase)
+        )
         {
-            externalDeps.Add(new ExternalDependencyDto
-            {
-                Name = "Blob Object Storage",
-                Category = "Storage",
-                Status = statusStr,
-                LatencyMs = durationMs,
-                Description = entry.Description ?? "Cloud object media and asset storage",
-                LastCheckedAt = DateTime.UtcNow,
-            });
+            externalDeps.Add(
+                new ExternalDependencyDto
+                {
+                    Name = "Blob Object Storage",
+                    Category = "Storage",
+                    Status = statusStr,
+                    LatencyMs = durationMs,
+                    Description = entry.Description ?? "Cloud object media and asset storage",
+                    LastCheckedAt = DateTime.UtcNow,
+                }
+            );
         }
-        else if (entry.Tags.Contains("stripe") || key.Contains("stripe", StringComparison.OrdinalIgnoreCase))
+        else if (
+            entry.Tags.Contains("stripe")
+            || key.Contains("stripe", StringComparison.OrdinalIgnoreCase)
+        )
         {
-            externalDeps.Add(new ExternalDependencyDto
-            {
-                Name = "Payment Gateway (Stripe)",
-                Category = "Billing",
-                Status = statusStr,
-                LatencyMs = durationMs,
-                Description = entry.Description ?? "Webhook listeners and payment processing",
-                LastCheckedAt = DateTime.UtcNow,
-            });
+            externalDeps.Add(
+                new ExternalDependencyDto
+                {
+                    Name = "Payment Gateway (Stripe)",
+                    Category = "Billing",
+                    Status = statusStr,
+                    LatencyMs = durationMs,
+                    Description = entry.Description ?? "Webhook listeners and payment processing",
+                    LastCheckedAt = DateTime.UtcNow,
+                }
+            );
         }
     }
 }

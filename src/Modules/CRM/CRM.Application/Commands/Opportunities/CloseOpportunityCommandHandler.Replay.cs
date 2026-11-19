@@ -28,10 +28,11 @@ public sealed partial class CloseOpportunityCommandHandler
         OpportunityStatus toStatus;
         OpportunityStageTransitionKind transitionKind;
 
-        var pipeline = _pipelineRepository != null
-            ? await _pipelineRepository.GetByIdWithStagesAsync(opportunity.PipelineId, ct)
-                ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct)
-            : null;
+        var pipeline =
+            _pipelineRepository != null
+                ? await _pipelineRepository.GetByIdWithStagesAsync(opportunity.PipelineId, ct)
+                    ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct)
+                : null;
 
         if (request.Outcome == OpportunityStatus.Won)
         {

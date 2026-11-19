@@ -53,7 +53,10 @@ public sealed class ModuleSecurityRefusalTests
             .WithPermissions("dashboard.view");
 
         var handler = new GetSubscriptionDashboardQueryHandler(repo, caller, dataScope);
-        var result = await handler.Handle(new GetSubscriptionDashboardQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetSubscriptionDashboardQuery(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("Dashboard.GlobalAccessDenied");
@@ -82,12 +85,14 @@ public sealed class ModuleSecurityRefusalTests
             .WithPermissions("dashboard.view", "dashboard.view_system");
 
         var handler = new GetSubscriptionDashboardQueryHandler(repo, caller, dataScope);
-        var result = await handler.Handle(new GetSubscriptionDashboardQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetSubscriptionDashboardQuery(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         await repo.DidNotReceive().GetAllActiveAsync(Arg.Any<CancellationToken>());
-        await repo
-            .Received(1)
+        await repo.Received(1)
             .GetActiveByTenantIdsAsync(
                 Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 1 && ids.Contains(TenantA)),
                 Arg.Any<CancellationToken>()
@@ -112,12 +117,14 @@ public sealed class ModuleSecurityRefusalTests
             .WithTenantContext(TenantB);
 
         var handler = new GetSubscriptionDashboardQueryHandler(repo, caller, dataScope);
-        var result = await handler.Handle(new GetSubscriptionDashboardQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetSubscriptionDashboardQuery(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         await repo.DidNotReceive().GetAllActiveAsync(Arg.Any<CancellationToken>());
-        await repo
-            .Received(1)
+        await repo.Received(1)
             .GetActiveByTenantIdsAsync(
                 Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 1 && ids.Contains(TenantB)),
                 Arg.Any<CancellationToken>()
@@ -148,13 +155,18 @@ public sealed class ModuleSecurityRefusalTests
             logger
         );
         var result = await handler.Handle(
-            new CreateWebhookSubscriptionCommand("https://example.com/hook", null, ["user.created"]),
+            new CreateWebhookSubscriptionCommand(
+                "https://example.com/hook",
+                null,
+                ["user.created"]
+            ),
             CancellationToken.None
         );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("Webhook.Unauthorized");
-        await repo.DidNotReceive().AddAsync(Arg.Any<WebhookSubscription>(), Arg.Any<CancellationToken>());
+        await repo.DidNotReceive()
+            .AddAsync(Arg.Any<WebhookSubscription>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -163,15 +175,17 @@ public sealed class ModuleSecurityRefusalTests
         var globalId = Guid.NewGuid();
         var repo = Substitute.For<IWebhookRepository>();
         repo.GetByIdAsync(globalId, Arg.Any<CancellationToken>())
-            .Returns(new WebhookSubscription
-            {
-                Id = globalId,
-                TenantId = null,
-                Scope = WebhookScope.PlatformOnly,
-                Url = "https://global.example.test/hook",
-                Events = ["user.created"],
-                Secret = "abc",
-            });
+            .Returns(
+                new WebhookSubscription
+                {
+                    Id = globalId,
+                    TenantId = null,
+                    Scope = WebhookScope.PlatformOnly,
+                    Url = "https://global.example.test/hook",
+                    Events = ["user.created"],
+                    Secret = "abc",
+                }
+            );
 
         var idEnc = Substitute.For<IIdEncryptionService>();
         idEnc.TryDecrypt("enc_global").Returns(globalId);
@@ -212,8 +226,7 @@ public sealed class ModuleSecurityRefusalTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("Webhook.Unauthorized");
-        await repo
-            .DidNotReceive()
+        await repo.DidNotReceive()
             .GetPagedAsync(
                 Arg.Any<int>(),
                 Arg.Any<int>(),
@@ -242,8 +255,7 @@ public sealed class ModuleSecurityRefusalTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("Webhook.Unauthorized");
-        await repo
-            .DidNotReceive()
+        await repo.DidNotReceive()
             .GetHealthSummaryAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
     }
 
@@ -267,8 +279,7 @@ public sealed class ModuleSecurityRefusalTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("Webhook.Unauthorized");
-        await repo
-            .DidNotReceive()
+        await repo.DidNotReceive()
             .GetAllByTenantAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
     }
 
@@ -379,8 +390,7 @@ public sealed class ModuleSecurityRefusalTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("Marketplace.CrossTenantPurchaseAccessDenied");
-        await repo
-            .DidNotReceive()
+        await repo.DidNotReceive()
             .GetPagedAsync(
                 Arg.Any<int>(),
                 Arg.Any<int>(),

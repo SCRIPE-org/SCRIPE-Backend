@@ -9,13 +9,19 @@ namespace API.UnitTests.Middleware;
 
 public sealed class MustChangePasswordMiddlewareTests
 {
-    private static DefaultHttpContext CreateContext(string method, string path, params Claim[] claims)
+    private static DefaultHttpContext CreateContext(
+        string method,
+        string path,
+        params Claim[] claims
+    )
     {
         var context = new DefaultHttpContext();
         context.Request.Method = method;
         context.Request.Path = path;
         context.Response.Body = new MemoryStream();
-        context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType: "TestJwt"));
+        context.User = new ClaimsPrincipal(
+            new ClaimsIdentity(claims, authenticationType: "TestJwt")
+        );
         return context;
     }
 

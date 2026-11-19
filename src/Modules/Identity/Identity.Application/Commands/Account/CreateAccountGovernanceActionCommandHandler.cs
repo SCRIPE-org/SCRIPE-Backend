@@ -33,6 +33,7 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
     private readonly ITenantPermissionRepository? _tenantPermissionRepository;
     private readonly INotificationService? _notificationService;
     private readonly IFeatureChecker? _featureChecker;
+    private readonly IAdminPermissionCache? _permissionCache;
     private readonly ILogger<CreateAccountGovernanceActionCommandHandler>? _logger;
 
     /// <summary>
@@ -50,7 +51,8 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
         ITenantPermissionRepository? tenantPermissionRepository = null,
         INotificationService? notificationService = null,
         IFeatureChecker? featureChecker = null,
-        ILogger<CreateAccountGovernanceActionCommandHandler>? logger = null
+        ILogger<CreateAccountGovernanceActionCommandHandler>? logger = null,
+        IAdminPermissionCache? permissionCache = null
     )
     {
         _currentUser = currentUser;
@@ -65,6 +67,7 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
         _notificationService = notificationService;
         _featureChecker = featureChecker;
         _logger = logger;
+        _permissionCache = permissionCache;
     }
 
     /// <summary>
@@ -80,7 +83,10 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
 
         var p = request.Payload;
         if (p is null || string.IsNullOrWhiteSpace(p.ActionType))
-            return Error.Validation(ErrorCodes.ValidationFailed, "Governance action type is required.");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Governance action type is required."
+            );
 
         var actionType = p.ActionType.Trim();
         var isBreakGlass = IsBreakGlassAction(actionType);
@@ -110,13 +116,7 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
 
         if (isBreakGlass)
         {
-            return await HandleBreakGlassAsync(
-                caller,
-                grantorName,
-                p,
-                capability,
-                ct
-            );
+            return await HandleBreakGlassAsync(caller, grantorName, p, capability, ct);
         }
 
         return await HandleDelegationAsync(

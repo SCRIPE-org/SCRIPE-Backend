@@ -13,20 +13,14 @@ namespace CRM.Application.Commands.Accounts;
 /// </summary>
 public sealed partial class CreateAccountCommandHandler
 {
-    private async Task<Guid?> EnsurePartyIdAsync(
-        CreateAccountCommand request,
-        CancellationToken ct
-    )
+    private async Task<Guid?> EnsurePartyIdAsync(CreateAccountCommand request, CancellationToken ct)
     {
         if (!string.IsNullOrWhiteSpace(request.PartyId))
         {
             return _idEncryption.TryDecrypt(request.PartyId);
         }
 
-        if (
-            !string.IsNullOrWhiteSpace(request.OrganizationNameEn)
-            && _partyWriteFacade != null
-        )
+        if (!string.IsNullOrWhiteSpace(request.OrganizationNameEn) && _partyWriteFacade != null)
         {
             var ensuredPartyId = await _partyWriteFacade.EnsureOrganizationPartyAsync(
                 request.OrganizationNameEn.Trim(),

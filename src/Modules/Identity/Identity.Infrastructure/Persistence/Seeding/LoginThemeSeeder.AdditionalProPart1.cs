@@ -10,8 +10,7 @@ public static partial class LoginThemeSeeder
 {
     private static void AddAdditionalProPart1(List<LoginTheme> themes, ref int order, DateTime now)
     {
-        themes.AddRange(
-            [
+        themes.AddRange([
             // ═══════════════════════════════════════════════════════════
             // ADDITIONAL PROFESSIONAL TIER (6 more = 10 total)
             // ═══════════════════════════════════════════════════════════
@@ -209,7 +208,6 @@ public static partial class LoginThemeSeeder
                     ResetPassword = new("centered", "Plant New Roots", "Set a strong new password"),
                 }
             ),
-            ]
-        );
+        ]);
     }
 }

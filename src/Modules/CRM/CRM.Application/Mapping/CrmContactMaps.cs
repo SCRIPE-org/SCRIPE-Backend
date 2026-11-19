@@ -51,7 +51,8 @@ public static partial class CrmContactMaps
                 : null,
             PrimaryAccountNameEn = accountSummary?.LegalNameEn,
             PrimaryAccountNameAr = accountSummary?.LegalNameAr,
-            PersonLegalNameEn = personSummary?.LegalNameEn ?? $"Contact #{contact.Id.ToString()[..8]}",
+            PersonLegalNameEn =
+                personSummary?.LegalNameEn ?? $"Contact #{contact.Id.ToString()[..8]}",
             PersonLegalNameAr = personSummary?.LegalNameAr,
             JobTitleSnapshot = contact.JobTitleSnapshot,
             DepartmentName = contact.DepartmentName,
@@ -64,9 +65,10 @@ public static partial class CrmContactMaps
             CommercialNotes = contact.CommercialNotes,
             Email = email,
             Phone = phone,
-            RowVersion = contact.RowVersion != null
-                ? Convert.ToBase64String(contact.RowVersion)
-                : string.Empty,
+            RowVersion =
+                contact.RowVersion != null
+                    ? Convert.ToBase64String(contact.RowVersion)
+                    : string.Empty,
         };
     }
 
@@ -92,5 +94,6 @@ public static partial class CrmContactMaps
         CrmPartyMaskedSummaryDto? accountSummary = null,
         string? email = null,
         string? phone = null
-    ) => contact.ToModel(idEncryption, personSummary, accountSummary, email, phone).ToListResponse();
+    ) =>
+        contact.ToModel(idEncryption, personSummary, accountSummary, email, phone).ToListResponse();
 }

@@ -19,6 +19,7 @@ using Microsoft.Extensions.Options;
 using AdminEntity = Identity.Domain.Entities.Admin;
 
 namespace Identity.Application.Commands.Auth;
+
 /// <summary>
 /// Partial implementation of <see cref="AdminLoginCommandHandler"/>.
 /// </summary>
@@ -180,10 +181,11 @@ public sealed partial class AdminLoginCommandHandler
         if (admin.IsTwoFactorEnabled)
         {
             return new TokenResponse(
-                AccessToken: null!,
-                RefreshToken: null!,
+                AccessToken: string.Empty,
+                RefreshToken: string.Empty,
                 ExpiresAt: DateTime.MinValue,
-                Requires2FA: true
+                Requires2FA: true,
+                StaySignedIn: request.StaySignedIn
             );
         }
 
@@ -236,7 +238,6 @@ public sealed partial class AdminLoginCommandHandler
         admin.ResetFailedAttempts();
 
         await _unitOfWork.SaveChangesAsync(ct);
-
 
         return await BuildAuthenticatedTokenResponseAsync(
             admin,

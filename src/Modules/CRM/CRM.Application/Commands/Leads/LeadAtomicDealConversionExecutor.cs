@@ -53,19 +53,31 @@ internal static class LeadAtomicDealConversionExecutor
         }
 
         await ProvisionMissingPartiesAsync(lead, partyWriteFacade, ct);
-        await EnsureConvertedAccountAndContactRefsAsync(lead, tenantId, callerUserId, accountPartyRefRepository, contactPartyRefRepository, ct);
+        await EnsureConvertedAccountAndContactRefsAsync(
+            lead,
+            tenantId,
+            callerUserId,
+            accountPartyRefRepository,
+            contactPartyRefRepository,
+            ct
+        );
 
         dealPipeline ??= await pipelineRepository.EnsureDefaultPipelineAsync(ct);
         var firstDealStage = dealPipeline?.Stages.OrderBy(s => s.SortOrder).FirstOrDefault();
         var dealTitle = !string.IsNullOrWhiteSpace(request.ConvertDealTitle)
             ? request.ConvertDealTitle.Trim()
-            : (!string.IsNullOrWhiteSpace(lead.Title)
-                ? $"{lead.Title} - Deal"
-                : (!string.IsNullOrWhiteSpace(lead.ContactName)
-                    ? $"{lead.ContactName} - Deal"
-                    : "Lead Conversion Deal"));
+            : (
+                !string.IsNullOrWhiteSpace(lead.Title)
+                    ? $"{lead.Title} - Deal"
+                    : (
+                        !string.IsNullOrWhiteSpace(lead.ContactName)
+                            ? $"{lead.ContactName} - Deal"
+                            : "Lead Conversion Deal"
+                    )
+            );
 
-        var hasPrimaryContactParty = lead.PersonPartyId.HasValue && lead.PersonPartyId.Value != Guid.Empty;
+        var hasPrimaryContactParty =
+            lead.PersonPartyId.HasValue && lead.PersonPartyId.Value != Guid.Empty;
         var opp = new CrmOpportunity
         {
             Id = Guid.NewGuid(),
@@ -80,7 +92,9 @@ internal static class LeadAtomicDealConversionExecutor
             PipelineVersionSnapshot = dealPipeline?.Version > 0 ? dealPipeline.Version : 1,
             Status = OpportunityStatus.Open,
             EstimatedAmount = request.EstimatedValue ?? lead.EstimatedValue ?? 0m,
-            CurrencyCode = !string.IsNullOrWhiteSpace(request.Currency) ? request.Currency.Trim() : (lead.Currency ?? "SAR"),
+            CurrencyCode = !string.IsNullOrWhiteSpace(request.Currency)
+                ? request.Currency.Trim()
+                : (lead.Currency ?? "SAR"),
             PartyId = lead.VerifiedPartyId ?? lead.OrganizationPartyId ?? lead.PersonPartyId,
             AccountId = lead.AccountId,
             PrimaryContactRole = hasPrimaryContactParty ? "DecisionMaker" : null,
@@ -153,7 +167,12 @@ internal static class LeadAtomicDealConversionExecutor
         CancellationToken ct
     )
     {
-        if (partyWriteFacade == null || lead.VerifiedPartyId.HasValue || lead.OrganizationPartyId.HasValue || lead.PersonPartyId.HasValue)
+        if (
+            partyWriteFacade == null
+            || lead.VerifiedPartyId.HasValue
+            || lead.OrganizationPartyId.HasValue
+            || lead.PersonPartyId.HasValue
+        )
             return;
 
         var orgName = !string.IsNullOrWhiteSpace(lead.CompanyName)
@@ -174,14 +193,31 @@ internal static class LeadAtomicDealConversionExecutor
         if (targetPartyForContacts.HasValue && targetPartyForContacts.Value != Guid.Empty)
         {
             if (!string.IsNullOrWhiteSpace(lead.Email))
-                await partyWriteFacade.EnsureContactPointAsync(targetPartyForContacts.Value, "Email", lead.Email, true, ct);
+                await partyWriteFacade.EnsureContactPointAsync(
+                    targetPartyForContacts.Value,
+                    "Email",
+                    lead.Email,
+                    true,
+                    ct
+                );
             if (!string.IsNullOrWhiteSpace(lead.Phone))
-                await partyWriteFacade.EnsureContactPointAsync(targetPartyForContacts.Value, "Phone", lead.Phone, false, ct);
+                await partyWriteFacade.EnsureContactPointAsync(
+                    targetPartyForContacts.Value,
+                    "Phone",
+                    lead.Phone,
+                    false,
+                    ct
+                );
         }
 
         if (provisionedOrg.HasValue && provisionedPerson.HasValue)
         {
-            await partyWriteFacade.EnsureRelationshipAsync(provisionedPerson.Value, provisionedOrg.Value, "PrimaryContact", ct);
+            await partyWriteFacade.EnsureRelationshipAsync(
+                provisionedPerson.Value,
+                provisionedOrg.Value,
+                "PrimaryContact",
+                ct
+            );
         }
 
         if (provisionedOrg.HasValue || provisionedPerson.HasValue)
@@ -197,10 +233,21 @@ internal static class LeadAtomicDealConversionExecutor
         CancellationToken ct
     )
     {
-        if (!lead.AccountId.HasValue && lead.OrganizationPartyId.HasValue && accountPartyRefRepository != null)
+        if (
+            !lead.AccountId.HasValue
+            && lead.OrganizationPartyId.HasValue
+            && accountPartyRefRepository != null
+        )
         {
-            var existingAccount = await accountPartyRefRepository.GetByPartyIdAsync(lead.OrganizationPartyId.Value, ct);
-            if (existingAccount != null && !existingAccount.IsDeleted && existingAccount.TenantId == tenantId)
+            var existingAccount = await accountPartyRefRepository.GetByPartyIdAsync(
+                lead.OrganizationPartyId.Value,
+                ct
+            );
+            if (
+                existingAccount != null
+                && !existingAccount.IsDeleted
+                && existingAccount.TenantId == tenantId
+            )
             {
                 lead.AccountId = existingAccount.Id;
             }
@@ -220,10 +267,21 @@ internal static class LeadAtomicDealConversionExecutor
             }
         }
 
-        if (!lead.ConvertedContactId.HasValue && lead.PersonPartyId.HasValue && contactPartyRefRepository != null)
+        if (
+            !lead.ConvertedContactId.HasValue
+            && lead.PersonPartyId.HasValue
+            && contactPartyRefRepository != null
+        )
         {
-            var existingContact = await contactPartyRefRepository.GetByPersonPartyIdAsync(lead.PersonPartyId.Value, ct);
-            if (existingContact != null && !existingContact.IsDeleted && existingContact.TenantId == tenantId)
+            var existingContact = await contactPartyRefRepository.GetByPersonPartyIdAsync(
+                lead.PersonPartyId.Value,
+                ct
+            );
+            if (
+                existingContact != null
+                && !existingContact.IsDeleted
+                && existingContact.TenantId == tenantId
+            )
             {
                 lead.ConvertedContactId = existingContact.Id;
             }

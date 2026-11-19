@@ -12,8 +12,5 @@ public interface IAccountPrincipalContextResolver
     /// <summary>
     /// Computes canonical principal context for the supplied administrator entity.
     /// </summary>
-    Task<AccountPrincipalContextDto> ResolveAsync(
-        Admin admin,
-        CancellationToken ct = default
-    );
+    Task<AccountPrincipalContextDto> ResolveAsync(Admin admin, CancellationToken ct = default);
 }

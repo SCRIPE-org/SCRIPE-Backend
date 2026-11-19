@@ -6,6 +6,7 @@ using Core.Application.Localization;
 using Core.Application.Settings;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Options;
 
@@ -26,6 +27,8 @@ public sealed class RemoveTenantDomainCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IDataScopeService? _dataScopeService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RemoveTenantDomainCommandHandler"/> class.
@@ -34,13 +37,17 @@ public sealed class RemoveTenantDomainCommandHandler
         ITenantDomainRepository domainRepo,
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
-        ILocalizer l
+        ILocalizer l,
+        ICurrentUser? currentUser = null,
+        IDataScopeService? dataScopeService = null
     )
     {
         _domainRepo = domainRepo;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
         _l = l;
+        _currentUser = currentUser;
+        _dataScopeService = dataScopeService;
     }
 
     /// <summary>
@@ -59,6 +66,34 @@ public sealed class RemoveTenantDomainCommandHandler
             return Error.NotFound(ErrorCodes.InvalidId, _l.NotFound("domain"));
         var tenantId = tenantIdDecrypted.Value;
         var domainId = domainIdDecrypted.Value;
+
+        if (_currentUser != null && !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser))
+        {
+            if (_dataScopeService != null)
+            {
+                var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+                    "tenants.update",
+                    ct
+                );
+                if (
+                    accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId)
+                    || (
+                        accessibleTenantIds == null
+                        && (
+                            !_currentUser.TenantId.HasValue
+                            || _currentUser.TenantId.Value != tenantId
+                        )
+                    )
+                )
+                {
+                    return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+                }
+            }
+            else if (!_currentUser.TenantId.HasValue || _currentUser.TenantId.Value != tenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+            }
+        }
 
         var domain = await _domainRepo.GetByIdAsync(domainId, ct: ct);
         if (domain == null || domain.TenantId != tenantId)

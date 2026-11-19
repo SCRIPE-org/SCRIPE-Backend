@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text.RegularExpressions;
 
 namespace Core.Application.Emails;
@@ -73,7 +73,7 @@ public enum EmailCanvas
 ///   • RTL-aware (Arabic): direction is emitted on every block-level table, never only on
 ///     &lt;html&gt;, because Gmail discards &lt;html&gt;/&lt;head&gt; and rewrites the body to a div.
 /// </summary>
-public static class ScripeEmailTheme
+public static partial class ScripeEmailTheme
 {
     // ── Dark palette (the override values under prefers-color-scheme: dark / Gmail's hooks) ──
     public const string Canvas = "#050506"; // Void — body and outer table
@@ -320,12 +320,9 @@ public static class ScripeEmailTheme
     //    of spaces between two tags on one line can be a meaningful word gap in caller content.
     //  • Neither expression can place two braces next to each other, which matters because
     //    component output is stored in Scriban templates where "{{" is executable syntax.
-    private static readonly Regex CommentRx = new(
-        @"(?<!\]>)<!--(?!\[if|<!\[endif)[\s\S]*?-->",
-        RegexOptions.Compiled
-    );
+    private static readonly Regex CommentRx = MyRegex();
 
-    private static readonly Regex IndentRx = new(@">\s*\n\s*<", RegexOptions.Compiled);
+    private static readonly Regex IndentRx = MyRegex1();
 
     private static string Minify(string html) =>
         IndentRx.Replace(CommentRx.Replace(html, string.Empty), "><").Trim();
@@ -837,4 +834,10 @@ public static class ScripeEmailTheme
         && (baseUri.Scheme == Uri.UriSchemeHttp || baseUri.Scheme == Uri.UriSchemeHttps)
             ? $"{baseUri.GetLeftPart(UriPartial.Path).TrimEnd('/')}/brand/app-logo-1024.png?v=1"
             : null;
+
+    [GeneratedRegex(@"(?<!\]>)<!--(?!\[if|<!\[endif)[\s\S]*?-->", RegexOptions.Compiled)]
+    private static partial Regex MyRegex();
+
+    [GeneratedRegex(@">\s*\n\s*<", RegexOptions.Compiled)]
+    private static partial Regex MyRegex1();
 }

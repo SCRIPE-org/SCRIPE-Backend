@@ -25,10 +25,12 @@ public sealed record SaveMenuOverrideCommand(
     /// Gets or sets the idempotency key for deduplicating retried requests.
     /// </summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>
     /// Gets the cache key prefixes invalidated when this command completes.
     /// </summary>
     public string[] CachePrefixesToInvalidate => ["MenuItems:"];
+
     /// <summary>
     /// Gets the feature flag required to execute this command.
     /// </summary>

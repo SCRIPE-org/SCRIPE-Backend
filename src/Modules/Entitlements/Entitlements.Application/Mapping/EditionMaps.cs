@@ -125,9 +125,8 @@ public static partial class EditionMaps
     /// <summary>
     /// Identity converter for edition feature lists.
     /// </summary>
-    public static List<EditionFeatureDto> IdentityEditionFeatures(
-        List<EditionFeatureDto> value
-    ) => value;
+    public static List<EditionFeatureDto> IdentityEditionFeatures(List<EditionFeatureDto> value) =>
+        value;
 
     /// <summary>
     /// Identity converter for edition price lists.
@@ -152,11 +151,7 @@ public static partial class EditionMaps
     /// <summary>
     /// Converts a domain <see cref="Edition"/> entity into a flat <see cref="EditionMapModel"/>.
     /// </summary>
-    public static EditionMapModel ToModel(
-        this Edition entity,
-        SecureIdMapper ids,
-        IMapper mapper
-    )
+    public static EditionMapModel ToModel(this Edition entity, SecureIdMapper ids, IMapper mapper)
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ids);
@@ -175,9 +170,12 @@ public static partial class EditionMaps
             IsRetired = entity.IsRetired,
             CreatedByTenantId = ids.Encrypt(entity.CreatedByTenantId),
             FallbackEditionId = ids.Encrypt(entity.FallbackEditionId),
-            FallbackEditionName = entity.FallbackEdition != null ? entity.FallbackEdition.Name : null,
+            FallbackEditionName =
+                entity.FallbackEdition != null ? entity.FallbackEdition.Name : null,
             OverflowPolicy = entity.OverflowPolicy.ToString(),
-            Features = mapper.Map<List<EditionFeatureDto>>(entity.Features.Where(ef => !ef.IsDeleted)),
+            Features = mapper.Map<List<EditionFeatureDto>>(
+                entity.Features.Where(ef => !ef.IsDeleted)
+            ),
             Prices =
                 entity.Prices != null
                     ? entity

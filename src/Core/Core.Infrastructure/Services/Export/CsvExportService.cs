@@ -48,7 +48,9 @@ public sealed class CsvExportService
         foreach (var row in data.Rows)
         {
             ct.ThrowIfCancellationRequested();
-            csv.WriteField(CsvFormulaGuard.Neutralize(row.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")));
+            csv.WriteField(
+                CsvFormulaGuard.Neutralize(row.Timestamp.ToString("yyyy-MM-dd HH:mm:ss"))
+            );
             csv.WriteField(CsvFormulaGuard.Neutralize(row.EventType));
             csv.WriteField(CsvFormulaGuard.Neutralize(row.HttpMethod));
             csv.WriteField(CsvFormulaGuard.Neutralize(row.Endpoint));

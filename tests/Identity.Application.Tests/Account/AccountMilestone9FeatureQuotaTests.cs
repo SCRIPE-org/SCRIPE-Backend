@@ -25,20 +25,23 @@ public sealed class AccountMilestone9FeatureQuotaTests
     private readonly IQuotaCounterService _quotaCounter = Substitute.For<IQuotaCounterService>();
 
     [Fact]
-    public async Task GetAccountContext_PlatformAdmin_ShouldGateExternalSsoByConfiguredIdpCount()
+    public async Task GetAccountContext_PlatformAdmin_ShouldKeepExternalSsoEnabledEvenWithoutLinks()
     {
         var adminId = Guid.NewGuid();
         var admin = CreateAdmin(adminId, tenantId: null, isSuperAdmin: true);
         SetupContextMocks(adminId, admin, idps: []);
 
         var handler = CreateContextHandler();
-        var withoutIdps = await handler.Handle(new GetAccountContextQuery(), CancellationToken.None);
+        var withoutIdps = await handler.Handle(
+            new GetAccountContextQuery(),
+            CancellationToken.None
+        );
 
         Assert.True(withoutIdps.IsSuccess);
         Assert.NotNull(withoutIdps.Value.FeatureFlags);
         Assert.True(withoutIdps.Value.FeatureFlags!.IntegrationsEnabled);
         Assert.True(withoutIdps.Value.FeatureFlags.TwoFactorEnabled);
-        Assert.False(withoutIdps.Value.FeatureFlags.ExternalSsoEnabled);
+        // Catch-22 fix: Platform Admin never hides the Enterprise SSO capability just because\n        // zero providers are linked yet — the Account Console renders real DB providers or an empty state.\n        Assert.True(withoutIdps.Value.FeatureFlags.ExternalSsoEnabled);
         Assert.True(withoutIdps.Value.FeatureFlags.VacationDelegationEnabled);
         Assert.False(withoutIdps.Value.FeatureFlags.PlanAndQuotasEnabled);
 
@@ -82,13 +85,35 @@ public sealed class AccountMilestone9FeatureQuotaTests
         var admin = CreateAdmin(adminId, tenantId, isSuperAdmin: false);
         SetupContextMocks(adminId, admin, idps: []);
 
-        _featureChecker.IsEnabledAsync(tenantId, "Integrations.Access", Arg.Any<CancellationToken>()).Returns(integrationsOn);
-        _featureChecker.IsEnabledAsync(tenantId, "Integrations.Enabled", Arg.Any<CancellationToken>()).Returns(integrationsOn);
-        _featureChecker.IsEnabledAsync(tenantId, "Integrations.ApiKeys.Enabled", Arg.Any<CancellationToken>()).Returns(integrationsOn);
-        _featureChecker.IsEnabledAsync(tenantId, "Identity.2FA.Enabled", Arg.Any<CancellationToken>()).Returns(twoFactorOn);
-        _featureChecker.IsEnabledAsync(tenantId, "Identity.ExternalLogin.Enabled", Arg.Any<CancellationToken>()).Returns(ssoOn);
-        _featureChecker.IsEnabledAsync(tenantId, "Identity.IdentityProviders.Enabled", Arg.Any<CancellationToken>()).Returns(ssoOn);
-        _featureChecker.IsEnabledAsync(tenantId, "Identity.VacationDelegation", Arg.Any<CancellationToken>()).Returns(delegationOn);
+        _featureChecker
+            .IsEnabledAsync(tenantId, "Integrations.Access", Arg.Any<CancellationToken>())
+            .Returns(integrationsOn);
+        _featureChecker
+            .IsEnabledAsync(tenantId, "Integrations.Enabled", Arg.Any<CancellationToken>())
+            .Returns(integrationsOn);
+        _featureChecker
+            .IsEnabledAsync(tenantId, "Integrations.ApiKeys.Enabled", Arg.Any<CancellationToken>())
+            .Returns(integrationsOn);
+        _featureChecker
+            .IsEnabledAsync(tenantId, "Identity.2FA.Enabled", Arg.Any<CancellationToken>())
+            .Returns(twoFactorOn);
+        _featureChecker
+            .IsEnabledAsync(
+                tenantId,
+                "Identity.ExternalLogin.Enabled",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ssoOn);
+        _featureChecker
+            .IsEnabledAsync(
+                tenantId,
+                "Identity.IdentityProviders.Enabled",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ssoOn);
+        _featureChecker
+            .IsEnabledAsync(tenantId, "Identity.VacationDelegation", Arg.Any<CancellationToken>())
+            .Returns(delegationOn);
 
         var handler = CreateContextHandler();
         var result = await handler.Handle(new GetAccountContextQuery(), CancellationToken.None);
@@ -113,10 +138,26 @@ public sealed class AccountMilestone9FeatureQuotaTests
         _ctx.AdminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _ctx.PasskeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
 
-        _featureChecker.IsEnabledAsync(tenantId, "Identity.2FA.Enabled", Arg.Any<CancellationToken>()).Returns(false);
-        _featureChecker.IsEnabledAsync(tenantId, "Identity.ExternalLogin.Enabled", Arg.Any<CancellationToken>()).Returns(false);
-        _featureChecker.IsEnabledAsync(tenantId, "Identity.IdentityProviders.Enabled", Arg.Any<CancellationToken>()).Returns(false);
-        _featureChecker.IsEnabledAsync(tenantId, "Identity.SecurityPage.Enabled", Arg.Any<CancellationToken>()).Returns(false);
+        _featureChecker
+            .IsEnabledAsync(tenantId, "Identity.2FA.Enabled", Arg.Any<CancellationToken>())
+            .Returns(false);
+        _featureChecker
+            .IsEnabledAsync(
+                tenantId,
+                "Identity.ExternalLogin.Enabled",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(false);
+        _featureChecker
+            .IsEnabledAsync(
+                tenantId,
+                "Identity.IdentityProviders.Enabled",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(false);
+        _featureChecker
+            .IsEnabledAsync(tenantId, "Identity.SecurityPage.Enabled", Arg.Any<CancellationToken>())
+            .Returns(false);
 
         var secHandler = new GetAccountSecurityQueryHandler(
             _ctx.CurrentUser,
@@ -129,18 +170,42 @@ public sealed class AccountMilestone9FeatureQuotaTests
             _ctx.Localizer,
             _featureChecker
         );
-        var secResult = await secHandler.Handle(new GetAccountSecurityQuery(), CancellationToken.None);
+        var secResult = await secHandler.Handle(
+            new GetAccountSecurityQuery(),
+            CancellationToken.None
+        );
         Assert.True(secResult.IsSuccess);
         Assert.False(secResult.Value.IsTwoFactorFeatureEnabled);
         Assert.False(secResult.Value.IsSsoFeatureEnabled);
         Assert.False(secResult.Value.IsSecurityPageEnabled);
 
         var tfa = Substitute.For<ITfaService>();
-        var enableHandler = new Enable2FACommandHandler(_ctx.AdminRepo, tfa, _ctx.UnitOfWork, _ctx.AuditService, _ctx.Localizer, _featureChecker);
-        var confirmHandler = new Confirm2FACommandHandler(_ctx.AdminRepo, tfa, _ctx.UnitOfWork, _ctx.AuditService, _ctx.Localizer, _ctx.NotificationService, _featureChecker);
+        var enableHandler = new Enable2FACommandHandler(
+            _ctx.AdminRepo,
+            tfa,
+            _ctx.UnitOfWork,
+            _ctx.AuditService,
+            _ctx.Localizer,
+            _featureChecker
+        );
+        var confirmHandler = new Confirm2FACommandHandler(
+            _ctx.AdminRepo,
+            tfa,
+            _ctx.UnitOfWork,
+            _ctx.AuditService,
+            _ctx.Localizer,
+            _ctx.NotificationService,
+            _featureChecker
+        );
 
-        var enableRes = await enableHandler.Handle(new Enable2FACommand(adminId), CancellationToken.None);
-        var confirmRes = await confirmHandler.Handle(new Confirm2FACommand(adminId, "123456"), CancellationToken.None);
+        var enableRes = await enableHandler.Handle(
+            new Enable2FACommand(adminId),
+            CancellationToken.None
+        );
+        var confirmRes = await confirmHandler.Handle(
+            new Confirm2FACommand(adminId, "123456"),
+            CancellationToken.None
+        );
 
         Assert.True(enableRes.IsFailure);
         Assert.Equal("Entitlements.FeatureDisabled", enableRes.Error.Code);
@@ -157,17 +222,39 @@ public sealed class AccountMilestone9FeatureQuotaTests
         var admin = CreateAdmin(adminId, tenantId, isSuperAdmin: false);
         SetupIntegrationsActor(adminId, tenantId, admin);
 
-        _featureChecker.IsEnabledAsync(tenantId, "Integrations.Access", Arg.Any<CancellationToken>()).Returns(true);
-        _featureChecker.IsEnabledAsync(tenantId, "Integrations.Enabled", Arg.Any<CancellationToken>()).Returns(true);
-        _featureChecker.IsEnabledAsync(tenantId, "Integrations.ApiKeys.Enabled", Arg.Any<CancellationToken>()).Returns(true);
-        _featureChecker.IsEnabledAsync(tenantId, "CRM.Enabled", Arg.Any<CancellationToken>()).Returns(false);
-        _featureChecker.IsEnabledAsync(tenantId, "Venue.Enabled", Arg.Any<CancellationToken>()).Returns(false);
-        _featureChecker.IsEnabledAsync(tenantId, "Analytics.Enabled", Arg.Any<CancellationToken>()).Returns(true);
-        _featureChecker.GetLimitAsync(tenantId, "Integrations.ApiKeys.MaxPerTenant", Arg.Any<CancellationToken>()).Returns(5);
-        _ctx.SovereignRepo.GetPersonalAccessTokensAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
+        _featureChecker
+            .IsEnabledAsync(tenantId, "Integrations.Access", Arg.Any<CancellationToken>())
+            .Returns(true);
+        _featureChecker
+            .IsEnabledAsync(tenantId, "Integrations.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
+        _featureChecker
+            .IsEnabledAsync(tenantId, "Integrations.ApiKeys.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
+        _featureChecker
+            .IsEnabledAsync(tenantId, "CRM.Enabled", Arg.Any<CancellationToken>())
+            .Returns(false);
+        _featureChecker
+            .IsEnabledAsync(tenantId, "Venue.Enabled", Arg.Any<CancellationToken>())
+            .Returns(false);
+        _featureChecker
+            .IsEnabledAsync(tenantId, "Analytics.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
+        _featureChecker
+            .GetLimitAsync(
+                tenantId,
+                "Integrations.ApiKeys.MaxPerTenant",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(5);
+        _ctx.SovereignRepo.GetPersonalAccessTokensAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns([]);
 
         var queryHandler = CreateIntegrationsHandler();
-        var queryRes = await queryHandler.Handle(new GetAccountIntegrationsQuery(), CancellationToken.None);
+        var queryRes = await queryHandler.Handle(
+            new GetAccountIntegrationsQuery(),
+            CancellationToken.None
+        );
 
         Assert.True(queryRes.IsSuccess);
         Assert.True(queryRes.Value.IntegrationsFeatureEnabled);
@@ -208,85 +295,275 @@ public sealed class AccountMilestone9FeatureQuotaTests
         );
 
         // 1. Starter tier -> blocked
-        _featureChecker.IsEnabledAsync(tenantId, "Integrations.Access", Arg.Any<CancellationToken>()).Returns(false);
+        _featureChecker
+            .IsEnabledAsync(tenantId, "Integrations.Access", Arg.Any<CancellationToken>())
+            .Returns(false);
         var starterAttempt = await createHandler.Handle(
-            new CreateAccountIntegrationItemCommand(new CreateAccountIntegrationItemRequest("PAT", "Starter PAT", ["analytics.read"])),
+            new CreateAccountIntegrationItemCommand(
+                new CreateAccountIntegrationItemRequest("PAT", "Starter PAT", ["analytics.read"])
+            ),
             CancellationToken.None
         );
         Assert.True(starterAttempt.IsFailure);
         Assert.Equal("Entitlements.FeatureDisabled", starterAttempt.Error.Code);
 
         // 2. Pro tier at limit (2/2) -> QuotaExceeded
-        _featureChecker.IsEnabledAsync(tenantId, "Integrations.Access", Arg.Any<CancellationToken>()).Returns(true);
-        _featureChecker.IsEnabledAsync(tenantId, "Integrations.Enabled", Arg.Any<CancellationToken>()).Returns(true);
-        _featureChecker.IsEnabledAsync(tenantId, "Integrations.ApiKeys.Enabled", Arg.Any<CancellationToken>()).Returns(true);
-        _featureChecker.IsEnabledAsync(tenantId, "Analytics.Enabled", Arg.Any<CancellationToken>()).Returns(true);
-        _featureChecker.GetLimitAsync(tenantId, "Integrations.ApiKeys.MaxPerTenant", Arg.Any<CancellationToken>()).Returns(2);
+        _featureChecker
+            .IsEnabledAsync(tenantId, "Integrations.Access", Arg.Any<CancellationToken>())
+            .Returns(true);
+        _featureChecker
+            .IsEnabledAsync(tenantId, "Integrations.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
+        _featureChecker
+            .IsEnabledAsync(tenantId, "Integrations.ApiKeys.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
+        _featureChecker
+            .IsEnabledAsync(tenantId, "Analytics.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
+        _featureChecker
+            .GetLimitAsync(
+                tenantId,
+                "Integrations.ApiKeys.MaxPerTenant",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(2);
 
         var activePats = new List<PersonalAccessToken>
         {
-            new() { Id = Guid.NewGuid(), AdminId = adminId, TenantId = tenantId, Name = "P1", TokenPrefix = "scr_pat_1", TokenHash = "h1", ExpiresAtUtc = DateTime.UtcNow.AddDays(30) },
-            new() { Id = Guid.NewGuid(), AdminId = adminId, TenantId = tenantId, Name = "P2", TokenPrefix = "scr_pat_2", TokenHash = "h2", ExpiresAtUtc = DateTime.UtcNow.AddDays(30) },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                TenantId = tenantId,
+                Name = "P1",
+                TokenPrefix = "scr_pat_1",
+                TokenHash = "h1",
+                ExpiresAtUtc = DateTime.UtcNow.AddDays(30),
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                TenantId = tenantId,
+                Name = "P2",
+                TokenPrefix = "scr_pat_2",
+                TokenHash = "h2",
+                ExpiresAtUtc = DateTime.UtcNow.AddDays(30),
+            },
         };
-        _ctx.SovereignRepo.GetPersonalAccessTokensAsync(adminId, Arg.Any<CancellationToken>()).Returns(activePats);
+        _ctx.SovereignRepo.GetPersonalAccessTokensAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(activePats);
 
         var quotaFull = await createHandler.Handle(
-            new CreateAccountIntegrationItemCommand(new CreateAccountIntegrationItemRequest("PAT", "Overflow PAT", ["analytics.read"])),
+            new CreateAccountIntegrationItemCommand(
+                new CreateAccountIntegrationItemRequest("PAT", "Overflow PAT", ["analytics.read"])
+            ),
             CancellationToken.None
         );
         Assert.True(quotaFull.IsFailure);
         Assert.Equal(ErrorCodes.QuotaExceeded, quotaFull.Error.Code);
 
         // 3. Under limit (1/2) -> succeeds and increments counter; revoke decrements counter
-        _ctx.SovereignRepo.GetPersonalAccessTokensAsync(adminId, Arg.Any<CancellationToken>()).Returns([activePats[0]]);
+        _ctx.SovereignRepo.GetPersonalAccessTokensAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns([activePats[0]]);
         var created = await createHandler.Handle(
-            new CreateAccountIntegrationItemCommand(new CreateAccountIntegrationItemRequest("PAT", "Analytics CLI", ["analytics.read"])),
+            new CreateAccountIntegrationItemCommand(
+                new CreateAccountIntegrationItemRequest("PAT", "Analytics CLI", ["analytics.read"])
+            ),
             CancellationToken.None
         );
         Assert.True(created.IsSuccess);
-        await _quotaCounter.Received(1).IncrementUsedAsync(tenantId, QuotaResourceTypes.ApiKey, Arg.Any<CancellationToken>());
+        await _quotaCounter
+            .Received(1)
+            .IncrementUsedAsync(tenantId, QuotaResourceTypes.ApiKey, Arg.Any<CancellationToken>());
 
-        _ctx.SovereignRepo.GetPersonalAccessTokenByIdAsync(activePats[0].Id, Arg.Any<CancellationToken>()).Returns(activePats[0]);
-        _ctx.SovereignRepo.RevokePersonalAccessTokenAsync(adminId, activePats[0].Id, Arg.Any<CancellationToken>()).Returns(true);
-        var deleted = await deleteHandler.Handle(new DeleteAccountIntegrationItemCommand("PAT", _ctx.IdEncryption.Encrypt(activePats[0].Id)), CancellationToken.None);
+        _ctx.SovereignRepo.GetPersonalAccessTokenByIdAsync(
+                activePats[0].Id,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(activePats[0]);
+        _ctx.SovereignRepo.RevokePersonalAccessTokenAsync(
+                adminId,
+                activePats[0].Id,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        var deleted = await deleteHandler.Handle(
+            new DeleteAccountIntegrationItemCommand(
+                "PAT",
+                _ctx.IdEncryption.Encrypt(activePats[0].Id)
+            ),
+            CancellationToken.None
+        );
         Assert.True(deleted.IsSuccess);
-        await _quotaCounter.Received(1).DecrementUsedAsync(tenantId, QuotaResourceTypes.ApiKey, Arg.Any<CancellationToken>());
+        await _quotaCounter
+            .Received(1)
+            .DecrementUsedAsync(tenantId, QuotaResourceTypes.ApiKey, Arg.Any<CancellationToken>());
     }
 
-    private void SetupContextMocks(Guid adminId, Admin admin, IReadOnlyList<AdminIdentityProviderLinkReadModel> idps)
+    private void SetupContextMocks(
+        Guid adminId,
+        Admin admin,
+        IReadOnlyList<AdminIdentityProviderLinkReadModel> idps
+    )
     {
         _ctx.CurrentUser.Id.Returns(adminId);
         _ctx.CurrentUser.TenantId.Returns(admin.TenantId);
         _ctx.AdminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _ctx.RefreshTokenRepo.GetActiveByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
+        _ctx.RefreshTokenRepo.GetActiveByAdminIdAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns([]);
         _ctx.PasskeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
-        _ctx.SovereignRepo.GetIdentityProvidersWithLinksAsync(adminId, null, Arg.Any<CancellationToken>()).Returns(idps);
+        _ctx.SovereignRepo.GetIdentityProvidersWithLinksAsync(
+                adminId,
+                null,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(idps);
     }
 
     private void SetupIntegrationsActor(Guid adminId, Guid tenantId, Admin admin)
     {
+        var crmPerm = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "crm.leads",
+            Action = "write",
+            RequiredModule = "CRM",
+        };
+        var venuePerm = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "venue.bookings",
+            Action = "read",
+            RequiredModule = "Venue",
+        };
+        var analyticsPerm = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "analytics",
+            Action = "read",
+            RequiredModule = "Analytics",
+        };
+
+        var roleId = Guid.NewGuid();
+        var role = new Role
+        {
+            Id = roleId,
+            TenantId = tenantId,
+            NameEn = "Integrations Role",
+            NameAr = "دور التكامل",
+            Code = "INTEGRATIONS_ROLE",
+            IsActive = true,
+            RolePermissions =
+            [
+                new RolePermission
+                {
+                    RoleId = roleId,
+                    PermissionId = crmPerm.Id,
+                    ScopeOverride = "own_tenant",
+                    Permission = crmPerm,
+                },
+                new RolePermission
+                {
+                    RoleId = roleId,
+                    PermissionId = venuePerm.Id,
+                    ScopeOverride = "own_tenant",
+                    Permission = venuePerm,
+                },
+                new RolePermission
+                {
+                    RoleId = roleId,
+                    PermissionId = analyticsPerm.Id,
+                    ScopeOverride = "own_tenant",
+                    Permission = analyticsPerm,
+                },
+            ],
+        };
+        admin.AdminRoles =
+        [
+            new AdminRole
+            {
+                AdminId = adminId,
+                RoleId = roleId,
+                TenantId = tenantId,
+                IsActive = true,
+                Role = role,
+            },
+        ];
+
         _ctx.CurrentUser.Id.Returns(adminId);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
-        _ctx.CurrentUser.Permissions.Returns(["crm.leads.write", "venue.bookings.read", "analytics.read"]);
-        _ctx.AdminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _ctx.SovereignRepo.GetIdentityProvidersWithLinksAsync(adminId, tenantId, Arg.Any<CancellationToken>()).Returns([]);
-        _ctx.PermissionRepo.GetFilteredAsync(null, null, Arg.Any<CancellationToken>()).Returns(
-        [
-            new Permission { Id = Guid.NewGuid(), Resource = "crm.leads", Action = "write", RequiredModule = "CRM" },
-            new Permission { Id = Guid.NewGuid(), Resource = "venue.bookings", Action = "read", RequiredModule = "Venue" },
-            new Permission { Id = Guid.NewGuid(), Resource = "analytics", Action = "read", RequiredModule = "Analytics" },
+        _ctx.CurrentUser.Permissions.Returns([
+            "crm.leads.write",
+            "venue.bookings.read",
+            "analytics.read",
         ]);
+        _ctx.AdminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _ctx.SovereignRepo.GetIdentityProvidersWithLinksAsync(
+                adminId,
+                tenantId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([]);
+        _ctx.PermissionRepo.GetFilteredAsync(null, null, Arg.Any<CancellationToken>())
+            .Returns([crmPerm, venuePerm, analyticsPerm]);
+        _ctx.TenantPermissionRepo.GetPermissionIdsForTenantAsync(
+                tenantId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([crmPerm.Id, venuePerm.Id, analyticsPerm.Id]);
     }
 
     private GetAccountContextQueryHandler CreateContextHandler() =>
-        new(_ctx.CurrentUser, _ctx.AdminRepo, _ctx.RefreshTokenRepo, _ctx.PasskeyRepo, _ctx.SovereignRepo, _ctx.SudoService, _ctx.Mapper, _ctx.Localizer, featureChecker: _featureChecker);
+        new(
+            _ctx.CurrentUser,
+            _ctx.AdminRepo,
+            _ctx.RefreshTokenRepo,
+            _ctx.PasskeyRepo,
+            _ctx.SovereignRepo,
+            _ctx.SudoService,
+            _ctx.Mapper,
+            _ctx.Localizer,
+            featureChecker: _featureChecker
+        );
 
     private GetAccountIntegrationsQueryHandler CreateIntegrationsHandler() =>
-        new(_ctx.CurrentUser, _ctx.SovereignRepo, _ctx.IdEncryption, _ctx.Localizer, _ctx.AdminRepo, _ctx.PermissionRepo, _ctx.TenantPermissionRepo, featureChecker: _featureChecker, quotaCounterService: _quotaCounter);
+        new(
+            _ctx.CurrentUser,
+            _ctx.SovereignRepo,
+            _ctx.IdEncryption,
+            _ctx.Localizer,
+            _ctx.AdminRepo,
+            _ctx.PermissionRepo,
+            _ctx.TenantPermissionRepo,
+            featureChecker: _featureChecker,
+            quotaCounterService: _quotaCounter
+        );
 
     private CreateAccountIntegrationItemCommandHandler CreateCreatePatHandler() =>
-        new(_ctx.CurrentUser, _ctx.SovereignRepo, _ctx.UnitOfWork, _ctx.IdEncryption, _ctx.AuditService, _ctx.Localizer, _ctx.NotificationService, _ctx.AdminRepo, _ctx.PermissionRepo, _ctx.TenantPermissionRepo, _featureChecker, _quotaCounter);
+        new(
+            _ctx.CurrentUser,
+            _ctx.SovereignRepo,
+            _ctx.UnitOfWork,
+            _ctx.IdEncryption,
+            _ctx.AuditService,
+            _ctx.Localizer,
+            _ctx.NotificationService,
+            _ctx.AdminRepo,
+            _ctx.PermissionRepo,
+            _ctx.TenantPermissionRepo,
+            _featureChecker,
+            _quotaCounter
+        );
 
     private static Admin CreateAdmin(Guid id, Guid? tenantId, bool isSuperAdmin) =>
-        new() { Id = id, TenantId = tenantId, IsSuperAdmin = isSuperAdmin, Username = "admin", Email = "admin@scripe.org", PasswordHash = "hash" };
+        new()
+        {
+            Id = id,
+            TenantId = tenantId,
+            IsSuperAdmin = isSuperAdmin,
+            Username = "admin",
+            Email = "admin@scripe.org",
+            PasswordHash = "hash",
+        };
 }

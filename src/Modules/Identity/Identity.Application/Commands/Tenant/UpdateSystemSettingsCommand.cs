@@ -31,7 +31,8 @@ public sealed record UpdateSystemSettingsCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when system defaults are updated.</summary>
-    public string[] CachePrefixesToInvalidate => ["SystemSettings:", "TenantBranding:", "TenantSettings:"];
+    public string[] CachePrefixesToInvalidate =>
+        ["SystemSettings:", "TenantBranding:", "TenantSettings:"];
 
     /// <summary>Gets or sets the optimistic concurrency token for system settings updates.</summary>
     public byte[]? RowVersion { get; set; }

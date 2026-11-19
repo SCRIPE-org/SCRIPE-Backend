@@ -213,9 +213,7 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
         var rows = await _db
             .QuotaCounters.IgnoreQueryFilters()
             .Where(q =>
-                q.Id == counter.Id
-                && !q.IsDeleted
-                && (q.Max == -1 || q.Used + q.Reserved < q.Max)
+                q.Id == counter.Id && !q.IsDeleted && (q.Max == -1 || q.Used + q.Reserved < q.Max)
             )
             .ExecuteUpdateAsync(s => s.SetProperty(q => q.Reserved, q => q.Reserved + 1), ct);
 
@@ -527,13 +525,12 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
         {
             await _db
                 .QuotaCounters.IgnoreQueryFilters()
-                .Where(
-                    q =>
-                        q.Id == existing.Id
-                        && q.TenantId == tenantId
-                        && q.Reserved == 0
-                        && q.Used == existing.Used
-                        && !q.IsDeleted
+                .Where(q =>
+                    q.Id == existing.Id
+                    && q.TenantId == tenantId
+                    && q.Reserved == 0
+                    && q.Used == existing.Used
+                    && !q.IsDeleted
                 )
                 .ExecuteUpdateAsync(s => s.SetProperty(q => q.Used, normalizedUsed), ct);
         }
@@ -611,8 +608,8 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
         CancellationToken ct = default
     )
     {
-        var counter = await _db.QuotaCounters
-            .IgnoreQueryFilters()
+        var counter = await _db
+            .QuotaCounters.IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(
                 q => q.TenantId == tenantId && q.ResourceType == resourceType && !q.IsDeleted,
@@ -624,26 +621,34 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
             return new QuotaCounterSnapshot(false, 0, 0, -1, int.MaxValue);
         }
 
-        var remaining = counter.Max == -1
-            ? int.MaxValue
-            : Math.Max(0, counter.Max - counter.Used - counter.Reserved);
+        var remaining =
+            counter.Max == -1
+                ? int.MaxValue
+                : Math.Max(0, counter.Max - counter.Used - counter.Reserved);
 
         int? poolMax = null;
         int? poolUsage = null;
         if (counter.PoolRootTenantId.HasValue)
         {
-            var rootCounter = await _db.QuotaCounters
-                .IgnoreQueryFilters()
+            var rootCounter = await _db
+                .QuotaCounters.IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstOrDefaultAsync(
-                    q => q.TenantId == counter.PoolRootTenantId.Value && q.ResourceType == resourceType && !q.IsDeleted,
+                    q =>
+                        q.TenantId == counter.PoolRootTenantId.Value
+                        && q.ResourceType == resourceType
+                        && !q.IsDeleted,
                     ct
                 );
 
             if (rootCounter is not null && rootCounter.PoolMax != -1)
             {
                 poolMax = rootCounter.PoolMax;
-                poolUsage = await GetPoolUsageAsync(counter.PoolRootTenantId.Value, resourceType, ct);
+                poolUsage = await GetPoolUsageAsync(
+                    counter.PoolRootTenantId.Value,
+                    resourceType,
+                    ct
+                );
                 remaining = Math.Min(remaining, Math.Max(0, rootCounter.PoolMax - poolUsage.Value));
             }
         }
@@ -679,17 +684,16 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
         if (_db.Database.IsRelational())
         {
             var strategy = _db.Database.CreateExecutionStrategy();
-            return await strategy.ExecuteAsync(
-                () =>
-                    TryReserveSlotsCoreAsync(
-                        tenantId,
-                        resourceType,
-                        count,
-                        ttl,
-                        correlationKey,
-                        useTransaction: true,
-                        ct
-                    )
+            return await strategy.ExecuteAsync(() =>
+                TryReserveSlotsCoreAsync(
+                    tenantId,
+                    resourceType,
+                    count,
+                    ttl,
+                    correlationKey,
+                    useTransaction: true,
+                    ct
+                )
             );
         }
 
@@ -715,9 +719,7 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
     )
     {
         var ownsTransaction = useTransaction && _db.Database.CurrentTransaction is null;
-        await using var tx = ownsTransaction
-            ? await _db.Database.BeginTransactionAsync(ct)
-            : null;
+        await using var tx = ownsTransaction ? await _db.Database.BeginTransactionAsync(ct) : null;
 
         var counter = await GetAsync(tenantId, resourceType, ct);
         if (counter is null)
@@ -848,15 +850,14 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
         if (_db.Database.IsRelational())
         {
             var strategy = _db.Database.CreateExecutionStrategy();
-            await strategy.ExecuteAsync(
-                () =>
-                    ReconcileReservationLeaseCoreAsync(
-                        lease,
-                        leaseTenantId,
-                        actualConfirmedCount,
-                        useTransaction: true,
-                        ct
-                    )
+            await strategy.ExecuteAsync(() =>
+                ReconcileReservationLeaseCoreAsync(
+                    lease,
+                    leaseTenantId,
+                    actualConfirmedCount,
+                    useTransaction: true,
+                    ct
+                )
             );
             return;
         }
@@ -879,9 +880,7 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
     )
     {
         var ownsTransaction = useTransaction && _db.Database.CurrentTransaction is null;
-        await using var tx = ownsTransaction
-            ? await _db.Database.BeginTransactionAsync(ct)
-            : null;
+        await using var tx = ownsTransaction ? await _db.Database.BeginTransactionAsync(ct) : null;
 
         var clampedConfirmed = Math.Min(actualConfirmedCount, lease.ReservedCount);
         var now = DateTime.UtcNow;
@@ -915,9 +914,7 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
                             s.SetProperty(
                                     q => q.Reserved,
                                     q =>
-                                        q.Reserved >= reservedDelta
-                                            ? q.Reserved - reservedDelta
-                                            : 0
+                                        q.Reserved >= reservedDelta ? q.Reserved - reservedDelta : 0
                                 )
                                 .SetProperty(q => q.Used, q => q.Used + clampedConfirmed),
                         ct
@@ -952,24 +949,31 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
     public async Task<int> ReleaseExpiredReservationLeasesAsync(CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
-        var expiredIds = await _db.QuotaReservationLeases
-            .IgnoreQueryFilters()
+        var expiredIds = await _db
+            .QuotaReservationLeases.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(l => l.Status == "Active" && !l.IsDeleted && l.ExpiresAtUtc <= now)
             .OrderBy(l => l.ExpiresAtUtc)
             .Take(100)
-            .Select(l => new { l.Id, l.TenantId, l.ResourceType, l.ReservedCount })
+            .Select(l => new
+            {
+                l.Id,
+                l.TenantId,
+                l.ResourceType,
+                l.ReservedCount,
+            })
             .ToListAsync(ct);
 
         var releasedCount = 0;
         foreach (var item in expiredIds)
         {
-            var transitioned = await _db.QuotaReservationLeases
-                .IgnoreQueryFilters()
+            var transitioned = await _db
+                .QuotaReservationLeases.IgnoreQueryFilters()
                 .Where(l => l.Id == item.Id && l.Status == "Active")
                 .ExecuteUpdateAsync(
-                    s => s.SetProperty(l => l.Status, "Expired")
-                          .SetProperty(l => l.ReconciledAtUtc, now),
+                    s =>
+                        s.SetProperty(l => l.Status, "Expired")
+                            .SetProperty(l => l.ReconciledAtUtc, now),
                     ct
                 );
 
@@ -977,11 +981,19 @@ public partial class QuotaCounterRepository : IQuotaCounterRepository
                 continue;
 
             var delta = item.ReservedCount;
-            await _db.QuotaCounters
-                .IgnoreQueryFilters()
-                .Where(q => q.TenantId == item.TenantId.Value && q.ResourceType == item.ResourceType && !q.IsDeleted)
+            await _db
+                .QuotaCounters.IgnoreQueryFilters()
+                .Where(q =>
+                    q.TenantId == item.TenantId.Value
+                    && q.ResourceType == item.ResourceType
+                    && !q.IsDeleted
+                )
                 .ExecuteUpdateAsync(
-                    s => s.SetProperty(q => q.Reserved, q => q.Reserved >= delta ? q.Reserved - delta : 0),
+                    s =>
+                        s.SetProperty(
+                            q => q.Reserved,
+                            q => q.Reserved >= delta ? q.Reserved - delta : 0
+                        ),
                     ct
                 );
             releasedCount++;

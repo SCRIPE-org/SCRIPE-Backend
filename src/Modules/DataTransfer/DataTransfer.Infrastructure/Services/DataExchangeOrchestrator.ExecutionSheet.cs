@@ -52,17 +52,23 @@ public sealed partial class DataExchangeOrchestrator
         var colsByKey = desc.Columns.ToDictionary(c => c.Key, StringComparer.OrdinalIgnoreCase);
         var permissionResource = ResolvePermissionResource(desc);
         var rawDesc = await provider.GetDescriptorAsync(tenantId, hostCt);
-        var flsRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(permissionResource, hostCt);
+        var flsRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            permissionResource,
+            hostCt
+        );
 
-        var mappedFieldKeys = spec.Mappings
-            .Where(m => !string.IsNullOrWhiteSpace(m.TargetFieldKey))
+        var mappedFieldKeys = spec
+            .Mappings.Where(m => !string.IsNullOrWhiteSpace(m.TargetFieldKey))
             .Select(m => m.TargetFieldKey)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var mappedCfKeys = mappedFieldKeys
             .Where(k => k.StartsWith("cf:", StringComparison.OrdinalIgnoreCase))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var restrictedFieldKeys = new HashSet<string>(flsRestricted, StringComparer.OrdinalIgnoreCase);
+        var restrictedFieldKeys = new HashSet<string>(
+            flsRestricted,
+            StringComparer.OrdinalIgnoreCase
+        );
         var sensitiveMappedHeaders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var restricted in flsRestricted)
@@ -125,8 +131,8 @@ public sealed partial class DataExchangeOrchestrator
             seenNaturalKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             state.SeenNaturalKeysBySheet[sheetTrackingKey] = seenNaturalKeys;
         }
-        var parentLookupCols = desc.Columns
-            .Where(c =>
+        var parentLookupCols = desc
+            .Columns.Where(c =>
                 c.DataType == DataExchangeColumnType.Lookup
                 && !string.IsNullOrWhiteSpace(c.LookupEntityKey)
                 && mappedFieldKeys.Contains(c.Key)
@@ -134,8 +140,8 @@ public sealed partial class DataExchangeOrchestrator
                     .Any(k => desc.ParentEntityKeys.Contains(k, StringComparer.OrdinalIgnoreCase))
             )
             .ToList();
-        var selfFkCols = desc.Columns
-            .Where(c =>
+        var selfFkCols = desc
+            .Columns.Where(c =>
                 c.DataType == DataExchangeColumnType.Lookup
                 && SplitLookupEntityKeys(c.LookupEntityKey)
                     .Any(k => string.Equals(k, desc.EntityKey, StringComparison.OrdinalIgnoreCase))
@@ -145,17 +151,34 @@ public sealed partial class DataExchangeOrchestrator
 
         ms.Position = 0;
         var rawRows = new List<SpreadsheetRow>();
-        await foreach (var row in _streamEngine.ReadRowsAsync(ms, $"job.{job.FileFormat}", job.IsMultiSheet ? spec.SheetName : null, hostCt))
+        await foreach (
+            var row in _streamEngine.ReadRowsAsync(
+                ms,
+                $"job.{job.FileFormat}",
+                job.IsMultiSheet ? spec.SheetName : null,
+                hostCt
+            )
+        )
         {
             rawRows.Add(row);
         }
 
         state.TotalRowsProcessed += rawRows.Count;
-        var headers = rawRows.Count > 0
-            ? rawRows[0].Cells.Keys.Where(h => !SpreadsheetValueNormalizer.IsDiagnosticHeader(h)).ToList()
-            : spec.Mappings.Select(m => m.SourceColumnHeader).Distinct().ToList();
+        var headers =
+            rawRows.Count > 0
+                ? rawRows[0]
+                    .Cells.Keys.Where(h => !SpreadsheetValueNormalizer.IsDiagnosticHeader(h))
+                    .ToList()
+                : spec.Mappings.Select(m => m.SourceColumnHeader).Distinct().ToList();
 
-        var inSheetSelfKeys = CollectInSheetSelfKeys(rawRows, spec, colsByKey, desc, naturalKeyCol, selfFkCols);
+        var inSheetSelfKeys = CollectInSheetSelfKeys(
+            rawRows,
+            spec,
+            colsByKey,
+            desc,
+            naturalKeyCol,
+            selfFkCols
+        );
         var execContext = new DataExchangeExecutionContext(
             TenantId: tenantId,
             ActorUserId: _currentUser.Id ?? Guid.Empty,
@@ -236,7 +259,9 @@ public sealed partial class DataExchangeOrchestrator
             }
             else
             {
-                var pass2Fields = selfFkCols.Select(c => c.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var pass2Fields = selfFkCols
+                    .Select(c => c.Key)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
                 foreach (var nkCol in naturalKeyCols)
                     pass2Fields.Add(nkCol.Key);
                 pass2Fields.Add("ExternalKey");
@@ -268,7 +293,12 @@ public sealed partial class DataExchangeOrchestrator
         {
             state.TotalRejected += sheetCtx.SheetRejectedRows.Count;
             state.RejectedSheets.Add(
-                new RejectedWorkbookSheetSpec(spec.SheetName, spec.EntityKey, headers, sheetCtx.SheetRejectedRows)
+                new RejectedWorkbookSheetSpec(
+                    spec.SheetName,
+                    spec.EntityKey,
+                    headers,
+                    sheetCtx.SheetRejectedRows
+                )
             );
         }
     }
@@ -289,12 +319,22 @@ public sealed partial class DataExchangeOrchestrator
         foreach (var r in rawRows)
         {
             var tmpErrs = DataExchangeMappingHelper.ValidateAndNormalizeRow(
-                r.SheetName, r.RowNumber, r.Cells, spec.Mappings, colsByKey, spec.Mode, out var vals);
+                r.SheetName,
+                r.RowNumber,
+                r.Cells,
+                spec.Mappings,
+                colsByKey,
+                spec.Mode,
+                out var vals
+            );
             if (tmpErrs.Count > 0)
                 continue;
             if (vals.TryGetValue("ExternalKey", out var ek) && !string.IsNullOrWhiteSpace(ek))
                 keys.Add(ek.Trim());
-            var nk = naturalKeyCol is not null && vals.TryGetValue(naturalKeyCol.Key, out var nv) ? nv : null;
+            var nk =
+                naturalKeyCol is not null && vals.TryGetValue(naturalKeyCol.Key, out var nv)
+                    ? nv
+                    : null;
             if (!string.IsNullOrWhiteSpace(nk))
                 keys.Add(nk.Trim());
             foreach (var sec in ExtractSecondaryLookupKeys(desc, vals, nk))

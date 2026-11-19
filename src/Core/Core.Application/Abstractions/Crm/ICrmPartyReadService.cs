@@ -41,8 +41,7 @@ public interface ICrmPartyReadService
             return all;
         }
 
-        return all
-            .Where(c => c.PartyKind.Equals(partyKind, StringComparison.OrdinalIgnoreCase))
+        return all.Where(c => c.PartyKind.Equals(partyKind, StringComparison.OrdinalIgnoreCase))
             .ToList();
     }
 
@@ -77,7 +76,9 @@ public interface ICrmPartyReadService
     /// Batch-resolves active contact points for multiple Party IDs.
     /// Default implementation calls <see cref="GetPartyContactPointsAsync"/> per ID.
     /// </summary>
-    async Task<IReadOnlyDictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>> GetPartyContactPointsBatchAsync(
+    async Task<
+        IReadOnlyDictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>
+    > GetPartyContactPointsBatchAsync(
         IReadOnlyCollection<Guid> partyIds,
         CancellationToken cancellationToken = default
     )
@@ -112,7 +113,10 @@ public interface ICrmPartyReadService
             : CrmPartyReadPurpose.AccountDirectoryAndDetail;
         var candidates = await FindCandidatePartiesAsync(searchTerm, purpose, cancellationToken);
         return candidates
-            .Where(c => string.IsNullOrWhiteSpace(partyKind) || string.Equals(c.PartyKind, partyKind, StringComparison.OrdinalIgnoreCase))
+            .Where(c =>
+                string.IsNullOrWhiteSpace(partyKind)
+                || string.Equals(c.PartyKind, partyKind, StringComparison.OrdinalIgnoreCase)
+            )
             .Select(c => c.PartyId)
             .Take(maxResults)
             .ToList();

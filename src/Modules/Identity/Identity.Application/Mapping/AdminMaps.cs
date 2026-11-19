@@ -53,11 +53,7 @@ public static partial class AdminMaps
     /// <summary>
     /// Converts a domain <see cref="Admin"/> entity into a flat <see cref="AdminMapModel"/>.
     /// </summary>
-    public static AdminMapModel ToModel(
-        this Admin entity,
-        SecureIdMapper ids,
-        IMapper mapper
-    )
+    public static AdminMapModel ToModel(this Admin entity, SecureIdMapper ids, IMapper mapper)
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ids);
@@ -116,11 +112,7 @@ public static partial class AdminMaps
     /// Maps a domain <see cref="Admin"/> entity to <see cref="AdminResponse"/> via <see cref="ToDto"/>,
     /// explicitly hydrating sensitive credential-lifecycle metadata outside the generated mapper.
     /// </summary>
-    public static AdminResponse ToResponse(
-        this Admin entity,
-        SecureIdMapper ids,
-        IMapper mapper
-    )
+    public static AdminResponse ToResponse(this Admin entity, SecureIdMapper ids, IMapper mapper)
     {
         var dto = entity.ToModel(ids, mapper).ToDto();
         var isPasswordExpired =

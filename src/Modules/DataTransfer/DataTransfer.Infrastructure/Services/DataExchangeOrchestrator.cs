@@ -99,7 +99,10 @@ public sealed partial class DataExchangeOrchestrator : IDataExchangeOrchestrator
         TryResolveProvider(entityKey, out var provider)
             ? Result.Success(provider)
             : Result.Failure<IEntityDataExchangeProvider>(
-                Error.NotFound("DataTransfer.UnknownEntity", $"Unknown Data Exchange entity '{entityKey}'.")
+                Error.NotFound(
+                    "DataTransfer.UnknownEntity",
+                    $"Unknown Data Exchange entity '{entityKey}'."
+                )
             );
 
     private bool TryResolveProvider(string entityKey, out IEntityDataExchangeProvider provider)
@@ -125,7 +128,10 @@ public sealed partial class DataExchangeOrchestrator : IDataExchangeOrchestrator
         var canonical = NormalizeEntityKeyAlias(trimmed);
         foreach (var candidate in _providers.Values)
         {
-            if (NormalizeEntityKeyAlias(candidate.EntityKey).Equals(canonical, StringComparison.OrdinalIgnoreCase))
+            if (
+                NormalizeEntityKeyAlias(candidate.EntityKey)
+                    .Equals(canonical, StringComparison.OrdinalIgnoreCase)
+            )
             {
                 provider = candidate;
                 return true;
@@ -172,7 +178,10 @@ public sealed partial class DataExchangeOrchestrator : IDataExchangeOrchestrator
     private static string[] SplitLookupEntityKeys(string? lookupEntityKey) =>
         string.IsNullOrWhiteSpace(lookupEntityKey)
             ? []
-            : lookupEntityKey.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            : lookupEntityKey.Split(
+                ',',
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+            );
 
     private static string EscapeLikePattern(string term) =>
         term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_").Replace("[", "\\[");

@@ -71,7 +71,7 @@ public sealed class UpdateTenantSettingsCommandHandler
         }
 
         // Verify tenant exists
-        var tenant = await _tenantRepository.GetByIdAsync(tenantId, ["Settings"], ct);
+        var tenant = await _tenantRepository.GetByIdWithSettingsAsync(tenantId, ct);
         if (tenant == null || tenant.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
@@ -97,9 +97,30 @@ public sealed class UpdateTenantSettingsCommandHandler
             var conflictMsg = _l["entity.concurrencyConflict"];
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
-                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
                     ? "The tenant settings were modified by another operation. Please refresh and retry."
                     : conflictMsg
+            );
+        }
+
+        // Quota / audit controls are platform- or ancestor-owned: a tenant principal editing its
+        // OWN tenant may not change them (it would let a tenant raise its own quotas / hide audit).
+        if (
+            _currentUser.ClaimTenantId == tenantId
+            && TenantSettingsSelfEditGuard.ChangesPlatformOwnedFields(
+                tenant.Settings,
+                request.MaxAdmins,
+                request.MaxRoles,
+                request.MaxSubTenants,
+                request.AuditEnabled,
+                request.AuditRetentionDays
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Quota and audit settings can only be changed by a platform administrator or a parent tenant."
             );
         }
 
@@ -204,7 +225,8 @@ public sealed class UpdateTenantSettingsCommandHandler
             var conflictMsg = _l["entity.concurrencyConflict"];
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
-                string.IsNullOrWhiteSpace(conflictMsg) || conflictMsg == "entity.concurrencyConflict"
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
                     ? "The tenant settings were modified by another operation. Please refresh and retry."
                     : conflictMsg
             );

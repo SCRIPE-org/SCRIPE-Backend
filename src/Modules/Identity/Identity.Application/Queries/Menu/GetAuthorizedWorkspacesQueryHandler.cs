@@ -89,8 +89,8 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
             ) ?? [];
         var pinDict = pins.ToDictionary(p => p.WorkspaceId, p => p.SortOrder);
 
-        var stubs = evaluation.Workspaces
-            .Where(w => w.IsIncludedInRail)
+        var stubs = evaluation
+            .Workspaces.Where(w => w.IsIncludedInRail)
             .Select(w =>
             {
                 var ws = w.Workspace;

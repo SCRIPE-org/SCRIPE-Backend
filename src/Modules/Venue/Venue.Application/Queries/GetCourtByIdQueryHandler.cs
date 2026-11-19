@@ -18,9 +18,7 @@ public sealed class GetCourtByIdQueryHandler : IRequestHandler<GetCourtByIdQuery
     /// Initializes a new instance of <see cref="GetCourtByIdQueryHandler"/>.
     /// </summary>
     /// <param name="courtSource">Optional asynchronous delegate resolving a court by identifier.</param>
-    public GetCourtByIdQueryHandler(
-        Func<Guid, CancellationToken, Task<Court?>>? courtSource = null
-    )
+    public GetCourtByIdQueryHandler(Func<Guid, CancellationToken, Task<Court?>>? courtSource = null)
     {
         _courtSource = courtSource ?? ((_, _) => Task.FromResult<Court?>(null));
     }

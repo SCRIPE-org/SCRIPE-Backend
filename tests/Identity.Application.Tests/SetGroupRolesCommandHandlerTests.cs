@@ -143,9 +143,7 @@ public sealed class SetGroupRolesCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse();
+        result.IsSuccess.Should().BeFalse();
         await _repo
             .DidNotReceive()
             .SetRolesAsync(
@@ -175,9 +173,7 @@ public sealed class SetGroupRolesCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse();
+        result.IsSuccess.Should().BeFalse();
         await _repo
             .DidNotReceive()
             .SetRolesAsync(
@@ -262,9 +258,7 @@ public sealed class SetGroupRolesCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse();
+        result.IsSuccess.Should().BeFalse();
         await _repo
             .DidNotReceive()
             .SetRolesAsync(
@@ -359,9 +353,7 @@ public sealed class SetGroupRolesCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse();
+        result.IsSuccess.Should().BeFalse();
         await _repo
             .DidNotReceive()
             .SetRolesAsync(
@@ -505,9 +497,7 @@ public sealed class SetGroupRolesCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeTrue();
+        result.IsSuccess.Should().BeTrue();
         await _repo
             .Received(1)
             .SetRolesAsync(

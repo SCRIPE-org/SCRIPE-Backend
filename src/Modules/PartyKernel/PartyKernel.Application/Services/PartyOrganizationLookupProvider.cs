@@ -59,11 +59,7 @@ public sealed class PartyOrganizationLookupProvider(
     )
     {
         if (
-            !string.Equals(
-                entityTypeKey,
-                PartyOrganizationKey,
-                StringComparison.OrdinalIgnoreCase
-            )
+            !string.Equals(entityTypeKey, PartyOrganizationKey, StringComparison.OrdinalIgnoreCase)
             || naturalKeys.Count == 0
         )
         {

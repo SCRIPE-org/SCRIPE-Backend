@@ -12,10 +12,10 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 /// <param name="Identifier">Email or username to resolve the admin.</param>
 /// <param name="TenantId">Optional tenant scope for multi-tenant disambiguation.</param>
-public sealed record RequestPhoneOtpLoginCommand(
-    string Identifier,
-    string? TenantId
-) : ICommand<PhoneOtpRequestResponse>, IInvalidatesCache, IIdempotentCommand
+public sealed record RequestPhoneOtpLoginCommand(string Identifier, string? TenantId)
+    : ICommand<PhoneOtpRequestResponse>,
+        IInvalidatesCache,
+        IIdempotentCommand
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

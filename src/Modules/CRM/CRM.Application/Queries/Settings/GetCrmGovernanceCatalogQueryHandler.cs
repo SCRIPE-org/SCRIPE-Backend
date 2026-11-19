@@ -31,9 +31,7 @@ public sealed class GetCrmGovernanceCatalogQueryHandler
     )
     {
         Guid? resolvedTenantId =
-            _currentUser.ContextTenantId
-            ?? _currentUser.EffectiveTenantId
-            ?? _currentUser.TenantId;
+            _currentUser.ContextTenantId ?? _currentUser.EffectiveTenantId ?? _currentUser.TenantId;
 
         if (!resolvedTenantId.HasValue || resolvedTenantId.Value == Guid.Empty)
         {
@@ -63,6 +61,8 @@ public sealed class GetCrmGovernanceCatalogQueryHandler
             );
         }
 
-        return Task.FromResult(Result<CrmGovernanceCatalogDto>.Success(CrmGovernanceCatalog.GetCatalog()));
+        return Task.FromResult(
+            Result<CrmGovernanceCatalogDto>.Success(CrmGovernanceCatalog.GetCatalog())
+        );
     }
 }

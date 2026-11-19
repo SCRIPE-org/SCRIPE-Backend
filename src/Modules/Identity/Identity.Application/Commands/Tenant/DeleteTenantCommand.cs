@@ -21,7 +21,8 @@ public sealed record DeleteTenantCommand(string Id, bool CascadeChildren = false
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when a tenant is deleted.</summary>
-    public string[] CachePrefixesToInvalidate => ["Tenant:", "Admin:", "Roles:", "AuthorizedNavigation:"];
+    public string[] CachePrefixesToInvalidate =>
+        ["Tenant:", "Admin:", "Roles:", "AuthorizedNavigation:"];
 
     /// <summary>Gets the webhook event type emitted by this command.</summary>
     public string WebhookEventType => "tenant.deleted";

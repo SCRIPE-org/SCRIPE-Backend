@@ -13,6 +13,7 @@ public sealed class RequestPhoneOtpLoginCommandValidator
     /// </summary>
     public RequestPhoneOtpLoginCommandValidator()
     {
-        RuleFor(v => v.Identifier).NotEmpty();
+        RuleFor(v => v.Identifier).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.TenantId).MaximumLength(200).When(v => v.TenantId != null);
     }
 }

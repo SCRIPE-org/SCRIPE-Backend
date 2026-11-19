@@ -29,8 +29,7 @@ public class FacilityMapsTests
             Description = "Main multi-sport stadium and courts complex",
         };
         facility.AddAmenities(["Locker Rooms", "Floodlights", "Cafeteria", "Pro Shop"]);
-        facility.AddCourts(
-        [
+        facility.AddCourts([
             new Court
             {
                 Id = court1Id,

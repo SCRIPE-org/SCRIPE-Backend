@@ -155,4 +155,3 @@ public abstract class BaseVenueDbContextFactory<TContext> : IDesignTimeDbContext
         return current;
     }
 }
-

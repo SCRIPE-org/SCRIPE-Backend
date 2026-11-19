@@ -18,12 +18,38 @@ public sealed partial class IdentitySingleResponsibilityAndStructureGateTests
     private const string FileExceptionMarker = "FILE-" + "EXCEPTION";
 
     private static readonly string BackendRoot = IdentityStructureGateScanner.LocateBackendRoot();
-    private static readonly string DomainRoot = Path.Combine(BackendRoot, "src", "Modules", "Identity", "Identity.Domain");
-    private static readonly string ApplicationRoot = Path.Combine(BackendRoot, "src", "Modules", "Identity", "Identity.Application");
-    private static readonly string InfrastructureRoot = Path.Combine(BackendRoot, "src", "Modules", "Identity", "Identity.Infrastructure");
-    private static readonly string ControllersRoot = Path.Combine(BackendRoot, "src", "Host", "API", "Controllers");
+    private static readonly string DomainRoot = Path.Combine(
+        BackendRoot,
+        "src",
+        "Modules",
+        "Identity",
+        "Identity.Domain"
+    );
+    private static readonly string ApplicationRoot = Path.Combine(
+        BackendRoot,
+        "src",
+        "Modules",
+        "Identity",
+        "Identity.Application"
+    );
+    private static readonly string InfrastructureRoot = Path.Combine(
+        BackendRoot,
+        "src",
+        "Modules",
+        "Identity",
+        "Identity.Infrastructure"
+    );
+    private static readonly string ControllersRoot = Path.Combine(
+        BackendRoot,
+        "src",
+        "Host",
+        "API",
+        "Controllers"
+    );
 
-    private static readonly HashSet<string> AllowedRawPublicQueryHandlers = new(StringComparer.Ordinal)
+    private static readonly HashSet<string> AllowedRawPublicQueryHandlers = new(
+        StringComparer.Ordinal
+    )
     {
         "GetPlatformHealthQueryHandler",
         "CheckSubdomainAvailabilityQueryHandler",
@@ -31,7 +57,7 @@ public sealed partial class IdentitySingleResponsibilityAndStructureGateTests
         "GetPublicCategoriesQueryHandler",
         "GetPublicEditionsQueryHandler",
         "GetSignupStatusQueryHandler",
-        "ResumeSignupSessionQueryHandler"
+        "ResumeSignupSessionQueryHandler",
     };
 
     private readonly ITestOutputHelper _output;
@@ -54,17 +80,30 @@ public sealed partial class IdentitySingleResponsibilityAndStructureGateTests
         var violations = new List<string>();
         foreach (var root in new[] { DomainRoot, InfrastructureRoot })
         {
-            foreach (var file in IdentityStructureGateScanner.EnumerateSourceFiles(root, excludeMigrations: true))
+            foreach (
+                var file in IdentityStructureGateScanner.EnumerateSourceFiles(
+                    root,
+                    excludeMigrations: true
+                )
+            )
             {
-                var types = IdentityStructureGateScanner.GetTopLevelTypeNames(File.ReadAllText(file));
+                var types = IdentityStructureGateScanner.GetTopLevelTypeNames(
+                    File.ReadAllText(file)
+                );
                 if (types.Count > 1)
                 {
-                    violations.Add($"{NormalizeRel(BackendRoot, file)} -> {types.Count} types ({string.Join(", ", types)})");
+                    violations.Add(
+                        $"{NormalizeRel(BackendRoot, file)} -> {types.Count} types ({string.Join(", ", types)})"
+                    );
                 }
             }
         }
 
-        violations.Should().BeEmpty("BE-001 requires at most one top-level type per file across Identity.Domain and Identity.Infrastructure");
+        violations
+            .Should()
+            .BeEmpty(
+                "BE-001 requires at most one top-level type per file across Identity.Domain and Identity.Infrastructure"
+            );
     }
 
     /// <summary>
@@ -86,7 +125,12 @@ public sealed partial class IdentitySingleResponsibilityAndStructureGateTests
         }
 
         _output.WriteLine($"Verified single-type isolation across {ApplicationRoot}.");
-        violations.Should().BeEmpty("BE-001 requires at most one top-level type per file in Identity.Application");
+        violations
+            .Should()
+            .BeEmpty(
+                "BE-001 requires at most one top-level type per file in Identity.Application. Violations: {0}",
+                string.Join("; ", violations)
+            );
     }
 
     /// <summary>
@@ -98,9 +142,15 @@ public sealed partial class IdentitySingleResponsibilityAndStructureGateTests
         var lineViolations = new List<string>();
         var exceptionViolations = new List<string>();
 
-        var files = IdentityStructureGateScanner.EnumerateSourceFiles(DomainRoot)
+        var files = IdentityStructureGateScanner
+            .EnumerateSourceFiles(DomainRoot)
             .Concat(IdentityStructureGateScanner.EnumerateSourceFiles(ApplicationRoot))
-            .Concat(IdentityStructureGateScanner.EnumerateSourceFiles(InfrastructureRoot, excludeMigrations: true))
+            .Concat(
+                IdentityStructureGateScanner.EnumerateSourceFiles(
+                    InfrastructureRoot,
+                    excludeMigrations: true
+                )
+            )
             .Concat(EnumerateIdentityControllers());
 
         foreach (var file in files)
@@ -119,7 +169,12 @@ public sealed partial class IdentitySingleResponsibilityAndStructureGateTests
         }
 
         exceptionViolations.Should().BeEmpty("BE-020 prohibits line-limit suppression markers");
-        lineViolations.Should().BeEmpty($"BE-020 requires every Identity source file to stay <= {MaxSourceLinesPerFile} lines");
+        lineViolations
+            .Should()
+            .BeEmpty(
+                $"BE-020 requires every Identity source file to stay <= {MaxSourceLinesPerFile} lines. Violations: {{0}}",
+                string.Join("; ", lineViolations)
+            );
     }
 
     private static IEnumerable<string> EnumerateIdentityControllers()
@@ -127,9 +182,12 @@ public sealed partial class IdentitySingleResponsibilityAndStructureGateTests
         foreach (var file in IdentityStructureGateScanner.EnumerateSourceFiles(ControllersRoot))
         {
             var rel = NormalizeRel(ControllersRoot, file);
-            if (rel.StartsWith("Identity/", StringComparison.OrdinalIgnoreCase)
+            if (
+                rel.StartsWith("Identity/", StringComparison.OrdinalIgnoreCase)
                 || rel.StartsWith("Auth/", StringComparison.OrdinalIgnoreCase)
-                || File.ReadAllText(file).Contains("BelongsToModule(\"Identity\")", StringComparison.Ordinal))
+                || File.ReadAllText(file)
+                    .Contains("BelongsToModule(\"Identity\")", StringComparison.Ordinal)
+            )
             {
                 yield return file;
             }

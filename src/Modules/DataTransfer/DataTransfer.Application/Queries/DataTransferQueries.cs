@@ -21,7 +21,10 @@ public sealed record ListDataExchangeEntitiesQuery
 /// Handles <see cref="ListDataExchangeEntitiesQuery"/> via <see cref="IDataExchangeOrchestrator"/>.
 /// </summary>
 public sealed class ListDataExchangeEntitiesQueryHandler(IDataExchangeOrchestrator orchestrator)
-    : IRequestHandler<ListDataExchangeEntitiesQuery, Result<IReadOnlyList<DataExchangeEntitySummaryDto>>>
+    : IRequestHandler<
+        ListDataExchangeEntitiesQuery,
+        Result<IReadOnlyList<DataExchangeEntitySummaryDto>>
+    >
 {
     public Task<Result<IReadOnlyList<DataExchangeEntitySummaryDto>>> Handle(
         ListDataExchangeEntitiesQuery request,
@@ -110,10 +113,9 @@ public sealed class DryRunDataExchangeQueryHandler(IDataExchangeOrchestrator orc
 /// <summary>
 /// Lists saved column-mapping presets for the current tenant, optionally filtered by entity key or search term.
 /// </summary>
-public sealed record ListDataExchangePresetsQuery(
-    string? EntityKey = null,
-    string? Search = null
-) : IQuery<Result<IReadOnlyList<DataExchangeSavedPresetDto>>>, IRequireFeature
+public sealed record ListDataExchangePresetsQuery(string? EntityKey = null, string? Search = null)
+    : IQuery<Result<IReadOnlyList<DataExchangeSavedPresetDto>>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "DataTransfer.Access";
 }
@@ -122,7 +124,10 @@ public sealed record ListDataExchangePresetsQuery(
 /// Handles <see cref="ListDataExchangePresetsQuery"/> via <see cref="IDataExchangeOrchestrator"/>.
 /// </summary>
 public sealed class ListDataExchangePresetsQueryHandler(IDataExchangeOrchestrator orchestrator)
-    : IRequestHandler<ListDataExchangePresetsQuery, Result<IReadOnlyList<DataExchangeSavedPresetDto>>>
+    : IRequestHandler<
+        ListDataExchangePresetsQuery,
+        Result<IReadOnlyList<DataExchangeSavedPresetDto>>
+    >
 {
     public Task<Result<IReadOnlyList<DataExchangeSavedPresetDto>>> Handle(
         ListDataExchangePresetsQuery request,

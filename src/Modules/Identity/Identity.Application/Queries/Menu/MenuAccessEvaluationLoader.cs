@@ -52,14 +52,12 @@ internal static class MenuAccessEvaluationLoader
             var admin = await adminRepository.GetWithRolesAsync(adminId.Value, ct);
             if (admin is not null)
             {
-                var roleIds = admin.AdminRoles
-                    .Select(ar => ar.RoleId)
-                    .Distinct()
-                    .ToList();
+                var roleIds = admin.AdminRoles.Select(ar => ar.RoleId).Distinct().ToList();
 
                 if (roleIds.Count > 0)
                 {
-                    var roleMenuItems = (await roleMenuItemRepository.GetByRoleIdsAsync(roleIds, ct)) ?? [];
+                    var roleMenuItems =
+                        (await roleMenuItemRepository.GetByRoleIdsAsync(roleIds, ct)) ?? [];
                     foreach (var rmi in roleMenuItems)
                     {
                         if (!rmi.IsVisible)
@@ -75,8 +73,13 @@ internal static class MenuAccessEvaluationLoader
         if (adminId.HasValue && overrideRepository is not null)
         {
             var overrides =
-                (await overrideRepository.GetResolvedOverridesAsync(adminId.Value, effectiveTenantId, ct))
-                ?? [];
+                (
+                    await overrideRepository.GetResolvedOverridesAsync(
+                        adminId.Value,
+                        effectiveTenantId,
+                        ct
+                    )
+                ) ?? [];
             foreach (var ov in overrides)
             {
                 if (!overridesByMenuItemId.ContainsKey(ov.MenuItemId))

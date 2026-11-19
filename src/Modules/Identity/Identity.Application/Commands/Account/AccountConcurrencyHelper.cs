@@ -27,9 +27,7 @@ public static class AccountConcurrencyHelper
         if (preferences.Count == 0)
             return null;
 
-        var ordered = preferences
-            .OrderBy(static p => p.Id)
-            .ToArray();
+        var ordered = preferences.OrderBy(static p => p.Id).ToArray();
 
         if (ordered.Length == 1)
             return ordered[0].RowVersion is { Length: > 0 } single ? [.. single] : null;

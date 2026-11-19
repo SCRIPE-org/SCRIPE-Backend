@@ -87,14 +87,21 @@ public sealed class Wave2CoreHardeningTests
             using var uploadStream = new NonZeroStartSeekableStream(payloadBytes, initialOffset: 0);
 
             var key = $"staging/{Guid.NewGuid():N}/{Guid.NewGuid():N}.csv";
-            var uploadedUrl = await storage.UploadAsync("data-transfer", key, uploadStream, "text/csv");
+            var uploadedUrl = await storage.UploadAsync(
+                "data-transfer",
+                key,
+                uploadStream,
+                "text/csv"
+            );
 
             fallbackStatus.IsUsingLocalFallback.Should().BeTrue();
             fallbackStatus.ConfiguredProvider.Should().Be("AzureBlob");
             uploadedUrl.Should().Contain(key);
 
             // Second operation uses latched local storage without re-logging warning
-            (await storage.ExistsAsync("data-transfer", key)).Should().BeTrue();
+            (await storage.ExistsAsync("data-transfer", key))
+                .Should()
+                .BeTrue();
             await using (var downloaded = await storage.DownloadAsync("data-transfer", key))
             {
                 downloaded.Should().NotBeNull();
@@ -102,7 +109,8 @@ public sealed class Wave2CoreHardeningTests
                 (await reader.ReadToEndAsync()).Should().Be("id,name\n1,Zamalek Sporting Club\n");
             }
 
-            loggerProvider.Messages.Count(m => m.Contains("[DEV BLOB FALLBACK]", StringComparison.Ordinal))
+            loggerProvider
+                .Messages.Count(m => m.Contains("[DEV BLOB FALLBACK]", StringComparison.Ordinal))
                 .Should()
                 .Be(1);
 
@@ -126,7 +134,14 @@ public sealed class Wave2CoreHardeningTests
         var tenantId = Guid.NewGuid();
         var user = new ScopedTestCurrentUser(
             tenantId,
-            permissions: ["datatransfer.jobs.manage", "datatransfer.jobs.view", "datatransfer.migrations.execute", "allowed.import", "allowed.view"]
+            permissions:
+            [
+                "datatransfer.jobs.manage",
+                "datatransfer.jobs.view",
+                "datatransfer.migrations.execute",
+                "allowed.import",
+                "allowed.view",
+            ]
         );
         await using var dtDb = CreateDataTransferDb(tenantId, user);
 
@@ -138,8 +153,21 @@ public sealed class Wave2CoreHardeningTests
             requiredImportPerm: "allowed.import",
             columns:
             [
-                new DataExchangeColumnDescriptor("Email", "Email", "البريد", DataExchangeColumnType.Email, IsRequired: true, IsNaturalKey: true),
-                new DataExchangeColumnDescriptor("FullName", "Full Name", "الاسم", DataExchangeColumnType.String, IsRequired: true),
+                new DataExchangeColumnDescriptor(
+                    "Email",
+                    "Email",
+                    "البريد",
+                    DataExchangeColumnType.Email,
+                    IsRequired: true,
+                    IsNaturalKey: true
+                ),
+                new DataExchangeColumnDescriptor(
+                    "FullName",
+                    "Full Name",
+                    "الاسم",
+                    DataExchangeColumnType.String,
+                    IsRequired: true
+                ),
             ]
         );
         var deniedPermProvider = new StubEntityProvider(
@@ -150,7 +178,14 @@ public sealed class Wave2CoreHardeningTests
             requiredImportPerm: "secret.import",
             columns:
             [
-                new DataExchangeColumnDescriptor("SecretCode", "Secret Code", "الرمز", DataExchangeColumnType.String, IsRequired: true, IsNaturalKey: true),
+                new DataExchangeColumnDescriptor(
+                    "SecretCode",
+                    "Secret Code",
+                    "الرمز",
+                    DataExchangeColumnType.String,
+                    IsRequired: true,
+                    IsNaturalKey: true
+                ),
             ]
         );
         var disabledFeatureProvider = new StubEntityProvider(
@@ -161,7 +196,13 @@ public sealed class Wave2CoreHardeningTests
             requiredImportPerm: "allowed.import",
             columns:
             [
-                new DataExchangeColumnDescriptor("TierCode", "Tier Code", "الفئة", DataExchangeColumnType.String, IsRequired: true),
+                new DataExchangeColumnDescriptor(
+                    "TierCode",
+                    "Tier Code",
+                    "الفئة",
+                    DataExchangeColumnType.String,
+                    IsRequired: true
+                ),
             ]
         );
 
@@ -173,7 +214,9 @@ public sealed class Wave2CoreHardeningTests
             [allowedProvider, deniedPermProvider, disabledFeatureProvider],
             blobStorage: blobStorage
         );
-        featureChecker.IsEnabledAsync(tenantId, "Disabled.Enabled", Arg.Any<CancellationToken>()).Returns(false);
+        featureChecker
+            .IsEnabledAsync(tenantId, "Disabled.Enabled", Arg.Any<CancellationToken>())
+            .Returns(false);
 
         using var wbStream = new MemoryStream();
         using (var wb = new XLWorkbook())
@@ -205,16 +248,38 @@ public sealed class Wave2CoreHardeningTests
 
         inspectResult.IsSuccess.Should().BeTrue();
         inspectResult.Value.Sheets.Should().HaveCount(3);
-        inspectResult.Value.Sheets.Single(s => s.SheetName == "Allowed Contacts")
-            .SuggestedEntityKey.Should().Be("test.allowed");
-        inspectResult.Value.Sheets.Single(s => s.SheetName == "Secret Records")
-            .SuggestedEntityKey.Should().NotBe("test.secret");
-        inspectResult.Value.Sheets.Single(s => s.SheetName == "Disabled Tier Entity")
-            .SuggestedEntityKey.Should().NotBe("test.disabled");
+        inspectResult
+            .Value.Sheets.Single(s => s.SheetName == "Allowed Contacts")
+            .SuggestedEntityKey.Should()
+            .Be("test.allowed");
+        inspectResult
+            .Value.Sheets.Single(s => s.SheetName == "Secret Records")
+            .SuggestedEntityKey.Should()
+            .NotBe("test.secret");
+        inspectResult
+            .Value.Sheets.Single(s => s.SheetName == "Disabled Tier Entity")
+            .SuggestedEntityKey.Should()
+            .NotBe("test.disabled");
 
         // Legacy OLE2 .xls magic bytes -> 422 Validation (DataTransfer.InvalidFile), never 500
-        using var xlsMagic = new MemoryStream([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0x00, 0x01]);
-        var xlsInspect = await orchestrator.InspectUploadAsync("test.allowed", xlsMagic, "spoofed.xlsx", multiSheet: false);
+        using var xlsMagic = new MemoryStream([
+            0xD0,
+            0xCF,
+            0x11,
+            0xE0,
+            0xA1,
+            0xB1,
+            0x1A,
+            0xE1,
+            0x00,
+            0x01,
+        ]);
+        var xlsInspect = await orchestrator.InspectUploadAsync(
+            "test.allowed",
+            xlsMagic,
+            "spoofed.xlsx",
+            multiSheet: false
+        );
         xlsInspect.IsFailure.Should().BeTrue();
         xlsInspect.Error.Type.Should().Be(ErrorType.Validation);
         xlsInspect.Error.Code.Should().Be("DataTransfer.InvalidFile");
@@ -223,7 +288,12 @@ public sealed class Wave2CoreHardeningTests
         // Real storage transport failure -> 503 ServiceUnavailable
         blobStorage.ThrowOnUpload = new HttpRequestException("R2 endpoint unreachable");
         wbStream.Position = 0;
-        var storageOutage = await orchestrator.InspectUploadAsync("test.allowed", wbStream, "valid.xlsx", multiSheet: false);
+        var storageOutage = await orchestrator.InspectUploadAsync(
+            "test.allowed",
+            wbStream,
+            "valid.xlsx",
+            multiSheet: false
+        );
         storageOutage.IsFailure.Should().BeTrue();
         storageOutage.Error.Type.Should().Be(ErrorType.ServiceUnavailable);
         storageOutage.Error.Code.Should().Be("DataTransfer.StorageUnavailable");
@@ -245,7 +315,14 @@ public sealed class Wave2CoreHardeningTests
             supportsOnboarding: true,
             columns:
             [
-                new DataExchangeColumnDescriptor("Email", "Email", "البريد", DataExchangeColumnType.Email, IsRequired: true, IsNaturalKey: true),
+                new DataExchangeColumnDescriptor(
+                    "Email",
+                    "Email",
+                    "البريد",
+                    DataExchangeColumnType.Email,
+                    IsRequired: true,
+                    IsNaturalKey: true
+                ),
             ]
         );
 
@@ -259,7 +336,12 @@ public sealed class Wave2CoreHardeningTests
         );
 
         using var csv = new MemoryStream(Encoding.UTF8.GetBytes("Email\nplayer1@club.eg\n"));
-        var staged = await orchestrator.InspectUploadAsync("identity.user", csv, "users.csv", multiSheet: false);
+        var staged = await orchestrator.InspectUploadAsync(
+            "identity.user",
+            csv,
+            "users.csv",
+            multiSheet: false
+        );
         staged.IsSuccess.Should().BeTrue();
 
         // 1. RunInBackground + OneTimeAutoPassword must be rejected with 422
@@ -336,7 +418,14 @@ public sealed class Wave2CoreHardeningTests
         var tenantId = Guid.NewGuid();
         var highPrivCreator = new ScopedTestCurrentUser(
             tenantId,
-            permissions: ["datatransfer.jobs.view", "datatransfer.jobs.manage", "lead.export", "lead.view", "custom-fields.view-sensitive"]
+            permissions:
+            [
+                "datatransfer.jobs.view",
+                "datatransfer.jobs.manage",
+                "lead.export",
+                "lead.view",
+                "custom-fields.view-sensitive",
+            ]
         );
         await using var dtDb = CreateDataTransferDb(tenantId, highPrivCreator);
 
@@ -350,17 +439,37 @@ public sealed class Wave2CoreHardeningTests
             requiredViewPerm: "lead.view",
             columns:
             [
-                new DataExchangeColumnDescriptor("Email", "Email", "البريد", DataExchangeColumnType.Email),
-                new DataExchangeColumnDescriptor("Salary", "Salary", "الراتب", DataExchangeColumnType.Decimal),
+                new DataExchangeColumnDescriptor(
+                    "Email",
+                    "Email",
+                    "البريد",
+                    DataExchangeColumnType.Email
+                ),
+                new DataExchangeColumnDescriptor(
+                    "Salary",
+                    "Salary",
+                    "الراتب",
+                    DataExchangeColumnType.Decimal
+                ),
             ]
         );
 
         var blobStorage = new FaultInjectableBlobStorage();
         var exportBlobKey = $"exports/{tenantId:N}/privileged-export.xlsx";
-        await blobStorage.UploadAsync("data-transfer", exportBlobKey, new MemoryStream([1, 2, 3, 4]), "application/octet-stream");
+        await blobStorage.UploadAsync(
+            "data-transfer",
+            exportBlobKey,
+            new MemoryStream([1, 2, 3, 4]),
+            "application/octet-stream"
+        );
 
         var creatorSnapshot = DataExchangeAmbientContext.Capture(highPrivCreator)!;
-        var exportReq = new DataExchangeExportRequestDto("crm.lead", "xlsx", "en", SelectedColumns: ["Email", "Salary", "cf:ssn"]);
+        var exportReq = new DataExchangeExportRequestDto(
+            "crm.lead",
+            "xlsx",
+            "en",
+            SelectedColumns: ["Email", "Salary", "cf:ssn"]
+        );
         var job = new DataTransferJob
         {
             Id = Guid.NewGuid(),
@@ -383,7 +492,8 @@ public sealed class Wave2CoreHardeningTests
             permissions: ["datatransfer.jobs.view", "lead.export", "lead.view"]
         );
         var flsResolver = Substitute.For<IRestrictedFieldsResolver>();
-        flsResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        flsResolver
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
         var (orchNoSensitive, _, _) = CreateOrchestrator(
@@ -401,10 +511,19 @@ public sealed class Wave2CoreHardeningTests
         // Downloader 2: has custom-fields.view-sensitive, but FLS restricts "Salary"
         var flsRestrictedUser = new ScopedTestCurrentUser(
             tenantId,
-            permissions: ["datatransfer.jobs.view", "lead.export", "lead.view", "custom-fields.view-sensitive"]
+            permissions:
+            [
+                "datatransfer.jobs.view",
+                "lead.export",
+                "lead.view",
+                "custom-fields.view-sensitive",
+            ]
         );
-        flsResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromResult(new HashSet<string>(["Salary"], StringComparer.OrdinalIgnoreCase)));
+        flsResolver
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+                Task.FromResult(new HashSet<string>(["Salary"], StringComparer.OrdinalIgnoreCase))
+            );
 
         var (orchFlsRestricted, _, _) = CreateOrchestrator(
             tenantId,
@@ -419,7 +538,8 @@ public sealed class Wave2CoreHardeningTests
         deniedFls.Error.Type.Should().Be(ErrorType.Forbidden);
 
         // Downloader 3: full matching clearance succeeds
-        flsResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        flsResolver
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
         var allowedDownload = await orchFlsRestricted.DownloadArtifactAsync(job.Id, "export");
         allowedDownload.IsSuccess.Should().BeTrue();
@@ -432,8 +552,15 @@ public sealed class Wave2CoreHardeningTests
         var tenantId = Guid.NewGuid();
         var user = new ScopedTestCurrentUser(
             tenantId,
-            permissions: ["datatransfer.jobs.manage", "datatransfer.jobs.view", "node.import", "node.create", "node.view"]
-            // Deliberately missing "node.update" and restricted on "Salary"
+            permissions:
+            [
+                "datatransfer.jobs.manage",
+                "datatransfer.jobs.view",
+                "node.import",
+                "node.create",
+                "node.view",
+            ]
+        // Deliberately missing "node.update" and restricted on "Salary"
         );
         await using var dtDb = CreateDataTransferDb(tenantId, user);
 
@@ -448,20 +575,56 @@ public sealed class Wave2CoreHardeningTests
             requiredUpdatePerm: "node.update",
             columns:
             [
-                new DataExchangeColumnDescriptor("Code", "Code", "الرمز", DataExchangeColumnType.String, IsRequired: true, IsNaturalKey: true),
-                new DataExchangeColumnDescriptor("ParentCode", "Parent Code", "الأب", DataExchangeColumnType.Lookup, LookupEntityKey: "test.node"),
-                new DataExchangeColumnDescriptor("Salary", "Salary", "الراتب", DataExchangeColumnType.Decimal),
-                new DataExchangeColumnDescriptor("CreatedAtUtc", "Created At", "تاريخ الإنشاء", DataExchangeColumnType.DateTime, Direction: DataExchangeFieldDirection.ExportOnly),
+                new DataExchangeColumnDescriptor(
+                    "Code",
+                    "Code",
+                    "الرمز",
+                    DataExchangeColumnType.String,
+                    IsRequired: true,
+                    IsNaturalKey: true
+                ),
+                new DataExchangeColumnDescriptor(
+                    "ParentCode",
+                    "Parent Code",
+                    "الأب",
+                    DataExchangeColumnType.Lookup,
+                    LookupEntityKey: "test.node"
+                ),
+                new DataExchangeColumnDescriptor(
+                    "Salary",
+                    "Salary",
+                    "الراتب",
+                    DataExchangeColumnType.Decimal
+                ),
+                new DataExchangeColumnDescriptor(
+                    "CreatedAtUtc",
+                    "Created At",
+                    "تاريخ الإنشاء",
+                    DataExchangeColumnType.DateTime,
+                    Direction: DataExchangeFieldDirection.ExportOnly
+                ),
             ],
             validateRow: (row, _) =>
                 row.Values.TryGetValue("Code", out var c) && c == "BAD"
-                    ? [new DataExchangeRowValidationError(row.RowNumber, row.SheetName, "Code", "INVALID_CODE", "Bad code")]
+                    ?
+                    [
+                        new DataExchangeRowValidationError(
+                            row.RowNumber,
+                            row.SheetName,
+                            "Code",
+                            "INVALID_CODE",
+                            "Bad code"
+                        ),
+                    ]
                     : []
         );
 
         var flsResolver = Substitute.For<IRestrictedFieldsResolver>();
-        flsResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromResult(new HashSet<string>(["Salary"], StringComparer.OrdinalIgnoreCase)));
+        flsResolver
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+                Task.FromResult(new HashSet<string>(["Salary"], StringComparer.OrdinalIgnoreCase))
+            );
 
         var blobStorage = new FaultInjectableBlobStorage();
         var (orchestrator, _, _) = CreateOrchestrator(
@@ -541,7 +704,12 @@ public sealed class Wave2CoreHardeningTests
         }
         wbStream.Position = 0;
 
-        var inspected = await orchestrator.InspectUploadAsync("test.node", wbStream, "nodes.xlsx", multiSheet: false);
+        var inspected = await orchestrator.InspectUploadAsync(
+            "test.node",
+            wbStream,
+            "nodes.xlsx",
+            multiSheet: false
+        );
         inspected.IsSuccess.Should().BeTrue();
 
         var importRes = await orchestrator.ExecuteImportAsync(
@@ -571,12 +739,16 @@ public sealed class Wave2CoreHardeningTests
         importRes.Value.RejectedRows.Should().BeGreaterThanOrEqualTo(2);
 
         var job = await dtDb.Jobs.AsNoTracking().SingleAsync(j => j.Id == importRes.Value.JobId);
-        await using var rejectedStream = await blobStorage.DownloadAsync("data-transfer", job.RejectedBlobKey!);
+        await using var rejectedStream = await blobStorage.DownloadAsync(
+            "data-transfer",
+            job.RejectedBlobKey!
+        );
         rejectedStream.Should().NotBeNull();
         using var rejectedWb = new XLWorkbook(rejectedStream!);
         var rejectedSheet = rejectedWb.Worksheet(1);
 
-        var headers = Enumerable.Range(1, rejectedSheet.LastColumnUsed()!.ColumnNumber())
+        var headers = Enumerable
+            .Range(1, rejectedSheet.LastColumnUsed()!.ColumnNumber())
             .Select(col => rejectedSheet.Cell(1, col).GetString())
             .ToList();
 
@@ -601,9 +773,18 @@ public sealed class Wave2CoreHardeningTests
         }
 
         // 3. GenerateTemplateAsync requires RequiredImportPermission ("node.import")
-        var viewerOnly = new ScopedTestCurrentUser(tenantId, permissions: ["datatransfer.jobs.view", "node.view"]);
+        var viewerOnly = new ScopedTestCurrentUser(
+            tenantId,
+            permissions: ["datatransfer.jobs.view", "node.view"]
+        );
         var (viewerOrch, _, _) = CreateOrchestrator(tenantId, viewerOnly, dtDb, [nodeProvider]);
-        var deniedTemplate = await viewerOrch.GenerateTemplateAsync("test.node", "xlsx", "en", multiSheet: false, entityKeys: null);
+        var deniedTemplate = await viewerOrch.GenerateTemplateAsync(
+            "test.node",
+            "xlsx",
+            "en",
+            multiSheet: false,
+            entityKeys: null
+        );
         deniedTemplate.IsFailure.Should().BeTrue();
         deniedTemplate.Error.Type.Should().Be(ErrorType.Forbidden);
     }
@@ -636,7 +817,14 @@ public sealed class Wave2CoreHardeningTests
             requiredImportPerm: "party.import",
             columns:
             [
-                new DataExchangeColumnDescriptor("FullName", "Full Name", "الاسم", DataExchangeColumnType.String, IsRequired: true, IsNaturalKey: true),
+                new DataExchangeColumnDescriptor(
+                    "FullName",
+                    "Full Name",
+                    "الاسم",
+                    DataExchangeColumnType.String,
+                    IsRequired: true,
+                    IsNaturalKey: true
+                ),
             ]
         );
 
@@ -648,7 +836,14 @@ public sealed class Wave2CoreHardeningTests
             requiredImportPerm: "party.import",
             columns:
             [
-                new DataExchangeColumnDescriptor("LegalName", "Legal Name", "الاسم القانوني", DataExchangeColumnType.String, IsRequired: true, IsNaturalKey: true),
+                new DataExchangeColumnDescriptor(
+                    "LegalName",
+                    "Legal Name",
+                    "الاسم القانوني",
+                    DataExchangeColumnType.String,
+                    IsRequired: true,
+                    IsNaturalKey: true
+                ),
             ]
         );
 
@@ -671,25 +866,53 @@ public sealed class Wave2CoreHardeningTests
                     IsNaturalKey: true,
                     LookupEntityKey: "party.person,party.organization"
                 ),
-                new DataExchangeColumnDescriptor("Type", "Type", "النوع", DataExchangeColumnType.String, IsRequired: true, IsNaturalKey: true),
-                new DataExchangeColumnDescriptor("Value", "Value", "القيمة", DataExchangeColumnType.String, IsRequired: true, IsNaturalKey: true),
+                new DataExchangeColumnDescriptor(
+                    "Type",
+                    "Type",
+                    "النوع",
+                    DataExchangeColumnType.String,
+                    IsRequired: true,
+                    IsNaturalKey: true
+                ),
+                new DataExchangeColumnDescriptor(
+                    "Value",
+                    "Value",
+                    "القيمة",
+                    DataExchangeColumnType.String,
+                    IsRequired: true,
+                    IsNaturalKey: true
+                ),
             ],
             onExecuteChunk: rows => capturedPayloads.AddRange(rows)
         );
 
         var lookupRegistry = Substitute.For<IEntityLookupRegistry>();
         var personId = Guid.NewGuid();
-        IReadOnlyDictionary<string, EntityLookupItem> personHits = new Dictionary<string, EntityLookupItem>(StringComparer.OrdinalIgnoreCase)
+        IReadOnlyDictionary<string, EntityLookupItem> personHits = new Dictionary<
+            string,
+            EntityLookupItem
+        >(StringComparer.OrdinalIgnoreCase)
         {
             ["Ahmed Zizo"] = new(personId, "Ahmed Zizo", null, true),
         };
-        IReadOnlyDictionary<string, EntityLookupItem> emptyHits = new Dictionary<string, EntityLookupItem>(StringComparer.OrdinalIgnoreCase);
+        IReadOnlyDictionary<string, EntityLookupItem> emptyHits = new Dictionary<
+            string,
+            EntityLookupItem
+        >(StringComparer.OrdinalIgnoreCase);
 
         lookupRegistry
-            .ResolveByNaturalKeysBatchAsync("party.person", Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>())
+            .ResolveByNaturalKeysBatchAsync(
+                "party.person",
+                Arg.Any<IReadOnlyList<string>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result.Success(personHits));
         lookupRegistry
-            .ResolveByNaturalKeysBatchAsync("party.organization", Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>())
+            .ResolveByNaturalKeysBatchAsync(
+                "party.organization",
+                Arg.Any<IReadOnlyList<string>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result.Success(emptyHits));
 
         var (orchestrator, _, _) = CreateOrchestrator(
@@ -712,7 +935,12 @@ public sealed class Wave2CoreHardeningTests
             + "Ahmed Zizo,Email,zizo@zamalek.sc\n";
 
         using var csvStream = new MemoryStream(Encoding.UTF8.GetBytes(csvText));
-        var inspected = await orchestrator.InspectUploadAsync("party.contact-point", csvStream, "contacts.csv", multiSheet: false);
+        var inspected = await orchestrator.InspectUploadAsync(
+            "party.contact-point",
+            csvStream,
+            "contacts.csv",
+            multiSheet: false
+        );
         inspected.IsSuccess.Should().BeTrue();
 
         var mappings = new List<DataExchangeColumnMapping>
@@ -757,32 +985,75 @@ public sealed class Wave2CoreHardeningTests
         using var streamB = new MemoryStream("Email\ndifferent@b.com\n"u8.ToArray());
         streamA1.Position = 4;
 
-        var inspectA1 = new InspectDataExchangeUploadCommand("crm.lead", streamA1, "leads.csv", false, "idem-1");
-        var inspectA2 = new InspectDataExchangeUploadCommand("crm.lead", streamA2, "leads.csv", false, "idem-1");
-        var inspectB = new InspectDataExchangeUploadCommand("crm.lead", streamB, "leads.csv", false, "idem-1");
+        var inspectA1 = new InspectDataExchangeUploadCommand(
+            "crm.lead",
+            streamA1,
+            "leads.csv",
+            false,
+            "idem-1"
+        );
+        var inspectA2 = new InspectDataExchangeUploadCommand(
+            "crm.lead",
+            streamA2,
+            "leads.csv",
+            false,
+            "idem-1"
+        );
+        var inspectB = new InspectDataExchangeUploadCommand(
+            "crm.lead",
+            streamB,
+            "leads.csv",
+            false,
+            "idem-1"
+        );
 
         var hashA1 = inspectA1.ComputePayloadHash();
-        streamA1.Position.Should().Be(4, "ComputePayloadHash must restore original stream Position");
+        streamA1
+            .Position.Should()
+            .Be(4, "ComputePayloadHash must restore original stream Position");
         hashA1.Should().Be(inspectA2.ComputePayloadHash());
         hashA1.Should().NotBe(inspectB.ComputePayloadHash());
 
         ((IIdempotentCommand)inspectA1).IsResponseCacheable.Should().BeTrue();
         ((IIdempotentCommand)inspectA1).BypassBusinessTransaction.Should().BeTrue();
 
-        var exportCmd = new ExecuteDataExchangeExportCommand(new DataExchangeExportRequestDto("crm.lead"), "idem-2");
+        var exportCmd = new ExecuteDataExchangeExportCommand(
+            new DataExchangeExportRequestDto("crm.lead"),
+            "idem-2"
+        );
         ((IIdempotentCommand)exportCmd).IsResponseCacheable.Should().BeTrue();
         ((IIdempotentCommand)exportCmd).BypassBusinessTransaction.Should().BeTrue();
 
-        ((IIdempotentCommand)new EnqueueDataExchangeExportCommand(new DataExchangeExportRequestDto("crm.lead"), "idem-3"))
-            .IsResponseCacheable.Should().BeTrue();
+        (
+            (IIdempotentCommand)
+                new EnqueueDataExchangeExportCommand(
+                    new DataExchangeExportRequestDto("crm.lead"),
+                    "idem-3"
+                )
+        )
+            .IsResponseCacheable.Should()
+            .BeTrue();
         ((IIdempotentCommand)new CancelDataTransferJobCommand(Guid.NewGuid(), "idem-4"))
-            .IsResponseCacheable.Should().BeTrue();
+            .IsResponseCacheable.Should()
+            .BeTrue();
         ((IIdempotentCommand)new SetDefaultDataExchangePresetCommand(Guid.NewGuid(), "idem-5"))
-            .IsResponseCacheable.Should().BeTrue();
-        ((IIdempotentCommand)new SaveDataExchangePresetCommand(
-            new SaveMappingPresetRequestDto(null, "crm.lead", "Preset", DataExchangeImportMode.Insert, [new("A", "B")]),
-            "idem-6"
-        )).IsResponseCacheable.Should().BeTrue();
+            .IsResponseCacheable.Should()
+            .BeTrue();
+        (
+            (IIdempotentCommand)
+                new SaveDataExchangePresetCommand(
+                    new SaveMappingPresetRequestDto(
+                        null,
+                        "crm.lead",
+                        "Preset",
+                        DataExchangeImportMode.Insert,
+                        [new("A", "B")]
+                    ),
+                    "idem-6"
+                )
+        )
+            .IsResponseCacheable.Should()
+            .BeTrue();
 
         var importCmd = new ExecuteDataExchangeImportCommand(
             new DataExchangeExecuteImportRequestDto(
@@ -805,27 +1076,39 @@ public sealed class Wave2CoreHardeningTests
 
         // Validators
         var templateVal = new GenerateDataExchangeTemplateQueryValidator();
-        templateVal.Validate(new GenerateDataExchangeTemplateQuery("crm.lead", "xls", "en", false, null)).IsValid.Should().BeFalse();
-        templateVal.Validate(new GenerateDataExchangeTemplateQuery("crm.lead", "xlsx", "de", false, null)).IsValid.Should().BeFalse();
-        templateVal.Validate(new GenerateDataExchangeTemplateQuery("crm.lead", "xlsx", "ar", false, null)).IsValid.Should().BeTrue();
+        templateVal
+            .Validate(new GenerateDataExchangeTemplateQuery("crm.lead", "xls", "en", false, null))
+            .IsValid.Should()
+            .BeFalse();
+        templateVal
+            .Validate(new GenerateDataExchangeTemplateQuery("crm.lead", "xlsx", "de", false, null))
+            .IsValid.Should()
+            .BeFalse();
+        templateVal
+            .Validate(new GenerateDataExchangeTemplateQuery("crm.lead", "xlsx", "ar", false, null))
+            .IsValid.Should()
+            .BeTrue();
 
         var dryRunVal = new DryRunDataExchangeQueryValidator();
-        dryRunVal.Validate(
-            new DryRunDataExchangeQuery(
-                new DataExchangeDryRunRequestDto(
-                    Guid.NewGuid(),
-                    "xlsx",
-                    "crm.lead",
-                    false,
-                    DataExchangeImportMode.Insert,
-                    DataExchangeIdentityOnboardingMode.StagedPendingInvite,
-                    false,
-                    "Invalid/Timezone_999",
-                    [new("Email", "Email")],
-                    null
+        dryRunVal
+            .Validate(
+                new DryRunDataExchangeQuery(
+                    new DataExchangeDryRunRequestDto(
+                        Guid.NewGuid(),
+                        "xlsx",
+                        "crm.lead",
+                        false,
+                        DataExchangeImportMode.Insert,
+                        DataExchangeIdentityOnboardingMode.StagedPendingInvite,
+                        false,
+                        "Invalid/Timezone_999",
+                        [new("Email", "Email")],
+                        null
+                    )
                 )
             )
-        ).IsValid.Should().BeFalse();
+            .IsValid.Should()
+            .BeFalse();
 
         // Optimistic concurrency entities
         var job = new DataTransferJob { EntityKey = "crm.lead" };
@@ -861,7 +1144,9 @@ public sealed class Wave2CoreHardeningTests
             "OracleDataTransferDbContextModelSnapshot.cs"
         );
         File.ReadAllText(oracleMigrationPath).Should().NotContain("IS NOT NULL");
-        File.ReadAllText(oracleSnapshotPath).Should().NotContain("HasFilter(\"\\\"TENANT_ID\\\" IS NOT NULL\")");
+        File.ReadAllText(oracleSnapshotPath)
+            .Should()
+            .NotContain("HasFilter(\"\\\"TENANT_ID\\\" IS NOT NULL\")");
     }
 
     [Fact]
@@ -870,7 +1155,14 @@ public sealed class Wave2CoreHardeningTests
         var tenantId = Guid.NewGuid();
         var highPrivCreator = new ScopedTestCurrentUser(
             tenantId,
-            permissions: ["datatransfer.jobs.view", "datatransfer.jobs.manage", "lead.export", "lead.view", "custom-fields.view-sensitive"]
+            permissions:
+            [
+                "datatransfer.jobs.view",
+                "datatransfer.jobs.manage",
+                "lead.export",
+                "lead.view",
+                "custom-fields.view-sensitive",
+            ]
         );
         await using var dtDb = CreateDataTransferDb(tenantId, highPrivCreator);
 
@@ -884,13 +1176,23 @@ public sealed class Wave2CoreHardeningTests
             requiredViewPerm: "lead.view",
             columns:
             [
-                new DataExchangeColumnDescriptor("Email", "Email", "البريد", DataExchangeColumnType.Email),
+                new DataExchangeColumnDescriptor(
+                    "Email",
+                    "Email",
+                    "البريد",
+                    DataExchangeColumnType.Email
+                ),
             ]
         );
 
         var blobStorage = new FaultInjectableBlobStorage();
         var exportBlobKey = $"exports/{tenantId:N}/full-export.xlsx";
-        await blobStorage.UploadAsync("data-transfer", exportBlobKey, new MemoryStream([1, 2, 3, 4]), "application/octet-stream");
+        await blobStorage.UploadAsync(
+            "data-transfer",
+            exportBlobKey,
+            new MemoryStream([1, 2, 3, 4]),
+            "application/octet-stream"
+        );
 
         // Full export (SelectedColumns == null) created by privileged actor where entity has ONLY a Confidential custom field
         var creatorSnapshot = DataExchangeAmbientContext.Capture(highPrivCreator)!;
@@ -904,7 +1206,10 @@ public sealed class Wave2CoreHardeningTests
             Status = DataTransferJobStatus.Completed,
             ExportBlobKey = exportBlobKey,
             ActorSnapshotJson = JsonSerializer.Serialize(creatorSnapshot, WebJson),
-            MappingJson = JsonSerializer.Serialize(new DataExchangeExportRequestDto("crm.lead", "xlsx", "en", SelectedColumns: null), WebJson),
+            MappingJson = JsonSerializer.Serialize(
+                new DataExchangeExportRequestDto("crm.lead", "xlsx", "en", SelectedColumns: null),
+                WebJson
+            ),
             ExpiresAtUtc = DateTime.UtcNow.AddHours(12),
         };
         // Legacy/missing snapshot job (ActorSnapshotJson == null) must also fail closed when downloader lacks custom-fields.view-sensitive or has FLS
@@ -931,11 +1236,18 @@ public sealed class Wave2CoreHardeningTests
             .Returns(_ =>
             {
                 var ambient = DataExchangeAmbientContext.Current;
-                var canSeeConfidential = ambient is not null && (ambient.CanViewSensitiveCustomFields || ambient.IsSystemProtectedAdmin);
+                var canSeeConfidential =
+                    ambient is not null
+                    && (ambient.CanViewSensitiveCustomFields || ambient.IsSystemProtectedAdmin);
                 return canSeeConfidential
                     ? new[]
                     {
-                        new DataExchangeColumnDescriptor("cf:vip_passport", "VIP Passport", "جواز", DataExchangeColumnType.CustomField),
+                        new DataExchangeColumnDescriptor(
+                            "cf:vip_passport",
+                            "VIP Passport",
+                            "جواز",
+                            DataExchangeColumnType.CustomField
+                        ),
                     }
                     : Array.Empty<DataExchangeColumnDescriptor>();
             });
@@ -953,16 +1265,31 @@ public sealed class Wave2CoreHardeningTests
             blobStorage: blobStorage,
             customFieldBridge: cfBridge
         );
-        (await lowPrivOrch.DownloadArtifactAsync(fullExportJob.Id, "export")).Error.Type.Should().Be(ErrorType.Forbidden);
-        (await lowPrivOrch.DownloadArtifactAsync(missingSnapshotJob.Id, "export")).Error.Type.Should().Be(ErrorType.Forbidden);
+        (await lowPrivOrch.DownloadArtifactAsync(fullExportJob.Id, "export"))
+            .Error.Type.Should()
+            .Be(ErrorType.Forbidden);
+        (await lowPrivOrch.DownloadArtifactAsync(missingSnapshotJob.Id, "export"))
+            .Error.Type.Should()
+            .Be(ErrorType.Forbidden);
 
         // 2. Downloader WITH custom-fields.view-sensitive, but FLS restricts custom field "cf_restricted" on full export (SelectedColumns == null) -> blocked!
         var flsResolver = Substitute.For<IRestrictedFieldsResolver>();
-        flsResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromResult(new HashSet<string>(["cf_restricted"], StringComparer.OrdinalIgnoreCase)));
+        flsResolver
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+                Task.FromResult(
+                    new HashSet<string>(["cf_restricted"], StringComparer.OrdinalIgnoreCase)
+                )
+            );
         var cfRestrictedUser = new ScopedTestCurrentUser(
             tenantId,
-            permissions: ["datatransfer.jobs.view", "lead.export", "lead.view", "custom-fields.view-sensitive"]
+            permissions:
+            [
+                "datatransfer.jobs.view",
+                "lead.export",
+                "lead.view",
+                "custom-fields.view-sensitive",
+            ]
         );
         var (flsOrch, _, _) = CreateOrchestrator(
             tenantId,
@@ -992,16 +1319,39 @@ public sealed class Wave2CoreHardeningTests
             moduleImportFeatureKey: "Boom.Import",
             requiredImportPerm: "boom.import",
             requiredExportPerm: "boom.export",
-            columns: [new DataExchangeColumnDescriptor("Code", "Code", "الرمز", DataExchangeColumnType.String, IsRequired: true)],
-            onExecuteChunk: _ => throw new InvalidOperationException("FATAL: SQL Server connection string Password=supersecret; bucket=internal-r2 failed")
+            columns:
+            [
+                new DataExchangeColumnDescriptor(
+                    "Code",
+                    "Code",
+                    "الرمز",
+                    DataExchangeColumnType.String,
+                    IsRequired: true
+                ),
+            ],
+            onExecuteChunk: _ =>
+                throw new InvalidOperationException(
+                    "FATAL: SQL Server connection string Password=supersecret; bucket=internal-r2 failed"
+                )
         );
 
         var blobStorage = new FaultInjectableBlobStorage();
-        var (orchestrator, _, _) = CreateOrchestrator(tenantId, user, dtDb, [crashingImportProvider], blobStorage: blobStorage);
+        var (orchestrator, _, _) = CreateOrchestrator(
+            tenantId,
+            user,
+            dtDb,
+            [crashingImportProvider],
+            blobStorage: blobStorage
+        );
 
         // Enqueue background import (>250 rows via RunInBackground)
         using var csv = new MemoryStream(Encoding.UTF8.GetBytes("Code\nA-1\n"));
-        var inspect = await orchestrator.InspectUploadAsync("test.boom", csv, "boom.csv", multiSheet: false);
+        var inspect = await orchestrator.InspectUploadAsync(
+            "test.boom",
+            csv,
+            "boom.csv",
+            multiSheet: false
+        );
         inspect.IsSuccess.Should().BeTrue();
 
         var importEnqueue = await orchestrator.ExecuteImportAsync(
@@ -1030,20 +1380,28 @@ public sealed class Wave2CoreHardeningTests
         failedImportJob.Status.Should().Be(DataTransferJobStatus.Failed);
         failedImportJob.ErrorSummary.Should().NotContain("Password=supersecret");
         failedImportJob.ErrorSummary.Should().NotContain("internal-r2");
-        failedImportJob.ErrorSummary.Should().Be("Unexpected processing failure. Quota hold has been released.");
+        failedImportJob
+            .ErrorSummary.Should()
+            .Be("Unexpected processing failure. Quota hold has been released.");
 
         // Background export hitting storage transport failure -> sanitized storage outage summary (not raw bucket/endpoint details)
-        var exportEnqueue = await orchestrator.EnqueueExportAsync(new DataExchangeExportRequestDto("test.boom", "xlsx", "en"));
+        var exportEnqueue = await orchestrator.EnqueueExportAsync(
+            new DataExchangeExportRequestDto("test.boom", "xlsx", "en")
+        );
         exportEnqueue.IsSuccess.Should().BeTrue();
         var exportJobId = exportEnqueue.Value.Id;
 
-        blobStorage.ThrowOnUpload = new HttpRequestException("S3 PutObject https://secret-internal.r2.cloudflarestorage.com returned 403 InvalidAccessKeyId");
+        blobStorage.ThrowOnUpload = new HttpRequestException(
+            "S3 PutObject https://secret-internal.r2.cloudflarestorage.com returned 403 InvalidAccessKeyId"
+        );
         var processedExport = await orchestrator.ProcessSingleJobAsync(exportJobId);
         processedExport.Should().BeTrue();
 
         var failedExportJob = await dtDb.Jobs.AsNoTracking().SingleAsync(j => j.Id == exportJobId);
         failedExportJob.Status.Should().Be(DataTransferJobStatus.Failed);
-        failedExportJob.ErrorSummary.Should().NotContain("secret-internal.r2.cloudflarestorage.com");
+        failedExportJob
+            .ErrorSummary.Should()
+            .NotContain("secret-internal.r2.cloudflarestorage.com");
         failedExportJob.ErrorSummary.Should().NotContain("InvalidAccessKeyId");
         failedExportJob.ErrorSummary.Should().Be("Temporary file storage outage. Please retry.");
     }
@@ -1057,7 +1415,8 @@ public sealed class Wave2CoreHardeningTests
 
         var leaseId = Guid.NewGuid();
         var quotaCounter = Substitute.For<IQuotaCounterService>();
-        quotaCounter.GetQuotaStatusAsync(tenantId, "Test.Entity.Max", Arg.Any<CancellationToken>())
+        quotaCounter
+            .GetQuotaStatusAsync(tenantId, "Test.Entity.Max", Arg.Any<CancellationToken>())
             .Returns(new QuotaStatusSnapshot(true, 0, 0, 10, 10));
         quotaCounter
             .TryReserveSlotsAsync(
@@ -1068,13 +1427,31 @@ public sealed class Wave2CoreHardeningTests
                 Arg.Any<string>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(ci => new QuotaReservationLeaseResult(true, leaseId, ci.ArgAt<int>(2), 10, 10, null));
+            .Returns(ci => new QuotaReservationLeaseResult(
+                true,
+                leaseId,
+                ci.ArgAt<int>(2),
+                10,
+                10,
+                null
+            ));
 
         // Post-commit ApplyBatchPatchAsync rejects row 2 AFTER StubEntityProvider already returned WasCreated = true
         var cfBridge = Substitute.For<ICustomFieldBatchDataExchangeBridge>();
         cfBridge
-            .GetCustomFieldColumnsAsync("test.quota-entity", Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns([new DataExchangeColumnDescriptor("cf:ref_field", "Ref", "مرجع", DataExchangeColumnType.CustomField)]);
+            .GetCustomFieldColumnsAsync(
+                "test.quota-entity",
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([
+                new DataExchangeColumnDescriptor(
+                    "cf:ref_field",
+                    "Ref",
+                    "مرجع",
+                    DataExchangeColumnType.CustomField
+                ),
+            ]);
         cfBridge
             .ValidateBatchAsync(
                 "test.quota-entity",
@@ -1092,7 +1469,15 @@ public sealed class Wave2CoreHardeningTests
                 Arg.Any<IReadOnlyList<CustomFieldBatchRowInput>>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns([new DataExchangeRowValidationError(2, "test.quota-entity", "cf:ref_field", "CUSTOM_FIELD_REFERENCE_INVALID", "Target inaccessible.")]);
+            .Returns([
+                new DataExchangeRowValidationError(
+                    2,
+                    "test.quota-entity",
+                    "cf:ref_field",
+                    "CUSTOM_FIELD_REFERENCE_INVALID",
+                    "Target inaccessible."
+                ),
+            ]);
 
         var provider = new StubEntityProvider(
             entityKey: "test.quota-entity",
@@ -1103,7 +1488,14 @@ public sealed class Wave2CoreHardeningTests
             quotaResourceType: "Test.Entity.Max",
             columns:
             [
-                new DataExchangeColumnDescriptor("Code", "Code", "الرمز", DataExchangeColumnType.String, IsRequired: true, IsNaturalKey: true),
+                new DataExchangeColumnDescriptor(
+                    "Code",
+                    "Code",
+                    "الرمز",
+                    DataExchangeColumnType.String,
+                    IsRequired: true,
+                    IsNaturalKey: true
+                ),
             ]
         );
 
@@ -1116,8 +1508,15 @@ public sealed class Wave2CoreHardeningTests
             customFieldBridge: cfBridge
         );
 
-        using var csv = new MemoryStream(Encoding.UTF8.GetBytes("Code,Ref\nENT-1,missing-ref\nENT-2,\n"));
-        var inspect = await orchestrator.InspectUploadAsync("test.quota-entity", csv, "quota.csv", multiSheet: false);
+        using var csv = new MemoryStream(
+            Encoding.UTF8.GetBytes("Code,Ref\nENT-1,missing-ref\nENT-2,\n")
+        );
+        var inspect = await orchestrator.InspectUploadAsync(
+            "test.quota-entity",
+            csv,
+            "quota.csv",
+            multiSheet: false
+        );
         inspect.IsSuccess.Should().BeTrue();
 
         var importRes = await orchestrator.ExecuteImportAsync(
@@ -1141,7 +1540,9 @@ public sealed class Wave2CoreHardeningTests
 
         // Both ENT-1 and ENT-2 were physically created in the provider before cf:ref_field post-commit failure;
         // ReconcileReservationLeaseAsync must confirm 2 slots rather than under-confirming 1!
-        await quotaCounter.Received(1).ReconcileReservationLeaseAsync(leaseId, 2, Arg.Any<CancellationToken>());
+        await quotaCounter
+            .Received(1)
+            .ReconcileReservationLeaseAsync(leaseId, 2, Arg.Any<CancellationToken>());
     }
 
     // ─── Test Helpers ────────────────────────────────────────────────────────
@@ -1163,7 +1564,9 @@ public sealed class Wave2CoreHardeningTests
                 continue;
 
             var dir = new DirectoryInfo(seed);
-            while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "SCRIPE-Backend.slnx")))
+            while (
+                dir is not null && !File.Exists(Path.Combine(dir.FullName, "SCRIPE-Backend.slnx"))
+            )
                 dir = dir.Parent;
 
             if (dir is not null)
@@ -1173,7 +1576,10 @@ public sealed class Wave2CoreHardeningTests
         throw new InvalidOperationException("Could not locate SCRIPE-Backend root.");
     }
 
-    private static PostgreSqlDataTransferDbContext CreateDataTransferDb(Guid tenantId, ICurrentUser currentUser) =>
+    private static PostgreSqlDataTransferDbContext CreateDataTransferDb(
+        Guid tenantId,
+        ICurrentUser currentUser
+    ) =>
         new(
             new DbContextOptionsBuilder<PostgreSqlDataTransferDbContext>()
                 .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
@@ -1200,13 +1606,18 @@ public sealed class Wave2CoreHardeningTests
     )
     {
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
-        featureChecker.GetLimitAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+        featureChecker
+            .IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        featureChecker
+            .GetLimitAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
 
         var effectiveQuota = quotaCounter ?? Substitute.For<IQuotaCounterService>();
         if (quotaCounter is null)
         {
-            effectiveQuota.GetQuotaStatusAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            effectiveQuota
+                .GetQuotaStatusAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(new QuotaStatusSnapshot(false, 0, 0, -1, -1));
             effectiveQuota
                 .TryReserveSlotsAsync(
@@ -1217,14 +1628,24 @@ public sealed class Wave2CoreHardeningTests
                     Arg.Any<string>(),
                     Arg.Any<CancellationToken>()
                 )
-                .Returns(ci => new QuotaReservationLeaseResult(true, Guid.NewGuid(), ci.ArgAt<int>(2), 1000, -1, null));
+                .Returns(ci => new QuotaReservationLeaseResult(
+                    true,
+                    Guid.NewGuid(),
+                    ci.ArgAt<int>(2),
+                    1000,
+                    -1,
+                    null
+                ));
         }
 
         var effectiveFls = flsResolver ?? Substitute.For<IRestrictedFieldsResolver>();
         if (flsResolver is null)
         {
-            effectiveFls.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-                .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
+            effectiveFls
+                .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+                .Returns(_ =>
+                    Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase))
+                );
         }
 
         var entityTypeRegistry = Substitute.For<IEntityTypeRegistry>();
@@ -1235,7 +1656,8 @@ public sealed class Wave2CoreHardeningTests
                 entityTypeRegistry.IsRegistered(key).Returns(true);
         }
 
-        var effectiveCustomFieldBridge = customFieldBridge ?? new NoOpCustomFieldBatchDataExchangeBridge();
+        var effectiveCustomFieldBridge =
+            customFieldBridge ?? new NoOpCustomFieldBatchDataExchangeBridge();
 
         var storage = blobStorage ?? new FaultInjectableBlobStorage();
         var orchestrator = new DataExchangeOrchestrator(
@@ -1271,13 +1693,20 @@ public sealed class Wave2CoreHardeningTests
         string? quotaResourceType = null,
         bool supportsOnboarding = false,
         IReadOnlyList<string>? parentKeys = null,
-        Func<DataExchangeRowPayload, DataExchangeExecutionContext, IReadOnlyList<DataExchangeRowValidationError>>? validateRow = null,
+        Func<
+            DataExchangeRowPayload,
+            DataExchangeExecutionContext,
+            IReadOnlyList<DataExchangeRowValidationError>
+        >? validateRow = null,
         Action<IReadOnlyList<DataExchangeRowPayload>>? onExecuteChunk = null
     ) : IEntityDataExchangeProvider
     {
         public string EntityKey => entityKey;
 
-        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(Guid tenantId, CancellationToken ct = default) =>
+        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(
+            Guid tenantId,
+            CancellationToken ct = default
+        ) =>
             ValueTask.FromResult(
                 new DataExchangeEntityDescriptor(
                     EntityKey: entityKey,
@@ -1296,7 +1725,12 @@ public sealed class Wave2CoreHardeningTests
                     QuotaResourceType: quotaResourceType,
                     SupportsBulkAutoCreateLookup: false,
                     SupportsIdentityOnboardingModes: supportsOnboarding,
-                    SupportedModes: [DataExchangeImportMode.Insert, DataExchangeImportMode.Update, DataExchangeImportMode.Upsert],
+                    SupportedModes:
+                    [
+                        DataExchangeImportMode.Insert,
+                        DataExchangeImportMode.Update,
+                        DataExchangeImportMode.Upsert,
+                    ],
                     ParentEntityKeys: parentKeys ?? [],
                     Columns: columns
                 )
@@ -1307,7 +1741,9 @@ public sealed class Wave2CoreHardeningTests
             DataExchangeExecutionContext context
         ) =>
             ValueTask.FromResult(
-                validateRow is not null ? validateRow(row, context) : (IReadOnlyList<DataExchangeRowValidationError>)[]
+                validateRow is not null
+                    ? validateRow(row, context)
+                    : (IReadOnlyList<DataExchangeRowValidationError>)[]
             );
 
         public ValueTask<DataExchangeChunkResult> ExecuteChunkAsync(
@@ -1316,8 +1752,7 @@ public sealed class Wave2CoreHardeningTests
         )
         {
             onExecuteChunk?.Invoke(rows);
-            var outcomes = rows
-                .Select(r => new DataExchangeRowOutcome(
+            var outcomes = rows.Select(r => new DataExchangeRowOutcome(
                     r.RowNumber,
                     Success: true,
                     EntityId: Guid.NewGuid(),
@@ -1328,7 +1763,9 @@ public sealed class Wave2CoreHardeningTests
                     ErrorMessage: null
                 ))
                 .ToList();
-            return ValueTask.FromResult(new DataExchangeChunkResult(outcomes, outcomes.Count(o => o.WasCreated)));
+            return ValueTask.FromResult(
+                new DataExchangeChunkResult(outcomes, outcomes.Count(o => o.WasCreated))
+            );
         }
 
         public async IAsyncEnumerable<IReadOnlyDictionary<string, string?>> ExportRowsAsync(
@@ -1343,7 +1780,8 @@ public sealed class Wave2CoreHardeningTests
 
     private sealed class FaultInjectableBlobStorage : IBlobStorage
     {
-        private readonly ConcurrentDictionary<(string Container, string Key), byte[]> _blobs = new();
+        private readonly ConcurrentDictionary<(string Container, string Key), byte[]> _blobs =
+            new();
         private int _stagingDownloads;
         private int _corruptStartingFromAttempt;
         public Exception? ThrowOnUpload { get; set; }
@@ -1371,9 +1809,16 @@ public sealed class Wave2CoreHardeningTests
             return $"{container}/{fileName}";
         }
 
-        public Task<Stream?> DownloadAsync(string container, string fileName, CancellationToken ct = default)
+        public Task<Stream?> DownloadAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        )
         {
-            if (_corruptStartingFromAttempt > 0 && fileName.StartsWith("staging/", StringComparison.OrdinalIgnoreCase))
+            if (
+                _corruptStartingFromAttempt > 0
+                && fileName.StartsWith("staging/", StringComparison.OrdinalIgnoreCase)
+            )
             {
                 var attempt = Interlocked.Increment(ref _stagingDownloads);
                 if (attempt >= _corruptStartingFromAttempt)
@@ -1385,8 +1830,11 @@ public sealed class Wave2CoreHardeningTests
                 : Task.FromResult<Stream?>(null);
         }
 
-        public Task<bool> DeleteAsync(string container, string fileName, CancellationToken ct = default) =>
-            Task.FromResult(_blobs.TryRemove((container, fileName), out _));
+        public Task<bool> DeleteAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        ) => Task.FromResult(_blobs.TryRemove((container, fileName), out _));
 
         public Task<string> GetUrlAsync(
             string container,
@@ -1395,8 +1843,11 @@ public sealed class Wave2CoreHardeningTests
             CancellationToken ct = default
         ) => Task.FromResult($"mem://{container}/{fileName}");
 
-        public Task<bool> ExistsAsync(string container, string fileName, CancellationToken ct = default) =>
-            Task.FromResult(_blobs.ContainsKey((container, fileName)));
+        public Task<bool> ExistsAsync(
+            string container,
+            string fileName,
+            CancellationToken ct = default
+        ) => Task.FromResult(_blobs.ContainsKey((container, fileName)));
     }
 
     private sealed class ScopedTestCurrentUser : ICurrentUser
@@ -1413,7 +1864,8 @@ public sealed class Wave2CoreHardeningTests
         {
             _tenantId = tenantId;
             _allPermissions = allPermissions;
-            _permissions = permissions?.ToHashSet(StringComparer.OrdinalIgnoreCase)
+            _permissions =
+                permissions?.ToHashSet(StringComparer.OrdinalIgnoreCase)
                 ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         }
 
@@ -1445,7 +1897,10 @@ public sealed class Wave2CoreHardeningTests
             targetTenantId == _tenantId && HasPermission(permission);
 
         public bool CanAccessTenant(Guid? targetTenantId) => targetTenantId == _tenantId;
-        public bool HasRole(string role) => role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+
+        public bool HasRole(string role) =>
+            role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+
         public string? GetClaim(string claimType) => null;
     }
 

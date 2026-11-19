@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Security.Claims;
 using Core.Application.Abstractions;
 using Core.Application.Options;
@@ -51,7 +51,7 @@ public class RequestLoggingMiddleware
         var method = context.Request.Method;
         var path = context.Request.Path.Value ?? "/";
         var ipAddress = context.Connection.RemoteIpAddress?.ToString();
-        var userAgent = context.Request.Headers["User-Agent"].FirstOrDefault();
+        var userAgent = context.Request.Headers.UserAgent.FirstOrDefault();
 
         // Capture user claims before HttpContext is disposed
         var user = context.User;

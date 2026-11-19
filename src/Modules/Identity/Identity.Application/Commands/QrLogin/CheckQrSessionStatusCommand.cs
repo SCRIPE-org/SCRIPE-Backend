@@ -10,7 +10,9 @@ namespace Identity.Application.Commands.QrLogin;
 /// Called by the initiating device every 2 seconds.
 /// When status = "approved", returns the JWT tokens (single-use delivery).
 /// </summary>
-[NaturallyIdempotent("Single-use atomic QR login status check and token consumption polling command")]
+[NaturallyIdempotent(
+    "Single-use atomic QR login status check and token consumption polling command"
+)]
 public sealed record CheckQrSessionStatusCommand(string SessionId)
     : ICommand<QrSessionStatusResponse>,
         IInvalidatesCache,

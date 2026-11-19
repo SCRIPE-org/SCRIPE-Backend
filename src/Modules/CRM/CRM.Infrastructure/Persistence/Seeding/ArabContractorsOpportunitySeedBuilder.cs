@@ -126,7 +126,8 @@ internal static class ArabContractorsOpportunitySeedBuilder
                     AccountId = account1Id,
                     ActivityKind = SalesActivityKind.MeetingLog,
                     Summary = "Kit Sizing & Stadium Branding Walkthrough with Coach Ahmed Hassan",
-                    BodyText = "Reviewed U-19 and first-team kit quantities and Othman Ahmed Othman Stadium LED inventory.",
+                    BodyText =
+                        "Reviewed U-19 and first-team kit quantities and Othman Ahmed Othman Stadium LED inventory.",
                     ContainsPii = false,
                     ActorUserId = adminUserId,
                     ActorDisplaySnapshot = "Mohsen Salah",

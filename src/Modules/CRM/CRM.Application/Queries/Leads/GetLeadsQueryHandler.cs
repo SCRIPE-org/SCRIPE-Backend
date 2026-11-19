@@ -73,10 +73,7 @@ public sealed class GetLeadsQueryHandler
             );
         }
 
-        if (
-            !_currentUser.IsSystemProtectedAdmin
-            && !_currentUser.HasPermission("crm.leads.read")
-        )
+        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.leads.read"))
         {
             return Error.Forbidden("Forbidden", "You do not have permission to read leads.");
         }
@@ -126,15 +123,16 @@ public sealed class GetLeadsQueryHandler
             ct
         );
 
-        var displayNames = await CRM.Application.Common.CrmDisplayNameResolutionHelper.ResolveForLeadsAsync(
-            tenantId.Value,
-            items,
-            _partyReadService,
-            _accountRepository,
-            _userLookupReader,
-            _teamLookupReader,
-            ct
-        );
+        var displayNames =
+            await CRM.Application.Common.CrmDisplayNameResolutionHelper.ResolveForLeadsAsync(
+                tenantId.Value,
+                items,
+                _partyReadService,
+                _accountRepository,
+                _userLookupReader,
+                _teamLookupReader,
+                ct
+            );
 
         var dtos = items
             .Select(lead =>

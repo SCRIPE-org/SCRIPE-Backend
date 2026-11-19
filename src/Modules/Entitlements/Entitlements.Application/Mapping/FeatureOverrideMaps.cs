@@ -38,10 +38,16 @@ public sealed class FeatureOverrideMapDto
     [AstraValueConverter(typeof(FeatureOverrideMaps), nameof(FeatureOverrideMaps.IdentityDateTime))]
     public DateTime CreatedAt { get; set; }
 
-    [AstraValueConverter(typeof(FeatureOverrideMaps), nameof(FeatureOverrideMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(FeatureOverrideMaps),
+        nameof(FeatureOverrideMaps.IdentityNullableDateTime)
+    )]
     public DateTime? ModifiedAt { get; set; }
 
-    [AstraValueConverter(typeof(FeatureOverrideMaps), nameof(FeatureOverrideMaps.IdentityNullableDecimal))]
+    [AstraValueConverter(
+        typeof(FeatureOverrideMaps),
+        nameof(FeatureOverrideMaps.IdentityNullableDecimal)
+    )]
     public decimal? CostAmountUsd { get; set; }
 
     public string? CostReason { get; set; }

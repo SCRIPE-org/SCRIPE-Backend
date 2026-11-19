@@ -314,7 +314,10 @@ public class FieldProjectionMiddleware
 
         // DataTransfer and other streaming handlers that explicitly enforce IRestrictedFieldsResolver
         // + ICustomFieldRestrictionResolver on cell output set this per-request flag.
-        if (context.Items.TryGetValue(FieldLevelSecurityKeys.SelfEnforced, out var selfEnforced) && selfEnforced is true)
+        if (
+            context.Items.TryGetValue(FieldLevelSecurityKeys.SelfEnforced, out var selfEnforced)
+            && selfEnforced is true
+        )
         {
             return;
         }

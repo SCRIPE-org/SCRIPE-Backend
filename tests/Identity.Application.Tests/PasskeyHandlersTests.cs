@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using AstraFlow.Mapper;
 using AstraFlow.Assertions;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -260,7 +260,17 @@ public sealed class PasskeyHandlersTests
         var clientDataJsonBase64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(clientDataJson));
 
         var cache = new MemoryCache(new MemoryCacheOptions());
-        cache.Set($"passkey_challenge:{b64Url}", new CachedWebAuthnChallenge(adminId, challengeBytes, "registration", DateTime.UtcNow.AddMinutes(5), Guid.NewGuid()), TimeSpan.FromMinutes(5));
+        cache.Set(
+            $"passkey_challenge:{b64Url}",
+            new CachedWebAuthnChallenge(
+                adminId,
+                challengeBytes,
+                "registration",
+                DateTime.UtcNow.AddMinutes(5),
+                Guid.NewGuid()
+            ),
+            TimeSpan.FromMinutes(5)
+        );
 
         var challenge = new WebAuthnChallenge
         {
@@ -337,7 +347,9 @@ public sealed class PasskeyHandlersTests
         first.IsSuccess.Should().BeTrue();
         replay.IsFailure.Should().BeTrue();
         cache.TryGetValue($"passkey_challenge:{b64Url}", out _).Should().BeFalse();
-        await _passkeyRepository.Received(1).AddAsync(Arg.Any<AdminPasskey>(), Arg.Any<CancellationToken>());
+        await _passkeyRepository
+            .Received(1)
+            .AddAsync(Arg.Any<AdminPasskey>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -605,7 +617,9 @@ public sealed class PasskeyHandlersTests
             OptionsJson = "{\"rpId\":\"localhost\"}",
         };
         var clientDataJsonBase64 = Convert.ToBase64String(
-            Encoding.UTF8.GetBytes($"{{\"type\":\"webauthn.get\",\"challenge\":\"{challengeB64Url}\"}}")
+            Encoding.UTF8.GetBytes(
+                $"{{\"type\":\"webauthn.get\",\"challenge\":\"{challengeB64Url}\"}}"
+            )
         );
 
         _challengeRepository
@@ -736,8 +750,7 @@ public sealed class PasskeyHandlersTests
             OptionsJson = "{\"rpId\":\"localhost\"}",
         };
 
-        var clientDataJson =
-            $"{{\"type\":\"webauthn.get\",\"challenge\":\"{challengeB64Url}\"}}";
+        var clientDataJson = $"{{\"type\":\"webauthn.get\",\"challenge\":\"{challengeB64Url}\"}}";
         var clientDataJsonBase64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(clientDataJson));
 
         _challengeRepository
@@ -905,7 +918,14 @@ public sealed class PasskeyHandlersTests
         _idEncryptionService.TryDecrypt("other-id").Returns(otherPasskeyId);
         _passkeyRepository
             .GetByIdAsync(otherPasskeyId, Arg.Any<CancellationToken>())
-            .Returns(new AdminPasskey { Id = otherPasskeyId, AdminId = Guid.NewGuid(), DeviceName = "Other" });
+            .Returns(
+                new AdminPasskey
+                {
+                    Id = otherPasskeyId,
+                    AdminId = Guid.NewGuid(),
+                    DeviceName = "Other",
+                }
+            );
 
         var handler = new RenamePasskeyHandler(
             _currentUser,
@@ -987,10 +1007,24 @@ public sealed class PasskeyHandlersTests
 
         _passkeyRepository
             .GetByIdAsync(otherPasskeyId, Arg.Any<CancellationToken>())
-            .Returns(new AdminPasskey { Id = otherPasskeyId, AdminId = Guid.NewGuid(), DeviceName = "Foreign" });
+            .Returns(
+                new AdminPasskey
+                {
+                    Id = otherPasskeyId,
+                    AdminId = Guid.NewGuid(),
+                    DeviceName = "Foreign",
+                }
+            );
         _passkeyRepository
             .GetByIdAsync(passkeyId, Arg.Any<CancellationToken>())
-            .Returns(new AdminPasskey { Id = passkeyId, AdminId = adminId, DeviceName = "Final Key" });
+            .Returns(
+                new AdminPasskey
+                {
+                    Id = passkeyId,
+                    AdminId = adminId,
+                    DeviceName = "Final Key",
+                }
+            );
 
         var sudoService = Substitute.For<ISudoService>();
         sudoService
@@ -1015,9 +1049,18 @@ public sealed class PasskeyHandlersTests
             Substitute.For<ILogger<RemovePasskeyHandler>>()
         );
 
-        var malformed = await handler.Handle(new RemovePasskeyCommand("bad-id"), CancellationToken.None);
-        var forbidden = await handler.Handle(new RemovePasskeyCommand("other-id"), CancellationToken.None);
-        var locked = await handler.Handle(new RemovePasskeyCommand("last-id"), CancellationToken.None);
+        var malformed = await handler.Handle(
+            new RemovePasskeyCommand("bad-id"),
+            CancellationToken.None
+        );
+        var forbidden = await handler.Handle(
+            new RemovePasskeyCommand("other-id"),
+            CancellationToken.None
+        );
+        var locked = await handler.Handle(
+            new RemovePasskeyCommand("last-id"),
+            CancellationToken.None
+        );
 
         malformed.Error.Type.Should().Be(ErrorType.NotFound);
         forbidden.Error.Type.Should().Be(ErrorType.Forbidden);
@@ -1059,7 +1102,9 @@ public sealed class PasskeyHandlersTests
             OptionsJson = "{\"rpId\":\"localhost\"}",
         };
         var clientDataJsonBase64 = Convert.ToBase64String(
-            Encoding.UTF8.GetBytes($"{{\"type\":\"webauthn.get\",\"challenge\":\"{challengeB64Url}\"}}")
+            Encoding.UTF8.GetBytes(
+                $"{{\"type\":\"webauthn.get\",\"challenge\":\"{challengeB64Url}\"}}"
+            )
         );
 
         _challengeRepository
@@ -1090,7 +1135,9 @@ public sealed class PasskeyHandlersTests
             .Returns(new PasskeyAssertionVerificationResult(credentialIdBytes, 6u, null, true));
 
         var sudoService = Substitute.For<ISudoService>();
-        sudoService.EnsureNotLockedOutAsync(adminId, Arg.Any<CancellationToken>()).Returns(Result.Success());
+        sudoService
+            .EnsureNotLockedOutAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
         var expiresAt = DateTime.UtcNow.AddMinutes(15);
         sudoService
             .IssueElevationTicketAsync(adminId, "passkey", Arg.Any<CancellationToken>())
@@ -1134,8 +1181,12 @@ public sealed class PasskeyHandlersTests
         passkey.SignatureCounter.Should().Be(6);
         passkey.IsBackedUp.Should().BeTrue();
         passkey.LastUsedAt.Should().NotBeNull();
-        await sudoService.Received(1).ResetFailedAttemptsAsync(adminId, Arg.Any<CancellationToken>());
-        await sudoService.Received(1).IssueElevationTicketAsync(adminId, "passkey", Arg.Any<CancellationToken>());
+        await sudoService
+            .Received(1)
+            .ResetFailedAttemptsAsync(adminId, Arg.Any<CancellationToken>());
+        await sudoService
+            .Received(1)
+            .IssueElevationTicketAsync(adminId, "passkey", Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -1323,7 +1374,9 @@ public sealed class PasskeyHandlersTests
         _currentUser.Id.Returns(adminId);
 
         var sudoService = Substitute.For<ISudoService>();
-        sudoService.EnsureNotLockedOutAsync(adminId, Arg.Any<CancellationToken>()).Returns(Result.Success());
+        sudoService
+            .EnsureNotLockedOutAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
         sudoService
             .RecordFailedAttemptAsync(adminId, "passkey", Arg.Any<CancellationToken>())
             .Returns(
@@ -1334,7 +1387,9 @@ public sealed class PasskeyHandlersTests
 
         var challengeB64Url = WebAuthnChallengeHelper.ToBase64Url(new byte[] { 21, 22, 23, 24 });
         var clientDataJsonBase64 = Convert.ToBase64String(
-            Encoding.UTF8.GetBytes($"{{\"type\":\"webauthn.get\",\"challenge\":\"{challengeB64Url}\"}}")
+            Encoding.UTF8.GetBytes(
+                $"{{\"type\":\"webauthn.get\",\"challenge\":\"{challengeB64Url}\"}}"
+            )
         );
 
         _challengeRepository
@@ -1387,8 +1442,16 @@ public sealed class PasskeyHandlersTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidCredentials);
-        await sudoService.Received(1).RecordFailedAttemptAsync(adminId, "passkey", Arg.Any<CancellationToken>());
-        await sudoService.DidNotReceive().IssueElevationTicketAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await sudoService
+            .Received(1)
+            .RecordFailedAttemptAsync(adminId, "passkey", Arg.Any<CancellationToken>());
+        await sudoService
+            .DidNotReceive()
+            .IssueElevationTicketAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Theory]
@@ -1434,7 +1497,11 @@ public sealed class PasskeyHandlersTests
     }
 
     [Theory]
-    [InlineData("00000000-0000-0000-0000-000000000000", null, "Passkey (Privacy / All-Zero AAGUID)")]
+    [InlineData(
+        "00000000-0000-0000-0000-000000000000",
+        null,
+        "Passkey (Privacy / All-Zero AAGUID)"
+    )]
     [InlineData("6028b017-b1d4-4c02-b4b3-afcdafc96bb2", null, "Windows Hello")]
     [InlineData(null, "YubiKey 5C NFC", "YubiKey Hardware Token")]
     [InlineData(null, "MacBook Pro Touch ID", "Apple Touch ID")]
@@ -1466,7 +1533,10 @@ public sealed class PasskeyHandlersTests
         };
         var credBytes = new byte[] { 10, 11, 12 };
         _adminRepository
-            .FindByIdentifierAcrossTenantsAsync("ahly.admin@scripe-dev.local", Arg.Any<CancellationToken>())
+            .FindByIdentifierAcrossTenantsAsync(
+                "ahly.admin@scripe-dev.local",
+                Arg.Any<CancellationToken>()
+            )
             .Returns([tenantAdmin]);
         _passkeyRepository
             .GetByAdminIdAsync(tenantAdminId, Arg.Any<CancellationToken>())
@@ -1512,7 +1582,10 @@ public sealed class PasskeyHandlersTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.AllowCredentials.Should().HaveCount(1);
-        result.Value.AllowCredentials![0].Id.Should().Be(WebAuthnChallengeHelper.ToBase64Url(credBytes));
+        result
+            .Value.AllowCredentials![0]
+            .Id.Should()
+            .Be(WebAuthnChallengeHelper.ToBase64Url(credBytes));
         await _challengeRepository
             .Received(1)
             .AddAsync(
@@ -1582,7 +1655,9 @@ public sealed class PasskeyHandlersTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.AllowCredentials.Should().BeNull();
-        await _passkeyRepository.DidNotReceive().GetByAdminIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _passkeyRepository
+            .DidNotReceive()
+            .GetByAdminIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _challengeRepository
             .Received(1)
             .AddAsync(
@@ -1601,11 +1676,15 @@ public sealed class PasskeyHandlersTests
 
         var challengeB64Url = WebAuthnChallengeHelper.ToBase64Url(new byte[] { 15, 25, 35, 45 });
         var clientDataJsonBase64 = Convert.ToBase64String(
-            Encoding.UTF8.GetBytes($"{{\"type\":\"webauthn.get\",\"challenge\":\"{challengeB64Url}\"}}")
+            Encoding.UTF8.GetBytes(
+                $"{{\"type\":\"webauthn.get\",\"challenge\":\"{challengeB64Url}\"}}"
+            )
         );
 
         var sudoService = Substitute.For<ISudoService>();
-        sudoService.EnsureNotLockedOutAsync(adminId, Arg.Any<CancellationToken>()).Returns(Result.Success());
+        sudoService
+            .EnsureNotLockedOutAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
 
         _challengeRepository
             .ConsumeAtomicallyAsync(
@@ -1647,7 +1726,11 @@ public sealed class PasskeyHandlersTests
         result.Error.Code.Should().Be(ErrorCodes.InvalidCredentials);
         await sudoService
             .DidNotReceive()
-            .IssueElevationTicketAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            .IssueElevationTicketAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -1673,7 +1756,9 @@ public sealed class PasskeyHandlersTests
 
         var challengeB64Url = WebAuthnChallengeHelper.ToBase64Url(new byte[] { 31, 32, 33, 34 });
         var clientDataJsonBase64 = Convert.ToBase64String(
-            Encoding.UTF8.GetBytes($"{{\"type\":\"webauthn.get\",\"challenge\":\"{challengeB64Url}\"}}")
+            Encoding.UTF8.GetBytes(
+                $"{{\"type\":\"webauthn.get\",\"challenge\":\"{challengeB64Url}\"}}"
+            )
         );
 
         _challengeRepository
@@ -1713,7 +1798,9 @@ public sealed class PasskeyHandlersTests
             .Returns(new PasskeyAssertionVerificationResult(credentialIdBytes, 2u, null, false));
 
         var sudoService = Substitute.For<ISudoService>();
-        sudoService.EnsureNotLockedOutAsync(adminId, Arg.Any<CancellationToken>()).Returns(Result.Success());
+        sudoService
+            .EnsureNotLockedOutAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
         sudoService
             .IssueElevationTicketAsync(adminId, "passkey", Arg.Any<CancellationToken>())
             .Returns<SudoVerifyResponseDto>(_ =>
@@ -1734,7 +1821,12 @@ public sealed class PasskeyHandlersTests
         );
 
         var result = await handler.Handle(
-            new BiometricSudoVerifyCommand(credentialIdB64Url, "auth-data", clientDataJsonBase64, "sig"),
+            new BiometricSudoVerifyCommand(
+                credentialIdB64Url,
+                "auth-data",
+                clientDataJsonBase64,
+                "sig"
+            ),
             CancellationToken.None
         );
 
@@ -1742,7 +1834,11 @@ public sealed class PasskeyHandlersTests
         result.Error.Code.Should().Be("Identity.SessionContextMissing");
         await sudoService
             .DidNotReceive()
-            .RecordFailedAttemptAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            .RecordFailedAttemptAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Theory]

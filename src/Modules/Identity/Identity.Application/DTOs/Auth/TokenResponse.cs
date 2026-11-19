@@ -17,6 +17,7 @@ namespace Identity.Application.DTOs.Auth;
 /// <param name="AvailableWorkspaces">When RequiresWorkspaceSelection is true, contains the list of available workspaces for the authenticated email. Used to populate the workspace picker UI.</param>
 /// <param name="DefaultRedirectPath">Frontend redirect path after successful login. "/" for super admins and tenant admins with admin workspace access. "/hub" for platform admins without admin workspace, and tenant admins without admin workspace.</param>
 /// <param name="LastWorkspaceKey">The workspace key the admin last used — used by the Hub to auto-highlight or auto-redirect to the last active workspace for a seamless re-entry experience. Null for first-time logins.</param>
+/// <param name="TwoFactorPendingToken">Passwordless second-factor ticket (5-minute, single-use, account-bound). Set together with <c>Requires2FA = true</c> by SSO, SAML, magic-link and phone-OTP logins; redeem via <c>Verify2FACommand</c> without a password.</param>
 public sealed record TokenResponse(
     string AccessToken,
     string RefreshToken,
@@ -31,5 +32,26 @@ public sealed record TokenResponse(
     bool RequiresWorkspaceSelection = false,
     IReadOnlyList<WorkspaceChoiceDto>? AvailableWorkspaces = null,
     string DefaultRedirectPath = "/",
-    string? LastWorkspaceKey = null
-);
+    string? LastWorkspaceKey = null,
+    string? TwoFactorPendingToken = null
+)
+{
+    /// <summary>
+    /// Builds the "second factor still required" response for passwordless primary factors
+    /// (SSO, SAML, magic link, phone OTP): no access/refresh tokens, only the pending ticket.
+    /// </summary>
+    /// <param name="twoFactorPendingToken">Token issued by <c>ITwoFactorPendingTicketService.IssueAsync</c>.</param>
+    /// <param name="staySignedIn">Echoed so the client can resubmit it with the second factor.</param>
+    public static TokenResponse TwoFactorChallenge(
+        string twoFactorPendingToken,
+        bool staySignedIn = false
+    ) =>
+        new(
+            AccessToken: string.Empty,
+            RefreshToken: string.Empty,
+            ExpiresAt: DateTime.MinValue,
+            Requires2FA: true,
+            StaySignedIn: staySignedIn,
+            TwoFactorPendingToken: twoFactorPendingToken
+        );
+}

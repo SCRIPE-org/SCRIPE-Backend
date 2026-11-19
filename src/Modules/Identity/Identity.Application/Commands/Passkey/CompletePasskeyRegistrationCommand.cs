@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Idempotency;
+using Identity.Application.Behaviors;
 using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.Commands.Passkey;
@@ -17,12 +18,21 @@ public sealed record CompletePasskeyRegistrationCommand(
     object? ClientExtensionResults = null,
     string? ChallengeToken = null,
     string? AttestationMode = null,
-    string? CredentialIdBase64 = null
-) : ICommand<PasskeyRegistrationResult>, IInvalidatesCache, IIdempotentCommand
+    string? CredentialIdBase64 = null,
+    string? StepUpToken = null
+)
+    : ICommand<PasskeyRegistrationResult>,
+        IInvalidatesCache,
+        IIdempotentCommand,
+        ISovereignSudoProtectedCommand
 {
+    /// <inheritdoc />
+    public bool EnforceStrictStepUp => true;
+
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when a passkey is registered.</summary>
-    public string[] CachePrefixesToInvalidate => ["Passkeys:", "Auth:", "Admin:", "AccountDossier:"];
+    public string[] CachePrefixesToInvalidate =>
+        ["Passkeys:", "Auth:", "Admin:", "AccountDossier:"];
 }

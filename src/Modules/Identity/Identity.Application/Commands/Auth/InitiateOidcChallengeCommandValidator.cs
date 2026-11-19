@@ -14,6 +14,6 @@ public sealed class InitiateOidcChallengeCommandValidator
     public InitiateOidcChallengeCommandValidator()
     {
         RuleFor(v => v.ProviderId).NotEmpty();
-        RuleFor(v => v.CallbackUrl).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.CallbackUrl).NotEmpty().MaximumLength(2000);
     }
 }

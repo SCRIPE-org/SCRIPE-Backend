@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Role;
@@ -68,7 +69,9 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
         }
         var id = idDecrypted.Value;
 
-        var role = await _roleRepository.GetByIdAsync(id, ct);
+        var role =
+            await _roleRepository.GetByIdAsync(id, ct)
+            ?? await _roleRepository.GetByIdIgnoringFiltersAsync(id, ct);
         if (role == null)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
@@ -131,8 +134,10 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
             }
             var fallbackId = fallbackIdDecrypted.Value;
 
-            var fallbackRole = await _roleRepository.GetByIdAsync(fallbackId, ct);
-            if (fallbackRole == null)
+            var fallbackRole =
+                await _roleRepository.GetByIdAsync(fallbackId, ct)
+                ?? await _roleRepository.GetByIdIgnoringFiltersAsync(fallbackId, ct);
+            if (fallbackRole == null || fallbackRole.Id == role.Id)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
             }
@@ -144,6 +149,43 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
                     ErrorCodes.ValidationFailed,
                     _l["role.fallbackMustBeSameTenant"]
                 );
+            }
+
+            if (
+                !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+                && !AccountScopePolicyHelper.HasPermissionForTenant(
+                    _currentUser,
+                    "admins.assign_roles",
+                    role.TenantId
+                )
+            )
+            {
+                return AccountScopePolicyHelper.Forbidden(_l);
+            }
+
+            if (
+                fallbackRole.Code == "SYSTEM_SUPER_ADMIN"
+                && !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+            )
+            {
+                return AccountScopePolicyHelper.Forbidden(
+                    _l,
+                    ErrorCodes.Forbidden,
+                    "role.protectedRoleExclusive"
+                );
+            }
+
+            var guardResult = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
+                _roleRepository,
+                _adminRepository,
+                _currentUser,
+                [fallbackRole],
+                _l,
+                ct
+            );
+            if (guardResult.IsFailure)
+            {
+                return guardResult.Error;
             }
 
             // Transfer admins to fallback role via repository

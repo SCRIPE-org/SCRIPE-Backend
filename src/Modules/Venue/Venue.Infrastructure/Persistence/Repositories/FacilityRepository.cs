@@ -67,8 +67,7 @@ public class FacilityRepository : Repository<Facility, Guid>, IFacilityRepositor
             })
             .ToListAsync(ct);
 
-        var items = rows
-            .Select(r => new Facility
+        var items = rows.Select(r => new Facility
             {
                 Id = r.Id,
                 TenantId = r.TenantId,
@@ -112,9 +111,7 @@ public class FacilityRepository : Repository<Facility, Guid>, IFacilityRepositor
     /// <inheritdoc />
     public override async Task<Facility?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
-        var entity = await DbSet
-            .Where(e => !e.IsDeleted)
-            .FirstOrDefaultAsync(e => e.Id == id, ct);
+        var entity = await DbSet.Where(e => !e.IsDeleted).FirstOrDefaultAsync(e => e.Id == id, ct);
         if (entity is not null)
         {
             await Context.Entry(entity).Reference(f => f.VenueProfile).LoadAsync(ct);

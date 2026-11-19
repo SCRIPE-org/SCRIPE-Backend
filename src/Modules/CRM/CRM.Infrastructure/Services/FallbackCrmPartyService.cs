@@ -106,11 +106,14 @@ public sealed class FallbackCrmPartyService : ICrmPartyReadService, ICrmPartyWri
     public Task<IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto>> GetPartySummariesBatchAsync(
         IReadOnlyCollection<Guid> partyIds,
         CancellationToken cancellationToken = default
-    ) => Task.FromResult<IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto>>(
-        new Dictionary<Guid, CrmPartyMaskedSummaryDto>()
-    );
+    ) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto>>(
+            new Dictionary<Guid, CrmPartyMaskedSummaryDto>()
+        );
 
-    public Task<IReadOnlyDictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>> GetPartyContactPointsBatchAsync(
+    public Task<
+        IReadOnlyDictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>
+    > GetPartyContactPointsBatchAsync(
         IReadOnlyCollection<Guid> partyIds,
         CancellationToken cancellationToken = default
     )
@@ -150,10 +153,11 @@ public sealed class FallbackCrmPartyService : ICrmPartyReadService, ICrmPartyWri
         IReadOnlyCollection<string> names,
         IReadOnlyCollection<string> emails,
         CancellationToken cancellationToken = default
-    ) => Task.FromResult<CrmPartyBatchMatchResult?>(
-        new CrmPartyBatchMatchResult(
-            new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase),
-            new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
-        )
-    );
+    ) =>
+        Task.FromResult<CrmPartyBatchMatchResult?>(
+            new CrmPartyBatchMatchResult(
+                new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase),
+                new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
+            )
+        );
 }

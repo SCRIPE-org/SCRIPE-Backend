@@ -41,8 +41,18 @@ public sealed class CustomFieldBatchBridgeHardeningTests
     public async Task ValidateBatch_EnforcesCanonicalSensitivePermission_RejectNeverStrip_AndActiveTenantKey()
     {
         var tenantId = Guid.NewGuid();
-        var secretDef = CreateDefinition(tenantId, "crm.lead", "salary_band", FieldSensitivity.Confidential);
-        var restrictedDef = CreateDefinition(tenantId, "crm.lead", "internal_score", FieldSensitivity.None);
+        var secretDef = CreateDefinition(
+            tenantId,
+            "crm.lead",
+            "salary_band",
+            FieldSensitivity.Confidential
+        );
+        var restrictedDef = CreateDefinition(
+            tenantId,
+            "crm.lead",
+            "internal_score",
+            FieldSensitivity.None
+        );
 
         var defs = Substitute.For<ICustomFieldRepository>();
         defs.GetActiveByEntityTypeAsync("crm.lead", Arg.Any<CancellationToken>())
@@ -51,16 +61,26 @@ public sealed class CustomFieldBatchBridgeHardeningTests
         var vals = Substitute.For<ICustomFieldValueRepository>();
 
         var restrictions = Substitute.For<ICustomFieldRestrictionResolver>();
-        restrictions.ResolveStrictAsync("crm.leads", Arg.Any<CancellationToken>())
-            .Returns((true, (IReadOnlySet<string>)new HashSet<string>(["internal_score"], StringComparer.OrdinalIgnoreCase)));
+        restrictions
+            .ResolveStrictAsync("crm.leads", Arg.Any<CancellationToken>())
+            .Returns(
+                (
+                    true,
+                    (IReadOnlySet<string>)
+                        new HashSet<string>(["internal_score"], StringComparer.OrdinalIgnoreCase)
+                )
+            );
 
         var textHandler = Substitute.For<IValueTypeHandler>();
         textHandler.Parse(Arg.Any<string?>()).Returns(ci => (ci.ArgAt<string?>(0), true));
         textHandler.IsEmpty(Arg.Any<object?>()).Returns(false);
-        textHandler.Validate(Arg.Any<object?>(), Arg.Any<CustomField>()).Returns(ci => Result.Success<object?>(ci.ArgAt<object?>(0)));
+        textHandler
+            .Validate(Arg.Any<object?>(), Arg.Any<CustomField>())
+            .Returns(ci => Result.Success<object?>(ci.ArgAt<object?>(0)));
 
         var registry = Substitute.For<IValueTypeHandlerRegistry>();
-        registry.TryGet(Arg.Any<CustomFieldValueType>(), out Arg.Any<IValueTypeHandler?>())
+        registry
+            .TryGet(Arg.Any<CustomFieldValueType>(), out Arg.Any<IValueTypeHandler?>())
             .Returns(ci =>
             {
                 ci[1] = textHandler;
@@ -98,11 +118,22 @@ public sealed class CustomFieldBatchBridgeHardeningTests
         var valErrors = await bridgeLegacy.ValidateBatchAsync(
             "crm.lead",
             "crm.leads",
-            new HashSet<string>(["cf:salary_band", "cf:internal_score"], StringComparer.OrdinalIgnoreCase),
+            new HashSet<string>(
+                ["cf:salary_band", "cf:internal_score"],
+                StringComparer.OrdinalIgnoreCase
+            ),
             [row]
         );
-        valErrors.Should().Contain(e => e.ColumnKey == "cf:salary_band" && e.ErrorCode == "CUSTOM_FIELD_FORBIDDEN");
-        valErrors.Should().Contain(e => e.ColumnKey == "cf:internal_score" && e.ErrorCode == "CUSTOM_FIELD_FORBIDDEN");
+        valErrors
+            .Should()
+            .Contain(e =>
+                e.ColumnKey == "cf:salary_band" && e.ErrorCode == "CUSTOM_FIELD_FORBIDDEN"
+            );
+        valErrors
+            .Should()
+            .Contain(e =>
+                e.ColumnKey == "cf:internal_score" && e.ErrorCode == "CUSTOM_FIELD_FORBIDDEN"
+            );
 
         // 2. Authorized sensitive user WITHOUT active TenantEncryptionKey fails closed (never plaintext)
         var authorizedUser = Substitute.For<ICurrentUser>();
@@ -111,12 +142,17 @@ public sealed class CustomFieldBatchBridgeHardeningTests
         authorizedUser.HasPermission("custom-fields.view-sensitive").Returns(true);
 
         var noRestrictions = Substitute.For<ICustomFieldRestrictionResolver>();
-        noRestrictions.ResolveStrictAsync("crm.leads", Arg.Any<CancellationToken>())
-            .Returns((true, (IReadOnlySet<string>)new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
+        noRestrictions
+            .ResolveStrictAsync("crm.leads", Arg.Any<CancellationToken>())
+            .Returns(
+                (true, (IReadOnlySet<string>)new HashSet<string>(StringComparer.OrdinalIgnoreCase))
+            );
 
         var enc = Substitute.For<IFieldEncryptionService>();
         var tenantKeys = Substitute.For<ITenantEncryptionKeyRepository>();
-        tenantKeys.GetByTenantIdAsync(tenantId, Arg.Any<CancellationToken>()).Returns((CustomFieldTenantEncryptionKey?)null);
+        tenantKeys
+            .GetByTenantIdAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns((CustomFieldTenantEncryptionKey?)null);
 
         var bridgeNoKey = new CustomFieldBatchDataExchangeBridge(
             defs,
@@ -144,9 +180,27 @@ public sealed class CustomFieldBatchBridgeHardeningTests
     {
         var tenantId = Guid.NewGuid();
         var entityId = Guid.NewGuid();
-        var refDef = CreateDefinition(tenantId, "crm.lead", "sponsor_ref", FieldSensitivity.None, CustomFieldValueType.EntityReference);
-        var hiddenDef = CreateDefinition(tenantId, "crm.lead", "locked_note", FieldSensitivity.None, CustomFieldValueType.Text);
-        var confidentialDef = CreateDefinition(tenantId, "crm.lead", "vip_pin", FieldSensitivity.Confidential, CustomFieldValueType.Text);
+        var refDef = CreateDefinition(
+            tenantId,
+            "crm.lead",
+            "sponsor_ref",
+            FieldSensitivity.None,
+            CustomFieldValueType.EntityReference
+        );
+        var hiddenDef = CreateDefinition(
+            tenantId,
+            "crm.lead",
+            "locked_note",
+            FieldSensitivity.None,
+            CustomFieldValueType.Text
+        );
+        var confidentialDef = CreateDefinition(
+            tenantId,
+            "crm.lead",
+            "vip_pin",
+            FieldSensitivity.Confidential,
+            CustomFieldValueType.Text
+        );
 
         var defs = Substitute.For<ICustomFieldRepository>();
         defs.GetActiveByEntityTypeAsync("crm.lead", Arg.Any<CancellationToken>())
@@ -171,34 +225,52 @@ public sealed class CustomFieldBatchBridgeHardeningTests
             ValueText = "ORIGINAL_PRESERVED",
         };
         var vals = Substitute.For<ICustomFieldValueRepository>();
-        vals.GetByOwnersAsync("crm.lead", Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        vals.GetByOwnersAsync(
+                "crm.lead",
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns([storedConfidential, storedHidden]);
 
         var restrictions = Substitute.For<ICustomFieldRestrictionResolver>();
-        restrictions.ResolveStrictAsync("crm.leads", Arg.Any<CancellationToken>())
-            .Returns((true, (IReadOnlySet<string>)new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
+        restrictions
+            .ResolveStrictAsync("crm.leads", Arg.Any<CancellationToken>())
+            .Returns(
+                (true, (IReadOnlySet<string>)new HashSet<string>(StringComparer.OrdinalIgnoreCase))
+            );
 
         var refHandler = Substitute.For<IValueTypeHandler, IReferenceValidatingValueTypeHandler>();
         refHandler.Parse(Arg.Any<string?>()).Returns(ci => (ci.ArgAt<string?>(0), true));
         refHandler.IsEmpty(Arg.Any<object?>()).Returns(false);
-        refHandler.Validate(Arg.Any<object?>(), refDef).Returns(ci => Result.Success<object?>(ci.ArgAt<object?>(0)));
+        refHandler
+            .Validate(Arg.Any<object?>(), refDef)
+            .Returns(ci => Result.Success<object?>(ci.ArgAt<object?>(0)));
         ((IReferenceValidatingValueTypeHandler)refHandler)
-            .ValidateReferenceAsync(Arg.Any<object?>(), refDef, Arg.Any<ReferenceOwnerContext>(), Arg.Any<CancellationToken>())
+            .ValidateReferenceAsync(
+                Arg.Any<object?>(),
+                refDef,
+                Arg.Any<ReferenceOwnerContext>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Error.Validation("REF_INVALID", "Referenced sponsor does not exist."));
 
         var textHandler = Substitute.For<IValueTypeHandler>();
         textHandler.Parse(Arg.Any<string?>()).Returns(ci => (ci.ArgAt<string?>(0), true));
         textHandler.IsEmpty(Arg.Any<object?>()).Returns(false);
-        textHandler.Validate(Arg.Any<object?>(), Arg.Any<CustomField>()).Returns(ci => Result.Success<object?>(ci.ArgAt<object?>(0)));
+        textHandler
+            .Validate(Arg.Any<object?>(), Arg.Any<CustomField>())
+            .Returns(ci => Result.Success<object?>(ci.ArgAt<object?>(0)));
 
         var registry = Substitute.For<IValueTypeHandlerRegistry>();
-        registry.TryGet(CustomFieldValueType.EntityReference, out Arg.Any<IValueTypeHandler?>())
+        registry
+            .TryGet(CustomFieldValueType.EntityReference, out Arg.Any<IValueTypeHandler?>())
             .Returns(ci =>
             {
                 ci[1] = refHandler;
                 return true;
             });
-        registry.TryGet(CustomFieldValueType.Text, out Arg.Any<IValueTypeHandler?>())
+        registry
+            .TryGet(CustomFieldValueType.Text, out Arg.Any<IValueTypeHandler?>())
             .Returns(ci =>
             {
                 ci[1] = textHandler;
@@ -206,12 +278,26 @@ public sealed class CustomFieldBatchBridgeHardeningTests
             });
 
         var ruleLoader = Substitute.For<IFieldVisibilityRuleLoader>();
-        ruleLoader.LoadAsync(Arg.Any<IReadOnlyList<CustomField>>(), Arg.Any<IReadOnlyDictionary<Guid, FieldVersion>?>(), Arg.Any<CancellationToken>())
+        ruleLoader
+            .LoadAsync(
+                Arg.Any<IReadOnlyList<CustomField>>(),
+                Arg.Any<IReadOnlyDictionary<Guid, FieldVersion>?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns([new FieldVisibilityRuleInput("locked_note", "{}", 1, Guid.NewGuid())]);
 
         var evaluator = Substitute.For<IFieldVisibilityEvaluator>();
-        evaluator.Evaluate(Arg.Any<IReadOnlyList<FieldVisibilityRuleInput>>(), Arg.Any<IReadOnlyDictionary<string, object?>>())
-            .Returns(new FieldVisibilityResult(new HashSet<string>(["locked_note"], StringComparer.OrdinalIgnoreCase), []));
+        evaluator
+            .Evaluate(
+                Arg.Any<IReadOnlyList<FieldVisibilityRuleInput>>(),
+                Arg.Any<IReadOnlyDictionary<string, object?>>()
+            )
+            .Returns(
+                new FieldVisibilityResult(
+                    new HashSet<string>(["locked_note"], StringComparer.OrdinalIgnoreCase),
+                    []
+                )
+            );
 
         var userWithoutSensitive = Substitute.For<ICurrentUser>();
         userWithoutSensitive.TenantId.Returns(tenantId);
@@ -234,7 +320,10 @@ public sealed class CustomFieldBatchBridgeHardeningTests
         var patchErrors = await bridge.ApplyBatchPatchAsync(
             "crm.lead",
             "crm.leads",
-            new HashSet<string>(["cf:sponsor_ref", "cf:locked_note"], StringComparer.OrdinalIgnoreCase),
+            new HashSet<string>(
+                ["cf:sponsor_ref", "cf:locked_note"],
+                StringComparer.OrdinalIgnoreCase
+            ),
             [
                 new CustomFieldBatchRowInput(
                     2,
@@ -279,16 +368,28 @@ public sealed class CustomFieldBatchBridgeHardeningTests
 
         // DB fallback returns restricted fields when cache is null
         var dbQuery = Substitute.For<IFieldRestrictionQuery>();
-        dbQuery.GetFieldsRestrictedByAnyoneAsync("crm.leads", Arg.Any<CancellationToken>())
-            .Returns((IReadOnlySet<string>)new HashSet<string>(["cf:secret_margin"], StringComparer.OrdinalIgnoreCase));
+        dbQuery
+            .GetFieldsRestrictedByAnyoneAsync("crm.leads", Arg.Any<CancellationToken>())
+            .Returns(
+                (IReadOnlySet<string>)
+                    new HashSet<string>(["cf:secret_margin"], StringComparer.OrdinalIgnoreCase)
+            );
 
-        var resolverWithDb = new CustomFieldRestrictionResolver(currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance, dbQuery);
+        var resolverWithDb = new CustomFieldRestrictionResolver(
+            currentUser,
+            NullLogger<CustomFieldRestrictionResolver>.Instance,
+            dbQuery
+        );
         var (resolvedOk, keys) = await resolverWithDb.ResolveStrictAsync("crm.leads");
         resolvedOk.Should().BeTrue();
         keys.Should().Contain("secret_margin");
 
         // When both cache/snapshot and DB fallback are unavailable, ResolveStrictAsync signals IsAvailable = false
-        var resolverNoDb = new CustomFieldRestrictionResolver(currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance, null);
+        var resolverNoDb = new CustomFieldRestrictionResolver(
+            currentUser,
+            NullLogger<CustomFieldRestrictionResolver>.Instance,
+            null
+        );
         var (unavailableOk, _) = await resolverNoDb.ResolveStrictAsync("crm.leads");
         unavailableOk.Should().BeFalse();
     }
@@ -303,7 +404,10 @@ public sealed class CustomFieldBatchBridgeHardeningTests
         keyProvider.GetMinDecryptionVersion().Returns(1);
         keyProvider.GetKeyCatalog().Returns(new Dictionary<int, string> { [1] = "Primary" });
 
-        var svc = new FieldEncryptionService(keyProvider, NullLogger<FieldEncryptionService>.Instance);
+        var svc = new FieldEncryptionService(
+            keyProvider,
+            NullLogger<FieldEncryptionService>.Instance
+        );
         var tenantSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
         var fieldId = Guid.NewGuid();
 
@@ -334,28 +438,44 @@ public sealed class CustomFieldBatchBridgeHardeningTests
     public async Task ValidateBatch_InvokesReferenceValidatingHandler_AndRejectsUnreadableTargetBeforeCommit()
     {
         var tenantId = Guid.NewGuid();
-        var refDef = CreateDefinition(tenantId, "crm.lead", "partner_ref", FieldSensitivity.None, CustomFieldValueType.EntityReference);
+        var refDef = CreateDefinition(
+            tenantId,
+            "crm.lead",
+            "partner_ref",
+            FieldSensitivity.None,
+            CustomFieldValueType.EntityReference
+        );
 
         var defs = Substitute.For<ICustomFieldRepository>();
-        defs.GetActiveByEntityTypeAsync("crm.lead", Arg.Any<CancellationToken>())
-            .Returns([refDef]);
+        defs.GetActiveByEntityTypeAsync("crm.lead", Arg.Any<CancellationToken>()).Returns([refDef]);
 
         var vals = Substitute.For<ICustomFieldValueRepository>();
 
         var restrictions = Substitute.For<ICustomFieldRestrictionResolver>();
-        restrictions.ResolveStrictAsync("crm.leads", Arg.Any<CancellationToken>())
-            .Returns((true, (IReadOnlySet<string>)new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
+        restrictions
+            .ResolveStrictAsync("crm.leads", Arg.Any<CancellationToken>())
+            .Returns(
+                (true, (IReadOnlySet<string>)new HashSet<string>(StringComparer.OrdinalIgnoreCase))
+            );
 
         var refHandler = Substitute.For<IValueTypeHandler, IReferenceValidatingValueTypeHandler>();
         refHandler.Parse(Arg.Any<string?>()).Returns(ci => (ci.ArgAt<string?>(0), true));
         refHandler.IsEmpty(Arg.Any<object?>()).Returns(false);
-        refHandler.Validate(Arg.Any<object?>(), refDef).Returns(ci => Result.Success<object?>(ci.ArgAt<object?>(0)));
+        refHandler
+            .Validate(Arg.Any<object?>(), refDef)
+            .Returns(ci => Result.Success<object?>(ci.ArgAt<object?>(0)));
         ((IReferenceValidatingValueTypeHandler)refHandler)
-            .ValidateReferenceAsync(Arg.Any<object?>(), refDef, Arg.Any<ReferenceOwnerContext>(), Arg.Any<CancellationToken>())
+            .ValidateReferenceAsync(
+                Arg.Any<object?>(),
+                refDef,
+                Arg.Any<ReferenceOwnerContext>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Error.Validation("REF_FORBIDDEN", "Caller cannot read referenced record."));
 
         var registry = Substitute.For<IValueTypeHandlerRegistry>();
-        registry.TryGet(CustomFieldValueType.EntityReference, out Arg.Any<IValueTypeHandler?>())
+        registry
+            .TryGet(CustomFieldValueType.EntityReference, out Arg.Any<IValueTypeHandler?>())
             .Returns(ci =>
             {
                 ci[1] = refHandler;
@@ -391,6 +511,12 @@ public sealed class CustomFieldBatchBridgeHardeningTests
             [row]
         );
 
-        errors.Should().ContainSingle(e => e.RowNumber == 2 && e.ColumnKey == "cf:partner_ref" && e.ErrorCode == "CUSTOM_FIELD_REFERENCE_INVALID");
+        errors
+            .Should()
+            .ContainSingle(e =>
+                e.RowNumber == 2
+                && e.ColumnKey == "cf:partner_ref"
+                && e.ErrorCode == "CUSTOM_FIELD_REFERENCE_INVALID"
+            );
     }
 }

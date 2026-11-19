@@ -14,5 +14,6 @@ public sealed class RequestMagicLinkLoginCommandValidator
     public RequestMagicLinkLoginCommandValidator()
     {
         RuleFor(v => v.Email).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.TenantId).MaximumLength(200).When(v => v.TenantId != null);
     }
 }

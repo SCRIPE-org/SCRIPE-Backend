@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Xml.Linq;
 using AstraFlow;
 using AstraFlow.AspNetCore;
+using AstraFlow.Assertions;
 using AstraFlow.Diagnostics;
 using AstraFlow.FluentValidation;
 using AstraFlow.Mapper;
@@ -12,10 +13,9 @@ using AstraFlow.Mediator;
 using AstraFlow.OpenTelemetry;
 using AstraFlow.Security;
 using AstraFlow.Testing;
-using AstraFlow.Assertions;
 using Core.Application.Diagnostics;
-using Core.Infrastructure.Database;
 using Core.Domain.Events;
+using Core.Infrastructure.Database;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -84,7 +84,9 @@ public sealed class AstraFlow16PackageEcosystemIntegrationTests
         foreach (var pkg in expected16Packages)
         {
             packageVersions.Should().ContainKey(pkg);
-            packageVersions[pkg].Should().Be(expectedVersion, $"{pkg} must match the AstraFlow umbrella version");
+            packageVersions[pkg]
+                .Should()
+                .Be(expectedVersion, $"{pkg} must match the AstraFlow umbrella version");
         }
 
         packageVersions
@@ -302,73 +304,100 @@ public sealed class AstraFlow16PackageEcosystemIntegrationTests
             registry
         );
 
-        identityReport.Findings.Should().BeEmpty(
-            $"Identity projections should translate for {providerKind}: {string.Join("; ", identityReport.Findings.Select(finding => finding.Code + " " + finding.Message))}"
-        );
-        entitlementsReport.Findings.Should().BeEmpty(
-            $"Entitlements projections should translate for {providerKind}: {string.Join("; ", entitlementsReport.Findings.Select(finding => finding.Code + " " + finding.Message))}"
-        );
-        identityReport.ValidatedProjectionCount.Should().Be(1);
+        identityReport
+            .Findings.Should()
+            .BeEmpty(
+                $"Identity projections should translate for {providerKind}: {string.Join("; ", identityReport.Findings.Select(finding => finding.Code + " " + finding.Message))}"
+            );
+        entitlementsReport
+            .Findings.Should()
+            .BeEmpty(
+                $"Entitlements projections should translate for {providerKind}: {string.Join("; ", entitlementsReport.Findings.Select(finding => finding.Code + " " + finding.Message))}"
+            );
+        // PermissionListProjection plus the server-side PermissionResponseProjection.
+        identityReport.ValidatedProjectionCount.Should().Be(2);
         entitlementsReport.ValidatedProjectionCount.Should().Be(2);
     }
 
     private static Identity.Infrastructure.Persistence.IdentityDbContext CreateIdentityContext(
         DatabaseProvider providerKind,
         DatabaseOptions databaseOptions
-    ) => providerKind switch
-    {
-        DatabaseProvider.SqlServer => new Identity.Infrastructure.Persistence.SqlServerIdentityDbContext(
-            new DbContextOptionsBuilder<Identity.Infrastructure.Persistence.SqlServerIdentityDbContext>()
-                .UseSqlServer("Server=localhost;Database=ScripeProjectionValidation;User Id=test;Password=test;TrustServerCertificate=True")
-                .Options,
-            databaseOptions
-        ),
-        DatabaseProvider.Oracle => new Identity.Infrastructure.Persistence.OracleIdentityDbContext(
-            new DbContextOptionsBuilder<Identity.Infrastructure.Persistence.OracleIdentityDbContext>()
-                .UseOracle(
-                    "User Id=test;Password=test;Data Source=localhost:1521/xe",
-                    oracle => oracle.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19)
-                )
-                .Options,
-            databaseOptions
-        ),
-        DatabaseProvider.PostgreSql => new Identity.Infrastructure.Persistence.PostgreSqlIdentityDbContext(
-            new DbContextOptionsBuilder<Identity.Infrastructure.Persistence.PostgreSqlIdentityDbContext>()
-                .UseNpgsql("Host=localhost;Database=ScripeProjectionValidation;Username=test;Password=test")
-                .Options,
-            databaseOptions
-        ),
-        _ => throw new ArgumentOutOfRangeException(nameof(providerKind), providerKind, null),
-    };
+    ) =>
+        providerKind switch
+        {
+            DatabaseProvider.SqlServer =>
+                new Identity.Infrastructure.Persistence.SqlServerIdentityDbContext(
+                    new DbContextOptionsBuilder<Identity.Infrastructure.Persistence.SqlServerIdentityDbContext>()
+                        .UseSqlServer(
+                            "Server=localhost;Database=ScripeProjectionValidation;User Id=test;Password=test;TrustServerCertificate=True"
+                        )
+                        .Options,
+                    databaseOptions
+                ),
+            DatabaseProvider.Oracle =>
+                new Identity.Infrastructure.Persistence.OracleIdentityDbContext(
+                    new DbContextOptionsBuilder<Identity.Infrastructure.Persistence.OracleIdentityDbContext>()
+                        .UseOracle(
+                            "User Id=test;Password=test;Data Source=localhost:1521/xe",
+                            oracle =>
+                                oracle.UseOracleSQLCompatibility(
+                                    OracleSQLCompatibility.DatabaseVersion19
+                                )
+                        )
+                        .Options,
+                    databaseOptions
+                ),
+            DatabaseProvider.PostgreSql =>
+                new Identity.Infrastructure.Persistence.PostgreSqlIdentityDbContext(
+                    new DbContextOptionsBuilder<Identity.Infrastructure.Persistence.PostgreSqlIdentityDbContext>()
+                        .UseNpgsql(
+                            "Host=localhost;Database=ScripeProjectionValidation;Username=test;Password=test"
+                        )
+                        .Options,
+                    databaseOptions
+                ),
+            _ => throw new ArgumentOutOfRangeException(nameof(providerKind), providerKind, null),
+        };
 
     private static Entitlements.Infrastructure.Persistence.EntitlementsDbContext CreateEntitlementsContext(
         DatabaseProvider providerKind,
         DatabaseOptions databaseOptions
-    ) => providerKind switch
-    {
-        DatabaseProvider.SqlServer => new Entitlements.Infrastructure.Persistence.SqlServerEntitlementsDbContext(
-            new DbContextOptionsBuilder<Entitlements.Infrastructure.Persistence.SqlServerEntitlementsDbContext>()
-                .UseSqlServer("Server=localhost;Database=ScripeProjectionValidation;User Id=test;Password=test;TrustServerCertificate=True")
-                .Options,
-            databaseOptions
-        ),
-        DatabaseProvider.Oracle => new Entitlements.Infrastructure.Persistence.OracleEntitlementsDbContext(
-            new DbContextOptionsBuilder<Entitlements.Infrastructure.Persistence.OracleEntitlementsDbContext>()
-                .UseOracle(
-                    "User Id=test;Password=test;Data Source=localhost:1521/xe",
-                    oracle => oracle.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19)
-                )
-                .Options,
-            databaseOptions
-        ),
-        DatabaseProvider.PostgreSql => new Entitlements.Infrastructure.Persistence.PostgreSqlEntitlementsDbContext(
-            new DbContextOptionsBuilder<Entitlements.Infrastructure.Persistence.PostgreSqlEntitlementsDbContext>()
-                .UseNpgsql("Host=localhost;Database=ScripeProjectionValidation;Username=test;Password=test")
-                .Options,
-            databaseOptions
-        ),
-        _ => throw new ArgumentOutOfRangeException(nameof(providerKind), providerKind, null),
-    };
+    ) =>
+        providerKind switch
+        {
+            DatabaseProvider.SqlServer =>
+                new Entitlements.Infrastructure.Persistence.SqlServerEntitlementsDbContext(
+                    new DbContextOptionsBuilder<Entitlements.Infrastructure.Persistence.SqlServerEntitlementsDbContext>()
+                        .UseSqlServer(
+                            "Server=localhost;Database=ScripeProjectionValidation;User Id=test;Password=test;TrustServerCertificate=True"
+                        )
+                        .Options,
+                    databaseOptions
+                ),
+            DatabaseProvider.Oracle =>
+                new Entitlements.Infrastructure.Persistence.OracleEntitlementsDbContext(
+                    new DbContextOptionsBuilder<Entitlements.Infrastructure.Persistence.OracleEntitlementsDbContext>()
+                        .UseOracle(
+                            "User Id=test;Password=test;Data Source=localhost:1521/xe",
+                            oracle =>
+                                oracle.UseOracleSQLCompatibility(
+                                    OracleSQLCompatibility.DatabaseVersion19
+                                )
+                        )
+                        .Options,
+                    databaseOptions
+                ),
+            DatabaseProvider.PostgreSql =>
+                new Entitlements.Infrastructure.Persistence.PostgreSqlEntitlementsDbContext(
+                    new DbContextOptionsBuilder<Entitlements.Infrastructure.Persistence.PostgreSqlEntitlementsDbContext>()
+                        .UseNpgsql(
+                            "Host=localhost;Database=ScripeProjectionValidation;Username=test;Password=test"
+                        )
+                        .Options,
+                    databaseOptions
+                ),
+            _ => throw new ArgumentOutOfRangeException(nameof(providerKind), providerKind, null),
+        };
 
     // ══════════════════════════════════════════════════════════════════════
     // 8. AstraFlow.AspNetCore
@@ -550,7 +579,8 @@ public sealed class AstraFlow16PackageEcosystemIntegrationTests
             Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..")
         );
         var propsPath = Path.Combine(backendRoot, "Directory.Packages.props");
-        var packageVersion = XDocument.Load(propsPath)
+        var packageVersion = XDocument
+            .Load(propsPath)
             .Descendants("PackageVersion")
             .Single(element =>
                 string.Equals(
@@ -559,10 +589,13 @@ public sealed class AstraFlow16PackageEcosystemIntegrationTests
                     StringComparison.Ordinal
                 )
             )
-            .Attribute("Version")?.Value;
+            .Attribute("Version")
+            ?.Value;
 
         return packageVersion
-            ?? throw new InvalidOperationException($"No central package version was found for {packageName}.");
+            ?? throw new InvalidOperationException(
+                $"No central package version was found for {packageName}."
+            );
     }
 
     // ══════════════════════════════════════════════════════════════════════
@@ -653,37 +686,38 @@ public sealed class AstraFlow16PackageEcosystemIntegrationTests
         bool includeUnmappedSource = false
     ) : IProjectionRegistry
     {
-        public IReadOnlyList<ProjectionRegistration> Registrations { get; } = includeUnmappedSource
-            ?
-            [
-                new ProjectionRegistration(
-                    typeof(EcosystemItemEntity),
-                    typeof(EcosystemItemDto),
-                    null,
-                    typeof(IProjection<EcosystemItemEntity, EcosystemItemDto>),
-                    projection.GetType(),
-                    ServiceLifetime.Singleton
-                ),
-                new ProjectionRegistration(
-                    typeof(UnmappedEcosystemEntity),
-                    typeof(string),
-                    "belongs-to-another-context",
-                    typeof(IProjection<UnmappedEcosystemEntity, string>),
-                    projection.GetType(),
-                    ServiceLifetime.Singleton
-                ),
-            ]
-            :
-            [
-                new ProjectionRegistration(
-                    typeof(EcosystemItemEntity),
-                    typeof(EcosystemItemDto),
-                    null,
-                    typeof(IProjection<EcosystemItemEntity, EcosystemItemDto>),
-                    projection.GetType(),
-                    ServiceLifetime.Singleton
-                ),
-            ];
+        public IReadOnlyList<ProjectionRegistration> Registrations { get; } =
+            includeUnmappedSource
+                ?
+                [
+                    new ProjectionRegistration(
+                        typeof(EcosystemItemEntity),
+                        typeof(EcosystemItemDto),
+                        null,
+                        typeof(IProjection<EcosystemItemEntity, EcosystemItemDto>),
+                        projection.GetType(),
+                        ServiceLifetime.Singleton
+                    ),
+                    new ProjectionRegistration(
+                        typeof(UnmappedEcosystemEntity),
+                        typeof(string),
+                        "belongs-to-another-context",
+                        typeof(IProjection<UnmappedEcosystemEntity, string>),
+                        projection.GetType(),
+                        ServiceLifetime.Singleton
+                    ),
+                ]
+                :
+                [
+                    new ProjectionRegistration(
+                        typeof(EcosystemItemEntity),
+                        typeof(EcosystemItemDto),
+                        null,
+                        typeof(IProjection<EcosystemItemEntity, EcosystemItemDto>),
+                        projection.GetType(),
+                        ServiceLifetime.Singleton
+                    ),
+                ];
 
         public IProjection<TSource, TDestination> Get<TSource, TDestination>() =>
             TryGet<TSource, TDestination>(out var resolved)

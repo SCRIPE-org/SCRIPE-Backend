@@ -131,7 +131,13 @@ public sealed class SetFeatureOverrideCommandHandler
             }
 
             await _unitOfWork.SaveChangesAsync(ct);
-            await SyncPostOverrideChangeAsync(tenantId, request.TenantId, feature, request.Value, ct);
+            await SyncPostOverrideChangeAsync(
+                tenantId,
+                request.TenantId,
+                feature,
+                request.Value,
+                ct
+            );
 
             return _idEncryption.Encrypt(existing.Id);
         }

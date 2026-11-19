@@ -112,7 +112,7 @@ public sealed partial class AccountController
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public Task<IActionResult> SendEmailVerification(
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)]
-        SendAccountDossierVerificationRequest? request = null,
+            SendAccountDossierVerificationRequest? request = null,
         CancellationToken ct = default
     )
     {

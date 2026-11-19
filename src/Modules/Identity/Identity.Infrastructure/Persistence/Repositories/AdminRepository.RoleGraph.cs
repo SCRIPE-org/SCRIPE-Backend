@@ -17,7 +17,7 @@ public partial class AdminRepository
 
         var projection = await DbSet
             .IgnoreQueryFilters()
-            .Where(a => a.Id == id)
+            .Where(a => a.Id == id && !a.IsDeleted)
             .Select(a => new
             {
                 Admin = a,
@@ -32,6 +32,9 @@ public partial class AdminRepository
                             tp.PermissionId,
                             tp.IsActive,
                             tp.IsDeleted,
+                            Resource = tp.Permission.Resource,
+                            Action = tp.Permission.Action,
+                            PlatformOnly = tp.Permission.PlatformOnly,
                         })
                         .ToList()
                     : null,
@@ -94,6 +97,13 @@ public partial class AdminRepository
                             PermissionId = tp.PermissionId,
                             IsActive = tp.IsActive,
                             IsDeleted = tp.IsDeleted,
+                            Permission = new Permission
+                            {
+                                Id = tp.PermissionId,
+                                Resource = tp.Resource,
+                                Action = tp.Action,
+                                PlatformOnly = tp.PlatformOnly,
+                            },
                         })
                         .ToList()
                     : new List<TenantPermission>();
@@ -140,6 +150,14 @@ public partial class AdminRepository
         admin.GroupRestrictions = projection
             .GroupRestrictions.Select(r => (r.PermissionCode, r.RestrictedFieldsJson))
             .ToList();
+
+        await PopulateActiveDelegationsAsync(
+            admin,
+            id,
+            now,
+            projection.TenantPermissions?.Select(tp => (tp.Resource, tp.Action, tp.PlatformOnly)),
+            ct
+        );
 
         return admin;
     }

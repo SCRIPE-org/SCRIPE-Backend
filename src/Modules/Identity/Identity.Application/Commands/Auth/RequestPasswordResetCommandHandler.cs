@@ -61,7 +61,8 @@ public sealed class RequestPasswordResetCommandHandler
 
         if (!canSend.CanSend)
         {
-            return new OtpSendResponse(false, canSend.Message, canSend.RetryAfterSeconds);
+            // Return identical 202 response to prevent account-existence timing/status oracle
+            return new OtpSendResponse(true, null, null);
         }
 
         // Generate OTP

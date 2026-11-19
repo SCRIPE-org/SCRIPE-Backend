@@ -48,7 +48,8 @@ public sealed class InitiateOidcChallengeCommandHandler
 
             var result = await _oidcClientService.CreateChallengeAsync(
                 providerIdGuid.Value,
-                request.CallbackUrl
+                request.CallbackUrl,
+                ct: ct
             );
 
             return new OidcChallengeResultDto(

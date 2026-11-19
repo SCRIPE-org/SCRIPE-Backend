@@ -32,8 +32,10 @@ public abstract class VenueDbContext : BaseDbContext
     // ── Physical Facilities & Venues ──
     /// <summary>Gets the entity set mapped in the <c>venue</c> schema.</summary>
     public DbSet<VenueProfile> VenueProfiles => Set<VenueProfile>();
+
     /// <summary>Gets the entity set mapped in the <c>venue</c> schema.</summary>
     public DbSet<Facility> Facilities => Set<Facility>();
+
     /// <summary>Gets the entity set mapped in the <c>venue</c> schema.</summary>
     public DbSet<FacilityResourceProfile> FacilityResourceProfiles =>
         Set<FacilityResourceProfile>();
@@ -41,33 +43,45 @@ public abstract class VenueDbContext : BaseDbContext
     // ── Scheduling & Resources ──
     /// <summary>Gets the entity set mapped in the <c>venue</c> schema.</summary>
     public DbSet<SchedulableResource> SchedulableResources => Set<SchedulableResource>();
+
     /// <summary>Gets the entity set mapped in the <c>venue</c> schema.</summary>
     public DbSet<AvailabilityCalendar> AvailabilityCalendars => Set<AvailabilityCalendar>();
+
     /// <summary>Gets the entity set mapped in the <c>venue</c> schema.</summary>
     public DbSet<AvailabilityWindow> AvailabilityWindows => Set<AvailabilityWindow>();
+
     /// <summary>Gets the entity set mapped in the <c>venue</c> schema.</summary>
     public DbSet<AvailabilityException> AvailabilityExceptions => Set<AvailabilityException>();
+
     /// <summary>Gets the entity set mapped in the <c>venue</c> schema.</summary>
     public DbSet<Blackout> Blackouts => Set<Blackout>();
+
     /// <summary>Gets the entity set mapped in the <c>venue</c> schema.</summary>
     public DbSet<MaintenanceBlock> MaintenanceBlocks => Set<MaintenanceBlock>();
 
     // ── Booking Lifecycle Core ──
     /// <summary>Gets the entity set mapped in the <c>venue</c> schema.</summary>
     public DbSet<Reservation> Reservations => Set<Reservation>();
+
     /// <summary>Gets the entity set mapped in the <c>venue</c> schema.</summary>
     public DbSet<BookingRequest> BookingRequests => Set<BookingRequest>();
+
     /// <summary>Gets the entity set mapped in the <c>venue</c> schema.</summary>
     public DbSet<BookingHold> BookingHolds => Set<BookingHold>();
+
     /// <summary>Gets the entity set mapped in the <c>venue</c> schema.</summary>
     public DbSet<ResourceCapacityBucket> ResourceCapacityBuckets => Set<ResourceCapacityBucket>();
+
     /// <summary>Gets the entity set mapped in the <c>venue</c> schema.</summary>
     public DbSet<CapacityLedgerEntry> CapacityLedgerEntries => Set<CapacityLedgerEntry>();
+
     /// <summary>Gets the entity set mapped in the <c>venue</c> schema.</summary>
     public DbSet<BookingStatusHistory> BookingStatusHistories => Set<BookingStatusHistory>();
+
     /// <summary>Gets the entity set mapped in the <c>venue</c> schema.</summary>
     public DbSet<BookingIdempotencyRecord> BookingIdempotencyRecords =>
         Set<BookingIdempotencyRecord>();
+
     /// <summary>Gets the entity set mapped in the <c>venue</c> schema.</summary>
     public DbSet<GuestReservationAccess> GuestReservationAccesses => Set<GuestReservationAccess>();
 

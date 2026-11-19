@@ -76,15 +76,18 @@ public sealed partial class Fido2PasskeyService
         var dto = new RegistrationOptionsDto(
             RpId: cco.Rp.Id ?? resolvedRpId,
             RpName: cco.Rp.Name,
-            PubKeyCredParams: cco.PubKeyCredParams
-                .Select(p => new PublicKeyCredentialParam("public-key", (int)p.Alg))
+            PubKeyCredParams: cco.PubKeyCredParams.Select(p => new PublicKeyCredentialParam(
+                    "public-key",
+                    (int)p.Alg
+                ))
                 .ToList(),
             Timeout: (int)cco.Timeout,
             Attestation: cco.Attestation.ToString().ToLowerInvariant(),
             AuthenticatorSelection: new Identity.Application.DTOs.Auth.AuthenticatorSelection(
                 ResidentKey: residentKey.ToString().ToLowerInvariant(),
                 UserVerification: (
-                    cco.AuthenticatorSelection?.UserVerification ?? UserVerificationRequirement.Preferred
+                    cco.AuthenticatorSelection?.UserVerification
+                    ?? UserVerificationRequirement.Preferred
                 )
                     .ToString()
                     .ToLowerInvariant(),
@@ -177,15 +180,13 @@ public sealed partial class Fido2PasskeyService
         if (attestationBytes.Length == 0 || clientDataBytes.Length == 0)
             throw new InvalidOperationException("AttestationObject or ClientDataJSON is invalid.");
 
-        var effectiveCredentialId =
-            credentialId is { Length: > 0 }
-                ? credentialId
-                : ExtractCredentialIdFromAttestationObject(attestationBytes);
+        var effectiveCredentialId = credentialId is { Length: > 0 }
+            ? credentialId
+            : ExtractCredentialIdFromAttestationObject(attestationBytes);
 
-        var originToValidate =
-            !string.IsNullOrWhiteSpace(expectedOrigin)
-                ? expectedOrigin
-                : WebAuthnChallengeHelper.GetOriginFromClientDataJson(clientDataJsonBase64, _logger);
+        var originToValidate = !string.IsNullOrWhiteSpace(expectedOrigin)
+            ? expectedOrigin
+            : WebAuthnChallengeHelper.GetOriginFromClientDataJson(clientDataJsonBase64, _logger);
 
         var fido2 = CreateFido2Client(originToValidate, out _, out _);
 
@@ -198,7 +199,8 @@ public sealed partial class Fido2PasskeyService
             {
                 AttestationObject = attestationBytes,
                 ClientDataJson = clientDataBytes,
-                Transports = ParseTransports(clientTransports) ?? Array.Empty<AuthenticatorTransport>(),
+                Transports =
+                    ParseTransports(clientTransports) ?? Array.Empty<AuthenticatorTransport>(),
             },
         };
 

@@ -86,13 +86,9 @@ public sealed class GetDataInventoryQueryHandlerTests
         items.Should().HaveCount(2);
 
         var tenantOwnedResponse = items.Single(i => i.FieldName == "Email");
-        tenantOwnedResponse
-            .IsGlobal.Should()
-            .BeFalse();
+        tenantOwnedResponse.IsGlobal.Should().BeFalse();
 
         var globalResponse = items.Single(i => i.FieldName == "PhoneNumber");
-        globalResponse
-            .IsGlobal.Should()
-            .BeTrue();
+        globalResponse.IsGlobal.Should().BeTrue();
     }
 }

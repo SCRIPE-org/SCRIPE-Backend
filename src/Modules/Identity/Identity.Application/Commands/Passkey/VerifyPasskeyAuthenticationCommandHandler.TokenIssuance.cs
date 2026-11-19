@@ -28,18 +28,53 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         CancellationToken ct
     )
     {
+        Identity.Domain.Entities.Admin? adminWithRoles = null;
+        if (admin.TenantId.HasValue)
+        {
+            adminWithRoles = await _adminRepository.GetWithRolesAsync(admin.Id, ct);
+            if (adminWithRoles is null)
+            {
+                _logger.LogWarning(
+                    "Passkey authentication token issuance failed: admin {AdminId} with roles not found.",
+                    admin.Id
+                );
+                return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
+            }
+
+            if (adminWithRoles.Tenant is { IsActive: false } or { IsDeleted: true })
+            {
+                return Error.Unauthorized(
+                    ErrorCodes.AccountDeactivated,
+                    _l["auth.tenantSuspended"]
+                );
+            }
+
+            if (adminWithRoles.Tenant is { IsSuspended: true })
+            {
+                var locKey =
+                    adminWithRoles.Tenant.SuspensionType == "Canceled"
+                        ? "auth.tenantCanceled"
+                        : "auth.tenantSuspended";
+                return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
+            }
+        }
+
         if (admin.IsTwoFactorEnabled)
         {
+            var pendingToken = _twoFactorTickets is not null
+                ? await _twoFactorTickets.IssueAsync(admin.Id, "passkey", false, ct)
+                : null;
             await _unitOfWork.SaveChangesAsync(ct);
             return new TokenResponse(
                 AccessToken: null!,
                 RefreshToken: null!,
                 ExpiresAt: DateTime.MinValue,
-                Requires2FA: true
+                Requires2FA: true,
+                TwoFactorPendingToken: pendingToken
             );
         }
 
-        var adminWithRoles = await _adminRepository.GetWithRolesAsync(admin.Id, ct);
+        adminWithRoles ??= await _adminRepository.GetWithRolesAsync(admin.Id, ct);
         if (adminWithRoles is null)
         {
             _logger.LogWarning(
@@ -47,6 +82,20 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
                 admin.Id
             );
             return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
+        }
+
+        if (adminWithRoles.Tenant is { IsActive: false } or { IsDeleted: true })
+        {
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
+        }
+
+        if (adminWithRoles.Tenant is { IsSuspended: true })
+        {
+            var locKey =
+                adminWithRoles.Tenant.SuspensionType == "Canceled"
+                    ? "auth.tenantCanceled"
+                    : "auth.tenantSuspended";
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
         }
 
         var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);

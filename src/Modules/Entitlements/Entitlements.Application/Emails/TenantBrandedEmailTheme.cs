@@ -54,12 +54,9 @@ public static partial class TenantBrandedEmailTheme
 
     private static string End(bool rtl) => rtl ? "left" : "right";
 
-    private static readonly Regex CommentRx = new(
-        @"(?<!\]>)<!--(?!\[if|<!\[endif)[\s\S]*?-->",
-        RegexOptions.Compiled
-    );
+    private static readonly Regex CommentRx = MyRegex();
 
-    private static readonly Regex IndentRx = new(@">\s*\n\s*<", RegexOptions.Compiled);
+    private static readonly Regex IndentRx = MyRegex1();
 
     /// <summary>
     /// Minifies rendered HTML email markup while preserving critical conditional comments for Outlook.
@@ -181,4 +178,10 @@ public static partial class TenantBrandedEmailTheme
 
         return Minify(document);
     }
+
+    [GeneratedRegex(@"(?<!\]>)<!--(?!\[if|<!\[endif)[\s\S]*?-->", RegexOptions.Compiled)]
+    private static partial Regex MyRegex();
+
+    [GeneratedRegex(@">\s*\n\s*<", RegexOptions.Compiled)]
+    private static partial Regex MyRegex1();
 }

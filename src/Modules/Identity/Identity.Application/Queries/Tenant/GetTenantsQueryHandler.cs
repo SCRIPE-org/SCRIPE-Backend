@@ -98,7 +98,9 @@ public sealed class GetTenantsQueryHandler
                 hasAllTenantsScopeGrant =
                     scopeGrant is not null
                     && scopeGrant.Scope.Trim().ToLowerInvariant()
-                        is "all" or "global" or DataScope.AllTenants;
+                        is "all"
+                            or "global"
+                            or DataScope.AllTenants;
             }
 
             if (hasAllTenantsScopeGrant)

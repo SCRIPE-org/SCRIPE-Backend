@@ -65,10 +65,7 @@ public static partial class RoleMaps
     /// <summary>
     /// Maps a domain <see cref="RolePermission"/> entity to <see cref="RolePermissionResponse"/> via <see cref="ToDto(RolePermissionMapModel)"/>.
     /// </summary>
-    public static RolePermissionResponse ToResponse(
-        this RolePermission entity,
-        SecureIdMapper ids
-    )
+    public static RolePermissionResponse ToResponse(this RolePermission entity, SecureIdMapper ids)
     {
         var dto = entity.ToModel(ids).ToDto();
         return new RolePermissionResponse(
@@ -84,11 +81,7 @@ public static partial class RoleMaps
     /// <summary>
     /// Converts a domain <see cref="Role"/> entity into a flat <see cref="RoleMapModel"/>.
     /// </summary>
-    public static RoleMapModel ToModel(
-        this Role entity,
-        SecureIdMapper ids,
-        IMapper mapper
-    )
+    public static RoleMapModel ToModel(this Role entity, SecureIdMapper ids, IMapper mapper)
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ids);
@@ -123,11 +116,7 @@ public static partial class RoleMaps
     /// <summary>
     /// Maps a domain <see cref="Role"/> entity to <see cref="RoleResponse"/> via <see cref="ToDto(RoleMapModel)"/>.
     /// </summary>
-    public static RoleResponse ToResponse(
-        this Role entity,
-        SecureIdMapper ids,
-        IMapper mapper
-    )
+    public static RoleResponse ToResponse(this Role entity, SecureIdMapper ids, IMapper mapper)
     {
         var dto = entity.ToModel(ids, mapper).ToDto();
         return new RoleResponse(

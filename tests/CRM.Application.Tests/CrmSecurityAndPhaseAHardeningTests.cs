@@ -245,10 +245,7 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
         };
     }
 
-    private static CrmPipeline BuildLeadPipeline(
-        Guid tenantId,
-        string? stage1ExitFieldsJson = null
-    )
+    private static CrmPipeline BuildLeadPipeline(Guid tenantId, string? stage1ExitFieldsJson = null)
     {
         var pipelineId = Guid.NewGuid();
         return new CrmPipeline
@@ -341,13 +338,7 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
             .WithId(_callerUserId)
             .WithPermissions("crm.leads.read");
 
-        var handler = new LookupCrmAssigneesQueryHandler(
-            userReader,
-            teamReader,
-            caller,
-            enc,
-            fls
-        );
+        var handler = new LookupCrmAssigneesQueryHandler(userReader, teamReader, caller, enc, fls);
 
         var result = await handler.Handle(
             new LookupCrmAssigneesQuery(Search: "ali", Kind: "all"),
@@ -383,13 +374,7 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
             .ForTenant(_tenantId)
             .WithId(_callerUserId);
 
-        var handler = new LookupCrmAssigneesQueryHandler(
-            userReader,
-            teamReader,
-            caller,
-            enc,
-            fls
-        );
+        var handler = new LookupCrmAssigneesQueryHandler(userReader, teamReader, caller, enc, fls);
 
         var result = await handler.Handle(new LookupCrmAssigneesQuery(), CancellationToken.None);
 
@@ -424,13 +409,7 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
             .WithId(_callerUserId)
             .WithPermissions("crm.records.assign");
 
-        var handler = new LookupCrmAssigneesQueryHandler(
-            userReader,
-            teamReader,
-            caller,
-            enc,
-            fls
-        );
+        var handler = new LookupCrmAssigneesQueryHandler(userReader, teamReader, caller, enc, fls);
 
         var result = await handler.Handle(
             new LookupCrmAssigneesQuery(Search: null, Kind: "team"),
@@ -497,7 +476,9 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
         var rowVersion = Convert.ToBase64String(opp.RowVersion!);
 
         oppRepo.GetByIdWithTrackingAsync(opp.Id, Arg.Any<CancellationToken>()).Returns(opp);
-        pipelineRepo.GetByIdWithStagesAsync(pipeline.Id, Arg.Any<CancellationToken>()).Returns(pipeline);
+        pipelineRepo
+            .GetByIdWithStagesAsync(pipeline.Id, Arg.Any<CancellationToken>())
+            .Returns(pipeline);
         visibility
             .CanViewRecordAsync(
                 opp,
@@ -621,11 +602,15 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(Array.Empty<CrmDealContactRole>());
-        pipelineRepo.GetByIdWithStagesAsync(pipeline.Id, Arg.Any<CancellationToken>()).Returns(pipeline);
+        pipelineRepo
+            .GetByIdWithStagesAsync(pipeline.Id, Arg.Any<CancellationToken>())
+            .Returns(pipeline);
         contactRepo.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(contact);
         partyRead
             .GetPartySummaryAsync(personPartyId, Arg.Any<CancellationToken>())
-            .Returns(new CrmPartyMaskedSummaryDto(personPartyId, "Nadia Karim", null, "Person", true));
+            .Returns(
+                new CrmPartyMaskedSummaryDto(personPartyId, "Nadia Karim", null, "Person", true)
+            );
         visibility
             .CanViewRecordAsync(
                 opp,
@@ -759,7 +744,9 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
 
         leadRepo.GetByIdAsync(lead.Id, Arg.Any<CancellationToken>()).Returns(lead);
         leadRepo.GetByIdWithTrackingAsync(lead.Id, Arg.Any<CancellationToken>()).Returns(lead);
-        pipelineRepo.GetByIdWithStagesAsync(pipeline.Id, Arg.Any<CancellationToken>()).Returns(pipeline);
+        pipelineRepo
+            .GetByIdWithStagesAsync(pipeline.Id, Arg.Any<CancellationToken>())
+            .Returns(pipeline);
 
         var caller = FakeCurrentUser
             .Authenticated()
@@ -905,15 +892,17 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
             FirstName = "Cross",
             LastName = "Tenant",
         };
-        leadRepo
-            .GetByIdAsync(foreignLead.Id, Arg.Any<CancellationToken>())
-            .Returns(foreignLead);
+        leadRepo.GetByIdAsync(foreignLead.Id, Arg.Any<CancellationToken>()).Returns(foreignLead);
         leadRepo
             .GetByIdWithTrackingAsync(foreignLead.Id, Arg.Any<CancellationToken>())
             .Returns(foreignLead);
         var activeTenantAssigneeId = Guid.NewGuid();
         userReader
-            .IsActiveUserInTenantAsync(_tenantId, activeTenantAssigneeId, Arg.Any<CancellationToken>())
+            .IsActiveUserInTenantAsync(
+                _tenantId,
+                activeTenantAssigneeId,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
         var crossLeadRes = await handler.Handle(
             new AssignLeadOwnerCommand(
@@ -936,9 +925,7 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
             OwnerUserId = _callerUserId,
         };
         var rv = Convert.ToBase64String(ownedLead.RowVersion!);
-        leadRepo
-            .GetByIdAsync(ownedLead.Id, Arg.Any<CancellationToken>())
-            .Returns(ownedLead);
+        leadRepo.GetByIdAsync(ownedLead.Id, Arg.Any<CancellationToken>()).Returns(ownedLead);
         leadRepo
             .GetByIdWithTrackingAsync(ownedLead.Id, Arg.Any<CancellationToken>())
             .Returns(ownedLead);
@@ -1582,17 +1569,41 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
         contactRepo.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(contact);
         partyRead
             .GetPartySummaryAsync(accPartyId, Arg.Any<CancellationToken>())
-            .Returns(new CrmPartyMaskedSummaryDto(accPartyId, "Al-Ahly Sports", null, "Organization", true));
+            .Returns(
+                new CrmPartyMaskedSummaryDto(
+                    accPartyId,
+                    "Al-Ahly Sports",
+                    null,
+                    "Organization",
+                    true
+                )
+            );
         partyRead
             .GetPartySummaryAsync(personPartyId, Arg.Any<CancellationToken>())
-            .Returns(new CrmPartyMaskedSummaryDto(personPartyId, "Sara Fathy", null, "Person", true));
+            .Returns(
+                new CrmPartyMaskedSummaryDto(personPartyId, "Sara Fathy", null, "Person", true)
+            );
         partyRead
             .GetPartyContactPointsAsync(personPartyId, Arg.Any<CancellationToken>())
             .Returns(
                 new[]
                 {
-                    new CrmPartyContactPointDto(Guid.NewGuid(), personPartyId, "Email", "sara@club.test", true, true),
-                    new CrmPartyContactPointDto(Guid.NewGuid(), personPartyId, "Phone", "+20100000000", true, true),
+                    new CrmPartyContactPointDto(
+                        Guid.NewGuid(),
+                        personPartyId,
+                        "Email",
+                        "sara@club.test",
+                        true,
+                        true
+                    ),
+                    new CrmPartyContactPointDto(
+                        Guid.NewGuid(),
+                        personPartyId,
+                        "Phone",
+                        "+20100000000",
+                        true,
+                        true
+                    ),
                 }
             );
 
@@ -1640,7 +1651,10 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
             partyRead,
             fls
         );
-        var accRes = await accHandler.Handle(new GetAccountByIdQuery(enc.Encrypt(accId)), CancellationToken.None);
+        var accRes = await accHandler.Handle(
+            new GetAccountByIdQuery(enc.Encrypt(accId)),
+            CancellationToken.None
+        );
 
         accRes.IsSuccess.Should().BeTrue();
         accRes.Value.Opportunities.Should().HaveCount(1);
@@ -1858,11 +1872,20 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
             .GetByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, CrmAccountPartyRef> { [accId] = acc });
         partyRead
-            .GetPartySummariesAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .GetPartySummariesAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 new Dictionary<Guid, CrmPartyMaskedSummaryDto>
                 {
-                    [orgPartyId] = new(orgPartyId, "Zamalek Sporting Club", null, "Organization", true),
+                    [orgPartyId] = new(
+                        orgPartyId,
+                        "Zamalek Sporting Club",
+                        null,
+                        "Organization",
+                        true
+                    ),
                     [contactPartyId] = new(contactPartyId, "Hossam Eldin", null, "Person", true),
                 }
             );
@@ -1910,10 +1933,7 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
             userReader,
             teamReader
         );
-        var oppsRes = await oppsHandler.Handle(
-            new GetOpportunitiesQuery(),
-            CancellationToken.None
-        );
+        var oppsRes = await oppsHandler.Handle(new GetOpportunitiesQuery(), CancellationToken.None);
 
         oppsRes.IsSuccess.Should().BeTrue();
         var oppDto = oppsRes.Value.Items.Single();
@@ -1950,7 +1970,9 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
                 enc,
                 partyRead
             ).Handle(new GetAccountsQuery(), CancellationToken.None)
-        ).Error.Code.Should().Be("CRM_FORBIDDEN");
+        )
+            .Error.Code.Should()
+            .Be("CRM_FORBIDDEN");
 
         (
             await new GetContactsQueryHandler(
@@ -1962,7 +1984,9 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
                 partyRead,
                 fls
             ).Handle(new GetContactsQuery(), CancellationToken.None)
-        ).Error.Code.Should().Be("CRM_FORBIDDEN");
+        )
+            .Error.Code.Should()
+            .Be("CRM_FORBIDDEN");
 
         (
             await new GetSalesActivitiesQueryHandler(
@@ -1976,7 +2000,9 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
                 enc,
                 fls
             ).Handle(new GetSalesActivitiesQuery(IncludeAllVisible: true), CancellationToken.None)
-        ).Error.Code.Should().Be("CRM_FORBIDDEN");
+        )
+            .Error.Code.Should()
+            .Be("CRM_FORBIDDEN");
 
         (
             await new GetPipelineReportQueryHandler(
@@ -1987,14 +2013,18 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
                 noPermUser,
                 fls
             ).Handle(new GetPipelineReportQuery(), CancellationToken.None)
-        ).Error.Code.Should().Be("CRM_FORBIDDEN");
+        )
+            .Error.Code.Should()
+            .Be("CRM_FORBIDDEN");
 
         (
             await new GetCrmGovernanceCatalogQueryHandler(noPermUser).Handle(
                 new GetCrmGovernanceCatalogQuery(),
                 CancellationToken.None
             )
-        ).Error.Code.Should().Be("CRM_FORBIDDEN");
+        )
+            .Error.Code.Should()
+            .Be("CRM_FORBIDDEN");
 
         (
             await new UpdateCrmTenantSettingsCommandHandler(
@@ -2015,14 +2045,301 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
                 ),
                 CancellationToken.None
             )
-        ).Error.Code.Should().Be("CRM_FORBIDDEN");
+        )
+            .Error.Code.Should()
+            .Be("CRM_FORBIDDEN");
 
         (
             await new UpdateCrmUserPreferencesCommandHandler(
                 Substitute.For<ICrmSettingsRepository>(),
                 noPermUser
             ).Handle(new UpdateCrmUserPreferencesCommand("USD", "Kanban"), CancellationToken.None)
-        ).Error.Code.Should().Be("CRM_FORBIDDEN");
+        )
+            .Error.Code.Should()
+            .Be("CRM_FORBIDDEN");
+    }
+
+    [Fact]
+    public async Task RemainingCrmHandlers_EnforceMissingPbacPermissions_WithForbidden()
+    {
+        static void AssertForbidden<T>(Result<T> result, string expectedCode)
+        {
+            result.IsFailure.Should().BeTrue();
+            result.Error.Code.Should().Be(expectedCode);
+        }
+
+        var enc = CreateStrictEncryptor();
+        var fls = CreateEmptyFlsResolver();
+        var visibility = Substitute.For<ICrmRecordVisibilityPolicy>();
+        var unitOfWork = Substitute.For<ICRMUnitOfWork>();
+        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var idempotency = Substitute.For<ICrmIdempotencyStore>();
+        var noPermissionUser = FakeCurrentUser
+            .Authenticated()
+            .AsClientUser()
+            .ForTenant(_tenantId)
+            .WithId(_callerUserId);
+
+        AssertForbidden(
+            await new CreateAccountCommandHandler(
+                Substitute.For<ICrmAccountPartyRefRepository>(),
+                unitOfWork,
+                noPermissionUser,
+                enc,
+                partyRead
+            ).Handle(new CreateAccountCommand(null), CancellationToken.None),
+            "CRM_FORBIDDEN"
+        );
+
+        AssertForbidden(
+            await new UpdateAccountCommandHandler(
+                Substitute.For<ICrmAccountPartyRefRepository>(),
+                unitOfWork,
+                visibility,
+                noPermissionUser,
+                enc,
+                partyRead
+            ).Handle(new UpdateAccountCommand(enc.Encrypt(Guid.NewGuid())), CancellationToken.None),
+            "CRM_FORBIDDEN"
+        );
+
+        AssertForbidden(
+            await new CreateActivityFollowUpCommandHandler(
+                Substitute.For<ICrmSalesActivityRepository>(),
+                Substitute.For<ICrmLeadRepository>(),
+                Substitute.For<ICrmAccountPartyRefRepository>(),
+                Substitute.For<ICrmOpportunityRepository>(),
+                visibility,
+                Substitute.For<ICrmFollowUpTaskService>(),
+                unitOfWork,
+                noPermissionUser,
+                enc,
+                idempotency
+            ).Handle(
+                new CreateActivityFollowUpCommand(
+                    enc.Encrypt(Guid.NewGuid()),
+                    "Follow up",
+                    null,
+                    enc.Encrypt(Guid.NewGuid())
+                ),
+                CancellationToken.None
+            ),
+            "CRM_FORBIDDEN"
+        );
+
+        AssertForbidden(
+            await new CreateSalesActivityCommandHandler(
+                Substitute.For<ICrmSalesActivityRepository>(),
+                Substitute.For<ICrmLeadRepository>(),
+                Substitute.For<ICrmAccountPartyRefRepository>(),
+                Substitute.For<ICrmOpportunityRepository>(),
+                visibility,
+                unitOfWork,
+                noPermissionUser,
+                enc,
+                idempotency
+            ).Handle(
+                new CreateSalesActivityCommand("Note", "Authorization coverage"),
+                CancellationToken.None
+            ),
+            "CRM_FORBIDDEN"
+        );
+
+        AssertForbidden(
+            await new CreateContactCommandHandler(
+                Substitute.For<ICrmContactPartyRefRepository>(),
+                Substitute.For<ICrmAccountPartyRefRepository>(),
+                unitOfWork,
+                noPermissionUser,
+                enc,
+                partyRead
+            ).Handle(new CreateContactCommand(null), CancellationToken.None),
+            "CRM_FORBIDDEN"
+        );
+
+        AssertForbidden(
+            await new UpdateContactCommandHandler(
+                Substitute.For<ICrmContactPartyRefRepository>(),
+                Substitute.For<ICrmAccountPartyRefRepository>(),
+                unitOfWork,
+                visibility,
+                noPermissionUser,
+                enc,
+                partyRead
+            ).Handle(new UpdateContactCommand(enc.Encrypt(Guid.NewGuid())), CancellationToken.None),
+            "CRM_FORBIDDEN"
+        );
+
+        AssertForbidden(
+            await new CreateLeadCommandHandler(
+                Substitute.For<ICrmLeadRepository>(),
+                unitOfWork,
+                idempotency,
+                noPermissionUser,
+                visibility,
+                enc,
+                fls
+            ).Handle(
+                new CreateLeadCommand(
+                    CompanyName: "Authorization coverage",
+                    IdempotencyKey: Guid.NewGuid().ToString("N")
+                ),
+                CancellationToken.None
+            ),
+            "CRM_FORBIDDEN"
+        );
+
+        AssertForbidden(
+            await new LinkPartyToLeadCommandHandler(
+                Substitute.For<ICrmLeadRepository>(),
+                Substitute.For<ICrmAccountPartyRefRepository>(),
+                Substitute.For<ICrmContactPartyRefRepository>(),
+                Substitute.For<ICrmPartyOperationCorrelationRepository>(),
+                unitOfWork,
+                idempotency,
+                noPermissionUser,
+                visibility,
+                enc,
+                fls,
+                partyRead,
+                Substitute.For<ICrmPartyWriteFacade>()
+            ).Handle(
+                new LinkPartyToLeadCommand(
+                    enc.Encrypt(Guid.NewGuid()),
+                    ExpectedRowVersion: "v1",
+                    IdempotencyKey: "authorization-coverage"
+                ),
+                CancellationToken.None
+            ),
+            "CRM_FORBIDDEN"
+        );
+
+        AssertForbidden(
+            await new QualifyLeadCommandHandler(
+                Substitute.For<ICrmLeadRepository>(),
+                unitOfWork,
+                idempotency,
+                noPermissionUser,
+                visibility,
+                enc,
+                fls
+            ).Handle(
+                new QualifyLeadCommand(
+                    enc.Encrypt(Guid.NewGuid()),
+                    QualificationDecision.Qualified,
+                    ExpectedRowVersion: "v1",
+                    IdempotencyKey: "authorization-coverage"
+                ),
+                CancellationToken.None
+            ),
+            "CRM_FORBIDDEN"
+        );
+
+        AssertForbidden(
+            await new UpdateLeadCommandHandler(
+                Substitute.For<ICrmLeadRepository>(),
+                unitOfWork,
+                noPermissionUser,
+                visibility,
+                enc,
+                fls,
+                idempotency
+            ).Handle(new UpdateLeadCommand(enc.Encrypt(Guid.NewGuid())), CancellationToken.None),
+            "CRM_FORBIDDEN"
+        );
+
+        AssertForbidden(
+            await new GetAccountByIdQueryHandler(
+                Substitute.For<ICrmAccountPartyRefRepository>(),
+                Substitute.For<ICrmContactPartyRefRepository>(),
+                Substitute.For<ICrmOpportunityRepository>(),
+                visibility,
+                noPermissionUser,
+                enc,
+                partyRead,
+                fls
+            ).Handle(new GetAccountByIdQuery(enc.Encrypt(Guid.NewGuid())), CancellationToken.None),
+            "CRM_FORBIDDEN"
+        );
+
+        AssertForbidden(
+            await new LookupCandidatePartiesQueryHandler(
+                partyRead,
+                noPermissionUser,
+                enc,
+                fls
+            ).Handle(new LookupCandidatePartiesQuery("search", "account"), CancellationToken.None),
+            "Forbidden"
+        );
+
+        AssertForbidden(
+            await new GetContactByIdQueryHandler(
+                Substitute.For<ICrmContactPartyRefRepository>(),
+                Substitute.For<ICrmAccountPartyRefRepository>(),
+                Substitute.For<ICrmOpportunityRepository>(),
+                visibility,
+                noPermissionUser,
+                enc,
+                partyRead,
+                fls
+            ).Handle(new GetContactByIdQuery(enc.Encrypt(Guid.NewGuid())), CancellationToken.None),
+            "CRM_FORBIDDEN"
+        );
+
+        AssertForbidden(
+            await new GetLeadByIdQueryHandler(
+                Substitute.For<ICrmLeadRepository>(),
+                visibility,
+                noPermissionUser,
+                enc,
+                fls
+            ).Handle(new GetLeadByIdQuery(enc.Encrypt(Guid.NewGuid())), CancellationToken.None),
+            "Forbidden"
+        );
+
+        AssertForbidden(
+            await new GetLeadsQueryHandler(
+                Substitute.For<ICrmLeadRepository>(),
+                visibility,
+                noPermissionUser,
+                enc,
+                fls
+            ).Handle(new GetLeadsQuery(), CancellationToken.None),
+            "Forbidden"
+        );
+
+        AssertForbidden(
+            await new GetOpportunitiesQueryHandler(
+                Substitute.For<ICrmOpportunityRepository>(),
+                visibility,
+                noPermissionUser,
+                enc,
+                fls
+            ).Handle(new GetOpportunitiesQuery(), CancellationToken.None),
+            "Forbidden"
+        );
+
+        AssertForbidden(
+            await new GetOpportunityByIdQueryHandler(
+                Substitute.For<ICrmOpportunityRepository>(),
+                visibility,
+                noPermissionUser,
+                enc,
+                fls
+            ).Handle(
+                new GetOpportunityByIdQuery(enc.Encrypt(Guid.NewGuid())),
+                CancellationToken.None
+            ),
+            "Forbidden"
+        );
+
+        AssertForbidden(
+            await new GetCrmSettingsQueryHandler(
+                Substitute.For<ICrmSettingsRepository>(),
+                noPermissionUser
+            ).Handle(new GetCrmSettingsQuery(), CancellationToken.None),
+            "CRM_FORBIDDEN"
+        );
     }
 
     // -------------------------------------------------------------------------
@@ -2089,9 +2406,7 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
 
         // When crm.contacts restricts email & phone, handler must forward includeEmail: false, includePhone: false
         fls.GetRestrictedFieldsAsync("crm.contacts", Arg.Any<CancellationToken>())
-            .Returns(
-                new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "email", "phone" }
-            );
+            .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "email", "phone" });
 
         var contactRes = await handler.Handle(
             new LookupCandidatePartiesQuery("sami", "contact"),
@@ -2274,7 +2589,11 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
             .Authenticated()
             .ForTenant(_tenantId)
             .WithId(_callerUserId)
-            .WithPermissions("crm.opportunities.read", "crm.opportunities.update", "crm.opportunities.stage");
+            .WithPermissions(
+                "crm.opportunities.read",
+                "crm.opportunities.update",
+                "crm.opportunities.stage"
+            );
 
         var options = new DbContextOptionsBuilder<PostgreSqlCRMDbContext>()
             .UseInMemoryDatabase("crm-deal-role-sync-" + Guid.NewGuid().ToString("N"))
@@ -2366,7 +2685,9 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
         opp.PrimaryContactRole.Should().BeNull();
 
         var pipelineRepo = Substitute.For<ICrmPipelineRepository>();
-        pipelineRepo.GetByIdWithStagesAsync(pipeline.Id, Arg.Any<CancellationToken>()).Returns(pipeline);
+        pipelineRepo
+            .GetByIdWithStagesAsync(pipeline.Id, Arg.Any<CancellationToken>())
+            .Returns(pipeline);
 
         var moveHandler = new MoveOpportunityStageCommandHandler(
             sqlOppRepo,
@@ -2436,8 +2757,22 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
             .Returns(
                 new Dictionary<Guid, CrmPartyMaskedSummaryDto>
                 {
-                    [batchParty1] = new(batchParty1, "Lina Tarek", null, "Person", true, "lina@corp.test"),
-                    [batchParty2] = new(batchParty2, "Omar Zaki", null, "Person", true, "omar@corp.test"),
+                    [batchParty1] = new(
+                        batchParty1,
+                        "Lina Tarek",
+                        null,
+                        "Person",
+                        true,
+                        "lina@corp.test"
+                    ),
+                    [batchParty2] = new(
+                        batchParty2,
+                        "Omar Zaki",
+                        null,
+                        "Person",
+                        true,
+                        "omar@corp.test"
+                    ),
                 }
             );
         mockContactRepo
@@ -2481,7 +2816,10 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
 
         rolesRes.IsSuccess.Should().BeTrue();
         rolesRes.Value.Should().HaveCount(2);
-        rolesRes.Value.First(r => r.ContactDisplayName == "Lina Tarek").JobTitle.Should().Be("VP Engineering");
+        rolesRes
+            .Value.First(r => r.ContactDisplayName == "Lina Tarek")
+            .JobTitle.Should()
+            .Be("VP Engineering");
         await mockContactRepo
             .Received(1)
             .GetByPersonPartyIdsAsync(
@@ -2554,10 +2892,16 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
         };
 
         leadRepo.GetByIdAsync(dynamicLead.Id, Arg.Any<CancellationToken>()).Returns(dynamicLead);
-        pipelineRepo.GetByIdWithStagesAsync(leadPipeline.Id, Arg.Any<CancellationToken>()).Returns(leadPipeline);
+        pipelineRepo
+            .GetByIdWithStagesAsync(leadPipeline.Id, Arg.Any<CancellationToken>())
+            .Returns(leadPipeline);
         pipelineRepo.EnsureDefaultPipelineAsync(Arg.Any<CancellationToken>()).Returns(dealPipeline);
-        partyWrite.EnsureOrganizationPartyAsync("Ahly Club", null, Arg.Any<CancellationToken>()).Returns(orgPartyId);
-        partyWrite.EnsurePersonPartyAsync("Kareem Nabil", null, Arg.Any<CancellationToken>()).Returns(personPartyId);
+        partyWrite
+            .EnsureOrganizationPartyAsync("Ahly Club", null, Arg.Any<CancellationToken>())
+            .Returns(orgPartyId);
+        partyWrite
+            .EnsurePersonPartyAsync("Kareem Nabil", null, Arg.Any<CancellationToken>())
+            .Returns(personPartyId);
 
         CrmOpportunity? createdDynamicOpp = null;
         CrmDealContactRole? createdDynamicRole = null;
@@ -2565,7 +2909,9 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
             .When(r => r.AddAsync(Arg.Any<CrmOpportunity>(), Arg.Any<CancellationToken>()))
             .Do(ci => createdDynamicOpp = ci.ArgAt<CrmOpportunity>(0));
         oppRepo
-            .When(r => r.AddContactRoleAsync(Arg.Any<CrmDealContactRole>(), Arg.Any<CancellationToken>()))
+            .When(r =>
+                r.AddContactRoleAsync(Arg.Any<CrmDealContactRole>(), Arg.Any<CancellationToken>())
+            )
             .Do(ci => createdDynamicRole = ci.ArgAt<CrmDealContactRole>(0));
 
         var moveLeadHandler = new MoveLeadStageCommandHandler(
@@ -2603,7 +2949,12 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
         dynamicLead.ConvertedContactId.Should().NotBeNull();
         await partyWrite
             .Received(1)
-            .EnsureRelationshipAsync(personPartyId, orgPartyId, "PrimaryContact", Arg.Any<CancellationToken>());
+            .EnsureRelationshipAsync(
+                personPartyId,
+                orgPartyId,
+                "PrimaryContact",
+                Arg.Any<CancellationToken>()
+            );
 
         // Part 2: ConvertLeadToOpportunity rejects <= 1900 sentinel TargetCloseDate, enforces expectedCloseDate, sets PrimaryContactRole
         var convertPipeline = BuildDealPipeline(
@@ -2627,9 +2978,15 @@ public sealed class CrmSecurityAndPhaseAHardeningTests
         var convOppRepo = Substitute.For<ICrmOpportunityRepository>();
         var convPipeRepo = Substitute.For<ICrmPipelineRepository>();
         var convCorrRepo = Substitute.For<ICrmPartyOperationCorrelationRepository>();
-        convLeadRepo.GetByIdWithTrackingAsync(convLead.Id, Arg.Any<CancellationToken>()).Returns(convLead);
-        convPipeRepo.EnsureDefaultPipelineAsync(Arg.Any<CancellationToken>()).Returns(convertPipeline);
-        convPipeRepo.GetByIdWithStagesAsync(convertPipeline.Id, Arg.Any<CancellationToken>()).Returns(convertPipeline);
+        convLeadRepo
+            .GetByIdWithTrackingAsync(convLead.Id, Arg.Any<CancellationToken>())
+            .Returns(convLead);
+        convPipeRepo
+            .EnsureDefaultPipelineAsync(Arg.Any<CancellationToken>())
+            .Returns(convertPipeline);
+        convPipeRepo
+            .GetByIdWithStagesAsync(convertPipeline.Id, Arg.Any<CancellationToken>())
+            .Returns(convertPipeline);
 
         var convertHandler = new ConvertLeadToOpportunityCommandHandler(
             convLeadRepo,

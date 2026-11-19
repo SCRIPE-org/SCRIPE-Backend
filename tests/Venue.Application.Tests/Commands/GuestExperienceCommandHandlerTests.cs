@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using AstraFlow.Testing;
 using AstraFlow.Assertions;
+using AstraFlow.Testing;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -1516,12 +1516,8 @@ public sealed class GuestExperienceCommandHandlerTests
     public void VenueProfile_OperationalDefault_MustBeDisabled()
     {
         var newProfile = new VenueProfile();
-        newProfile
-            .EnableGuestExperience.Should()
-            .BeFalse();
-        newProfile
-            .ExposeCancellationToGuests.Should()
-            .BeFalse();
+        newProfile.EnableGuestExperience.Should().BeFalse();
+        newProfile.ExposeCancellationToGuests.Should().BeFalse();
     }
 
     [Fact]

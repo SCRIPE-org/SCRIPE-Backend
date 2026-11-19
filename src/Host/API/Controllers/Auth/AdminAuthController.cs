@@ -32,10 +32,7 @@ public sealed partial class AdminAuthController : ControllerBase
     /// <summary>
     /// Initializes a new instance of <see cref="AdminAuthController"/>.
     /// </summary>
-    public AdminAuthController(
-        ISender mediator,
-        IOptions<BrandingSettings>? brandingOptions = null
-    )
+    public AdminAuthController(ISender mediator, IOptions<BrandingSettings>? brandingOptions = null)
     {
         _mediator = mediator;
         _brandingOptions = brandingOptions;
@@ -57,7 +54,8 @@ public sealed partial class AdminAuthController : ControllerBase
             request.TenantId,
             request.DeviceInfo,
             HttpContext.Connection.RemoteIpAddress?.ToString(),
-            request.IsPlatformAdmin
+            request.IsPlatformAdmin,
+            request.StaySignedIn
         );
 
         var result = await _mediator.Send(command);

@@ -130,7 +130,8 @@ public sealed partial class SovereignAccountRepository
                 r.NameEn,
                 r.DescriptionEn,
                 r.IsSystem,
-                PermissionCodes = r.RolePermissions.Where(rp => !rp.IsDeleted && rp.Permission != null)
+                PermissionCodes = r
+                    .RolePermissions.Where(rp => !rp.IsDeleted && rp.Permission != null)
                     .Select(rp => rp.Permission.PermissionCode),
             })
             .ToListAsync(ct);
@@ -147,108 +148,52 @@ public sealed partial class SovereignAccountRepository
     }
 
     /// <inheritdoc />
-    public async Task<
-        IReadOnlyList<AdminIdentityProviderLinkReadModel>
-    > GetIdentityProvidersWithLinksAsync(
-        Guid adminId,
-        Guid? tenantId,
-        CancellationToken ct = default
-    )
-    {
-        var providers = await _db
-            .IdentityProviders.IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(p =>
-                !p.IsDeleted
-                && p.IsActive
-                && p.EnabledForAdmins
-                && (p.TenantId == tenantId || p.TenantId == null)
-            )
-            .OrderBy(p => p.DisplayOrder)
-            .Take(20)
-            .ToListAsync(ct);
-
-        var links = await _db
-            .ExternalLogins.IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(l => l.AdminId == adminId && !l.IsDeleted)
-            .ToListAsync(ct);
-
-        return providers
-            .Select(p =>
-            {
-                var link = links.FirstOrDefault(l =>
-                    l.IdentityProviderId == p.Id
-                    || string.Equals(l.ProviderName, p.Slug, StringComparison.OrdinalIgnoreCase)
-                );
-                return new AdminIdentityProviderLinkReadModel(
-                    p.Id,
-                    p.Name,
-                    p.Slug,
-                    p.Protocol,
-                    link is not null,
-                    link?.ProviderKey,
-                    link?.Email,
-                    link?.LinkedAt ?? link?.CreatedAt
-                );
-            })
-            .ToList();
-    }
-
-    /// <inheritdoc />
     public async Task<TenantResourceUsageCounts> GetResourceUsageCountsAsync(
         Guid adminId,
         Guid? tenantId,
         CancellationToken ct = default
     )
     {
-        var activeAdmins =
-            tenantId is null
-                ? await _db
-                    .Admins.IgnoreQueryFilters()
-                    .AsNoTracking()
-                    .CountAsync(a => a.TenantId == null && !a.IsDeleted && a.IsActive, ct)
-                : await _db
-                    .Admins.IgnoreQueryFilters()
-                    .AsNoTracking()
-                    .CountAsync(a => a.TenantId == tenantId && !a.IsDeleted && a.IsActive, ct);
+        var activeAdmins = tenantId is null
+            ? await _db
+                .Admins.IgnoreQueryFilters()
+                .AsNoTracking()
+                .CountAsync(a => a.TenantId == null && !a.IsDeleted && a.IsActive, ct)
+            : await _db
+                .Admins.IgnoreQueryFilters()
+                .AsNoTracking()
+                .CountAsync(a => a.TenantId == tenantId && !a.IsDeleted && a.IsActive, ct);
 
-        var activeRoles =
-            tenantId is null
-                ? await _db
-                    .Roles.IgnoreQueryFilters()
-                    .AsNoTracking()
-                    .CountAsync(r => r.TenantId == null && !r.IsDeleted && r.IsActive, ct)
-                : await _db
-                    .Roles.IgnoreQueryFilters()
-                    .AsNoTracking()
-                    .CountAsync(
-                        r =>
-                            r.TenantId == tenantId
-                            && !r.IsSystem
-                            && !r.IsDeleted
-                            && r.IsActive,
-                        ct
-                    );
+        var activeRoles = tenantId is null
+            ? await _db
+                .Roles.IgnoreQueryFilters()
+                .AsNoTracking()
+                .CountAsync(r => r.TenantId == null && !r.IsDeleted && r.IsActive, ct)
+            : await _db
+                .Roles.IgnoreQueryFilters()
+                .AsNoTracking()
+                .CountAsync(
+                    r => r.TenantId == tenantId && !r.IsSystem && !r.IsDeleted && r.IsActive,
+                    ct
+                );
 
         var activePasskeys = await _db
             .AdminPasskeys.IgnoreQueryFilters()
             .AsNoTracking()
             .CountAsync(p => p.AdminId == adminId && !p.IsDeleted, ct);
 
-        var activeBranches =
-            tenantId is null
-                ? 1
-                : await _db
-                    .Tenants.IgnoreQueryFilters()
-                    .AsNoTracking()
-                    .CountAsync(
-                        t =>
-                            (t.Id == tenantId || t.ParentTenantId == tenantId)
-                            && !t.IsDeleted
-                            && t.IsActive,
-                        ct
-                    );
+        var activeBranches = tenantId is null
+            ? 1
+            : await _db
+                .Tenants.IgnoreQueryFilters()
+                .AsNoTracking()
+                .CountAsync(
+                    t =>
+                        (t.Id == tenantId || t.ParentTenantId == tenantId)
+                        && !t.IsDeleted
+                        && t.IsActive,
+                    ct
+                );
 
         return new TenantResourceUsageCounts(
             activeAdmins,

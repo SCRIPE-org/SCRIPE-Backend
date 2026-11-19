@@ -31,7 +31,10 @@ public sealed class StaffCompetencyDto
     [AstraValueConverter(typeof(StaffCompetencyMaps), nameof(StaffCompetencyMaps.IdentityDateTime))]
     public DateTime CreatedAt { get; set; }
 
-    [AstraValueConverter(typeof(StaffCompetencyMaps), nameof(StaffCompetencyMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(StaffCompetencyMaps),
+        nameof(StaffCompetencyMaps.IdentityNullableDateTime)
+    )]
     public DateTime? ModifiedAt { get; set; }
 }
 

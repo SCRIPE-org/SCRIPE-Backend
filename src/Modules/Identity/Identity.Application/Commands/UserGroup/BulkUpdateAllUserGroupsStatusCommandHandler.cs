@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.UserGroup;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -17,7 +18,9 @@ public sealed class BulkUpdateAllUserGroupsStatusCommandHandler(
     IFeatureChecker featureChecker,
     ICurrentUser currentUser,
     ILocalizer localizer,
-    IDataScopeService dataScopeService
+    IDataScopeService dataScopeService,
+    IAdminRepository? adminRepository = null,
+    IAdminPermissionCache? permissionCache = null
 ) : IRequestHandler<BulkUpdateAllUserGroupsStatusCommand, Result<int>>
 {
     /// <summary>
@@ -53,6 +56,16 @@ public sealed class BulkUpdateAllUserGroupsStatusCommandHandler(
         var permission = "user_groups.update";
         if (!currentUser.HasPermissionForTenant(permission, tenantId ?? currentUser.TenantId))
             return Error.NotFound(ErrorCodes.NotFound, "Tenant not found");
+
+        if (
+            request.CascadeAdmins
+            && !currentUser.IsSystemProtectedAdmin
+            && !currentUser.HasPermissionForTenant(
+                "admins.update",
+                tenantId ?? currentUser.TenantId
+            )
+        )
+            return Error.Forbidden(localizer["authorization.forbidden"]);
 
         var accessibleTenantIds = await dataScopeService.GetAccessibleTenantIdsAsync(
             permission,
@@ -93,11 +106,61 @@ public sealed class BulkUpdateAllUserGroupsStatusCommandHandler(
         if (ids.Count == 0)
             return 0;
 
-        return await repository.BulkUpdateStatusAsync(
+        if (
+            request.CascadeAdmins
+            && !currentUser.IsSystemProtectedAdmin
+            && adminRepository != null
+            && currentUser.Id.HasValue
+        )
+        {
+            var caller = await adminRepository.GetWithRolesAsync(
+                currentUser.Id.Value,
+                cancellationToken
+            );
+            var callerMinPriority = caller
+                ?.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role != null)
+                .Select(ar => ar.Role!.Priority)
+                .DefaultIfEmpty(int.MaxValue)
+                .Min();
+
+            foreach (var gid in ids)
+            {
+                var grp = await repository.GetByIdWithDetailsAsync(gid, cancellationToken);
+                if (grp == null)
+                    continue;
+                foreach (var member in grp.AdminUserGroups)
+                {
+                    if (member.Admin?.IsProtected == true)
+                        return Error.Forbidden(localizer["authorization.forbidden"]);
+                    if (callerMinPriority.HasValue)
+                    {
+                        var memberWithRoles = await adminRepository.GetWithRolesAsync(
+                            member.AdminId,
+                            cancellationToken
+                        );
+                        var memberBestPriority = memberWithRoles
+                            ?.AdminRoles.Where(ar =>
+                                ar.IsActive && !ar.IsDeleted && ar.Role != null
+                            )
+                            .Select(ar => ar.Role!.Priority)
+                            .DefaultIfEmpty(int.MaxValue)
+                            .Min();
+                        if (memberBestPriority <= callerMinPriority.Value)
+                            return Error.Forbidden(localizer["authorization.forbidden"]);
+                    }
+                }
+            }
+        }
+
+        var count = await repository.BulkUpdateStatusAsync(
             ids,
             request.IsActive,
             request.CascadeAdmins,
             cancellationToken
         );
+        if (count > 0)
+            permissionCache?.InvalidateAll();
+
+        return count;
     }
 }

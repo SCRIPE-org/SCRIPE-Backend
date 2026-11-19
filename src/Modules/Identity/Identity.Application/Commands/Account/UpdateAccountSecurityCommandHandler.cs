@@ -32,6 +32,7 @@ public sealed class UpdateAccountSecurityCommandHandler
     private readonly IAccountRevocationCache? _revocationCache;
     private readonly IAuditHubSubscriptionRegistry? _auditHubSubscriptions;
     private readonly ISudoService? _sudoService;
+    private readonly IAdminCidrAllowlistEvaluator? _cidrEvaluator;
     private readonly ILogger<UpdateAccountSecurityCommandHandler>? _logger;
 
     /// <summary>
@@ -50,7 +51,8 @@ public sealed class UpdateAccountSecurityCommandHandler
         IAccountRevocationCache? revocationCache = null,
         IAuditHubSubscriptionRegistry? auditHubSubscriptions = null,
         ISudoService? sudoService = null,
-        ILogger<UpdateAccountSecurityCommandHandler>? logger = null
+        ILogger<UpdateAccountSecurityCommandHandler>? logger = null,
+        IAdminCidrAllowlistEvaluator? cidrEvaluator = null
     )
     {
         _currentUser = currentUser;
@@ -66,6 +68,7 @@ public sealed class UpdateAccountSecurityCommandHandler
         _auditHubSubscriptions = auditHubSubscriptions;
         _sudoService = sudoService;
         _logger = logger;
+        _cidrEvaluator = cidrEvaluator;
     }
 
     /// <summary>
@@ -118,8 +121,16 @@ public sealed class UpdateAccountSecurityCommandHandler
         if (p.TriggerEmergencyLockdown)
         {
             var phrase = p.LockdownConfirmationPhrase?.Trim() ?? string.Empty;
-            var matchesUsername = string.Equals(phrase, admin.Username, StringComparison.OrdinalIgnoreCase);
-            var matchesLockdown = string.Equals(phrase, "LOCKDOWN", StringComparison.OrdinalIgnoreCase);
+            var matchesUsername = string.Equals(
+                phrase,
+                admin.Username,
+                StringComparison.OrdinalIgnoreCase
+            );
+            var matchesLockdown = string.Equals(
+                phrase,
+                "LOCKDOWN",
+                StringComparison.OrdinalIgnoreCase
+            );
 
             if (!matchesUsername && !matchesLockdown)
             {
@@ -137,13 +148,34 @@ public sealed class UpdateAccountSecurityCommandHandler
 
             await _auditService.LogSecurityEventAsync(
                 "Account.EmergencyLockdown",
-                JsonSerializer.Serialize(new { AdminId = adminId, admin.Username, ConfirmedBy = phrase }),
+                JsonSerializer.Serialize(
+                    new
+                    {
+                        AdminId = adminId,
+                        admin.Username,
+                        ConfirmedBy = phrase,
+                    }
+                ),
                 ct
             );
         }
 
         if (p.AllowedCidrs is not null)
         {
+            // Anti-lockout guard: refuse to save a restrictive allowlist that locks out the
+            // caller's own current IP address (unless empty / 0.0.0.0/0 / ::/0 wildcard).
+            if (
+                !CidrAllowlistMatcher.IsUnrestricted(p.AllowedCidrs)
+                && CidrAllowlistMatcher.TryParseClientIp(_currentUser.IpAddress, out var callerIp)
+                && !CidrAllowlistMatcher.MatchesAny(callerIp, p.AllowedCidrs)
+            )
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    $"Your current client IP '{_currentUser.IpAddress}' is not covered by the new CIDR allowlist. Add your current IP or '0.0.0.0/0' to avoid locking yourself out."
+                );
+            }
+
             secProfile.AllowedCidrsJson = JsonSerializer.Serialize(p.AllowedCidrs);
             await _auditService.LogSecurityEventAsync(
                 "Account.AllowedCidrsUpdated",
@@ -161,6 +193,9 @@ public sealed class UpdateAccountSecurityCommandHandler
         );
         if (conflict is not null)
             return conflict;
+
+        if (p.AllowedCidrs is not null)
+            _cidrEvaluator?.Invalidate(adminId);
 
         if (p.TriggerEmergencyLockdown)
         {

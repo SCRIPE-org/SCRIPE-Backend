@@ -30,7 +30,10 @@ public class VenueProfileProjection
     public DateTime CreatedAt { get; set; }
 
     /// <summary>Gets or sets the optional UTC last modification timestamp.</summary>
-    [AstraValueConverter(typeof(VenueProfileMaps), nameof(VenueProfileMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(VenueProfileMaps),
+        nameof(VenueProfileMaps.IdentityNullableDateTime)
+    )]
     public DateTime? ModifiedAt { get; set; }
 
     /// <summary>Gets or sets the optional site display name.</summary>

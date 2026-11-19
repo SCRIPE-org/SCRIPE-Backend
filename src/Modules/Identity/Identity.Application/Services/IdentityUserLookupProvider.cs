@@ -214,8 +214,10 @@ public sealed class IdentityUserLookupProvider(
         foreach (var key in cleanKeys)
         {
             var found = matches.FirstOrDefault(u =>
-                (u.Email is not null && string.Equals(u.Email, key, StringComparison.OrdinalIgnoreCase))
-                || string.Equals(u.Username, key, StringComparison.OrdinalIgnoreCase)
+                (
+                    u.Email is not null
+                    && string.Equals(u.Email, key, StringComparison.OrdinalIgnoreCase)
+                ) || string.Equals(u.Username, key, StringComparison.OrdinalIgnoreCase)
             );
             if (found is not null)
             {

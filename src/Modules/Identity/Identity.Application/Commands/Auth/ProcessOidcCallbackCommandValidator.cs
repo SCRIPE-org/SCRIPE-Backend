@@ -15,9 +15,9 @@ public sealed class ProcessOidcCallbackCommandValidator
     {
         RuleFor(v => v.ProviderId).NotEmpty();
         RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
-        RuleFor(v => v.CodeVerifier).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.CodeVerifier).MaximumLength(200).When(v => v.CodeVerifier != null);
         RuleFor(v => v.State).NotEmpty().MaximumLength(200);
-        RuleFor(v => v.CallbackUrl).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.CallbackUrl).NotEmpty().MaximumLength(2000);
         RuleFor(v => v.IpAddress).MaximumLength(200).When(v => v.IpAddress != null);
     }
 }

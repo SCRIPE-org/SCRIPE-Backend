@@ -1,14 +1,7 @@
-using System.Security.Cryptography;
-using System.Text;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
-using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
-using Identity.Domain.Entities;
-using Identity.Domain.Interfaces;
 using AdminEntity = Identity.Domain.Entities.Admin;
 
 namespace Identity.Application.Commands.Auth;
@@ -18,19 +11,21 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed partial class VerifyMagicLinkLoginCommandHandler
 {
-    // ── Tenant-scoped verify (second step or tenant-domain flow) ─────────────────
+    /// <summary>Source tag stored in the 2FA pending ticket for magic-link logins.</summary>
+    public const string TwoFactorSource = "magic-link";
+
+    // ── Tenant-scoped (or explicit platform) verify ──────────────────────────────
     private async Task<Result<TokenResponse>> VerifyForSingleTenantAsync(
         string tokenHash,
-        Guid tenantId,
+        Guid? tenantId,
         VerifyMagicLinkLoginCommand request,
         CancellationToken ct
     )
     {
-        // Load ALL admins sharing this hash so we can:
-        //   (a) correctly locate the admin for the requested tenant (prevents wrong-admin
-        //       return when GetByMagicLinkTokenHashAsync returns an arbitrary first match), and
-        //   (b) consume the token on every workspace atomically — one click ends the
-        //       magic link for all workspaces, preventing cross-workspace replay.
+        // Load ALL admins sharing this hash so we can locate the admin for the requested
+        // tenant (prevents wrong-admin return when the lookup returns an arbitrary first match).
+        // The token is then consumed on every workspace atomically in AuthenticateAdminAsync —
+        // one redemption ends the magic link for all workspaces, preventing cross-workspace replay.
         var allAdmins = await _adminRepository.GetAllByMagicLinkTokenHashAsync(tokenHash, ct);
 
         if (allAdmins.Count == 0)
@@ -53,104 +48,51 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
             );
         }
 
-        if (!admin.IsActive || !admin.IsAccountActivated)
-            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
-
-        if (admin.Tenant?.IsSuspended == true)
-            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
-
-        // Consume token on ALL workspaces — prevents replay to any other workspace.
-        return await AuthenticateAdminAsync(admin, allAdmins, request, ct);
+        return await AuthenticateAdminAsync(admin, tokenHash, request, ct);
     }
 
     // ── Shared authentication logic ───────────────────────────────────────────────
     private async Task<Result<TokenResponse>> AuthenticateAdminAsync(
         AdminEntity admin,
-        IReadOnlyList<AdminEntity> allAdminsToConsume,
+        string tokenHash,
         VerifyMagicLinkLoginCommand request,
         CancellationToken ct
     )
     {
-        // Consume the token immediately (single-use) on ALL records sharing this hash
-        // to prevent replay attacks across workspaces.
-        foreach (var a in allAdminsToConsume)
-        {
-            a.MagicLinkTokenHash = null;
-            a.MagicLinkTokenExpiry = null;
-        }
+        // Account-health gates — identical to password login. They run BEFORE the token is
+        // consumed so a transient condition (lockout) does not burn the owner's link.
+        if (!admin.IsActive || !admin.IsAccountActivated)
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
 
-        // SF-2: magic-link login previously skipped the 2FA gate entirely, letting a
-        // 2FA-enabled admin reach a full session with nothing but access to their inbox.
-        // Mirror AdminLoginCommandHandler / VerifyPhoneOtpLoginCommandHandler: the link is
-        // still consumed above (single-use, so it can't be replayed either way), but we stop
-        // short of issuing a session — the frontend routes through the existing 2FA-completion
-        // step, same as password login.
-        if (admin.IsTwoFactorEnabled)
-        {
-            await _unitOfWork.SaveChangesAsync(ct);
-            return new TokenResponse(
-                AccessToken: null!,
-                RefreshToken: null!,
-                ExpiresAt: DateTime.MinValue,
-                Requires2FA: true
+        if (admin.Tenant is { IsActive: false })
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"]);
+
+        if (admin.Tenant?.IsSuspended == true)
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
+
+        if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
+
+        // Single-use, atomic: ONE conditional UPDATE clears the hash on ALL records sharing it.
+        // If it affects no rows the link was already redeemed (replay / concurrent redemption)
+        // or expired in the meantime — no session may be minted.
+        var consumed = await _adminRepository.TryConsumeMagicLinkTokenAsync(tokenHash, ct);
+        if (consumed == 0)
+            return Error.Unauthorized(
+                ErrorCodes.InvalidToken,
+                _l["auth.magicLink.invalidOrExpired"]
             );
-        }
 
-        admin.LastLoginAt = DateTime.UtcNow;
-        admin.FailedLoginAttempts = 0;
-        admin.LockoutEnd = null;
-
-        // Issue JWT
-        var adminWithRoles = await _adminRepository.GetWithRolesAsync(admin.Id, ct);
-        if (adminWithRoles is null)
-            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
-
-        var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
-
-        _permissionCache.PrimeCache(
-            admin.Id,
-            tokenData.Roles,
-            tokenData.Permissions,
-            tokenData.RestrictedFields,
-            tokenData.PermissionScopes,
-            tokenData.IsSystemProtectedAdmin
-        );
-
-        var accessToken = _jwtService.GenerateAdminToken(
-            admin.Id,
-            admin.Username,
-            tokenData.TenantId,
-            tokenData.HierarchyPath,
-            admin.MustChangePassword
-        );
-
-        var refreshTokenValue = _jwtService.GenerateRefreshToken();
-
-        var refreshToken = new RefreshToken
-        {
-            Id = Guid.NewGuid(),
-            AdminId = admin.Id,
-            Token = refreshTokenValue,
-            CreatedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddDays(7),
-            DeviceInfo = request.DeviceInfo,
-            IpAddress = request.IpAddress,
-        };
-
-        await _refreshTokenRepository.AddAsync(refreshToken, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(
-            adminWithRoles
-        );
-
-        return new TokenResponse(
-            AccessToken: accessToken,
-            RefreshToken: refreshTokenValue,
-            ExpiresAt: DateTime.UtcNow.AddHours(1),
-            MustChangePassword: admin.MustChangePassword,
-            UserProfile: userProfile,
-            DefaultRedirectPath: "/"
+        // SF-2: a magic link proves inbox access only. Admins that must pass a second factor are
+        // parked behind a single-use pending ticket (redeemed via Verify2FACommand, no password);
+        // everyone else gets the standard session (7 d / 24 h refresh lifetime, last-login stamp).
+        return await _sessionIssuer.IssueAsync(
+            admin,
+            TwoFactorSource,
+            request.StaySignedIn,
+            request.DeviceInfo,
+            request.IpAddress,
+            ct
         );
     }
 }

@@ -17,8 +17,10 @@ namespace CRM.Application.Tests;
 /// </summary>
 public class CrmPipelineLocalizationAndLocalesTests
 {
-    private readonly ICrmPipelineRepository _pipelineRepository = Substitute.For<ICrmPipelineRepository>();
-    private readonly ICrmOpportunityRepository _opportunityRepository = Substitute.For<ICrmOpportunityRepository>();
+    private readonly ICrmPipelineRepository _pipelineRepository =
+        Substitute.For<ICrmPipelineRepository>();
+    private readonly ICrmOpportunityRepository _opportunityRepository =
+        Substitute.For<ICrmOpportunityRepository>();
     private readonly ICRMUnitOfWork _unitOfWork = Substitute.For<ICRMUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
@@ -52,13 +54,22 @@ public class CrmPipelineLocalizationAndLocalesTests
     [Fact]
     public void CanonicalStageLocales_ShouldResolveAllCanonicalStages()
     {
-        CanonicalStageLocales.TryGetStageLabelAr("default.discovery", out var disc).Should().BeTrue();
+        CanonicalStageLocales
+            .TryGetStageLabelAr("default.discovery", out var disc)
+            .Should()
+            .BeTrue();
         disc.Should().Be("الاستكشاف");
 
-        CanonicalStageLocales.TryGetStageLabelAr("default.closed_won", out var won).Should().BeTrue();
+        CanonicalStageLocales
+            .TryGetStageLabelAr("default.closed_won", out var won)
+            .Should()
+            .BeTrue();
         won.Should().Be("إغلاق ناجح");
 
-        CanonicalStageLocales.TryGetStageLabelAr("default.closed_lost", out var lost).Should().BeTrue();
+        CanonicalStageLocales
+            .TryGetStageLabelAr("default.closed_lost", out var lost)
+            .Should()
+            .BeTrue();
         lost.Should().Be("إغلاق خاسر");
 
         CanonicalStageLocales.TryGetStageLabelAr("lead.new", out var lNew).Should().BeTrue();
@@ -103,7 +114,8 @@ public class CrmPipelineLocalizationAndLocalesTests
             },
         };
 
-        _pipelineRepository.GetDefaultPipelineWithTrackingAsync(Arg.Any<CancellationToken>())
+        _pipelineRepository
+            .GetDefaultPipelineWithTrackingAsync(Arg.Any<CancellationToken>())
             .Returns(existingPipeline);
 
         var handler = new UpdateDefaultPipelineCommandHandler(
@@ -145,7 +157,8 @@ public class CrmPipelineLocalizationAndLocalesTests
             Stages = new List<CrmPipelineStage>(),
         };
 
-        _pipelineRepository.GetByIdWithStagesAsync(existingPipeline.Id, Arg.Any<CancellationToken>())
+        _pipelineRepository
+            .GetByIdWithStagesAsync(existingPipeline.Id, Arg.Any<CancellationToken>())
             .Returns(existingPipeline);
 
         var handler = new UpdatePipelineCommandHandler(
@@ -159,10 +172,7 @@ public class CrmPipelineLocalizationAndLocalesTests
             _idEncryption.Encrypt(existingPipeline.Id),
             "Leads",
             null,
-            new List<UpdatePipelineStageItemDto>
-            {
-                new("lead.new", 1, "New", null, 10, null),
-            },
+            new List<UpdatePipelineStageItemDto> { new("lead.new", 1, "New", null, 10, null) },
             "auto",
             null,
             null,

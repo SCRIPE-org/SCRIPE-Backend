@@ -48,7 +48,15 @@ public sealed partial class MenuAccessEvaluator
         var effectivePermissions = GetEffectivePermissions(context);
         var platformViaPerm = false;
 
-        if (!EvaluateChainPbac(context, owningWorkspace, chain, effectivePermissions, ref platformViaPerm))
+        if (
+            !EvaluateChainPbac(
+                context,
+                owningWorkspace,
+                chain,
+                effectivePermissions,
+                ref platformViaPerm
+            )
+        )
         {
             return null;
         }

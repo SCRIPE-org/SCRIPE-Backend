@@ -23,10 +23,14 @@ public sealed partial class CreateAdminCommandHandler
     /// <summary>
     /// Validates caller tenant scope, assigns role/group eligibility, and checks username and email uniqueness.
     /// </summary>
-    private async Task<Result<(List<Guid> RoleIds, List<Guid> GroupIds, string Username, Identity.Domain.Entities.Tenant? ResolvedTenant)>> ValidateScopeAndAssignmentsAsync(
-        CreateAdminCommand request,
-        CancellationToken ct
-    )
+    private async Task<
+        Result<(
+            List<Guid> RoleIds,
+            List<Guid> GroupIds,
+            string Username,
+            Identity.Domain.Entities.Tenant? ResolvedTenant
+        )>
+    > ValidateScopeAndAssignmentsAsync(CreateAdminCommand request, CancellationToken ct)
     {
         // 🔒 SECURITY: ENFORCE SCOPE & QUOTA
         if (request.TenantId.HasValue)

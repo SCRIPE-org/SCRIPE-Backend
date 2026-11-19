@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using AstraFlow.Assertions;
 
 namespace Entitlements.Application.Tests;
@@ -14,22 +14,13 @@ namespace Entitlements.Application.Tests;
 /// already collapsed by the time the dictionary exists — so this test reads the .cs file
 /// as text instead.
 /// </summary>
-public sealed class EditionSeederDuplicateKeyRegressionTests
+public sealed partial class EditionSeederDuplicateKeyRegressionTests
 {
-    private static readonly Regex MethodDeclaration = new(
-        @"(?:public|private)\s+static\s+[\w<>,\.\?\[\]\s]+?\s+(Get\w+)\s*\(",
-        RegexOptions.Compiled
-    );
+    private static readonly Regex MethodDeclaration = MyRegex();
 
-    private static readonly Regex DictionaryStart = new(
-        @"Dictionary<\s*string\s*,\s*string\s*>\s*\{",
-        RegexOptions.Compiled
-    );
+    private static readonly Regex DictionaryStart = MyRegex1();
 
-    private static readonly Regex KeyAssignment = new(
-        @"\[\s*""((?:[^""\\]|\\.)+)""\s*\]\s*=",
-        RegexOptions.Compiled
-    );
+    private static readonly Regex KeyAssignment = MyRegex2();
 
     [Fact]
     public void FeatureValueDictionaries_MustNotContainDuplicateKeysWithinTheSameBlock()
@@ -162,4 +153,16 @@ public sealed class EditionSeederDuplicateKeyRegressionTests
             "Unbalanced braces while scanning an EditionSeeder.cs dictionary-initializer block."
         );
     }
+
+    [GeneratedRegex(
+        @"(?:public|private)\s+static\s+[\w<>,\.\?\[\]\s]+?\s+(Get\w+)\s*\(",
+        RegexOptions.Compiled
+    )]
+    private static partial Regex MyRegex();
+
+    [GeneratedRegex(@"Dictionary<\s*string\s*,\s*string\s*>\s*\{", RegexOptions.Compiled)]
+    private static partial Regex MyRegex1();
+
+    [GeneratedRegex(@"\[\s*""((?:[^""\\]|\\.)+)""\s*\]\s*=", RegexOptions.Compiled)]
+    private static partial Regex MyRegex2();
 }

@@ -13,7 +13,11 @@ public sealed record ConsumeSignupSessionCommand(
     string SignupRef,
     string? DeviceInfo,
     string? IpAddress
-) : ICommand<SignupCompleteResult>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse
+)
+    : ICommand<SignupCompleteResult>,
+        IInvalidatesCache,
+        IIdempotentCommand,
+        IContainsSecretsInResponse
 {
     /// <summary>Gets or sets the idempotency key for deduplicating duplicate requests.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

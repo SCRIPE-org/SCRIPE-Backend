@@ -32,7 +32,10 @@ public sealed partial class OwaspSpreadsheetSecurityValidator
 
     private static readonly HtmlSanitizer CellHtmlSanitizer = CreateCellSanitizer();
 
-    [GeneratedRegex(@"(?i)(?:j\s*a\s*v\s*a\s*s\s*c\s*r\s*i\s*p\s*t|v\s*b\s*s\s*c\s*r\s*i\s*p\s*t|d\s*a\s*t\s*a\s*:\s*t\s*e\s*x\s*t\s*/\s*h\s*t\s*m\s*l)\s*:", RegexOptions.Compiled)]
+    [GeneratedRegex(
+        @"(?i)(?:j\s*a\s*v\s*a\s*s\s*c\s*r\s*i\s*p\s*t|v\s*b\s*s\s*c\s*r\s*i\s*p\s*t|d\s*a\s*t\s*a\s*:\s*t\s*e\s*x\s*t\s*/\s*h\s*t\s*m\s*l)\s*:",
+        RegexOptions.Compiled
+    )]
     private static partial Regex DangerousUriSchemeRegex();
 
     private static HtmlSanitizer CreateCellSanitizer()
@@ -93,9 +96,7 @@ public sealed partial class OwaspSpreadsheetSecurityValidator
         if (string.IsNullOrEmpty(text))
             return text;
 
-        return text.Contains(':')
-            ? DangerousUriSchemeRegex().Replace(text, string.Empty)
-            : text;
+        return text.Contains(':') ? DangerousUriSchemeRegex().Replace(text, string.Empty) : text;
     }
 
     public async Task<SpreadsheetFormat> ValidateStreamAsync(
@@ -111,7 +112,9 @@ public sealed partial class OwaspSpreadsheetSecurityValidator
         var format = DetectFormatFromExtension(fileName);
 
         if (!stream.CanSeek)
-            throw new SpreadsheetValidationException("Upload stream must be seekable for OWASP inspection.");
+            throw new SpreadsheetValidationException(
+                "Upload stream must be seekable for OWASP inspection."
+            );
 
         var length = stream.Length;
         if (length <= 0)
@@ -148,7 +151,13 @@ public sealed partial class OwaspSpreadsheetSecurityValidator
             throw new SpreadsheetValidationException(LegacyXlsUnsupportedMessage);
 
         // PK ZIP local file header: 50 4B 03 04 (empty/spanned signatures rejected for upload)
-        if (read < 4 || header[0] != 0x50 || header[1] != 0x4B || header[2] != 0x03 || header[3] != 0x04)
+        if (
+            read < 4
+            || header[0] != 0x50
+            || header[1] != 0x4B
+            || header[2] != 0x03
+            || header[3] != 0x04
+        )
         {
             throw new SpreadsheetValidationException(
                 "Invalid .xlsx signature. The file is not a valid OpenXML workbook archive."
@@ -176,15 +185,26 @@ public sealed partial class OwaspSpreadsheetSecurityValidator
                 ct.ThrowIfCancellationRequested();
 
                 var normalizedName = entry.FullName.Replace('\\', '/').TrimStart('/');
-                if (normalizedName.Equals("[Content_Types].xml", StringComparison.OrdinalIgnoreCase))
+                if (
+                    normalizedName.Equals("[Content_Types].xml", StringComparison.OrdinalIgnoreCase)
+                )
                     hasContentTypes = true;
 
                 if (
                     normalizedName.EndsWith("vbaProject.bin", StringComparison.OrdinalIgnoreCase)
                     || normalizedName.EndsWith(".xlsm", StringComparison.OrdinalIgnoreCase)
-                    || normalizedName.StartsWith("xl/macrosheets/", StringComparison.OrdinalIgnoreCase)
-                    || normalizedName.StartsWith("xl/intlMacrosheets/", StringComparison.OrdinalIgnoreCase)
-                    || normalizedName.StartsWith("xl/dialogsheets/", StringComparison.OrdinalIgnoreCase)
+                    || normalizedName.StartsWith(
+                        "xl/macrosheets/",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    || normalizedName.StartsWith(
+                        "xl/intlMacrosheets/",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    || normalizedName.StartsWith(
+                        "xl/dialogsheets/",
+                        StringComparison.OrdinalIgnoreCase
+                    )
                 )
                 {
                     throw new SpreadsheetValidationException(
@@ -195,8 +215,14 @@ public sealed partial class OwaspSpreadsheetSecurityValidator
                 if (
                     normalizedName.EndsWith(".bin", StringComparison.OrdinalIgnoreCase)
                     || normalizedName.StartsWith("xl/activeX/", StringComparison.OrdinalIgnoreCase)
-                    || normalizedName.StartsWith("xl/embeddings/", StringComparison.OrdinalIgnoreCase)
-                    || normalizedName.StartsWith("xl/externalLinks/", StringComparison.OrdinalIgnoreCase)
+                    || normalizedName.StartsWith(
+                        "xl/embeddings/",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    || normalizedName.StartsWith(
+                        "xl/externalLinks/",
+                        StringComparison.OrdinalIgnoreCase
+                    )
                 )
                 {
                     throw new SpreadsheetValidationException(
@@ -205,7 +231,9 @@ public sealed partial class OwaspSpreadsheetSecurityValidator
                 }
 
                 if (entry.Length < 0)
-                    throw new SpreadsheetValidationException("Corrupted archive entry size detected.");
+                    throw new SpreadsheetValidationException(
+                        "Corrupted archive entry size detected."
+                    );
 
                 var remainingBudget = MaxUncompressedBytes - totalUncompressed;
                 if (remainingBudget < 0)
@@ -237,7 +265,10 @@ public sealed partial class OwaspSpreadsheetSecurityValidator
                     || normalizedName.EndsWith(".rels", StringComparison.OrdinalIgnoreCase)
                 )
                 {
-                    var checkRelationships = normalizedName.EndsWith(".rels", StringComparison.OrdinalIgnoreCase);
+                    var checkRelationships = normalizedName.EndsWith(
+                        ".rels",
+                        StringComparison.OrdinalIgnoreCase
+                    );
                     await ValidateXmlSafetyAsync(boundedStream, checkRelationships, ct);
                 }
                 else
@@ -267,7 +298,9 @@ public sealed partial class OwaspSpreadsheetSecurityValidator
             && totalUncompressed / (double)compressedTotalBytes > MaxCompressionRatio
         )
         {
-            throw new SpreadsheetValidationException("Archive overall compression ratio exceeds safety limits.");
+            throw new SpreadsheetValidationException(
+                "Archive overall compression ratio exceeds safety limits."
+            );
         }
     }
 
@@ -333,7 +366,10 @@ public sealed partial class OwaspSpreadsheetSecurityValidator
     private static async Task ValidateDelimitedTextAsync(Stream stream, CancellationToken ct)
     {
         var buffer = ArrayPool<byte>.Shared.Rent(64 * 1024);
-        var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+        var utf8 = new UTF8Encoding(
+            encoderShouldEmitUTF8Identifier: false,
+            throwOnInvalidBytes: true
+        );
         var decoder = utf8.GetDecoder();
         var charBuffer = ArrayPool<char>.Shared.Rent(utf8.GetMaxCharCount(buffer.Length) + 8);
 
@@ -360,10 +396,28 @@ public sealed partial class OwaspSpreadsheetSecurityValidator
                     // Reject ZIP / PNG / PDF / ELF / PE binary masquerading as .csv/.tsv
                     if (
                         (bytesRead >= 2 && buffer[0] == 0x50 && buffer[1] == 0x4B)
-                        || (bytesRead >= 4 && buffer[0] == 0x25 && buffer[1] == 0x50 && buffer[2] == 0x44 && buffer[3] == 0x46)
+                        || (
+                            bytesRead >= 4
+                            && buffer[0] == 0x25
+                            && buffer[1] == 0x50
+                            && buffer[2] == 0x44
+                            && buffer[3] == 0x46
+                        )
                         || (bytesRead >= 2 && buffer[0] == 0x4D && buffer[1] == 0x5A)
-                        || (bytesRead >= 4 && buffer[0] == 0x7F && buffer[1] == 0x45 && buffer[2] == 0x4C && buffer[3] == 0x46)
-                        || (bytesRead >= 4 && buffer[0] == 0x89 && buffer[1] == 0x50 && buffer[2] == 0x4E && buffer[3] == 0x47)
+                        || (
+                            bytesRead >= 4
+                            && buffer[0] == 0x7F
+                            && buffer[1] == 0x45
+                            && buffer[2] == 0x4C
+                            && buffer[3] == 0x46
+                        )
+                        || (
+                            bytesRead >= 4
+                            && buffer[0] == 0x89
+                            && buffer[1] == 0x50
+                            && buffer[2] == 0x4E
+                            && buffer[3] == 0x47
+                        )
                     )
                     {
                         throw new SpreadsheetValidationException(
@@ -375,7 +429,9 @@ public sealed partial class OwaspSpreadsheetSecurityValidator
                 for (var i = 0; i < bytesRead; i++)
                 {
                     if (buffer[i] == 0x00)
-                        throw new SpreadsheetValidationException("Binary NUL byte detected inside CSV/TSV file.");
+                        throw new SpreadsheetValidationException(
+                            "Binary NUL byte detected inside CSV/TSV file."
+                        );
                 }
 
                 decoder.Convert(
@@ -428,7 +484,8 @@ public sealed partial class OwaspSpreadsheetSecurityValidator
         for (var current = ex; current is not null; current = current.InnerException)
         {
             if (
-                current is SpreadsheetValidationException
+                current
+                is SpreadsheetValidationException
                     or FormatException
                     or InvalidDataException
                     or XmlException
@@ -454,14 +511,15 @@ public sealed partial class OwaspSpreadsheetSecurityValidator
         {
             if (
                 (current is IOException && current is not InvalidDataException)
-                    || current is HttpRequestException
-                    or SocketException
-                    or TimeoutException
-                    or AuthenticationException
-                    or AmazonServiceException
-                    or AmazonClientException
-                    or RequestFailedException
-                    or MinioException
+                || current
+                    is HttpRequestException
+                        or SocketException
+                        or TimeoutException
+                        or AuthenticationException
+                        or AmazonServiceException
+                        or AmazonClientException
+                        or RequestFailedException
+                        or MinioException
             )
             {
                 return true;
@@ -547,9 +605,14 @@ public sealed partial class OwaspSpreadsheetSecurityValidator
         }
 
         public override void Flush() { }
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) =>
+            throw new NotSupportedException();
+
         public override void SetLength(long value) => throw new NotSupportedException();
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) =>
+            throw new NotSupportedException();
 
         protected override void Dispose(bool disposing)
         {

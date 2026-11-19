@@ -1,4 +1,5 @@
 using AstraFlow.Mapper;
+using Identity.Application.DTOs;
 using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.DTOs.Permission;
@@ -72,32 +73,34 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
                 adminRole.ToResponse(_ids),
             AdminPasskey adminPasskey when destinationType == typeof(PasskeyListResponse) =>
                 adminPasskey.ToResponse(_ids),
-            Admin admin when destinationType == typeof(AdminResponse) =>
-                admin.ToResponse(_ids, mapper),
-            Admin admin when destinationType == typeof(AdminListResponse) =>
-                admin.ToListResponse(_ids),
+            Admin admin when destinationType == typeof(AdminResponse) => admin.ToResponse(
+                _ids,
+                mapper
+            ),
+            Admin admin when destinationType == typeof(AdminListResponse) => admin.ToListResponse(
+                _ids
+            ),
             Permission permission when destinationType == typeof(PermissionResponse) =>
                 permission.ToResponse(_ids),
             Permission permission when destinationType == typeof(PermissionListResponse) =>
                 permission.ToListResponse(_ids),
             RolePermission rolePermission when destinationType == typeof(RolePermissionResponse) =>
                 rolePermission.ToResponse(_ids),
-            Role role when destinationType == typeof(RoleResponse) =>
-                role.ToResponse(_ids, mapper),
-            Role role when destinationType == typeof(RoleListResponse) =>
-                role.ToListResponse(_ids),
+            Role role when destinationType == typeof(RoleResponse) => role.ToResponse(_ids, mapper),
+            Role role when destinationType == typeof(RoleListResponse) => role.ToListResponse(_ids),
             Role role when destinationType == typeof(RoleListItemResponse) =>
                 role.ToListItemResponse(_ids),
-            Tenant tenant when destinationType == typeof(TenantResponse) =>
-                tenant.ToResponse(_ids),
+            Tenant tenant when destinationType == typeof(TenantResponse) => tenant.ToResponse(_ids),
             Tenant tenant when destinationType == typeof(TenantListResponse) =>
                 tenant.ToListResponse(_ids),
-            Tenant tenant when destinationType == typeof(TenantTreeNode) =>
-                tenant.ToTreeNode(_ids, mapper),
-            UserEntity user when destinationType == typeof(UserListResponse) =>
-                user.ToListResponse(_ids),
-            UserEntity user when destinationType == typeof(UserResponse) =>
-                user.ToResponse(_ids),
+            Tenant tenant when destinationType == typeof(TenantTreeNode) => tenant.ToTreeNode(
+                _ids,
+                mapper
+            ),
+            UserEntity user when destinationType == typeof(UserListResponse) => user.ToListResponse(
+                _ids
+            ),
+            UserEntity user when destinationType == typeof(UserResponse) => user.ToResponse(_ids),
             _ => throw new InvalidOperationException(
                 $"No Identity mapping from '{source?.GetType().FullName}' to '{destinationType.FullName}'."
             ),

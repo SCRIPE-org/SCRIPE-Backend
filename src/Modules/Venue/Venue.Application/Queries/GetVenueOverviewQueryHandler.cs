@@ -106,9 +106,11 @@ public sealed partial class GetVenueOverviewQueryHandler
         var zone = zoneResult.IsSuccess ? zoneResult.Value : TimeZoneContext.Create("UTC").Value;
         timeZoneId = zone.TimeZoneId;
 
-        var dateLocal = !string.IsNullOrWhiteSpace(request.Date) && DateOnly.TryParse(request.Date, out var parsedDate)
-            ? parsedDate
-            : DateOnly.FromDateTime(zone.ToLocal(asOfUtc));
+        var dateLocal =
+            !string.IsNullOrWhiteSpace(request.Date)
+            && DateOnly.TryParse(request.Date, out var parsedDate)
+                ? parsedDate
+                : DateOnly.FromDateTime(zone.ToLocal(asOfUtc));
 
         var localDateStr = dateLocal.ToString("yyyy-MM-dd");
         var fromResult = zone.ToUtcStartOfLocalDate(dateLocal);
@@ -121,9 +123,18 @@ public sealed partial class GetVenueOverviewQueryHandler
             : dateLocal.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 
         var profileIds = profiles.Select(p => p.Id).ToList();
-        var resourcesResult = profileIds.Count > 0
-            ? await _resources.GetPagedAsync(1, 100, facilityResourceProfileIds: profileIds, ct: ct)
-            : (Items: (IReadOnlyList<SchedulableResource>)Array.Empty<SchedulableResource>(), TotalCount: 0);
+        var resourcesResult =
+            profileIds.Count > 0
+                ? await _resources.GetPagedAsync(
+                    1,
+                    100,
+                    facilityResourceProfileIds: profileIds,
+                    ct: ct
+                )
+                : (
+                    Items: (IReadOnlyList<SchedulableResource>)Array.Empty<SchedulableResource>(),
+                    TotalCount: 0
+                );
 
         var facilityResources = resourcesResult
             .Items.Where(r =>

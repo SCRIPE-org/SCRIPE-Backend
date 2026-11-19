@@ -1,5 +1,5 @@
-using AstraFlow.Mapper;
 using AstraFlow.Assertions;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -35,7 +35,12 @@ public sealed class TenantSwitchableAndDrilldownTests
         var tenantId = Guid.NewGuid();
         var eligibleAdminId = Guid.NewGuid();
         var ineligibleAdminId = Guid.NewGuid();
-        var drillDownPerm = new Permission { Id = Guid.NewGuid(), Resource = "tenants", Action = "drill_down" };
+        var drillDownPerm = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "tenants",
+            Action = "drill_down",
+        };
 
         var grants = Substitute.For<IOperationalScopeGrantRepository>();
         var admins = Substitute.For<IAdminRepository>();
@@ -49,30 +54,87 @@ public sealed class TenantSwitchableAndDrilldownTests
         _ids.TryDecrypt("eligible").Returns(eligibleAdminId);
         _ids.TryDecrypt("ineligible").Returns(ineligibleAdminId);
 
-        admins.GetByIdIgnoreFiltersAsync(eligibleAdminId, Arg.Any<CancellationToken>())
-            .Returns(new Admin { Id = eligibleAdminId, IsActive = true, IsProtected = false, IsSuperAdmin = false, TenantId = null });
-        admins.GetWithRolesAsync(eligibleAdminId, Arg.Any<CancellationToken>())
-            .Returns(new Admin
-            {
-                Id = eligibleAdminId,
-                AdminRoles = [new AdminRole { IsActive = true, Role = new Role { RolePermissions = [new RolePermission { Permission = drillDownPerm }] } }]
-            });
+        admins
+            .GetByIdIgnoreFiltersAsync(eligibleAdminId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Admin
+                {
+                    Id = eligibleAdminId,
+                    IsActive = true,
+                    IsProtected = false,
+                    IsSuperAdmin = false,
+                    TenantId = null,
+                }
+            );
+        admins
+            .GetWithRolesAsync(eligibleAdminId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Admin
+                {
+                    Id = eligibleAdminId,
+                    AdminRoles =
+                    [
+                        new AdminRole
+                        {
+                            IsActive = true,
+                            Role = new Role
+                            {
+                                RolePermissions =
+                                [
+                                    new RolePermission { Permission = drillDownPerm },
+                                ],
+                            },
+                        },
+                    ],
+                }
+            );
 
-        admins.GetByIdIgnoreFiltersAsync(ineligibleAdminId, Arg.Any<CancellationToken>())
-            .Returns(new Admin { Id = ineligibleAdminId, IsActive = true, IsProtected = false, IsSuperAdmin = false, TenantId = null });
-        admins.GetWithRolesAsync(ineligibleAdminId, Arg.Any<CancellationToken>())
+        admins
+            .GetByIdIgnoreFiltersAsync(ineligibleAdminId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Admin
+                {
+                    Id = ineligibleAdminId,
+                    IsActive = true,
+                    IsProtected = false,
+                    IsSuperAdmin = false,
+                    TenantId = null,
+                }
+            );
+        admins
+            .GetWithRolesAsync(ineligibleAdminId, Arg.Any<CancellationToken>())
             .Returns(new Admin { Id = ineligibleAdminId, AdminRoles = [] });
 
-        var handler = new GrantOperationalScopeCommandHandler(grants, admins, memberships, uow, _currentUser, _ids, _l);
+        var handler = new GrantOperationalScopeCommandHandler(
+            grants,
+            admins,
+            memberships,
+            uow,
+            _currentUser,
+            _ids,
+            _l
+        );
 
         var ok = await handler.Handle(
-            new GrantOperationalScopeCommand("eligible", OperationalScopeTargetKind.TenantContext, "tenant", "incident", DateTime.UtcNow.AddHours(2)),
+            new GrantOperationalScopeCommand(
+                "eligible",
+                OperationalScopeTargetKind.TenantContext,
+                "tenant",
+                "incident",
+                DateTime.UtcNow.AddHours(2)
+            ),
             CancellationToken.None
         );
         ok.IsSuccess.Should().BeTrue();
 
         var denied = await handler.Handle(
-            new GrantOperationalScopeCommand("ineligible", OperationalScopeTargetKind.TenantContext, "tenant", "incident", DateTime.UtcNow.AddHours(2)),
+            new GrantOperationalScopeCommand(
+                "ineligible",
+                OperationalScopeTargetKind.TenantContext,
+                "tenant",
+                "incident",
+                DateTime.UtcNow.AddHours(2)
+            ),
             CancellationToken.None
         );
         denied.IsSuccess.Should().BeFalse();
@@ -93,16 +155,40 @@ public sealed class TenantSwitchableAndDrilldownTests
         var mapper = Substitute.For<IMapper>();
         var pricing = Substitute.For<ISubscriptionPricingSummary>();
 
-        grantRepo.GetActiveTenantContextTargetIdsAsync(adminId, Arg.Any<CancellationToken>())
+        grantRepo
+            .GetActiveTenantContextTargetIdsAsync(adminId, Arg.Any<CancellationToken>())
             .Returns([grantedTenantId]);
-        membershipRepo.GetActiveForAdminAsync(adminId, Arg.Any<CancellationToken>())
+        membershipRepo
+            .GetActiveForAdminAsync(adminId, Arg.Any<CancellationToken>())
             .Returns([new TenantMembership { AdminId = adminId, MemberTenantId = memberTenantId }]);
 
-        tenantRepo.GetPagedAsync(1, 20, null, null, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
-            .Returns(([new Tenant { Id = grantedTenantId, Name = "Granted", Code = "granted" }], 1));
-        mapper.Map<List<TenantListResponse>>(Arg.Any<object>())
+        tenantRepo
+            .GetPagedAsync(
+                1,
+                20,
+                null,
+                null,
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                (
+                    [
+                        new Tenant
+                        {
+                            Id = grantedTenantId,
+                            Name = "Granted",
+                            Code = "granted",
+                        },
+                    ],
+                    1
+                )
+            );
+        mapper
+            .Map<List<TenantListResponse>>(Arg.Any<object>())
             .Returns([new TenantListResponse("enc", "Granted", "granted", null, 0, true)]);
-        pricing.GetForTenantsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+        pricing
+            .GetForTenantsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, TenantPricingSummaryDto>());
 
         _currentUser.Id.Returns(adminId);
@@ -111,20 +197,38 @@ public sealed class TenantSwitchableAndDrilldownTests
         _currentUser.HasPermission("tenants.view").Returns(true);
 
         var handler = new GetTenantsQueryHandler(
-            tenantRepo, _ids, dataScope, _currentUser, mapper, pricing, _l, grantRepo, membershipRepo
+            tenantRepo,
+            _ids,
+            dataScope,
+            _currentUser,
+            mapper,
+            pricing,
+            _l,
+            grantRepo,
+            membershipRepo
         );
 
-        var result = await handler.Handle(new GetTenantsQuery(1, 20, null, null), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetTenantsQuery(1, 20, null, null),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
-        await tenantRepo.Received(1).GetPagedAsync(
-            1,
-            20,
-            null,
-            null,
-            Arg.Is<IReadOnlyList<Guid>?>(ids => ids != null && ids.Contains(grantedTenantId) && ids.Contains(memberTenantId) && ids.Count == 2),
-            Arg.Any<CancellationToken>()
-        );
+        await tenantRepo
+            .Received(1)
+            .GetPagedAsync(
+                1,
+                20,
+                null,
+                null,
+                Arg.Is<IReadOnlyList<Guid>?>(ids =>
+                    ids != null
+                    && ids.Contains(grantedTenantId)
+                    && ids.Contains(memberTenantId)
+                    && ids.Count == 2
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -140,19 +244,59 @@ public sealed class TenantSwitchableAndDrilldownTests
         var scopeResolver = Substitute.For<IScopeGrantResolver>();
 
         // Hierarchy caller gets home + active descendants
-        hierarchy.GetDescendantIdsAsync(homeTenantId, Arg.Any<CancellationToken>()).Returns([childTenantId]);
-        tenantRepo.GetSwitchablePagedAsync(1, 50, null, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
-            .Returns(([
-                new Tenant { Id = homeTenantId, Name = "Home Club", Code = "home", HierarchyLevel = 0, IsActive = true },
-                new Tenant { Id = childTenantId, Name = "Branch", Code = "branch", ParentTenantId = homeTenantId, HierarchyLevel = 1, IsActive = true },
-            ], 2));
+        hierarchy
+            .GetDescendantIdsAsync(homeTenantId, Arg.Any<CancellationToken>())
+            .Returns([childTenantId]);
+        tenantRepo
+            .GetSwitchablePagedAsync(
+                1,
+                50,
+                null,
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                (
+                    [
+                        new Tenant
+                        {
+                            Id = homeTenantId,
+                            Name = "Home Club",
+                            Code = "home",
+                            HierarchyLevel = 0,
+                            IsActive = true,
+                        },
+                        new Tenant
+                        {
+                            Id = childTenantId,
+                            Name = "Branch",
+                            Code = "branch",
+                            ParentTenantId = homeTenantId,
+                            HierarchyLevel = 1,
+                            IsActive = true,
+                        },
+                    ],
+                    2
+                )
+            );
 
         _currentUser.Id.Returns(adminId);
         _currentUser.ClaimTenantId.Returns(homeTenantId);
         _currentUser.HasPermission("tenants.drill_down").Returns(true);
 
-        var handler = new GetSwitchableTenantsQueryHandler(tenantRepo, hierarchy, grants, _ids, _currentUser, _l, scopeResolver);
-        var hierarchyResult = await handler.Handle(new GetSwitchableTenantsQuery(null, 1, 50), CancellationToken.None);
+        var handler = new GetSwitchableTenantsQueryHandler(
+            tenantRepo,
+            hierarchy,
+            grants,
+            _ids,
+            _currentUser,
+            _l,
+            scopeResolver
+        );
+        var hierarchyResult = await handler.Handle(
+            new GetSwitchableTenantsQuery(null, 1, 50),
+            CancellationToken.None
+        );
 
         hierarchyResult.IsSuccess.Should().BeTrue();
         hierarchyResult.Value.Items.Should().HaveCount(2);
@@ -163,12 +307,30 @@ public sealed class TenantSwitchableAndDrilldownTests
         // Tenantless non-protected caller with ScopeGrant(all_tenants) receives unrestricted active query
         _currentUser.ClaimTenantId.Returns((Guid?)null);
         _currentUser.IsSystemProtectedAdmin.Returns(false);
-        scopeResolver.GetActiveGrantAsync(adminId, "tenants.drill_down", Arg.Any<CancellationToken>())
+        scopeResolver
+            .GetActiveGrantAsync(adminId, "tenants.drill_down", Arg.Any<CancellationToken>())
             .Returns(new ActiveScopeGrant(DataScope.AllTenants, DateTime.UtcNow.AddHours(1)));
-        tenantRepo.GetSwitchablePagedAsync(1, 50, "ahly", null, Arg.Any<CancellationToken>())
-            .Returns(([new Tenant { Id = childTenantId, Name = "Al Ahly", Code = "ahly", IsActive = true }], 1));
+        tenantRepo
+            .GetSwitchablePagedAsync(1, 50, "ahly", null, Arg.Any<CancellationToken>())
+            .Returns(
+                (
+                    [
+                        new Tenant
+                        {
+                            Id = childTenantId,
+                            Name = "Al Ahly",
+                            Code = "ahly",
+                            IsActive = true,
+                        },
+                    ],
+                    1
+                )
+            );
 
-        var allResult = await handler.Handle(new GetSwitchableTenantsQuery("ahly", 1, 50), CancellationToken.None);
+        var allResult = await handler.Handle(
+            new GetSwitchableTenantsQuery("ahly", 1, 50),
+            CancellationToken.None
+        );
         allResult.IsSuccess.Should().BeTrue();
         allResult.Value.Items.Should().ContainSingle(i => i.Code == "ahly");
     }
@@ -181,9 +343,30 @@ public sealed class TenantSwitchableAndDrilldownTests
         var activeTenantId = Guid.NewGuid();
         var suspendedTenantId = Guid.NewGuid();
 
-        var venuesView = new Permission { Id = Guid.NewGuid(), Resource = "venues", Action = "view", IsActive = true, PlatformOnly = false };
-        var billingManage = new Permission { Id = Guid.NewGuid(), Resource = "billing", Action = "manage", IsActive = true, PlatformOnly = false };
-        var platformOnlyPerm = new Permission { Id = Guid.NewGuid(), Resource = "tenants", Action = "create", IsActive = true, PlatformOnly = true };
+        var venuesView = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "venues",
+            Action = "view",
+            IsActive = true,
+            PlatformOnly = false,
+        };
+        var billingManage = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "billing",
+            Action = "manage",
+            IsActive = true,
+            PlatformOnly = false,
+        };
+        var platformOnlyPerm = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "tenants",
+            Action = "create",
+            IsActive = true,
+            PlatformOnly = true,
+        };
 
         var supportRole = new Role
         {
@@ -211,18 +394,72 @@ public sealed class TenantSwitchableAndDrilldownTests
             IsSuperAdmin = true,
         };
 
-        var activeTenant = new Tenant { Id = activeTenantId, Name = "Active Club", Code = "active", IsActive = true, IsSuspended = false };
-        var suspendedTenant = new Tenant { Id = suspendedTenantId, Name = "Suspended Club", Code = "susp", IsActive = true, IsSuspended = true };
+        var activeTenant = new Tenant
+        {
+            Id = activeTenantId,
+            Name = "Active Club",
+            Code = "active",
+            IsActive = true,
+            IsSuspended = false,
+        };
+        var suspendedTenant = new Tenant
+        {
+            Id = suspendedTenantId,
+            Name = "Suspended Club",
+            Code = "susp",
+            IsActive = true,
+            IsSuspended = true,
+        };
 
         db.Permissions.AddRange(venuesView, billingManage, platformOnlyPerm);
         db.Tenants.AddRange(activeTenant, suspendedTenant);
         db.Admins.Add(admin);
         db.Roles.Add(supportRole);
         // Active tenant is only entitled to venues.view (NOT billing.manage, and platformOnlyPerm is excluded)
-        db.TenantPermissions.Add(new TenantPermission { Id = Guid.NewGuid(), TenantId = activeTenantId, PermissionId = venuesView.Id, AssignedBy = adminId, AssignedAt = DateTime.UtcNow, IsActive = true });
-        db.TenantPermissions.Add(new TenantPermission { Id = Guid.NewGuid(), TenantId = activeTenantId, PermissionId = platformOnlyPerm.Id, AssignedBy = adminId, AssignedAt = DateTime.UtcNow, IsActive = true });
-        db.TenantMemberships.Add(new TenantMembership { Id = Guid.NewGuid(), AdminId = adminId, MemberTenantId = activeTenantId, EffectiveRoleCode = "TENANT_SUPPORT", GrantedAt = DateTime.UtcNow, GrantedByAdminId = adminId });
-        db.TenantMemberships.Add(new TenantMembership { Id = Guid.NewGuid(), AdminId = adminId, MemberTenantId = suspendedTenantId, EffectiveRoleCode = "TENANT_SUPPORT", GrantedAt = DateTime.UtcNow, GrantedByAdminId = adminId });
+        db.TenantPermissions.Add(
+            new TenantPermission
+            {
+                Id = Guid.NewGuid(),
+                TenantId = activeTenantId,
+                PermissionId = venuesView.Id,
+                AssignedBy = adminId,
+                AssignedAt = DateTime.UtcNow,
+                IsActive = true,
+            }
+        );
+        db.TenantPermissions.Add(
+            new TenantPermission
+            {
+                Id = Guid.NewGuid(),
+                TenantId = activeTenantId,
+                PermissionId = platformOnlyPerm.Id,
+                AssignedBy = adminId,
+                AssignedAt = DateTime.UtcNow,
+                IsActive = true,
+            }
+        );
+        db.TenantMemberships.Add(
+            new TenantMembership
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                MemberTenantId = activeTenantId,
+                EffectiveRoleCode = "TENANT_SUPPORT",
+                GrantedAt = DateTime.UtcNow,
+                GrantedByAdminId = adminId,
+            }
+        );
+        db.TenantMemberships.Add(
+            new TenantMembership
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                MemberTenantId = suspendedTenantId,
+                EffectiveRoleCode = "TENANT_SUPPORT",
+                GrantedAt = DateTime.UtcNow,
+                GrantedByAdminId = adminId,
+            }
+        );
         await db.SaveChangesAsync();
 
         var resolver = new TenantMembershipContextResolver(db);

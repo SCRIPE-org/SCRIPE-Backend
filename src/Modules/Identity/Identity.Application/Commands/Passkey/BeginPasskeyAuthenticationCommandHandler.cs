@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Interfaces;
@@ -76,6 +77,10 @@ public sealed class BeginPasskeyAuthenticationHandler
                 else if (_idEncryption is not null)
                 {
                     tenantId = _idEncryption.TryDecrypt(request.TenantId);
+                    if (tenantId is null)
+                    {
+                        return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID.");
+                    }
                 }
             }
 
@@ -87,7 +92,20 @@ public sealed class BeginPasskeyAuthenticationHandler
                     ct
                 );
 
-                if (admin is not null)
+                if (
+                    admin is not null
+                    && !admin.IsDeleted
+                    && admin.IsActive
+                    && admin.IsAccountActivated
+                    && (
+                        admin.Tenant == null
+                        || (
+                            admin.Tenant.IsActive
+                            && !admin.Tenant.IsSuspended
+                            && !admin.Tenant.IsDeleted
+                        )
+                    )
+                )
                 {
                     adminId = admin.Id;
                     var passkeys = await _passkeyRepository.GetByAdminIdAsync(admin.Id, ct);
@@ -95,7 +113,10 @@ public sealed class BeginPasskeyAuthenticationHandler
                     {
                         allowedCredentials = passkeys
                             .Select(p =>
-                                (WebAuthnChallengeHelper.FromBase64Url(p.CredentialId), p.Transports)
+                                (
+                                    WebAuthnChallengeHelper.FromBase64Url(p.CredentialId),
+                                    p.Transports
+                                )
                             )
                             .Where(x => x.Item1.Length > 0)
                             .ToList();
@@ -113,7 +134,10 @@ public sealed class BeginPasskeyAuthenticationHandler
                         !a.IsDeleted
                         && a.IsActive
                         && a.IsAccountActivated
-                        && (a.Tenant == null || (a.Tenant.IsActive && !a.Tenant.IsSuspended))
+                        && (
+                            a.Tenant == null
+                            || (a.Tenant.IsActive && !a.Tenant.IsSuspended && !a.Tenant.IsDeleted)
+                        )
                     )
                     .ToList();
 
@@ -129,6 +153,14 @@ public sealed class BeginPasskeyAuthenticationHandler
                         && !fallback.IsDeleted
                         && fallback.IsActive
                         && fallback.IsAccountActivated
+                        && (
+                            fallback.Tenant == null
+                            || (
+                                fallback.Tenant.IsActive
+                                && !fallback.Tenant.IsSuspended
+                                && !fallback.Tenant.IsDeleted
+                            )
+                        )
                     )
                     {
                         activeMatches.Add(fallback);
@@ -143,7 +175,10 @@ public sealed class BeginPasskeyAuthenticationHandler
                     {
                         allowedCredentials = passkeys
                             .Select(p =>
-                                (WebAuthnChallengeHelper.FromBase64Url(p.CredentialId), p.Transports)
+                                (
+                                    WebAuthnChallengeHelper.FromBase64Url(p.CredentialId),
+                                    p.Transports
+                                )
                             )
                             .Where(x => x.Item1.Length > 0)
                             .ToList();

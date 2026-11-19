@@ -377,7 +377,10 @@ public class StorageHealthCheck : IHealthCheck
         {
             if (provider.Equals("Local", StringComparison.OrdinalIgnoreCase))
             {
-                return await CheckLocalDirectoryAsync(fullPath: ResolveLocalRootPath(), cancellationToken);
+                return await CheckLocalDirectoryAsync(
+                    fullPath: ResolveLocalRootPath(),
+                    cancellationToken
+                );
             }
 
             if (_blobStorage is IBlobStorageFallbackStatus { IsUsingLocalFallback: true } fallback)
@@ -396,7 +399,12 @@ public class StorageHealthCheck : IHealthCheck
                     cancellationToken
                 );
 
-                if (_blobStorage is IBlobStorageFallbackStatus { IsUsingLocalFallback: true } postProbeFallback)
+                if (
+                    _blobStorage is IBlobStorageFallbackStatus
+                    {
+                        IsUsingLocalFallback: true
+                    } postProbeFallback
+                )
                 {
                     return HealthCheckResult.Degraded(
                         $"Blob storage '{provider}' fell back to Local storage in Development: {postProbeFallback.FallbackReason}"

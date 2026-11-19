@@ -218,7 +218,5 @@ internal static class PasskeyChallengeStore
         $"webauthn:token:{ceremonyType}:{token}";
 
     private static string? NormalizeOrigin(string? origin) =>
-        string.IsNullOrWhiteSpace(origin)
-            ? null
-            : origin.Trim().TrimEnd('/').ToLowerInvariant();
+        string.IsNullOrWhiteSpace(origin) ? null : origin.Trim().TrimEnd('/').ToLowerInvariant();
 }
