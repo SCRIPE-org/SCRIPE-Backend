@@ -20,6 +20,7 @@ public sealed class ScripeInternalOrganizationDevDataSeederTests
     /// the deterministic SCRIPE HQ legal entity, branch, demo site, department, and team without
     /// duplicates while keeping <see cref="DevSeedConstants.AllTenantIds"/> scoped to six clubs.
     /// </summary>
+    /// <returns>A task representing the asynchronous OrganizationCore development seeding verification.</returns>
     [Fact]
     public async Task SeedDevAsync_SeedsScripeOrganizationHierarchyIdempotently_AndKeepsSixCommercialClubs()
     {

@@ -20,6 +20,7 @@ public sealed class ScripeInternalVenueDevDataSeederTests
     /// SCRIPE Demo Arena facility, schedulable resources, and reservations linked strictly to real
     /// SCRIPE demo party IDs without expanded-reservation leakage or duplicate rows.
     /// </summary>
+    /// <returns>A task representing the asynchronous Venue development seeding verification.</returns>
     [Fact]
     public async Task SeedDevAsync_SeedsScripeDemoArenaIdempotently_UsingRealScripeDemoParties()
     {

@@ -21,6 +21,7 @@ public sealed class ScripeInternalCrmDevDataSeederTests
     /// CRM pipelines, EGP settings, accounts, contacts, leads, deals, stage history, and activities
     /// with zero duplicates and leaves <see cref="DevSeedConstants.AllTenantIds"/> untouched.
     /// </summary>
+    /// <returns>A task representing the asynchronous CRM development seeding verification.</returns>
     [Fact]
     public async Task SeedDevAsync_SeedsScripeEgpDogfoodingRecordsIdempotently_OutsideAllTenantIds()
     {

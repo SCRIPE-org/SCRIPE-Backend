@@ -19,6 +19,7 @@ public sealed class ScripeInternalPartyDevDataSeederTests
     /// Ensures running <see cref="PartyKernelDevDataSeeder.SeedDevAsync"/> twice provisions all
     /// deterministic SCRIPE demo organizations and contacts with zero duplicates and accurate usage.
     /// </summary>
+    /// <returns>A task representing the asynchronous PartyKernel development seeding verification.</returns>
     [Fact]
     public async Task SeedDevAsync_SeedsScripeDemoPartiesAndUsageIdempotently()
     {

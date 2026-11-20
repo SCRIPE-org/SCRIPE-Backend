@@ -23,6 +23,7 @@ public partial class VenueDevDataSeeder : IModuleDevDataSeeder
     /// </summary>
     /// <param name="serviceProvider">Root service provider.</param>
     /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task representing the asynchronous Venue development seeding operation.</returns>
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
         var logger = serviceProvider

@@ -316,6 +316,7 @@ public class DevSeedExhaustiveVerificationTests
     /// PartyKernel, Venue Demo Arena, and EGP-denominated CRM records while keeping the six
     /// commercial clubs in <see cref="DevSeedConstants.AllTenantIds"/> untouched.
     /// </summary>
+    /// <returns>A task representing the asynchronous exhaustive dogfooding verification.</returns>
     [Fact]
     public async Task Verify_Scripe_Internal_Dev_Dogfooding()
     {

@@ -59,6 +59,7 @@ public sealed class ScripeInternalDevDataSeederTests
     /// Verifies that <see cref="IdentityDevDataSeeder"/> scopes platform super-admin matching
     /// strictly to <c>TenantId == null</c> so tenant-scoped admins never collide with Platform Root.
     /// </summary>
+    /// <returns>A task representing the asynchronous verification test.</returns>
     [Fact]
     public async Task SeedDevAsync_WhenTenantAdminSharesPlatformEmail_ScopesLookupToPlatformRoot()
     {
@@ -137,6 +138,7 @@ public sealed class ScripeInternalDevDataSeederTests
     /// development data seeding clears <c>MustChangePassword = false</c> and resets deterministic
     /// development passwords for both <c>superadmin</c> and <c>scripeadmin</c>.
     /// </summary>
+    /// <returns>A task representing the asynchronous password unlock verification.</returns>
     [Fact]
     public async Task SeedDevAsync_UnlocksMustChangePasswordForSuperAdminAndScripeAdmin_WhileProductionRemainsLocked()
     {
@@ -251,6 +253,7 @@ public sealed class ScripeInternalDevDataSeederTests
     /// Verifies that <see cref="IdentityDevDataSeeder"/> seeds SCRIPE internal roles, staff
     /// admins, user groups, and non-platform tenant permissions idempotently on repeated runs.
     /// </summary>
+    /// <returns>A task representing the asynchronous idempotency and permission verification.</returns>
     [Fact]
     public async Task SeedDevAsync_SeedsScripeInternalStaffAndRolesIdempotently_ExcludingPlatformOnlyPermissions()
     {
