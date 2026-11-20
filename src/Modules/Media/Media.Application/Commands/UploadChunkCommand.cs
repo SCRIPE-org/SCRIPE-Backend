@@ -359,7 +359,7 @@ public sealed class UploadChunkCommandHandler(
                 FileName = finalFileName,
                 ContentType = canonicalContentType,
                 Size = uploadedBytes,
-                StoragePath = MediaFilePathNormalizer.Normalize(finalFilePath),
+                StoragePath = finalFilePath.Replace('\\', '/'),
                 PublicUrl = MediaFilePathNormalizer.Normalize(
                     $"/uploads/{metadata.TenantId}/{finalFileName}"
                 ),
