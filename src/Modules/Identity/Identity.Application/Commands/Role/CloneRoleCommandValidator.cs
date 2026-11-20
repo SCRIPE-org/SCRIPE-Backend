@@ -7,6 +7,9 @@ namespace Identity.Application.Commands.Role;
 /// </summary>
 public sealed class CloneRoleCommandValidator : AbstractValidator<CloneRoleCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CloneRoleCommandValidator"/> class.
+    /// </summary>
     public CloneRoleCommandValidator()
     {
         RuleFor(v => v.SourceRoleId).NotEmpty();

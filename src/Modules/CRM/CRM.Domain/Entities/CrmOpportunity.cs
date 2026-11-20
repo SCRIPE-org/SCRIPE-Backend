@@ -292,6 +292,7 @@ public class CrmOpportunity
         PipelineVersionSnapshot = pipelineVersion;
         ClosedAtUtc = null;
         ClosedByUserId = null;
+        LossReasonCode = null;
         AdvanceRowVersion();
     }
 }

@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using CustomFields.Application.Tests.TestSupport;
 using CustomFields.Domain.Entities;
 using CustomFields.Infrastructure.Persistence.Repositories;

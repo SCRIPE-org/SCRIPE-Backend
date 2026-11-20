@@ -3,11 +3,14 @@ using System.Security.Claims;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Authorization;
+using Core.Application.DataExchange;
 using Core.Application.Events;
 using Core.Domain.Abstractions;
 using Core.Infrastructure.Architecture;
+using Core.Infrastructure.Authentication;
 using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.DataExchange;
 using Core.Infrastructure.Events;
 using Core.Infrastructure.Localization;
 using Core.Infrastructure.Locking;
@@ -19,6 +22,7 @@ using Core.Infrastructure.Services;
 using Core.Infrastructure.Services.Export;
 using Core.Infrastructure.Settings;
 using MassTransit;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -248,9 +252,15 @@ public static class DependencyInjection
 
         // Register File Services
         services.AddScoped<IFileService, FileService>();
-        services.AddScoped<IUploadService, UploadService>();
+        services.AddSingleton<IUploadService, UploadService>();
         services.AddScoped<IDownloadService, DownloadService>();
         services.AddScoped<IImageService, ImageService>();
+        services.AddSingleton<OwaspSpreadsheetSecurityValidator>();
+        services.AddSingleton<ISpreadsheetStreamEngine, SpreadsheetStreamEngine>();
+        services.AddScoped<
+            ICustomFieldBatchDataExchangeBridge,
+            NoOpCustomFieldBatchDataExchangeBridge
+        >();
 
         // Register SCRIPE Localization Engine (JSON-based, replaces .resx)
         services.AddScripeLocalization(options =>
@@ -327,6 +337,7 @@ public static class DependencyInjection
         {
             // Default: In-memory cache (no Redis required)
             services.AddMemoryCache();
+            services.AddDistributedMemoryCache();
             services.AddSingleton<ICacheService, MemoryCacheService>();
         }
 
@@ -555,12 +566,42 @@ public static class DependencyInjection
         }
         var key = new SymmetricSecurityKey(System.Text.Encoding.UTF8.GetBytes(jwtSecret));
 
+        const string combinedScheme = "BearerOrPat";
+
         services
             .AddAuthentication(options =>
             {
-                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+                options.DefaultAuthenticateScheme = combinedScheme;
+                options.DefaultChallengeScheme = combinedScheme;
+                options.DefaultForbidScheme = combinedScheme;
             })
+            .AddPolicyScheme(
+                combinedScheme,
+                "JWT Bearer or Personal Access Token",
+                options =>
+                {
+                    options.ForwardDefaultSelector = context =>
+                    {
+                        var auth = context.Request.Headers.Authorization.FirstOrDefault();
+                        if (
+                            !string.IsNullOrEmpty(auth)
+                            && auth.StartsWith(
+                                "Bearer " + PersonalAccessTokenDefaults.TokenPrefix,
+                                StringComparison.Ordinal
+                            )
+                        )
+                        {
+                            return PersonalAccessTokenDefaults.AuthenticationScheme;
+                        }
+
+                        return JwtBearerDefaults.AuthenticationScheme;
+                    };
+                }
+            )
+            .AddScheme<AuthenticationSchemeOptions, PersonalAccessTokenAuthenticationHandler>(
+                PersonalAccessTokenDefaults.AuthenticationScheme,
+                _ => { }
+            )
             .AddJwtBearer(options =>
             {
                 options.TokenValidationParameters = new TokenValidationParameters

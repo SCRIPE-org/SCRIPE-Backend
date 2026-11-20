@@ -52,14 +52,6 @@ internal static class PipelineCommandResolutionHelper
             if (byDecrypted is not null)
                 return byDecrypted;
         }
-        if (Guid.TryParse(trimmed, out var rawGuid))
-        {
-            var byGuid =
-                await pipelineRepository.GetByIdWithStagesTrackingAsync(rawGuid, ct)
-                ?? await pipelineRepository.GetByIdWithStagesAsync(rawGuid, ct);
-            if (byGuid is not null)
-                return byGuid;
-        }
 
         var mappedCode = MapFrontendIdToCode(trimmed);
         return await pipelineRepository.GetByKeyWithStagesTrackingAsync(mappedCode, ct)
@@ -79,12 +71,6 @@ internal static class PipelineCommandResolutionHelper
         if (decryptedId.HasValue && decryptedId.Value != Guid.Empty)
         {
             var match = list.FirstOrDefault(p => p.Id == decryptedId.Value);
-            if (match is not null)
-                return Task.FromResult<CrmPipeline?>(match);
-        }
-        if (Guid.TryParse(trimmed, out var rawGuid))
-        {
-            var match = list.FirstOrDefault(p => p.Id == rawGuid);
             if (match is not null)
                 return Task.FromResult<CrmPipeline?>(match);
         }

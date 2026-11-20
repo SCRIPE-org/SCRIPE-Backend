@@ -18,7 +18,17 @@ public sealed record MoveLeadStageCommand(
     string? DisqualificationReasonCode = null,
     string ExpectedRowVersion = "",
     IReadOnlyDictionary<string, string>? CustomFields = null,
-    string? IdempotencyKey = null
+    string? IdempotencyKey = null,
+    string? PartyId = null,
+    string? AccountId = null,
+    decimal? EstimatedValue = null,
+    string? Currency = null,
+    string? ConvertDealTitle = null,
+    string? TargetDealPipelineId = null,
+    string? TransitionId = null,
+    string? ContactId = null,
+    string? OwnerUserId = null,
+    string? NextStepSummary = null
 ) : ICommand<CrmLeadDto>, IRequireFeature, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } =

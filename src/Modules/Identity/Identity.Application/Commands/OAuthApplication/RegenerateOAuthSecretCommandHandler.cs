@@ -23,6 +23,9 @@ public sealed class RegenerateOAuthSecretCommandHandler
     private readonly IOAuthApplicationRepository _repository;
     private readonly IIdentityUnitOfWork _unitOfWork;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RegenerateOAuthSecretCommandHandler"/> class.
+    /// </summary>
     public RegenerateOAuthSecretCommandHandler(
         IOpenIddictApplicationManager applicationManager,
         IIdEncryptionService idEncryption,
@@ -38,6 +41,9 @@ public sealed class RegenerateOAuthSecretCommandHandler
         _unitOfWork = unitOfWork;
     }
 
+    /// <summary>
+    /// Handles the regenerate o auth secret operation.
+    /// </summary>
     public async Task<Result<RegenerateOAuthSecretResult>> Handle(
         RegenerateOAuthSecretCommand request,
         CancellationToken ct

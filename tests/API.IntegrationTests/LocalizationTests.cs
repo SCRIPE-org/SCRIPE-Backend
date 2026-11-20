@@ -1,5 +1,5 @@
 using System.Globalization;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Infrastructure.Localization;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -61,9 +61,7 @@ public class LocalizationTests
             var localizedString = localizer["auth.invalidCredentials"];
 
             // Assert
-            localizedString
-                .ResourceNotFound.Should()
-                .BeFalse($"Should find key in {cultureName} resource file");
+            localizedString.ResourceNotFound.Should().BeFalse();
             localizedString.Value.Should().Be(expectedTranslation);
         }
         finally
@@ -119,9 +117,7 @@ public class LocalizationTests
 
             // Assert
             // Since the dummy path doesn't exist, it must have resolved via AppContext.BaseDirectory (Tier 1)
-            localizedString
-                .ResourceNotFound.Should()
-                .BeFalse("Should find resource file via Tier 1 (AppContext.BaseDirectory)");
+            localizedString.ResourceNotFound.Should().BeFalse();
             localizedString.Value.Should().Be("Invalid username or password");
         }
         finally
@@ -195,9 +191,7 @@ public class LocalizationTests
                 var localizedString = localizer["test.key"];
 
                 // Assert
-                localizedString
-                    .ResourceNotFound.Should()
-                    .BeFalse("Should find resource file via Tier 2 source tree dynamic scanning");
+                localizedString.ResourceNotFound.Should().BeFalse();
                 localizedString.Value.Should().Be("Hello Tier 2");
             }
             finally

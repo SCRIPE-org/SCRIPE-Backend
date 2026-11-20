@@ -1,5 +1,5 @@
+using AstraFlow.Assertions;
 using AstraFlow.Testing;
-using AwesomeAssertions;
 
 namespace Core.Application.Tests;
 

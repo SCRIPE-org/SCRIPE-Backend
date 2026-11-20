@@ -67,12 +67,19 @@ public sealed class IdentityUserLookupProvider(
     IRestrictedFieldsResolver restrictedFields
 ) : IEntityLookupProvider
 {
+    /// <summary>Entity type key handled by this lookup provider.</summary>
     public const string UserKey = "identity.user";
 
+    /// <summary>Gets the entity type keys handled by this lookup provider.</summary>
     public IReadOnlyList<string> HandledKeys { get; } = [UserKey];
+
+    /// <summary>Gets whether scope filtering is pushed into search queries.</summary>
     public bool EnforcesScopeInSearchQuery => true;
+
+    /// <summary>Gets whether field-level visibility is enforced during resolution.</summary>
     public bool EnforcesFieldVisibilityForResolution => true;
 
+    /// <summary>Searches identity users visible within the supplied tenant lookup scope.</summary>
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
         EntityLookupRequest request,
         EntityLookupScope scope,
@@ -163,6 +170,62 @@ public sealed class IdentityUserLookupProvider(
         // The owning repository applies the same exact tenant set as paged search while restoring
         // the soft-delete predicate after bypassing the narrower ambient home-tenant filter.
         return user is null ? null : Project(user);
+    }
+
+    /// <summary>Resolves identity users by email or username natural keys within the tenant lookup scope.</summary>
+    public async Task<IReadOnlyDictionary<string, EntityLookupRow>> ResolveByNaturalKeysBatchAsync(
+        string entityTypeKey,
+        IReadOnlyList<string> naturalKeys,
+        EntityLookupScope scope,
+        CancellationToken ct
+    )
+    {
+        var result = new Dictionary<string, EntityLookupRow>(StringComparer.OrdinalIgnoreCase);
+        if (
+            !string.Equals(entityTypeKey, UserKey, StringComparison.OrdinalIgnoreCase)
+            || naturalKeys.Count == 0
+        )
+        {
+            return result;
+        }
+
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("users", ct);
+        if (restricted.Overlaps(UserSearchOrProjectionFields))
+        {
+            return result;
+        }
+
+        var cleanKeys = naturalKeys
+            .Where(k =>
+                !string.IsNullOrWhiteSpace(k)
+                && !Core.Application.DataExchange.SpreadsheetValueNormalizer.LooksLikeRawGuid(k)
+            )
+            .Select(k => k.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(200)
+            .ToList();
+
+        if (cleanKeys.Count == 0)
+        {
+            return result;
+        }
+
+        var matches = await users.GetLookupByNaturalKeysAsync(cleanKeys, scope.TenantIds, ct);
+        foreach (var key in cleanKeys)
+        {
+            var found = matches.FirstOrDefault(u =>
+                (
+                    u.Email is not null
+                    && string.Equals(u.Email, key, StringComparison.OrdinalIgnoreCase)
+                ) || string.Equals(u.Username, key, StringComparison.OrdinalIgnoreCase)
+            );
+            if (found is not null)
+            {
+                result[key] = Project(found);
+            }
+        }
+
+        return result;
     }
 
     /// <summary>

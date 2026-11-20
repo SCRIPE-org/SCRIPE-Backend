@@ -10,10 +10,10 @@ using Hrms.Application;
 using Hrms.Application.Abstractions;
 using Hrms.Domain.Interfaces;
 using Hrms.Infrastructure.BackgroundJobs;
-using Hrms.Infrastructure.CrossModule;
 using Hrms.Infrastructure.Persistence;
 using Hrms.Infrastructure.Persistence.Repositories;
 using Hrms.Infrastructure.Providers;
+using Hrms.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 

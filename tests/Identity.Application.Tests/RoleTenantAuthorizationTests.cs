@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Localization;
@@ -113,19 +113,19 @@ public sealed class RoleTenantAuthorizationTests
     }
 
     [Fact]
-    public async Task MyTenantRoleList_DeniesTenantlessNonProtectedCallerFromPlatformRoles()
+    public async Task CurrentTenantRoleList_DeniesTenantlessNonProtectedCallerFromPlatformRoles()
     {
         var roles = Substitute.For<IRoleRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns((Guid?)null);
         currentUser.HasPermissionForTenant("roles.view", (Guid?)null).Returns(false);
-        var handler = new GetMyTenantRolesQueryHandler(
+        var handler = new GetCurrentTenantRolesQueryHandler(
             roles,
             currentUser,
             Substitute.For<AstraFlow.Mapper.IMapper>()
         );
 
-        var result = await handler.Handle(new GetMyTenantRolesQuery(), CancellationToken.None);
+        var result = await handler.Handle(new GetCurrentTenantRolesQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         await roles

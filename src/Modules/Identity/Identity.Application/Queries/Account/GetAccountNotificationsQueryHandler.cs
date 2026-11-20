@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Localization;
 using Core.Domain.Enums;
+using Identity.Application.Commands.Account;
 using Identity.Application.DTOs.Account;
 
 namespace Identity.Application.Queries.Account;
@@ -21,6 +22,9 @@ public sealed class GetAccountNotificationsQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetAccountNotificationsQueryHandler"/>.
+    /// </summary>
     public GetAccountNotificationsQueryHandler(
         ICurrentUser currentUser,
         INotificationPreferenceRepository prefRepository,
@@ -36,6 +40,9 @@ public sealed class GetAccountNotificationsQueryHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Loads the notification channel matrix, quiet hours configuration, recent feed, and concurrency token.
+    /// </summary>
     public async Task<Result<AccountNotificationsDto>> Handle(
         GetAccountNotificationsQuery request,
         CancellationToken ct
@@ -44,8 +51,8 @@ public sealed class GetAccountNotificationsQueryHandler
         if (_currentUser.Id is not Guid adminId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
-        var prefs = await _prefRepository.GetByUserIdAsync(adminId, ct);
-        var (recentItems, _) = await _notificationRepository.GetByUserIdAsync(
+        var prefs = (await _prefRepository.GetByUserIdAsync(adminId, ct)) ?? [];
+        var (rawRecentItems, _) = await _notificationRepository.GetByUserIdAsync(
             adminId,
             page: 1,
             pageSize: 15,
@@ -53,6 +60,7 @@ public sealed class GetAccountNotificationsQueryHandler
             category: null,
             ct: ct
         );
+        var recentItems = rawRecentItems ?? [];
         var unreadCount = await _notificationRepository.GetUnreadCountAsync(adminId, ct);
 
         bool IsEnabled(NotificationCategory cat, NotificationChannel ch, bool defaultVal)
@@ -68,11 +76,7 @@ public sealed class GetAccountNotificationsQueryHandler
                 "Security & Zero-Trust Alerts",
                 "Password rotations, WebAuthn Passkey enrollments, 2FA changes, PAT issuance, and suspicious sign-in attempts.",
                 InAppEnabled: true,
-                EmailEnabled: IsEnabled(
-                    NotificationCategory.Security,
-                    NotificationChannel.Email,
-                    true
-                ),
+                EmailEnabled: true,
                 SmsEnabled: IsEnabled(NotificationCategory.Security, NotificationChannel.SMS, true),
                 PushEnabled: IsEnabled(
                     NotificationCategory.Security,
@@ -182,7 +186,8 @@ public sealed class GetAccountNotificationsQueryHandler
             SecurityAlertsBypassQuietHours: true,
             unreadCount,
             feedDtos,
-            QuietHoursEnabled: quietHoursEnabled
+            QuietHoursEnabled: quietHoursEnabled,
+            RowVersion: AccountConcurrencyHelper.ComputeNotificationToken(prefs)
         );
     }
 }

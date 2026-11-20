@@ -47,4 +47,55 @@ public interface ICrmContactPartyRefRepository : IRepository<CrmContactPartyRef,
         Guid? primaryAccountId = null,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Gets a paged list of contacts matching resolved canonical PartyKernel Person IDs or CRM attributes.
+    /// </summary>
+    Task<(IReadOnlyList<CrmContactPartyRef> Items, int TotalCount)> GetPagedMatchingPartyIdsAsync(
+        int page,
+        int pageSize,
+        Expression<Func<CrmContactPartyRef, bool>>? visibilityFilter,
+        string? search,
+        Guid? primaryAccountId,
+        IReadOnlyCollection<Guid>? matchedPersonPartyIds,
+        CancellationToken ct = default
+    ) => GetPagedAsync(page, pageSize, visibilityFilter, search, primaryAccountId, ct);
+
+    Task<IReadOnlyDictionary<Guid, CrmContactPartyRef>> GetByIdsAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken ct = default
+    ) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, CrmContactPartyRef>>(
+            new Dictionary<Guid, CrmContactPartyRef>()
+        );
+
+    /// <summary>
+    /// Batch-retrieves commercial contact projections keyed by canonical <c>PersonPartyId</c>.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, CrmContactPartyRef>> GetByPersonPartyIdsAsync(
+        IReadOnlyCollection<Guid> personPartyIds,
+        CancellationToken ct = default
+    ) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, CrmContactPartyRef>>(
+            new Dictionary<Guid, CrmContactPartyRef>()
+        );
+
+    /// <summary>
+    /// Batch-counts contacts grouped by <c>PrimaryAccountId</c> under an optional visibility predicate.
+    /// </summary>
+    async Task<IReadOnlyDictionary<Guid, int>> CountByAccountIdsAsync(
+        IReadOnlyCollection<Guid> accountIds,
+        Expression<Func<CrmContactPartyRef, bool>>? visibilityFilter = null,
+        CancellationToken ct = default
+    )
+    {
+        var counts = new Dictionary<Guid, int>();
+        foreach (var accountId in accountIds.Where(id => id != Guid.Empty).Distinct())
+        {
+            var (_, total) = await GetPagedAsync(1, 1, visibilityFilter, null, accountId, ct);
+            counts[accountId] = total;
+        }
+
+        return counts;
+    }
 }

@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -15,6 +15,9 @@ using Xunit;
 
 namespace Identity.Application.Tests;
 
+/// <summary>
+/// Unit tests for resending account setup links, tenant isolation, cooldown throttling, and hourly rate limits.
+/// </summary>
 public sealed class AccountSetupResendTests
 {
     private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
@@ -36,6 +39,9 @@ public sealed class AccountSetupResendTests
     private readonly Guid _tenantId = Guid.NewGuid();
     private const string EncryptedAdminId = "enc-admin-123";
 
+    /// <summary>
+    /// Initializes command handler and setup service dependencies for resend email tests.
+    /// </summary>
     public AccountSetupResendTests()
     {
         _idEncryption.TryDecrypt(EncryptedAdminId).Returns(_adminId);
@@ -59,6 +65,9 @@ public sealed class AccountSetupResendTests
         );
     }
 
+    /// <summary>
+    /// Verifies malformed encrypted admin identifiers fail with a validation error.
+    /// </summary>
     [Fact]
     public async Task Handle_WhenAdminIdInvalid_ReturnsValidationError()
     {
@@ -71,6 +80,9 @@ public sealed class AccountSetupResendTests
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
     }
 
+    /// <summary>
+    /// Verifies missing admin targets return a not-found error.
+    /// </summary>
     [Fact]
     public async Task Handle_WhenAdminNotFound_ReturnsNotFoundError()
     {
@@ -85,6 +97,9 @@ public sealed class AccountSetupResendTests
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
     }
 
+    /// <summary>
+    /// Verifies cross-tenant resend attempts by non-parent tenant admins are forbidden.
+    /// </summary>
     [Fact]
     public async Task Handle_WhenTenantAdminResendsForOtherTenant_ReturnsForbidden()
     {
@@ -117,6 +132,9 @@ public sealed class AccountSetupResendTests
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
     }
 
+    /// <summary>
+    /// Verifies platform administrators can trigger setup link resends for tenant administrators.
+    /// </summary>
     [Fact]
     public async Task Handle_WhenPlatformAdminResendsForTenantAdmin_Succeeds()
     {
@@ -148,6 +166,9 @@ public sealed class AccountSetupResendTests
         result.IsSuccess.Should().BeTrue();
     }
 
+    /// <summary>
+    /// Verifies active resend cooldown windows block duplicate dispatches and report remaining seconds.
+    /// </summary>
     [Fact]
     public async Task ResendSetupEmailAsync_WhenCooldownActive_ReturnsRemainingSecondsWithoutResending()
     {
@@ -176,6 +197,9 @@ public sealed class AccountSetupResendTests
         result.Message.Should().Contain("seconds before requesting another email");
     }
 
+    /// <summary>
+    /// Verifies hitting the hourly resend quota returns the rate-limit failure without dispatching email.
+    /// </summary>
     [Fact]
     public async Task ResendSetupEmailAsync_WhenHourlyLimitReached_ReturnsMaxLimitError()
     {
@@ -208,6 +232,9 @@ public sealed class AccountSetupResendTests
         result.Message.Should().Contain("maximum resend limit (3 per hour) has been reached");
     }
 
+    /// <summary>
+    /// Verifies valid resend requests rotate setup tokens, persist expiry, dispatch email, and arm cooldown cache.
+    /// </summary>
     [Fact]
     public async Task ResendSetupEmailAsync_WhenValid_DispatchesEmailAndSetsCooldown()
     {

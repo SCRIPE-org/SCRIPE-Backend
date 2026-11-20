@@ -6,6 +6,7 @@ using Core.Domain.Abstractions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Overrides.RemoveFeatureOverride;
 using Entitlements.Application.Commands.Subscriptions.ResyncTenantPermissions;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -27,6 +28,9 @@ public sealed class RemoveFeatureOverrideCommandHandler
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly ISubscriptionPricingService _pricingService;
     private readonly ISender _mediator;
+    private readonly IQuotaCounterProvisioner? _quotaProvisioner;
+    private readonly ITenantHierarchyService? _hierarchyService;
+    private readonly IEditionRepository? _editionRepo;
 
     public RemoveFeatureOverrideCommandHandler(
         IFeatureOverrideRepository overrideRepo,
@@ -37,7 +41,10 @@ public sealed class RemoveFeatureOverrideCommandHandler
         ILocalizer localizer,
         ISubscriptionRepository subscriptionRepo,
         ISubscriptionPricingService pricingService,
-        ISender mediator
+        ISender mediator,
+        IQuotaCounterProvisioner? quotaProvisioner = null,
+        ITenantHierarchyService? hierarchyService = null,
+        IEditionRepository? editionRepo = null
     )
     {
         _overrideRepo = overrideRepo;
@@ -49,6 +56,9 @@ public sealed class RemoveFeatureOverrideCommandHandler
         _subscriptionRepo = subscriptionRepo;
         _pricingService = pricingService;
         _mediator = mediator;
+        _quotaProvisioner = quotaProvisioner;
+        _hierarchyService = hierarchyService;
+        _editionRepo = editionRepo;
     }
 
     public async Task<Result> Handle(RemoveFeatureOverrideCommand request, CancellationToken ct)
@@ -99,9 +109,23 @@ public sealed class RemoveFeatureOverrideCommandHandler
 
         // GAP-L6 FIX: If this is a boolean feature, removing the override changes
         // the effective feature state back to the edition default — resync permissions.
+        // If numeric, re-provision QuotaCounter limits so Edition + remaining overrides apply cleanly.
         var feature = await _featureRepo.GetByIdAsync(featureId, ct);
         if (feature?.ValueType == FeatureValueType.Boolean)
             await _mediator.Send(new ResyncTenantPermissionsCommand(request.TenantId), ct);
+        else if (feature?.ValueType == FeatureValueType.Numeric)
+            await EffectiveFeatureMapBuilder.SyncNumericQuotaCountersAsync(
+                tenantId,
+                _subscriptionRepo,
+                _overrideRepo,
+                _quotaProvisioner,
+                _editionRepo,
+                _hierarchyService,
+                new Dictionary<Guid, string> { [feature.Id] = feature.Name },
+                excludeOverrideFeatureId: featureId,
+                allFeatures: [feature],
+                ct: ct
+            );
 
         // Recalculate subscription pricing (cost adjustment was just removed)
         await RecalculateSubscriptionAsync(tenantId, ct);

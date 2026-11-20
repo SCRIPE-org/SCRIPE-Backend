@@ -38,6 +38,9 @@ public sealed class AdminRequestPasswordResetCommandHandler
 
     private static readonly TimeSpan MagicLinkTokenTtl = TimeSpan.FromMinutes(10);
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AdminRequestPasswordResetCommandHandler"/> class.
+    /// </summary>
     public AdminRequestPasswordResetCommandHandler(
         IOtpService otpService,
         IEmailSender emailSender,
@@ -57,6 +60,9 @@ public sealed class AdminRequestPasswordResetCommandHandler
         _logger = logger;
     }
 
+    /// <summary>
+    /// Handles the admin request password reset operation.
+    /// </summary>
     public async Task<Result<OtpSendResponse>> Handle(
         AdminRequestPasswordResetCommand request,
         CancellationToken ct

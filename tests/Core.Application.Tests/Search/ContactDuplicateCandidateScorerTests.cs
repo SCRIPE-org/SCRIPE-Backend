@@ -1,4 +1,4 @@
-using Core.Application.Search;
+﻿using Core.Application.Search;
 
 namespace Core.Application.Tests.Search;
 
@@ -284,18 +284,10 @@ public sealed class ContactDuplicateCandidateScorerTests
             )
         );
 
-        Assert.Collection(
-            matches,
-            match =>
-                Assert.Equal(
-                    new ContactDuplicateCandidateMatch(
-                        1,
-                        ContactDuplicateMatchKind.NameToken,
-                        10_000,
-                        1
-                    ),
-                    match
-                )
+        var match = Assert.Single(matches);
+        Assert.Equal(
+            new ContactDuplicateCandidateMatch(1, ContactDuplicateMatchKind.NameToken, 10_000, 1),
+            match
         );
     }
 

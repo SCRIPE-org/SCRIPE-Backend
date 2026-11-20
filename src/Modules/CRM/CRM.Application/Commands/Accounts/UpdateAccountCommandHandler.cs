@@ -15,7 +15,7 @@ namespace CRM.Application.Commands.Accounts;
 /// <summary>
 /// Handles <see cref="UpdateAccountCommand"/> with optimistic concurrency, D4 visibility, and idempotency.
 /// </summary>
-public sealed class UpdateAccountCommandHandler
+public sealed partial class UpdateAccountCommandHandler
     : IRequestHandler<UpdateAccountCommand, Result<CrmAccountDto>>
 {
     public const string OperationKey = "crm.accounts.update";
@@ -27,6 +27,7 @@ public sealed class UpdateAccountCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICrmPartyReadService _partyReadService;
     private readonly ICrmIdempotencyStore? _idempotencyStore;
+    private readonly CRM.Application.Abstractions.ICrmTenantReferenceGuard? _referenceGuard;
 
     public UpdateAccountCommandHandler(
         ICrmAccountPartyRefRepository accountRepository,
@@ -35,7 +36,8 @@ public sealed class UpdateAccountCommandHandler
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ICrmPartyReadService partyReadService,
-        ICrmIdempotencyStore? idempotencyStore = null
+        ICrmIdempotencyStore? idempotencyStore = null,
+        CRM.Application.Abstractions.ICrmTenantReferenceGuard? referenceGuard = null
     )
     {
         _accountRepository = accountRepository;
@@ -45,6 +47,7 @@ public sealed class UpdateAccountCommandHandler
         _idEncryption = idEncryption;
         _partyReadService = partyReadService;
         _idempotencyStore = idempotencyStore;
+        _referenceGuard = referenceGuard;
     }
 
     public async Task<Result<CrmAccountDto>> Handle(
@@ -67,6 +70,17 @@ public sealed class UpdateAccountCommandHandler
             return Error.Unauthorized(
                 "NotAuthenticated",
                 "An authenticated user context is required."
+            );
+        }
+
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.accounts.update")
+        )
+        {
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.accounts.update."
             );
         }
 
@@ -184,19 +198,53 @@ public sealed class UpdateAccountCommandHandler
         if (!string.IsNullOrWhiteSpace(request.OwnerUserId))
         {
             var decOwner = _idEncryption.TryDecrypt(request.OwnerUserId);
-            if (decOwner.HasValue && decOwner.Value != Guid.Empty)
+            if (!decOwner.HasValue || decOwner.Value == Guid.Empty)
             {
-                account.OwnerUserId = decOwner.Value;
+                return Error.Validation(
+                    "CRM_ACCOUNT_INVALID_OWNER",
+                    "Invalid owner user identifier."
+                );
             }
+
+            if (_referenceGuard != null)
+            {
+                var ownerErr = await _referenceGuard.VerifyActiveUserAsync(
+                    tenantId.Value,
+                    decOwner.Value,
+                    ct
+                );
+                if (ownerErr != null)
+                {
+                    return ownerErr;
+                }
+            }
+            account.OwnerUserId = decOwner.Value;
         }
 
         if (!string.IsNullOrWhiteSpace(request.OwnerTeamId))
         {
             var decTeam = _idEncryption.TryDecrypt(request.OwnerTeamId);
-            if (decTeam.HasValue && decTeam.Value != Guid.Empty)
+            if (!decTeam.HasValue || decTeam.Value == Guid.Empty)
             {
-                account.OwnerTeamId = decTeam.Value;
+                return Error.Validation(
+                    "CRM_ACCOUNT_INVALID_TEAM",
+                    "Invalid owner team identifier."
+                );
             }
+
+            if (_referenceGuard != null)
+            {
+                var teamErr = await _referenceGuard.VerifyActiveTeamAsync(
+                    tenantId.Value,
+                    decTeam.Value,
+                    ct
+                );
+                if (teamErr != null)
+                {
+                    return teamErr;
+                }
+            }
+            account.OwnerTeamId = decTeam.Value;
         }
 
         account.AdvanceRowVersion();
@@ -252,67 +300,5 @@ public sealed class UpdateAccountCommandHandler
         }
 
         return responseDto;
-    }
-
-    private async Task<Result<CrmAccountDto>> RehydrateReplayResponseAsync(
-        CrmIdempotencyReceipt receipt,
-        Guid fallbackAccountId,
-        CancellationToken ct
-    )
-    {
-        if (_idempotencyStore is not null)
-        {
-            await _idempotencyStore.UpdateReplayAsync(receipt.Id, DateTime.UtcNow, ct);
-        }
-
-        var cachedDto = CrmIdempotencyHelper.TryDeserializeSnapshot<CrmAccountDto>(
-            receipt.ResponsePayloadJson
-        );
-        if (cachedDto is not null)
-        {
-            return Result.Replay(cachedDto);
-        }
-
-        var targetId = receipt.TargetEntityId ?? fallbackAccountId;
-        var existingAccount = await _accountRepository.GetByIdWithTrackingAsync(targetId, ct);
-        if (existingAccount is not null)
-        {
-            CrmPartyMaskedSummaryDto? partySummary = null;
-            try
-            {
-                partySummary = await _partyReadService.GetPartySummaryAsync(
-                    existingAccount.PartyId,
-                    ct
-                );
-            }
-            catch
-            {
-                // Graceful fallback
-            }
-
-            return Result.Replay(
-                CrmAccountDtoMapper.MapToDto(existingAccount, _idEncryption, partySummary, 0, 0)
-            );
-        }
-
-        return Error.NotFound(
-            "CRM_ACCOUNT_NOT_FOUND",
-            "The specified commercial account does not exist."
-        );
-    }
-
-    private static string ComputePayloadHash(Guid accountId, UpdateAccountCommand request)
-    {
-        var raw = string.Join(
-            "|",
-            accountId.ToString("N"),
-            request.CommercialTierCode?.Trim() ?? string.Empty,
-            request.PreferredCurrencyCode?.Trim().ToUpperInvariant() ?? string.Empty,
-            request.CommercialNotes?.Trim() ?? string.Empty,
-            request.OwnerUserId?.Trim() ?? string.Empty,
-            request.OwnerTeamId?.Trim() ?? string.Empty
-        );
-
-        return CrmIdempotencyHelper.ComputeSha256(raw);
     }
 }

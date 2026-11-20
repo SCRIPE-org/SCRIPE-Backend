@@ -1,0 +1,32 @@
+namespace Identity.Application.Mapping;
+
+/// <summary>
+/// Flat AdminRole projection model structured for zero-allocation compile-time mapping via AstraFlow [AstraGenerateMapping].
+/// Inherits directly from System.Object per AFM001 source generator invariants.
+/// </summary>
+public sealed class AdminRoleMapModel
+{
+    /// <summary>Gets or sets the encrypted role identifier.</summary>
+    public string RoleId { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the English role display name.</summary>
+    public string RoleNameEn { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the Arabic role display name.</summary>
+    public string RoleNameAr { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the role code.</summary>
+    public string RoleCode { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the encrypted tenant identifier.</summary>
+    public string? TenantId { get; set; }
+
+    /// <summary>Gets or sets the tenant display name.</summary>
+    public string? TenantName { get; set; }
+
+    /// <summary>Gets or sets whether the role inherits to child tenants.</summary>
+    public bool InheritToChildren { get; set; }
+
+    /// <summary>Gets or sets the optional UTC expiration timestamp.</summary>
+    public DateTime? ExpiresAt { get; set; }
+}

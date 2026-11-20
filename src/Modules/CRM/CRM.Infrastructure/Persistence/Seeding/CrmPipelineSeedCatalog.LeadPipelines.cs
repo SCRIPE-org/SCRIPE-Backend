@@ -1,4 +1,3 @@
-using System.Text.Json;
 using CRM.Domain.Entities;
 
 namespace CRM.Infrastructure.Persistence.Seeding;
@@ -8,113 +7,6 @@ namespace CRM.Infrastructure.Persistence.Seeding;
 /// </summary>
 public static partial class CrmPipelineSeedCatalog
 {
-    private static CrmPipeline CreateSeed(
-        Guid? tenantId,
-        string key,
-        string entityType,
-        bool isDefault,
-        string nameEn,
-        string nameAr,
-        (
-            string stageKey,
-            int order,
-            string labelEn,
-            string labelAr,
-            int prob,
-            string cat,
-            bool triggerConv,
-            string? reqJson
-        )[] stages,
-        (string fromKey, string toKey, string dir, string nameEn, string nameAr)[] transitions
-    )
-    {
-        var pId = Guid.NewGuid();
-        var p = new CrmPipeline
-        {
-            Id = pId,
-            Key = key,
-            EntityType = entityType,
-            IsDefault = isDefault,
-            NameEn = nameEn,
-            NameAr = nameAr,
-            Version = 1,
-        };
-        if (tenantId.HasValue && tenantId.Value != Guid.Empty)
-        {
-            p.TenantId = tenantId.Value;
-        }
-        foreach (var s in stages)
-        {
-            var stg = new CrmPipelineStage
-            {
-                Id = Guid.NewGuid(),
-                PipelineId = pId,
-                StageKey = s.stageKey,
-                SortOrder = s.order,
-                LabelEn = s.labelEn,
-                LabelAr = s.labelAr,
-                ProbabilityPercent = s.prob,
-                StatusCategory = s.cat,
-                TriggerDealConversion = s.triggerConv,
-                RequiredExitFieldsJson = s.reqJson,
-            };
-            if (tenantId.HasValue && tenantId.Value != Guid.Empty)
-            {
-                stg.TenantId = tenantId.Value;
-            }
-            p.Stages.Add(stg);
-        }
-        var trJsonItems = new List<object>();
-        foreach (var tr in transitions)
-        {
-            var trId = Guid.NewGuid();
-            var relTr = new CrmPipelineTransition
-            {
-                Id = trId,
-                PipelineId = pId,
-                NameEn = tr.nameEn,
-                NameAr = tr.nameAr,
-                FromStageKeysJson = JsonSerializer.Serialize(new[] { tr.fromKey }),
-                ToStageKey = tr.toKey,
-                Direction = tr.dir,
-                DomainEventKey = "GenericEvent",
-            };
-            if (tenantId.HasValue && tenantId.Value != Guid.Empty)
-            {
-                relTr.TenantId = tenantId.Value;
-            }
-            p.Transitions.Add(relTr);
-            trJsonItems.Add(
-                new
-                {
-                    id = $"tr-{key}-{tr.fromKey}-{tr.toKey}",
-                    nameEn = tr.nameEn,
-                    nameAr = tr.nameAr,
-                    fromStageKey = tr.fromKey,
-                    fromStageKeys = new[] { tr.fromKey },
-                    toStageKey = tr.toKey,
-                    direction = tr.dir,
-                    rules = new
-                    {
-                        allowRollback = true,
-                        requiredPermission = (string?)null,
-                        blockIfLinkedDealProgressed = tr.fromKey == "lead.converted",
-                        promptForComment = false,
-                        promptFields = Array.Empty<string>(),
-                        requireVerifiedParty = false,
-                        requireEstimatedAmountPositive = false,
-                        requireTargetCloseDate = false,
-                        requiredFieldKeys = Array.Empty<string>(),
-                        triggerDealConversion = false,
-                        autoCreateWorkTask = false,
-                    },
-                }
-            );
-        }
-        p.TransitionsJson = JsonSerializer.Serialize(trJsonItems);
-        return p;
-    }
-
     public static IReadOnlyList<CrmPipeline> BuildLeadWorkflowCatalog(Guid? tenantId) =>
         new List<CrmPipeline>
         {
@@ -164,7 +56,7 @@ public static partial class CrmPipelineSeedCatalog
                         "Disqualified",
                         "مستبعد",
                         0,
-                        "done",
+                        "lost",
                         false,
                         "[\"disqualificationReasonCode\"]"
                     ),

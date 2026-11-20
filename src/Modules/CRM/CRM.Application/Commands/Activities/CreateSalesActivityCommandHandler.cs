@@ -82,6 +82,17 @@ public sealed partial class CreateSalesActivityCommandHandler
             );
         }
 
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.activities.create")
+        )
+        {
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.activities.create."
+            );
+        }
+
         string keyHash = string.Empty;
         string payloadHash = string.Empty;
         if (_idempotencyStore is not null)
@@ -175,118 +186,19 @@ public sealed partial class CreateSalesActivityCommandHandler
             ct
         );
 
-        Guid? parentLeadId = null;
-        Guid? parentAccountId = null;
-        Guid? parentOppId = null;
-        Guid? linkedPartyId = null;
-
-        if (!string.IsNullOrWhiteSpace(request.LeadId))
+        var parentsResult = await ResolveAndValidateParentsAsync(
+            request,
+            tenantId.Value,
+            callerUserId.Value,
+            activeGrants,
+            ct
+        );
+        if (!parentsResult.IsSuccess)
         {
-            var decLeadId = _idEncryption.TryDecrypt(request.LeadId);
-            if (!decLeadId.HasValue || decLeadId.Value == Guid.Empty)
-                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified lead does not exist.");
-
-            var lead = await _leadRepository.GetByIdAsync(decLeadId.Value, ct);
-            if (lead == null || lead.TenantId != tenantId.Value || lead.IsDeleted)
-            {
-                return Error.NotFound("CRM_RECORD_NOT_FOUND", "The specified lead does not exist.");
-            }
-
-            if (
-                !_visibilityPolicy.IsVisible(
-                    lead,
-                    tenantId.Value,
-                    callerUserId.Value,
-                    Array.Empty<Guid>(),
-                    activeGrants
-                )
-            )
-            {
-                return Error.Forbidden(
-                    "CRM_ACCESS_DENIED",
-                    "You do not have permission to log activities on this lead."
-                );
-            }
-
-            parentLeadId = lead.Id;
-            linkedPartyId = lead.OrganizationPartyId ?? lead.PersonPartyId;
+            return parentsResult.Error;
         }
 
-        if (!string.IsNullOrWhiteSpace(request.AccountId))
-        {
-            var decAccountId = _idEncryption.TryDecrypt(request.AccountId);
-            if (!decAccountId.HasValue || decAccountId.Value == Guid.Empty)
-                return Error.NotFound(
-                    "CRM_RECORD_NOT_FOUND",
-                    "The specified account does not exist."
-                );
-
-            var account = await _accountRepository.GetByIdAsync(decAccountId.Value, ct);
-            if (account == null || account.TenantId != tenantId.Value || account.IsDeleted)
-            {
-                return Error.NotFound(
-                    "CRM_RECORD_NOT_FOUND",
-                    "The specified account does not exist."
-                );
-            }
-
-            if (
-                !_visibilityPolicy.IsVisible(
-                    account,
-                    tenantId.Value,
-                    callerUserId.Value,
-                    Array.Empty<Guid>(),
-                    activeGrants
-                )
-            )
-            {
-                return Error.Forbidden(
-                    "CRM_ACCESS_DENIED",
-                    "You do not have permission to log activities on this account."
-                );
-            }
-
-            parentAccountId = account.Id;
-            linkedPartyId ??= account.PartyId;
-        }
-
-        if (!string.IsNullOrWhiteSpace(request.OpportunityId))
-        {
-            var decOppId = _idEncryption.TryDecrypt(request.OpportunityId);
-            if (!decOppId.HasValue || decOppId.Value == Guid.Empty)
-                return Error.NotFound(
-                    "CRM_RECORD_NOT_FOUND",
-                    "The specified opportunity does not exist."
-                );
-
-            var opp = await _opportunityRepository.GetByIdAsync(decOppId.Value, ct);
-            if (opp == null || opp.TenantId != tenantId.Value || opp.IsDeleted)
-            {
-                return Error.NotFound(
-                    "CRM_RECORD_NOT_FOUND",
-                    "The specified opportunity does not exist."
-                );
-            }
-
-            if (
-                !_visibilityPolicy.IsVisible(
-                    opp,
-                    tenantId.Value,
-                    callerUserId.Value,
-                    Array.Empty<Guid>(),
-                    activeGrants
-                )
-            )
-            {
-                return Error.Forbidden(
-                    "CRM_ACCESS_DENIED",
-                    "You do not have permission to log activities on this opportunity."
-                );
-            }
-
-            parentOppId = opp.Id;
-            linkedPartyId ??= opp.PartyId;
-        }
+        var (parentLeadId, parentAccountId, parentOppId, linkedPartyId) = parentsResult.Value;
 
         var actorDisplayName = _currentUser.Username ?? "CRM User";
         var utcNow = DateTime.UtcNow;

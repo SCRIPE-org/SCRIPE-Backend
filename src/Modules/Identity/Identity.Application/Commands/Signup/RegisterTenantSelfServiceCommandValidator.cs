@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.Signup;
 public sealed class RegisterTenantSelfServiceCommandValidator
     : AbstractValidator<RegisterTenantSelfServiceCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RegisterTenantSelfServiceCommandValidator"/> class.
+    /// </summary>
     public RegisterTenantSelfServiceCommandValidator()
     {
         RuleFor(x => x.EditionId)

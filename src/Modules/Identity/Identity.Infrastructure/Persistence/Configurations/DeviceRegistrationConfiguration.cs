@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class DeviceRegistrationConfiguration : IEntityTypeConfiguration<DeviceRegistration>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<DeviceRegistration> builder)
     {
         builder.HasKey(d => d.Id);

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -8,7 +7,6 @@ using CRM.Application.Common;
 using CRM.Application.DTOs.Opportunities;
 using CRM.Application.Mapping;
 using CRM.Domain.Entities;
-using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
 
 namespace CRM.Application.Commands.Opportunities;
@@ -31,6 +29,9 @@ public sealed partial class CreateOpportunityCommandHandler
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
+    private readonly IFeatureChecker? _featureChecker;
+    private readonly IQuotaCounterService? _quotaCounterService;
+    private readonly ICrmTenantReferenceGuard? _referenceGuard;
 
     public CreateOpportunityCommandHandler(
         ICrmOpportunityRepository opportunityRepository,
@@ -42,7 +43,10 @@ public sealed partial class CreateOpportunityCommandHandler
         ICurrentUser currentUser,
         ICrmRecordVisibilityPolicy visibilityPolicy,
         IIdEncryptionService idEncryption,
-        IRestrictedFieldsResolver restrictedFieldsResolver
+        IRestrictedFieldsResolver restrictedFieldsResolver,
+        IFeatureChecker? featureChecker = null,
+        IQuotaCounterService? quotaCounterService = null,
+        ICrmTenantReferenceGuard? referenceGuard = null
     )
     {
         _opportunityRepository = opportunityRepository;
@@ -55,6 +59,9 @@ public sealed partial class CreateOpportunityCommandHandler
         _visibilityPolicy = visibilityPolicy;
         _idEncryption = idEncryption;
         _restrictedFieldsResolver = restrictedFieldsResolver;
+        _featureChecker = featureChecker;
+        _quotaCounterService = quotaCounterService;
+        _referenceGuard = referenceGuard;
     }
 
     public async Task<Result<CrmOpportunityDto>> Handle(
@@ -64,46 +71,36 @@ public sealed partial class CreateOpportunityCommandHandler
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
-        {
             return Error.Forbidden(
                 "CRM_TENANT_CONTEXT_REQUIRED",
                 "A valid tenant context is required."
             );
-        }
 
         var callerUserId = _currentUser.Id;
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
-        {
             return Error.Unauthorized(
                 "NotAuthenticated",
                 "An authenticated user context is required."
             );
-        }
 
         if (
             !_currentUser.IsSystemProtectedAdmin
             && !_currentUser.HasPermission("crm.opportunities.create")
         )
-        {
             return Error.Forbidden(
                 "CRM_FORBIDDEN",
                 "Missing required permission: crm.opportunities.create."
             );
-        }
 
         if (string.IsNullOrWhiteSpace(request.IdempotencyKey))
-        {
             return Error.Validation("CRM_IDEMPOTENCY_KEY_REQUIRED", "Idempotency key is required.");
-        }
 
         var idempotencyKey = request.IdempotencyKey.Trim();
         if (idempotencyKey.Length is < 8 or > 128)
-        {
             return Error.Validation(
                 "CRM_IDEMPOTENCY_KEY_INVALID",
                 "Idempotency key must be between 8 and 128 characters."
             );
-        }
 
         var idempotencyKeyHash = CrmIdempotencyHelper.ComputeSha256(idempotencyKey);
         var payloadHash = ComputePayloadHash(request);
@@ -114,9 +111,7 @@ public sealed partial class CreateOpportunityCommandHandler
             idempotencyKeyHash,
             ct
         );
-
         if (existingReceipt != null)
-        {
             return await ReplayFromReceiptAsync(
                 existingReceipt,
                 payloadHash,
@@ -124,87 +119,45 @@ public sealed partial class CreateOpportunityCommandHandler
                 callerUserId.Value,
                 ct
             );
-        }
 
         if (request.EstimatedAmount < 0m)
-        {
             return Error.Validation(
                 "CRM_VALIDATION_FAILED",
                 "Estimated amount cannot be negative."
             );
-        }
 
-        var pipeline = await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
-        var hasExplicitTargetStage = !string.IsNullOrWhiteSpace(request.TargetStageKey);
-        var targetStageKey = hasExplicitTargetStage
-            ? request.TargetStageKey!.Trim()
-            : "default.discovery";
-
-        if (targetStageKey is "default.closed_won" or "default.closed_lost")
-        {
-            return Error.Validation(
-                "CRM_STAGE_TERMINAL_USE_CLOSE_ENDPOINT",
-                "Closed Won and Closed Lost are terminal outcomes, not active stages."
-            );
-        }
-
-        var stage = hasExplicitTargetStage
-            ? pipeline.Stages.FirstOrDefault(s => s.StageKey == targetStageKey)
-            : (
-                pipeline.Stages.FirstOrDefault(s => s.StageKey == targetStageKey)
-                ?? pipeline.Stages.OrderBy(s => s.SortOrder).FirstOrDefault()
-            );
-
-        if (stage == null)
-        {
+        if (request.TargetCloseDate.HasValue && request.TargetCloseDate.Value.Year <= 1900)
             return Error.Validation(
                 "CRM_VALIDATION_FAILED",
-                $"Stage '{targetStageKey}' not found in default pipeline."
+                "Target close date must be a valid calendar date."
             );
-        }
 
-        Guid? partyId = null;
-        if (!string.IsNullOrWhiteSpace(request.PartyId))
-        {
-            var decryptedParty = _idEncryption.TryDecrypt(request.PartyId);
-            if (decryptedParty.HasValue && decryptedParty.Value != Guid.Empty)
-            {
-                partyId = decryptedParty.Value;
-            }
-        }
+        var pipeline = await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
+        var stageResult = CreateOpportunityStageAndPartyHelper.ResolveInitialTargetStage(
+            pipeline,
+            request.TargetStageKey
+        );
+        if (stageResult.IsFailure)
+            return stageResult.Error;
+        var stage = stageResult.Value;
 
-        Guid? accountId = null;
-        if (!string.IsNullOrWhiteSpace(request.AccountId))
-        {
-            var decryptedAcc = _idEncryption.TryDecrypt(request.AccountId);
-            if (decryptedAcc.HasValue && decryptedAcc.Value != Guid.Empty)
-            {
-                accountId = decryptedAcc.Value;
-                var accountRef = await _accountPartyRefRepository.GetByIdAsync(accountId.Value, ct);
-                if (
-                    accountRef != null
-                    && accountRef.TenantId == tenantId.Value
-                    && !partyId.HasValue
-                )
-                {
-                    partyId = accountRef.PartyId;
-                }
-            }
-        }
+        var refsResult = await ResolveOpportunityReferencesAsync(
+            request,
+            tenantId.Value,
+            callerUserId.Value,
+            ct
+        );
+        if (refsResult.IsFailure)
+            return refsResult.Error;
+        var (partyId, accountId, leadId, ownerUserId, ownerTeamId) = refsResult.Value;
 
-        // PD-1 Non-Bypassable Party Gate:
-        var proposalStage = pipeline.Stages.FirstOrDefault(s => s.StageKey == "default.proposal");
-        if (
-            proposalStage != null
-            && stage.SortOrder >= proposalStage.SortOrder
-            && !partyId.HasValue
-        )
-        {
-            return Error.Validation(
-                "CRM_OPPORTUNITY_PARTY_REQUIRED",
-                "A verified Customer Account or Contact must be linked before advancing to Proposal, closing Won, or requesting fulfillment."
-            );
-        }
+        var partyGateErr = CreateOpportunityStageAndPartyHelper.ValidateProposalPartyGate(
+            pipeline,
+            stage,
+            partyId
+        );
+        if (partyGateErr != null)
+            return partyGateErr;
 
         var exitValidation = ValidateTraversedExitFields(
             request,
@@ -213,90 +166,33 @@ public sealed partial class CreateOpportunityCommandHandler
             partyId
         );
         if (exitValidation.IsFailure)
-        {
             return exitValidation.Error;
-        }
 
-        Guid? leadId = null;
-        if (!string.IsNullOrWhiteSpace(request.LeadId))
-        {
-            var decryptedLead = _idEncryption.TryDecrypt(request.LeadId);
-            if (decryptedLead.HasValue && decryptedLead.Value != Guid.Empty)
-            {
-                leadId = decryptedLead.Value;
-            }
-        }
+        var quotaResult =
+            await CreateOpportunityStageAndPartyHelper.TryReserveOpportunityQuotaAsync(
+                tenantId.Value,
+                _featureChecker,
+                _quotaCounterService,
+                ct
+            );
+        if (quotaResult.IsFailure)
+            return quotaResult.Error;
+        var quotaReserved = quotaResult.Value;
 
-        var ownerUserId = callerUserId.Value;
-        if (!string.IsNullOrWhiteSpace(request.OwnerUserId))
-        {
-            var decryptedOwner = _idEncryption.TryDecrypt(request.OwnerUserId);
-            if (decryptedOwner.HasValue && decryptedOwner.Value != Guid.Empty)
-            {
-                ownerUserId = decryptedOwner.Value;
-            }
-        }
-
-        Guid? ownerTeamId = null;
-        if (!string.IsNullOrWhiteSpace(request.OwnerTeamId))
-        {
-            var decryptedTeam = _idEncryption.TryDecrypt(request.OwnerTeamId);
-            if (decryptedTeam.HasValue && decryptedTeam.Value != Guid.Empty)
-            {
-                ownerTeamId = decryptedTeam.Value;
-            }
-        }
-
-        var opportunityId = Guid.NewGuid();
-        var opportunity = new CrmOpportunity
-        {
-            Id = opportunityId,
-            TenantId = tenantId.Value,
-            Title = request.Title.Trim(),
-            LeadId = leadId,
-            AccountId = accountId,
-            PartyId = partyId,
-            PipelineId = pipeline.Id,
-            StageId = stage.Id,
-            StageKey = stage.StageKey,
-            StageLabelEnSnapshot = stage.LabelEn,
-            StageLabelArSnapshot = stage.LabelAr,
-            PipelineVersionSnapshot = 1,
-            OwnerUserId = ownerUserId,
-            OwnerTeamId = ownerTeamId,
-            DealKind = request.DealKind,
-            EstimatedAmount = request.EstimatedAmount,
-            CurrencyCode = request.CurrencyCode.Trim().ToUpperInvariant(),
-            TargetCloseDate = request.TargetCloseDate,
-            Status = OpportunityStatus.Open,
-            DirectCreateSource = request.DirectCreateSource?.Trim() ?? "ManualDirect",
-            DirectCreateRationale = request.DirectCreateRationale?.Trim(),
-            RowVersion = Guid.NewGuid().ToByteArray(),
-        };
-
-        var history = new CrmOpportunityStageHistory
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId.Value,
-            OpportunityId = opportunityId,
-            PipelineId = pipeline.Id,
-            PipelineVersion = 1,
-            FromStageKey = null,
-            ToStageKey = stage.StageKey,
-            FromStageLabelEnSnapshot = null,
-            FromStageLabelArSnapshot = null,
-            ToStageLabelEnSnapshot = stage.LabelEn,
-            ToStageLabelArSnapshot = stage.LabelAr,
-            FromStatus = OpportunityStatus.Open,
-            ToStatus = OpportunityStatus.Open,
-            TransitionKind = OpportunityStageTransitionKind.Created,
-            UsedStageOverride = false,
-            ActorUserId = callerUserId.Value,
-            OccurredAtUtc = DateTime.UtcNow,
-        };
+        var (opportunity, history) = BuildOpportunityAndHistory(
+            request,
+            tenantId.Value,
+            callerUserId.Value,
+            pipeline,
+            stage,
+            partyId,
+            accountId,
+            leadId,
+            ownerUserId,
+            ownerTeamId
+        );
 
         await EnsureOpportunityPartyCorrelationAsync(tenantId.Value, opportunity.Id, partyId, ct);
-
         await _opportunityRepository.AddAsync(opportunity, ct);
         _opportunityRepository.AddStageHistory(history);
 
@@ -311,43 +207,70 @@ public sealed partial class CreateOpportunityCommandHandler
             isReplay: false
         );
 
-        var receipt = new CrmIdempotencyReceipt
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId.Value,
-            OperationKey = OperationKey,
-            IdempotencyKeyHash = idempotencyKeyHash,
-            PayloadHash = payloadHash,
-            TargetEntityId = opportunity.Id,
-            StatusCode = 201,
-            ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(dto),
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(30),
-        };
-
-        _idempotencyStore.AddReceipt(receipt);
-
-        var raceResult = await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
-            _unitOfWork,
-            _idempotencyStore,
-            tenantId.Value,
-            OperationKey,
-            idempotencyKeyHash,
-            payloadHash,
-            winningReceipt =>
-                ReplayFromReceiptAsync(
-                    winningReceipt,
-                    payloadHash,
-                    tenantId.Value,
-                    callerUserId.Value,
-                    ct
-                ),
-            ct
+        _idempotencyStore.AddReceipt(
+            new CrmIdempotencyReceipt
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                OperationKey = OperationKey,
+                IdempotencyKeyHash = idempotencyKeyHash,
+                PayloadHash = payloadHash,
+                TargetEntityId = opportunity.Id,
+                StatusCode = 201,
+                ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(dto),
+                ExpiresAtUtc = DateTime.UtcNow.AddDays(30),
+            }
         );
+
+        CrmIdempotencyHelper.RaceRecoveryOutcome<CrmOpportunityDto> raceResult;
+        try
+        {
+            raceResult = await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
+                _unitOfWork,
+                _idempotencyStore,
+                tenantId.Value,
+                OperationKey,
+                idempotencyKeyHash,
+                payloadHash,
+                winningReceipt =>
+                    ReplayFromReceiptAsync(
+                        winningReceipt,
+                        payloadHash,
+                        tenantId.Value,
+                        callerUserId.Value,
+                        ct
+                    ),
+                ct
+            );
+        }
+        catch
+        {
+            if (quotaReserved && _quotaCounterService is not null)
+                await _quotaCounterService.ReleaseReservationAsync(
+                    tenantId.Value,
+                    QuotaResourceTypes.CrmOpportunity,
+                    CancellationToken.None
+                );
+            throw;
+        }
 
         if (raceResult.HasValue)
         {
+            if (quotaReserved && _quotaCounterService is not null)
+                await _quotaCounterService.ReleaseReservationAsync(
+                    tenantId.Value,
+                    QuotaResourceTypes.CrmOpportunity,
+                    ct
+                );
             return raceResult.Value;
         }
+
+        if (quotaReserved && _quotaCounterService is not null)
+            await _quotaCounterService.ConfirmReservationAsync(
+                tenantId.Value,
+                QuotaResourceTypes.CrmOpportunity,
+                ct
+            );
 
         return dto;
     }

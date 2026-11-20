@@ -1,5 +1,5 @@
 using System.Data.Common;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Infrastructure.Services;
@@ -161,7 +161,7 @@ public sealed class QuotaProvisioningAndFailClosedTests
 
         var granted = await ServiceOver(repo).TryReserveSlotAsync(Guid.NewGuid(), ResourceType);
 
-        granted.Should().BeFalse("a quota fence must refuse when it cannot verify the limit");
+        granted.Should().BeFalse();
     }
 
     [Fact]

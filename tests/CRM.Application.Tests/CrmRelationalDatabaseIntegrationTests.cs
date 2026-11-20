@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.Database;
@@ -195,8 +195,8 @@ public class CrmRelationalDatabaseIntegrationTests
                 .Pipelines.Include(p => p.Stages)
                 .FirstOrDefaultAsync(p => p.Key == "default");
 
-            pipeline.Should().NotBeNull("default commercial pipeline must be seeded");
-            pipeline!.Stages.Should().HaveCount(5, "must seed exactly 5 canonical stages");
+            pipeline.Should().NotBeNull();
+            pipeline!.Stages.Should().HaveCount(7);
 
             var stageKeys = pipeline.Stages.Select(s => s.StageKey).OrderBy(s => s).ToList();
             stageKeys
@@ -207,6 +207,8 @@ public class CrmRelationalDatabaseIntegrationTests
                     "default.proposal",
                     "default.qualification",
                     "default.solution_fit",
+                    "default.closed_won",
+                    "default.closed_lost",
                 ]);
         }
     }
@@ -320,14 +322,8 @@ public class CrmRelationalDatabaseIntegrationTests
         using (var readContextA = CreateContext(tenantA))
         {
             var visibleLeads = await readContextA.Leads.ToListAsync();
-            visibleLeads
-                .Any(l => l.Id == leadAId)
-                .Should()
-                .BeTrue("Tenant A should see its own lead");
-            visibleLeads
-                .Any(l => l.Id == leadBId)
-                .Should()
-                .BeFalse("Tenant A must NEVER see Tenant B lead (Tenant Isolation violation)");
+            visibleLeads.Any(l => l.Id == leadAId).Should().BeTrue();
+            visibleLeads.Any(l => l.Id == leadBId).Should().BeFalse();
         }
     }
 
@@ -389,7 +385,7 @@ public class CrmRelationalDatabaseIntegrationTests
                 "crm.leads.create",
                 expiredKeyHash
             );
-            expiredFetched.Should().BeNull("expired idempotency receipt must not be returned");
+            expiredFetched.Should().BeNull();
         }
     }
 
@@ -960,7 +956,7 @@ public class CrmRelationalDatabaseIntegrationTests
             queryResult.IsSuccess.Should().BeTrue();
             initialPipelineDto = queryResult.Value;
             initialPipelineDto.Should().NotBeNull();
-            initialPipelineDto.Stages.Should().HaveCount(5);
+            initialPipelineDto.Stages.Should().HaveCount(7);
             initialPipelineDto.Stages[0].StageKey.Should().Be("default.discovery");
             initialPipelineDto.Stages[3].StageKey.Should().Be("default.proposal");
             initialPipelineDto.Stages[3].RequiresVerifiedParty.Should().BeTrue();
@@ -1201,9 +1197,7 @@ public class CrmRelationalDatabaseIntegrationTests
             );
 
             var swapResult = await commandHandler.Handle(swapCommand, CancellationToken.None);
-            swapResult
-                .IsSuccess.Should()
-                .BeTrue("swapping permissible stages 1 <-> 2 must succeed");
+            swapResult.IsSuccess.Should().BeTrue();
             swapResult.Value.Stages[0].StageKey.Should().Be("default.qualification");
             swapResult.Value.Stages[0].SortOrder.Should().Be(1);
             swapResult.Value.Stages[0].RequiresVerifiedParty.Should().BeFalse();

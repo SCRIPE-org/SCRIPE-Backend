@@ -21,11 +21,21 @@ public sealed class GetPublicPlatformStatsQueryHandler
     /// <summary>Documented SLA commitment — matches the marketing site's own trust strip.</summary>
     private const string UptimeSla = "99.9%";
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetPublicPlatformStatsQueryHandler"/>.
+    /// </summary>
+    /// <param name="tenantRepository">Repository for querying tenant aggregates and hierarchy relationships.</param>
     public GetPublicPlatformStatsQueryHandler(ITenantRepository tenantRepository)
     {
         _tenantRepository = tenantRepository;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetPublicPlatformStatsQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<PublicPlatformStatsResponse>> Handle(
         GetPublicPlatformStatsQuery request,
         CancellationToken ct

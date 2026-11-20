@@ -92,6 +92,9 @@ public static class FacilityResourceProfileValidation
     /// </summary>
     private const int MaxUsageTypesPerProfile = 50;
 
+    /// <summary>
+    /// Validates and builds normalized usage-type definitions for a facility resource profile.
+    /// </summary>
     public static Result<List<FacilityResourceUsageType>> BuildUsageTypes(
         IReadOnlyList<UsageTypeInput>? inputs,
         ILocalizer l

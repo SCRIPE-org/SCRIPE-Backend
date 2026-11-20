@@ -12,6 +12,9 @@ namespace Venue.Application.Services;
 /// </summary>
 public static class BookingIdempotencyRecordMapper
 {
+    /// <summary>
+    /// Deserializes a previously stored idempotency record into a typed result.
+    /// </summary>
     public static Result<TResult> Deserialize<TResult>(BookingIdempotencyRecord record)
     {
         if (record.ValueTypeName is not null && record.ValueTypeName != typeof(TResult).FullName)
@@ -41,6 +44,9 @@ public static class BookingIdempotencyRecordMapper
         return Result.Failure<TResult>(error);
     }
 
+    /// <summary>
+    /// Converts an operation result into a persistable idempotency record.
+    /// </summary>
     public static BookingIdempotencyRecord ToRecord<TResult>(
         Guid tenantId,
         string operationName,

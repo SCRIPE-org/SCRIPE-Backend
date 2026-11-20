@@ -11,6 +11,9 @@ namespace Venue.Application.Queries;
 /// </summary>
 public static class PublicationChecklistEvaluator
 {
+    /// <summary>
+    /// Evaluates all Slice A publication prerequisites for the specified resource and returns a checklist report.
+    /// </summary>
     public static PublicationChecklistReport Evaluate(
         SchedulableResource resource,
         FacilityResourceProfileSummary? profileSummary,

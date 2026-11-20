@@ -41,7 +41,7 @@ public sealed class GetDailyMetricsQueryHandler
         }
 
         // Upper bound on range size (same 366-day/1-year cap used for date-range
-        // queries elsewhere in the codebase, e.g. GetMyTransactionsQueryHandler).
+        // queries elsewhere in the codebase, e.g. GetCurrentTenantTransactionsQueryHandler).
         // AnalyticsDailyMetric is a daily rollup, so even the largest allowed range
         // returns on the order of ~366 rows for one event name, not an unbounded result
         // set — but an unbounded "from 2020 to 2099" query is still needless DB load an

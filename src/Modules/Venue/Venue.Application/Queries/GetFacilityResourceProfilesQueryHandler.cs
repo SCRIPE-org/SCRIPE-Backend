@@ -5,12 +5,13 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Venue.Application.Authorization;
 using Venue.Application.DTOs;
+using Venue.Application.Mapping;
 using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
 
 /// <summary>
-/// Handler for GetFacilityResourceProfilesQuery
+/// Handler for GetFacilityResourceProfilesQuery.
 /// </summary>
 public sealed class GetFacilityResourceProfilesQueryHandler
     : IRequestHandler<
@@ -19,15 +20,18 @@ public sealed class GetFacilityResourceProfilesQueryHandler
     >
 {
     private readonly IFacilityResourceProfileRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _secureIds;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
     private readonly IOperationalScopeAccessResolver _scope;
     private readonly ICurrentUser _currentUser;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GetFacilityResourceProfilesQueryHandler"/> class.
+    /// </summary>
     public GetFacilityResourceProfilesQueryHandler(
         IFacilityResourceProfileRepository repository,
-        IMapper mapper,
+        SecureIdMapper secureIds,
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
         IOperationalScopeAccessResolver scope,
@@ -35,13 +39,16 @@ public sealed class GetFacilityResourceProfilesQueryHandler
     )
     {
         _repository = repository;
-        _mapper = mapper;
+        _secureIds = secureIds;
         _idEncryption = idEncryption;
         _l = localizer;
         _scope = scope;
         _currentUser = currentUser;
     }
 
+    /// <summary>
+    /// Handles the <see cref="GetFacilityResourceProfilesQuery"/> request.
+    /// </summary>
     public async Task<Result<PagedResult<FacilityResourceProfileListResponse>>> Handle(
         GetFacilityResourceProfilesQuery request,
         CancellationToken ct
@@ -81,7 +88,7 @@ public sealed class GetFacilityResourceProfilesQueryHandler
             ct
         );
 
-        var dtos = _mapper.Map<List<FacilityResourceProfileListResponse>>(items);
+        var dtos = items.Select(x => x.ToListResponse(_secureIds)).ToList();
         return new PagedResult<FacilityResourceProfileListResponse>(
             dtos,
             totalCount,

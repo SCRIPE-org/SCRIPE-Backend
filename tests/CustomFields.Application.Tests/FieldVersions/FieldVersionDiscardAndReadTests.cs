@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
@@ -283,13 +283,13 @@ public class FieldVersionDiscardAndReadTests
         first.IsSuccess.Should().BeTrue();
 
         var blocked = await Draft().Handle(DraftCmd(), default);
-        blocked.IsSuccess.Should().BeFalse("one draft at a time is the existing invariant");
+        blocked.IsSuccess.Should().BeFalse();
 
         var discarded = await Discard().Handle(DiscardCmd(), default);
         discarded.IsSuccess.Should().BeTrue();
 
         var second = await Draft().Handle(DraftCmd(), default);
-        second.IsSuccess.Should().BeTrue("the field is free for a new draft again");
+        second.IsSuccess.Should().BeTrue();
     }
 
     [Fact]
@@ -306,7 +306,7 @@ public class FieldVersionDiscardAndReadTests
 
         var publish = await Publish().Handle(PublishCmd(), default);
 
-        publish.IsSuccess.Should().BeFalse("a discarded draft is not a publishable draft");
+        publish.IsSuccess.Should().BeFalse();
 
         var stillPublished = await _db
             .FieldVersions.IgnoreQueryFilters()
@@ -329,11 +329,8 @@ public class FieldVersionDiscardAndReadTests
             .SingleAsync(v => v.Id == draft.Value!.DraftVersionId);
 
         row.Status.Should().Be(FieldVersionStatus.Archived);
-        row.IsDeleted.Should()
-            .BeFalse(
-                "discard is a status transition; a soft delete would still be found by the publish handler"
-            );
-        row.PublishedAtUtc.Should().BeNull("it was never published");
+        row.IsDeleted.Should().BeFalse();
+        row.PublishedAtUtc.Should().BeNull();
     }
 
     [Fact]

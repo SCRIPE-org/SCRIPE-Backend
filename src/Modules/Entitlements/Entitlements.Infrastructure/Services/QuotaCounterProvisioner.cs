@@ -32,9 +32,14 @@ public sealed class QuotaCounterProvisioner : IQuotaCounterProvisioner
     >
     {
         ["Identity.Admins.MaxPerTenant"] = QuotaResourceTypes.Admin,
+        ["Identity.Users.MaxPerTenant"] = QuotaResourceTypes.User,
         ["Identity.Roles.MaxPerTenant"] = QuotaResourceTypes.Role,
         ["Tenancy.MaxDirectChildren"] = QuotaResourceTypes.SubTenant,
         ["Identity.UserGroups.MaxPerTenant"] = QuotaResourceTypes.UserGroup,
+        ["CRM.MaxLeads"] = QuotaResourceTypes.CrmLead,
+        ["CRM.MaxOpportunities"] = QuotaResourceTypes.CrmOpportunity,
+        ["PartyKernel.Parties.MaxPerTenant"] = QuotaResourceTypes.Party,
+        ["Integrations.ApiKeys.MaxPerTenant"] = QuotaResourceTypes.ApiKey,
 
         // VEN-01B. Absent until now, which is why booking quota was never enforced: no counter row
         // was ever created for this pair, and TryReserveSlotAsync grants when it finds none.

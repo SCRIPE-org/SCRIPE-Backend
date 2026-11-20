@@ -1,7 +1,8 @@
-﻿using AstraFlow.Mapper;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
+using Core.Application.Security;
 using NSubstitute;
 using Venue.Application.DTOs;
 using Venue.Application.Queries;
@@ -10,11 +11,14 @@ using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Tests.Queries;
 
+/// <summary>
+/// Unit tests for <see cref="GetFacilityResourceProfilesQueryHandler"/>.
+/// </summary>
 public sealed class GetFacilityResourceProfilesQueryHandlerTests
 {
     private readonly IFacilityResourceProfileRepository _repository =
         Substitute.For<IFacilityResourceProfileRepository>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly SecureIdMapper _secureIds;
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly IOperationalScopeAccessResolver _scope =
@@ -22,11 +26,16 @@ public sealed class GetFacilityResourceProfilesQueryHandlerTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly GetFacilityResourceProfilesQueryHandler _handler;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GetFacilityResourceProfilesQueryHandlerTests"/> class.
+    /// </summary>
     public GetFacilityResourceProfilesQueryHandlerTests()
     {
+        _ids.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
+        _secureIds = new SecureIdMapper(new ScripeSecureIdCodec(_ids));
         _handler = new GetFacilityResourceProfilesQueryHandler(
             _repository,
-            _mapper,
+            _secureIds,
             _ids,
             _l,
             _scope,
@@ -34,6 +43,7 @@ public sealed class GetFacilityResourceProfilesQueryHandlerTests
         );
     }
 
+    /// <summary>Verifies the list DTO exposes operating policy and usage types metadata.</summary>
     [Fact]
     public void ListProjection_ContainsTheTimezoneAndUsageTruthRequiredByOperators()
     {
@@ -47,6 +57,7 @@ public sealed class GetFacilityResourceProfilesQueryHandlerTests
             .NotBeNull();
     }
 
+    /// <summary>Verifies a valid encrypted facility filter is decrypted and forwarded to the repository.</summary>
     [Fact]
     public async Task Handle_ShouldDecryptAndApplyFacilityConvenienceFilter()
     {
@@ -63,7 +74,6 @@ public sealed class GetFacilityResourceProfilesQueryHandlerTests
                 Arg.Any<CancellationToken>()
             )
             .Returns((items, 0));
-        _mapper.Map<List<FacilityResourceProfileListResponse>>(items).Returns([]);
 
         var result = await _handler.Handle(
             new GetFacilityResourceProfilesQuery(1, 20, null, "facility-id"),
@@ -83,6 +93,7 @@ public sealed class GetFacilityResourceProfilesQueryHandlerTests
             );
     }
 
+    /// <summary>Verifies invalid encrypted facility identifiers fail before querying the repository.</summary>
     [Fact]
     public async Task Handle_ShouldRejectInvalidEncryptedFacilityId()
     {

@@ -22,13 +22,18 @@ public sealed class Enable2FACommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
+    private readonly IFeatureChecker? _featureChecker;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Enable2FACommandHandler"/> class.
+    /// </summary>
     public Enable2FACommandHandler(
         IAdminRepository adminRepository,
         ITfaService tfaService,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IFeatureChecker? featureChecker = null
     )
     {
         _adminRepository = adminRepository;
@@ -36,8 +41,12 @@ public sealed class Enable2FACommandHandler
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _l = localizer;
+        _featureChecker = featureChecker;
     }
 
+    /// <summary>
+    /// Handles the enable2 f a operation.
+    /// </summary>
     public async Task<Result<Enable2FAResult>> Handle(
         Enable2FACommand request,
         CancellationToken ct
@@ -47,6 +56,16 @@ public sealed class Enable2FACommandHandler
         if (admin == null)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        }
+
+        if (
+            admin.TenantId is Guid tid
+            && tid != Guid.Empty
+            && _featureChecker is not null
+            && !await _featureChecker.IsEnabledAsync(tid, "Identity.2FA.Enabled", ct)
+        )
+        {
+            return Error.Forbidden("Entitlements.FeatureDisabled", _l["feature.notAvailable"]);
         }
 
         if (admin.IsTwoFactorEnabled)

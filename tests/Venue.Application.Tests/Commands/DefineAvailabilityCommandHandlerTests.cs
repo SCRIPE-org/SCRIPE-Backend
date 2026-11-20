@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Venue.Application.Abstractions;
 using Venue.Application.Commands;
+using Venue.Application.DTOs;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
 

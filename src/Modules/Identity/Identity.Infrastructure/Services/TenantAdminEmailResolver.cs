@@ -13,12 +13,16 @@ public class TenantAdminEmailResolver : ITenantAdminEmailResolver
     private readonly IAdminRepository _adminRepo;
     private readonly ITenantRepository _tenantRepo;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="TenantAdminEmailResolver"/>.
+    /// </summary>
     public TenantAdminEmailResolver(IAdminRepository adminRepo, ITenantRepository tenantRepo)
     {
         _adminRepo = adminRepo;
         _tenantRepo = tenantRepo;
     }
 
+    /// <inheritdoc />
     public async Task<TenantAdminContact?> ResolveAsync(
         Guid tenantId,
         CancellationToken ct = default

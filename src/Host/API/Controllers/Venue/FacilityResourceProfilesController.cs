@@ -21,11 +21,13 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Venue")]
 [Authorize]
+[AdminOnly]
 [EnableRateLimiting("per-user")]
-public class FacilityResourceProfilesController : ControllerBase
+public sealed class FacilityResourceProfilesController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>Initializes a new instance of <see cref="FacilityResourceProfilesController"/>.</summary>
     public FacilityResourceProfilesController(ISender mediator)
     {
         _mediator = mediator;
@@ -44,8 +46,8 @@ public class FacilityResourceProfilesController : ControllerBase
         CancellationToken ct = default
     )
     {
-        // P5.3: Cap pageSize to prevent abuse
-        pageSize = Math.Min(pageSize, 100);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
 
         var query = new GetFacilityResourceProfilesQuery(page, pageSize, search, facilityId);
         var result = await _mediator.Send(query, ct);
@@ -92,15 +94,11 @@ public class FacilityResourceProfilesController : ControllerBase
         );
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return CreatedAtAction(
+        return this.ToIdempotentCreatedAtActionResult(
+            result,
             nameof(GetById),
-            new { id = result.Value },
-            new { id = result.Value }
+            id => new { id },
+            id => new { id }
         );
     }
 
@@ -134,12 +132,7 @@ public class FacilityResourceProfilesController : ControllerBase
         };
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return NoContent();
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -152,6 +145,6 @@ public class FacilityResourceProfilesController : ControllerBase
         var command = new DeleteFacilityResourceProfileCommand(id);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 }

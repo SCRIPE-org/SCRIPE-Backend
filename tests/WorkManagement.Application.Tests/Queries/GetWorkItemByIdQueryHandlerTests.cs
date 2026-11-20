@@ -1,5 +1,6 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mapper;
-using AwesomeAssertions;
+using AstraFlow.Testing;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -17,24 +18,26 @@ public sealed class GetWorkItemByIdQueryHandlerTests
 {
     private readonly IWorkItemRepository _repository = Substitute.For<IWorkItemRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly TestSecureIdCodec _codec = new();
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly GetWorkItemByIdQueryHandler _handler;
 
     public GetWorkItemByIdQueryHandlerTests()
     {
-        _handler = new GetWorkItemByIdQueryHandler(_repository, _idEncryption, _mapper, _l);
+        _ids = new SecureIdMapper(_codec);
+        _handler = new GetWorkItemByIdQueryHandler(_repository, _idEncryption, _ids, _l);
     }
 
     [Fact]
     public async Task Handle_ShouldReturnResponse_WhenEntityExists()
     {
         // Arrange
-        var query = new GetWorkItemByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
+        var query = new GetWorkItemByIdQuery(_codec.Encrypt(decryptedGuid));
         var existingEntity = new Entity { Id = decryptedGuid, Title = "Task" };
         var expectedResponse = new WorkItemResponse(
-            query.Id,
+            _ids.Encrypt(decryptedGuid),
             "Task",
             null,
             WorkManagement.Domain.Enums.WorkItemStatus.Todo,
@@ -45,7 +48,7 @@ public sealed class GetWorkItemByIdQueryHandlerTests
             null,
             null,
             true,
-            DateTime.UtcNow,
+            existingEntity.CreatedAt,
             null
         );
 
@@ -53,14 +56,12 @@ public sealed class GetWorkItemByIdQueryHandlerTests
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(existingEntity);
-        _mapper.Map<WorkItemResponse>(existingEntity).Returns(expectedResponse);
-
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(expectedResponse);
+        result.Value.Should().BeEquivalentTo(expectedResponse);
     }
 
     [Fact]

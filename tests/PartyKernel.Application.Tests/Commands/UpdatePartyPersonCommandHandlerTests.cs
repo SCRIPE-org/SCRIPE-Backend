@@ -1,4 +1,4 @@
-﻿using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -65,7 +65,11 @@ public sealed class UpdatePartyPersonCommandHandlerTests
         existingEntity.PartyId.Should().Be(partyId);
         existingEntity.FirstName.Should().Be(command.FirstName);
         existingEntity.LastName.Should().Be(command.LastName);
-        existingEntity.DateOfBirth.Should().Be(command.DateOfBirth);
+        existingEntity.DateOfBirth.HasValue.Should().Be(command.DateOfBirth.HasValue);
+        if (command.DateOfBirth.HasValue)
+        {
+            existingEntity.DateOfBirth!.Value.Should().Be(command.DateOfBirth.Value);
+        }
         existingEntity.IsMinor.Should().Be(command.IsMinor);
         await _unitOfWork.Received(1).SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -153,7 +157,11 @@ public sealed class UpdatePartyPersonCommandHandlerTests
         existing.FullName.Should().Be("مريم");
         existing.FirstName.Should().BeNull();
         existing.LastName.Should().BeNull();
-        existing.DateOfBirth.Should().Be(command.DateOfBirth);
+        existing.DateOfBirth.HasValue.Should().Be(command.DateOfBirth.HasValue);
+        if (command.DateOfBirth.HasValue)
+        {
+            existing.DateOfBirth!.Value.Should().Be(command.DateOfBirth.Value);
+        }
         existing.IsMinor.Should().BeTrue();
         await _unitOfWork.Received(1).SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }

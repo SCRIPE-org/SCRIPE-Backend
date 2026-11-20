@@ -1,10 +1,11 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mapper;
-using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using NSubstitute;
 using PartyKernel.Application.DTOs;
+using PartyKernel.Application.Mapping;
 using PartyKernel.Application.Queries;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Enums;
@@ -18,13 +19,13 @@ public sealed class GetMergeCandidateByIdQueryHandlerTests
 {
     private readonly IMergeCandidateRepository _repository =
         Substitute.For<IMergeCandidateRepository>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly SecureIdMapper _ids = new(new TestSecureIdCodec());
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly GetMergeCandidateByIdQueryHandler _handler;
 
     public GetMergeCandidateByIdQueryHandlerTests()
     {
-        _handler = new GetMergeCandidateByIdQueryHandler(_repository, _mapper, _l);
+        _handler = new GetMergeCandidateByIdQueryHandler(_repository, _ids, _l);
     }
 
     [Fact]
@@ -33,21 +34,11 @@ public sealed class GetMergeCandidateByIdQueryHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var query = new GetMergeCandidateByIdQuery(decryptedGuid);
         var existingEntity = new Entity { Id = decryptedGuid };
-        var expectedResponse = new MergeCandidateResponse(
-            "encrypted-id",
-            "encrypted-primary-party-id",
-            "encrypted-duplicate-party-id",
-            "Pending",
-            87.4m,
-            "Matching phone and DOB",
-            DateTime.UtcNow,
-            null
-        );
+        var expectedResponse = existingEntity.ToResponse(_ids);
 
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(existingEntity);
-        _mapper.Map<MergeCandidateResponse>(existingEntity).Returns(expectedResponse);
 
         var result = await _handler.Handle(query, CancellationToken.None);
 

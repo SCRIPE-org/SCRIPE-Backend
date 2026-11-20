@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Domain.Enums;
@@ -90,7 +90,7 @@ public sealed class PersistedGatewaySecretDecryptionTests
             );
 
         var result = await handler.Handle(command, CancellationToken.None);
-        result.IsSuccess.Should().BeFalse("the invalid signature must still be rejected cleanly");
+        result.IsSuccess.Should().BeFalse();
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public sealed class PersistedGatewaySecretDecryptionTests
             );
 
         var result = await handler.Handle(command, CancellationToken.None);
-        result.IsSuccess.Should().BeFalse("the invalid signature must still be rejected cleanly");
+        result.IsSuccess.Should().BeFalse();
     }
 
     [Fact]

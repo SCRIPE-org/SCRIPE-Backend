@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using CatalogPricing.Infrastructure.Providers;
 
 namespace CatalogPricing.Application.Tests.Providers;
@@ -44,6 +44,7 @@ public class CatalogPricingPermissionProviderTests
             key.Should()
                 .MatchRegex(
                     @"^catalog-pricing\.[a-z][a-z-]*\.(view|manage)$",
+                    TimeSpan.FromSeconds(1),
                     $"'{key}' must be exactly {{module-kebab}}.{{capability}}.{{view|manage}} — no generic CRUD verbs"
                 );
             def.RequiredModule.Should().Be("CatalogPricing");
@@ -79,8 +80,7 @@ public class CatalogPricingPermissionProviderTests
     {
         var def = _sut.GetPermissions().SingleOrDefault(d => d.Resource == resource);
 
-        def.Should()
-            .NotBeNull($"capability '{resource}' from Architecture Map §10.1 must be declared");
+        def.Should().NotBeNull();
         def!.Action.Should().Be(action);
         $"{def.Resource}.{def.Action}".Should().Be($"{resource}.{action}");
     }

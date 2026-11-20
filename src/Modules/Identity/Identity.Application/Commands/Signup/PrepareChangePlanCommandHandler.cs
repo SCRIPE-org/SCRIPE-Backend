@@ -30,6 +30,9 @@ public sealed class PrepareChangePlanCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILogger<PrepareChangePlanCommandHandler> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="PrepareChangePlanCommandHandler"/> class.
+    /// </summary>
     public PrepareChangePlanCommandHandler(
         ISignupSessionRepository sessions,
         IIdEncryptionService idEncryption,
@@ -43,6 +46,9 @@ public sealed class PrepareChangePlanCommandHandler
         _logger = logger;
     }
 
+    /// <summary>
+    /// Handles the prepare change plan operation.
+    /// </summary>
     public async Task<Result<PrepareChangePlanResult>> Handle(
         PrepareChangePlanCommand request,
         CancellationToken ct

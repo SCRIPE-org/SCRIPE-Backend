@@ -7,26 +7,33 @@ namespace Identity.Domain.Entities;
 /// Tenant entity - PURE DATA CLASS.
 /// Represents a hierarchical organization unit (company, branch, department).
 /// </summary>
-public class Tenant : AuditableEntity<Guid>
+public class Tenant : AuditableEntity<Guid>, IConcurrencyAwareEntity
 {
+    /// <summary>Human-readable display name of the tenant.</summary>
     [Required]
     [MaxLength(100)]
     public string Name { get; set; } = null!;
 
+    /// <summary>Unique tenant slug/code used in URLs and subdomains.</summary>
     [Required]
     [MaxLength(100)]
     public string Code { get; set; } = null!;
 
+    /// <summary>Optional parent tenant ID in an organizational hierarchy.</summary>
     public Guid? ParentTenantId { get; set; }
 
+    /// <summary>Depth level in the tenant hierarchy (0 = root).</summary>
     public int HierarchyLevel { get; set; }
 
+    /// <summary>Materialized ancestor path in the hierarchy tree.</summary>
     [MaxLength(1000)]
     public string HierarchyPath { get; set; } = "/";
 
+    /// <summary>Optional tenant description.</summary>
     [MaxLength(500)]
     public string? Description { get; set; }
 
+    /// <summary>Optional physical street address of the tenant organization.</summary>
     [AuditRedacted]
     [MaxLength(500)]
     public string? Address { get; set; }
@@ -41,9 +48,11 @@ public class Tenant : AuditableEntity<Guid>
     public string? TimeZone { get; set; }
 
     // ===== SUBSCRIPTION STATUS (CACHED FROM ENTITLEMENTS) =====
+    /// <summary>Cached name of the tenant's active commercial edition.</summary>
     [MaxLength(100)]
     public string? EditionName { get; set; }
 
+    /// <summary>UTC end date of the current cached edition subscription.</summary>
     public DateTime? EditionEndDate { get; set; }
 
     // ===== SUSPENSION =====
@@ -75,12 +84,37 @@ public class Tenant : AuditableEntity<Guid>
     }
 
     // Navigation
+    /// <summary>Parent tenant in the organizational hierarchy.</summary>
     public virtual Tenant? ParentTenant { get; set; }
+
+    /// <summary>Direct child tenants in the organizational hierarchy.</summary>
     public virtual ICollection<Tenant> ChildTenants { get; set; } = [];
+
+    /// <summary>Roles scoped to this tenant.</summary>
     public virtual ICollection<Role> Roles { get; set; } = [];
+
+    /// <summary>Admin role assignments within this tenant.</summary>
     public virtual ICollection<AdminRole> AdminRoles { get; set; } = [];
+
+    /// <summary>Permission overrides granted to this tenant.</summary>
     public virtual ICollection<TenantPermission> TenantPermissions { get; set; } = [];
+
+    /// <summary>User groups defined within this tenant.</summary>
     public virtual ICollection<UserGroup> UserGroups { get; set; } = [];
+
+    /// <summary>Configurable branding and operational settings for this tenant.</summary>
     public virtual TenantSettings? Settings { get; set; }
+
+    /// <summary>Custom and auto-generated domains linked to this tenant.</summary>
     public virtual ICollection<TenantDomain> Domains { get; set; } = [];
+
+    /// <summary>
+    /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.
+    /// </summary>
+    public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();
+
+    /// <summary>
+    /// Advances the optimistic concurrency token on mutation.
+    /// </summary>
+    public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 }

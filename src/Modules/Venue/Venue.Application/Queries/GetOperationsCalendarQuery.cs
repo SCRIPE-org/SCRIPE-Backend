@@ -14,5 +14,6 @@ public sealed record GetOperationsCalendarQuery(
     IReadOnlyList<string> ResourceIds
 ) : IQuery<Result<OperationsCalendarResponse>>, IRequireFeature
 {
+    /// <inheritdoc />
     public string RequiredFeatureName => "Venue.Enabled";
 }

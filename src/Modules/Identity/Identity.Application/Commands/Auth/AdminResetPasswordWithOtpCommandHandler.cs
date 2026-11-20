@@ -37,7 +37,11 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
     private readonly IEmailSender _emailSender;
     private readonly ILogger<AdminResetPasswordWithOtpCommandHandler> _logger;
     private readonly ILocalizer _l;
+    private readonly ITenantPasswordValidator? _passwordValidator;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AdminResetPasswordWithOtpCommandHandler"/> class.
+    /// </summary>
     public AdminResetPasswordWithOtpCommandHandler(
         IOtpService otpService,
         IAdminRepository adminRepository,
@@ -49,7 +53,8 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
         IAuditHubSubscriptionRegistry auditHubSubscriptions,
         IEmailSender emailSender,
         ILogger<AdminResetPasswordWithOtpCommandHandler> logger,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ITenantPasswordValidator? passwordValidator = null
     )
     {
         _otpService = otpService;
@@ -63,8 +68,12 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
         _emailSender = emailSender;
         _logger = logger;
         _l = localizer;
+        _passwordValidator = passwordValidator;
     }
 
+    /// <summary>
+    /// Handles the admin reset password with otp operation.
+    /// </summary>
     public async Task<Result> Handle(AdminResetPasswordWithOtpCommand request, CancellationToken ct)
     {
         // AdminResetPasswordWithOtpCommand.Code carries either credential, depending on which
@@ -175,21 +184,34 @@ public sealed class AdminResetPasswordWithOtpCommandHandler
             adminsToReset = allAdmins;
         }
 
+        if (_passwordValidator is not null)
+        {
+            foreach (var tenantId in adminsToReset.Select(a => a.TenantId).Distinct())
+            {
+                var policyResult = await _passwordValidator.ValidateAsync(
+                    request.NewPassword,
+                    tenantId,
+                    ct
+                );
+                if (policyResult.IsFailure)
+                {
+                    return policyResult.Error;
+                }
+            }
+        }
+
         // Apply the same new password hash to every selected admin record
         var hashedPassword = _passwordHasher.Hash(request.NewPassword);
+        var nowUtc = DateTime.UtcNow;
         foreach (var admin in adminsToReset)
         {
             admin.PasswordHash = hashedPassword;
+            admin.PasswordLastChanged = nowUtc;
+            admin.MustChangePassword = false;
             admin.FailedLoginAttempts = 0;
             admin.LockoutEnd = null;
-        }
-
-        if (tokenAdmin is not null)
-        {
-            // Single-use: clear the magic-link reset token now that it has been consumed —
-            // otherwise it stays valid (and replayable) for the rest of its 10-minute TTL.
-            tokenAdmin.PasswordResetTokenHash = null;
-            tokenAdmin.PasswordResetTokenExpiry = null;
+            admin.PasswordResetTokenHash = null;
+            admin.PasswordResetTokenExpiry = null;
         }
 
         // Invalidate all password reset OTPs for this email (once, after all resets). Harmless

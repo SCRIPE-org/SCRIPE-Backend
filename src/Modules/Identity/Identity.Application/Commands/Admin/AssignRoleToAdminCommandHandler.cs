@@ -28,6 +28,9 @@ public sealed class AssignRoleToAdminCommandHandler
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AssignRoleToAdminCommandHandler"/> class.
+    /// </summary>
     public AssignRoleToAdminCommandHandler(
         IAdminRepository adminRepository,
         IRoleRepository roleRepository,
@@ -53,6 +56,9 @@ public sealed class AssignRoleToAdminCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the assign role to admin operation.
+    /// </summary>
     public async Task<Result<bool>> Handle(AssignRoleToAdminCommand request, CancellationToken ct)
     {
         var adminId = _idEncryption.TryDecrypt(request.AdminId);

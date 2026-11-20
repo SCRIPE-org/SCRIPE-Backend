@@ -1,6 +1,6 @@
 using System.Text.Json;
 using API.Extensions;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;

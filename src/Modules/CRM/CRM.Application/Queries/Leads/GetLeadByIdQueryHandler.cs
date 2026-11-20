@@ -20,13 +20,21 @@ public sealed class GetLeadByIdQueryHandler : IRequestHandler<GetLeadByIdQuery, 
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
+    private readonly Core.Application.Abstractions.Crm.ICrmPartyReadService? _partyReadService;
+    private readonly ICrmAccountPartyRefRepository? _accountRepository;
+    private readonly Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? _userLookupReader;
+    private readonly Core.Application.Abstractions.Crm.ICrmTenantTeamLookupReader? _teamLookupReader;
 
     public GetLeadByIdQueryHandler(
         ICrmLeadRepository leadRepository,
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        IRestrictedFieldsResolver restrictedFieldsResolver
+        IRestrictedFieldsResolver restrictedFieldsResolver,
+        Core.Application.Abstractions.Crm.ICrmPartyReadService? partyReadService = null,
+        ICrmAccountPartyRefRepository? accountRepository = null,
+        Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? userLookupReader = null,
+        Core.Application.Abstractions.Crm.ICrmTenantTeamLookupReader? teamLookupReader = null
     )
     {
         _leadRepository = leadRepository;
@@ -34,6 +42,10 @@ public sealed class GetLeadByIdQueryHandler : IRequestHandler<GetLeadByIdQuery, 
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _restrictedFieldsResolver = restrictedFieldsResolver;
+        _partyReadService = partyReadService;
+        _accountRepository = accountRepository;
+        _userLookupReader = userLookupReader;
+        _teamLookupReader = teamLookupReader;
     }
 
     public async Task<Result<CrmLeadDto>> Handle(GetLeadByIdQuery request, CancellationToken ct)
@@ -56,6 +68,11 @@ public sealed class GetLeadByIdQueryHandler : IRequestHandler<GetLeadByIdQuery, 
             );
         }
 
+        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.leads.read"))
+        {
+            return Error.Forbidden("Forbidden", "You do not have permission to read leads.");
+        }
+
         Guid targetId;
         if (request.LeadId.HasValue)
         {
@@ -76,7 +93,7 @@ public sealed class GetLeadByIdQueryHandler : IRequestHandler<GetLeadByIdQuery, 
         }
 
         var lead = await _leadRepository.GetByIdAsync(targetId, ct);
-        if (lead == null || lead.IsDeleted)
+        if (lead == null || lead.IsDeleted || lead.TenantId != tenantId.Value)
         {
             return Error.NotFound("NotFound", "Lead was not found.");
         }
@@ -103,6 +120,22 @@ public sealed class GetLeadByIdQueryHandler : IRequestHandler<GetLeadByIdQuery, 
             "crm.leads",
             ct
         );
-        return CrmLeadDtoMapper.MapToDto(lead, restrictedFields, _idEncryption, isReplay: false);
+        var displayNames =
+            await CRM.Application.Common.CrmDisplayNameResolutionHelper.ResolveForLeadsAsync(
+                tenantId.Value,
+                [lead],
+                _partyReadService,
+                _accountRepository,
+                _userLookupReader,
+                _teamLookupReader,
+                ct
+            );
+        return CrmLeadDtoMapper.MapToDto(
+            lead,
+            restrictedFields,
+            _idEncryption,
+            isReplay: false,
+            displayNames.GetValueOrDefault(lead.Id)
+        );
     }
 }

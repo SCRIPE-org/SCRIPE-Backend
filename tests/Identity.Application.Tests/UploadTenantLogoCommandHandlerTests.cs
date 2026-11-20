@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
@@ -103,9 +103,7 @@ public sealed class UploadTenantLogoCommandHandlerTests
         tenant.Settings.Should().NotBeNull();
         tenant.Settings!.LogoUrl.Should().Be(logoUrl);
 
-        captured
-            .Should()
-            .NotBeNull("the saved logo must be registered so CanAccessFileQuery can find it");
+        captured.Should().NotBeNull();
         captured!.PublicUrl.Should().Be(logoUrl);
         captured.FileName.Should().Be($"{tenantId:N}_logo.png");
         captured.FileName.Should().NotContain("..");

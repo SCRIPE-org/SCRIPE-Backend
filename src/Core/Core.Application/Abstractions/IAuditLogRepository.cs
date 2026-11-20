@@ -88,6 +88,51 @@ public interface IAuditLogRepository
         CancellationToken ct = default
     );
 
+    /// <summary>
+    /// Get security-relevant audit log entries for a specific user/admin with database-level
+    /// <paramref name="search"/> and <paramref name="category"/> filtering applied prior to pagination.
+    /// </summary>
+    Task<IReadOnlyList<AuditLog>> GetSecurityEventsForUserAsync(
+        Guid userId,
+        int page,
+        int pageSize,
+        string? search,
+        string? category,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Get paginated security-relevant audit log entries for a specific user/admin with database-level
+    /// search, category, and inclusive UTC timestamp filtering plus accurate total count.
+    /// </summary>
+    Task<PagedResult<AuditLog>> GetSecurityEventsForUserPagedAsync(
+        Guid userId,
+        int page,
+        int pageSize,
+        string? search,
+        string? category,
+        DateTime? fromUtc,
+        DateTime? toUtc,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Get paginated security-relevant audit log entries for a specific user/admin with database-level
+    /// search, category, outcome (<c>ALL</c>, <c>SUCCESS</c>, or <c>FAILURE</c>), and inclusive UTC
+    /// timestamp filtering plus accurate total count.
+    /// </summary>
+    Task<PagedResult<AuditLog>> GetSecurityEventsForUserPagedAsync(
+        Guid userId,
+        int page,
+        int pageSize,
+        string? search,
+        string? category,
+        DateTime? fromUtc,
+        DateTime? toUtc,
+        string? outcome,
+        CancellationToken ct = default
+    );
+
     // â”€â”€ Archival (Gap 1.13) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>

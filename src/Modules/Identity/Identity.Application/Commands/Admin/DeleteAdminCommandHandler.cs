@@ -22,6 +22,9 @@ public sealed class DeleteAdminCommandHandler : IRequestHandler<DeleteAdminComma
     private readonly ITenantQuotaService _quotaService;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DeleteAdminCommandHandler"/> class.
+    /// </summary>
     public DeleteAdminCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
@@ -43,6 +46,9 @@ public sealed class DeleteAdminCommandHandler : IRequestHandler<DeleteAdminComma
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the delete admin operation.
+    /// </summary>
     public async Task<Result> Handle(DeleteAdminCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);

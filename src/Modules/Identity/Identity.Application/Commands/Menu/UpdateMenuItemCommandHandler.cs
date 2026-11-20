@@ -8,8 +8,8 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Menu;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="UpdateMenuItem"/> command.
-/// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
+/// Executes the business operations for processing the <see cref="UpdateMenuItemCommand"/>.
+/// Integrates with atomic database tracking changes, and localized response codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class UpdateMenuItemCommandHandler : IRequestHandler<UpdateMenuItemCommand, Result>
 {
@@ -17,6 +17,9 @@ public sealed class UpdateMenuItemCommandHandler : IRequestHandler<UpdateMenuIte
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UpdateMenuItemCommandHandler"/>.
+    /// </summary>
     public UpdateMenuItemCommandHandler(
         IMenuItemRepository menuItemRepository,
         IIdentityUnitOfWork unitOfWork,
@@ -28,12 +31,31 @@ public sealed class UpdateMenuItemCommandHandler : IRequestHandler<UpdateMenuIte
         _l = localizer;
     }
 
+    /// <summary>
+    /// Updates metadata and routing configuration for an existing navigation menu item.
+    /// </summary>
     public async Task<Result> Handle(UpdateMenuItemCommand request, CancellationToken ct)
     {
         var menuItem = await _menuItemRepository.GetByIdAsync(request.Id, ct);
         if (menuItem == null)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("menuItem"));
+        }
+
+        if (
+            request.RowVersion is { Length: > 0 }
+            && menuItem.RowVersion is { Length: > 0 }
+            && !menuItem.RowVersion.SequenceEqual(request.RowVersion)
+        )
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
+                    ? "The menu item record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
         }
 
         // Check slug uniqueness (excluding current)
@@ -61,7 +83,22 @@ public sealed class UpdateMenuItemCommandHandler : IRequestHandler<UpdateMenuIte
         menuItem.ModifiedAt = DateTime.UtcNow;
 
         _menuItemRepository.Update(menuItem);
-        await _unitOfWork.SaveChangesAsync(ct);
+        menuItem.AdvanceRowVersion();
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
+                    ? "The menu item record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
 
         return Result.Success();
     }

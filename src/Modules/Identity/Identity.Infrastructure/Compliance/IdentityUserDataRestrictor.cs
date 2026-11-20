@@ -11,8 +11,10 @@ namespace Identity.Infrastructure.Compliance;
 /// </summary>
 public class IdentityUserDataRestrictor(IdentityDbContext context) : IUserDataRestrictor
 {
+    /// <inheritdoc />
     public string ModuleName => "Identity";
 
+    /// <inheritdoc />
     public async Task<RestrictionResult> RestrictUserDataAsync(
         Guid subjectId,
         SubjectType subjectType,
@@ -44,6 +46,7 @@ public class IdentityUserDataRestrictor(IdentityDbContext context) : IUserDataRe
         }
     }
 
+    /// <inheritdoc />
     public async Task<RestrictionResult> UnrestrictUserDataAsync(
         Guid subjectId,
         SubjectType subjectType,

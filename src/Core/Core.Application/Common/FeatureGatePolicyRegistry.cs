@@ -63,6 +63,7 @@ public static class FeatureGatePolicyRegistry
         "RevokeDeviceCommand",
         "RevokeRefreshTokenCommand",
         "RevokeSessionCommand",
+        "SendAccountDossierVerificationCommand",
         "SendEmailVerificationCommand",
         "SendPhoneVerificationCommand",
         "SendSignupOtpCommand",
@@ -70,12 +71,11 @@ public static class FeatureGatePolicyRegistry
         "SubmitContactSalesLeadCommand",
         "SubmitOnboardingAnswerCommand",
         "SwitchTenantContextCommand",
-        "SyncMyAccountCommand",
+        "SyncCurrentTenantConnectAccountCommand",
         "UpdateDeveloperProfileCommand",
-        "UpdateMyProfileCommand",
+        "UpdateAccountDossierCommand",
         "UserLoginCommand",
         "ValidatePromoCodeCommand",
-        "ValidateSetupTokenQuery",
         "ValidateTenantPromotionCodeCommand",
         "Verify2FACommand",
         "VerifyDeveloperCommand",
@@ -94,8 +94,8 @@ public static class FeatureGatePolicyRegistry
         "RenamePasskeyCommand",
         "BiometricSudoVerifyCommand",
         "ResendAccountSetupEmailCommand",
-        "GetSetupAccountCustomFieldsQuery",
         "LinkAdminExternalAccountCommand",
+        "InitiateAdminExternalLoginLinkCommand",
         "UnlinkAdminExternalAccountCommand",
         "LinkUserExternalAccountCommand",
         "UnlinkUserExternalAccountCommand",
@@ -117,6 +117,11 @@ public static class FeatureGatePolicyRegistry
         "CreateAccountBillingItemCommand",
         "CreateAccountIntegrationItemCommand",
         "DeleteAccountIntegrationItemCommand",
+        "BeginSudoPasskeyCommand",
+        "VerifySudoCommand",
+        "LockSudoCommand",
+        "RollPersonalAccessTokenCommand",
+        "ForceChangePasswordCommand",
     };
 
     // Category D: Provider Webhook / Internal / Subcommands / Queries (Safe & Non-billable)
@@ -131,9 +136,7 @@ public static class FeatureGatePolicyRegistry
         "CancelEmailCommand",
         "ResendEmailCommand",
         "GetDeletedItemsQuery",
-        "CheckQrSessionStatusQuery",
-        "GetTenantDomainsQuery",
-        "GetDashboardPresetsQuery",
+        "CheckQrSessionStatusCommand",
         "ProcessChargeRefundedCommand",
         "ProcessCheckoutAsyncPaymentFailedCommand",
         "ProcessCheckoutExpiredCommand",
@@ -158,6 +161,14 @@ public static class FeatureGatePolicyRegistry
         "DeleteTenantCommand",
         "ManageTenantSubscriptionCommand",
         "UpdateTenantSettingsCommand",
+        "UpdateCurrentTenantSettingsCommand",
+        "UpdateCurrentAdminSettingsCommand",
+        "UpdateSystemSettingsCommand",
+        "PublishTenantBrandingCommand",
+        "DiscardDraftBrandingCommand",
+        "ToggleSafeModeCommand",
+        "RollbackTenantSettingsCommand",
+        "ResetBrandingToDefaultCommand",
         "UploadTenantLogoCommand",
         "ConvertLeadToTenantCommand",
         "ConfigureTenantGatewayCommand",
@@ -407,6 +418,15 @@ public static class FeatureGatePolicyRegistry
         "RevokeGuestAccessCommand",
     };
 
+    // Identity account commands with explicit in-handler feature or security policies:
+    // - Deactivation is a Sudo-protected self-service security control available on every plan.
+    // - Personal-access-token updates enforce the Integrations.ApiKeys entitlement in the handler.
+    public static readonly HashSet<string> IdentityAccountPolicyCommands = new()
+    {
+        "DeactivateAccountCommand",
+        "UpdatePersonalAccessTokenCommand",
+    };
+
     // Consolidated Set of all Excluded Command Names
     private static readonly HashSet<string> ExcludedCommandNames = new();
 
@@ -417,6 +437,7 @@ public static class FeatureGatePolicyRegistry
         ExcludedCommandNames.UnionWith(PlatformAdministrationCommands);
         ExcludedCommandNames.UnionWith(NumericQuotaEnforcementCommands);
         ExcludedCommandNames.UnionWith(VenueGuestExperiencePolicyCommands);
+        ExcludedCommandNames.UnionWith(IdentityAccountPolicyCommands);
     }
 
     /// <summary>

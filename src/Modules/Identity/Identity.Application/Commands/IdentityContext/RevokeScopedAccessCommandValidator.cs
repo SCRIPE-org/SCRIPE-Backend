@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.IdentityContext;
 public sealed class RevokeScopedAccessCommandValidator
     : AbstractValidator<RevokeScopedAccessCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RevokeScopedAccessCommandValidator"/> class.
+    /// </summary>
     public RevokeScopedAccessCommandValidator()
     {
         RuleFor(v => v.GrantId).NotEmpty();

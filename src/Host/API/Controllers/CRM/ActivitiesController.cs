@@ -49,6 +49,7 @@ public class ActivitiesController : ControllerBase
         [FromQuery] SalesActivityKind? activityKind = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery] bool includeAllVisible = false,
         CancellationToken ct = default
     )
     {
@@ -60,7 +61,8 @@ public class ActivitiesController : ControllerBase
             OpportunityId: opportunityId,
             ActivityKind: activityKind,
             Page: page,
-            PageSize: pageSize
+            PageSize: pageSize,
+            IncludeAllVisible: includeAllVisible
         );
 
         var result = await _mediator.Send(query, ct);

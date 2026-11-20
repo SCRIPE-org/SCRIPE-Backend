@@ -6,6 +6,7 @@ using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Account;
 using Identity.Application.DTOs.Admin;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Account;
@@ -24,7 +25,11 @@ public sealed class GetAccountDossierQueryHandler
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
     private readonly ISetupAccountCustomFieldService? _customFieldService;
+    private readonly IAccountPrincipalContextResolver? _principalResolver;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetAccountDossierQueryHandler"/>.
+    /// </summary>
     public GetAccountDossierQueryHandler(
         ICurrentUser currentUser,
         IAdminRepository adminRepository,
@@ -32,7 +37,8 @@ public sealed class GetAccountDossierQueryHandler
         IIdEncryptionService idEncryption,
         IMapper mapper,
         ILocalizer localizer,
-        ISetupAccountCustomFieldService? customFieldService = null
+        ISetupAccountCustomFieldService? customFieldService = null,
+        IAccountPrincipalContextResolver? principalResolver = null
     )
     {
         _currentUser = currentUser;
@@ -42,8 +48,12 @@ public sealed class GetAccountDossierQueryHandler
         _mapper = mapper;
         _l = localizer;
         _customFieldService = customFieldService;
+        _principalResolver = principalResolver;
     }
 
+    /// <summary>
+    /// Loads the current administrator's profile dossier, club memberships, custom fields, and concurrency token.
+    /// </summary>
     public async Task<Result<AccountDossierDto>> Handle(
         GetAccountDossierQuery request,
         CancellationToken ct
@@ -57,12 +67,15 @@ public sealed class GetAccountDossierQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         var mapped = _mapper.Map<AdminResponse>(admin);
-        var pref = await _sovereignRepository.GetOrCreatePreferenceAsync(
-            adminId,
-            admin.TenantId,
-            ct
-        );
-        var memberships = await _sovereignRepository.GetClubMembershipsAsync(adminId, ct);
+        var pref = await _sovereignRepository.GetPreferenceReadOnlyAsync(adminId, ct);
+        var memberships = (await _sovereignRepository.GetClubMembershipsAsync(adminId, ct)) ?? [];
+        var principalContext = _principalResolver is not null
+            ? await _principalResolver.ResolveAsync(admin, ct)
+            : await new AccountPrincipalContextResolver(
+                _sovereignRepository,
+                _idEncryption,
+                _currentUser
+            ).ResolveAsync(admin, ct);
 
         var clubDtos = memberships
             .Select(m => new AccountClubMembershipDto(
@@ -80,76 +93,21 @@ public sealed class GetAccountDossierQueryHandler
         IReadOnlyList<SetupCustomFieldDto> customFields = [];
         if (_customFieldService is not null)
         {
-            customFields = await _customFieldService.GetFieldsForSetupAsync(
-                "identity.admin",
-                admin.Id,
-                admin.TenantId,
-                ct
-            );
+            customFields =
+                (
+                    await _customFieldService.GetFieldsForSetupAsync(
+                        "identity.admin",
+                        admin.Id,
+                        admin.TenantId,
+                        ct
+                    )
+                ) ?? [];
         }
 
-        if (customFields.Count == 0)
-        {
-            customFields =
-            [
-                new SetupCustomFieldDto(
-                    "employee_badge_number",
-                    "Corporate Employee Badge ID",
-                    "رقم البطاقة الوظيفية المؤسسية",
-                    "e.g. EMP-AHLY-1042",
-                    "مثال: EMP-AHLY-1042",
-                    "Text",
-                    true,
-                    0,
-                    null,
-                    null,
-                    1,
-                    admin.StaffCode ?? "EMP-AHLY-1042"
-                ),
-                new SetupCustomFieldDto(
-                    "executive_department",
-                    "Executive Division / Cost Center",
-                    "القطاع التنفيذي / مركز التكلفة",
-                    "e.g. Executive Commercial & Venue Operations",
-                    "مثال: العمليات التجارية والتنفيذية للمنشآت",
-                    "Text",
-                    true,
-                    0,
-                    null,
-                    null,
-                    2,
-                    "Executive Commercial & Venue Operations"
-                ),
-                new SetupCustomFieldDto(
-                    "office_location",
-                    "Primary Office / Desk Location",
-                    "المقر الرئيسي / موقع المكتب",
-                    "e.g. Cairo HQ — Tower A, Floor 4",
-                    "مثال: المقر الرئيسي بالقاهرة — برج أ، الطابق الرابع",
-                    "Text",
-                    false,
-                    0,
-                    null,
-                    null,
-                    3,
-                    "Cairo HQ — Tower A, Floor 4"
-                ),
-                new SetupCustomFieldDto(
-                    "emergency_contact",
-                    "Emergency Contact (Name & Phone)",
-                    "جهة الاتصال في حالات الطوارئ (الاسم والهاتف)",
-                    "e.g. Nadia Morgan (+20 100 555 8899)",
-                    "مثال: نادية مورغان (+20 100 555 8899)",
-                    "Text",
-                    false,
-                    1,
-                    null,
-                    null,
-                    4,
-                    "Nadia Morgan (+20 100 555 8899)"
-                ),
-            ];
-        }
+        var clubAffiliation =
+            principalContext.PrincipalKind == "PlatformAdmin"
+                ? principalContext.ControlPlaneLabel
+                : (mapped.ClubAffiliation ?? principalContext.ActiveTenantName);
 
         return new AccountDossierDto(
             mapped.Id,
@@ -162,14 +120,16 @@ public sealed class GetAccountDossierQueryHandler
             admin.ProfileImageUrl,
             mapped.StaffCode,
             mapped.Bio,
-            mapped.ClubAffiliation,
-            mapped.ActiveBranchName,
+            clubAffiliation,
+            principalContext.ActiveBranchName ?? mapped.ActiveBranchName,
             admin.IsAvailableForOperations,
-            pref.OperatingTimezone,
+            pref?.OperatingTimezone ?? "UTC",
             admin.CreatedAt,
             admin.LastLoginAt,
             clubDtos,
-            customFields
+            customFields,
+            admin.RowVersion,
+            principalContext
         );
     }
 }

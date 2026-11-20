@@ -27,6 +27,7 @@
     <PackageReference Include="AstraFlow.Mapper.Conventions" />
     <PackageReference Include="AstraFlow.Mapper.EntityFrameworkCore" />
     <PackageReference Include="AstraFlow.Mediator" />
+    <PackageReference Include="AstraFlow.OpenTelemetry" />
     <PackageReference Include="AstraFlow.Security" />
     <PackageReference Include="FluentValidation" Version="12.2.0" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
@@ -35,5 +36,14 @@
     <!-- Allowlist HTML sanitizer (AngleSharp-backed). Replaces the regex denylist that used to
          guard email bodies. See HtmlAllowlistSanitizer for why a denylist is the wrong shape. -->
     <PackageReference Include="HtmlSanitizer" Version="9.2.1039" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference
+      Include="AstraFlow.Generators"
+      OutputItemType="Analyzer"
+      ReferenceOutputAssembly="false"
+      PrivateAssets="all"
+    />
   </ItemGroup>
 </Project>

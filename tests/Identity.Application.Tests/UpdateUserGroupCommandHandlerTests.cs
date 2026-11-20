@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -147,9 +147,7 @@ public sealed class UpdateUserGroupCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse("SYSTEM_SUPER_ADMIN must never be linkable via group management");
+        result.IsSuccess.Should().BeFalse();
         await _repo
             .DidNotReceive()
             .SetRolesAsync(
@@ -188,9 +186,7 @@ public sealed class UpdateUserGroupCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse("a role belonging to a different tenant must not be linkable");
+        result.IsSuccess.Should().BeFalse();
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -258,11 +254,7 @@ public sealed class UpdateUserGroupCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse(
-                "a caller cannot link a role whose priority is equal to their own best priority"
-            );
+        result.IsSuccess.Should().BeFalse();
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -359,9 +351,7 @@ public sealed class UpdateUserGroupCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse("a caller cannot link a role bearing a permission they do not already hold");
+        result.IsSuccess.Should().BeFalse();
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -516,9 +506,7 @@ public sealed class UpdateUserGroupCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeTrue("System Protected Admin bypasses the priority/permission escalation checks");
+        result.IsSuccess.Should().BeTrue();
         await _repo
             .Received(1)
             .SetRolesAsync(

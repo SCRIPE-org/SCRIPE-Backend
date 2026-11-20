@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Compliance.Domain.Enums;
 using Compliance.Infrastructure.Persistence;
 using Compliance.Infrastructure.Providers;
@@ -66,9 +66,7 @@ public sealed class RetentionEnforcementHonestyTests
         ComplianceUserDataAnonymizer
             .OwnsCategory(nameof(RetentionCategory.ConsentRecords), out var parsed, out var reason)
             .Should()
-            .BeTrue(
-                "the ConsentRecords branch must be reachable from the string the job actually passes"
-            );
+            .BeTrue();
 
         parsed.Should().Be(RetentionCategory.ConsentRecords);
         reason.Should().BeNull();

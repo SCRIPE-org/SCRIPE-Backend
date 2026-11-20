@@ -106,7 +106,7 @@ public sealed partial class LinkPartyToLeadCommandHandler
                 );
             }
 
-            var targetPartyId = organizationPartyId ?? personPartyId;
+            var targetPartyId = personPartyId ?? organizationPartyId;
             if (targetPartyId.HasValue)
             {
                 if (!string.IsNullOrWhiteSpace(lead.Email))
@@ -157,7 +157,7 @@ public sealed partial class LinkPartyToLeadCommandHandler
     {
         if (organizationPartyId.HasValue)
         {
-            if (!accountId.HasValue && !lead.AccountId.HasValue)
+            if (!accountId.HasValue)
             {
                 var existingAccount = await _accountPartyRefRepository.GetByPartyIdAsync(
                     organizationPartyId.Value,
@@ -209,31 +209,28 @@ public sealed partial class LinkPartyToLeadCommandHandler
 
         if (personPartyId.HasValue)
         {
-            if (!lead.ConvertedContactId.HasValue)
+            var existingContact = await _contactPartyRefRepository.GetByPersonPartyIdAsync(
+                personPartyId.Value,
+                ct
+            );
+            if (existingContact != null)
             {
-                var existingContact = await _contactPartyRefRepository.GetByPersonPartyIdAsync(
-                    personPartyId.Value,
-                    ct
-                );
-                if (existingContact != null)
+                lead.ConvertedContactId = existingContact.Id;
+            }
+            else
+            {
+                var newContact = new CrmContactPartyRef
                 {
-                    lead.ConvertedContactId = existingContact.Id;
-                }
-                else
-                {
-                    var newContact = new CrmContactPartyRef
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = tenantId,
-                        PersonPartyId = personPartyId.Value,
-                        PrimaryAccountId = accountId ?? lead.AccountId,
-                        JobTitleSnapshot = null,
-                        OwnerUserId = lead.OwnerUserId ?? callerUserId,
-                        OwnerTeamId = lead.OwnerTeamId,
-                    };
-                    await _contactPartyRefRepository.AddAsync(newContact, ct);
-                    lead.ConvertedContactId = newContact.Id;
-                }
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    PersonPartyId = personPartyId.Value,
+                    PrimaryAccountId = accountId ?? lead.AccountId,
+                    JobTitleSnapshot = null,
+                    OwnerUserId = lead.OwnerUserId ?? callerUserId,
+                    OwnerTeamId = lead.OwnerTeamId,
+                };
+                await _contactPartyRefRepository.AddAsync(newContact, ct);
+                lead.ConvertedContactId = newContact.Id;
             }
 
             var hasPersonCorrelation = await _correlationRepository.ExistsAsync(
@@ -261,67 +258,5 @@ public sealed partial class LinkPartyToLeadCommandHandler
         }
 
         return accountId;
-    }
-
-    private async Task<Result<CrmLeadDto>> BuildReplayResponseAsync(
-        CrmIdempotencyReceipt existingReceipt,
-        Guid leadId,
-        Guid tenantId,
-        Guid callerUserId,
-        CancellationToken ct
-    )
-    {
-        var cachedLead = await _leadRepository.GetByIdAsync(leadId, ct);
-        if (cachedLead == null || cachedLead.IsDeleted || cachedLead.TenantId != tenantId)
-        {
-            return Error.NotFound("NotFound", "Lead was not found.");
-        }
-
-        var canViewCached = await _visibilityPolicy.CanViewRecordAsync(
-            cachedLead,
-            tenantId,
-            callerUserId,
-            Array.Empty<Guid>(),
-            DateTime.UtcNow,
-            CrmGrantEntityType.Lead,
-            ct
-        );
-
-        if (!canViewCached)
-        {
-            return Error.NotFound("NotFound", "Lead was not found.");
-        }
-
-        await _idempotencyStore.UpdateReplayAsync(existingReceipt.Id, DateTime.UtcNow, ct);
-        var replayRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
-            "crm.leads",
-            ct
-        );
-        return CrmLeadDtoMapper.MapToDto(
-            cachedLead,
-            replayRestricted,
-            _idEncryption,
-            isReplay: true
-        );
-    }
-
-    private static string ComputePayloadHash(LinkPartyToLeadCommand request)
-    {
-        var canonical = new
-        {
-            request.LeadId,
-            request.OrganizationPartyId,
-            request.PersonPartyId,
-            request.AccountId,
-            request.CreateMissingParties,
-        };
-        var json = JsonSerializer.Serialize(canonical);
-        return ComputeSha256(json);
-    }
-
-    private static string ComputeSha256(string input)
-    {
-        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(input));
-        return Convert.ToHexString(bytes).ToLowerInvariant();
     }
 }

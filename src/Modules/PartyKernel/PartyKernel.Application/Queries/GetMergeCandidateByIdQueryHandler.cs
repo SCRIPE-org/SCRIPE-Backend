@@ -4,6 +4,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using PartyKernel.Application.DTOs;
+using PartyKernel.Application.Mapping;
 using PartyKernel.Domain.Interfaces;
 
 namespace PartyKernel.Application.Queries;
@@ -15,17 +16,17 @@ public sealed class GetMergeCandidateByIdQueryHandler
     : IRequestHandler<GetMergeCandidateByIdQuery, Result<MergeCandidateResponse>>
 {
     private readonly IMergeCandidateRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
 
     public GetMergeCandidateByIdQueryHandler(
         IMergeCandidateRepository repository,
-        IMapper mapper,
+        SecureIdMapper ids,
         ILocalizer localizer
     )
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
         _l = localizer;
     }
 
@@ -49,6 +50,6 @@ public sealed class GetMergeCandidateByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("mergeCandidate"));
         }
 
-        return _mapper.Map<MergeCandidateResponse>(entity);
+        return entity.ToResponse(_ids);
     }
 }

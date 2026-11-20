@@ -5,29 +5,32 @@ using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Venue.Application.DTOs;
+using Venue.Application.Mapping;
 using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
 
-/// <summary>Handler for GetReservationsQuery.</summary>
 /// <summary>
-/// Represents the GetReservationsQueryHandler type.
+/// Handles paginated retrieval of reservations.
 /// </summary>
 public sealed class GetReservationsQueryHandler
     : IRequestHandler<GetReservationsQuery, Result<PagedResult<ReservationListResponse>>>
 {
     private readonly IReservationRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _secureIds;
     private readonly ILocalizer _l;
     private readonly ISchedulableResourceRepository _resources;
     private readonly IOperationalScopeAccessResolver _scopeGuard;
     private readonly ICurrentUser _currentUser;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GetReservationsQueryHandler"/> class.
+    /// </summary>
     public GetReservationsQueryHandler(
         IReservationRepository repository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
+        SecureIdMapper secureIds,
         ILocalizer localizer,
         ISchedulableResourceRepository resources,
         IOperationalScopeAccessResolver scopeGuard,
@@ -36,13 +39,16 @@ public sealed class GetReservationsQueryHandler
     {
         _repository = repository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _secureIds = secureIds;
         _l = localizer;
         _resources = resources;
         _scopeGuard = scopeGuard;
         _currentUser = currentUser;
     }
 
+    /// <summary>
+    /// Handles the <see cref="GetReservationsQuery"/> request.
+    /// </summary>
     public async Task<Result<PagedResult<ReservationListResponse>>> Handle(
         GetReservationsQuery request,
         CancellationToken ct
@@ -113,7 +119,7 @@ public sealed class GetReservationsQueryHandler
             ct
         );
 
-        var dtos = _mapper.Map<List<ReservationListResponse>>(items);
+        var dtos = items.Select(x => x.ToListResponse(_secureIds)).ToList();
         return new PagedResult<ReservationListResponse>(dtos, totalCount, page, pageSize);
     }
 }

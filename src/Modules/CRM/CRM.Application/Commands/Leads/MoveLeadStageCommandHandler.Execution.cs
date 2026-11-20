@@ -1,0 +1,210 @@
+using Core.Application.Common;
+using CRM.Application.DTOs.Workflows;
+using CRM.Application.Mapping;
+using CRM.Domain.Entities;
+
+namespace CRM.Application.Commands.Leads;
+
+/// <summary>
+/// Dynamic inputs, workflow evaluation, and deal conversion execution delegates for <see cref="MoveLeadStageCommandHandler"/>.
+/// </summary>
+public sealed partial class MoveLeadStageCommandHandler
+{
+    private Task<Error?> ApplyDynamicInputsAndVerifyPartiesAsync(
+        CrmLead lead,
+        MoveLeadStageCommand request,
+        Guid tenantId,
+        CancellationToken ct
+    ) =>
+        LeadStageDynamicInputApplier.ApplyDynamicInputsAndVerifyPartiesAsync(
+            lead,
+            request,
+            tenantId,
+            _idEncryption,
+            _accountPartyRefRepository,
+            _contactPartyRefRepository,
+            _partyReadService,
+            _tenantUserLookupReader,
+            ct
+        );
+
+    private async Task<Result<WorkflowEvaluationResult?>> EvaluateLeadWorkflowTransitionAsync(
+        CrmLead lead,
+        CrmPipeline? pipeline,
+        List<CrmPipelineStage> stages,
+        string currentStageKey,
+        CrmPipelineStage? targetStage,
+        MoveLeadStageCommand request,
+        string? userProvidedReason,
+        CancellationToken ct
+    )
+    {
+        if (
+            pipeline is null
+            || targetStage is null
+            || !WorkflowPipelineMapper.HasConfiguredTransitions(pipeline)
+        )
+            return (WorkflowEvaluationResult?)null;
+
+        var spec = WorkflowPipelineMapper.BuildSpec(pipeline, stages, out var referencedPerms);
+        var grantedPerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var perm in referencedPerms)
+        {
+            if (_currentUser.IsSystemProtectedAdmin || _currentUser.HasPermission(perm))
+                grantedPerms.Add(perm);
+        }
+
+        var hasVerifiedParty =
+            lead.VerifiedPartyId.HasValue
+            || lead.OrganizationPartyId.HasValue
+            || lead.PersonPartyId.HasValue
+            || lead.AccountId.HasValue;
+
+        var recordFields = BuildLeadRecordFields(lead, request.CustomFields);
+        var userRoles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (_currentUser.Roles != null)
+        {
+            foreach (var r in _currentUser.Roles)
+            {
+                if (!string.IsNullOrWhiteSpace(r))
+                    userRoles.Add(r.Trim());
+            }
+        }
+
+        var visitedStageKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            currentStageKey,
+        };
+        if (
+            recordFields.TryGetValue("visitedStageKeys", out var rawVisited)
+            && !string.IsNullOrWhiteSpace(rawVisited)
+        )
+        {
+            foreach (
+                var k in rawVisited.Split(
+                    ',',
+                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                )
+            )
+                visitedStageKeys.Add(k);
+        }
+
+        var allActivitiesCompleted = true;
+        if (_activityRepository != null)
+        {
+            var leadActivities = await _activityRepository.GetActivitiesByParentAsync(
+                lead.Id,
+                null,
+                null,
+                ct
+            );
+            if (
+                leadActivities is { Count: > 0 }
+                && leadActivities.Any(a =>
+                    !string.IsNullOrWhiteSpace(a.MetadataJson)
+                    && (
+                        a.MetadataJson.Contains(
+                            "\"status\":\"Open\"",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                        || a.MetadataJson.Contains(
+                            "\"isCompleted\":false",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
+                )
+            )
+            {
+                allActivitiesCompleted = false;
+            }
+        }
+
+        var hasManagerApproval =
+            _currentUser.IsSystemProtectedAdmin
+            || _currentUser.HasPermission("crm.opportunities.stage.override")
+            || _currentUser.HasPermission("crm.leads.approve");
+
+        var evalContext = new WorkflowEvaluationContext(
+            CurrentStageKey: currentStageKey,
+            TargetStageKey: targetStage.StageKey,
+            ActorUserId: _currentUser.Id,
+            LastTransitionActorUserId: lead.ModifiedBy ?? lead.QualifiedByUserId,
+            UserPermissions: grantedPerms,
+            UserRoles: userRoles,
+            VisitedStageKeys: visitedStageKeys,
+            HasVerifiedParty: hasVerifiedParty,
+            EstimatedAmount: lead.EstimatedValue,
+            AllActivitiesCompleted: allActivitiesCompleted,
+            HasManagerApproval: hasManagerApproval,
+            HasActiveQuote: false,
+            IsSystemOrApiTrigger: _currentUser.IsSystemProtectedAdmin,
+            Reason: userProvidedReason,
+            AuditNote: request.AuditNote?.Trim() ?? userProvidedReason,
+            RecordFields: recordFields,
+            RecordOwnerUserId: lead.OwnerUserId,
+            RecordCreatorUserId: lead.CreatedBy,
+            ApprovedByRoles: hasManagerApproval
+                ? userRoles
+                : new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            ValidateInputProvided: true,
+            TransitionId: request.TransitionId
+        );
+
+        var evalResult = _workflowEngine.EvaluateTransition(spec, evalContext);
+        if (!evalResult.IsAllowed)
+        {
+            var code = evalResult.ErrorCode ?? "CRM_WORKFLOW_TRANSITION_NOT_ALLOWED";
+            var msg = evalResult.ErrorMessage ?? "Lead workflow transition is not allowed.";
+            if (
+                code
+                is "CRM_WORKFLOW_TRANSITION_LOCKED"
+                    or "CRM_STAGE_OVERRIDE_FORBIDDEN"
+                    or "CRM_TRANSITION_API_ONLY"
+                    or "CRM_SEPARATION_OF_DUTIES"
+            )
+                return Error.Forbidden(code, msg);
+            return Error.Validation(code, msg);
+        }
+
+        return evalResult;
+    }
+
+    private Task ExecuteLeadPostActionsAsync(
+        CrmLead lead,
+        CrmPipelineStage? targetStage,
+        WorkflowEvaluationResult? evalResult,
+        Guid tenantId,
+        Guid callerUserId,
+        CancellationToken ct
+    ) =>
+        LeadWorkflowPostActionRunner.ExecuteLeadPostActionsAsync(
+            lead,
+            targetStage,
+            evalResult,
+            tenantId,
+            callerUserId,
+            _currentUser,
+            _activityRepository,
+            ct
+        );
+
+    private Task<Error?> ExecuteAtomicDealConversionAsync(
+        CrmLead lead,
+        MoveLeadStageCommand request,
+        Guid tenantId,
+        CancellationToken ct
+    ) =>
+        LeadAtomicDealConversionExecutor.ExecuteAtomicDealConversionAsync(
+            lead,
+            request,
+            tenantId,
+            _currentUser.Id ?? Guid.Empty,
+            _idEncryption,
+            _opportunityRepository,
+            _pipelineRepository,
+            _partyWriteFacade,
+            _accountPartyRefRepository,
+            _contactPartyRefRepository,
+            ct
+        );
+}

@@ -1,8 +1,8 @@
 using System.Reflection;
 using System.Security.Claims;
 using API.Controllers;
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
-using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -75,9 +75,9 @@ public sealed class FieldVersionsControllerTests
 
         var body = response
             .Should()
-            .BeOfType<OkObjectResult>()
+            .BeOfTypeAndWhich<OkObjectResult>()
             .Which.Value.Should()
-            .BeOfType<FieldVersionDraftResponse>()
+            .BeOfTypeAndWhich<FieldVersionDraftResponse>()
             .Subject;
 
         body.DraftVersionId.Should().Be(PrefixIdCodec.Prefix + draftId);
@@ -114,9 +114,9 @@ public sealed class FieldVersionsControllerTests
 
         var body = response
             .Should()
-            .BeOfType<OkObjectResult>()
+            .BeOfTypeAndWhich<OkObjectResult>()
             .Which.Value.Should()
-            .BeOfType<PublishFieldVersionResponse>()
+            .BeOfTypeAndWhich<PublishFieldVersionResponse>()
             .Subject;
 
         body.PublishedVersionId.Should().Be(PrefixIdCodec.Prefix + publishedId);
@@ -136,9 +136,9 @@ public sealed class FieldVersionsControllerTests
 
         var body = response
             .Should()
-            .BeOfType<OkObjectResult>()
+            .BeOfTypeAndWhich<OkObjectResult>()
             .Which.Value.Should()
-            .BeOfType<PublishFieldVersionResponse>()
+            .BeOfTypeAndWhich<PublishFieldVersionResponse>()
             .Subject;
 
         // Not an encrypted Guid.Empty: that would look like a resolvable id for a version that never
@@ -165,9 +165,9 @@ public sealed class FieldVersionsControllerTests
 
         var body = response
             .Should()
-            .BeOfType<BadRequestObjectResult>()
+            .BeOfTypeAndWhich<BadRequestObjectResult>()
             .Which.Value.Should()
-            .BeOfType<ErrorResponse>()
+            .BeOfTypeAndWhich<ErrorResponse>()
             .Subject;
 
         body.StatusCode.Should().Be(StatusCodes.Status400BadRequest);
@@ -312,9 +312,7 @@ public sealed class FieldVersionsControllerTests
             .GetPermissions()
             .SingleOrDefault(p => $"{p.Resource}.{p.Action}" == GatedPermission);
 
-        declared
-            .Should()
-            .NotBeNull($"{GatedPermission} must be declared, or no role can ever be granted it");
+        declared.Should().NotBeNull();
         declared!.PlatformOnly.Should().BeTrue();
         declared.RequiredModule.Should().Be("CustomFields");
     }
@@ -453,13 +451,17 @@ public sealed class FieldVersionsControllerTests
 
     private static void AssertError(IActionResult response, int expectedStatus, string expectedCode)
     {
-        var result = response.Should().BeAssignableTo<ObjectResult>().Subject;
+        var result = response.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
 
         result
             .StatusCode.Should()
             .Be(expectedStatus, "a handler refusal must surface as itself, never as a 500");
 
-        result.Value.Should().BeOfType<ErrorResponse>().Which.ErrorCode.Should().Be(expectedCode);
+        result
+            .Value.Should()
+            .BeOfTypeAndWhich<ErrorResponse>()
+            .Which.ErrorCode.Should()
+            .Be(expectedCode);
     }
 
     private static IAdminPermissionCache BuildPermissionCache(

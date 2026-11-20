@@ -27,6 +27,17 @@ public sealed class GetTenantPermissionsGroupedQueryHandler
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetTenantPermissionsGroupedQueryHandler"/>.
+    /// </summary>
+    /// <param name="tenantRepository">Repository for querying tenant aggregates and hierarchy relationships.</param>
+    /// <param name="tenantPermissionRepository">Repository for querying tenant-scoped permission pools.</param>
+    /// <param name="permissionRepository">Repository for querying permission definitions.</param>
+    /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
+    /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
+    /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
     public GetTenantPermissionsGroupedQueryHandler(
         ITenantRepository tenantRepository,
         ITenantPermissionRepository tenantPermissionRepository,
@@ -48,6 +59,12 @@ public sealed class GetTenantPermissionsGroupedQueryHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetTenantPermissionsGroupedQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<List<PermissionModuleGroup>>> Handle(
         GetTenantPermissionsGroupedQuery request,
         CancellationToken ct

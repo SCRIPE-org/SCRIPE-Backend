@@ -7,6 +7,9 @@ namespace Identity.Application.Commands.Workspace;
 /// </summary>
 public sealed class UpdateWorkspaceCommandValidator : AbstractValidator<UpdateWorkspaceCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="UpdateWorkspaceCommandValidator"/> class.
+    /// </summary>
     public UpdateWorkspaceCommandValidator()
     {
         RuleFor(v => v.Id).NotEmpty();

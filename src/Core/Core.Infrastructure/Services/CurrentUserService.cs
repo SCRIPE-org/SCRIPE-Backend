@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Constants;
+using Core.Application.DataExchange;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 
@@ -50,30 +51,48 @@ public class CurrentUserService : ICurrentUser
     private HashSet<string>? _cachedPermissions;
     private IReadOnlyDictionary<string, List<string>>? _cachedRestrictedFields;
     private IReadOnlyDictionary<string, string>? _cachedPermissionScopes;
+    private DataTransferActorSnapshot? _cachedAmbientSnapshot;
     private bool? _cachedIsSystemProtected;
     private bool _isResolvingPermissions;
 
     private ClaimsPrincipal? User => _httpContextAccessor.HttpContext?.User;
 
+    private bool IsPersonalAccessToken =>
+        string.Equals(User?.FindFirst("auth_method")?.Value, "pat", StringComparison.Ordinal);
+
+    private HashSet<string> GetPatScopes() =>
+        User?.Claims.Where(c => c.Type == "pat_scope" && !string.IsNullOrWhiteSpace(c.Value))
+            .Select(c => c.Value)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase)
+        ?? [];
+
+    private DataTransferActorSnapshot? Ambient =>
+        _httpContextAccessor.HttpContext is null ? DataExchangeAmbientContext.Current : null;
+
     public Guid? Id
     {
         get
         {
+            if (Ambient is { } ambient)
+                return ambient.UserId;
             var id = User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             return Guid.TryParse(id, out var result) ? result : null;
         }
     }
 
-    public string? Username => User?.FindFirst(ClaimTypes.Name)?.Value;
+    public string? Username => Ambient?.Username ?? User?.FindFirst(ClaimTypes.Name)?.Value;
 
-    public bool IsAuthenticated => User?.Identity?.IsAuthenticated ?? false;
+    public bool IsAuthenticated =>
+        Ambient is not null || (User?.Identity?.IsAuthenticated ?? false);
 
-    public bool IsAdmin => User?.FindFirst("admin")?.Value == "true";
+    public bool IsAdmin => Ambient?.IsAdmin ?? (User?.FindFirst("admin")?.Value == "true");
 
     private Guid? _claimTenantId
     {
         get
         {
+            if (Ambient is { } ambient)
+                return ambient.ClaimTenantId;
             var tenantId = User?.FindFirst("tenantId")?.Value;
             return Guid.TryParse(tenantId, out var result) ? result : null;
         }
@@ -119,12 +138,22 @@ public class CurrentUserService : ICurrentUser
     /// </summary>
     public Guid? ClaimTenantId => _claimTenantId;
 
-    public string? TenantHierarchyPath => User?.FindFirst("hierarchy_path")?.Value;
+    public string? TenantHierarchyPath =>
+        Ambient?.TenantHierarchyPath ?? User?.FindFirst("hierarchy_path")?.Value;
 
     public bool IncludeChildTenants
     {
         get
         {
+            if (Ambient is { } ambient)
+                return !ambient.IsMembershipContext
+                    && ambient.IncludeChildTenants
+                    && !string.IsNullOrEmpty(ambient.TenantHierarchyPath);
+
+            // Standing TenantMembership grants access solely to the explicit MemberTenantId, never descendants.
+            if (IsMembershipContext)
+                return false;
+
             // Security: Only allow hierarchy mode if user HAS a hierarchy path (from InheritToChildren role)
             if (string.IsNullOrEmpty(TenantHierarchyPath))
                 return false;
@@ -135,7 +164,22 @@ public class CurrentUserService : ICurrentUser
         }
     }
 
-    public bool IsSuperAdmin => HasRole("SUPER_ADMIN") || HasRole("SYSTEM_SUPER_ADMIN");
+    public bool IsSuperAdmin =>
+        !IsMembershipContext && (HasRole("SUPER_ADMIN") || HasRole("SYSTEM_SUPER_ADMIN"));
+
+    public bool IsMembershipContext =>
+        Ambient?.IsMembershipContext
+        ?? (
+            _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                TenantContextRequestItemKeys.ValidatedContextMode,
+                out var modeObj
+            ) == true
+            && string.Equals(
+                modeObj as string,
+                TenantContextRequestItemKeys.MembershipMode,
+                StringComparison.Ordinal
+            )
+        );
 
     /// <summary>
     /// The ONE system protected admin who bypasses everything.
@@ -146,6 +190,12 @@ public class CurrentUserService : ICurrentUser
     {
         get
         {
+            if (Ambient is { } ambient)
+                return ambient.IsSystemProtectedAdmin;
+
+            if (IsPersonalAccessToken)
+                return false;
+
             if (!Id.HasValue)
                 return false;
             if (_cachedIsSystemProtected.HasValue)
@@ -165,21 +215,77 @@ public class CurrentUserService : ICurrentUser
     {
         get
         {
+            if (Ambient is { } ambient)
+            {
+                var ambientPermissions = GetAmbientPermissions(ambient);
+                return
+                    ambient.IsSystemProtectedAdmin
+                    || ambient.IsMembershipContext
+                    || (
+                        ambient.ContextTenantId.HasValue
+                        && ambient.ContextTenantId == ambient.ClaimTenantId
+                    )
+                    || ambientPermissions.Contains("tenants.drill_down")
+                    || ambientPermissions.Contains("identity_context.switch")
+                    ? ambient.ContextTenantId
+                    : null;
+            }
+
             var context = _httpContextAccessor.HttpContext;
-            if (context is null || !HasPermission("tenants.drill_down"))
+            if (
+                context is null
+                || !context.Items.TryGetValue(
+                    TenantContextRequestItemKeys.ValidatedTenantId,
+                    out var value
+                )
+                || value is not Guid tenantId
+                || tenantId == Guid.Empty
+            )
             {
                 return null;
             }
 
-            // Only TenantContextMiddleware may set this item after validating the
-            // encrypted header and tenant hierarchy or a live explicit grant.
-            return
+            // Read middleware-validated context mode directly from HttpContext.Items so
+            // membership-scoped Permissions never recurse back through HasPermission -> ContextTenantId.
+            if (
                 context.Items.TryGetValue(
-                    TenantContextRequestItemKeys.ValidatedTenantId,
-                    out var value
+                    TenantContextRequestItemKeys.ValidatedContextMode,
+                    out var modeObj
+                ) && modeObj is string mode
+            )
+            {
+                if (
+                    string.Equals(
+                        mode,
+                        TenantContextRequestItemKeys.MembershipMode,
+                        StringComparison.Ordinal
+                    )
                 )
-                && value is Guid tenantId
-                && tenantId != Guid.Empty
+                {
+                    return tenantId;
+                }
+
+                if (
+                    string.Equals(
+                        mode,
+                        TenantContextRequestItemKeys.DrillDownMode,
+                        StringComparison.Ordinal
+                    )
+                )
+                {
+                    return IsSystemProtectedAdmin || HasHomePermissionInternal("tenants.drill_down")
+                        ? tenantId
+                        : null;
+                }
+
+                return null;
+            }
+
+            // Fallback when unit tests populate ValidatedTenantId directly in HttpContext.Items.
+            return
+                IsSystemProtectedAdmin
+                || HasHomePermissionInternal("tenants.drill_down")
+                || HasHomePermissionInternal("identity_context.switch")
                 ? tenantId
                 : null;
         }
@@ -191,8 +297,27 @@ public class CurrentUserService : ICurrentUser
     {
         get
         {
+            if (Ambient is { } ambient)
+            {
+                SyncAmbientCache(ambient);
+                _cachedRoles ??= ambient.Roles;
+                return _cachedRoles;
+            }
+
             if (!Id.HasValue)
                 return [];
+
+            if (
+                _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                    TenantContextRequestItemKeys.EffectiveRoles,
+                    out var effectiveRolesObj
+                ) == true
+                && effectiveRolesObj is IEnumerable<string> effectiveRoles
+            )
+            {
+                return effectiveRoles;
+            }
+
             if (_cachedRoles != null)
                 return _cachedRoles;
 
@@ -210,8 +335,26 @@ public class CurrentUserService : ICurrentUser
     {
         get
         {
+            if (Ambient is { } ambient)
+                return GetAmbientPermissions(ambient);
+
             if (!Id.HasValue)
                 return [];
+
+            if (IsPersonalAccessToken)
+                return _cachedPermissions ??= GetPatScopes();
+
+            if (
+                _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                    TenantContextRequestItemKeys.EffectivePermissions,
+                    out var effectivePermsObj
+                ) == true
+                && effectivePermsObj is HashSet<string> effectivePermissions
+            )
+            {
+                return effectivePermissions;
+            }
+
             if (_cachedPermissions != null)
                 return _cachedPermissions;
 
@@ -233,8 +376,38 @@ public class CurrentUserService : ICurrentUser
 
     private bool HasPermissionInternal(string permission)
     {
+        if (Ambient is { } ambient)
+            return GetAmbientPermissions(ambient).Contains(permission);
+
         if (!Id.HasValue)
             return false;
+
+        if (IsPersonalAccessToken)
+            return (_cachedPermissions ??= GetPatScopes()).Contains(permission);
+
+        if (
+            _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                TenantContextRequestItemKeys.EffectivePermissions,
+                out var effectivePermsObj
+            ) == true
+            && effectivePermsObj is HashSet<string> effectivePermissions
+        )
+        {
+            return effectivePermissions.Contains(permission);
+        }
+
+        return HasHomePermissionInternal(permission);
+    }
+
+    private bool HasHomePermissionInternal(string permission)
+    {
+        if (Ambient is { } ambient)
+            return GetAmbientPermissions(ambient).Contains(permission);
+
+        if (!Id.HasValue)
+            return false;
+        if (IsPersonalAccessToken)
+            return (_cachedPermissions ??= GetPatScopes()).Contains(permission);
         if (_cachedPermissions != null)
             return _cachedPermissions.Contains(permission);
 
@@ -248,6 +421,27 @@ public class CurrentUserService : ICurrentUser
         }
 
         return false;
+    }
+
+    private HashSet<string> GetAmbientPermissions(DataTransferActorSnapshot ambient)
+    {
+        SyncAmbientCache(ambient);
+
+        return _cachedPermissions ??= (
+            ambient.EffectivePermissions ?? ambient.Permissions
+        ).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private void SyncAmbientCache(DataTransferActorSnapshot ambient)
+    {
+        if (!ReferenceEquals(_cachedAmbientSnapshot, ambient))
+        {
+            _cachedAmbientSnapshot = ambient;
+            _cachedRoles = null;
+            _cachedPermissions = null;
+            _cachedRestrictedFields = null;
+            _cachedPermissionScopes = null;
+        }
     }
 
     public bool HasPermissionForTenant(string permission, Guid? targetTenantId)
@@ -290,6 +484,10 @@ public class CurrentUserService : ICurrentUser
         // Exact tenant match
         if (effectiveTenant == targetTenantId)
             return true;
+
+        // Standing TenantMembership grants access solely to the explicit MemberTenantId, never descendants.
+        if (IsMembershipContext)
+            return false;
 
         // Hierarchy-based access: check if target is a child tenant
         if (
@@ -337,7 +535,18 @@ public class CurrentUserService : ICurrentUser
     {
         get
         {
-            if (!Id.HasValue)
+            if (Ambient is { } ambient && ambient.RestrictedFields is not null)
+            {
+                SyncAmbientCache(ambient);
+                _cachedRestrictedFields ??= ambient.RestrictedFields.ToDictionary(
+                    kv => kv.Key,
+                    kv => kv.Value.ToList(),
+                    StringComparer.OrdinalIgnoreCase
+                );
+                return _cachedRestrictedFields;
+            }
+
+            if (!Id.HasValue || Id.Value == Guid.Empty)
                 return new Dictionary<string, List<string>>();
             if (_isResolvingPermissions)
                 return new Dictionary<string, List<string>>();
@@ -365,7 +574,18 @@ public class CurrentUserService : ICurrentUser
     {
         get
         {
-            if (!Id.HasValue)
+            if (Ambient is { } ambient && ambient.PermissionScopes is not null)
+            {
+                SyncAmbientCache(ambient);
+                _cachedPermissionScopes ??= ambient.PermissionScopes.ToDictionary(
+                    kv => kv.Key,
+                    kv => kv.Value,
+                    StringComparer.OrdinalIgnoreCase
+                );
+                return _cachedPermissionScopes;
+            }
+
+            if (!Id.HasValue || Id.Value == Guid.Empty)
                 return new Dictionary<string, string>();
             if (_isResolvingPermissions)
                 return new Dictionary<string, string>();
@@ -390,11 +610,13 @@ public class CurrentUserService : ICurrentUser
     /// Handles X-Forwarded-For when behind a reverse proxy (if ForwardedHeaders middleware is enabled).
     /// </summary>
     public string? IpAddress =>
-        _httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
+        Ambient?.IpAddress
+        ?? _httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
 
     /// <summary>
     /// Client User-Agent from Request headers.
     /// </summary>
     public string? UserAgent =>
-        _httpContextAccessor.HttpContext?.Request.Headers.UserAgent.ToString();
+        Ambient?.UserAgent
+        ?? _httpContextAccessor.HttpContext?.Request.Headers.UserAgent.ToString();
 }

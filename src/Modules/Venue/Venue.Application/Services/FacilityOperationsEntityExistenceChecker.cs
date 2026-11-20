@@ -15,6 +15,7 @@ public sealed class FacilityOperationsEntityExistenceChecker(
     IFacilityResourceProfileRepository facilityResourceProfiles
 ) : IEntityExistenceChecker
 {
+    /// <inheritdoc />
     public IReadOnlyList<string> HandledKeys { get; } =
     [
         "venue.venue-profile",
@@ -25,6 +26,7 @@ public sealed class FacilityOperationsEntityExistenceChecker(
         "facilityoperations.facility-resource-profile",
     ];
 
+    /// <inheritdoc />
     public async Task<bool> ExistsAsync(
         string entityTypeKey,
         Guid entityId,
@@ -51,6 +53,7 @@ public sealed class FacilityOperationsEntityExistenceChecker(
         };
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
         string entityTypeKey,
         IReadOnlyCollection<Guid> entityIds,

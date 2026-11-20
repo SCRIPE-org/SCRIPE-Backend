@@ -1,5 +1,5 @@
-using System.Text.RegularExpressions;
-using AwesomeAssertions;
+﻿using System.Text.RegularExpressions;
+using AstraFlow.Assertions;
 
 namespace Core.Application.Tests;
 
@@ -31,17 +31,11 @@ namespace Core.Application.Tests;
 /// legitimate cross-module ownership choice, not a defect, so the correct invariant is
 /// "declared somewhere," not "declared by the enforcing module."
 /// </summary>
-public sealed class AllControllersPermissionEnforcementCatalogParityTests
+public sealed partial class AllControllersPermissionEnforcementCatalogParityTests
 {
-    private static readonly Regex PermissionRequiredCall = new(
-        @"\[PermissionRequired\(\s*""([^""]+)""\s*\)\]",
-        RegexOptions.Compiled
-    );
+    private static readonly Regex PermissionRequiredCall = MyRegex();
 
-    private static readonly Regex BelongsToModule = new(
-        @"\[BelongsToModule\(\s*""([^""]+)""\s*\)\]",
-        RegexOptions.Compiled
-    );
+    private static readonly Regex BelongsToModule = MyRegex1();
 
     /// <summary>
     /// Matches a PermissionDefinition catalog entry in EITHER style found across this
@@ -57,15 +51,9 @@ public sealed class AllControllersPermissionEnforcementCatalogParityTests
     /// permission is undeclared" result — investigated by reading
     /// IdentityPermissionProvider.cs directly rather than trusting the test's own output.
     /// </summary>
-    private static readonly Regex CatalogEntry = new(
-        @"new(?:\s+PermissionDefinition)?\s*\(\s*(?:Resource:\s*)?""([^""]+)""\s*,\s*(?:Action:\s*)?""([^""]+)""",
-        RegexOptions.Compiled
-    );
+    private static readonly Regex CatalogEntry = MyRegex2();
 
-    private static readonly Regex ProviderClassDeclaration = new(
-        @"class\s+\w+\s*:\s*[^{]*\bIModulePermissionProvider\b|class\s+\w*PermissionProvider\b",
-        RegexOptions.Compiled
-    );
+    private static readonly Regex ProviderClassDeclaration = MyRegex3();
 
     private static string FindRepoRoot()
     {
@@ -97,8 +85,8 @@ public sealed class AllControllersPermissionEnforcementCatalogParityTests
         var controllersRoot = Path.Combine(repoRoot, "src", "Host", "API", "Controllers");
         var modulesRoot = Path.Combine(repoRoot, "src", "Modules");
 
-        Directory.Exists(controllersRoot).Should().BeTrue($"expected {controllersRoot} to exist");
-        Directory.Exists(modulesRoot).Should().BeTrue($"expected {modulesRoot} to exist");
+        Directory.Exists(controllersRoot).Should().BeTrue();
+        Directory.Exists(modulesRoot).Should().BeTrue();
 
         var declared = new HashSet<string>();
         foreach (var file in Directory.GetFiles(modulesRoot, "*.cs", SearchOption.AllDirectories))
@@ -176,4 +164,22 @@ public sealed class AllControllersPermissionEnforcementCatalogParityTests
         }
         return line;
     }
+
+    [GeneratedRegex(@"\[PermissionRequired\(\s*""([^""]+)""\s*\)\]", RegexOptions.Compiled)]
+    private static partial Regex MyRegex();
+
+    [GeneratedRegex(@"\[BelongsToModule\(\s*""([^""]+)""\s*\)\]", RegexOptions.Compiled)]
+    private static partial Regex MyRegex1();
+
+    [GeneratedRegex(
+        @"new(?:\s+PermissionDefinition)?\s*\(\s*(?:Resource:\s*)?""([^""]+)""\s*,\s*(?:Action:\s*)?""([^""]+)""",
+        RegexOptions.Compiled
+    )]
+    private static partial Regex MyRegex2();
+
+    [GeneratedRegex(
+        @"class\s+\w+\s*:\s*[^{]*\bIModulePermissionProvider\b|class\s+\w*PermissionProvider\b",
+        RegexOptions.Compiled
+    )]
+    private static partial Regex MyRegex3();
 }

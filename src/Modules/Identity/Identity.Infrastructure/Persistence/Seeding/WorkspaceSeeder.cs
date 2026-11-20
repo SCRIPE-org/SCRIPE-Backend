@@ -22,6 +22,14 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// </summary>
 public static class WorkspaceSeeder
 {
+    /// <summary>
+    /// Synchronizes system workspace definitions from all registered menu providers.
+    /// </summary>
+    /// <param name="context">The Identity database context.</param>
+    /// <param name="providers">All registered module menu providers.</param>
+    /// <param name="logger">The logger instance.</param>
+    /// <param name="ct">A cancellation token.</param>
+    /// <returns>A task representing the asynchronous synchronization operation.</returns>
     public static async Task SyncAsync(
         IdentityDbContext context,
         IEnumerable<IModuleMenuProvider> providers,

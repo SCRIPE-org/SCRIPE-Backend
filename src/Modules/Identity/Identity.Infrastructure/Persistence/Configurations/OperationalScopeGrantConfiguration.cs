@@ -10,6 +10,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 public sealed class OperationalScopeGrantConfiguration
     : IEntityTypeConfiguration<OperationalScopeGrant>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<OperationalScopeGrant> builder)
     {
         builder.HasKey(g => g.Id);

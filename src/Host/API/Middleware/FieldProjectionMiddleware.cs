@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using API.Filters;
 using Core.Application.Abstractions;
+using Core.Application.DataExchange;
 
 namespace API.Middleware;
 
@@ -307,6 +308,16 @@ public class FieldProjectionMiddleware
         // A JSON response was handled above. An empty content type is a body-less response
         // (204/304), which carries no fields to strip.
         if (contentType.Length == 0 || contentType.Contains("application/json"))
+        {
+            return;
+        }
+
+        // DataTransfer and other streaming handlers that explicitly enforce IRestrictedFieldsResolver
+        // + ICustomFieldRestrictionResolver on cell output set this per-request flag.
+        if (
+            context.Items.TryGetValue(FieldLevelSecurityKeys.SelfEnforced, out var selfEnforced)
+            && selfEnforced is true
+        )
         {
             return;
         }

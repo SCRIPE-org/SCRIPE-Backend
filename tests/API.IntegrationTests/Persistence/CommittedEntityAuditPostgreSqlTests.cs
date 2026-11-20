@@ -1,4 +1,4 @@
-using System.Data.Common;
+﻿using System.Data.Common;
 using System.Net;
 using System.Text.Json;
 using Core.Application.Abstractions;
@@ -1021,9 +1021,7 @@ public sealed class IdentityPostgreSqlOutboxInitializerTests
         {
             // The schema name is generated in this test and contains only a fixed prefix plus a GUID.
             await using var cleanup = CreateProbeContext(connectionString, schema);
-            await cleanup.Database.ExecuteSqlRawAsync(
-                $"DROP SCHEMA IF EXISTS \"{schema}\" CASCADE;"
-            );
+            await cleanup.Database.ExecuteSqlAsync($"DROP SCHEMA IF EXISTS \"{schema}\" CASCADE;");
         }
     }
 

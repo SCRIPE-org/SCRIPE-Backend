@@ -24,6 +24,9 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateRoleCommandHandler"/> class.
+    /// </summary>
     public CreateRoleCommandHandler(
         IRoleRepository roleRepository,
         IAdminRepository adminRepository,
@@ -47,6 +50,9 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the create role operation.
+    /// </summary>
     public async Task<Result<string>> Handle(CreateRoleCommand request, CancellationToken ct)
     {
         // NOTE: code prefix logic is applied AFTER tenantId validation below
@@ -138,8 +144,8 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
         }
         var code = $"{prefix}_{request.Code}".ToUpperInvariant();
 
-        // Check for duplicate code AFTER prefix is applied
-        if (await _roleRepository.CodeExistsAsync(code, null, ct))
+        // Check for duplicate code AFTER prefix is applied, scoped explicitly to target tenantId
+        if (await _roleRepository.CodeExistsAsync(code, tenantId, excludeId: null, ct))
         {
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("role"));
         }

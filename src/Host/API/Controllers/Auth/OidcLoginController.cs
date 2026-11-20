@@ -2,11 +2,13 @@ using System.Security.Claims;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Settings;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Queries.GetOidcIdentity;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 
 namespace API.Controllers;
 
@@ -29,15 +31,24 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [BelongsToModule("Auth")]
 [EnableRateLimiting("Login")]
-public class OidcLoginController : ControllerBase
+public sealed class OidcLoginController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly IConfiguration _configuration;
+    private readonly IOptions<BrandingSettings>? _brandingOptions;
 
-    public OidcLoginController(ISender mediator, IConfiguration configuration)
+    /// <summary>
+    /// Initializes a new instance of <see cref="OidcLoginController"/>.
+    /// </summary>
+    public OidcLoginController(
+        ISender mediator,
+        IConfiguration configuration,
+        IOptions<BrandingSettings>? brandingOptions = null
+    )
     {
         _mediator = mediator;
         _configuration = configuration;
+        _brandingOptions = brandingOptions;
     }
 
     /// <summary>
@@ -50,19 +61,18 @@ public class OidcLoginController : ControllerBase
     {
         var frontendUrl = _configuration["OpenIddict:FrontendBaseUrl"] ?? "http://localhost:3000";
 
-        // ─── Step 1: Check for existing refresh token cookie ───
+        // Step 1: Check for existing refresh token cookie
         // (set by the SPA's CookieAuthMiddleware when user logged in)
-        var cookieName =
-            HttpContext
-                .RequestServices.GetService<Microsoft.Extensions.Options.IOptions<Core.Application.Settings.BrandingSettings>>()
-                ?.Value.RefreshTokenCookie
-            ?? "scr_refresh_token";
+        var cookieName = _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
         var refreshTokenValue = Request.Cookies[cookieName];
 
         if (!string.IsNullOrEmpty(refreshTokenValue))
         {
             // Execute CQRS Query to validate token and fetch claims
-            var result = await _mediator.Send(new GetOidcIdentityQuery(refreshTokenValue));
+            var result = await _mediator.Send(
+                new GetOidcIdentityQuery(refreshTokenValue),
+                HttpContext.RequestAborted
+            );
 
             if (result.IsSuccess && result.Value != null)
             {
@@ -112,8 +122,10 @@ public class OidcLoginController : ControllerBase
         //   /oidc/login → creates OidcSession cookie → /connect/authorize?... (success)
 
         var backendHost = $"{Request.Scheme}://{Request.Host}";
+        var safeReturnUrl =
+            !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? returnUrl : "/";
         var oidcLoginCallback =
-            $"{backendHost}/oidc/login?returnUrl={Uri.EscapeDataString(returnUrl ?? "/")}";
+            $"{backendHost}/oidc/login?returnUrl={Uri.EscapeDataString(safeReturnUrl)}";
         var spaLoginUrl = $"{frontendUrl}/login?redirect={Uri.EscapeDataString(oidcLoginCallback)}";
 
         return Redirect(spaLoginUrl);

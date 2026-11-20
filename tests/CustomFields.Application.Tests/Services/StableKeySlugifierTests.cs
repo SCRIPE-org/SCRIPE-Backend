@@ -1,4 +1,4 @@
-using CustomFields.Application.Helpers;
+﻿using CustomFields.Application.Helpers;
 
 namespace CustomFields.Application.Tests.Services;
 
@@ -16,12 +16,11 @@ namespace CustomFields.Application.Tests.Services;
 /// <c>^[a-z][a-z0-9_]*$</c> the create request enforces, because a backfilled key and a hand-authored
 /// one land in the same column and are compared with each other.
 /// </summary>
-public sealed class StableKeySlugifierTests
+public sealed partial class StableKeySlugifierTests
 {
     private const string Seed = "0123456789abcdef";
 
-    private static bool MatchesGrammar(string value) =>
-        System.Text.RegularExpressions.Regex.IsMatch(value, "^[a-z][a-z0-9_]*$");
+    private static bool MatchesGrammar(string value) => MyRegex().IsMatch(value);
 
     // ── The grammar ─────────────────────────────────────────────────────────────────────────────
 
@@ -213,4 +212,7 @@ public sealed class StableKeySlugifierTests
 
         StableKeySlugifier.MakeUnique("contact_details", taken).Should().Be("contact_details");
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex("^[a-z][a-z0-9_]*$")]
+    private static partial System.Text.RegularExpressions.Regex MyRegex();
 }

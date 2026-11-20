@@ -26,8 +26,18 @@ public sealed record UpdateMenuItemCommand(
     bool RequiresTenantContext = false
 ) : ICommand, IInvalidatesCache, IIdempotentCommand
 {
+    /// <summary>
+    /// Gets or sets the idempotency key for deduplicating retried requests.
+    /// </summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
+    /// <summary>
+    /// Gets or sets the concurrency token used for optimistic locking.
+    /// </summary>
     public byte[]? RowVersion { get; set; }
 
-    public string[] CachePrefixesToInvalidate => ["MenuItems:", "MyMenu:"];
+    /// <summary>
+    /// Gets the cache key prefixes invalidated when this command completes.
+    /// </summary>
+    public string[] CachePrefixesToInvalidate => ["MenuItems:", "AuthorizedNavigation:"];
 }

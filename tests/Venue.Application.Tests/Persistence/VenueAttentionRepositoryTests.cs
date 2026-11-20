@@ -1,4 +1,4 @@
-﻿using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
 using Venue.Infrastructure.Persistence.Repositories;

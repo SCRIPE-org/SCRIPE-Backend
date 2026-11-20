@@ -27,10 +27,14 @@ namespace API.Controllers;
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
-public class BookingHoldsController : ControllerBase
+public sealed class BookingHoldsController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BookingHoldsController"/> class.
+    /// </summary>
+    /// <param name="mediator">AstraFlow request sender used to dispatch booking hold queries and commands.</param>
     public BookingHoldsController(ISender mediator)
     {
         _mediator = mediator;

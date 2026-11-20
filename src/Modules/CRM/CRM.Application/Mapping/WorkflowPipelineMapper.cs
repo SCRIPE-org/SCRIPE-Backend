@@ -63,6 +63,16 @@ public static partial class WorkflowPipelineMapper
                 }
 
                 var stageProps = ParseRuleParams(s.PropertiesJson);
+                var allowInbound = false;
+                if (
+                    stageProps != null
+                    && stageProps.TryGetValue("allowInboundFromAny", out var aifaStr)
+                )
+                {
+                    allowInbound =
+                        string.Equals(aifaStr, "true", StringComparison.OrdinalIgnoreCase)
+                        || aifaStr == "1";
+                }
 
                 return new WorkflowStageSpec(
                     StageKey: s.StageKey,
@@ -74,7 +84,8 @@ public static partial class WorkflowPipelineMapper
                     SlaTargetDays: s.SlaTargetDays ?? 0,
                     TriggersDealConversion: s.TriggerDealConversion,
                     RequiredExitFields: exitFields,
-                    Properties: stageProps
+                    Properties: stageProps,
+                    AllowInboundFromAny: allowInbound
                 );
             })
             .ToList();
@@ -87,6 +98,7 @@ public static partial class WorkflowPipelineMapper
 
         if (pipeline.Transitions is { Count: > 0 })
         {
+            var matchedJsonIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var relTr in pipeline.Transitions)
             {
                 var fromKeys = ParseStringArray(relTr.FromStageKeysJson);
@@ -112,16 +124,38 @@ public static partial class WorkflowPipelineMapper
                     }
                 }
 
-                var matchingJson = jsonTransitions.FirstOrDefault(jt =>
-                    string.Equals(
-                        jt.ToStageKey,
-                        relTr.ToStageKey,
-                        StringComparison.OrdinalIgnoreCase
+                var matchingJson =
+                    jsonTransitions.FirstOrDefault(jt =>
+                        !matchedJsonIds.Contains(jt.Id)
+                        && (
+                            string.Equals(
+                                jt.Id,
+                                relTr.Id.ToString(),
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                            || string.Equals(
+                                jt.NameEn,
+                                relTr.NameEn,
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
                     )
-                    && jt.FromStageKeys.Any(fk =>
-                        fromKeys.Contains(fk, StringComparer.OrdinalIgnoreCase)
-                    )
-                );
+                    ?? jsonTransitions.FirstOrDefault(jt =>
+                        !matchedJsonIds.Contains(jt.Id)
+                        && string.Equals(
+                            jt.ToStageKey,
+                            relTr.ToStageKey,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                        && jt.FromStageKeys.Any(fk =>
+                            fromKeys.Contains(fk, StringComparer.OrdinalIgnoreCase)
+                        )
+                    );
+
+                if (matchingJson != null)
+                {
+                    matchedJsonIds.Add(matchingJson.Id);
+                }
 
                 var allowRollback = matchingJson?.AllowRollback ?? true;
                 if (matchingJson?.Rules is { Count: > 0 })
@@ -153,7 +187,12 @@ public static partial class WorkflowPipelineMapper
                         DomainEventKey: relTr.DomainEventKey,
                         AllowRollback: allowRollback,
                         Rules: ruleSpecs,
-                        Properties: ParseRuleParams(relTr.PropertiesJson)
+                        Properties: ParseRuleParams(relTr.PropertiesJson),
+                        SourcePort: relTr.SourcePort ?? matchingJson?.SourcePort,
+                        TargetPort: relTr.TargetPort ?? matchingJson?.TargetPort,
+                        Direction: string.IsNullOrWhiteSpace(relTr.Direction)
+                            ? (matchingJson?.Direction ?? "forward")
+                            : relTr.Direction
                     )
                 );
             }

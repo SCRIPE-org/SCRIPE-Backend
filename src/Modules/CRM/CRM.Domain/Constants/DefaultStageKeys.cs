@@ -22,8 +22,14 @@ public static class DefaultStageKeys
     /// <summary>Negotiation stage key identifier.</summary>
     public const string Negotiation = "default.negotiation";
 
+    /// <summary>Closed Won terminal stage key identifier.</summary>
+    public const string ClosedWon = "default.closed_won";
+
+    /// <summary>Closed Lost terminal stage key identifier.</summary>
+    public const string ClosedLost = "default.closed_lost";
+
     /// <summary>
-    /// Complete ordered collection of all 5 default stage keys.
+    /// Complete ordered collection of all 5 active default stage keys.
     /// </summary>
     public static readonly IReadOnlyList<string> All = new[]
     {
@@ -32,5 +38,19 @@ public static class DefaultStageKeys
         SolutionFit,
         Proposal,
         Negotiation,
+    };
+
+    /// <summary>
+    /// Canonical 7-stage collection including Won and Lost terminal stages.
+    /// </summary>
+    public static readonly IReadOnlyList<string> CanonicalWithTerminals = new[]
+    {
+        Discovery,
+        Qualification,
+        SolutionFit,
+        Proposal,
+        Negotiation,
+        ClosedWon,
+        ClosedLost,
     };
 }

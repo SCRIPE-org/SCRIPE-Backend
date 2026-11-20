@@ -29,6 +29,7 @@ public sealed partial class CreateContactCommandHandler
     private readonly ICrmPartyWriteFacade? _partyWriteFacade;
     private readonly ICrmIdempotencyStore? _idempotencyStore;
     private readonly ICrmRecordVisibilityPolicy? _visibilityPolicy;
+    private readonly CRM.Application.Abstractions.ICrmTenantReferenceGuard? _referenceGuard;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CreateContactCommandHandler"/> class.
@@ -42,7 +43,8 @@ public sealed partial class CreateContactCommandHandler
         ICrmPartyReadService partyReadService,
         ICrmIdempotencyStore? idempotencyStore = null,
         ICrmRecordVisibilityPolicy? visibilityPolicy = null,
-        ICrmPartyWriteFacade? partyWriteFacade = null
+        ICrmPartyWriteFacade? partyWriteFacade = null,
+        CRM.Application.Abstractions.ICrmTenantReferenceGuard? referenceGuard = null
     )
     {
         _contactRepository = contactRepository;
@@ -54,6 +56,7 @@ public sealed partial class CreateContactCommandHandler
         _idempotencyStore = idempotencyStore;
         _visibilityPolicy = visibilityPolicy;
         _partyWriteFacade = partyWriteFacade;
+        _referenceGuard = referenceGuard;
     }
 
     /// <summary>
@@ -79,6 +82,17 @@ public sealed partial class CreateContactCommandHandler
             return Error.Unauthorized(
                 "NotAuthenticated",
                 "An authenticated user context is required."
+            );
+        }
+
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.contacts.create")
+        )
+        {
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.contacts.create."
             );
         }
 
@@ -136,91 +150,26 @@ public sealed partial class CreateContactCommandHandler
             }
         }
 
-        Guid? decryptedPersonId = null;
-        if (!string.IsNullOrWhiteSpace(request.PersonPartyId))
+        var personResult = await ResolvePersonPartyIdAsync(request, ct);
+        if (!personResult.IsSuccess)
         {
-            decryptedPersonId = _idEncryption.TryDecrypt(request.PersonPartyId);
+            return personResult.Error;
         }
-        else if (!string.IsNullOrWhiteSpace(request.FullNameEn) && _partyWriteFacade != null)
-        {
-            var ensuredPersonId = await _partyWriteFacade.EnsurePersonPartyAsync(
-                request.FullNameEn.Trim(),
-                request.FullNameAr?.Trim(),
-                ct
-            );
+        var decryptedPersonId = personResult.Value;
 
-            if (!string.IsNullOrWhiteSpace(request.Email))
-            {
-                await _partyWriteFacade.EnsureContactPointAsync(
-                    ensuredPersonId,
-                    "Email",
-                    request.Email.Trim(),
-                    true,
-                    ct
-                );
-            }
-
-            if (!string.IsNullOrWhiteSpace(request.Phone))
-            {
-                await _partyWriteFacade.EnsureContactPointAsync(
-                    ensuredPersonId,
-                    "Phone",
-                    request.Phone.Trim(),
-                    true,
-                    ct
-                );
-            }
-
-            decryptedPersonId = ensuredPersonId;
-        }
-
-        if (!decryptedPersonId.HasValue || decryptedPersonId.Value == Guid.Empty)
-        {
-            return Error.Validation(
-                "CRM_CONTACT_INVALID_PARTY",
-                "A valid contact selection or contact full name is required."
-            );
-        }
-
-        Guid? primaryAccountId = null;
-        CrmAccountPartyRef? linkedAccountRef = null;
-        if (!string.IsNullOrWhiteSpace(request.PrimaryAccountId))
-        {
-            var decAcc = _idEncryption.TryDecrypt(request.PrimaryAccountId);
-            if (!decAcc.HasValue || decAcc.Value == Guid.Empty)
-            {
-                return Error.Validation(
-                    "CRM_CONTACT_INVALID_ACCOUNT",
-                    "Invalid primary account identifier."
-                );
-            }
-
-            var acc = await _accountRepository.GetByIdAsync(decAcc.Value, ct);
-            if (acc == null || acc.TenantId != tenantId.Value || acc.IsDeleted)
-            {
-                return Error.NotFound(
-                    "CRM_ACCOUNT_NOT_FOUND",
-                    "The specified primary account does not exist."
-                );
-            }
-            primaryAccountId = decAcc.Value;
-            linkedAccountRef = acc;
-        }
-
-        if (linkedAccountRef != null && _partyWriteFacade != null)
-        {
-            await _partyWriteFacade.EnsureRelationshipAsync(
-                linkedAccountRef.PartyId,
-                decryptedPersonId.Value,
-                "PrimaryContact",
-                ct
-            );
-        }
-
-        var existing = await _contactRepository.GetByPersonPartyIdAsync(
-            decryptedPersonId.Value,
+        var accountResult = await ResolvePrimaryAccountAsync(
+            request,
+            tenantId.Value,
+            decryptedPersonId,
             ct
         );
+        if (!accountResult.IsSuccess)
+        {
+            return accountResult.Error;
+        }
+        var (primaryAccountId, linkedAccountRef) = accountResult.Value;
+
+        var existing = await _contactRepository.GetByPersonPartyIdAsync(decryptedPersonId, ct);
         if (existing != null && existing.TenantId == tenantId.Value && !existing.IsDeleted)
         {
             return Error.Conflict(
@@ -229,40 +178,38 @@ public sealed partial class CreateContactCommandHandler
             );
         }
 
-        var ownerUserId = callerUserId.Value;
-        if (!string.IsNullOrWhiteSpace(request.OwnerUserId))
+        if (!string.IsNullOrWhiteSpace(request.PersonPartyId) && _referenceGuard != null)
         {
-            var decOwner = _idEncryption.TryDecrypt(request.OwnerUserId);
-            if (!decOwner.HasValue || decOwner.Value == Guid.Empty)
+            var personCheck = await _referenceGuard.VerifyPartyAsync(
+                tenantId.Value,
+                decryptedPersonId,
+                ct
+            );
+            if (personCheck.IsFailure)
             {
-                return Error.Validation(
-                    "CRM_CONTACT_INVALID_OWNER",
-                    "Invalid owner user identifier."
-                );
+                return personCheck.Error;
             }
-            ownerUserId = decOwner.Value;
+            decryptedPersonId = personCheck.Value;
         }
 
-        Guid? ownerTeamId = null;
-        if (!string.IsNullOrWhiteSpace(request.OwnerTeamId))
+        var ownerResult = await ResolveOwnerContextAsync(
+            request,
+            tenantId.Value,
+            callerUserId.Value,
+            ct
+        );
+        if (!ownerResult.IsSuccess)
         {
-            var decTeam = _idEncryption.TryDecrypt(request.OwnerTeamId);
-            if (!decTeam.HasValue || decTeam.Value == Guid.Empty)
-            {
-                return Error.Validation(
-                    "CRM_CONTACT_INVALID_TEAM",
-                    "Invalid owner team identifier."
-                );
-            }
-            ownerTeamId = decTeam.Value;
+            return ownerResult.Error;
         }
+        var (ownerUserId, ownerTeamId) = ownerResult.Value;
 
         var utcNow = DateTime.UtcNow;
         var contact = new CrmContactPartyRef
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId.Value,
-            PersonPartyId = decryptedPersonId.Value,
+            PersonPartyId = decryptedPersonId,
             PrimaryAccountId = primaryAccountId,
             JobTitleSnapshot = request.JobTitleSnapshot?.Trim(),
             DepartmentName = request.DepartmentName?.Trim(),

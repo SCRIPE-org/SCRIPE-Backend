@@ -71,6 +71,30 @@ public sealed partial class StartUploadSessionCommandHandler(
 ) : IRequestHandler<StartUploadSessionCommand, Result<StartUploadSessionResult>>
 {
     private const long BytesPerMegabyte = 1024L * 1024L;
+    private const int MaxAllowedChunks = 1000;
+
+    private static readonly HashSet<string> AllowedExtensions = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        ".jpg",
+        ".jpeg",
+        ".png",
+        ".gif",
+        ".webp",
+        ".svg",
+        ".ico",
+        ".mp4",
+        ".webm",
+        ".mov",
+        ".ogg",
+        ".pdf",
+        ".doc",
+        ".docx",
+        ".xls",
+        ".xlsx",
+        ".pptx",
+    };
 
     /// <summary>
     /// Handles the chunked upload session initiation by validating inputs, verifying quota limits,
@@ -220,6 +244,15 @@ public sealed partial class StartUploadSessionCommandHandler(
             );
         }
 
+        var extension = Path.GetExtension(request.Name);
+        if (string.IsNullOrWhiteSpace(extension) || !AllowedExtensions.Contains(extension))
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "The file extension is missing or not allowed."
+            );
+        }
+
         if (string.IsNullOrWhiteSpace(request.ContentType) || request.ContentType.Length > 100)
         {
             return Error.Validation(
@@ -236,11 +269,15 @@ public sealed partial class StartUploadSessionCommandHandler(
             );
         }
 
-        if (request.TotalChunks <= 0 || request.TotalChunks > request.Size)
+        if (
+            request.TotalChunks <= 0
+            || request.TotalChunks > MaxAllowedChunks
+            || request.TotalChunks > request.Size
+        )
         {
             return Error.Validation(
                 ErrorCodes.Range,
-                "The total chunk count must be positive and cannot exceed the declared byte size."
+                $"The total chunk count must be between 1 and {MaxAllowedChunks}, and cannot exceed the declared byte size."
             );
         }
 

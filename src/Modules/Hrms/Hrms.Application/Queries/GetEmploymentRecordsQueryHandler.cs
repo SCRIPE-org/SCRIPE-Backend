@@ -3,6 +3,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
@@ -14,12 +15,15 @@ public sealed class GetEmploymentRecordsQueryHandler
     : IRequestHandler<GetEmploymentRecordsQuery, Result<PagedResult<EmploymentRecordListResponse>>>
 {
     private readonly IEmploymentRecordRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
-    public GetEmploymentRecordsQueryHandler(IEmploymentRecordRepository repository, IMapper mapper)
+    public GetEmploymentRecordsQueryHandler(
+        IEmploymentRecordRepository repository,
+        SecureIdMapper ids
+    )
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<PagedResult<EmploymentRecordListResponse>>> Handle(
@@ -36,7 +40,7 @@ public sealed class GetEmploymentRecordsQueryHandler
             ct
         );
 
-        var dtos = _mapper.Map<List<EmploymentRecordListResponse>>(items);
+        var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
         return new PagedResult<EmploymentRecordListResponse>(
             dtos,
             totalCount,

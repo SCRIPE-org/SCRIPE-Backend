@@ -66,13 +66,13 @@ public class ComplianceConsentController(
     }
 
     /// <summary>Get the current user's consent status across all purposes.</summary>
-    [HttpGet("me")]
+    [HttpGet("current")]
     [ProducesResponseType(typeof(List<ConsentStatusResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyConsent(CancellationToken ct)
+    public async Task<IActionResult> GetCurrentSubjectConsent(CancellationToken ct)
     {
         var subjectId = currentUser.Id ?? Guid.Empty;
         var tenantId = currentUser.TenantId ?? Guid.Empty;
-        var query = new GetMyConsentQuery(
+        var query = new GetCurrentSubjectConsentQuery(
             subjectId,
             currentUser.IsAdmin ? SubjectType.Admin : SubjectType.User,
             tenantId
@@ -91,7 +91,11 @@ public class ComplianceConsentController(
         var decryptedSubjectId = idEnc.TryDecrypt(subjectId) ?? Guid.Empty;
         if (decryptedSubjectId == Guid.Empty)
             return this.BadRequestError("Invalid subject ID format.");
-        var query = new GetMyConsentQuery(decryptedSubjectId, SubjectType.Admin, tenantId);
+        var query = new GetCurrentSubjectConsentQuery(
+            decryptedSubjectId,
+            SubjectType.Admin,
+            tenantId
+        );
         var result = await mediator.Send(query, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }

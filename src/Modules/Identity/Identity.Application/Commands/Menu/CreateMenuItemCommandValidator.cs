@@ -7,6 +7,9 @@ namespace Identity.Application.Commands.Menu;
 /// </summary>
 public sealed class CreateMenuItemCommandValidator : AbstractValidator<CreateMenuItemCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateMenuItemCommandValidator"/> class.
+    /// </summary>
     public CreateMenuItemCommandValidator()
     {
         RuleFor(v => v.Slug).NotEmpty().MaximumLength(200);

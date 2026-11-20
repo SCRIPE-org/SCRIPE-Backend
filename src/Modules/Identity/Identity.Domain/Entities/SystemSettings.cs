@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 
 namespace Identity.Domain.Entities;
 
@@ -7,7 +8,7 @@ namespace Identity.Domain.Entities;
 /// and default login branding. Singleton entity (one row). Managed by system admins only.
 /// Tenants without their own branding inherit these defaults.
 /// </summary>
-public class SystemSettings : AuditableEntity<Guid>
+public class SystemSettings : AuditableEntity<Guid>, IConcurrencyAwareEntity
 {
     /// <summary>
     /// Platform default theme configuration (colors, tokens, component styles).
@@ -124,4 +125,14 @@ public class SystemSettings : AuditableEntity<Guid>
     /// Optimistic concurrency version. Incremented on every publish.
     /// </summary>
     public int SettingsVersion { get; set; }
+
+    /// <summary>
+    /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.
+    /// </summary>
+    public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();
+
+    /// <summary>
+    /// Advances the optimistic concurrency token on mutation.
+    /// </summary>
+    public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 }

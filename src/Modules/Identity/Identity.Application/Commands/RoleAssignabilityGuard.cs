@@ -2,19 +2,18 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Domain.Interfaces;
-
-namespace Identity.Application.Commands;
-
 // Identity.Application.Commands.Role (the CreateRoleCommandHandler folder/namespace) is a
 // sibling namespace of this file's own -- from inside Identity.Application.Commands, a bare
 // `Role` token resolves to that namespace, not the entity type, so an explicit alias is needed
 // anywhere this file names the type directly (as opposed to `var`-inferring it).
 using RoleEntity = Identity.Domain.Entities.Role;
 
+namespace Identity.Application.Commands;
+
 /// <summary>
 /// Shared guard for every path that links a Role (directly or via a UserGroup) to an admin
 /// without going through the fully-vetted AssignRoleToAdminCommandHandler: UserGroup
-/// Create/CreateForMyTenant/Update/SetGroupRoles, and CreateAdminCommandHandler's own inline
+/// Create/CreateCurrentTenantUserGroup/Update/SetGroupRoles, and CreateAdminCommandHandler's own inline
 /// RoleIds/UserGroupIds. None of these validate the ids they're given on their own -- and any
 /// admin linked (directly, or via group membership) to a role gets that role's full permission
 /// set (see Identity.Infrastructure AdminRepository's AdminRoles/GroupRoles projections) -- so
@@ -22,6 +21,9 @@ using RoleEntity = Identity.Domain.Entities.Role;
 /// </summary>
 public static class RoleAssignabilityGuard
 {
+    /// <summary>
+    /// Validates role IDs for existence, tenant compatibility, SYSTEM_SUPER_ADMIN exclusivity, and caller privilege bounds.
+    /// </summary>
     public static async Task<Result> ValidateRoleIdsAsync(
         IRoleRepository roleRepository,
         IAdminRepository adminRepository,
@@ -67,6 +69,9 @@ public static class RoleAssignabilityGuard
         );
     }
 
+    /// <summary>
+    /// Validates user group IDs for existence, tenant compatibility, and privilege bounds of linked roles.
+    /// </summary>
     public static async Task<Result> ValidateUserGroupIdsAsync(
         IUserGroupRepository userGroupRepository,
         IRoleRepository roleRepository,
@@ -126,7 +131,7 @@ public static class RoleAssignabilityGuard
     /// already hold. System Protected Admin bypasses this, exactly like the vetted handler.
     /// Shared by both id-list checks above since a role reached via group membership grants the
     /// identical effective permissions as one assigned directly. Public so any OTHER path that
-    /// links roles to an admin outside the two id-list shapes above (e.g. a bulk "nuke & pave"
+    /// links roles to an admin outside the two id-list shapes above (e.g. a bulk "nuke &amp; pave"
     /// sync that already resolved its own SYSTEM_SUPER_ADMIN/tenant-compatibility checks and
     /// only needs the priority/permission-subset half) can reuse this exact vetted logic
     /// instead of growing its own drifted copy.

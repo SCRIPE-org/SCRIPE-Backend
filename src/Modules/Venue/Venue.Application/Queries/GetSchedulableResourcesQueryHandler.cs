@@ -5,12 +5,13 @@ using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Venue.Application.DTOs;
+using Venue.Application.Mapping;
 using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
 
 /// <summary>
-/// Handler for GetSchedulableResourcesQuery
+/// Handler for GetSchedulableResourcesQuery.
 /// </summary>
 public sealed class GetSchedulableResourcesQueryHandler
     : IRequestHandler<
@@ -18,19 +19,25 @@ public sealed class GetSchedulableResourcesQueryHandler
         Result<PagedResult<SchedulableResourceListResponse>>
     >
 {
+    /// <summary>
+    /// Maximum number of facility resource profile filter identifiers allowed per query.
+    /// </summary>
     public const int MaxFacilityResourceProfileFilters = 100;
 
     private readonly ISchedulableResourceRepository _repository;
     private readonly IIdEncryptionService _ids;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _secureIds;
     private readonly ILocalizer _l;
     private readonly IOperationalScopeAccessResolver _scopeGuard;
     private readonly ICurrentUser _currentUser;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GetSchedulableResourcesQueryHandler"/> class.
+    /// </summary>
     public GetSchedulableResourcesQueryHandler(
         ISchedulableResourceRepository repository,
         IIdEncryptionService ids,
-        IMapper mapper,
+        SecureIdMapper secureIds,
         ILocalizer localizer,
         IOperationalScopeAccessResolver scopeGuard,
         ICurrentUser currentUser
@@ -38,12 +45,15 @@ public sealed class GetSchedulableResourcesQueryHandler
     {
         _repository = repository;
         _ids = ids;
-        _mapper = mapper;
+        _secureIds = secureIds;
         _l = localizer;
         _scopeGuard = scopeGuard;
         _currentUser = currentUser;
     }
 
+    /// <summary>
+    /// Handles the <see cref="GetSchedulableResourcesQuery"/> request.
+    /// </summary>
     public async Task<Result<PagedResult<SchedulableResourceListResponse>>> Handle(
         GetSchedulableResourcesQuery request,
         CancellationToken ct
@@ -106,7 +116,7 @@ public sealed class GetSchedulableResourcesQueryHandler
             ct
         );
 
-        var dtos = _mapper.Map<List<SchedulableResourceListResponse>>(items);
+        var dtos = items.Select(x => x.ToListResponse(_secureIds)).ToList();
         return new PagedResult<SchedulableResourceListResponse>(dtos, totalCount, page, pageSize);
     }
 }

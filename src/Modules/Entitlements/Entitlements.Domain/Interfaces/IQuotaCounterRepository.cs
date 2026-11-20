@@ -132,4 +132,60 @@ public interface IQuotaCounterRepository
         DateTime periodStartUtc,
         CancellationToken ct = default
     );
+
+    Task<QuotaLeaseOutcome> TryReserveSlotsAsync(
+        Guid tenantId,
+        string resourceType,
+        int count,
+        TimeSpan ttl,
+        string correlationKey,
+        CancellationToken ct = default
+    );
+
+    Task ReconcileReservationLeaseAsync(
+        Guid leaseId,
+        int actualConfirmedCount,
+        CancellationToken ct = default
+    );
+
+    Task<int> ReleaseExpiredReservationLeasesAsync(CancellationToken ct = default);
+
+    Task<QuotaCounterSnapshot> GetQuotaStatusAsync(
+        Guid tenantId,
+        string resourceType,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Ensures a quota counter row exists for <paramref name="tenantId"/> and <paramref name="resourceType"/>,
+    /// updating <c>Max</c> to <paramref name="maxLimit"/> without erasing existing usage or active reservations,
+    /// and initializing <c>Used</c> from <paramref name="currentUsed"/> when newly inserted or still zero.
+    /// </summary>
+    Task EnsureCounterAsync(
+        Guid tenantId,
+        string resourceType,
+        int maxLimit,
+        int currentUsed,
+        CancellationToken ct = default
+    );
 }
+
+public sealed record QuotaLeaseOutcome(
+    bool Allowed,
+    Guid? LeaseId,
+    int ReservedCount,
+    int RemainingAfter,
+    int MaxLimit,
+    string? DenialReason
+);
+
+public sealed record QuotaCounterSnapshot(
+    bool IsEnforced,
+    int Used,
+    int Reserved,
+    int MaxLimit,
+    int RemainingSlots,
+    Guid? PoolRootTenantId = null,
+    int? PoolMax = null,
+    int? PoolUsage = null
+);

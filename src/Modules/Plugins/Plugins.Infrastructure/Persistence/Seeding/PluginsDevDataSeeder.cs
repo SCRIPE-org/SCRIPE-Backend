@@ -206,6 +206,18 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                         LastHealthCheckAt = (DateTime?)DateTime.UtcNow.AddHours(-2),
                         SettingsJson = "{\"courtView\":\"Panoramic\",\"exportFormat\":\"PDF\"}",
                     },
+                    new
+                    {
+                        PluginDefinitionId = matchAnalyzerDef.Id,
+                        PluginVersionId = matchAnalyzerVer.Id,
+                        TenantId = DevSeedConstants.ArabContractorsTenantId,
+                        Status = InstallationStatus.Active,
+                        InstalledAt = DateTime.UtcNow.AddDays(-10),
+                        InstalledByUserId = DevSeedConstants.ArabContractorsSuperAdminId,
+                        HealthCheckPassing = true,
+                        LastHealthCheckAt = (DateTime?)DateTime.UtcNow.AddHours(-1),
+                        SettingsJson = "{\"trackingFrequency\":\"10Hz\",\"pitchOverlay\":\"OthmanStadium\"}",
+                    },
                 };
 
                 foreach (var pi in installations)

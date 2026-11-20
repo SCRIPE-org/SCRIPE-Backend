@@ -1,9 +1,9 @@
+using System.Security.Claims;
 using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
-using Core.Application.Common;
-using Core.Application.Localization;
+using Core.Application.Settings;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.Auth;
 using global::Identity.Application.DTOs.Admin;
@@ -13,27 +13,33 @@ using global::Identity.Application.Queries.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 
 namespace API.Controllers;
 
 /// <summary>
-/// Authentication endpoints for Admin users
+/// Authentication endpoints for Admin users.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth/admin")]
 [BelongsToModule("Auth")]
-public class AdminAuthController : ControllerBase
+public sealed partial class AdminAuthController : ControllerBase
 {
     private readonly ISender _mediator;
+    private readonly IOptions<BrandingSettings>? _brandingOptions;
 
-    public AdminAuthController(ISender mediator)
+    /// <summary>
+    /// Initializes a new instance of <see cref="AdminAuthController"/>.
+    /// </summary>
+    public AdminAuthController(ISender mediator, IOptions<BrandingSettings>? brandingOptions = null)
     {
         _mediator = mediator;
+        _brandingOptions = brandingOptions;
     }
 
     /// <summary>
-    /// Admin login
+    /// Admin login.
     /// </summary>
     [HttpPost("login")]
     [AllowAnonymous]
@@ -48,16 +54,17 @@ public class AdminAuthController : ControllerBase
             request.TenantId,
             request.DeviceInfo,
             HttpContext.Connection.RemoteIpAddress?.ToString(),
-            request.IsPlatformAdmin
+            request.IsPlatformAdmin,
+            request.StaySignedIn
         );
 
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
-    /// Refresh admin access token
+    /// Refresh admin access token.
     /// </summary>
     [HttpPost("refresh")]
     [AllowAnonymous]
@@ -74,7 +81,7 @@ public class AdminAuthController : ControllerBase
 
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -97,7 +104,7 @@ public class AdminAuthController : ControllerBase
     }
 
     /// <summary>
-    /// Admin logout (invalidate refresh token)
+    /// Admin logout (invalidate refresh token).
     /// </summary>
     [HttpPost("logout")]
     [AllowAnonymous]
@@ -110,37 +117,48 @@ public class AdminAuthController : ControllerBase
         return NoContent();
     }
 
+    /// <summary>
+    /// Get current authenticated principal profile and active permissions.
+    /// </summary>
+    [HttpGet("principal")]
+    [AdminOnly]
+    [EnableRateLimiting("per-user")]
+    [ProducesResponseType(typeof(AdminResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> GetCurrentPrincipal(CancellationToken ct)
+    {
+        var result = await _mediator.Send(new GetCurrentPrincipalQuery(), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
     #region Session Management
 
     /// <summary>
-    /// List all active sessions for current admin
+    /// List all active sessions for current admin.
     /// </summary>
     [HttpGet("sessions")]
     [AdminOnly]
     [ProducesResponseType(typeof(IReadOnlyList<ActiveSessionResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetSessions(
-        [FromHeader(Name = "X-Refresh-Token")] string? currentToken = null,
-        [FromServices]
-            Microsoft.Extensions.Options.IOptions<Core.Application.Settings.BrandingSettings> brandingOptions =
-            null!
+        [FromHeader(Name = "X-Refresh-Token")] string? currentToken = null
     )
     {
-        var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        var adminId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
             return Unauthorized();
 
-        var cookieName = brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
+        var cookieName = _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
         currentToken ??= Request.Cookies[cookieName];
         currentToken ??= Request.Cookies["scr_refresh_token"];
 
-        var query = new GetMySessionsQuery(id, currentToken);
+        var query = new GetCurrentPrincipalSessionsQuery(id, currentToken);
         var result = await _mediator.Send(query);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
-    /// Revoke a specific session
+    /// Revoke a specific session.
     /// </summary>
     [HttpDelete("sessions/{tokenId}")]
     [AdminOnly]
@@ -149,7 +167,7 @@ public class AdminAuthController : ControllerBase
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> RevokeSession(string tokenId)
     {
-        var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        var adminId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
             return Unauthorized();
 
@@ -160,439 +178,25 @@ public class AdminAuthController : ControllerBase
     }
 
     /// <summary>
-    /// Revoke all sessions except the current one
+    /// Revoke all sessions except the current one.
     /// </summary>
     [HttpPost("sessions/revoke-all")]
     [AdminOnly]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     public async Task<IActionResult> RevokeAllSessions([FromBody] RefreshTokenRequest request)
     {
-        var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        var adminId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
             return Unauthorized();
 
         var command = new RevokeAllSessionsCommand(id, request.RefreshToken);
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess
-            ? Ok(new { revokedCount = result.Value })
-            : this.ErrorResult(result.Error);
-    }
-
-    #endregion
-
-    #region Two-Factor Authentication (2FA)
-
-    /// <summary>
-    /// Enable 2FA - Returns QR code and backup codes
-    /// </summary>
-    [HttpPost("2fa/enable")]
-    [AdminOnly]
-    [ProducesResponseType(typeof(Enable2FAResult), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Enable2FA()
-    {
-        var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
-            return Unauthorized();
-
-        var command = new Enable2FACommand(id);
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Confirm 2FA setup by verifying code from authenticator app
-    /// </summary>
-    [HttpPost("2fa/confirm")]
-    [AdminOnly]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> Confirm2FA([FromBody] Confirm2FARequest request)
-    {
-        var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
-            return Unauthorized();
-
-        var command = new Confirm2FACommand(id, request.Code);
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess
-            ? Ok(new { message = "2FA enabled successfully" })
-            : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Verify 2FA code during login
-    /// </summary>
-    [HttpPost("2fa/verify")]
-    [AllowAnonymous]
-    [EnableRateLimiting("Login")]
-    [ProducesResponseType(typeof(Verify2FAResult), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> Verify2FA([FromBody] Verify2FARequest request)
-    {
-        var command = new Verify2FACommand(
-            request.Identifier,
-            request.Password,
-            request.Code,
-            request.TenantId
-        );
-
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Disable 2FA for account
-    /// </summary>
-    [HttpPost("2fa/disable")]
-    [AdminOnly]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> Disable2FA([FromBody] Disable2FARequest request)
-    {
-        var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
-            return Unauthorized();
-
-        var command = new Disable2FACommand(id, request.Password, request.TwoFactorCode);
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess
-            ? Ok(new { message = "2FA disabled successfully" })
-            : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Regenerate 2FA backup codes (requires valid 2FA code)
-    /// </summary>
-    [HttpPost("2fa/backup-codes/regenerate")]
-    [AdminOnly]
-    [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> RegenerateBackupCodes([FromBody] Verify2FARequest request)
-    {
-        var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
-            return Unauthorized();
-
-        var command = new RegenerateBackupCodesCommand(id, request.Code);
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess
-            ? Ok(new { backupCodes = result.Value })
-            : this.ErrorResult(result.Error);
-    }
-
-    #endregion
-
-    #region Security Activity Log
-
-    /// <summary>
-    /// Get security activity log for the current admin
-    /// </summary>
-    [HttpGet("security-log")]
-    [AdminOnly]
-    [ProducesResponseType(typeof(IReadOnlyList<SecurityLogEntry>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetSecurityLog(
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 50
-    )
-    {
-        var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
-            return Unauthorized();
-
-        pageSize = Math.Min(pageSize, 100);
-        var query = new GetMySecurityLogQuery(id, pageSize, page);
-        var result = await _mediator.Send(query);
-
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    #endregion
-
-    #region Impersonation
-
-    /// <summary>
-    /// Impersonate an admin.
-    /// Returns TokenResponse so CookieAuthMiddleware sets the httpOnly refresh token cookie.
-    /// This replaces the old /api/v1/Admins/{id}/impersonate endpoint that was outside the auth prefix.
-    /// </summary>
-    [HttpPost("impersonate/{id}")]
-    [AdminOnly]
-    [PermissionRequired("admins.impersonate")]
-    [DisableRateLimiting]
-    [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> Impersonate(string id)
-    {
-        var command = new global::Identity.Application.Commands.Admin.ImpersonateAdminCommand(id);
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Stop impersonation and restore the original admin session.
-    /// The current refresh token's ImpersonatorAdminId is used to identify the original admin.
-    /// Returns new TokenResponse for the original admin.
-    /// </summary>
-    [HttpPost("stop-impersonation")]
-    [AdminOnly]
-    [DisableRateLimiting]
-    [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> StopImpersonation([FromBody] RefreshTokenRequest request)
-    {
-        var command = new global::Identity.Application.Commands.Admin.StopImpersonationCommand(
-            request.RefreshToken
-        );
-        var result = await _mediator.Send(command);
-
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return Ok(result.Value);
-    }
-
-    #endregion
-
-    #region External Account Linking
-
-    /// <summary>
-    /// List all external accounts linked to the current admin
-    /// </summary>
-    [HttpGet("external-logins")]
-    [AdminOnly]
-    [ProducesResponseType(typeof(IReadOnlyList<ExternalLoginItemDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetExternalLogins(CancellationToken ct = default)
-    {
-        var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
-            return Unauthorized();
-
-        var result = await _mediator.Send(new GetAdminExternalLoginsQuery(id), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Link an external identity provider to the current admin account.
-    /// Called after a successful OIDC callback with the external user info.
-    /// </summary>
-    [HttpPost("external-logins/link")]
-    [AdminOnly]
-    [ProducesResponseType(typeof(LinkedExternalLoginDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> LinkExternalAccount(
-        [FromBody] LinkExternalAccountRequest request,
-        CancellationToken ct = default
-    )
-    {
-        var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
-            return Unauthorized();
-
-        var result = await _mediator.Send(
-            new LinkAdminExternalAccountCommand(
-                id,
-                request.IdentityProviderId,
-                request.ProviderName,
-                request.ProviderKey,
-                request.Email,
-                request.DisplayName
-            ),
-            ct
-        );
-
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
-        return this.ToIdempotentCreatedResult(result, string.Empty, result.Value);
-    }
-
-    /// <summary>
-    /// Unlink an external identity provider from the current admin account
-    /// </summary>
-    [HttpDelete("external-logins/{externalLoginId}")]
-    [AdminOnly]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UnlinkExternalAccount(
-        Guid externalLoginId,
-        CancellationToken ct = default
-    )
-    {
-        var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
-            return Unauthorized();
-
-        var result = await _mediator.Send(
-            new UnlinkAdminExternalAccountCommand(id, externalLoginId),
-            ct
-        );
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
-    }
-
-    #endregion
-
-    #region Admin Password Reset
-
-    /// <summary>
-    /// Request password reset for an Admin account via email OTP.
-    /// Targets the Admins table — separate from /auth/user/request-password-reset.
-    /// </summary>
-    [HttpPost("request-password-reset")]
-    [AllowAnonymous]
-    [EnableRateLimiting("password-reset")]
-    [ProducesResponseType(typeof(OtpSendResponse), StatusCodes.Status202Accepted)]
-    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status429TooManyRequests)]
-    public async Task<IActionResult> RequestPasswordReset(
-        [FromBody] AdminPasswordResetRequest request
-    )
-    {
-        var command = new AdminRequestPasswordResetCommand(
-            request.Email,
-            request.TenantId,
-            request.Method ?? "otp"
-        );
-        var result = await _mediator.Send(command);
-
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        var response = result.Value;
-        if (!response.Sent)
-        {
-            Response.Headers.RetryAfter = response.RetryAfterSeconds?.ToString();
-            return StatusCode(
-                StatusCodes.Status429TooManyRequests,
-                new ErrorResponse(
-                    StatusCodes.Status429TooManyRequests,
-                    Core.Application.Localization.ErrorCodes.RateLimitExceeded,
-                    $"Too many requests. Retry after {response.RetryAfterSeconds}s"
-                )
-            );
-        }
-
-        return Accepted(response);
-    }
-
-    /// <summary>
-    /// Verify OTP code during admin password reset (step 2 of 3).
-    /// Returns the workspaces associated with the email so the user can pick which one to reset.
-    /// Does NOT consume the OTP — the final reset step does that.
-    /// </summary>
-    [HttpPost("verify-reset-otp")]
-    [AllowAnonymous]
-    [EnableRateLimiting("Login")]
-    [ProducesResponseType(typeof(AdminVerifyOtpResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> VerifyResetOtp([FromBody] AdminVerifyResetOtpRequest request)
-    {
-        var command = new AdminVerifyResetOtpCommand(request.Email, request.Code);
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Reset Admin password using OTP code.
-    /// Targets the Admins table — separate from /auth/user/reset-password.
-    /// </summary>
-    [HttpPost("reset-password")]
-    [AllowAnonymous]
-    [EnableRateLimiting("Login")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> ResetPassword([FromBody] AdminResetPasswordRequest request)
-    {
-        var code = !string.IsNullOrEmpty(request.Code) ? request.Code : request.Otp;
-        if (string.IsNullOrEmpty(code))
-        {
-            ModelState.AddModelError("Code", "The Code or Otp field is required.");
-            return ValidationProblem(ModelState);
-        }
-
-        var command = new AdminResetPasswordWithOtpCommand(
-            request.Email,
-            code,
-            request.NewPassword,
-            request.TenantIds
-        );
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result, new { revokedCount = result.Value });
     }
 
     #endregion
 }
-
-// â”€â”€â”€ External Linking DTOs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-/// <summary>
-/// Represents the LinkExternalAccountRequest type.
-/// </summary>
-public record LinkExternalAccountRequest(
-    Guid IdentityProviderId,
-    string ProviderName,
-    string ProviderKey,
-    string? Email,
-    string? DisplayName
-);
-
-// â”€â”€â”€ Admin Password Reset DTOs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-/// <summary>Request to send a password reset OTP email or magic link to an admin.</summary>
-/// <summary>
-/// Represents the AdminPasswordResetRequest type.
-/// </summary>
-public record AdminPasswordResetRequest(
-    string Email,
-    string? TenantId = null,
-    string? Method = "otp"
-);
-
-/// <summary>Request to verify OTP code during admin password reset.</summary>
-/// <summary>
-/// Represents the AdminVerifyResetOtpRequest type.
-/// </summary>
-public record AdminVerifyResetOtpRequest(string Email, string Code);
-
-/// <summary>
-/// Request to reset admin password using OTP code.
-/// TenantIds (encrypted): null/empty resets all workspaces; populated resets selected workspaces only.
-/// </summary>
-public record AdminResetPasswordRequest(
-    string Email,
-    string? Code,
-    string NewPassword,
-    string[]? TenantIds = null,
-    string? Otp = null
-);
-
-// â”€â”€â”€ Workspace Discovery DTOs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-/// <summary>Request to discover workspaces for a given email address.</summary>
-/// <summary>
-/// Represents the DiscoverWorkspacesRequest type.
-/// </summary>
-public record DiscoverWorkspacesRequest(string Email);

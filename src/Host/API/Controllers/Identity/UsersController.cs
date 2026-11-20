@@ -24,11 +24,12 @@ namespace API.Controllers;
 [Authorize]
 [BelongsToModule("Identity")]
 [EnableRateLimiting("per-user")]
-public class UsersController : ControllerBase
+public sealed class UsersController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
 
+    /// <summary>Initializes a new instance of <see cref="UsersController"/>.</summary>
     public UsersController(ISender mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
@@ -38,12 +39,11 @@ public class UsersController : ControllerBase
     /// <summary>
     /// Get current user's profile
     /// </summary>
-    [HttpGet("me")]
-    [DisableRateLimiting]
+    [HttpGet("current")]
     [ProducesResponseType(typeof(UserResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetMe()
+    public async Task<IActionResult> GetCurrentUser()
     {
         var query = new GetCurrentUserQuery();
         var result = await _mediator.Send(query);
@@ -65,7 +65,8 @@ public class UsersController : ControllerBase
         [FromQuery] bool? isActive = null
     )
     {
-        pageSize = Math.Min(pageSize, 100);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
         var query = new GetUsersQuery(page, pageSize, search, isActive);
         var result = await _mediator.Send(query);
 
@@ -174,9 +175,11 @@ public class UsersController : ControllerBase
     public async Task<IActionResult> BulkActivate([FromBody] BulkIdsRequest ids)
     {
         var decryptedIds = DecryptIds(ids);
+        if (decryptedIds.Count == 0)
+            return BadRequest("No valid user IDs provided.");
         var command = new BulkUpdateUsersStatusCommand(decryptedIds, true);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -189,9 +192,11 @@ public class UsersController : ControllerBase
     public async Task<IActionResult> BulkDeactivate([FromBody] BulkIdsRequest ids)
     {
         var decryptedIds = DecryptIds(ids);
+        if (decryptedIds.Count == 0)
+            return BadRequest("No valid user IDs provided.");
         var command = new BulkUpdateUsersStatusCommand(decryptedIds, false);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -204,9 +209,11 @@ public class UsersController : ControllerBase
     public async Task<IActionResult> BulkDelete([FromBody] BulkIdsRequest ids)
     {
         var decryptedIds = DecryptIds(ids);
+        if (decryptedIds.Count == 0)
+            return BadRequest("No valid user IDs provided.");
         var command = new BulkDeleteUsersCommand(decryptedIds);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     private List<Guid> DecryptIds(IEnumerable<string> ids)
@@ -228,7 +235,7 @@ public class UsersController : ControllerBase
     {
         var command = new BulkUpdateUsersStatusCommand(null, true, filter.Search, filter.IsActive);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -242,7 +249,7 @@ public class UsersController : ControllerBase
     {
         var command = new BulkUpdateUsersStatusCommand(null, false, filter.Search, filter.IsActive);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -256,6 +263,6 @@ public class UsersController : ControllerBase
     {
         var command = new BulkDeleteUsersCommand(null, filter.Search, filter.IsActive);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 }

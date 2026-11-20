@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using CatalogPricing.Application.Tests.TestSupport;
 using CatalogPricing.Domain.Entities;
 using CatalogPricing.Infrastructure.Persistence.Repositories;
@@ -54,14 +54,8 @@ public class TenantIsolationTests
         )
         {
             var tenantBRepo = new CatalogItemRepository(tenantBContext);
-            (await tenantBRepo.GetByIdAsync(itemId))
-                .Should()
-                .BeNull(
-                    "the ambient tenant filter must hide another tenant's row, not merely fail to track it"
-                );
-            (await tenantBRepo.CodeExistsAsync("TENANT-A-ITEM"))
-                .Should()
-                .BeFalse("a validation lookup must not leak another tenant's code as \"taken\"");
+            (await tenantBRepo.GetByIdAsync(itemId)).Should().BeNull();
+            (await tenantBRepo.CodeExistsAsync("TENANT-A-ITEM")).Should().BeFalse();
         }
 
         await using (
@@ -72,9 +66,7 @@ public class TenantIsolationTests
         )
         {
             var tenantARepo = new CatalogItemRepository(tenantAContext);
-            (await tenantARepo.GetByIdAsync(itemId))
-                .Should()
-                .NotBeNull("the owning tenant must still see its own row");
+            (await tenantARepo.GetByIdAsync(itemId)).Should().NotBeNull();
         }
     }
 

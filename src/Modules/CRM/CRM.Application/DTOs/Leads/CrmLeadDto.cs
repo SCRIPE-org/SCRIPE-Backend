@@ -55,5 +55,9 @@ public sealed record CrmLeadDto(
     string? StageLabelEnSnapshot = null,
     string? StageLabelArSnapshot = null,
     DateTime? EnteredStageAtUtc = null,
-    bool TriggerDealConversion = false
+    bool TriggerDealConversion = false,
+    string? PartyDisplayName = null,
+    string? AccountDisplayName = null,
+    string? PrimaryContactName = null,
+    string? OwnerDisplayName = null
 );

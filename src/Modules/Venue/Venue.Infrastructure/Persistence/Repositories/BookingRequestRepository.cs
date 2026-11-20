@@ -1,4 +1,4 @@
-﻿using Core.Domain.Specifications;
+using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Venue.Domain.Interfaces;
@@ -9,14 +9,13 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 using Entity = Venue.Domain.Entities.BookingRequest;
 
 /// <summary>BookingRequest repository implementation.</summary>
-/// <summary>
-/// Represents the BookingRequestRepository type.
-/// </summary>
 public class BookingRequestRepository : Repository<Entity, Guid>, IBookingRequestRepository
 {
+    /// <summary>Initializes a new instance of the <see cref="BookingRequestRepository"/> class.</summary>
     public BookingRequestRepository(VenueDbContext context)
         : base(context) { }
 
+    /// <inheritdoc />
     public async Task<Entity?> GetByReservationIdAsync(
         Guid reservationId,
         CancellationToken ct = default
@@ -26,6 +25,7 @@ public class BookingRequestRepository : Repository<Entity, Guid>, IBookingReques
             .OrderByDescending(e => e.CreatedAt)
             .FirstOrDefaultAsync(ct);
 
+    /// <inheritdoc />
     public async Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
@@ -36,10 +36,8 @@ public class BookingRequestRepository : Repository<Entity, Guid>, IBookingReques
     {
         // Clamp paging before Skip/Take — an unclamped page<=0 (negative OFFSET) or pageSize<=0
         // (invalid Take) is rejected by SQL Server/PostgreSQL/Oracle and would surface as a 500.
-        if (page < 1)
-            page = 1;
-        if (pageSize < 1)
-            pageSize = 1;
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
 
         var query = AsNoTracking().Where(new NotDeletedSpec<Entity>());
 

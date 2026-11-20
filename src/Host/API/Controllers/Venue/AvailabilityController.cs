@@ -11,6 +11,7 @@ using Venue.Application.Queries;
 
 namespace API.Controllers;
 
+/// <summary>Exposes live resource availability search over resolved calendar and block schedules.</summary>
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/availability")]
@@ -22,8 +23,10 @@ public sealed class AvailabilityController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>Initializes a new instance of <see cref="AvailabilityController"/>.</summary>
     public AvailabilityController(ISender mediator) => _mediator = mediator;
 
+    /// <summary>Evaluates whether a schedulable resource can satisfy the requested local interval and quantity.</summary>
     [HttpGet("search")]
     [PermissionRequired("availability-search.view")]
     [ProducesResponseType(typeof(AvailabilitySearchResponse), StatusCodes.Status200OK)]

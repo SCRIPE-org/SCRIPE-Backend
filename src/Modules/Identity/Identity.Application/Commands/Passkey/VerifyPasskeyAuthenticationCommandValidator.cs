@@ -10,6 +10,9 @@ namespace Identity.Application.Commands.Passkey;
 public sealed class VerifyPasskeyAuthenticationCommandValidator
     : AbstractValidator<VerifyPasskeyAuthenticationCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="VerifyPasskeyAuthenticationCommandValidator"/> class.
+    /// </summary>
     public VerifyPasskeyAuthenticationCommandValidator()
     {
         RuleFor(v => v.CredentialIdBase64).NotEmpty().MaximumLength(2048);

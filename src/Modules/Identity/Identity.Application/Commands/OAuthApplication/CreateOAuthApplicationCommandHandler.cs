@@ -3,9 +3,11 @@ using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.Settings;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
 
@@ -25,7 +27,11 @@ public sealed class CreateOAuthApplicationCommandHandler
     private readonly IOAuthApplicationRepository _repository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly BrandingSettings _brandingSettings;
+    private readonly bool _allowHttpRedirectUris;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateOAuthApplicationCommandHandler"/> class.
+    /// </summary>
     public CreateOAuthApplicationCommandHandler(
         IOpenIddictApplicationManager applicationManager,
         IIdEncryptionService idEncryption,
@@ -33,7 +39,8 @@ public sealed class CreateOAuthApplicationCommandHandler
         ITenantQuotaService quotaService,
         IOAuthApplicationRepository repository,
         IIdentityUnitOfWork unitOfWork,
-        IOptions<BrandingSettings> brandingSettings
+        IOptions<BrandingSettings> brandingSettings,
+        IConfiguration? configuration = null
     )
     {
         _applicationManager = applicationManager;
@@ -43,14 +50,45 @@ public sealed class CreateOAuthApplicationCommandHandler
         _repository = repository;
         _unitOfWork = unitOfWork;
         _brandingSettings = brandingSettings.Value;
+        _allowHttpRedirectUris = OAuthApplicationValidationHelper.IsDevelopmentEnvironment(
+            configuration
+        );
     }
 
+    /// <summary>
+    /// Handles the create o auth application operation.
+    /// </summary>
     public async Task<Result<CreateOAuthApplicationResult>> Handle(
         CreateOAuthApplicationCommand request,
         CancellationToken ct
     )
     {
         var tenantId = _currentUser.TenantId;
+
+        var uriError = OAuthApplicationValidationHelper.ValidateApplicationUris(
+            request.SamlAcsUrl,
+            request.RedirectUrisJson,
+            request.PostLogoutRedirectUrisJson,
+            request.LogoUri,
+            _allowHttpRedirectUris
+        );
+        if (uriError is not null)
+        {
+            return Result.Failure<CreateOAuthApplicationResult>(uriError);
+        }
+
+        if (
+            !string.IsNullOrWhiteSpace(request.SamlSpEntityId)
+            && await _repository.SamlSpEntityIdExistsAsync(request.SamlSpEntityId, null, ct)
+        )
+        {
+            return Result.Failure<CreateOAuthApplicationResult>(
+                Error.Conflict(
+                    ErrorCodes.AlreadyExists,
+                    "A SAML Service Provider with this Entity ID already exists."
+                )
+            );
+        }
 
         if (tenantId.HasValue)
         {

@@ -12,10 +12,7 @@ namespace Venue.Application.Commands;
 
 using Entity = Venue.Domain.Entities.AvailabilityCalendar;
 
-/// <summary>Handler for DefineAvailabilityCommand.</summary>
-/// <summary>
-/// Represents the DefineAvailabilityCommandHandler type.
-/// </summary>
+/// <summary>Handler for <see cref="DefineAvailabilityCommand"/>.</summary>
 public sealed class DefineAvailabilityCommandHandler
     : IRequestHandler<DefineAvailabilityCommand, Result<string>>
 {
@@ -28,6 +25,9 @@ public sealed class DefineAvailabilityCommandHandler
     private readonly IDistributedLock _distributedLock;
     private readonly VenueOperationalScopeGuard _scope;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="DefineAvailabilityCommandHandler"/>.
+    /// </summary>
     public DefineAvailabilityCommandHandler(
         IAvailabilityCalendarRepository calendarRepository,
         ISchedulableResourceRepository resourceRepository,
@@ -49,6 +49,9 @@ public sealed class DefineAvailabilityCommandHandler
         _scope = scope;
     }
 
+    /// <summary>
+    /// Defines an availability calendar and windows for the specified schedulable resource.
+    /// </summary>
     public async Task<Result<string>> Handle(
         DefineAvailabilityCommand request,
         CancellationToken ct

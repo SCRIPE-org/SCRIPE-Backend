@@ -23,6 +23,8 @@ public static partial class CrmPipelineSeedCatalog
                 fromStageKeys = new[] { "default.discovery" },
                 toStageKey = "default.qualification",
                 direction = "forward",
+                sourcePort = "right-2",
+                targetPort = "left-2",
                 domainEventKey = "DealQualifiedEvent",
                 rules = new
                 {
@@ -48,13 +50,15 @@ public static partial class CrmPipelineSeedCatalog
                 fromStageKeys = new[] { "default.qualification" },
                 toStageKey = "default.discovery",
                 direction = "backward",
+                sourcePort = "bottom-2",
+                targetPort = "bottom-2",
                 domainEventKey = "DealReturnedEvent",
                 rules = new
                 {
                     allowRollback = true,
                     requiredPermission = (string?)null,
                     blockIfLinkedDealProgressed = false,
-                    promptForComment = true,
+                    promptForComment = false,
                     promptFields = Array.Empty<string>(),
                     requireVerifiedParty = false,
                     requireEstimatedAmountPositive = false,
@@ -73,6 +77,8 @@ public static partial class CrmPipelineSeedCatalog
                 fromStageKeys = new[] { "default.qualification" },
                 toStageKey = "default.solution_fit",
                 direction = "forward",
+                sourcePort = "right-2",
+                targetPort = "left-2",
                 domainEventKey = "SolutionFitConfirmedEvent",
                 rules = new
                 {
@@ -98,6 +104,8 @@ public static partial class CrmPipelineSeedCatalog
                 fromStageKeys = new[] { "default.solution_fit" },
                 toStageKey = "default.proposal",
                 direction = "forward",
+                sourcePort = "right-2",
+                targetPort = "left-2",
                 domainEventKey = "ProposalSubmittedEvent",
                 rules = new
                 {
@@ -128,6 +136,8 @@ public static partial class CrmPipelineSeedCatalog
                 fromStageKeys = new[] { "default.proposal" },
                 toStageKey = "default.negotiation",
                 direction = "forward",
+                sourcePort = "right-2",
+                targetPort = "left-2",
                 domainEventKey = "NegotiationStartedEvent",
                 rules = new
                 {
@@ -153,18 +163,106 @@ public static partial class CrmPipelineSeedCatalog
                 fromStageKeys = new[] { "default.negotiation" },
                 toStageKey = "default.proposal",
                 direction = "backward",
+                sourcePort = "bottom-2",
+                targetPort = "bottom-2",
                 domainEventKey = "ProposalRevisedEvent",
                 rules = new
                 {
                     allowRollback = true,
                     requiredPermission = (string?)null,
                     blockIfLinkedDealProgressed = false,
-                    promptForComment = true,
+                    promptForComment = false,
                     promptFields = Array.Empty<string>(),
                     requireVerifiedParty = true,
                     requireEstimatedAmountPositive = true,
                     requireTargetCloseDate = false,
                     requiredFieldKeys = new[] { "partyId" },
+                    triggerDealConversion = false,
+                    autoCreateWorkTask = false,
+                },
+            },
+            new
+            {
+                id = "tr-deal-neg-won",
+                nameEn = "Close as Won",
+                nameAr = "إغلاق كصفقة رابحة",
+                fromStageKey = "default.negotiation",
+                fromStageKeys = new[]
+                {
+                    "default.solution_fit",
+                    "default.proposal",
+                    "default.negotiation",
+                },
+                toStageKey = "default.closed_won",
+                direction = "forward",
+                sourcePort = "right-2",
+                targetPort = "left-2",
+                domainEventKey = "DealWonEvent",
+                rules = new
+                {
+                    allowRollback = false,
+                    requiredPermission = (string?)null,
+                    blockIfLinkedDealProgressed = false,
+                    promptForComment = false,
+                    promptFields = new[] { "closeNotes" },
+                    requireVerifiedParty = true,
+                    requireEstimatedAmountPositive = true,
+                    requireTargetCloseDate = false,
+                    requiredFieldKeys = new[] { "partyId" },
+                    triggerDealConversion = false,
+                    autoCreateWorkTask = false,
+                },
+            },
+            new
+            {
+                id = "tr-deal-any-lost",
+                nameEn = "Close as Lost",
+                nameAr = "إغلاق كصفقة خاسرة",
+                fromStageKey = "*",
+                fromStageKeys = new[] { "*" },
+                toStageKey = "default.closed_lost",
+                direction = "forward",
+                sourcePort = "right-3",
+                targetPort = "left-2",
+                domainEventKey = "DealLostEvent",
+                rules = new
+                {
+                    allowRollback = false,
+                    requiredPermission = (string?)null,
+                    blockIfLinkedDealProgressed = false,
+                    promptForComment = false,
+                    promptFields = new[] { "lossReasonCode", "closeNotes" },
+                    requireVerifiedParty = false,
+                    requireEstimatedAmountPositive = false,
+                    requireTargetCloseDate = false,
+                    requiredFieldKeys = new[] { "lossReasonCode" },
+                    triggerDealConversion = false,
+                    autoCreateWorkTask = false,
+                },
+            },
+            new
+            {
+                id = "tr-deal-lost-disc",
+                nameEn = "Reopen Deal",
+                nameAr = "إعادة فتح الصفقة",
+                fromStageKey = "default.closed_lost",
+                fromStageKeys = new[] { "default.closed_lost" },
+                toStageKey = "default.discovery",
+                direction = "forward",
+                sourcePort = "bottom-2",
+                targetPort = "bottom-1",
+                domainEventKey = "DealReopenedEvent",
+                rules = new
+                {
+                    allowRollback = true,
+                    requiredPermission = (string?)null,
+                    blockIfLinkedDealProgressed = false,
+                    promptForComment = true,
+                    promptFields = new[] { "reason", "stageTransitionNote" },
+                    requireVerifiedParty = false,
+                    requireEstimatedAmountPositive = false,
+                    requireTargetCloseDate = false,
+                    requiredFieldKeys = Array.Empty<string>(),
                     triggerDealConversion = false,
                     autoCreateWorkTask = false,
                 },

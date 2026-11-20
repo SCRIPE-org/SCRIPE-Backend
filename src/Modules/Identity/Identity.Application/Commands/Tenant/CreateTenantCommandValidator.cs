@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.Tenant;
 /// </summary>
 public sealed class CreateTenantCommandValidator : AbstractValidator<CreateTenantCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateTenantCommandValidator"/> class.
+    /// </summary>
     public CreateTenantCommandValidator()
     {
         RuleFor(v => v.Name).NotEmpty().MaximumLength(200);

@@ -1,0 +1,129 @@
+using AstraFlow.Mapper;
+using PartyKernel.Application.DTOs;
+using PartyKernel.Domain.Entities;
+
+namespace PartyKernel.Application.Mapping;
+
+/// <summary>
+/// Flat PartyOrganization projection model structured for zero-allocation compile-time mapping via AstraFlow [AstraGenerateMapping].
+/// Inherits directly from System.Object per AFM001 source generator invariants.
+/// </summary>
+public sealed class PartyOrganizationModel
+{
+    public string Id { get; set; } = string.Empty;
+    public string PartyId { get; set; } = string.Empty;
+    public string LegalName { get; set; } = string.Empty;
+    public string? TaxId { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? ModifiedAt { get; set; }
+}
+
+/// <summary>
+/// Compile-time source-generated detail DTO projection for <see cref="PartyOrganization"/> records.
+/// </summary>
+public sealed class PartyOrganizationDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string PartyId { get; set; } = string.Empty;
+    public string LegalName { get; set; } = string.Empty;
+    public string? TaxId { get; set; }
+
+    [AstraValueConverter(
+        typeof(PartyOrganizationMaps),
+        nameof(PartyOrganizationMaps.IdentityDateTime)
+    )]
+    public DateTime CreatedAt { get; set; }
+
+    [AstraValueConverter(
+        typeof(PartyOrganizationMaps),
+        nameof(PartyOrganizationMaps.IdentityNullableDateTime)
+    )]
+    public DateTime? ModifiedAt { get; set; }
+}
+
+/// <summary>
+/// Compile-time source-generated list DTO projection for <see cref="PartyOrganization"/> records.
+/// </summary>
+public sealed class PartyOrganizationListDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string PartyId { get; set; } = string.Empty;
+    public string LegalName { get; set; } = string.Empty;
+    public string? TaxId { get; set; }
+
+    [AstraValueConverter(
+        typeof(PartyOrganizationMaps),
+        nameof(PartyOrganizationMaps.IdentityDateTime)
+    )]
+    public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>
+/// Compile-time source-generated mapper for <see cref="PartyOrganization"/> using AstraFlow 2.4.7 Roslyn generator.
+/// </summary>
+public static partial class PartyOrganizationMaps
+{
+    /// <summary>Maps a <see cref="PartyOrganizationModel"/> to a <see cref="PartyOrganizationDto"/> at compile time.</summary>
+    [AstraGenerateMapping]
+    public static partial PartyOrganizationDto ToDto(this PartyOrganizationModel model);
+
+    /// <summary>Maps a <see cref="PartyOrganizationModel"/> to a <see cref="PartyOrganizationListDto"/> at compile time.</summary>
+    [AstraGenerateMapping]
+    public static partial PartyOrganizationListDto ToListDto(this PartyOrganizationModel model);
+
+    /// <summary>Identity converter for <see cref="DateTime"/>.</summary>
+    public static DateTime IdentityDateTime(DateTime value) => value;
+
+    /// <summary>Identity converter for nullable <see cref="DateTime"/>.</summary>
+    public static DateTime? IdentityNullableDateTime(DateTime? value) => value;
+
+    /// <summary>Converts a domain <see cref="PartyOrganization"/> entity into a flat <see cref="PartyOrganizationModel"/>.</summary>
+    public static PartyOrganizationModel ToModel(this PartyOrganization entity, SecureIdMapper ids)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        ArgumentNullException.ThrowIfNull(ids);
+
+        return new PartyOrganizationModel
+        {
+            Id = ids.Encrypt(entity.Id),
+            PartyId = ids.Encrypt(entity.PartyId),
+            LegalName = entity.LegalName,
+            TaxId = entity.TaxId,
+            CreatedAt = entity.CreatedAt,
+            ModifiedAt = entity.ModifiedAt,
+        };
+    }
+
+    /// <summary>Maps a <see cref="PartyOrganization"/> entity to <see cref="PartyOrganizationResponse"/> via <see cref="ToDto"/>.</summary>
+    public static PartyOrganizationResponse ToResponse(
+        this PartyOrganization entity,
+        SecureIdMapper ids
+    )
+    {
+        var dto = entity.ToModel(ids).ToDto();
+        return new PartyOrganizationResponse(
+            dto.Id,
+            dto.PartyId,
+            dto.LegalName,
+            dto.TaxId,
+            dto.CreatedAt,
+            dto.ModifiedAt
+        );
+    }
+
+    /// <summary>Maps a <see cref="PartyOrganization"/> entity to <see cref="PartyOrganizationListResponse"/> via <see cref="ToListDto"/>.</summary>
+    public static PartyOrganizationListResponse ToListResponse(
+        this PartyOrganization entity,
+        SecureIdMapper ids
+    )
+    {
+        var dto = entity.ToModel(ids).ToListDto();
+        return new PartyOrganizationListResponse(
+            dto.Id,
+            dto.PartyId,
+            dto.LegalName,
+            dto.TaxId,
+            dto.CreatedAt
+        );
+    }
+}

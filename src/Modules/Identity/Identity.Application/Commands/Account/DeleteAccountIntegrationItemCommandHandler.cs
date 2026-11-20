@@ -21,14 +21,19 @@ public sealed class DeleteAccountIntegrationItemCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
+    private readonly IQuotaCounterService? _quotaCounterService;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="DeleteAccountIntegrationItemCommandHandler"/>.
+    /// </summary>
     public DeleteAccountIntegrationItemCommandHandler(
         ICurrentUser currentUser,
         ISovereignAccountRepository sovereignRepository,
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         IAuditService auditService,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IQuotaCounterService? quotaCounterService = null
     )
     {
         _currentUser = currentUser;
@@ -37,8 +42,12 @@ public sealed class DeleteAccountIntegrationItemCommandHandler
         _idEncryption = idEncryption;
         _auditService = auditService;
         _l = localizer;
+        _quotaCounterService = quotaCounterService;
     }
 
+    /// <summary>
+    /// Revokes an integration item owned by the current administrator.
+    /// </summary>
     public async Task<Result> Handle(
         DeleteAccountIntegrationItemCommand request,
         CancellationToken ct
@@ -47,14 +56,35 @@ public sealed class DeleteAccountIntegrationItemCommandHandler
         if (_currentUser.Id is not Guid adminId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
-        if (_idEncryption.TryDecrypt(request.EncryptedItemId) is not Guid id)
+        if (!string.Equals(request.ItemType, "PAT", StringComparison.OrdinalIgnoreCase))
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Only Personal Access Tokens (PAT) can be revoked through this endpoint."
+            );
+        }
+
+        if (_idEncryption.TryDecrypt(request.EncryptedItemId) is not Guid id || id == Guid.Empty)
             return Error.Validation(ErrorCodes.ValidationFailed, "Invalid integration item ID.");
+
+        var existing = await _sovereignRepository.GetPersonalAccessTokenByIdAsync(id, ct);
+        if (
+            existing is null
+            || existing.AdminId != adminId
+            || existing.TenantId != _currentUser.TenantId
+        )
+            return Error.NotFound(ErrorCodes.NotFound, "Personal Access Token not found.");
 
         var removed = await _sovereignRepository.RevokePersonalAccessTokenAsync(adminId, id, ct);
         if (!removed)
             return Error.NotFound(ErrorCodes.NotFound, "Personal Access Token not found.");
 
         await _unitOfWork.SaveChangesAsync(ct);
+
+        if (existing.TenantId is Guid tid && tid != Guid.Empty && _quotaCounterService is not null)
+        {
+            await _quotaCounterService.DecrementUsedAsync(tid, QuotaResourceTypes.ApiKey, ct);
+        }
 
         await _auditService.LogSecurityEventAsync(
             "Account.PersonalAccessTokenRevoked",

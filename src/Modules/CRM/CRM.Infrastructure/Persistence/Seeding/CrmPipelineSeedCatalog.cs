@@ -39,6 +39,8 @@ public static partial class CrmPipelineSeedCatalog
                 ProbabilityPercent = 10,
                 StatusCategory = "todo",
                 SlaTargetDays = 7,
+                CanvasX = 80,
+                CanvasY = 120,
             },
             new()
             {
@@ -52,6 +54,8 @@ public static partial class CrmPipelineSeedCatalog
                 ProbabilityPercent = 25,
                 StatusCategory = "in_progress",
                 SlaTargetDays = 10,
+                CanvasX = 540,
+                CanvasY = 120,
             },
             new()
             {
@@ -66,6 +70,8 @@ public static partial class CrmPipelineSeedCatalog
                 StatusCategory = "in_progress",
                 SlaTargetDays = 14,
                 RequiredExitFieldsJson = "[\"solutionFitConfirmed\"]",
+                CanvasX = 1000,
+                CanvasY = 120,
             },
             new()
             {
@@ -80,6 +86,8 @@ public static partial class CrmPipelineSeedCatalog
                 StatusCategory = "in_progress",
                 SlaTargetDays = 14,
                 RequiredExitFieldsJson = "[\"partyId\",\"estimatedAmount\"]",
+                CanvasX = 1460,
+                CanvasY = 120,
             },
             new()
             {
@@ -94,6 +102,39 @@ public static partial class CrmPipelineSeedCatalog
                 StatusCategory = "in_progress",
                 SlaTargetDays = 21,
                 RequiredExitFieldsJson = "[\"partyId\",\"targetCloseDate\"]",
+                CanvasX = 1920,
+                CanvasY = 120,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                PipelineId = pipelineId,
+                StageKey = "default.closed_won",
+                SortOrder = 6,
+                LabelEn = "Closed Won",
+                LabelAr = "إغلاق ناجح",
+                ProbabilityPercent = 100,
+                StatusCategory = "done",
+                SlaTargetDays = 0,
+                CanvasX = 2380,
+                CanvasY = 60,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                PipelineId = pipelineId,
+                StageKey = "default.closed_lost",
+                SortOrder = 7,
+                LabelEn = "Closed Lost",
+                LabelAr = "إغلاق خاسر",
+                ProbabilityPercent = 0,
+                StatusCategory = "lost",
+                SlaTargetDays = 0,
+                CanvasX = 2380,
+                CanvasY = 360,
+                PropertiesJson = "{\"allowInboundFromAny\":true}",
             },
         };
 
@@ -112,6 +153,92 @@ public static partial class CrmPipelineSeedCatalog
         {
             return false;
         }
+
+        var modified = false;
+
+        // Ensure 7 canonical stages exist (add closed_won and closed_lost if missing)
+        if (
+            !pipeline.Stages.Any(s =>
+                string.Equals(s.StageKey, "default.closed_won", StringComparison.OrdinalIgnoreCase)
+            )
+        )
+        {
+            pipeline.Stages.Add(
+                new CrmPipelineStage
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = pipeline.TenantId,
+                    PipelineId = pipeline.Id,
+                    StageKey = "default.closed_won",
+                    SortOrder = 6,
+                    LabelEn = "Closed Won",
+                    LabelAr = "إغلاق ناجح",
+                    ProbabilityPercent = 100,
+                    StatusCategory = "done",
+                    SlaTargetDays = 0,
+                    CanvasX = 2380,
+                    CanvasY = 60,
+                }
+            );
+            modified = true;
+        }
+
+        if (
+            !pipeline.Stages.Any(s =>
+                string.Equals(s.StageKey, "default.closed_lost", StringComparison.OrdinalIgnoreCase)
+            )
+        )
+        {
+            pipeline.Stages.Add(
+                new CrmPipelineStage
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = pipeline.TenantId,
+                    PipelineId = pipeline.Id,
+                    StageKey = "default.closed_lost",
+                    SortOrder = 7,
+                    LabelEn = "Closed Lost",
+                    LabelAr = "إغلاق خاسر",
+                    ProbabilityPercent = 0,
+                    StatusCategory = "lost",
+                    SlaTargetDays = 0,
+                    CanvasX = 2380,
+                    CanvasY = 360,
+                    PropertiesJson = "{\"allowInboundFromAny\":true}",
+                }
+            );
+            modified = true;
+        }
+
+        if (string.IsNullOrWhiteSpace(pipeline.NameAr) || pipeline.NameAr == pipeline.NameEn)
+        {
+            pipeline.NameAr = "مسار الصفقات القياسي";
+            modified = true;
+        }
+
+        if (
+            string.IsNullOrWhiteSpace(pipeline.TransitionsJson)
+            || !pipeline.TransitionsJson.Contains("default.closed_won")
+        )
+        {
+            pipeline.TransitionsJson = BuildDefaultDealPipelineTransitionsJson();
+            modified = true;
+        }
+
+        var canonicalCoords = new Dictionary<string, (int X, int Y)>(
+            StringComparer.OrdinalIgnoreCase
+        )
+        {
+            ["default.discovery"] = (80, 120),
+            ["default.qualification"] = (540, 120),
+            ["default.solution_fit"] = (1000, 120),
+            ["default.proposal"] = (1460, 120),
+            ["default.negotiation"] = (1920, 120),
+            ["default.closed_won"] = (2380, 60),
+            ["terminal-won"] = (2380, 60),
+            ["default.closed_lost"] = (2380, 360),
+            ["terminal-lost"] = (2380, 360),
+        };
 
         var canonical = new Dictionary<string, (int Prob, int Sla, string Cat, string? ReqJson)>(
             StringComparer.OrdinalIgnoreCase
@@ -141,7 +268,7 @@ public static partial class CrmPipelineSeedCatalog
                 !s.ProbabilityPercent.HasValue || s.ProbabilityPercent.Value == 50
             );
 
-        var modified = false;
+        // Check and align stage probabilities and SLAs
         foreach (var stage in pipeline.Stages)
         {
             if (!canonical.TryGetValue(stage.StageKey, out var meta))
@@ -174,6 +301,29 @@ public static partial class CrmPipelineSeedCatalog
             {
                 stage.RequiredExitFieldsJson = meta.ReqJson;
                 modified = true;
+            }
+
+            if (canonicalCoords.TryGetValue(stage.StageKey, out var coords))
+            {
+                if (
+                    !stage.CanvasX.HasValue
+                    || !stage.CanvasY.HasValue
+                    || (stage.CanvasX.Value <= 1300 && stage.StageKey == "default.negotiation")
+                )
+                {
+                    stage.CanvasX = coords.X;
+                    stage.CanvasY = coords.Y;
+                    modified = true;
+                }
+            }
+
+            if (TryGetCanonicalStageLabelAr(stage.StageKey, out var canonicalAr))
+            {
+                if (string.IsNullOrWhiteSpace(stage.LabelAr) || stage.LabelAr == stage.LabelEn)
+                {
+                    stage.LabelAr = canonicalAr;
+                    modified = true;
+                }
             }
         }
 

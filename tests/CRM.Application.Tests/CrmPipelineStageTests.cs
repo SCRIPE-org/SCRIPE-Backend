@@ -47,7 +47,14 @@ public class CrmPipelineStageTests
         var requiresParty = stage.RequiresVerifiedParty(proposalStageSortOrder);
 
         // Assert: Verified party is required when entering Proposal or a stage ordered at or after Proposal
-        requiresParty.Should().Be(expectedRequiresParty);
+        if (expectedRequiresParty)
+        {
+            requiresParty.Should().BeTrue();
+        }
+        else
+        {
+            requiresParty.Should().BeFalse();
+        }
     }
 
     [Fact]

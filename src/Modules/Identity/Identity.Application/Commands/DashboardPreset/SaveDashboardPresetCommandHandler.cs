@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -15,10 +15,10 @@ namespace Identity.Application.Commands.DashboardPreset;
 // ═══════════════════════════════════════════════════════════
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="SaveDashboardPreset"/> command.
+/// Executes the business operations for processing the <see cref="SaveDashboardPresetCommand"/> command.
 /// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class SaveDashboardPresetCommandHandler
+public sealed partial class SaveDashboardPresetCommandHandler
     : IRequestHandler<SaveDashboardPresetCommand, Result<string>>
 {
     private readonly ICustomizationRepository _customizationRepo;
@@ -28,6 +28,9 @@ public sealed class SaveDashboardPresetCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SaveDashboardPresetCommandHandler"/> class.
+    /// </summary>
     public SaveDashboardPresetCommandHandler(
         ICustomizationRepository customizationRepo,
         ITenantRepository tenantRepository,
@@ -45,6 +48,9 @@ public sealed class SaveDashboardPresetCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the save dashboard preset operation.
+    /// </summary>
     public async Task<Result<string>> Handle(
         SaveDashboardPresetCommand request,
         CancellationToken ct
@@ -105,10 +111,19 @@ public sealed class SaveDashboardPresetCommandHandler
     private static string GenerateSlug(string name)
     {
         var slug = name.ToLowerInvariant();
-        slug = Regex.Replace(slug, @"[^a-z0-9\s-]", "");
-        slug = Regex.Replace(slug, @"\s+", "-");
-        slug = Regex.Replace(slug, @"-+", "-").Trim('-');
+        slug = MyRegex().Replace(slug, "");
+        slug = MyRegex1().Replace(slug, "-");
+        slug = MyRegex2().Replace(slug, "-").Trim('-');
         // Add timestamp suffix for uniqueness
         return $"{slug}-{DateTime.UtcNow:yyyyMMddHHmmss}";
     }
+
+    [GeneratedRegex(@"[^a-z0-9\s-]")]
+    private static partial Regex MyRegex();
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex MyRegex1();
+
+    [GeneratedRegex(@"-+")]
+    private static partial Regex MyRegex2();
 }

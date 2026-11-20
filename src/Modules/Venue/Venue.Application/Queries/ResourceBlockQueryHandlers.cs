@@ -9,9 +9,6 @@ using Venue.Domain.Interfaces;
 namespace Venue.Application.Queries;
 
 /// <summary>Resource-scoped reads for the existing blackout and maintenance block truths.</summary>
-/// <summary>
-/// Represents the ResourceBlockQueryHandlers type.
-/// </summary>
 public sealed class ResourceBlockQueryHandlers
     : IRequestHandler<GetBlackoutsQuery, Result<PagedResult<ResourceBlockListResponse>>>,
         IRequestHandler<GetBlackoutByIdQuery, Result<ResourceBlockResponse>>,
@@ -25,6 +22,9 @@ public sealed class ResourceBlockQueryHandlers
     private readonly ILocalizer _l;
     private readonly VenueOperationalScopeGuard _scope;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ResourceBlockQueryHandlers"/> class.
+    /// </summary>
     public ResourceBlockQueryHandlers(
         IBlackoutRepository blackouts,
         IMaintenanceBlockRepository maintenance,
@@ -42,6 +42,7 @@ public sealed class ResourceBlockQueryHandlers
         _scope = scope;
     }
 
+    /// <summary>Handles <see cref="GetBlackoutsQuery"/> with bounded pagination.</summary>
     public async Task<Result<PagedResult<ResourceBlockListResponse>>> Handle(
         GetBlackoutsQuery request,
         CancellationToken ct
@@ -50,20 +51,18 @@ public sealed class ResourceBlockQueryHandlers
         var resource = await AuthorizeResourceAsync(request.ResourceId, ct);
         if (!resource.IsSuccess)
             return resource.Error;
-        var (items, total) = await _blackouts.GetPagedAsync(
-            request.Page,
-            request.PageSize,
-            resource.Value.Id,
-            ct
-        );
+        var page = Math.Max(1, request.Page);
+        var pageSize = Math.Clamp(request.PageSize, 1, 100);
+        var (items, total) = await _blackouts.GetPagedAsync(page, pageSize, resource.Value.Id, ct);
         return new PagedResult<ResourceBlockListResponse>(
             items.Select(MapList).ToList(),
             total,
-            request.Page,
-            request.PageSize
+            page,
+            pageSize
         );
     }
 
+    /// <summary>Handles <see cref="GetMaintenanceBlocksQuery"/> with bounded pagination.</summary>
     public async Task<Result<PagedResult<ResourceBlockListResponse>>> Handle(
         GetMaintenanceBlocksQuery request,
         CancellationToken ct
@@ -72,20 +71,23 @@ public sealed class ResourceBlockQueryHandlers
         var resource = await AuthorizeResourceAsync(request.ResourceId, ct);
         if (!resource.IsSuccess)
             return resource.Error;
+        var page = Math.Max(1, request.Page);
+        var pageSize = Math.Clamp(request.PageSize, 1, 100);
         var (items, total) = await _maintenance.GetPagedAsync(
-            request.Page,
-            request.PageSize,
+            page,
+            pageSize,
             resource.Value.Id,
             ct
         );
         return new PagedResult<ResourceBlockListResponse>(
             items.Select(MapList).ToList(),
             total,
-            request.Page,
-            request.PageSize
+            page,
+            pageSize
         );
     }
 
+    /// <summary>Handles <see cref="GetBlackoutByIdQuery"/>.</summary>
     public async Task<Result<ResourceBlockResponse>> Handle(
         GetBlackoutByIdQuery request,
         CancellationToken ct
@@ -101,6 +103,7 @@ public sealed class ResourceBlockQueryHandlers
         return resource.IsSuccess ? MapDetail(entity) : NotFound("blackout");
     }
 
+    /// <summary>Handles <see cref="GetMaintenanceBlockByIdQuery"/>.</summary>
     public async Task<Result<ResourceBlockResponse>> Handle(
         GetMaintenanceBlockByIdQuery request,
         CancellationToken ct
@@ -160,7 +163,8 @@ public sealed class ResourceBlockQueryHandlers
             entity.HardBlock,
             entity.Reason,
             entity.CreatedAt,
-            entity.Version
+            entity.Version,
+            entity.RowVersion is { Length: > 0 } ? entity.RowVersion : null
         );
 
     private ResourceBlockListResponse MapList(Venue.Domain.Entities.MaintenanceBlock entity) =>
@@ -173,7 +177,8 @@ public sealed class ResourceBlockQueryHandlers
             entity.HardBlock,
             entity.Reason,
             entity.CreatedAt,
-            entity.Version
+            entity.Version,
+            entity.RowVersion is { Length: > 0 } ? entity.RowVersion : null
         );
 
     private ResourceBlockResponse MapDetail(Venue.Domain.Entities.Blackout entity) =>
@@ -187,7 +192,8 @@ public sealed class ResourceBlockQueryHandlers
             entity.Reason,
             entity.Version,
             entity.CreatedAt,
-            entity.ModifiedAt
+            entity.ModifiedAt,
+            entity.RowVersion is { Length: > 0 } ? entity.RowVersion : null
         );
 
     private ResourceBlockResponse MapDetail(Venue.Domain.Entities.MaintenanceBlock entity) =>
@@ -201,6 +207,7 @@ public sealed class ResourceBlockQueryHandlers
             entity.Reason,
             entity.Version,
             entity.CreatedAt,
-            entity.ModifiedAt
+            entity.ModifiedAt,
+            entity.RowVersion is { Length: > 0 } ? entity.RowVersion : null
         );
 }

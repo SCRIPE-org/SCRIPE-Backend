@@ -4,6 +4,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using PartyKernel.Application.DTOs;
+using PartyKernel.Application.Mapping;
 using PartyKernel.Domain.Interfaces;
 
 namespace PartyKernel.Application.Queries;
@@ -18,17 +19,17 @@ public sealed class GetPartyRelationshipsQueryHandler
     >
 {
     private readonly IPartyRelationshipRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
 
     public GetPartyRelationshipsQueryHandler(
         IPartyRelationshipRepository repository,
-        IMapper mapper,
+        SecureIdMapper ids,
         ICurrentUser currentUser
     )
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
         _currentUser = currentUser;
     }
 
@@ -60,7 +61,7 @@ public sealed class GetPartyRelationshipsQueryHandler
                 ct
             );
 
-        var dtos = _mapper.Map<List<PartyRelationshipListResponse>>(items);
+        var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
         return new PagedResult<PartyRelationshipListResponse>(
             dtos,
             totalCount,

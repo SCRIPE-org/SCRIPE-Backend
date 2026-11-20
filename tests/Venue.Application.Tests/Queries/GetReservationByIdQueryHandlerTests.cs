@@ -1,10 +1,10 @@
-﻿using AstraFlow.Mapper;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.Security;
 using NSubstitute;
-using Venue.Application.DTOs;
 using Venue.Application.Queries;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
@@ -13,18 +13,26 @@ namespace Venue.Application.Tests.Queries;
 
 using Entity = Venue.Domain.Entities.Reservation;
 
+/// <summary>
+/// Unit tests for <see cref="GetReservationByIdQueryHandler"/>.
+/// </summary>
 public sealed class GetReservationByIdQueryHandlerTests
 {
     private readonly IReservationRepository _repository = Substitute.For<IReservationRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly SecureIdMapper _secureIds;
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ISchedulableResourceRepository _resources =
         Substitute.For<ISchedulableResourceRepository>();
     private readonly GetReservationByIdQueryHandler _handler;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GetReservationByIdQueryHandlerTests"/> class.
+    /// </summary>
     public GetReservationByIdQueryHandlerTests()
     {
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
+        _secureIds = new SecureIdMapper(new ScripeSecureIdCodec(_idEncryption));
         _l[Arg.Any<string>()].Returns("localized message");
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("localized message");
         _resources
@@ -33,69 +41,61 @@ public sealed class GetReservationByIdQueryHandlerTests
         _handler = new GetReservationByIdQueryHandler(
             _repository,
             _idEncryption,
-            _mapper,
+            _secureIds,
             _l,
             _resources,
             VenueOperationalScopeGuardTestDouble.Allow()
         );
     }
 
+    /// <summary>Verifies a mapped response is returned when the reservation exists.</summary>
     [Fact]
     public async Task Handle_ShouldReturnResponse_WhenEntityExists()
     {
-        // Arrange
         var query = new GetReservationByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
+        var resourceId = Guid.NewGuid();
+        var customerId = Guid.NewGuid();
+        var bookerId = Guid.NewGuid();
+        var payerId = Guid.NewGuid();
         var existingEntity = new Entity
         {
             Id = decryptedGuid,
             ReservationNumber = "RES-20260808-ABC123",
-            ResourceId = Guid.NewGuid(),
-            CustomerPartyId = Guid.NewGuid(),
-            BookerPartyId = Guid.NewGuid(),
-            PayerPartyId = Guid.NewGuid(),
+            ResourceId = resourceId,
+            CustomerPartyId = customerId,
+            BookerPartyId = bookerId,
+            PayerPartyId = payerId,
+            Quantity = 1,
         };
-        var expectedResponse = new ReservationResponse(
-            query.Id,
-            "RES-20260808-ABC123",
-            ReservationStatus.Draft,
-            "encrypted-resource-id",
-            DateTime.UtcNow,
-            DateTime.UtcNow.AddHours(1),
-            1,
-            "encrypted-customer-id",
-            "encrypted-booker-id",
-            "encrypted-payer-id",
-            null,
-            DateTime.UtcNow,
-            null
-        );
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(existingEntity);
-        _mapper.Map<ReservationResponse>(existingEntity).Returns(expectedResponse);
 
-        // Act
         var result = await _handler.Handle(query, CancellationToken.None);
 
-        // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(expectedResponse);
+        result.Value.Id.Should().Be($"enc-{decryptedGuid}");
+        result.Value.ReservationNumber.Should().Be("RES-20260808-ABC123");
+        result.Value.Status.Should().Be(ReservationStatus.Draft);
+        result.Value.ResourceId.Should().Be($"enc-{resourceId}");
+        result.Value.CustomerPartyId.Should().Be($"enc-{customerId}");
+        result.Value.BookerPartyId.Should().Be($"enc-{bookerId}");
+        result.Value.PayerPartyId.Should().Be($"enc-{payerId}");
+        result.Value.Quantity.Should().Be(1);
     }
 
+    /// <summary>Verifies InvalidId error is returned when the reservation identifier is invalid.</summary>
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
-        // Arrange
         var query = new GetReservationByIdQuery("invalid-id");
         _idEncryption.TryDecrypt(query.Id).Returns((Guid?)null);
 
-        // Act
         var result = await _handler.Handle(query, CancellationToken.None);
 
-        // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
         await _repository
@@ -103,10 +103,10 @@ public sealed class GetReservationByIdQueryHandlerTests
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
+    /// <summary>Verifies NotFound error is returned when the reservation does not exist.</summary>
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
-        // Arrange
         var query = new GetReservationByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
 
@@ -115,24 +115,16 @@ public sealed class GetReservationByIdQueryHandlerTests
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns((Entity?)null);
 
-        // Act
         var result = await _handler.Handle(query, CancellationToken.None);
 
-        // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
     }
 
+    /// <summary>Verifies identical NotFound responses for nonexistent and cross-tenant identifiers.</summary>
     [Fact]
     public async Task Handle_ShouldReturnIdenticalNotFound_ForNonexistentAndForeignTenantIds()
     {
-        // BaseDbContext.ApplyTenantFilters (Core.Infrastructure.Database) transparently excludes
-        // another tenant's rows from GetByIdAsync. A foreign-tenant id and a genuinely nonexistent
-        // id therefore both surface as `null` from the repository with no way for the handler (or
-        // an external caller) to distinguish them — this test proves the handler's observable
-        // behavior is identical for both. The mocked repository stands in for the real EF global
-        // query filter; TenantQueryFilterTests (tests/API.IntegrationTests/Persistence) exercises
-        // the actual filter mechanism against a live database.
         var nonexistentQuery = new GetReservationByIdQuery("encrypted-nonexistent-id");
         var nonexistentGuid = Guid.NewGuid();
         _idEncryption.TryDecrypt(nonexistentQuery.Id).Returns(nonexistentGuid);

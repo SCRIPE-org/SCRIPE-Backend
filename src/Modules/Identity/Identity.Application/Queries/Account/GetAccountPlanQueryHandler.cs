@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -6,6 +7,7 @@ using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Account;
 using Identity.Application.DTOs.Admin;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Account;
@@ -15,36 +17,51 @@ namespace Identity.Application.Queries.Account;
 /// Adaptive for Platform Admins ("Platform Sovereign Tier — Unrestricted System Access")
 /// vs. Tenant Admins (real Edition, contract status, 3-state Capabilities matrix, and Live Quotas).
 /// </summary>
-public sealed class GetAccountPlanQueryHandler
+public sealed partial class GetAccountPlanQueryHandler
     : IRequestHandler<GetAccountPlanQuery, Result<AccountPlanDto>>
 {
     private readonly ICurrentUser _currentUser;
     private readonly IAdminRepository _adminRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
-    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
     private readonly IFeatureChecker? _featureChecker;
+    private readonly IAccountPrincipalContextResolver? _principalResolver;
+    private readonly IIdEncryptionService? _idEncryption;
+    private readonly ISubscriptionStatusProvider? _subscriptionStatusProvider;
+    private readonly IQuotaCounterService? _quotaCounterService;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetAccountPlanQueryHandler"/>.
+    /// </summary>
     public GetAccountPlanQueryHandler(
         ICurrentUser currentUser,
         IAdminRepository adminRepository,
         ISovereignAccountRepository sovereignRepository,
-        IIdentityUnitOfWork unitOfWork,
         IMapper mapper,
         ILocalizer localizer,
-        IFeatureChecker? featureChecker = null
+        IFeatureChecker? featureChecker = null,
+        IAccountPrincipalContextResolver? principalResolver = null,
+        IIdEncryptionService? idEncryption = null,
+        ISubscriptionStatusProvider? subscriptionStatusProvider = null,
+        IQuotaCounterService? quotaCounterService = null
     )
     {
         _currentUser = currentUser;
         _adminRepository = adminRepository;
         _sovereignRepository = sovereignRepository;
-        _unitOfWork = unitOfWork;
         _mapper = mapper;
         _l = localizer;
         _featureChecker = featureChecker;
+        _principalResolver = principalResolver;
+        _idEncryption = idEncryption;
+        _subscriptionStatusProvider = subscriptionStatusProvider;
+        _quotaCounterService = quotaCounterService;
     }
 
+    /// <summary>
+    /// Returns the administrator's subscription plan, capability matrix, and quota gauges without mutating persistence.
+    /// </summary>
     public async Task<Result<AccountPlanDto>> Handle(
         GetAccountPlanQuery request,
         CancellationToken ct
@@ -58,37 +75,97 @@ public sealed class GetAccountPlanQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         var mapped = _mapper.Map<AdminResponse>(admin);
-        var secProfile = await _sovereignRepository.GetOrCreateSecurityProfileAsync(
-            adminId,
-            admin.TenantId,
-            ct
-        );
-        await _unitOfWork.SaveChangesAsync(ct);
+        var effectivePermissions =
+            mapped?.Permissions
+            ?? admin
+                .AdminRoles.Where(ar =>
+                    ar.IsActive && !ar.IsDeleted && ar.Role is not null && !ar.Role.IsDeleted
+                )
+                .SelectMany(ar => ar.Role?.RolePermissions ?? [])
+                .Select(rp => rp.Permission?.PermissionCode)
+                .Where(static code => !string.IsNullOrWhiteSpace(code))
+                .Select(static code => code!)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+        var secProfile = await _sovereignRepository.GetSecurityProfileReadOnlyAsync(adminId, ct);
 
-        var usage = await _sovereignRepository.GetResourceUsageCountsAsync(
-            adminId,
-            admin.TenantId,
-            ct
-        );
+        var usage =
+            await _sovereignRepository.GetResourceUsageCountsAsync(adminId, admin.TenantId, ct)
+            ?? new TenantResourceUsageCounts(0, 0, 0, 0);
 
-        var isPlatformSovereign = admin.TenantId is null;
-        var editionId = isPlatformSovereign
+        var isPlatformSovereign = admin.TenantId is null || admin.TenantId == Guid.Empty;
+        AccountPrincipalContextDto? principalContext = null;
+        if (_principalResolver is not null)
+        {
+            principalContext = await _principalResolver.ResolveAsync(admin, ct);
+        }
+        else if (_idEncryption is not null)
+        {
+            principalContext = await new AccountPrincipalContextResolver(
+                _sovereignRepository,
+                _idEncryption,
+                _currentUser
+            ).ResolveAsync(admin, ct);
+        }
+
+        string? subscriptionStatus = isPlatformSovereign ? "PlatformControlPlane" : "Active";
+        string editionId = isPlatformSovereign
             ? "platform-sovereign"
-            : (admin.Tenant?.EditionName ?? "sports-enterprise");
+            : (admin.Tenant?.EditionName ?? "unassigned");
+
+        if (
+            !isPlatformSovereign
+            && admin.TenantId.HasValue
+            && _subscriptionStatusProvider is not null
+        )
+        {
+            var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
+                admin.TenantId.Value,
+                ct
+            );
+            if (subInfo is not null)
+            {
+                if (!string.IsNullOrWhiteSpace(subInfo.EditionName))
+                    editionId = subInfo.EditionName;
+                if (!string.IsNullOrWhiteSpace(subInfo.Status))
+                    subscriptionStatus = subInfo.Status;
+            }
+        }
 
         var editionDisplayName = isPlatformSovereign
-            ? "Platform Sovereign Tier — Unrestricted System Access"
+            ? "Platform Sovereign Control Plane"
             : FormatEditionName(editionId);
 
         var tierTagline = isPlatformSovereign
-            ? "Global Multi-Tenant Control Plane with unrestricted module entitlements and unlimited operational quotas."
+            ? "Global Multi-Tenant Control Plane with standing root authority outside commercial tenant plans."
             : "Multi-Workspace B2B Enterprise Subscription governing enabled modules, seat allocations, and API quotas.";
 
-        var renewsAtUtc = admin.Tenant?.EditionEndDate ?? DateTime.UtcNow.Date.AddDays(214);
-        var daysRemaining = Math.Max(
-            1,
-            (int)Math.Ceiling((renewsAtUtc - DateTime.UtcNow).TotalDays)
-        );
+        var renewsAtUtc = admin.Tenant?.EditionEndDate ?? DateTime.UtcNow.Date;
+        var daysRemaining = isPlatformSovereign
+            ? 0
+            : Math.Max(0, (int)Math.Ceiling((renewsAtUtc - DateTime.UtcNow).TotalDays));
+
+        string? supportPin = null;
+        DateTime? supportPinExpiresAtUtc = null;
+        if (!isPlatformSovereign)
+        {
+            var rawPin = secProfile?.SupportVerificationPin;
+            if (
+                !string.IsNullOrWhiteSpace(rawPin)
+                && !string.Equals(rawPin, "842-910", StringComparison.Ordinal)
+            )
+            {
+                supportPin = rawPin;
+                supportPinExpiresAtUtc =
+                    secProfile?.SupportPinExpiresAtUtc ?? DateTime.UtcNow.AddMinutes(15);
+            }
+            else
+            {
+                var pin = RandomNumberGenerator.GetInt32(100000, 1000000);
+                supportPin = $"{pin / 1000:000}-{pin % 1000:000}";
+                supportPinExpiresAtUtc = DateTime.UtcNow.AddMinutes(15);
+            }
+        }
 
         var assignedSeatType = isPlatformSovereign
             ? "Platform Sovereign Root Seat"
@@ -102,86 +179,56 @@ public sealed class GetAccountPlanQueryHandler
             ? "99.999% Sovereign Mission-Critical SLA (< 15m Response)"
             : "99.95% Enterprise Priority SLA (< 1h Response)";
 
-        var capabilities = BuildThreeStateCapabilities(
+        var capabilities = await BuildThreeStateCapabilitiesAsync(
             isPlatformSovereign,
             admin.IsSuperAdmin,
-            mapped.Permissions
+            admin.TenantId,
+            effectivePermissions,
+            ct
         );
 
-        var maxAdminsLimit = isPlatformSovereign
-            ? -1
-            : await ResolveQuotaLimitAsync(admin.TenantId, "Identity.MaxAdmins", 100, ct);
-        var maxBranchesLimit = isPlatformSovereign
-            ? -1
-            : await ResolveQuotaLimitAsync(admin.TenantId, "OrgCore.MaxBranches", 25, ct);
-        var maxRolesLimit = isPlatformSovereign
-            ? -1
-            : await ResolveQuotaLimitAsync(admin.TenantId, "Identity.MaxRoles", 50, ct);
-
-        var quotas = new List<AccountQuotaUtilizationDto>
-        {
-            new(
-                "Identity.MaxAdmins",
-                "Active Administrative Seats",
-                usage.ActiveAdminsCount,
-                maxAdminsLimit,
-                maxAdminsLimit == -1,
-                "Seats"
-            ),
-            new(
-                "OrgCore.MaxBranches",
-                "Operational Branches & Campuses",
-                usage.ActiveBranchesCount,
-                maxBranchesLimit,
-                maxBranchesLimit == -1,
-                "Branches"
-            ),
-            new(
-                "Identity.MaxRoles",
-                "Custom RBAC Governance Roles",
-                usage.ActiveRolesCount,
-                maxRolesLimit,
-                maxRolesLimit == -1,
-                "Roles"
-            ),
-            new(
-                "Identity.MaxPasskeysPerAdmin",
-                "Enrolled Hardware WebAuthn Passkeys",
-                usage.ActivePasskeysCount,
-                10,
-                false,
-                "Keys"
-            ),
-        };
+        var quotas = await BuildQuotasAsync(
+            adminId,
+            admin.TenantId,
+            isPlatformSovereign,
+            usage,
+            ct
+        );
 
         return new AccountPlanDto(
             isPlatformSovereign,
             editionId,
             editionDisplayName,
             tierTagline,
-            "Active",
+            subscriptionStatus,
             renewsAtUtc,
             daysRemaining,
             assignedSeatType,
             slaTierLabel,
-            secProfile.SupportVerificationPin ?? "842-910",
-            secProfile.SupportPinExpiresAtUtc ?? DateTime.UtcNow.AddMinutes(15),
+            supportPin,
+            supportPinExpiresAtUtc,
             capabilities,
-            quotas
+            quotas,
+            principalContext
         );
     }
 
-    private async Task<int> ResolveQuotaLimitAsync(
+    private async Task<bool> IsModuleFeatureEnabledAsync(
         Guid? tenantId,
-        string quotaCode,
-        int fallback,
+        bool isPlatformSovereign,
+        string featureName,
         CancellationToken ct
     )
     {
-        if (_featureChecker is null || !tenantId.HasValue)
-            return fallback;
-        var limit = await _featureChecker.GetLimitAsync(tenantId.Value, quotaCode, ct);
-        return limit != 0 ? limit : fallback;
+        if (
+            isPlatformSovereign
+            || _featureChecker is null
+            || tenantId is not Guid tid
+            || tid == Guid.Empty
+        )
+            return true;
+
+        return await _featureChecker.IsEnabledAsync(tid, featureName, ct);
     }
 
     private static string FormatEditionName(string editionId) =>
@@ -192,78 +239,4 @@ public sealed class GetAccountPlanQueryHandler
             "sports-professional" => "SCRIPE Professional Operations Edition",
             _ => $"SCRIPE {editionId}",
         };
-
-    private static IReadOnlyList<AccountModuleCapabilityDto> BuildThreeStateCapabilities(
-        bool isPlatformSovereign,
-        bool isSuperAdmin,
-        IReadOnlyList<string> permissions
-    )
-    {
-        bool HasPermPrefix(string prefix) =>
-            isPlatformSovereign
-            || isSuperAdmin
-            || permissions.Any(p => p.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
-
-        return
-        [
-            new(
-                "Identity.ZeroTrustSso",
-                "Identity",
-                "Enterprise SSO, OIDC/SAML & WebAuthn Passkeys",
-                "Zero-Trust Security",
-                "AllowedAndActive",
-                null,
-                "admins.read"
-            ),
-            new(
-                "CRM.CommercialPipeline",
-                "CRM",
-                "B2B Commercial Leads, Accounts & Deal Pipelines",
-                "Revenue Operations",
-                HasPermPrefix("crm") || HasPermPrefix("lead")
-                    ? "AllowedAndActive"
-                    : "OrgOwnsRequestRole",
-                null,
-                "crm.pipelines.read"
-            ),
-            new(
-                "Venue.ResourceEngine",
-                "Venue",
-                "Multi-Branch Facility Topology & Conflict Scheduling",
-                "Venue Operations",
-                HasPermPrefix("venue") || HasPermPrefix("booking")
-                    ? "AllowedAndActive"
-                    : "OrgOwnsRequestRole",
-                null,
-                "venue.bookings.read"
-            ),
-            new(
-                "Academy.EnrollmentEngine",
-                "Academy",
-                "Multi-Sport Term Schedules & Roster Administration",
-                "Academy Operations",
-                HasPermPrefix("academy") ? "AllowedAndActive" : "OrgOwnsRequestRole",
-                null,
-                "academy.programs.read"
-            ),
-            new(
-                "CustomFields.SchemaEngine",
-                "CustomFields",
-                "Dynamic Entity Schema Extension & Custom Attributes",
-                "Platform Extensibility",
-                "AllowedAndActive",
-                null,
-                "customfields.read"
-            ),
-            new(
-                "Analytics.MultiRegionWarehouse",
-                "Analytics",
-                "Dedicated Multi-Region Snowflake / BigQuery Data Warehouse",
-                "Enterprise Add-On",
-                isPlatformSovereign ? "AllowedAndActive" : "LockedUpgradeRequired",
-                "SCRIPE Sovereign Global Add-On",
-                "analytics.warehouse.export"
-            ),
-        ];
-    }
 }

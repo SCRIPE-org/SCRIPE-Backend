@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Idempotency;
 using Core.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.DependencyInjection;
@@ -72,12 +72,14 @@ public sealed class IdempotencyReceiptPurgeJobTests
 
         // Verify cutoff timestamp accurately reflects 45-day retention
         crmPurger.LastCutoffReceived.Should().NotBeNull();
-        crmPurger.LastCutoffReceived!.Value.Should().BeOnOrAfter(beforeRun.AddDays(-45));
-        crmPurger.LastCutoffReceived!.Value.Should().BeOnOrBefore(afterRun.AddDays(-45));
+        crmPurger.LastCutoffReceived!.Value.Should().BeGreaterThanOrEqualTo(beforeRun.AddDays(-45));
+        crmPurger.LastCutoffReceived!.Value.Should().BeLessThanOrEqualTo(afterRun.AddDays(-45));
 
         venuePurger.LastCutoffReceived.Should().NotBeNull();
-        venuePurger.LastCutoffReceived!.Value.Should().BeOnOrAfter(beforeRun.AddDays(-45));
-        venuePurger.LastCutoffReceived!.Value.Should().BeOnOrBefore(afterRun.AddDays(-45));
+        venuePurger
+            .LastCutoffReceived!.Value.Should()
+            .BeGreaterThanOrEqualTo(beforeRun.AddDays(-45));
+        venuePurger.LastCutoffReceived!.Value.Should().BeLessThanOrEqualTo(afterRun.AddDays(-45));
     }
 
     [Fact]

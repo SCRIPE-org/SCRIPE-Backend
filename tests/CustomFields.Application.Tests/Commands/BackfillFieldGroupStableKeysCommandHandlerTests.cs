@@ -253,7 +253,7 @@ public sealed class BackfillFieldGroupStableKeysCommandHandlerTests
         await _sut.Handle(new BackfillFieldGroupStableKeysCommand(), default);
 
         group.StableKey.Should().NotBeNullOrEmpty();
-        group.StableKey.Should().MatchRegex("^[a-z][a-z0-9_]*$");
+        group.StableKey.Should().MatchRegex("^[a-z][a-z0-9_]*$", TimeSpan.FromSeconds(1));
     }
 
     [Fact]

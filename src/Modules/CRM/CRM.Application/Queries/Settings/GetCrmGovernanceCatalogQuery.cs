@@ -8,4 +8,10 @@ namespace CRM.Application.Queries.Settings;
 /// <summary>
 /// Query to retrieve the server-authoritative CRM workflow &amp; governance catalog.
 /// </summary>
-public sealed record GetCrmGovernanceCatalogQuery : IQuery<Result<CrmGovernanceCatalogDto>>;
+public sealed record GetCrmGovernanceCatalogQuery
+    : IQuery<Result<CrmGovernanceCatalogDto>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "CRM.Enabled";
+}

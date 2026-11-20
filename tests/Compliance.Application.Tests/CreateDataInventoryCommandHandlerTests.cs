@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Compliance.Application.Abstractions;
 using Compliance.Application.Commands.DataInventory;
 using Compliance.Domain.Entities;
@@ -50,11 +50,7 @@ public sealed class CreateDataInventoryCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         saved.Should().NotBeNull();
-        saved!
-            .TenantId.Should()
-            .BeNull(
-                "a genuine platform-level caller (no ambient tenant) may mint a shared/global reference row"
-            );
+        saved!.TenantId.Should().BeNull();
     }
 
     [Fact]

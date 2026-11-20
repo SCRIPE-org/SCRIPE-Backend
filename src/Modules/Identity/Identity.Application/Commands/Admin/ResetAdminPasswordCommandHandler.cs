@@ -30,6 +30,9 @@ public sealed class ResetAdminPasswordCommandHandler
     private readonly ILogger<ResetAdminPasswordCommandHandler> _logger;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ResetAdminPasswordCommandHandler"/> class.
+    /// </summary>
     public ResetAdminPasswordCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
@@ -61,6 +64,9 @@ public sealed class ResetAdminPasswordCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the reset admin password operation.
+    /// </summary>
     public async Task<Result> Handle(ResetAdminPasswordCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.AdminId);

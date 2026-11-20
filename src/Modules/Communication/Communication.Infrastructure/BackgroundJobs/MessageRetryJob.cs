@@ -4,6 +4,7 @@ using Communication.Application.Abstractions;
 using Communication.Domain.Entities;
 using Communication.Domain.Interfaces;
 using Core.Application.Abstractions;
+using Core.Application.Emails;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
@@ -154,7 +155,10 @@ public class MessageRetryJob : IAutoRegisteredJob
                 log.Status = EmailDeliveryStatus.Failed;
                 log.ErrorMessage = ex.Message;
                 attempt.IsSuccessful = false;
-                attempt.ResultCode = "500";
+                attempt.ResultCode =
+                    ex is EmailDeliveryException emailEx && emailEx.StatusCode.HasValue
+                        ? ((int)emailEx.StatusCode.Value).ToString()
+                        : "500";
                 attempt.ResultMessage = ex.Message;
             }
 

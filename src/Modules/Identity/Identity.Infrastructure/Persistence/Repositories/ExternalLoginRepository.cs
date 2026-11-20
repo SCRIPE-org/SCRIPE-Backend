@@ -9,16 +9,22 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// Defines utility methods and parameters for the External Login Repository component within the identity, billing, or system layers.
 /// </summary>
-public class ExternalLoginRepository : Repository<ExternalLogin, Guid>, IExternalLoginRepository
+public partial class ExternalLoginRepository
+    : Repository<ExternalLogin, Guid>,
+        IExternalLoginRepository
 {
     private readonly IdentityDbContext _context;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="ExternalLoginRepository"/>.
+    /// </summary>
     public ExternalLoginRepository(IdentityDbContext context)
         : base(context)
     {
         _context = context;
     }
 
+    /// <inheritdoc />
     public async Task<ExternalLogin?> GetByProviderAsync(
         string providerName,
         string providerKey,
@@ -32,6 +38,7 @@ public class ExternalLoginRepository : Repository<ExternalLogin, Guid>, IExterna
             .FirstOrDefaultAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<ExternalLogin>> GetByAdminIdAsync(
         Guid adminId,
         CancellationToken ct = default
@@ -44,6 +51,7 @@ public class ExternalLoginRepository : Repository<ExternalLogin, Guid>, IExterna
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<ExternalLogin>> GetByUserIdAsync(
         Guid userId,
         CancellationToken ct = default
@@ -56,6 +64,7 @@ public class ExternalLoginRepository : Repository<ExternalLogin, Guid>, IExterna
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<ExternalLogin?> GetByAdminAndProviderAsync(
         Guid adminId,
         string providerName,
@@ -67,6 +76,7 @@ public class ExternalLoginRepository : Repository<ExternalLogin, Guid>, IExterna
             .FirstOrDefaultAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<ExternalLogin?> GetByUserAndProviderAsync(
         Guid userId,
         string providerName,
@@ -78,11 +88,13 @@ public class ExternalLoginRepository : Repository<ExternalLogin, Guid>, IExterna
             .FirstOrDefaultAsync(e => e.UserId == userId && e.ProviderName == providerName, ct);
     }
 
+    /// <inheritdoc />
     public async Task<int> CountByAdminIdAsync(Guid adminId, CancellationToken ct = default)
     {
         return await AsNoTracking().Where(new ExternalLoginByAdminSpec(adminId)).CountAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<int> CountByUserIdAsync(Guid userId, CancellationToken ct = default)
     {
         return await AsNoTracking().Where(new ExternalLoginByUserSpec(userId)).CountAsync(ct);

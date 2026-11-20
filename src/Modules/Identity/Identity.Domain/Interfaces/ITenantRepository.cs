@@ -8,10 +8,19 @@ namespace Identity.Domain.Interfaces;
 /// </summary>
 public interface ITenantRepository : IRepository<Tenant, Guid>
 {
+    /// <summary>Gets a tenant by its unique code.</summary>
     Task<Tenant?> GetByCodeAsync(string code, CancellationToken ct = default);
+
+    /// <summary>Checks whether a tenant code is already taken by another tenant.</summary>
     Task<bool> CodeExistsAsync(string code, Guid? excludeId = null, CancellationToken ct = default);
+
+    /// <summary>Gets direct child tenants of the specified parent tenant.</summary>
     Task<IReadOnlyList<Tenant>> GetChildrenAsync(Guid parentId, CancellationToken ct = default);
+
+    /// <summary>Gets the upward/downward hierarchy chain associated with a tenant.</summary>
     Task<IReadOnlyList<Tenant>> GetHierarchyAsync(Guid tenantId, CancellationToken ct = default);
+
+    /// <summary>Gets the full descendant subtree starting from <paramref name="rootTenantId"/>.</summary>
     Task<IReadOnlyList<Tenant>> GetSubtreeAsync(Guid rootTenantId, CancellationToken ct = default);
 
     /// <summary>
@@ -75,6 +84,22 @@ public interface ITenantRepository : IRepository<Tenant, Guid>
     /// Use this instead of GetPagedAsync when only the count is needed.
     /// </summary>
     Task<int> CountAsync(
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Checks whether the specified tenant exists, is not deleted, is active, and is not suspended.
+    /// </summary>
+    Task<bool> IsActiveTenantAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Gets a paginated list of active, non-deleted, non-suspended tenants authorized for switching/drill-down.
+    /// </summary>
+    Task<(IReadOnlyList<Tenant> Items, int TotalCount)> GetSwitchablePagedAsync(
+        int page,
+        int pageSize,
+        string? search = null,
         IReadOnlyList<Guid>? accessibleTenantIds = null,
         CancellationToken ct = default
     );

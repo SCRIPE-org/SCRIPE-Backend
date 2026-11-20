@@ -20,10 +20,18 @@ public sealed class GetSubscriptionDashboardQueryHandler
     : IRequestHandler<GetSubscriptionDashboardQuery, Result<SubscriptionDashboardResponse>>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly ICurrentUser _currentUser;
+    private readonly IDataScopeService _dataScope;
 
-    public GetSubscriptionDashboardQueryHandler(ISubscriptionRepository subscriptionRepo)
+    public GetSubscriptionDashboardQueryHandler(
+        ISubscriptionRepository subscriptionRepo,
+        ICurrentUser currentUser,
+        IDataScopeService dataScope
+    )
     {
         _subscriptionRepo = subscriptionRepo;
+        _currentUser = currentUser;
+        _dataScope = dataScope;
     }
 
     public async Task<Result<SubscriptionDashboardResponse>> Handle(
@@ -31,8 +39,49 @@ public sealed class GetSubscriptionDashboardQueryHandler
         CancellationToken ct
     )
     {
-        // Get all subscriptions (including historical for trend analysis)
-        var allActive = await _subscriptionRepo.GetAllActiveAsync(ct);
+        Guid? resolvedTenantId =
+            _currentUser.ContextTenantId ?? _currentUser.EffectiveTenantId ?? _currentUser.TenantId;
+
+        if (
+            !resolvedTenantId.HasValue
+            && !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("dashboard.view_system")
+        )
+        {
+            return Result.Failure<SubscriptionDashboardResponse>(
+                Error.Forbidden(
+                    "Dashboard.GlobalAccessDenied",
+                    "Global subscription dashboard access requires platform administrator privileges."
+                )
+            );
+        }
+
+        IReadOnlyList<TenantSubscription> allActive;
+        if (resolvedTenantId.HasValue)
+        {
+            if (_currentUser.ContextTenantId.HasValue)
+            {
+                allActive = await _subscriptionRepo.GetActiveByTenantIdsAsync(
+                    [_currentUser.ContextTenantId.Value],
+                    ct
+                );
+            }
+            else
+            {
+                var accessibleTenantIds = await _dataScope.GetAccessibleTenantIdsAsync(
+                    "dashboard.view",
+                    ct
+                );
+                IReadOnlyCollection<Guid> scopedIds = accessibleTenantIds is { Count: > 0 }
+                    ? accessibleTenantIds
+                    : [resolvedTenantId.Value];
+                allActive = await _subscriptionRepo.GetActiveByTenantIdsAsync(scopedIds, ct);
+            }
+        }
+        else
+        {
+            allActive = await _subscriptionRepo.GetAllActiveAsync(ct);
+        }
         var allHistory = new List<TenantSubscription>(); // TODO: Add GetAllAsync for full history when needed
 
         var paidActive = allActive.Where(s => s.Status == SubscriptionStatus.Active).ToList();

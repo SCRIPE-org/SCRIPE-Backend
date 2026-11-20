@@ -34,9 +34,13 @@ public class PendingSignupReaperJob(
     ILogger<PendingSignupReaperJob> logger
 ) : IAutoRegisteredJob
 {
+    /// <inheritdoc />
     public string JobId => "identity-pending-signup-reaper";
+
+    /// <inheritdoc />
     public string CronExpression => "30 * * * *"; // :30 of each hour (offset from cleanup at :00)
 
+    /// <inheritdoc />
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
         var pendingTtlHours = configuration.GetValue<int>("Signup:PendingTtlHours", 24);

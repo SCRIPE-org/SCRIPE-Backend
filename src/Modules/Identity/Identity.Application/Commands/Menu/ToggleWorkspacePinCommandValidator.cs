@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.Menu;
 public sealed class ToggleWorkspacePinCommandValidator
     : AbstractValidator<ToggleWorkspacePinCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ToggleWorkspacePinCommandValidator"/> class.
+    /// </summary>
     public ToggleWorkspacePinCommandValidator()
     {
         RuleFor(v => v.WorkspaceKey).NotEmpty().MaximumLength(200);

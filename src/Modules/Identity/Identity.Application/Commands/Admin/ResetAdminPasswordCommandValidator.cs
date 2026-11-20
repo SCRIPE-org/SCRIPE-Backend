@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.Admin;
 public sealed class ResetAdminPasswordCommandValidator
     : AbstractValidator<ResetAdminPasswordCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ResetAdminPasswordCommandValidator"/> class.
+    /// </summary>
     public ResetAdminPasswordCommandValidator()
     {
         RuleFor(v => v.AdminId).NotEmpty();

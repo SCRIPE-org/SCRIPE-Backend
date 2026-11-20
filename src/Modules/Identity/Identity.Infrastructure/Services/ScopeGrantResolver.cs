@@ -15,12 +15,16 @@ public class ScopeGrantResolver : IScopeGrantResolver
     private readonly IScopeGrantRepository _scopeGrants;
     private readonly IPermissionRepository _permissions;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="ScopeGrantResolver"/>.
+    /// </summary>
     public ScopeGrantResolver(IScopeGrantRepository scopeGrants, IPermissionRepository permissions)
     {
         _scopeGrants = scopeGrants;
         _permissions = permissions;
     }
 
+    /// <inheritdoc />
     public async Task<ActiveScopeGrant?> GetActiveGrantAsync(
         Guid adminId,
         string permissionCode,

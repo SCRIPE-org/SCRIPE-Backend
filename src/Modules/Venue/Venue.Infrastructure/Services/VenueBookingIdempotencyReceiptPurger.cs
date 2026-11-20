@@ -14,8 +14,14 @@ public sealed class VenueBookingIdempotencyReceiptPurger : IIdempotencyReceiptPu
     private readonly VenueDbContext _dbContext;
     private readonly ILogger<VenueBookingIdempotencyReceiptPurger> _logger;
 
+    /// <inheritdoc />
     public string ModuleName => "Venue";
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="VenueBookingIdempotencyReceiptPurger"/> class.
+    /// </summary>
+    /// <param name="dbContext">The Venue module DbContext.</param>
+    /// <param name="logger">Diagnostic logger.</param>
     public VenueBookingIdempotencyReceiptPurger(
         VenueDbContext dbContext,
         ILogger<VenueBookingIdempotencyReceiptPurger> logger
@@ -25,6 +31,12 @@ public sealed class VenueBookingIdempotencyReceiptPurger : IIdempotencyReceiptPu
         _logger = logger;
     }
 
+    /// <summary>
+    /// Deletes expired booking idempotency records created strictly before <paramref name="cutoffUtc"/>.
+    /// </summary>
+    /// <param name="cutoffUtc">Exclusive UTC timestamp cutoff for retention.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The number of purged receipt rows.</returns>
     public async Task<int> PurgeExpiredReceiptsAsync(
         DateTime cutoffUtc,
         CancellationToken ct = default

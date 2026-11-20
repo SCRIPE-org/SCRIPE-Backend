@@ -103,14 +103,8 @@ public static class DependencyInjection
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new ComplianceModuleRegistration());
 
-        // Register startup seeder (applies migrations and seeds metadata)
-        services.AddSingleton<ComplianceStartupSeeder>();
-        services.AddSingleton<IModuleSeeder>(sp =>
-            sp.GetRequiredService<ComplianceStartupSeeder>()
-        );
-        services.AddSingleton<IHostedService>(sp =>
-            sp.GetRequiredService<ComplianceStartupSeeder>()
-        );
+        // Register startup seeder (orchestrated via DatabaseSeeder / IModuleSeeder)
+        services.AddSingleton<IModuleSeeder, ComplianceStartupSeeder>();
         services.AddScoped<IModuleDevDataSeeder, Persistence.Seeding.ComplianceDevDataSeeder>();
 
         return services;

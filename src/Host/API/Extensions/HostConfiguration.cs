@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Server.Kestrel.Core;
+﻿using Microsoft.AspNetCore.Server.Kestrel.Core;
 
 namespace API.Extensions;
 
@@ -6,7 +6,7 @@ namespace API.Extensions;
 /// Host-level configuration: Kestrel limits, secrets provider chain,
 /// branding diagnostics, and production secret validation.
 /// </summary>
-public static class HostConfiguration
+public static partial class HostConfiguration
 {
     /// <summary>
     /// Configures Kestrel server limits, secrets provider chain, and startup validation.
@@ -238,27 +238,15 @@ public static class HostConfiguration
             }
             catch
             {
-                var dbMatch = System.Text.RegularExpressions.Regex.Match(
-                    connectionString,
-                    @"(?:Database|Initial Catalog)=([^;]+)",
-                    System.Text.RegularExpressions.RegexOptions.IgnoreCase
-                );
+                var dbMatch = MyRegex().Match(connectionString);
                 if (dbMatch.Success)
                     database = dbMatch.Groups[1].Value.Trim();
 
-                var hostMatch = System.Text.RegularExpressions.Regex.Match(
-                    connectionString,
-                    @"(?:Host|Server|Data Source)=([^;]+)",
-                    System.Text.RegularExpressions.RegexOptions.IgnoreCase
-                );
+                var hostMatch = MyRegex1().Match(connectionString);
                 if (hostMatch.Success)
                     server = hostMatch.Groups[1].Value.Trim();
 
-                var portMatch = System.Text.RegularExpressions.Regex.Match(
-                    connectionString,
-                    @"Port=(\d+)",
-                    System.Text.RegularExpressions.RegexOptions.IgnoreCase
-                );
+                var portMatch = MyRegex2().Match(connectionString);
                 if (portMatch.Success && int.TryParse(portMatch.Groups[1].Value, out var p))
                     port = p;
             }
@@ -344,4 +332,25 @@ public static class HostConfiguration
             }
         }
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex(
+        @"(?:Database|Initial Catalog)=([^;]+)",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase,
+        "en-US"
+    )]
+    private static partial System.Text.RegularExpressions.Regex MyRegex();
+
+    [System.Text.RegularExpressions.GeneratedRegex(
+        @"(?:Host|Server|Data Source)=([^;]+)",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase,
+        "en-US"
+    )]
+    private static partial System.Text.RegularExpressions.Regex MyRegex1();
+
+    [System.Text.RegularExpressions.GeneratedRegex(
+        @"Port=(\d+)",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase,
+        "en-US"
+    )]
+    private static partial System.Text.RegularExpressions.Regex MyRegex2();
 }

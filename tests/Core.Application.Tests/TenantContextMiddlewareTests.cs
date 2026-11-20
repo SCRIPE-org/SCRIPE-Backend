@@ -1,5 +1,5 @@
 using API.Middleware;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Constants;
 using Core.Infrastructure.Services;

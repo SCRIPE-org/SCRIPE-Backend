@@ -9,6 +9,10 @@ namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 /// </summary>
 public class SchedulableResourceConfiguration : IEntityTypeConfiguration<SchedulableResource>
 {
+    /// <summary>
+    /// Configures the database schema, value objects, and self-referencing hierarchy for <see cref="SchedulableResource"/>.
+    /// </summary>
+    /// <param name="builder">Entity type builder for <see cref="SchedulableResource"/>.</param>
     public void Configure(EntityTypeBuilder<SchedulableResource> builder)
     {
         builder.ToTable("SchedulableResources");

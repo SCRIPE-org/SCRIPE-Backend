@@ -630,9 +630,15 @@ public sealed class FileService : IFileService
     /// Strips dangerous elements and event-handler attributes from SVG content.
     /// Prevents stored XSS when SVG files are served.
     /// </summary>
-    private static string SanitizeSvgContent(string svgContent)
+    public static string SanitizeSvgContent(string svgContent)
     {
-        var doc = XDocument.Parse(svgContent);
+        var readerSettings = new XmlReaderSettings
+        {
+            DtdProcessing = DtdProcessing.Prohibit,
+            XmlResolver = null,
+        };
+        using var xmlReader = XmlReader.Create(new StringReader(svgContent), readerSettings);
+        var doc = XDocument.Load(xmlReader);
 
         var dangerousElements = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -645,20 +651,59 @@ public sealed class FileService : IFileService
             "meta",
             "link",
             "base",
+            "set",
+            "animate",
+            "animateMotion",
+            "animateTransform",
+            "use",
+            "style",
+            "handler",
+            "listener",
         };
 
-        // Remove dangerous elements
+        // Remove dangerous elements (including SMIL animation, external <use>, and <style>)
         doc.Descendants().Where(e => dangerousElements.Contains(e.Name.LocalName)).Remove();
 
-        // Remove event-handler attributes (on*)
+        // Remove event-handler attributes (on*) and obfuscated dangerous URI schemes
         foreach (var el in doc.Descendants())
         {
             var dangerousAttrs = el.Attributes()
                 .Where(a =>
-                    a.Name.LocalName.StartsWith("on", StringComparison.OrdinalIgnoreCase)
-                    || a.Value.TrimStart()
-                        .StartsWith("javascript:", StringComparison.OrdinalIgnoreCase)
-                )
+                {
+                    if (a.Name.LocalName.StartsWith("on", StringComparison.OrdinalIgnoreCase))
+                        return true;
+
+                    var normalized = new string(
+                        a.Value.Where(c => !char.IsWhiteSpace(c) && !char.IsControl(c)).ToArray()
+                    );
+
+                    if (
+                        normalized.StartsWith("javascript:", StringComparison.OrdinalIgnoreCase)
+                        || normalized.StartsWith("vbscript:", StringComparison.OrdinalIgnoreCase)
+                        || normalized.StartsWith("data:", StringComparison.OrdinalIgnoreCase)
+                    )
+                    {
+                        return true;
+                    }
+
+                    if (
+                        string.Equals(
+                            a.Name.LocalName,
+                            "attributeName",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                        && (
+                            normalized.StartsWith("on", StringComparison.OrdinalIgnoreCase)
+                            || normalized.Contains("href", StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(normalized, "src", StringComparison.OrdinalIgnoreCase)
+                        )
+                    )
+                    {
+                        return true;
+                    }
+
+                    return false;
+                })
                 .ToList();
             foreach (var attr in dangerousAttrs)
                 attr.Remove();
@@ -692,6 +737,14 @@ public sealed class FileService : IFileService
         },
         { "pdf", new[] { new byte[] { 0x25, 0x50, 0x44, 0x46 } } },
         { "webp", new[] { new byte[] { 0x52, 0x49, 0x46, 0x46 } } },
+        { "ico", new[] { new byte[] { 0x00, 0x00, 0x01, 0x00 } } },
+        { "webm", new[] { new byte[] { 0x1A, 0x45, 0xDF, 0xA3 } } },
+        { "ogg", new[] { new byte[] { 0x4F, 0x67, 0x67, 0x53 } } },
+        { "docx", new[] { new byte[] { 0x50, 0x4B, 0x03, 0x04 } } },
+        { "xlsx", new[] { new byte[] { 0x50, 0x4B, 0x03, 0x04 } } },
+        { "pptx", new[] { new byte[] { 0x50, 0x4B, 0x03, 0x04 } } },
+        { "doc", new[] { new byte[] { 0xD0, 0xCF, 0x11, 0xE0 } } },
+        { "xls", new[] { new byte[] { 0xD0, 0xCF, 0x11, 0xE0 } } },
     };
 
     /// <summary>

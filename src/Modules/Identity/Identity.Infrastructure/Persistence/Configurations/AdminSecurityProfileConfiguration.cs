@@ -9,6 +9,9 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class AdminSecurityProfileConfiguration : IEntityTypeConfiguration<AdminSecurityProfile>
 {
+    /// <summary>
+    /// Configures the <see cref="AdminSecurityProfile"/> entity mapping.
+    /// </summary>
     public void Configure(EntityTypeBuilder<AdminSecurityProfile> builder)
     {
         builder.ToTable("admin_security_profiles", "identity");
@@ -16,6 +19,7 @@ public class AdminSecurityProfileConfiguration : IEntityTypeConfiguration<AdminS
 
         builder.Property(x => x.AllowedCidrsJson).HasMaxLength(2000);
         builder.Property(x => x.SupportVerificationPin).HasMaxLength(16);
+        builder.Property(x => x.RowVersion).HasMaxLength(16).IsConcurrencyToken();
 
         builder.HasIndex(x => x.AdminId).IsUnique();
         builder.HasIndex(x => x.TenantId);

@@ -17,6 +17,12 @@ public sealed class GetAdminsQueryHandler
     private readonly IDataScopeService _dataScopeService;
     private readonly IMapper _mapper;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetAdminsQueryHandler"/>.
+    /// </summary>
+    /// <param name="adminRepository">Repository for querying administrator entities.</param>
+    /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
+    /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
     public GetAdminsQueryHandler(
         IAdminRepository adminRepository,
         IDataScopeService dataScopeService,
@@ -28,6 +34,12 @@ public sealed class GetAdminsQueryHandler
         _mapper = mapper;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetAdminsQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<PagedResult<AdminListResponse>>> Handle(
         GetAdminsQuery request,
         CancellationToken ct

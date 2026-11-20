@@ -55,9 +55,45 @@ public sealed class AssignEditionSelfServiceCommandHandler(
     {
         var mode = (request.CheckoutMode ?? "free").ToLowerInvariant();
 
-        // ── FREE: existing immediate-activation path, unchanged ──
+        if (mode == "contact-sales")
+            return Error.Validation(
+                "contact_sales_required",
+                "This edition requires a sales conversation. Use POST /auth/signup/contact-sales."
+            );
+
+        var decryptedTenantId = idEncryption.TryDecrypt(request.TenantId);
+        var decryptedEditionId = idEncryption.TryDecrypt(request.EditionId);
+        if (
+            decryptedTenantId is null
+            || decryptedTenantId == Guid.Empty
+            || decryptedEditionId is null
+            || decryptedEditionId == Guid.Empty
+        )
+            return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant or edition ID.");
+        var tenantId = decryptedTenantId.Value;
+        var editionId = decryptedEditionId.Value;
+
+        var edition = await editionRepo.GetByIdAsync(editionId, ct);
+        if (edition == null || edition.IsDeleted || edition.IsRetired)
+            return Error.NotFound(ErrorCodes.NotFound, "Edition not found.");
+
+        if (!edition.IsSelfServiceEnabled || edition.IsContactSalesOnly)
+            return Error.Validation(
+                "not_self_service",
+                "This edition is not available for self-service signup."
+            );
+
+        // ── FREE: immediate-activation path, strictly limited to free editions ──
         if (mode == "free")
         {
+            if (!edition.IsFree)
+            {
+                return Error.Validation(
+                    "payment_required",
+                    "This edition requires payment and cannot be assigned for free."
+                );
+            }
+
             var internalCommand = new AssignEditionCommand(
                 TenantId: request.TenantId,
                 EditionId: request.EditionId,
@@ -82,34 +118,7 @@ public sealed class AssignEditionSelfServiceCommandHandler(
             );
         }
 
-        if (mode == "contact-sales")
-            return Error.Validation(
-                "contact_sales_required",
-                "This edition requires a sales conversation. Use POST /auth/signup/contact-sales."
-            );
-
         // ── TRIAL / CHECKOUT: PendingPayment subscription + hosted checkout ──
-        var decryptedTenantId = idEncryption.TryDecrypt(request.TenantId);
-        var decryptedEditionId = idEncryption.TryDecrypt(request.EditionId);
-        if (
-            decryptedTenantId is null
-            || decryptedTenantId == Guid.Empty
-            || decryptedEditionId is null
-            || decryptedEditionId == Guid.Empty
-        )
-            return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant or edition ID.");
-        var tenantId = decryptedTenantId.Value;
-        var editionId = decryptedEditionId.Value;
-
-        var edition = await editionRepo.GetByIdAsync(editionId, ct);
-        if (edition == null || edition.IsDeleted || edition.IsRetired)
-            return Error.NotFound(ErrorCodes.NotFound, "Edition not found.");
-
-        if (!edition.IsSelfServiceEnabled || edition.IsContactSalesOnly)
-            return Error.Validation(
-                "not_self_service",
-                "This edition is not available for self-service signup."
-            );
 
         var isTrial = mode == "trial" && edition.AllowTrial;
 

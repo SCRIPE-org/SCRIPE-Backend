@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
 
 namespace Identity.Domain.Entities;
@@ -13,7 +14,7 @@ namespace Identity.Domain.Entities;
 ///   2. Tenant override (TenantId = my tenant)
 ///   3. Base MenuItem definition (fallback)
 /// </summary>
-public class TenantMenuOverride : AuditableEntity<Guid>
+public class TenantMenuOverride : AuditableEntity<Guid>, IConcurrencyAwareEntity
 {
     /// <summary>
     /// The base menu item being overridden.
@@ -71,5 +72,16 @@ public class TenantMenuOverride : AuditableEntity<Guid>
 
     // ── Navigation Properties ───────────────────────────────
 
+    /// <summary>Navigation property to the overridden menu item.</summary>
     public virtual MenuItem MenuItem { get; set; } = null!;
+
+    /// <summary>
+    /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.
+    /// </summary>
+    public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();
+
+    /// <summary>
+    /// Advances the optimistic concurrency token on mutation.
+    /// </summary>
+    public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 }

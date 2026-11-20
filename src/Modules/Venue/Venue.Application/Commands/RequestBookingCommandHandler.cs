@@ -29,6 +29,9 @@ public sealed class RequestBookingCommandHandler
     private readonly ISchedulableResourceRepository _resources;
     private readonly VenueOperationalScopeGuard _scope;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="RequestBookingCommandHandler"/>.
+    /// </summary>
     public RequestBookingCommandHandler(
         IReservationRepository reservationRepository,
         IBookingRequestRepository bookingRequestRepository,
@@ -52,6 +55,9 @@ public sealed class RequestBookingCommandHandler
         _scope = scope;
     }
 
+    /// <summary>
+    /// Transitions a draft reservation to Requested and persists the associated booking request record.
+    /// </summary>
     public async Task<Result<string>> Handle(RequestBookingCommand request, CancellationToken ct)
     {
         var tenantId = _currentUser.EffectiveTenantId;

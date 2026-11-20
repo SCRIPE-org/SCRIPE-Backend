@@ -28,6 +28,12 @@ public sealed partial class CloseOpportunityCommandHandler
         OpportunityStatus toStatus;
         OpportunityStageTransitionKind transitionKind;
 
+        var pipeline =
+            _pipelineRepository != null
+                ? await _pipelineRepository.GetByIdWithStagesAsync(opportunity.PipelineId, ct)
+                    ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct)
+                : null;
+
         if (request.Outcome == OpportunityStatus.Won)
         {
             if (!opportunity.PartyId.HasValue)
@@ -50,10 +56,14 @@ public sealed partial class CloseOpportunityCommandHandler
             if (!string.IsNullOrWhiteSpace(request.TargetExistingTenantId))
             {
                 var decryptedTenant = _idEncryption.TryDecrypt(request.TargetExistingTenantId);
-                if (decryptedTenant.HasValue && decryptedTenant.Value != Guid.Empty)
+                if (!decryptedTenant.HasValue || decryptedTenant.Value == Guid.Empty)
                 {
-                    targetExistingTenantId = decryptedTenant.Value;
+                    return Error.Validation(
+                        "CRM_INVALID_TENANT_ID",
+                        "The specified existing workspace tenant ID is invalid."
+                    );
                 }
+                targetExistingTenantId = decryptedTenant.Value;
             }
 
             var closeNotes = request.CloseNotes.Trim();
@@ -77,9 +87,12 @@ public sealed partial class CloseOpportunityCommandHandler
                 await _activityRepository.AddAsync(wonActivity, ct);
             }
 
-            toStageKey = "default.closed_won";
-            toStageLabelEn = "Closed Won";
-            toStageLabelAr = "مغلقة — رابحة";
+            var doneStage = pipeline?.Stages.FirstOrDefault(s =>
+                string.Equals(s.StatusCategory, "done", StringComparison.OrdinalIgnoreCase)
+            );
+            toStageKey = doneStage?.StageKey ?? "default.closed_won";
+            toStageLabelEn = doneStage?.LabelEn ?? "Closed Won";
+            toStageLabelAr = doneStage?.LabelAr ?? "مغلقة — رابحة";
             toStatus = OpportunityStatus.Won;
             transitionKind = OpportunityStageTransitionKind.ClosedWon;
 
@@ -138,9 +151,12 @@ public sealed partial class CloseOpportunityCommandHandler
                 );
             }
 
-            toStageKey = "default.closed_lost";
-            toStageLabelEn = "Closed Lost";
-            toStageLabelAr = "مغلقة — خاسرة";
+            var lostStage = pipeline?.Stages.FirstOrDefault(s =>
+                string.Equals(s.StatusCategory, "lost", StringComparison.OrdinalIgnoreCase)
+            );
+            toStageKey = lostStage?.StageKey ?? "default.closed_lost";
+            toStageLabelEn = lostStage?.LabelEn ?? "Closed Lost";
+            toStageLabelAr = lostStage?.LabelAr ?? "مغلقة — خاسرة";
             toStatus = OpportunityStatus.Lost;
             transitionKind = OpportunityStageTransitionKind.ClosedLost;
 

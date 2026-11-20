@@ -1,0 +1,153 @@
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Identity.Application.Abstractions;
+using Identity.Application.DTOs.Admin;
+using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Caching.Memory;
+
+namespace Identity.Application.Queries.Admin;
+
+/// <summary>
+/// Handler for GetCurrentPrincipalQuery.
+/// Caches the response for 30 seconds to avoid repeated heavy DB projections.
+/// </summary>
+public sealed class GetCurrentPrincipalQueryHandler
+    : IRequestHandler<GetCurrentPrincipalQuery, Result<AdminResponse>>
+{
+    private readonly IAdminRepository _adminRepository;
+    private readonly ICurrentUser _currentUser;
+    private readonly IMapper _mapper;
+    private readonly ILocalizer _l;
+    private readonly IMemoryCache _cache;
+    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IAdminPermissionCache _permissionCache;
+
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetCurrentPrincipalQueryHandler"/>.
+    /// </summary>
+    /// <param name="adminRepository">Repository for querying administrator entities.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
+    /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
+    /// <param name="cache">In-memory cache for storing frequently accessed lookup results.</param>
+    /// <param name="adminSecurityService">Service for computing administrator security posture and credentials.</param>
+    /// <param name="permissionCache">Cache service for resolving effective administrator permissions.</param>
+    public GetCurrentPrincipalQueryHandler(
+        IAdminRepository adminRepository,
+        ICurrentUser currentUser,
+        IMapper mapper,
+        ILocalizer localizer,
+        IMemoryCache cache,
+        IAdminSecurityService adminSecurityService,
+        IAdminPermissionCache permissionCache
+    )
+    {
+        _adminRepository = adminRepository;
+        _currentUser = currentUser;
+        _mapper = mapper;
+        _l = localizer;
+        _cache = cache;
+        _adminSecurityService = adminSecurityService;
+        _permissionCache = permissionCache;
+    }
+
+    /// <summary>
+    /// Handles <see cref="GetCurrentPrincipalQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
+    public async Task<Result<AdminResponse>> Handle(
+        GetCurrentPrincipalQuery request,
+        CancellationToken ct
+    )
+    {
+        if (_currentUser.Id == null)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.notAuthenticated"]);
+        }
+
+        var cacheKey =
+            $"admin:principal:{_currentUser.Id}:{_currentUser.TenantId?.ToString() ?? "platform"}";
+
+        if (_cache.TryGetValue(cacheKey, out AdminResponse? cached) && cached != null)
+        {
+            return cached;
+        }
+
+        var admin = await _adminRepository.GetWithRolesAsync(_currentUser.Id.Value, ct);
+        if (admin == null)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        }
+
+        // Block deactivated, soft-deleted, or non-activated admins from fetching active profile
+        if (!admin.IsActive || admin.IsDeleted || !admin.IsAccountActivated)
+        {
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
+        }
+
+        // Block admins whose tenant has been suspended/canceled/deactivated
+        if (admin.TenantId.HasValue && admin.Tenant != null)
+        {
+            if (!admin.Tenant.IsActive)
+            {
+                return Error.Unauthorized(
+                    ErrorCodes.AccountDeactivated,
+                    _l["auth.tenantDeactivated"]
+                );
+            }
+
+            if (admin.Tenant.IsSuspended)
+            {
+                var isCanceled = admin.Tenant.SuspensionType == "Canceled";
+                var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
+                return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
+            }
+        }
+
+        // Strict cross-tenant check: current user tenant must match admin tenant
+        if (
+            _currentUser.TenantId.HasValue
+            && admin.TenantId.HasValue
+            && _currentUser.TenantId.Value != admin.TenantId.Value
+        )
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.notAuthenticated"]);
+        }
+
+        // Extract fresh security data and re-prime permission cache
+        var tokenData = _adminSecurityService.ExtractTokenData(admin);
+        _permissionCache.PrimeCache(
+            admin.Id,
+            tokenData.Roles,
+            tokenData.Permissions,
+            tokenData.RestrictedFields,
+            tokenData.PermissionScopes,
+            tokenData.IsSystemProtectedAdmin
+        );
+
+        var response = _mapper.Map<AdminResponse>(admin);
+
+        // Guarantee 100% parity with tokenData for effective permissions & restricted fields
+        var restrictedFields =
+            tokenData.RestrictedFields.Count > 0
+                ? tokenData.RestrictedFields
+                : _currentUser.RestrictedFields;
+
+        response = response with
+        {
+            Permissions = tokenData.Permissions,
+            RestrictedFields =
+                restrictedFields != null && restrictedFields.Count > 0
+                    ? new Dictionary<string, List<string>>(restrictedFields)
+                    : response.RestrictedFields,
+        };
+
+        _cache.Set(cacheKey, response, TimeSpan.FromSeconds(30));
+        return response;
+    }
+}

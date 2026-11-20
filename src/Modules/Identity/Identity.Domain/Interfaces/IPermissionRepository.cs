@@ -8,16 +8,31 @@ namespace Identity.Domain.Interfaces;
 /// </summary>
 public interface IPermissionRepository : IRepository<Permission, Guid>
 {
+    /// <summary>Retrieves a permission by its unique <paramref name="resource"/> and <paramref name="action"/> pair.</summary>
     Task<Permission?> GetByCodeAsync(
         string resource,
         string action,
         CancellationToken ct = default
     );
+
+    /// <summary>Retrieves all permissions belonging to the specified category.</summary>
     Task<IReadOnlyList<Permission>> GetByCategoryAsync(
         string category,
         CancellationToken ct = default
     );
+
+    /// <summary>Retrieves all permissions assigned to a given role.</summary>
     Task<IReadOnlyList<Permission>> GetByRoleIdAsync(Guid roleId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Retrieves active permissions filtered by optional category and search text without change tracking,
+    /// ordered by Category, DisplayOrder, Resource, and Action.
+    /// </summary>
+    Task<IReadOnlyList<Permission>> GetFilteredAsync(
+        string? category,
+        string? search,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Retrieves active permissions by ID in a single no-tracking query.

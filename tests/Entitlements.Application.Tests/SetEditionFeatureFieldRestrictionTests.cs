@@ -1,6 +1,6 @@
 using System.Linq.Expressions;
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
-using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;

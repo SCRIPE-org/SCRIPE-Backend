@@ -3,7 +3,7 @@ using System.IO;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -159,7 +159,7 @@ public sealed class UploadChunkCommandHandlerTests : IDisposable
     {
         var ownerTypeKey = "hrms.staff-member";
         var ownerId = Guid.NewGuid();
-        var chunk = new byte[] { 9, 8, 7, 6 };
+        var chunk = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 9, 8, 7, 6 };
         var uploadDir = Path.Combine(
             Directory.GetCurrentDirectory(),
             "wwwroot",
@@ -226,7 +226,7 @@ public sealed class UploadChunkCommandHandlerTests : IDisposable
     [Fact]
     public async Task Handle_PersistsNullOwnerColumns_WhenTheSessionCarriedNoOwner()
     {
-        var chunk = new byte[] { 1, 2, 3, 4 };
+        var chunk = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4 };
         var uploadDir = Path.Combine(
             Directory.GetCurrentDirectory(),
             "wwwroot",

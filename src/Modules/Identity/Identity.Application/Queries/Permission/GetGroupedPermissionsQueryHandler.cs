@@ -17,6 +17,11 @@ public sealed class GetGroupedPermissionsQueryHandler
     private readonly IPermissionRepository _permissionRepository;
     private readonly IMapper _mapper;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetGroupedPermissionsQueryHandler"/>.
+    /// </summary>
+    /// <param name="permissionRepository">Repository for querying permission definitions.</param>
+    /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
     public GetGroupedPermissionsQueryHandler(
         IPermissionRepository permissionRepository,
         IMapper mapper
@@ -26,6 +31,12 @@ public sealed class GetGroupedPermissionsQueryHandler
         _mapper = mapper;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetGroupedPermissionsQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<List<PermissionModuleGroup>>> Handle(
         GetGroupedPermissionsQuery request,
         CancellationToken ct

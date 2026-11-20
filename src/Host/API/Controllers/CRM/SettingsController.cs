@@ -60,6 +60,22 @@ public class SettingsController : ControllerBase
     }
 
     /// <summary>
+    /// Searches active, tenant-scoped CRM assignees (users/admins and teams) with encrypted wire IDs.
+    /// Enforces CRM PBAC inside the query handler across active CRM read/assign/followup permissions.
+    /// </summary>
+    [HttpGet("assignees")]
+    [ProducesResponseType(typeof(IReadOnlyList<CrmAssigneeLookupItemDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> LookupAssignees(
+        [FromQuery] string? search = null,
+        [FromQuery] string? kind = null,
+        CancellationToken ct = default
+    )
+    {
+        var result = await _mediator.Send(new LookupCrmAssigneesQuery(search, kind), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
     /// Updates tenant-wide CRM configuration across all 4 governance domains.
     /// </summary>
     [HttpPut("tenant")]

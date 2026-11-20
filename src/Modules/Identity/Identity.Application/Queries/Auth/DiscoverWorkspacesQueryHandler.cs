@@ -1,45 +1,8 @@
-﻿using AstraFlow.Mediator;
-using Core.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Auth;
-
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-//  Workspace Discovery — Query + Response
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-/// <summary>
-/// Given an email address, discover all tenants this admin belongs to.
-/// Used by the workspace picker on the login page for multi-tenant users.
-/// </summary>
-public sealed record DiscoverWorkspacesQuery(string Email)
-    : IQuery<Result<DiscoverWorkspacesResponse>>;
-
-/// <summary>Result of workspace discovery for a given email.</summary>
-/// <summary>
-/// Represents the DiscoverWorkspacesResponse type.
-/// </summary>
-public sealed record DiscoverWorkspacesResponse(
-    IReadOnlyList<WorkspaceInfo> Workspaces,
-    bool HasPlatformAccess
-);
-
-/// <summary>Summary of a single workspace (tenant) the user has admin access to.</summary>
-/// <summary>
-/// Represents the WorkspaceInfo type.
-/// </summary>
-public sealed record WorkspaceInfo(
-    string TenantCode, // Used to build login URL: /login?_tenant={TenantCode}
-    string TenantName,
-    string? LogoUrl,
-    bool IsPlatformAdmin, // true = this is the platform (system) admin account
-    bool IsActivated // false = setup email pending
-);
-
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-//  Handler
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// <summary>
 /// Finds all admin workspaces for a given email.
@@ -51,11 +14,21 @@ public sealed class DiscoverWorkspacesQueryHandler
 {
     private readonly IAdminRepository _adminRepository;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="DiscoverWorkspacesQueryHandler"/>.
+    /// </summary>
+    /// <param name="adminRepository">Repository for querying administrator accounts and workspace memberships.</param>
     public DiscoverWorkspacesQueryHandler(IAdminRepository adminRepository)
     {
         _adminRepository = adminRepository;
     }
 
+    /// <summary>
+    /// Handles <see cref="DiscoverWorkspacesQuery"/> and returns the query result.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution output.</returns>
     public async Task<Result<DiscoverWorkspacesResponse>> Handle(
         DiscoverWorkspacesQuery request,
         CancellationToken ct

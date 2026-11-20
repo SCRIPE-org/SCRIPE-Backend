@@ -1,6 +1,4 @@
 using AstraFlow.AspNetCore;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
 using AstraFlow.OpenTelemetry;
 using Core.Infrastructure;
 using Core.Infrastructure.Observability;
@@ -19,24 +17,10 @@ public static class CoreServiceRegistration
     /// </summary>
     public static void RegisterCoreServices(this WebApplicationBuilder builder)
     {
-        // Register API host generated handlers and metadata explicitly from the current assembly.
-        // This prevents CS0433/CS0121 multi-assembly collisions when multiple referenced modules
-        // (e.g. Venue.Application, Identity.Application) also reference AstraFlow.Generators.
-        var hostAssembly = typeof(CoreServiceRegistration).Assembly;
-
-        var mediatorRegType = hostAssembly.GetType(
-            "AstraFlow.Mediator.AstraFlowGeneratedMediatorRegistration"
-        );
-        mediatorRegType
-            ?.GetMethod("AddAstraFlowGeneratedMediatorRegistrations", [typeof(IServiceCollection)])
-            ?.Invoke(null, [builder.Services]);
-
-        var mapperMetaType = hostAssembly.GetType(
-            "AstraFlow.Mapper.AstraFlowGeneratedMapperMetadataRegistration"
-        );
-        mapperMetaType
-            ?.GetMethod("AddAstraFlowGeneratedMapperMetadata", [typeof(IServiceCollection)])
-            ?.Invoke(null, [builder.Services]);
+        // Generated mediator registrations and mapper metadata are added by
+        // AddCoreApplication after ModuleRegistration supplies this server role's
+        // active assembly markers. That keeps generated registrations complete and
+        // ensures AstraFlow diagnostics snapshots the final registrations.
 
         // Add Services (Serilog, Versioning, Controllers)
         builder.Services.AddInfrastructureServices(builder);
@@ -59,7 +43,7 @@ public static class CoreServiceRegistration
         {
             options.Enabled = true;
             options.IncludeOperationTypeNames = false; // Protects against high-cardinality label explosion
-            options.IncludeExceptionTypeNames = true;
+            options.IncludeExceptionTypeNames = false; // Keep exception type labels out of telemetry cardinality.
         });
         builder.Services.AddAstraFlowAspNetCore(options =>
         {

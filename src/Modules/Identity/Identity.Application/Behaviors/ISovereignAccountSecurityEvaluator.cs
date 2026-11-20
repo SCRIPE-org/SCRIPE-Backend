@@ -1,8 +1,8 @@
 namespace Identity.Application.Behaviors;
 
 /// <summary>
-/// Evaluates B2B enterprise security policies (CIDR allowlist and 15-minute Biometric Sudo elevation)
-/// for administrative account operations.
+/// Evaluates B2B enterprise IP CIDR allowlist policy for administrative account operations.
+/// Sudo step-up elevation is handled exclusively by the session-bound cryptographic <see cref="Abstractions.ISudoService"/>.
 /// </summary>
 public interface ISovereignAccountSecurityEvaluator
 {
@@ -14,14 +14,4 @@ public interface ISovereignAccountSecurityEvaluator
         string? clientIpAddress,
         CancellationToken ct = default
     );
-
-    /// <summary>
-    /// Grants a 15-minute Biometric / TOTP Sudo elevation window for the specified administrator.
-    /// </summary>
-    DateTime GrantSudoElevation(Guid adminId);
-
-    /// <summary>
-    /// Checks whether the administrator currently holds an active 15-minute Sudo elevation window.
-    /// </summary>
-    (bool IsActive, DateTime? ExpiresAtUtc) GetSudoElevationStatus(Guid adminId);
 }

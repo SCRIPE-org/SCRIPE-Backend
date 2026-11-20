@@ -13,8 +13,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// Audit log endpoints for viewing, searching, and exporting audit trail.
-/// All endpoints are tenant-scoped via IDataScopeService.
+/// Tenant-scoped audit log endpoints for viewing, searching, and exporting the audit trail.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -22,11 +21,16 @@ namespace API.Controllers;
 [Authorize]
 [BelongsToModule("System")]
 [EnableRateLimiting("per-user")]
-public class AuditController : ControllerBase
+public sealed class AuditController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AuditController"/> class.
+    /// </summary>
+    /// <param name="mediator">The AstraFlow mediator sender.</param>
+    /// <param name="idEncryption">The identifier encryption service.</param>
     public AuditController(ISender mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
@@ -34,8 +38,20 @@ public class AuditController : ControllerBase
     }
 
     /// <summary>
-    /// Get paginated audit logs with filtering
+    /// Gets paginated audit logs with optional filtering by event, actor, entity, correlation, and date range.
     /// </summary>
+    /// <param name="page">The 1-based page number.</param>
+    /// <param name="pageSize">The number of entries per page, clamped to 1..100.</param>
+    /// <param name="eventType">Optional event type filter.</param>
+    /// <param name="username">Optional actor username filter.</param>
+    /// <param name="entityType">Optional entity type filter.</param>
+    /// <param name="search">Optional full-text search term.</param>
+    /// <param name="correlationId">Optional correlation identifier filter.</param>
+    /// <param name="dateFrom">Optional UTC start date boundary.</param>
+    /// <param name="dateTo">Optional UTC end date boundary.</param>
+    /// <param name="isSuccess">Optional success outcome filter.</param>
+    /// <param name="ct">Request cancellation token.</param>
+    /// <returns>A paginated list of audit log summaries.</returns>
     [HttpGet("logs")]
     [PermissionRequired("audit.view")]
     [ProducesResponseType(typeof(PagedResult<AuditLogListResponse>), StatusCodes.Status200OK)]
@@ -79,9 +95,10 @@ public class AuditController : ControllerBase
     }
 
     /// <summary>
-    /// Lightweight activity summary for the Hub page side panel.
-    /// Returns today's action count, yesterday's count (for trend %), and 4 recent items.
+    /// Gets a lightweight activity summary for the Hub page side panel.
     /// </summary>
+    /// <param name="ct">Request cancellation token.</param>
+    /// <returns>Today's count, yesterday's count, and four recent audit items.</returns>
     [HttpGet("hub-summary")]
     [PermissionRequired("audit.view")]
     [ProducesResponseType(typeof(HubActivitySummaryResponse), StatusCodes.Status200OK)]
@@ -92,8 +109,11 @@ public class AuditController : ControllerBase
     }
 
     /// <summary>
-    /// Get a single audit log entry with full detail (including old/new values diff)
+    /// Gets a single audit log entry with full detail including old and new value diffs.
     /// </summary>
+    /// <param name="id">The encrypted audit log entry identifier.</param>
+    /// <param name="ct">Request cancellation token.</param>
+    /// <returns>The full audit log detail payload.</returns>
     [HttpGet("logs/{id}")]
     [PermissionRequired("audit.view")]
     [ProducesResponseType(typeof(AuditLogDetailResponse), StatusCodes.Status200OK)]
@@ -109,10 +129,19 @@ public class AuditController : ControllerBase
     }
 
     /// <summary>
-    /// Export audit logs as CSV, Excel, or PDF file download.
-    /// Supports the same filters as GetLogs. Max 10,000 rows.
-    /// Format: csv (default), excel (.xlsx), pdf (.pdf)
+    /// Exports filtered audit logs as a CSV, Excel (.xlsx), or PDF (.pdf) file download (max 10,000 rows).
     /// </summary>
+    /// <param name="format">Export file format (csv, excel, or pdf).</param>
+    /// <param name="eventType">Optional event type filter.</param>
+    /// <param name="username">Optional actor username filter.</param>
+    /// <param name="entityType">Optional entity type filter.</param>
+    /// <param name="search">Optional full-text search term.</param>
+    /// <param name="correlationId">Optional correlation identifier filter.</param>
+    /// <param name="dateFrom">Optional UTC start date boundary.</param>
+    /// <param name="dateTo">Optional UTC end date boundary.</param>
+    /// <param name="isSuccess">Optional success outcome filter.</param>
+    /// <param name="ct">Request cancellation token.</param>
+    /// <returns>The generated export file stream and metadata.</returns>
     [HttpGet("export")]
     [PermissionRequired("audit.export")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]

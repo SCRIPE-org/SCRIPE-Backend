@@ -116,6 +116,24 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
                 PriceBookName = "Community Subsidized Rates 2026",
                 ResourceId = DevSeedConstants.CommunityHubFacilityId,
             },
+            new
+            {
+                TenantId = DevSeedConstants.ArabContractorsTenantId,
+                TaxCode = "VAT14",
+                TaxName = "Egyptian VAT 14%",
+                TaxRate = 0.14m,
+                IsTaxInclusive = false,
+                CatalogItemId = DevSeedConstants.ArabContractorsPitchCatalogItemId,
+                CatalogCode = "CAT-ACFC-PITCH",
+                CatalogName = "Othman Stadium 11v11 FIFA Pro Turf",
+                OfferingName = "ACFC Stadium Pitch Prime Slot (60 min)",
+                Currency = "EGP",
+                UnitPrice = 950.00m,
+                PriceBookId = DevSeedConstants.ArabContractorsStandardPriceBookId,
+                PriceBookCode = "PB-ACFC-STD",
+                PriceBookName = "Arab Contractors FC Official Rates 2026",
+                ResourceId = DevSeedConstants.ArabContractorsPitch11v11Id,
+            },
         };
 
         foreach (var c in tenantCatalogConfigs)
@@ -379,6 +397,109 @@ public class CatalogPricingDevDataSeeder : IModuleDevDataSeeder
                         TenantId = DevSeedConstants.AhlyTenantId,
                         OfferingId = courtOffering.Id,
                         PriceBookId = ahlyPriceBook.Id,
+                        ResourceId = courtId,
+                        MinDurationMinutes = 60,
+                        MaxDurationMinutes = 240,
+                        IncrementMinutes = 30,
+                        Version = 1,
+                        CreatedAt = DateTime.UtcNow.AddMonths(-8),
+                    };
+                    await context.ResourceRentalOfferings.AddAsync(courtRental, ct);
+                    await context.SaveChangesAsync(ct);
+                }
+            }
+        }
+
+        // Seed rental offerings for all other Arab Contractors FC resources
+        var acfcTax = await context
+            .TaxCategories.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                t => t.TenantId == DevSeedConstants.ArabContractorsTenantId && t.Code == "VAT14",
+                ct
+            );
+        var acfcCatalogItem = await context
+            .CatalogItems.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                ci =>
+                    ci.TenantId == DevSeedConstants.ArabContractorsTenantId
+                    && ci.Code == "CAT-ACFC-PITCH",
+                ct
+            );
+        var acfcPriceBook = await context
+            .PriceBooks.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                pb =>
+                    pb.TenantId == DevSeedConstants.ArabContractorsTenantId
+                    && pb.Code == "PB-ACFC-STD",
+                ct
+            );
+        var acfcVersion =
+            acfcPriceBook == null
+                ? null
+                : await context
+                    .PriceBookVersions.IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(
+                        v => v.PriceBookId == acfcPriceBook.Id && v.VersionNumber == 1,
+                        ct
+                    );
+
+        if (
+            acfcTax != null
+            && acfcCatalogItem != null
+            && acfcPriceBook != null
+            && acfcVersion != null
+        )
+        {
+            foreach (var courtId in DevSeedConstants.AllArabContractorsCourtIds)
+            {
+                var existingRental = await context
+                    .ResourceRentalOfferings.IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(
+                        r =>
+                            r.TenantId == DevSeedConstants.ArabContractorsTenantId
+                            && r.ResourceId == courtId,
+                        ct
+                    );
+
+                if (existingRental == null)
+                {
+                    var courtOffering = new Offering
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = DevSeedConstants.ArabContractorsTenantId,
+                        CatalogItemId = acfcCatalogItem.Id,
+                        Name = $"ACFC Facility Rental ({courtId:N})",
+                        Description =
+                            "Purchasable rental offering for Arab Contractors FC resource",
+                        Status = OfferingStatus.Published,
+                        PublishedAtUtc = DateTime.UtcNow.AddMonths(-8),
+                        DefaultCurrencyCode = "EGP",
+                        TaxCategoryId = acfcTax.Id,
+                        PricingUnit = PricingUnit.PerHour,
+                        CreatedAt = DateTime.UtcNow.AddMonths(-8),
+                    };
+                    await context.Offerings.AddAsync(courtOffering, ct);
+                    await context.SaveChangesAsync(ct);
+
+                    var courtPriceEntry = new PriceEntry
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = DevSeedConstants.ArabContractorsTenantId,
+                        PriceBookVersionId = acfcVersion.Id,
+                        OfferingId = courtOffering.Id,
+                        Priority = 10,
+                        UnitPrice = 950.00m,
+                        CurrencyCode = "EGP",
+                        CreatedAt = DateTime.UtcNow.AddMonths(-9),
+                    };
+                    await context.PriceEntries.AddAsync(courtPriceEntry, ct);
+
+                    var courtRental = new ResourceRentalOffering
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = DevSeedConstants.ArabContractorsTenantId,
+                        OfferingId = courtOffering.Id,
+                        PriceBookId = acfcPriceBook.Id,
                         ResourceId = courtId,
                         MinDurationMinutes = 60,
                         MaxDurationMinutes = 240,

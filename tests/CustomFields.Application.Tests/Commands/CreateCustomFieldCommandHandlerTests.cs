@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -766,9 +766,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
 
         var result = await _handler.Handle(command, CancellationToken.None);
-        result
-            .IsFailure.Should()
-            .BeFalse("the arrangement must reach AddAsync, or the capture below asserts nothing");
+        result.IsFailure.Should().BeFalse();
 
         return (Entity)
             _repository

@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace Core.Application.Behaviors;
 
 /// <summary>
-/// AstraFlow v1.6.0 <see cref="IRequestExceptionAction{TRequest,TResponse,TException}"/> that
+/// AstraFlow <see cref="IRequestExceptionAction{TRequest,TResponse,TException}"/> that
 /// records exception metrics to OpenTelemetry and the structured logger on any
 /// unhandled exception in the pipeline.
 ///

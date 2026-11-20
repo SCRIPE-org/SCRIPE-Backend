@@ -1,4 +1,5 @@
 ﻿using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Domain.Enums;
 using Entitlements.Application.DTOs;
@@ -12,4 +13,9 @@ namespace Entitlements.Application.Queries.Subscriptions.GetSubscriptionDashboar
 /// Represents the GetSubscriptionDashboardQuery type.
 /// </summary>
 public sealed record GetSubscriptionDashboardQuery()
-    : IQuery<Result<SubscriptionDashboardResponse>>;
+    : IQuery<Result<SubscriptionDashboardResponse>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Identity.Dashboard.Enabled";
+}

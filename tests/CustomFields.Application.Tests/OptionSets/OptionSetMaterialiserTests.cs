@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using CustomFields.Application.OptionSets;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
@@ -389,8 +389,8 @@ public class OptionSetMaterialiserTests
         var forward = Plan([], [a, b]).ToInsert.Select(o => o.Key).ToList();
         var reversed = Plan([], [b, a]).ToInsert.Select(o => o.Key).ToList();
 
-        forward.Should().Equal(reversed);
-        forward.Should().Equal(["b", "a"]);
+        forward.Should().BeEquivalentTo(reversed);
+        forward.Should().BeEquivalentTo(["b", "a"]);
     }
 
     [Fact]

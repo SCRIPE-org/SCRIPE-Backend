@@ -12,7 +12,7 @@ using Entitlements.Application.Commands.UserSubscriptions.CreateUserSubscription
 using Entitlements.Application.Commands.UserSubscriptions.RenewUserSubscription;
 using Entitlements.Application.Commands.UserSubscriptions.SelfServiceSubscribe;
 using Entitlements.Application.DTOs;
-using Entitlements.Application.Queries.UserSubscriptions.GetMyUserSubscription;
+using Entitlements.Application.Queries.UserSubscriptions.GetCurrentUserSubscription;
 using Entitlements.Application.Queries.UserSubscriptions.GetUserSubscriptionById;
 using Entitlements.Application.Queries.UserSubscriptions.GetUserSubscriptions;
 using Microsoft.AspNetCore.Authorization;
@@ -23,7 +23,7 @@ namespace API.Controllers;
 
 /// <summary>
 /// User Subscription management — assign, cancel, and renew user subscriptions to tenant plans (Tier 2).
-/// Also exposes the /me endpoint for end-users to check their own subscription.
+/// Also exposes the /current endpoint for end-users to check their own subscription.
 /// TenantId is resolved from the JWT context (ICurrentUser), not from query params.
 /// </summary>
 [ApiController]
@@ -104,7 +104,7 @@ public class UserSubscriptionsController : ControllerBase
     }
 
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-    // SELF-SERVICE: /me (end-user only)
+    // SELF-SERVICE: /current (end-user only)
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>
@@ -112,14 +112,14 @@ public class UserSubscriptionsController : ControllerBase
     /// End-users call this to check their own plan access.
     /// Returns 204 No Content if the user has no active subscription.
     /// </summary>
-    [HttpGet("me")]
+    [HttpGet("current")]
     [ProducesResponseType(typeof(UserSubscriptionResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> GetMySubscription(CancellationToken ct = default)
+    public async Task<IActionResult> GetCurrentSubscription(CancellationToken ct = default)
     {
-        var query = new GetMyUserSubscriptionQuery(GetEncryptedTenantId());
+        var query = new GetCurrentUserSubscriptionQuery(GetEncryptedTenantId());
         var result = await _mediator.Send(query, ct);
 
         if (!result.IsSuccess)
@@ -131,26 +131,33 @@ public class UserSubscriptionsController : ControllerBase
     /// <summary>
     /// End-user self-service cancel of the caller's own subscription. The subscription
     /// id is resolved server-side from the caller's JWT identity (via the same lookup
-    /// as GET /me), never accepted from the client, so a user can never cancel another
+    /// as GET /current), never accepted from the client, so a user can never cancel another
     /// user's subscription by supplying an arbitrary id.
     /// </summary>
-    [HttpPost("me/cancel")]
+    [HttpPost("current/cancel")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> CancelMySubscription(CancellationToken ct = default)
+    public async Task<IActionResult> CancelCurrentSubscription(CancellationToken ct = default)
     {
         var encryptedTenantId = GetEncryptedTenantId();
 
-        var myResult = await _mediator.Send(new GetMyUserSubscriptionQuery(encryptedTenantId), ct);
-        if (!myResult.IsSuccess)
-            return this.ErrorResult(myResult.Error);
-        if (myResult.Value is null)
+        var currentResult = await _mediator.Send(
+            new GetCurrentUserSubscriptionQuery(encryptedTenantId),
+            ct
+        );
+        if (!currentResult.IsSuccess)
+            return this.ErrorResult(currentResult.Error);
+        if (currentResult.Value is null)
             return this.NotFoundError(_l.NotFound("subscription"));
 
-        var command = new CancelUserSubscriptionCommand(myResult.Value.Id, encryptedTenantId, null);
+        var command = new CancelUserSubscriptionCommand(
+            currentResult.Value.Id,
+            encryptedTenantId,
+            null
+        );
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)

@@ -11,7 +11,7 @@ using Venue.Domain.Interfaces;
 namespace Venue.Application.Commands;
 
 /// <summary>
-/// Represents the ReplaceAvailabilityCalendarCommandHandler type.
+/// Handles <see cref="ReplaceAvailabilityCalendarCommand"/> with distributed locking and optimistic concurrency.
 /// </summary>
 public sealed class ReplaceAvailabilityCalendarCommandHandler
     : IRequestHandler<ReplaceAvailabilityCalendarCommand, Result>
@@ -25,6 +25,9 @@ public sealed class ReplaceAvailabilityCalendarCommandHandler
     private readonly IDistributedLock _distributedLock;
     private readonly VenueOperationalScopeGuard _scope;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ReplaceAvailabilityCalendarCommandHandler"/> class.
+    /// </summary>
     public ReplaceAvailabilityCalendarCommandHandler(
         IAvailabilityCalendarRepository calendars,
         ISchedulableResourceRepository resources,
@@ -46,6 +49,9 @@ public sealed class ReplaceAvailabilityCalendarCommandHandler
         _scope = scope;
     }
 
+    /// <summary>
+    /// Replaces the calendar's effective range and recurring weekly windows atomically.
+    /// </summary>
     public async Task<Result> Handle(
         ReplaceAvailabilityCalendarCommand request,
         CancellationToken ct
@@ -55,6 +61,11 @@ public sealed class ReplaceAvailabilityCalendarCommandHandler
         if (!tenantId.HasValue)
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
 
+        if (request.RowVersion is { Length: 0 })
+        {
+            return Error.Validation(ErrorCodes.Range, _l["availability.calendarStale"]);
+        }
+
         var calendarId = _ids.TryDecrypt(request.CalendarId);
         if (!calendarId.HasValue)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("availabilityCalendar"));
@@ -62,6 +73,15 @@ public sealed class ReplaceAvailabilityCalendarCommandHandler
         var snapshot = await _calendars.GetByIdWithWindowsAsync(calendarId.Value, ct);
         if (snapshot is null || snapshot.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("availabilityCalendar"));
+
+        if (
+            request.RowVersion is { Length: > 0 }
+            && snapshot.RowVersion is { Length: > 0 }
+            && !snapshot.RowVersion.SequenceEqual(request.RowVersion)
+        )
+        {
+            return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["availability.calendarStale"]);
+        }
 
         var scopedResource = await _resources.GetByIdAsync(snapshot.ResourceId, ct);
         if (

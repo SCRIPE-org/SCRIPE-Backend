@@ -29,6 +29,9 @@ public sealed class SearchAvailabilityQueryHandler
     private readonly VenueOperationalScopeGuard _scope;
     private readonly IBookingSlotPolicyValidator? _slotPolicyValidator;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="SearchAvailabilityQueryHandler"/>.
+    /// </summary>
     public SearchAvailabilityQueryHandler(
         ISchedulableResourceRepository resources,
         IAvailabilityCalendarRepository calendars,
@@ -52,6 +55,9 @@ public sealed class SearchAvailabilityQueryHandler
         _slotPolicyValidator = slotPolicyValidator;
     }
 
+    /// <summary>
+    /// Resolves availability decisions and slot capacity for a resource within a local time window.
+    /// </summary>
     public async Task<Result<AvailabilitySearchResponse>> Handle(
         SearchAvailabilityQuery request,
         CancellationToken ct

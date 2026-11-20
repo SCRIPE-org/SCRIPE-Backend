@@ -8,7 +8,7 @@ namespace Identity.Domain.Entities;
 /// Third-party apps register here to use SCRIPE as their identity provider.
 /// Syncs to OpenIddict's application store via a domain mapper.
 /// </summary>
-public class OAuthApplication : AuditableEntity<Guid>, ITenantAwareEntity
+public class OAuthApplication : AuditableEntity<Guid>, ITenantAwareEntity, IConcurrencyAwareEntity
 {
     /// <summary>
     /// Human-readable application name, e.g. "Mobile App", "Partner Portal".
@@ -135,5 +135,16 @@ public class OAuthApplication : AuditableEntity<Guid>, ITenantAwareEntity
     public int RefreshTokenLifetimeDays { get; set; } = 14;
 
     // Navigation
+    /// <summary>Navigation property to the owning tenant, if tenant-scoped.</summary>
     public virtual Tenant? Tenant { get; set; }
+
+    /// <summary>
+    /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.
+    /// </summary>
+    public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();
+
+    /// <summary>
+    /// Advances the optimistic concurrency token on mutation.
+    /// </summary>
+    public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 }

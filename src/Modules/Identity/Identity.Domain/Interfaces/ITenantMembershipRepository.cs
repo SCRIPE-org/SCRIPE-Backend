@@ -18,11 +18,13 @@ public interface ITenantMembershipRepository : IRepository<TenantMembership, Gui
         CancellationToken ct = default
     );
 
+    /// <summary>Gets a membership record for a specific administrator and member tenant pair.</summary>
     Task<TenantMembership?> GetByAdminAndTenantAsync(
         Guid adminId,
         Guid memberTenantId,
         CancellationToken ct = default
     );
 
+    /// <summary>Checks whether an active membership exists for an administrator and tenant pair.</summary>
     Task<bool> ExistsActiveAsync(Guid adminId, Guid memberTenantId, CancellationToken ct = default);
 }

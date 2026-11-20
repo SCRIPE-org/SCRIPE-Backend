@@ -1,4 +1,6 @@
+using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
+using Core.Application.DataExchange;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
@@ -10,6 +12,7 @@ using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
 using CRM.Domain.Interfaces;
 using CRM.Infrastructure.BackgroundJobs;
+using CRM.Infrastructure.DataExchange;
 using CRM.Infrastructure.Persistence;
 using CRM.Infrastructure.Persistence.Repositories;
 using CRM.Infrastructure.Persistence.Seeding;
@@ -84,6 +87,14 @@ public static class DependencyInjection
             Core.Application.Abstractions.Crm.ICrmFollowUpTaskService,
             FallbackCrmFollowUpTaskService
         >(services);
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<
+            Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader,
+            FallbackCrmTenantUserLookupReader
+        >(services);
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<
+            Core.Application.Abstractions.Crm.ICrmTenantTeamLookupReader,
+            FallbackCrmTenantTeamLookupReader
+        >(services);
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<CRMSoftDeleteCleanupJob>();
@@ -96,7 +107,7 @@ public static class DependencyInjection
 
         // Register module seeder for CLI seed command (scripe db seed)
         services.AddSingleton<IModuleSeeder, CRMModuleSeeder>();
-        services.AddSingleton<IModuleDevDataSeeder, CRMDevDataSeeder>();
+        services.AddScoped<IModuleDevDataSeeder, CRMDevDataSeeder>();
 
         // Register permission + menu providers (auto-discovered by DatabaseSeeder at startup)
         // Exactly 32 permission definitions (27 HTTP + 5 polymorphic bridge; zero read_all)
@@ -105,6 +116,14 @@ public static class DependencyInjection
 
         // Register feature & quota definitions provider (auto-discovered by FeatureSeeder at startup)
         services.AddSingleton<IModuleFeatureProvider, CRMFeatureProvider>();
+
+        // Register CRM Data Exchange providers & batch natural-key EntityLookupProvider
+        services.AddScoped<IEntityLookupProvider, CrmEntityLookupProvider>();
+        services.AddScoped<IEntityDataExchangeProvider, CrmLeadDataExchangeProvider>();
+        services.AddScoped<IEntityDataExchangeProvider, CrmAccountDataExchangeProvider>();
+        services.AddScoped<IEntityDataExchangeProvider, CrmContactDataExchangeProvider>();
+        services.AddScoped<IEntityDataExchangeProvider, CrmOpportunityDataExchangeProvider>();
+        services.AddScoped<IEntityDataExchangeProvider, CrmActivityDataExchangeProvider>();
 
         return services;
     }

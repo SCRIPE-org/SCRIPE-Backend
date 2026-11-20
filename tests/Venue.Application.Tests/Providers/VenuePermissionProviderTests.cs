@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Venue.Infrastructure.Providers;
 
 namespace Venue.Application.Tests.Providers;

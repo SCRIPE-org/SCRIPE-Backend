@@ -1,6 +1,6 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using AstraFlow.Testing;
-using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Events;
 using Entitlements.Application.EventHandlers;
@@ -12,7 +12,7 @@ using NSubstitute;
 namespace Entitlements.Application.Tests;
 
 /// <summary>
-/// Unit tests for Entitlements domain event handlers using AstraFlow v1.6.0
+/// Unit tests for Entitlements domain event handlers using AstraFlow.Testing.
 /// <see cref="NotificationHandlerTestHarness{TNotification}"/> and <see cref="FakePublisher"/>.
 ///
 /// These tests validate:
@@ -73,7 +73,7 @@ public sealed class DomainEventHandlerTests
         );
 
     // ══════════════════════════════════════════════════════════════════
-    //  NotificationHandlerTestHarness<T> — AstraFlow v1.6.0
+    //  NotificationHandlerTestHarness<T> — AstraFlow.Testing
     // ══════════════════════════════════════════════════════════════════
 
     /// <summary>
@@ -84,7 +84,7 @@ public sealed class DomainEventHandlerTests
     [Fact]
     public async Task InvoicePaidEventHandler_WhenTenantNotFound_CompletesWithoutThrowing()
     {
-        // Arrange — AstraFlow v1.6.0: NotificationHandlerTestHarness bypasses the pipeline
+        // Arrange — NotificationHandlerTestHarness bypasses the pipeline
         var handler = BuildInvoicePaidHandler();
         var harness = new NotificationHandlerTestHarness<DomainEventNotification<InvoicePaidEvent>>(
             handler
@@ -146,20 +146,20 @@ public sealed class DomainEventHandlerTests
     }
 
     // ══════════════════════════════════════════════════════════════════
-    //  FakePublisher — AstraFlow v1.6.0 notification recording
+    //  FakePublisher — AstraFlow.Testing notification recording
     // ══════════════════════════════════════════════════════════════════
 
     [Fact]
     public async Task FakePublisher_ShouldHavePublished_AfterPublishingInvoicePaidNotification()
     {
-        // Arrange — AstraFlow v1.6.0: FakePublisher records all published INotification instances
+        // Arrange — FakePublisher records all published INotification instances
         var publisher = new FakePublisher();
         var notification = CreateInvoicePaidNotification();
 
         // Act
         await publisher.Publish(notification, CancellationToken.None);
 
-        // Assert — AstraFlow v1.6.0 assertion helpers
+        // Assert — AstraFlow.Testing assertion helpers
         publisher.Notifications.ShouldHavePublished<DomainEventNotification<InvoicePaidEvent>>();
     }
 
@@ -188,7 +188,7 @@ public sealed class DomainEventHandlerTests
             CancellationToken.None
         );
 
-        // Act — AstraFlow v1.6.0: SinglePublished asserts exactly-one and returns it
+        // Act — SinglePublished asserts exactly-one and returns it
         var recorded = publisher.Notifications.SinglePublished<
             DomainEventNotification<InvoicePaidEvent>
         >();
@@ -234,7 +234,7 @@ public sealed class DomainEventHandlerTests
     [Fact]
     public async Task FakePublisher_WithOnPublishCallback_ExecutesHandlerLogic()
     {
-        // Arrange — AstraFlow v1.6.0: FakePublisher can run a delegate when a notification is received
+        // Arrange — FakePublisher can run a delegate when a notification is received
         var handlerWasInvoked = false;
         var publisher = new FakePublisher().OnPublish<DomainEventNotification<InvoicePaidEvent>>(
             (notification, ct) =>

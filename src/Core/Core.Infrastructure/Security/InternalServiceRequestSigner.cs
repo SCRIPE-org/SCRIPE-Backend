@@ -30,7 +30,7 @@ public sealed class InternalServiceRequestSigner : DelegatingHandler
         _sharedSecret = sharedSecret;
     }
 
-    protected override Task<HttpResponseMessage> SendAsync(
+    protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,
         CancellationToken cancellationToken
     )
@@ -39,10 +39,27 @@ public sealed class InternalServiceRequestSigner : DelegatingHandler
         var nonce = Guid.NewGuid().ToString("N");
         var timestamp = DateTimeOffset.UtcNow.ToString("O"); // ISO 8601 round-trip
 
-        // Canonical string: METHOD\nPATH\nNONCE\nTIMESTAMP  (same as InternalServiceOnlyFilter)
+        // Canonical string: METHOD\nPATH_AND_QUERY\nBODY_SHA256\nNONCE\nTIMESTAMP  (same as InternalServiceOnlyFilter)
         var method = (request.Method.Method ?? "GET").ToUpperInvariant();
-        var path = request.RequestUri?.AbsolutePath ?? "/";
-        var canonical = InternalServiceOnlyFilter.BuildCanonical(method, path, nonce, timestamp);
+        var pathAndQuery = request.RequestUri switch
+        {
+            null => "/",
+            { IsAbsoluteUri: true } uri => uri.PathAndQuery,
+            var rel => rel.OriginalString.StartsWith('/')
+                ? rel.OriginalString
+                : "/" + rel.OriginalString,
+        };
+        var bodyBytes = request.Content is not null
+            ? await request.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false)
+            : [];
+        var bodySha256 = Convert.ToHexString(SHA256.HashData(bodyBytes)).ToLowerInvariant();
+        var canonical = InternalServiceOnlyFilter.BuildCanonical(
+            method,
+            pathAndQuery,
+            bodySha256,
+            nonce,
+            timestamp
+        );
 
         // Compute HMAC-SHA256 of the canonical string using the shared secret
         var keyBytes = Encoding.UTF8.GetBytes(_sharedSecret);
@@ -61,6 +78,6 @@ public sealed class InternalServiceRequestSigner : DelegatingHandler
         );
         request.Headers.TryAddWithoutValidation(InternalServiceOnlyFilter.NonceHeader, nonce);
 
-        return base.SendAsync(request, cancellationToken);
+        return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
     }
 }

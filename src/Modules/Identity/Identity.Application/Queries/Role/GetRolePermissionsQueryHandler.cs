@@ -20,6 +20,14 @@ public sealed class GetRolePermissionsQueryHandler
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetRolePermissionsQueryHandler"/>.
+    /// </summary>
+    /// <param name="roleRepository">Repository for querying role and role-permission assignments.</param>
+    /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
+    /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
+    /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     public GetRolePermissionsQueryHandler(
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
@@ -35,6 +43,12 @@ public sealed class GetRolePermissionsQueryHandler
         _currentUser = currentUser;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetRolePermissionsQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<List<RolePermissionResponse>>> Handle(
         GetRolePermissionsQuery request,
         CancellationToken ct

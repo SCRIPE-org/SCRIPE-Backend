@@ -7,10 +7,7 @@ using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
 
-/// <summary>Handler for GetSchedulableResourcePublicationChecklistQuery.</summary>
-/// <summary>
-/// Represents the GetSchedulableResourcePublicationChecklistQueryHandler type.
-/// </summary>
+/// <summary>Handler for <see cref="GetSchedulableResourcePublicationChecklistQuery"/>.</summary>
 public sealed class GetSchedulableResourcePublicationChecklistQueryHandler
     : IRequestHandler<
         GetSchedulableResourcePublicationChecklistQuery,
@@ -25,6 +22,9 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandler
     private readonly IAvailabilityCalendarRepository _calendars;
     private readonly VenueOperationalScopeGuard _scope;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetSchedulableResourcePublicationChecklistQueryHandler"/>.
+    /// </summary>
     public GetSchedulableResourcePublicationChecklistQueryHandler(
         ISchedulableResourceRepository repository,
         IIdEncryptionService idEncryption,
@@ -44,6 +44,9 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandler
         _scope = scope;
     }
 
+    /// <summary>
+    /// Evaluates publication readiness prerequisites and returns blockers for a schedulable resource.
+    /// </summary>
     public async Task<Result<PublicationChecklistReport>> Handle(
         GetSchedulableResourcePublicationChecklistQuery request,
         CancellationToken ct

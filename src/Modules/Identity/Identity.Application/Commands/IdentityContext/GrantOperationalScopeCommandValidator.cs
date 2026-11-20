@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.IdentityContext;
 public sealed class GrantOperationalScopeCommandValidator
     : AbstractValidator<GrantOperationalScopeCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GrantOperationalScopeCommandValidator"/> class.
+    /// </summary>
     public GrantOperationalScopeCommandValidator()
     {
         RuleFor(v => v.AdminId).NotEmpty();

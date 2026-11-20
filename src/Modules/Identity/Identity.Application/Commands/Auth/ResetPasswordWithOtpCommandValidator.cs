@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.Auth;
 public sealed class ResetPasswordWithOtpCommandValidator
     : AbstractValidator<ResetPasswordWithOtpCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ResetPasswordWithOtpCommandValidator"/> class.
+    /// </summary>
     public ResetPasswordWithOtpCommandValidator()
     {
         RuleFor(v => v.Email).NotEmpty().MaximumLength(200);

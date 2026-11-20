@@ -22,6 +22,9 @@ public sealed class SetAdminActiveCommandHandler : IRequestHandler<SetAdminActiv
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="SetAdminActiveCommandHandler"/>.
+    /// </summary>
     public SetAdminActiveCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
@@ -41,6 +44,9 @@ public sealed class SetAdminActiveCommandHandler : IRequestHandler<SetAdminActiv
         _l = localizer;
     }
 
+    /// <summary>
+    /// Activates or deactivates an administrator account after validating scope and guardian rules.
+    /// </summary>
     public async Task<Result> Handle(
         SetAdminActiveCommand request,
         CancellationToken cancellationToken
@@ -60,6 +66,22 @@ public sealed class SetAdminActiveCommandHandler : IRequestHandler<SetAdminActiv
         if (admin == null)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        }
+
+        if (
+            request.RowVersion is { Length: > 0 }
+            && admin.RowVersion is { Length: > 0 }
+            && !admin.RowVersion.SequenceEqual(request.RowVersion)
+        )
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
+                    ? "The administrator record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
         }
 
         // Validate Data Scope
@@ -99,7 +121,22 @@ public sealed class SetAdminActiveCommandHandler : IRequestHandler<SetAdminActiv
         admin.Tenant = null;
         admin.AdminRoles = [];
         _adminRepository.Update(admin);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        admin.AdvanceRowVersion();
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
+                    ? "The administrator record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
 
         // Invalidate cache on deactivation so permissions are immediately revoked
         if (!request.IsActive)

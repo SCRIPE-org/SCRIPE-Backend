@@ -24,6 +24,9 @@ public sealed class VenueAttentionQueryHandler
     private readonly IIdEncryptionService _ids;
     private readonly ILogger<VenueAttentionQueryHandler> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="VenueAttentionQueryHandler"/>.
+    /// </summary>
     public VenueAttentionQueryHandler(
         ISchedulableResourceRepository resources,
         IFacilityResourceProfileReader profiles,
@@ -43,6 +46,9 @@ public sealed class VenueAttentionQueryHandler
         _logger = logger;
     }
 
+    /// <summary>
+    /// Retrieves a paginated, scope-filtered list of venue operational attention signals.
+    /// </summary>
     public async Task<Result<VenueAttentionPageResponse>> Handle(
         GetVenueAttentionSignalsQuery request,
         CancellationToken ct

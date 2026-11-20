@@ -22,6 +22,9 @@ public sealed class RevokeSessionCommandHandler : IRequestHandler<RevokeSessionC
     private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RevokeSessionCommandHandler"/> class.
+    /// </summary>
     public RevokeSessionCommandHandler(
         IRefreshTokenRepository tokenRepository,
         IIdEncryptionService idEncryption,
@@ -41,6 +44,9 @@ public sealed class RevokeSessionCommandHandler : IRequestHandler<RevokeSessionC
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the revoke session operation.
+    /// </summary>
     public async Task<Result> Handle(RevokeSessionCommand request, CancellationToken ct)
     {
         var tokenIdDecrypted = _idEncryption.TryDecrypt(request.TokenId);

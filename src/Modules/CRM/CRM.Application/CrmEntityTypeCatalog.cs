@@ -24,5 +24,36 @@ public sealed class CrmEntityTypeCatalog : IEntityTypeCatalog
             "الفرصة البيعية",
             "crm.opportunities"
         );
+        registry.Register("crm.activity", "CRM", "Activity", "النشاط التجاري", "crm.activities");
+
+        // Common plural and semantic aliases for compatibility
+        registry.Register("crm.leads", "CRM", "Leads", "العملاء المحتملون", "crm.leads", false);
+        registry.Register(
+            "crm.accounts",
+            "CRM",
+            "Accounts",
+            "الحسابات التجارية",
+            "crm.accounts",
+            false
+        );
+        registry.Register("crm.contacts", "CRM", "Contacts", "جهات الاتصال", "crm.contacts", false);
+        registry.Register(
+            "crm.opportunities",
+            "CRM",
+            "Opportunities",
+            "الفرص البيعية",
+            "crm.opportunities",
+            false
+        );
+        registry.Register(
+            "crm.activities",
+            "CRM",
+            "Activities",
+            "الأنشطة التجارية",
+            "crm.activities",
+            false
+        );
+        registry.Register("crm.deal", "CRM", "Deal", "الصفقة", "crm.opportunities", false);
+        registry.Register("crm.deals", "CRM", "Deals", "الصفقات", "crm.opportunities", false);
     }
 }

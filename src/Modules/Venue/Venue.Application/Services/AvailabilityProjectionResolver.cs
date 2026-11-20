@@ -27,6 +27,9 @@ public sealed class AvailabilityProjectionResolver
     private readonly IMaintenanceBlockRepository _maintenanceRepository;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="AvailabilityProjectionResolver"/>.
+    /// </summary>
     public AvailabilityProjectionResolver(
         IAvailabilityCalendarRepository calendarRepository,
         IAvailabilityWindowRepository windowRepository,
@@ -44,6 +47,9 @@ public sealed class AvailabilityProjectionResolver
         _l = localizer;
     }
 
+    /// <summary>
+    /// Resolves a simplified open/closed availability projection for a resource over an interval.
+    /// </summary>
     public async Task<Result<AvailabilityProjection>> ResolveAsync(
         Guid resourceId,
         TimeInterval interval,
@@ -60,6 +66,9 @@ public sealed class AvailabilityProjectionResolver
         );
     }
 
+    /// <summary>
+    /// Resolves the detailed layered availability decision for a resource over an interval.
+    /// </summary>
     public async Task<Result<AvailabilityResolution>> ResolveDecisionAsync(
         Guid resourceId,
         TimeInterval interval,

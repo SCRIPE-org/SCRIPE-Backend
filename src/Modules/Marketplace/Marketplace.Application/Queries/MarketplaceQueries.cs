@@ -1,4 +1,5 @@
-﻿using Marketplace.Application.DTOs;
+﻿using Core.Application.Abstractions;
+using Marketplace.Application.DTOs;
 using Marketplace.Domain.Enums;
 
 namespace Marketplace.Application.Queries;
@@ -112,7 +113,12 @@ public sealed record GetAppReviewsQuery(Guid AppListingId, int Page, int PageSiz
 /// Represents the GetAppPurchasesQuery type.
 /// </summary>
 public sealed record GetAppPurchasesQuery(int Page, int PageSize, Guid? TenantId)
-    : IQuery<Result<PagedResult<AppPurchaseResponse>>>;
+    : IQuery<Result<PagedResult<AppPurchaseResponse>>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Marketplace.Enabled";
+}
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  DEVELOPER PAYOUT QUERIES
@@ -123,4 +129,9 @@ public sealed record GetAppPurchasesQuery(int Page, int PageSize, Guid? TenantId
 /// Represents the GetDeveloperPayoutsQuery type.
 /// </summary>
 public sealed record GetDeveloperPayoutsQuery(Guid DeveloperProfileId, int Page, int PageSize)
-    : IQuery<Result<PagedResult<DeveloperPayoutListResponse>>>;
+    : IQuery<Result<PagedResult<DeveloperPayoutListResponse>>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Marketplace.Enabled";
+}

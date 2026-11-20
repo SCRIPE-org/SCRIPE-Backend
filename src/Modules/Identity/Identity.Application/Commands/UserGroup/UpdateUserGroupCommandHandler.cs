@@ -32,7 +32,11 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly IAdminPermissionCache? _permissionCache;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UpdateUserGroupCommandHandler"/>.
+    /// </summary>
     public UpdateUserGroupCommandHandler(
         IUserGroupRepository repo,
         IRoleRepository roleRepository,
@@ -40,7 +44,8 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IAdminPermissionCache? permissionCache = null
     )
     {
         _repo = repo;
@@ -50,8 +55,12 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _l = localizer;
+        _permissionCache = permissionCache;
     }
 
+    /// <summary>
+    /// Updates bilingual metadata, status, and assigned roles for an existing user group.
+    /// </summary>
     public async Task<Result> Handle(UpdateUserGroupCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);
@@ -68,6 +77,22 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
                 ErrorCodes.NotFound,
                 _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
             );
+
+        if (
+            request.RowVersion is { Length: > 0 }
+            && group.RowVersion is { Length: > 0 }
+            && !group.RowVersion.SequenceEqual(request.RowVersion)
+        )
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
+                    ? "The user group record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
 
         if (!_currentUser.HasPermissionForTenant("user_groups.update", group.TenantId))
         {
@@ -105,15 +130,46 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
                 return roleValidation.Error;
 
             _repo.Update(group);
-            if (roleIds.Count > 0)
-                await _repo.SetRolesAsync(group.Id, roleIds, ct);
+            group.AdvanceRowVersion();
+            await _repo.SetRolesAsync(group.Id, roleIds, ct);
         }
         else
         {
             _repo.Update(group);
+            group.AdvanceRowVersion();
         }
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
+                    ? "The user group record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
+
+        if (_permissionCache != null)
+        {
+            var details = await _repo.GetByIdWithDetailsAsync(group.Id, ct);
+            if (details?.AdminUserGroups is { Count: > 0 })
+            {
+                foreach (var member in details.AdminUserGroups)
+                {
+                    _permissionCache.InvalidateAdmin(member.AdminId);
+                }
+            }
+            else
+            {
+                _permissionCache.InvalidateAll();
+            }
+        }
 
         return Result.Success();
     }

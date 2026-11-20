@@ -12,5 +12,6 @@ public sealed record GetVenueOverviewQuery(string? FacilityId = null, string? Da
     : IQuery<Result<VenueOverviewDto>>,
         IRequireFeature
 {
+    /// <inheritdoc />
     public string RequiredFeatureName => "Venue.Enabled";
 }

@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -85,7 +85,7 @@ public sealed class DeleteBranchCommandHandlerTests
         var raised = existingEntity
             .DomainEvents.Single()
             .Should()
-            .BeOfType<EntityDeletedEvent>()
+            .BeOfTypeAndWhich<EntityDeletedEvent>()
             .Subject;
         raised.EntityTypeKey.Should().Be("organization.branch");
         raised.EntityId.Should().Be(decryptedGuid);

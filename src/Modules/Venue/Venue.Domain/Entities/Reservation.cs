@@ -18,6 +18,7 @@ namespace Venue.Domain.Entities;
 /// </summary>
 public class Reservation : AggregateRoot<Guid>, ITenantAwareEntity
 {
+    /// <summary>Owning tenant identifier.</summary>
     public Guid? TenantId { get; set; }
 
     /// <summary>Operator/customer-facing human-readable identifier. Unique per tenant.</summary>
@@ -34,6 +35,7 @@ public class Reservation : AggregateRoot<Guid>, ITenantAwareEntity
     /// <summary>Same-module reference to the resource being booked (ordinary FK, no navigation back).</summary>
     public Guid ResourceId { get; set; }
 
+    /// <summary>Optimistic concurrency row version token.</summary>
     [System.ComponentModel.DataAnnotations.Timestamp]
     public byte[] RowVersion { get; set; } = [];
 
@@ -78,6 +80,8 @@ public class Reservation : AggregateRoot<Guid>, ITenantAwareEntity
     /// which Domain does not — and must not — reference). So the split is deliberate: the domain owns
     /// the rule, the handler owns how the rule is reported to a caller.
     /// </summary>
+    /// <param name="to">Target <see cref="ReservationStatus"/> to check.</param>
+    /// <returns><c>true</c> if the transition is permitted; otherwise <c>false</c>.</returns>
     public bool CanTransitionTo(ReservationStatus to) => ReservationLifecycle.IsAllowed(Status, to);
 
     /// <summary>
@@ -97,6 +101,7 @@ public class Reservation : AggregateRoot<Guid>, ITenantAwareEntity
     /// one. Both are required: the CAS alone would happily apply an illegal edge, and this alone
     /// would let two racing callers both pass.
     /// </summary>
+    /// <param name="to">Target <see cref="ReservationStatus"/> to transition to.</param>
     /// <exception cref="InvalidOperationException">The transition is not permitted by the lifecycle matrix.</exception>
     public void TransitionTo(ReservationStatus to)
     {
@@ -120,6 +125,7 @@ public class Reservation : AggregateRoot<Guid>, ITenantAwareEntity
     /// The surrounding RSB unit of work captures this neutral event in its transactional outbox,
     /// so Finance can materialize a receivable after commit without reading RSB persistence.
     /// </summary>
+    /// <param name="facilityResourceProfileId">Identifier of the FacilityOperations profile governing the booked resource.</param>
     public void RecordCommercialSnapshotBound(Guid facilityResourceProfileId)
     {
         if (
@@ -152,6 +158,10 @@ public class Reservation : AggregateRoot<Guid>, ITenantAwareEntity
     /// snapshots remain CatalogPricing-owned immutable evidence; this aggregate carries only their
     /// opaque identifiers and emits a neutral event for Finance's corrective ledger.
     /// </summary>
+    /// <param name="previousPriceSnapshotId">Identifier of the price snapshot bound prior to the change.</param>
+    /// <param name="facilityResourceProfileId">Identifier of the FacilityOperations profile governing the booked resource.</param>
+    /// <param name="transitionCode">Transition code identifying the commercial change (e.g. T14 or T15).</param>
+    /// <param name="changedByActorId">Optional identifier of the operator initiating the change.</param>
     public void RecordCommercialSnapshotChanged(
         Guid previousPriceSnapshotId,
         Guid facilityResourceProfileId,

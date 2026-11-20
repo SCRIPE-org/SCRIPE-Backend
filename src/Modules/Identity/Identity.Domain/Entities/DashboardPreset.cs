@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 
 namespace Identity.Domain.Entities;
 
@@ -8,7 +9,7 @@ namespace Identity.Domain.Entities;
 /// System presets are seeded and available to all tenants.
 /// Admin-created presets belong to a specific tenant.
 /// </summary>
-public class DashboardPreset : AuditableEntity<Guid>
+public class DashboardPreset : AuditableEntity<Guid>, IConcurrencyAwareEntity
 {
     /// <summary>
     /// Display name (e.g., "Corporate Blue", "Dark Minimal").
@@ -88,5 +89,16 @@ public class DashboardPreset : AuditableEntity<Guid>
     public string? TagsJson { get; set; }
 
     // Navigation
+    /// <summary>Navigation property to the owning tenant, or null for system presets.</summary>
     public virtual Tenant? Tenant { get; set; }
+
+    /// <summary>
+    /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.
+    /// </summary>
+    public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();
+
+    /// <summary>
+    /// Advances the optimistic concurrency token on mutation.
+    /// </summary>
+    public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 }

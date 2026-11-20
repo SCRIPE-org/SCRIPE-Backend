@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application;
 using Core.Application.Abstractions;
 using Core.Application.Services;
@@ -44,10 +44,12 @@ public class EntityDeletedEventPublisherTests
 
     private static EntityDeletedEvent SoleEventOf(Core.Domain.Primitives.IHasDomainEvents aggregate)
     {
-        aggregate
-            .DomainEvents.Should()
-            .HaveCount(1, "RaiseDeletedEvent should raise exactly one event");
-        return aggregate.DomainEvents.Single().Should().BeOfType<EntityDeletedEvent>().Subject;
+        aggregate.DomainEvents.Should().HaveCount(1);
+        return aggregate
+            .DomainEvents.Single()
+            .Should()
+            .BeOfTypeAndWhich<EntityDeletedEvent>()
+            .Subject;
     }
 
     [Fact]
@@ -209,9 +211,7 @@ public class EntityDeletedEventPublisherTests
             .EntityId.Should()
             .Be(id, "the clearing side matches on this id; anything else clears nothing");
         @event.TenantId.Should().Be(tenantId);
-        @event
-            .WasSoftDeleted.Should()
-            .BeTrue("the ordinary delete command soft-deletes, so that is the default");
+        @event.WasSoftDeleted.Should().BeTrue();
     }
 
     [Fact]

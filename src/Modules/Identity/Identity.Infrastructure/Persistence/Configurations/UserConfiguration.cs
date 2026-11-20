@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class UserConfiguration : IEntityTypeConfiguration<User>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<User> builder)
     {
         builder.HasKey(u => u.Id);
@@ -35,6 +36,11 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.IsTwoFactorEnabled).HasDefaultValue(false);
         builder.Property(u => u.BackupCodesJson).HasMaxLength(2000);
         builder.Property(u => u.LastTwoFactorCodeUsed).HasMaxLength(100);
+
+        // Bulk Onboarding Parity Fields
+        builder.Property(u => u.IsAccountActivated).HasDefaultValue(true);
+        builder.Property(u => u.MustChangePassword).HasDefaultValue(false);
+        builder.Property(u => u.AccountSetupTokenHash).HasMaxLength(200);
 
         builder.HasIndex(u => u.Username).IsUnique();
         builder.HasIndex(u => u.Email).IsUnique();

@@ -22,6 +22,11 @@ public static class DependencyInjection
         services.AddScoped<IEntityExistenceChecker, CrmEntityExistenceChecker>();
         services.AddSingleton<IWorkflowEngine, UniversalWorkflowEngine>();
 
+        services.AddScoped<
+            CRM.Application.Abstractions.ICrmTenantReferenceGuard,
+            CRM.Application.Services.CrmTenantReferenceGuard
+        >();
+
         return services;
     }
 

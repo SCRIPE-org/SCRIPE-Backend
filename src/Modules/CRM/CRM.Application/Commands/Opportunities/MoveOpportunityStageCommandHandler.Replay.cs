@@ -14,191 +14,6 @@ namespace CRM.Application.Commands.Opportunities;
 /// </summary>
 public sealed partial class MoveOpportunityStageCommandHandler
 {
-    private async Task ExecuteWorkflowPostActionsAsync(
-        CrmOpportunity opportunity,
-        CrmPipelineStage targetStage,
-        WorkflowEvaluationResult? evalResult,
-        Guid tenantId,
-        Guid callerUserId,
-        DateTime utcNow,
-        CancellationToken ct
-    )
-    {
-        if (evalResult is null)
-        {
-            return;
-        }
-
-        var checklistDict = new Dictionary<string, object?>();
-        if (!string.IsNullOrWhiteSpace(opportunity.ExitChecklistJson))
-        {
-            try
-            {
-                var existing = JsonSerializer.Deserialize<Dictionary<string, object?>>(
-                    opportunity.ExitChecklistJson
-                );
-                if (existing != null)
-                {
-                    foreach (var kv in existing)
-                    {
-                        checklistDict[kv.Key] = kv.Value;
-                    }
-                }
-            }
-            catch (JsonException)
-            {
-                // Ignore legacy JSON format
-            }
-        }
-
-        if (
-            !string.IsNullOrWhiteSpace(evalResult.DomainEventToEmit)
-            && !string.Equals(
-                evalResult.DomainEventToEmit,
-                "GenericEvent",
-                StringComparison.OrdinalIgnoreCase
-            )
-        )
-        {
-            checklistDict["lastDomainEventEmitted"] = evalResult.DomainEventToEmit;
-        }
-
-        if (evalResult.PostActionsToExecute is { Count: > 0 })
-        {
-            checklistDict["lastPostActionsExecuted"] = evalResult.PostActionsToExecute;
-            var rules = evalResult.MatchedTransition?.Rules ?? Array.Empty<WorkflowRuleSpec>();
-
-            foreach (var actionKey in evalResult.PostActionsToExecute)
-            {
-                var rule = rules.FirstOrDefault(r =>
-                    string.Equals(r.RuleTypeKey, actionKey, StringComparison.OrdinalIgnoreCase)
-                );
-                if (
-                    string.Equals(
-                        actionKey,
-                        "action.update_field",
-                        StringComparison.OrdinalIgnoreCase
-                    )
-                    && rule?.Parameters != null
-                )
-                {
-                    rule.Parameters.TryGetValue("fieldKey", out var fieldKey);
-                    rule.Parameters.TryGetValue("value", out var val);
-                    if (!string.IsNullOrWhiteSpace(fieldKey))
-                    {
-                        if (
-                            string.Equals(
-                                fieldKey,
-                                "estimatedAmount",
-                                StringComparison.OrdinalIgnoreCase
-                            )
-                            && decimal.TryParse(
-                                val,
-                                System.Globalization.NumberStyles.Any,
-                                System.Globalization.CultureInfo.InvariantCulture,
-                                out var parsedAmt
-                            )
-                        )
-                        {
-                            opportunity.EstimatedAmount = parsedAmt;
-                        }
-                        else if (
-                            string.Equals(
-                                fieldKey,
-                                "primaryContactRole",
-                                StringComparison.OrdinalIgnoreCase
-                            )
-                        )
-                        {
-                            opportunity.PrimaryContactRole = val;
-                        }
-                        else if (
-                            string.Equals(
-                                fieldKey,
-                                "solutionFitConfirmed",
-                                StringComparison.OrdinalIgnoreCase
-                            )
-                        )
-                        {
-                            opportunity.SolutionFitConfirmed = string.Equals(
-                                val,
-                                "true",
-                                StringComparison.OrdinalIgnoreCase
-                            );
-                        }
-                        else
-                        {
-                            checklistDict[fieldKey] = val;
-                        }
-                    }
-                }
-                else if (
-                    string.Equals(
-                        actionKey,
-                        "action.create_followup_task",
-                        StringComparison.OrdinalIgnoreCase
-                    )
-                    && _activityRepository != null
-                )
-                {
-                    string taskSubject = $"Follow up on stage transition: {targetStage.LabelEn}";
-                    string dueInDays = "2";
-                    if (rule?.Parameters != null)
-                    {
-                        if (
-                            rule.Parameters.TryGetValue("taskSubject", out var ts)
-                            && !string.IsNullOrWhiteSpace(ts)
-                        )
-                        {
-                            taskSubject = ts;
-                        }
-                        if (
-                            rule.Parameters.TryGetValue("dueInDays", out var dd)
-                            && !string.IsNullOrWhiteSpace(dd)
-                        )
-                        {
-                            dueInDays = dd;
-                        }
-                    }
-
-                    var followUpActivity = new CrmSalesActivity
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = tenantId,
-                        OpportunityId = opportunity.Id,
-                        AccountId = opportunity.AccountId,
-                        LeadId = opportunity.LeadId,
-                        PartyId = opportunity.PartyId,
-                        ActivityKind = SalesActivityKind.FollowUpLinked,
-                        Summary = taskSubject,
-                        BodyText =
-                            $"Auto-created workflow follow-up task (Due in {dueInDays} days)",
-                        MetadataJson = JsonSerializer.Serialize(
-                            new
-                            {
-                                autoCreatedByWorkflow = true,
-                                dueInDays,
-                                targetStageKey = targetStage.StageKey,
-                                domainEventKey = evalResult.DomainEventToEmit,
-                            }
-                        ),
-                        ContainsPii = false,
-                        ActorUserId = callerUserId,
-                        ActorDisplaySnapshot = _currentUser.Username ?? "CRM Workflow Engine",
-                        OccurredAtUtc = utcNow,
-                        IsActive = true,
-                    };
-                    await _activityRepository.AddAsync(followUpActivity, ct);
-                }
-            }
-        }
-
-        if (checklistDict.Count > 0)
-        {
-            opportunity.ExitChecklistJson = JsonSerializer.Serialize(checklistDict);
-        }
-    }
-
     private async Task AppendStageMovedActivityIfEnabledAsync(
         CrmOpportunity opportunity,
         CrmPipelineStage targetStage,
@@ -309,11 +124,23 @@ public sealed partial class MoveOpportunityStageCommandHandler
             "crm.opportunities",
             ct
         );
+        var replayDisplayNames =
+            await CRM.Application.Common.CrmDisplayNameResolutionHelper.ResolveForOpportunitiesAsync(
+                tenantId,
+                [cached],
+                _partyReadService,
+                _accountPartyRefRepository,
+                _opportunityRepository,
+                _tenantUserLookupReader,
+                null,
+                ct
+            );
         return CrmOpportunityDtoMapper.MapToDto(
             cached,
             replayRestricted,
             _idEncryption,
-            isReplay: true
+            isReplay: true,
+            replayDisplayNames.GetValueOrDefault(cached.Id)
         );
     }
 
@@ -330,6 +157,21 @@ public sealed partial class MoveOpportunityStageCommandHandler
             request.TargetCloseDate,
             PrimaryContactRole = request.PrimaryContactRole?.Trim(),
             request.SolutionFitConfirmed,
+            ContactId = request.ContactId?.Trim(),
+            OwnerUserId = request.OwnerUserId?.Trim(),
+            request.DiscountPercent,
+            NextStepSummary = request.NextStepSummary?.Trim(),
+            CloseNotes = request.CloseNotes?.Trim(),
+            LossReasonCode = request.LossReasonCode?.Trim(),
+            CompetitorName = request.CompetitorName?.Trim(),
+            request.ActualAmount,
+            WinReasonCode = request.WinReasonCode?.Trim(),
+            CustomFields = request.CustomFields != null
+                ? request
+                    .CustomFields.OrderBy(kv => kv.Key, StringComparer.Ordinal)
+                    .Select(kv => $"{kv.Key}:{kv.Value}")
+                    .ToArray()
+                : null,
         };
         var json = JsonSerializer.Serialize(canonical);
         return CrmIdempotencyHelper.ComputeSha256(json);

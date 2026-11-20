@@ -3,27 +3,13 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.RecycleBin;
 
 /// <summary>
-/// Command payload record used to execute state changes for restore deleted item command.
-/// Contains fields such as EntityType, Id, RestoreAdmins, RequiredFeatureName.
-/// </summary>
-public sealed record RestoreDeletedItemCommand(
-    string EntityType,
-    string Id,
-    bool RestoreAdmins = false
-) : ICommand, IRequireFeature, Core.Application.Idempotency.IIdempotentCommand
-{
-    public string? IdempotencyKey { get; init; } =
-        Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKey();
-    public string RequiredFeatureName => "Identity.RecycleBin.Enabled";
-}
-
-/// <summary>
-/// Handler for RestoreDeletedItemCommand.
+/// Handler for <see cref="RestoreDeletedItemCommand"/>.
 /// Restores a single soft-deleted entity by setting IsDeleted=false.
 /// </summary>
 public sealed class RestoreDeletedItemCommandHandler
@@ -34,13 +20,18 @@ public sealed class RestoreDeletedItemCommandHandler
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IDataScopeService? _dataScopeService;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RestoreDeletedItemCommandHandler"/> class.
+    /// </summary>
     public RestoreDeletedItemCommandHandler(
         IRecycleBinRepository recycleBinRepository,
         IIdEncryptionService idEncryption,
         IAdminPermissionCache permissionCache,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IDataScopeService? dataScopeService = null
     )
     {
         _recycleBinRepository = recycleBinRepository;
@@ -48,8 +39,12 @@ public sealed class RestoreDeletedItemCommandHandler
         _permissionCache = permissionCache;
         _currentUser = currentUser;
         _l = localizer;
+        _dataScopeService = dataScopeService;
     }
 
+    /// <summary>
+    /// Handles the restore deleted item operation.
+    /// </summary>
     public async Task<Result> Handle(RestoreDeletedItemCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);
@@ -68,10 +63,29 @@ public sealed class RestoreDeletedItemCommandHandler
         // no tenant to scope by and is platform-admin only. See
         // SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-9.
         var callerTenantId = _currentUser.TenantId;
+        var isProtected = AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser);
+        if (!callerTenantId.HasValue && !isProtected)
+        {
+            if (_dataScopeService == null)
+            {
+                return AccountScopePolicyHelper.Forbidden(_l);
+            }
+
+            var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+                "recycle_bin.restore",
+                ct
+            );
+            if (accessibleTenantIds == null || accessibleTenantIds.Count == 0)
+            {
+                return AccountScopePolicyHelper.Forbidden(_l);
+            }
+
+            callerTenantId = accessibleTenantIds[0];
+        }
 
         return entityType switch
         {
-            "tenant" => await RestoreTenantAsync(id, callerTenantId, ct),
+            "tenant" => await RestoreTenantAsync(id, callerTenantId, isProtected, ct),
             "admin" => await RestoreAdminAsync(id, callerTenantId, ct),
             "user" => await RestoreUserAsync(id, callerTenantId, ct),
             "role" => await RestoreRoleAsync(id, callerTenantId, ct),
@@ -91,11 +105,12 @@ public sealed class RestoreDeletedItemCommandHandler
     private async Task<Result> RestoreTenantAsync(
         Guid id,
         Guid? callerTenantId,
+        bool isProtected,
         CancellationToken ct
     )
     {
-        if (callerTenantId.HasValue)
-            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+        if (callerTenantId.HasValue || !isProtected)
+            return AccountScopePolicyHelper.Forbidden(_l);
 
         var entity = await _recycleBinRepository.RestoreTenantAsync(id, ct);
         if (entity == null)

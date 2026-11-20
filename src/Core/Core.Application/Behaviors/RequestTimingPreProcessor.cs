@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace Core.Application.Behaviors;
 
 /// <summary>
-/// AstraFlow v1.6.0 <see cref="IRequestPreProcessor{TRequest}"/> that starts a
+/// AstraFlow <see cref="IRequestPreProcessor{TRequest}"/> that starts a
 /// high-resolution timer and logs request initiation with structured metadata.
 ///
 /// <para>

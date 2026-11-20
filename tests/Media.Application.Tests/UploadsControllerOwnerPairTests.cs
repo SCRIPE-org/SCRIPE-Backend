@@ -152,9 +152,9 @@ public sealed class UploadsControllerOwnerPairTests
 
     private static ErrorResponse ErrorBodyOf(IActionResult result, int expectedStatus)
     {
-        var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+        var objectResult = result.Should().BeOfTypeAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(expectedStatus);
-        return objectResult.Value.Should().BeOfType<ErrorResponse>().Subject;
+        return objectResult.Value.Should().BeOfTypeAndWhich<ErrorResponse>().Subject;
     }
 
     // ── The absent pair: today's behaviour for every existing caller ────────────────────
@@ -178,9 +178,9 @@ public sealed class UploadsControllerOwnerPairTests
 
         result
             .Should()
-            .BeOfType<OkObjectResult>()
+            .BeOfTypeAndWhich<OkObjectResult>()
             .Which.Value.Should()
-            .BeOfType<MediaUploadResult>()
+            .BeOfTypeAndWhich<MediaUploadResult>()
             .Which.Url.Should()
             .Be(SavedUrl);
 
@@ -487,7 +487,7 @@ public sealed class UploadsControllerOwnerPairTests
 
         result
             .Should()
-            .BeOfType<BadRequestObjectResult>()
+            .BeOfTypeAndWhich<BadRequestObjectResult>()
             .Which.Value!.ToString()
             .Should()
             .Contain("not allowed");

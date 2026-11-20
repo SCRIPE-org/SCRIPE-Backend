@@ -38,6 +38,9 @@ public sealed class AdminVerifyResetOtpCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AdminVerifyResetOtpCommandHandler"/> class.
+    /// </summary>
     public AdminVerifyResetOtpCommandHandler(
         IOtpService otpService,
         IAdminRepository adminRepository,
@@ -51,6 +54,9 @@ public sealed class AdminVerifyResetOtpCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the admin verify reset otp operation.
+    /// </summary>
     public async Task<Result<AdminVerifyOtpResponse>> Handle(
         AdminVerifyResetOtpCommand request,
         CancellationToken ct

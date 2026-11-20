@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class WorkspaceConfiguration : IEntityTypeConfiguration<Workspace>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<Workspace> builder)
     {
         builder.HasKey(w => w.Id);

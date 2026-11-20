@@ -1,7 +1,7 @@
 using System.Reflection;
 using API.Controllers;
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
-using AwesomeAssertions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using CustomFields.Application.Commands;
@@ -104,10 +104,10 @@ public sealed class SchemaPortabilityContainmentControllerTests
 
     private static void AssertStableConflict(IActionResult action)
     {
-        var objectResult = action.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = action.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status409Conflict);
 
-        var body = objectResult.Value.Should().BeOfType<ErrorResponse>().Subject;
+        var body = objectResult.Value.Should().BeOfTypeAndWhich<ErrorResponse>().Subject;
         body.StatusCode.Should().Be(StatusCodes.Status409Conflict);
         body.ErrorCode.Should().Be(SchemaPortabilityContainment.ErrorCode);
         body.Message.Should().Be(SafeMessage);

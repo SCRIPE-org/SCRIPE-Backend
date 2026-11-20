@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Infrastructure.Services;
 using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Caching.Memory;
@@ -19,12 +19,18 @@ public sealed class AccountRevocationCacheTests
 
     private readonly Guid _accountId = Guid.NewGuid();
 
+    /// <summary>
+    /// Verifies tokens for accounts never marked as revoked are allowed.
+    /// </summary>
     [Fact]
     public async Task IsTokenRevoked_ShouldReturnFalse_WhenAccountWasNeverMarked()
     {
         (await NewCache().IsTokenRevokedAsync(_accountId, DateTime.UtcNow)).Should().BeFalse();
     }
 
+    /// <summary>
+    /// Verifies revocation written through one cache adapter instance rejects earlier tokens across instances.
+    /// </summary>
     [Fact]
     public async Task IsTokenRevoked_ShouldBeVisibleAcrossCacheAdapters_ForATokenIssuedBeforeTheRevocation()
     {
@@ -35,6 +41,9 @@ public sealed class AccountRevocationCacheTests
         (await NewCache().IsTokenRevokedAsync(_accountId, tokenIssuedAt)).Should().BeTrue();
     }
 
+    /// <summary>
+    /// Verifies tokens issued after a revocation cutoff remain valid.
+    /// </summary>
     [Fact]
     public async Task IsTokenRevoked_ShouldReturnFalse_ForATokenIssuedAfterTheRevocation()
     {
@@ -46,6 +55,9 @@ public sealed class AccountRevocationCacheTests
             .BeFalse();
     }
 
+    /// <summary>
+    /// Verifies explicit cutoff timestamps are preserved accurately by <see cref="AccountRevocationCache.MarkRevokedAtAsync"/>.
+    /// </summary>
     [Fact]
     public async Task MarkRevokedAt_ShouldPreserveTheSpecifiedCutoff()
     {
@@ -57,6 +69,9 @@ public sealed class AccountRevocationCacheTests
         (await cache.IsTokenRevokedAsync(_accountId, cutoff.AddMinutes(1))).Should().BeFalse();
     }
 
+    /// <summary>
+    /// Verifies revoking one account never affects tokens belonging to other accounts.
+    /// </summary>
     [Fact]
     public async Task IsTokenRevoked_ShouldNotAffectAnUnrelatedAccount()
     {
@@ -67,6 +82,9 @@ public sealed class AccountRevocationCacheTests
             .BeFalse();
     }
 
+    /// <summary>
+    /// Verifies concurrent monotonic max writes preserve the highest revocation timestamp without race regression.
+    /// </summary>
     [Fact]
     public async Task SetMaxAsync_ShouldPreserveTheNewestCutoff_WhenWritesRace()
     {

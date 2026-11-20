@@ -64,6 +64,17 @@ public sealed class UpdateCrmTenantSettingsCommandHandler
             );
         }
 
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.settings.manage")
+        )
+        {
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.settings.manage."
+            );
+        }
+
         var baseCurr = (request.BaseCurrencyCode ?? "SAR").Trim().ToUpperInvariant();
         var dealCurr = (request.DefaultDealCurrencyCode ?? baseCurr).Trim().ToUpperInvariant();
 

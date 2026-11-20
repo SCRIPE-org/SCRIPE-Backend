@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.DataExchange;
 using CustomFields.Application.Abstractions;
 using Microsoft.Extensions.Logging;
 
@@ -21,14 +22,17 @@ public sealed class CustomFieldRestrictionResolver : ICustomFieldRestrictionReso
 
     private readonly ICurrentUser _currentUser;
     private readonly ILogger<CustomFieldRestrictionResolver> _logger;
+    private readonly IFieldRestrictionQuery? _restrictionQuery;
 
     public CustomFieldRestrictionResolver(
         ICurrentUser currentUser,
-        ILogger<CustomFieldRestrictionResolver> logger
+        ILogger<CustomFieldRestrictionResolver> logger,
+        IFieldRestrictionQuery? restrictionQuery = null
     )
     {
         _currentUser = currentUser;
         _logger = logger;
+        _restrictionQuery = restrictionQuery;
     }
 
     public IReadOnlySet<string> GetRestrictedKeys(string permissionResource)
@@ -71,7 +75,8 @@ public sealed class CustomFieldRestrictionResolver : ICustomFieldRestrictionReso
         // observable. Whether the product should instead fail CLOSED on a cache outage
         // is a product-wide availability decision, not one a feature slice may take --
         // recorded in SCRIPE_FieldLevelSecurity_Write_Path_Finding.md.
-        var configured = _currentUser.RestrictedFields;
+        var configured =
+            _currentUser.RestrictedFields ?? DataExchangeAmbientContext.Current?.RestrictedFields;
         if (configured is null)
         {
             _logger.LogWarning(
@@ -96,6 +101,69 @@ public sealed class CustomFieldRestrictionResolver : ICustomFieldRestrictionReso
         // List<string> of hand-typed names, so every consumer would otherwise repeat a
         // linear, case-sensitive scan per field per row.
         return new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase);
+    }
+
+    public async Task<(bool IsAvailable, IReadOnlySet<string> RestrictedKeys)> ResolveStrictAsync(
+        string permissionResource,
+        CancellationToken ct = default
+    )
+    {
+        if (_currentUser.IsSystemProtectedAdmin)
+        {
+            return (true, Empty);
+        }
+
+        if (string.IsNullOrWhiteSpace(permissionResource))
+        {
+            return (false, Empty);
+        }
+
+        var configured =
+            _currentUser.RestrictedFields ?? DataExchangeAmbientContext.Current?.RestrictedFields;
+        if (configured is not null)
+        {
+            if (
+                !configured.TryGetValue(permissionResource, out var fields)
+                || fields is null
+                || fields.Count == 0
+            )
+            {
+                return (true, Empty);
+            }
+
+            return (true, new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase));
+        }
+
+        if (_restrictionQuery is not null)
+        {
+            _logger.LogWarning(
+                "FLS: restricted-field cache unavailable for resource {Resource}; falling back to conservative DB restriction lookup.",
+                permissionResource
+            );
+            var conservative = await _restrictionQuery.GetFieldsRestrictedByAnyoneAsync(
+                permissionResource,
+                ct
+            );
+            var normalized = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var key in conservative)
+            {
+                if (string.IsNullOrWhiteSpace(key))
+                    continue;
+                var trimmed = key.Trim();
+                normalized.Add(
+                    trimmed.StartsWith("cf:", StringComparison.OrdinalIgnoreCase)
+                        ? trimmed[3..]
+                        : trimmed
+                );
+            }
+            return (true, normalized);
+        }
+
+        _logger.LogError(
+            "FLS: restricted-field configuration and DB fallback are both unavailable for resource {Resource}; failing closed.",
+            permissionResource
+        );
+        return (false, Empty);
     }
 
     public bool IsRestricted(string permissionResource, string fieldKey)

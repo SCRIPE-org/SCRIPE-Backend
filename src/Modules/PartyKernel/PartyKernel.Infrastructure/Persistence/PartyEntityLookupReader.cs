@@ -953,6 +953,203 @@ public sealed class PartyEntityLookupReader(PartyKernelDbContext context) : IPar
         bool IsActive
     );
 
+    public async Task<IReadOnlyDictionary<string, EntityLookupRow>> ResolveByNaturalKeysBatchAsync(
+        PartyType type,
+        IReadOnlyList<string> naturalKeys,
+        EntityLookupScope scope,
+        PartyLookupFieldVisibility visibility,
+        CancellationToken ct = default
+    )
+    {
+        var result = new Dictionary<string, EntityLookupRow>(StringComparer.OrdinalIgnoreCase);
+        if (!IsUsable(type, visibility) || naturalKeys.Count == 0)
+            return result;
+
+        var cleanKeys = naturalKeys
+            .Where(k =>
+                !string.IsNullOrWhiteSpace(k)
+                && !Core.Application.DataExchange.SpreadsheetValueNormalizer.LooksLikeRawGuid(k)
+            )
+            .Select(k => k.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(200)
+            .ToList();
+
+        if (cleanKeys.Count == 0)
+            return result;
+
+        var lowered = cleanKeys.Select(k => k.ToLowerInvariant()).ToList();
+
+        var cpQuery = context
+            .ContactPoints.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(cp =>
+                !cp.IsDeleted
+                && cp.IsActive
+                && (cp.Type == ContactPointType.Email || cp.Type == ContactPointType.Phone)
+                && lowered.Contains(cp.Value.ToLower())
+            );
+        cpQuery = scope.TenantIds is null
+            ? cpQuery.Where(cp => cp.TenantId == null)
+            : cpQuery.Where(cp =>
+                cp.TenantId.HasValue && scope.TenantIds.Contains(cp.TenantId.Value)
+            );
+
+        var cpMatches = await cpQuery.Select(cp => new { cp.PartyId, cp.Value }).ToListAsync(ct);
+        var cpPartyIds = cpMatches.Select(c => c.PartyId).Distinct().ToArray();
+
+        if (type == PartyType.Person)
+        {
+            var people = await CoherentPeople(scope)
+                .Where(person =>
+                    cpPartyIds.Contains(person.PartyId)
+                    || (
+                        visibility.FullName
+                        && person.FullName != null
+                        && lowered.Contains(person.FullName.ToLower())
+                    )
+                    || (
+                        visibility.DisplayName
+                        && lowered.Contains(person.PartyNavigation.DisplayName.ToLower())
+                    )
+                )
+                .Select(person => new
+                {
+                    person.PartyId,
+                    Projection = new PersonProjection(
+                        person.Id,
+                        person.TenantId,
+                        person.PartyNavigation.CreatedAt,
+                        visibility.DisplayName ? person.PartyNavigation.DisplayName : null,
+                        visibility.FullName ? person.FullName : null,
+                        visibility.FirstName ? person.FirstName : null,
+                        visibility.LastName ? person.LastName : null,
+                        visibility.GivenName ? person.GivenName : null,
+                        visibility.MiddleNames ? person.MiddleNames : null,
+                        visibility.FamilyName ? person.FamilyName : null,
+                        person.IsActive
+                    ),
+                })
+                .ToListAsync(ct);
+
+            foreach (var key in cleanKeys)
+            {
+                var matchedPartyIds = cpMatches
+                    .Where(cp => string.Equals(cp.Value, key, StringComparison.OrdinalIgnoreCase))
+                    .Select(cp => cp.PartyId)
+                    .ToHashSet();
+
+                var found = people.FirstOrDefault(p =>
+                    matchedPartyIds.Contains(p.PartyId)
+                    || (
+                        p.Projection.FullName is not null
+                        && string.Equals(
+                            p.Projection.FullName,
+                            key,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
+                    || (
+                        p.Projection.DisplayName is not null
+                        && string.Equals(
+                            p.Projection.DisplayName,
+                            key,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
+                );
+
+                if (found is not null)
+                {
+                    result[key] = new EntityLookupRow(
+                        new EntityLookupItem(
+                            found.Projection.Id,
+                            PersonLabel(found.Projection, visibility),
+                            Secondary: null,
+                            IsActive: found.Projection.IsActive
+                        ),
+                        found.Projection.TenantId
+                    );
+                }
+            }
+
+            return result;
+        }
+
+        if (type == PartyType.Organization)
+        {
+            var orgs = await CoherentOrganizations(scope)
+                .Where(organization =>
+                    cpPartyIds.Contains(organization.PartyId)
+                    || (visibility.LegalName && lowered.Contains(organization.LegalName.ToLower()))
+                    || (
+                        visibility.DisplayName
+                        && lowered.Contains(organization.PartyNavigation.DisplayName.ToLower())
+                    )
+                )
+                .Select(organization => new
+                {
+                    organization.PartyId,
+                    Projection = new OrganizationProjection(
+                        organization.Id,
+                        organization.TenantId,
+                        organization.PartyNavigation.CreatedAt,
+                        visibility.DisplayName ? organization.PartyNavigation.DisplayName : null,
+                        visibility.LegalName ? organization.LegalName : null,
+                        organization.IsActive
+                    ),
+                })
+                .ToListAsync(ct);
+
+            foreach (var key in cleanKeys)
+            {
+                var matchedPartyIds = cpMatches
+                    .Where(cp => string.Equals(cp.Value, key, StringComparison.OrdinalIgnoreCase))
+                    .Select(cp => cp.PartyId)
+                    .ToHashSet();
+
+                var found = orgs.FirstOrDefault(o =>
+                    matchedPartyIds.Contains(o.PartyId)
+                    || (
+                        o.Projection.LegalName is not null
+                        && string.Equals(
+                            o.Projection.LegalName,
+                            key,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
+                    || (
+                        o.Projection.DisplayName is not null
+                        && string.Equals(
+                            o.Projection.DisplayName,
+                            key,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
+                );
+
+                if (found is not null)
+                {
+                    result[key] = new EntityLookupRow(
+                        new EntityLookupItem(
+                            found.Projection.Id,
+                            FirstName(
+                                found.Projection.DisplayName,
+                                found.Projection.LegalName,
+                                "Unnamed organization"
+                            ),
+                            Secondary: null,
+                            IsActive: found.Projection.IsActive
+                        ),
+                        found.Projection.TenantId
+                    );
+                }
+            }
+        }
+
+        return result;
+    }
+
     private sealed record OrganizationProjection(
         Guid Id,
         Guid? TenantId,

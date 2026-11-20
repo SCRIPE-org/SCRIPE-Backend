@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Domain.Events;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.EventHandlers;

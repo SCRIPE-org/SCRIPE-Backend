@@ -28,6 +28,9 @@ public sealed class StopImpersonationCommandHandler
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="StopImpersonationCommandHandler"/> class.
+    /// </summary>
     public StopImpersonationCommandHandler(
         IAdminRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
@@ -51,6 +54,9 @@ public sealed class StopImpersonationCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the stop impersonation operation.
+    /// </summary>
     public async Task<Result<TokenResponse>> Handle(
         StopImpersonationCommand request,
         CancellationToken ct

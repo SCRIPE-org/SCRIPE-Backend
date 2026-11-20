@@ -6,6 +6,12 @@ namespace Identity.Application.Queries.Menu;
 /// </summary>
 public static class MenuPermissionEvaluator
 {
+    /// <summary>
+    /// Determines whether the provided permission set grants view access for the specified resource expression.
+    /// </summary>
+    /// <param name="resource">The resource identifier or pipe-delimited list of alternative resource expressions.</param>
+    /// <param name="permissions">The set of granted permission keys for the current principal.</param>
+    /// <returns><see langword="true"/> if access is permitted; otherwise, <see langword="false"/>.</returns>
     public static bool HasResourceViewPermission(string? resource, ISet<string> permissions)
     {
         if (string.IsNullOrWhiteSpace(resource))

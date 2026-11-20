@@ -13,6 +13,9 @@ namespace Venue.Application.Services;
 /// </summary>
 public static class ConflictRejectionMapper
 {
+    /// <summary>
+    /// Translates a domain-level <see cref="ConflictEvaluation"/> rejection into a localized <see cref="Error"/>.
+    /// </summary>
     public static Error ToError(ConflictEvaluation evaluation, ILocalizer l) =>
         evaluation.ReasonCode switch
         {

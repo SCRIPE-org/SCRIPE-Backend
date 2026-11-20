@@ -18,6 +18,13 @@ public sealed class ExportAuditLogsQueryHandler
 
     private const int MaxExportRows = 10_000;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="ExportAuditLogsQueryHandler"/>.
+    /// </summary>
+    /// <param name="auditLogRepository">Repository for querying audit log entries.</param>
+    /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
+    /// <param name="exportService">Service for rendering exported datasets into CSV, Excel, or PDF files.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     public ExportAuditLogsQueryHandler(
         IAuditLogRepository auditLogRepository,
         IDataScopeService dataScopeService,
@@ -31,6 +38,12 @@ public sealed class ExportAuditLogsQueryHandler
         _currentUser = currentUser;
     }
 
+    /// <summary>
+    /// Handles <see cref="ExportAuditLogsQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<ExportResult>> Handle(
         ExportAuditLogsQuery request,
         CancellationToken ct

@@ -113,7 +113,7 @@ public sealed class FileValueTypeHandlerTests
             );
 
         result.IsSuccess.Should().BeTrue();
-        var value = result.Value.Should().BeOfType<EntityReferenceValue>().Subject;
+        var value = result.Value.Should().BeOfTypeAndWhich<EntityReferenceValue>().Subject;
         value.EntityTypeKey.Should().Be("media.file");
         value.EntityId.Should().Be(fileId);
     }

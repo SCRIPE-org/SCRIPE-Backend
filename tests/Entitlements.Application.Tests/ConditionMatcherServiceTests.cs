@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Entitlements.Application.Services;
 
 namespace Entitlements.Application.Tests;

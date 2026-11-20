@@ -259,7 +259,8 @@
     "setupRequired": "2FA setup has not been initiated. Call Enable2FA first",
     "notInitiated": "2FA setup has not been initiated",
     "codeRequired": "Two-factor authentication code is required",
-    "codeAlreadyUsed": "2FA code already used. Please wait for a new code"
+    "codeAlreadyUsed": "2FA code already used. Please wait for a new code",
+    "pendingTokenExclusive": "Password cannot be supplied together with a pending 2FA token"
   },
   "session": {
     "alreadyRevoked": "Session already revoked",
@@ -312,7 +313,12 @@
   },
   "sso": {
     "noLinkedAccount": "No account is linked to this external identity. Please link your account first in your profile settings",
-    "invalidExternalLogin": "Invalid external login record"
+    "invalidExternalLogin": "Invalid external login record",
+    "invalidProviderId": "Invalid identity provider",
+    "missingClaims": "The identity provider did not return the required claims",
+    "subjectMismatch": "This account is already linked to a different identity from this provider",
+    "identityLinkedElsewhere": "This external identity is already linked to another account",
+    "linkTargetUnavailable": "The account to link is unavailable"
   },
   "menu": {
     "slugAlreadyExists": "Menu item with slug '{slug}' already exists",
@@ -322,6 +328,9 @@
     "invalidScope": "Invalid scope: {scope}",
     "deleteOwnOverrides": "You can only delete your own user-scope overrides",
     "deleteOwnTenantOverrides": "You can only delete overrides for your own tenant"
+  },
+  "customFields": {
+    "unknownEntityType": "'{key}' is not a registered entity type"
   },
   "recycleBin": {
     "unknownEntityType": "Unknown entity type: {type}",

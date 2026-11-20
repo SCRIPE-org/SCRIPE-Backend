@@ -20,7 +20,8 @@ public sealed record GetSalesActivitiesQuery(
     SalesActivityKind? ActivityKind = null,
     int Page = 1,
     int PageSize = 20,
-    IReadOnlyCollection<Guid>? CallerTeamIds = null
+    IReadOnlyCollection<Guid>? CallerTeamIds = null,
+    bool IncludeAllVisible = false
 ) : IQuery<Result<PagedResult<SalesActivityDto>>>, IRequireFeature
 {
     public string RequiredFeatureName => "CRM.Activities.Enabled";

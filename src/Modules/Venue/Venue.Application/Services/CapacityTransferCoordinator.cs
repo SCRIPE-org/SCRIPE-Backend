@@ -12,9 +12,6 @@ namespace Venue.Application.Services;
 /// acquired as one globally ordered set, which prevents A->B and B->A moves taking locks in an
 /// opposing order. The surrounding RSB transaction rolls every applied delta back if the later
 /// guarded reservation mutation loses its race.</summary>
-/// <summary>
-/// Represents the CapacityTransferCoordinator type.
-/// </summary>
 public sealed class CapacityTransferCoordinator : ICapacityTransferCoordinator
 {
     private const int MaxAttempts = 3;
@@ -29,6 +26,9 @@ public sealed class CapacityTransferCoordinator : ICapacityTransferCoordinator
     private readonly IResourceCapacityBucketRepository _buckets;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="CapacityTransferCoordinator"/>.
+    /// </summary>
     public CapacityTransferCoordinator(
         IReservationRepository reservations,
         IResourceCapacityBucketRepository buckets,
@@ -40,6 +40,9 @@ public sealed class CapacityTransferCoordinator : ICapacityTransferCoordinator
         _l = localizer;
     }
 
+    /// <summary>
+    /// Attempts to atomically release source capacity and allocate target capacity for a reservation move.
+    /// </summary>
     public async Task<Result<CapacityTransferOutcome>> TryTransferAsync(
         Guid tenantId,
         Reservation reservation,

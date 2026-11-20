@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
@@ -256,9 +256,7 @@ public sealed class AppListingMutationHandlersOwnershipTests
 
             result.IsSuccess.Should().BeFalse();
             result.Error.Type.Should().Be(ErrorType.Forbidden);
-            listing
-                .IsPublished.Should()
-                .BeTrue("a non-owner must not be able to hide another developer's listing either");
+            listing.IsPublished.Should().BeTrue();
             await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
         }
 

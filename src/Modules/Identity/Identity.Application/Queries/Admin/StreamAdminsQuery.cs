@@ -4,7 +4,7 @@ using Identity.Application.DTOs.Admin;
 namespace Identity.Application.Queries.Admin;
 
 /// <summary>
-/// Streams admin list items matching the filter criteria using AstraFlow v1.6.0
+/// Streams admin list items matching the filter criteria using AstraFlow.Mediator.
 /// <see cref="IStreamQuery{TResponse}"/>.
 ///
 /// <para>

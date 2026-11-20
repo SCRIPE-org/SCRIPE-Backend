@@ -87,6 +87,10 @@ public static class DependencyInjection
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<MediaSoftDeleteCleanupJob>()
         );
+        services.AddScoped<MediaTempStagingCleanupJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<MediaTempStagingCleanupJob>()
+        );
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new MediaModuleRegistration());

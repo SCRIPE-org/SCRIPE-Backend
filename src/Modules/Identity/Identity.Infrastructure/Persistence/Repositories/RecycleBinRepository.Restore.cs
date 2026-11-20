@@ -1,10 +1,11 @@
+using Core.Domain.Specifications;
 using Identity.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Partial implementation of <see cref="RecycleBinRepository"/> providing entity restoration operations.
+/// Entity-specific soft-delete restoration operations for <see cref="RecycleBinRepository"/>.
 /// </summary>
 public partial class RecycleBinRepository
 {
@@ -130,15 +131,12 @@ public partial class RecycleBinRepository
 
         if (entity != null)
         {
-            // Cache the deletion timestamp before resetting it, to synchronize Admin restoring
             var previousDeletedAt = entity.DeletedAt;
 
             entity.IsDeleted = false;
             entity.DeletedAt = null;
             entity.DeletedBy = null;
 
-            // Restore relationships to this group (Admins)
-            // ONLY restore AdminUserGroups that were soft-deleted when the UserGroup was deleted.
             if (previousDeletedAt.HasValue)
             {
                 var groupDeletedAt = previousDeletedAt.Value;
@@ -165,7 +163,6 @@ public partial class RecycleBinRepository
 
             if (restoreAdmins)
             {
-                // Find admins who were in this group and soft-deleted. Restore them.
                 var adminIdsInGroup = await _context
                     .AdminUserGroups.Where(aug => aug.UserGroupId == id)
                     .Select(aug => aug.AdminId)
@@ -191,72 +188,5 @@ public partial class RecycleBinRepository
         }
 
         return entity;
-    }
-
-    /// <inheritdoc />
-    public async Task<int> CascadeRestoreTenantChildrenAsync(
-        Guid tenantId,
-        CancellationToken ct = default
-    )
-    {
-        var totalRestored = 0;
-
-        // 1. Restore all soft-deleted admins belonging to this tenant
-        var adminsRestored = await _context
-            .Admins.IgnoreQueryFilters()
-            .Where(a => a.IsDeleted && a.TenantId == tenantId)
-            .ExecuteUpdateAsync(
-                setters =>
-                    setters
-                        .SetProperty(a => a.IsDeleted, false)
-                        .SetProperty(a => a.DeletedAt, (DateTime?)null)
-                        .SetProperty(a => a.DeletedBy, (Guid?)null),
-                ct
-            );
-        totalRestored += adminsRestored;
-
-        // 2. Restore all soft-deleted roles belonging to this tenant
-        var rolesRestored = await _context
-            .Roles.IgnoreQueryFilters()
-            .Where(r => r.IsDeleted && r.TenantId == tenantId)
-            .ExecuteUpdateAsync(
-                setters =>
-                    setters
-                        .SetProperty(r => r.IsDeleted, false)
-                        .SetProperty(r => r.DeletedAt, (DateTime?)null)
-                        .SetProperty(r => r.DeletedBy, (Guid?)null),
-                ct
-            );
-        totalRestored += rolesRestored;
-
-        // 3. Restore all soft-deleted users belonging to this tenant
-        var usersRestored = await _context
-            .Users.IgnoreQueryFilters()
-            .Where(u => u.IsDeleted && u.TenantId == tenantId)
-            .ExecuteUpdateAsync(
-                setters =>
-                    setters
-                        .SetProperty(u => u.IsDeleted, false)
-                        .SetProperty(u => u.DeletedAt, (DateTime?)null)
-                        .SetProperty(u => u.DeletedBy, (Guid?)null),
-                ct
-            );
-        totalRestored += usersRestored;
-
-        // 4. Restore all soft-deleted user groups belonging to this tenant
-        var userGroupsRestored = await _context
-            .UserGroups.IgnoreQueryFilters()
-            .Where(g => g.IsDeleted && g.TenantId == tenantId)
-            .ExecuteUpdateAsync(
-                setters =>
-                    setters
-                        .SetProperty(g => g.IsDeleted, false)
-                        .SetProperty(g => g.DeletedAt, (DateTime?)null)
-                        .SetProperty(g => g.DeletedBy, (Guid?)null),
-                ct
-            );
-        totalRestored += userGroupsRestored;
-
-        return totalRestored;
     }
 }

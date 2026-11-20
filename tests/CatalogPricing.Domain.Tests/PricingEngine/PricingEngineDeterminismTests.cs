@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using CatalogPricing.Domain.PricingEngine;
 using static CatalogPricing.Domain.Tests.PricingEngine.PricingEngineTestFixtures;
 
@@ -42,7 +42,7 @@ public sealed class PricingEngineDeterminismTests
         first
             .Trace.Select(t => (t.Tier, t.CandidateId, t.Applied))
             .Should()
-            .Equal(second.Trace.Select(t => (t.Tier, t.CandidateId, t.Applied)));
+            .Equal(second.Trace.Select(t => (t.Tier, t.CandidateId, t.Applied)).ToArray());
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public sealed class PricingEngineDeterminismTests
         forward
             .Trace.Select(t => t.CandidateId)
             .Should()
-            .Equal(reordered.Trace.Select(t => t.CandidateId));
+            .Equal(reordered.Trace.Select(t => t.CandidateId).ToArray());
     }
 
     [Fact]

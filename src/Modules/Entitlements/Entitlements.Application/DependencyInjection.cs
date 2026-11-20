@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Subscriptions.AssignEdition;
 using Entitlements.Application.Commands.Subscriptions.AssignEditionSelfService;
-using Entitlements.Application.Projections;
 using Entitlements.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -46,10 +45,6 @@ public static class DependencyInjection
         // ── Entity-Type Registry (cross-module entity-type catalog) ────────────
         services.AddSingleton<IEntityTypeCatalog, EntitlementsEntityTypeCatalog>();
         services.AddScoped<IEntityExistenceChecker, EntitlementsEntityExistenceChecker>();
-
-        // ── AstraFlow Projections ──────────────────────────────────────────────
-        services.AddScoped<EditionListProjection>();
-        services.AddScoped<FeatureListProjection>();
 
         return services;
     }

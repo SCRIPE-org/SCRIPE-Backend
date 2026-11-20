@@ -44,4 +44,25 @@ public interface ICrmAccountPartyRefRepository : IRepository<CrmAccountPartyRef,
         string? tierCode = null,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Gets a paged list of commercial accounts matching resolved canonical PartyKernel Organization IDs or CRM attributes.
+    /// </summary>
+    Task<(IReadOnlyList<CrmAccountPartyRef> Items, int TotalCount)> GetPagedMatchingPartyIdsAsync(
+        int page,
+        int pageSize,
+        Expression<Func<CrmAccountPartyRef, bool>>? visibilityFilter,
+        string? search,
+        string? tierCode,
+        IReadOnlyCollection<Guid>? matchedPartyIds,
+        CancellationToken ct = default
+    ) => GetPagedAsync(page, pageSize, visibilityFilter, search, tierCode, ct);
+
+    Task<IReadOnlyDictionary<Guid, CrmAccountPartyRef>> GetByIdsAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken ct = default
+    ) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, CrmAccountPartyRef>>(
+            new Dictionary<Guid, CrmAccountPartyRef>()
+        );
 }

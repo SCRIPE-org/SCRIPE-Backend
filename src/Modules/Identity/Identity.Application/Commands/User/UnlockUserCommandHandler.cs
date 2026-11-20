@@ -19,6 +19,9 @@ public sealed class UnlockUserCommandHandler : IRequestHandler<UnlockUserCommand
     private readonly IDataScopeService _dataScopeService;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="UnlockUserCommandHandler"/> class.
+    /// </summary>
     public UnlockUserCommandHandler(
         IUserRepository userRepository,
         IIdEncryptionService idEncryption,
@@ -34,6 +37,9 @@ public sealed class UnlockUserCommandHandler : IRequestHandler<UnlockUserCommand
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the unlock user operation.
+    /// </summary>
     public async Task<Result> Handle(UnlockUserCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);

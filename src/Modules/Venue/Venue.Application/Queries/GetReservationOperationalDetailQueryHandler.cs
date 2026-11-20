@@ -26,6 +26,9 @@ public sealed class GetReservationOperationalDetailQueryHandler
     private readonly ISchedulableResourceRepository _resources;
     private readonly VenueOperationalScopeGuard _scope;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetReservationOperationalDetailQueryHandler"/>.
+    /// </summary>
     public GetReservationOperationalDetailQueryHandler(
         IReservationRepository reservations,
         IBookingHoldRepository holds,
@@ -47,6 +50,9 @@ public sealed class GetReservationOperationalDetailQueryHandler
         _scope = scope;
     }
 
+    /// <summary>
+    /// Retrieves the operational detail projection, active hold, and status history for a reservation.
+    /// </summary>
     public async Task<Result<ReservationOperationalDetailResponse>> Handle(
         GetReservationOperationalDetailQuery request,
         CancellationToken ct

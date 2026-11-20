@@ -8,16 +8,15 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 using Entity = Venue.Domain.Entities.BookingIdempotencyRecord;
 
 /// <summary>BookingIdempotencyRecord repository implementation.</summary>
-/// <summary>
-/// Represents the BookingIdempotencyRecordRepository type.
-/// </summary>
 public class BookingIdempotencyRecordRepository
     : Repository<Entity, Guid>,
         IBookingIdempotencyRecordRepository
 {
+    /// <summary>Initializes a new instance of the <see cref="BookingIdempotencyRecordRepository"/> class.</summary>
     public BookingIdempotencyRecordRepository(VenueDbContext context)
         : base(context) { }
 
+    /// <inheritdoc />
     public async Task<Entity?> GetAsync(
         string operationName,
         string key,

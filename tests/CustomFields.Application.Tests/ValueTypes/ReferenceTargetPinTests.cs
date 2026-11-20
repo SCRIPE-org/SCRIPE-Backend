@@ -265,7 +265,7 @@ public sealed class ReferenceTargetPinTests
         result.IsSuccess.Should().BeTrue();
         result
             .Value.Should()
-            .BeOfType<EntityReferenceValue>()
+            .BeOfTypeAndWhich<EntityReferenceValue>()
             .Which.Should()
             .BeEquivalentTo(new EntityReferenceValue(StaffKey, id));
     }
@@ -397,7 +397,7 @@ public sealed class ReferenceTargetPinTests
 
         projection
             .Should()
-            .BeOfType<EntityReferenceProjection>()
+            .BeOfTypeAndWhich<EntityReferenceProjection>()
             .Which.EntityTypeKey.Should()
             .Be(StaffKey);
     }
@@ -516,13 +516,13 @@ public sealed class ReferenceTargetPinTests
 
         file.IsSuccess.Should().BeTrue();
         file.Value.Should()
-            .BeOfType<EntityReferenceValue>()
+            .BeOfTypeAndWhich<EntityReferenceValue>()
             .Which.Should()
             .BeEquivalentTo(new EntityReferenceValue(MediaFileKey, id));
         image.IsSuccess.Should().BeTrue();
         image
             .Value.Should()
-            .BeOfType<EntityReferenceValue>()
+            .BeOfTypeAndWhich<EntityReferenceValue>()
             .Which.Should()
             .BeEquivalentTo(new EntityReferenceValue(MediaFileKey, id));
     }

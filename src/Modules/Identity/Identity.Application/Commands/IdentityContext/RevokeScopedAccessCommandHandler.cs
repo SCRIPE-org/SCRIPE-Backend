@@ -4,6 +4,8 @@ using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands.Admin;
+using Identity.Application.Services;
 using Identity.Domain.Events;
 using Identity.Domain.Interfaces;
 
@@ -22,7 +24,12 @@ public sealed class RevokeScopedAccessCommandHandler
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
+    private readonly IAdminRepository? _adminRepository;
+    private readonly IDataScopeService? _dataScopeService;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RevokeScopedAccessCommandHandler"/> class.
+    /// </summary>
     public RevokeScopedAccessCommandHandler(
         IScopeGrantRepository scopeGrants,
         IIdentityUnitOfWork unitOfWork,
@@ -30,7 +37,9 @@ public sealed class RevokeScopedAccessCommandHandler
         IIdEncryptionService idEncryption,
         IAdminPermissionCache permissionCache,
         IPublisher publisher,
-        ILocalizer l
+        ILocalizer l,
+        IAdminRepository? adminRepository = null,
+        IDataScopeService? dataScopeService = null
     )
     {
         _scopeGrants = scopeGrants;
@@ -40,8 +49,13 @@ public sealed class RevokeScopedAccessCommandHandler
         _permissionCache = permissionCache;
         _publisher = publisher;
         _l = l;
+        _adminRepository = adminRepository;
+        _dataScopeService = dataScopeService;
     }
 
+    /// <summary>
+    /// Handles the revoke scoped access operation.
+    /// </summary>
     public async Task<Result> Handle(RevokeScopedAccessCommand request, CancellationToken ct)
     {
         if (!_currentUser.Id.HasValue)
@@ -63,6 +77,42 @@ public sealed class RevokeScopedAccessCommandHandler
         if (grant is null)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l["identityContext.grantNotFound"]);
+        }
+
+        if (
+            !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+            && grant.GrantedByAdminId != _currentUser.Id.Value
+        )
+        {
+            if (_adminRepository == null)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l["identityContext.grantNotFound"]);
+            }
+
+            var targetAdmin = await _adminRepository.GetWithRolesAsync(grant.AdminId, ct);
+            if (targetAdmin is null)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l["identityContext.grantNotFound"]);
+            }
+
+            if (_dataScopeService != null)
+            {
+                var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+                    "identity_context.scopes_manage",
+                    ct
+                );
+                if (!AdminMutationScopeGuard.CanMutateAccount(targetAdmin, accessibleTenantIds))
+                {
+                    return Error.NotFound(ErrorCodes.NotFound, _l["identityContext.grantNotFound"]);
+                }
+            }
+            else if (
+                !_currentUser.TenantId.HasValue
+                || targetAdmin.TenantId != _currentUser.TenantId
+            )
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l["identityContext.grantNotFound"]);
+            }
         }
 
         if (grant.IsRevoked)

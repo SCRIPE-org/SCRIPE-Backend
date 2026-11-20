@@ -17,6 +17,9 @@ public static class DevSeedConstants
     public static readonly Guid FalconTenantId = new("1f4d4c15-076b-48f2-be34-de96868bddfc");
     public static readonly Guid ApexTenantId = new("7633dc6d-66d7-433b-ad6b-62a3c375a31c");
     public static readonly Guid CommunityTenantId = new("7f79f6b4-9395-48b4-9cb2-227dca68761e");
+    public static readonly Guid ArabContractorsTenantId = new(
+        "8b4f2c91-6e1a-4d3b-9c7e-2a5f8b1d4e60"
+    );
 
     public static readonly IReadOnlyList<Guid> AllTenantIds =
     [
@@ -25,6 +28,7 @@ public static class DevSeedConstants
         FalconTenantId,
         ApexTenantId,
         CommunityTenantId,
+        ArabContractorsTenantId,
     ];
 
     // ── Well-Known Platform Admin IDs ──
@@ -50,6 +54,12 @@ public static class DevSeedConstants
     public static readonly Guid CommunitySuperAdminId = new("428d7395-ca81-47c0-b89f-a90e6c2ea753");
     public static readonly Guid CommunityPendingAdminId = new(
         "59a18756-5c52-4c36-bc5b-6f189418eba0"
+    );
+    public static readonly Guid ArabContractorsSuperAdminId = new(
+        "1d7a4e82-9c3b-4f10-a5d2-7e8b3c1f9a04"
+    );
+    public static readonly Guid ArabContractorsPendingAdminId = new(
+        "2e8b5f93-0d4c-4a21-b6e3-8f9c4d2a0b15"
     );
 
     // ── Well-Known Enterprise Role Personas & Test Accounts (Segregation of Duties) ──
@@ -148,6 +158,53 @@ public static class DevSeedConstants
         "644a9394-f5d7-45ab-8b73-ea71b64a6533"
     );
 
+    // Arab Contractors FC (نادي المقاولون العرب - Enterprise Tenant)
+    public static readonly Guid ArabContractorsBookingCoordinatorAdminId = new(
+        "3f9c6a04-1e5d-4b32-87f4-9a0d5e3b1c26"
+    );
+    public static readonly Guid ArabContractorsBookingCoordinatorRoleId = new(
+        "4a0d7b15-2f6e-4c43-98a5-0b1e6f4c2d37"
+    );
+    public static readonly Guid ArabContractorsFinanceOfficerAdminId = new(
+        "5b1e8c26-3a7f-4d54-a9b6-1c2f7a5d3e48"
+    );
+    public static readonly Guid ArabContractorsFinanceOfficerRoleId = new(
+        "6c2f9d37-4b80-4e65-bac7-2d3a8b6e4f59"
+    );
+    public static readonly Guid ArabContractorsFrontDeskAdminId = new(
+        "7d3a0e48-5c91-4f76-8bd8-3e4b9c7f5a60"
+    );
+    public static readonly Guid ArabContractorsFrontDeskRoleId = new(
+        "8e4b1f59-6d02-4a87-9ce9-4f5c0d8a6b71"
+    );
+    public static readonly Guid ArabContractorsHeadCoachAdminId = new(
+        "9f5c2a60-7e13-4b98-adf0-5a6d1e9b7c82"
+    );
+    public static readonly Guid ArabContractorsHeadCoachRoleId = new(
+        "0a6d3b71-8f24-4ca9-be01-6b7e2f0c8d93"
+    );
+    public static readonly Guid ArabContractorsComplianceOfficerAdminId = new(
+        "3d9a6e04-1c57-4fdc-a134-9e0b5c3f1a26"
+    );
+    public static readonly Guid ArabContractorsComplianceOfficerRoleId = new(
+        "4e0b7f15-2d68-40ed-b245-0f1c6d4a2b37"
+    );
+    public static readonly Guid ArabContractorsCrmManagerAdminId = new(
+        "1b7e4c82-9a35-4dba-8f12-7c8f3a1d9e04"
+    );
+    public static readonly Guid ArabContractorsCrmManagerRoleId = new(
+        "2c8f5d93-0b46-4ecb-9023-8d9a4b2e0f15"
+    );
+    public static readonly Guid ArabContractorsCrmSalesRepAdminId = new(
+        "6a3e9b17-4f80-42cf-a156-2b4e9d6c0f83"
+    );
+    public static readonly Guid ArabContractorsCrmSalesRepRoleId = new(
+        "7b4f0c28-5a91-43d0-b267-3c5f0e7d1a94"
+    );
+    public static readonly Guid ArabContractorsSuspendedAdminId = new(
+        "5f1c8a26-3e79-41fe-8356-1a2d7e5b3c48"
+    );
+
     // ── Well-Known Cross-Tenant Shared Contact / Party IDs ──
     // 1. Head Coach (Ahly + City FC)
     public static readonly Guid CoachTarekPartyId = new("78872cff-8984-418b-ba43-942e191b207b");
@@ -170,6 +227,14 @@ public static class DevSeedConstants
     // 7. Duplicate Candidate for Merge Testing (Ahly)
     public static readonly Guid DuplicateOmarPartyId = new("3e7c8519-72f8-45a1-9430-80ea5d1ce32b");
 
+    // 8. Arab Contractors FC Flagship Coaching Staff & Key Contacts
+    public static readonly Guid AcfcCoachAhmedHassanPartyId = new(
+        "8c5a1d39-6b02-44e1-8378-4d6a1f8e2b05"
+    );
+    public static readonly Guid AcfcCoachOmarPartyId = new("9d6b2e40-7c13-45f2-9489-5e7b2a9f3c16");
+    public static readonly Guid AcfcCoachKarimPartyId = new("0e7c3f51-8d24-4603-a59a-6f8c3b0a4d27");
+    public static readonly Guid AcfcCoachTarekPartyId = new("1f8d4a62-9e35-4714-b6ab-7a9d4c1b5e38");
+
     // ── Well-Known Site IDs (OrganizationCore) ──
     public static readonly Guid AhlyMainSiteId = new("a98f7401-75ef-42b2-8368-ea831c228b46");
     public static readonly Guid AhlyEastSiteId = new("ba17bfb3-d042-476f-9ba3-5e648f81b903");
@@ -177,6 +242,12 @@ public static class DevSeedConstants
     public static readonly Guid FalconMainSiteId = new("9785bd74-a36b-47b4-b780-41fff6874c05");
     public static readonly Guid ApexMainSiteId = new("764ec864-0851-4a1d-9f9c-0e12d447ee03");
     public static readonly Guid CommunityMainSiteId = new("318a7238-a543-4109-ab1e-b6d8be64d78b");
+    public static readonly Guid ArabContractorsMainSiteId = new(
+        "6a2d9b37-4f80-420f-9467-2b3e8f6c4d59"
+    );
+    public static readonly Guid ArabContractorsEastSiteId = new(
+        "7b3e0c48-5a91-4310-a578-3c4f9a7d5e60"
+    );
 
     // ── Well-Known Facility IDs (Venue) ──
     public static readonly Guid AhlyMainFacilityId = new("bcb46a38-e3a6-4e30-971f-44cf9485dc67");
@@ -209,6 +280,21 @@ public static class DevSeedConstants
     );
     public static readonly Guid CommunityFiveASideFacilityId = new(
         "778899aa-bbcc-4ddd-eeff-001122334455"
+    );
+    public static readonly Guid ArabContractorsStadiumFacilityId = new(
+        "8c4f1d59-6b02-4421-b689-4d5a0b8e6f71"
+    );
+    public static readonly Guid ArabContractorsTrainingFacilityId = new(
+        "9d5a2e60-7c13-4532-879a-5e6b1c9f7a82"
+    );
+    public static readonly Guid ArabContractorsAquaticsFacilityId = new(
+        "0e6b3f71-8d24-4643-98ab-6f7c2d0a8b93"
+    );
+    public static readonly Guid ArabContractorsPadelFacilityId = new(
+        "1f7c4a82-9e35-4754-a9bc-7a8d3e1b9c04"
+    );
+    public static readonly Guid ArabContractorsFitnessFacilityId = new(
+        "2a8d5b93-0f46-4865-bacd-8b9e4f2c0d15"
     );
 
     // ── Well-Known Schedulable Resource / Court IDs (Venue) ──
@@ -255,6 +341,40 @@ public static class DevSeedConstants
         AhlyMartialArtsDojoId,
     ];
 
+    // Arab Contractors FC Schedulable Resource / Court IDs
+    public static readonly Guid ArabContractorsPitch11v11Id = new(
+        "3b9e6c04-1a57-4976-8cde-9c0f5a3d1e26"
+    );
+    public static readonly Guid ArabContractorsPitch7v7Id = new(
+        "4c0f7d15-2b68-4a87-9def-0d1a6b4e2f37"
+    );
+    public static readonly Guid ArabContractorsPitch5v5Id = new(
+        "5d1a8e26-3c79-4b98-aef0-1e2b7c5f3a48"
+    );
+    public static readonly Guid ArabContractorsPadelCourt1Id = new(
+        "6e2b9f37-4d8a-4ca9-bf01-2f3c8d6a4b59"
+    );
+    public static readonly Guid ArabContractorsPadelCourt2Id = new(
+        "7f3c0a48-5e9b-4dba-8012-3a4d9e7b5c60"
+    );
+    public static readonly Guid ArabContractorsOlympicPoolId = new(
+        "8a4d1b59-6f0c-4ecb-9123-4b5e0f8c6d71"
+    );
+    public static readonly Guid ArabContractorsConditioningGymId = new(
+        "9b5e2c60-7a1d-4fdc-a234-5c6f1a9d7e82"
+    );
+
+    public static readonly IReadOnlyList<Guid> AllArabContractorsCourtIds =
+    [
+        ArabContractorsPitch11v11Id,
+        ArabContractorsPitch7v7Id,
+        ArabContractorsPitch5v5Id,
+        ArabContractorsPadelCourt1Id,
+        ArabContractorsPadelCourt2Id,
+        ArabContractorsOlympicPoolId,
+        ArabContractorsConditioningGymId,
+    ];
+
     // ── Well-Known Catalog Items & PriceBooks (CatalogPricing) ──
     public static readonly Guid AhlyPitchCatalogItemId = new(
         "01c35cd7-f3e6-470c-967c-77cb5f2ff72b"
@@ -266,6 +386,9 @@ public static class DevSeedConstants
         "9d5db38b-5387-452a-91fc-8fba1e6adde6"
     );
     public static readonly Guid ApexPoolCatalogItemId = new("b2cfc1ac-8e24-4fd3-b330-1d04f14f10ce");
+    public static readonly Guid ArabContractorsPitchCatalogItemId = new(
+        "0c6f3d71-8b2e-40ed-b345-6d7a2b0e8f93"
+    );
     public static readonly Guid AhlyStandardPriceBookId = new(
         "03274d44-02a9-4798-af99-feada1f59f72"
     );
@@ -278,16 +401,28 @@ public static class DevSeedConstants
     public static readonly Guid ApexStandardPriceBookId = new(
         "a40b88de-c8fb-4b00-889e-3896292ffe68"
     );
+    public static readonly Guid ArabContractorsStandardPriceBookId = new(
+        "1d7a4e82-9c3f-41fe-8456-7e8b3c1f9a05"
+    );
 
     // ── Well-Known Staff IDs (Hrms) ──
     public static readonly Guid CoachTarekStaffId = new("8cf646ad-eb46-42ec-bcfb-ff6119f96cf0");
     public static readonly Guid PhysioSarahStaffId = new("753d86d6-0096-4b00-9e36-ee9a3c45c1a7");
     public static readonly Guid CoachKarimStaffId = new("d18f1388-f1f5-4eca-b7bf-5d4f8ad52188");
+    public static readonly Guid CoachAhmedHassanStaffId = new(
+        "2e8b5f93-0d4a-420f-9567-8f9c4d2a0b16"
+    );
+    public static readonly Guid CoachOmarStaffId = new("3f9c6a04-1e5b-4310-a678-9a0d5e3b1c27");
+    public static readonly Guid CoachKarimAcfcStaffId = new("4a0d7b15-2f6c-4421-b789-0b1e6f4c2d38");
+    public static readonly Guid CoachTarekAcfcStaffId = new("5b1e8c26-3a7d-4532-889a-1c2f7a5d3e49");
 
     // ── Well-Known Work Item IDs (WorkManagement) ──
     public static readonly Guid AhlyTurfWorkItemId = new("0ce69c42-aefe-4334-8b93-812132a9a974");
     public static readonly Guid FalconPadelWorkItemId = new("9a28c376-2f4a-4097-8dfd-1387d121f38d");
     public static readonly Guid ApexPoolWorkItemId = new("07add4d9-2172-471e-b1a8-91d2be3b22f9");
+    public static readonly Guid ArabContractorsTurfWorkItemId = new(
+        "6c2f9d37-4b8e-4643-99ab-2d3a8b6e4f50"
+    );
 
     // ── Well-Known Marketplace IDs ──
     public static readonly Guid ScripeLabsDevProfileId = new(
@@ -299,6 +434,9 @@ public static class DevSeedConstants
     // ── Well-Known Media Folder IDs ──
     public static readonly Guid AhlyDocsFolderId = new("06dcb06e-655d-4f3f-a3f5-3f13a14194dd");
     public static readonly Guid FalconDocsFolderId = new("309025ee-505d-4d83-b6f3-ff9c1092e0be");
+    public static readonly Guid ArabContractorsDocsFolderId = new(
+        "7d3a0e48-5c9f-4754-aabc-3e4b9c7f5a61"
+    );
 
     /// <summary>
     /// Generates a reproducible, collision-free UUID v4-conforming deterministic identifier

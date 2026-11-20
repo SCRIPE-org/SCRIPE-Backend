@@ -7,7 +7,7 @@ namespace Identity.Application.Queries.Audit;
 
 /// <summary>
 /// Streams audit log entries matching the filter criteria.
-/// Uses AstraFlow v1.6.0 <see cref="IStreamRequestHandler{TRequest,TResponse}"/>.
+/// Uses AstraFlow.Mediator <see cref="IStreamRequestHandler{TRequest,TResponse}"/>.
 ///
 /// <para>
 /// Each yielded item is projected directly from the repository's async enumerable —
@@ -22,6 +22,12 @@ public sealed class StreamAuditLogsQueryHandler
     private readonly IDataScopeService _dataScopeService;
     private readonly IIdEncryptionService _idEncryption;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="StreamAuditLogsQueryHandler"/>.
+    /// </summary>
+    /// <param name="auditLogRepository">Repository for querying audit log entries.</param>
+    /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
+    /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
     public StreamAuditLogsQueryHandler(
         IAuditLogRepository auditLogRepository,
         IDataScopeService dataScopeService,
@@ -33,6 +39,12 @@ public sealed class StreamAuditLogsQueryHandler
         _idEncryption = idEncryption;
     }
 
+    /// <summary>
+    /// Handles <see cref="StreamAuditLogsQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
+    /// <returns>An asynchronous stream of matching items.</returns>
     public async IAsyncEnumerable<AuditLogListResponse> Handle(
         StreamAuditLogsQuery request,
         [EnumeratorCancellation] CancellationToken cancellationToken

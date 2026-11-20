@@ -1,5 +1,7 @@
 using AstraFlow.Diagnostics;
+using Core.Application.Abstractions;
 using Core.Infrastructure.Settings;
+using Core.Infrastructure.Storage;
 using Entitlements.Domain.Interfaces;
 using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -261,6 +263,12 @@ public class SmtpHealthCheck : IHealthCheck
         CancellationToken cancellationToken = default
     )
     {
+        var mode = _configuration["Email:Mode"];
+        if (string.Equals(mode, "Dev", StringComparison.OrdinalIgnoreCase))
+        {
+            return HealthCheckResult.Healthy("Email mode Dev configured");
+        }
+
         var provider = _configuration["Email:Provider"] ?? "Smtp";
         if (string.Equals(provider, "Dev", StringComparison.OrdinalIgnoreCase))
         {
@@ -282,7 +290,11 @@ public class SmtpHealthCheck : IHealthCheck
                 }
             }
 
-            if (string.IsNullOrWhiteSpace(apiKey))
+            if (
+                Communication.Infrastructure.Services.ResendEmailSender.IsMissingOrPlaceholderApiKey(
+                    apiKey
+                )
+            )
             {
                 return HealthCheckResult.Degraded(
                     "Email provider Resend selected but API key is missing"
@@ -341,14 +353,20 @@ public class StorageHealthCheck : IHealthCheck
 {
     private readonly IConfiguration _configuration;
     private readonly IWebHostEnvironment _environment;
+    private readonly IBlobStorage? _blobStorage;
 
-    public StorageHealthCheck(IConfiguration configuration, IWebHostEnvironment environment)
+    public StorageHealthCheck(
+        IConfiguration configuration,
+        IWebHostEnvironment environment,
+        IBlobStorage? blobStorage = null
+    )
     {
         _configuration = configuration;
         _environment = environment;
+        _blobStorage = blobStorage;
     }
 
-    public Task<HealthCheckResult> CheckHealthAsync(
+    public async Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context,
         CancellationToken cancellationToken = default
     )
@@ -359,51 +377,85 @@ public class StorageHealthCheck : IHealthCheck
         {
             if (provider.Equals("Local", StringComparison.OrdinalIgnoreCase))
             {
-                var basePath = _configuration["BlobStorage:BasePath"] ?? "FileHost";
-                var fullPath = Path.IsPathRooted(basePath)
-                    ? basePath
-                    : Path.Combine(_environment.ContentRootPath, basePath);
+                return await CheckLocalDirectoryAsync(
+                    fullPath: ResolveLocalRootPath(),
+                    cancellationToken
+                );
+            }
 
-                if (!Directory.Exists(fullPath))
+            if (_blobStorage is IBlobStorageFallbackStatus { IsUsingLocalFallback: true } fallback)
+            {
+                await CheckLocalDirectoryAsync(ResolveLocalRootPath(), cancellationToken);
+                return HealthCheckResult.Degraded(
+                    $"Blob storage '{provider}' fell back to Local storage in Development: {fallback.FallbackReason}"
+                );
+            }
+
+            if (_blobStorage is not null)
+            {
+                await _blobStorage.ExistsAsync(
+                    "health-check",
+                    $"probe-{Guid.NewGuid():N}",
+                    cancellationToken
+                );
+
+                if (
+                    _blobStorage is IBlobStorageFallbackStatus
+                    {
+                        IsUsingLocalFallback: true
+                    } postProbeFallback
+                )
                 {
-                    return Task.FromResult(
-                        HealthCheckResult.Unhealthy(
-                            $"Local storage directory not found: {fullPath}"
-                        )
+                    return HealthCheckResult.Degraded(
+                        $"Blob storage '{provider}' fell back to Local storage in Development: {postProbeFallback.FallbackReason}"
                     );
                 }
 
-                // Test write access
-                var testFile = Path.Combine(fullPath, ".health-check-test");
-                File.WriteAllText(testFile, "ok");
-                File.Delete(testFile);
-
-                return Task.FromResult(
-                    HealthCheckResult.Healthy($"Local storage healthy ({fullPath})")
-                );
+                return HealthCheckResult.Healthy($"Blob storage healthy ({provider})");
             }
 
-            // For cloud providers, report based on configuration presence
             var connectionString = _configuration["BlobStorage:ConnectionString"];
-            if (string.IsNullOrEmpty(connectionString))
+            var awsRegion = _configuration["BlobStorage:AwsRegion"];
+            var bucketName = _configuration["BlobStorage:BucketName"];
+            if (
+                string.IsNullOrEmpty(connectionString)
+                && string.IsNullOrEmpty(awsRegion)
+                && string.IsNullOrEmpty(bucketName)
+            )
             {
-                return Task.FromResult(
-                    HealthCheckResult.Unhealthy(
-                        $"Blob storage provider '{provider}' has no connection string"
-                    )
+                return HealthCheckResult.Unhealthy(
+                    $"Blob storage provider '{provider}' is missing endpoint or bucket configuration"
                 );
             }
 
-            return Task.FromResult(
-                HealthCheckResult.Healthy($"Blob storage configured ({provider})")
-            );
+            return HealthCheckResult.Healthy($"Blob storage configured ({provider})");
         }
         catch (Exception ex)
         {
-            return Task.FromResult(
-                HealthCheckResult.Unhealthy($"Storage check failed ({provider})", ex)
-            );
+            return HealthCheckResult.Unhealthy($"Storage check failed ({provider})", ex);
         }
+    }
+
+    private string ResolveLocalRootPath()
+    {
+        var basePath = _configuration["BlobStorage:BasePath"] ?? "FileHost";
+        return Path.IsPathRooted(basePath)
+            ? basePath
+            : Path.Combine(_environment.ContentRootPath, basePath);
+    }
+
+    private static async Task<HealthCheckResult> CheckLocalDirectoryAsync(
+        string fullPath,
+        CancellationToken ct
+    )
+    {
+        Directory.CreateDirectory(fullPath);
+
+        var testFile = Path.Combine(fullPath, $".health-check-{Guid.NewGuid():N}");
+        await File.WriteAllTextAsync(testFile, "ok", ct);
+        File.Delete(testFile);
+
+        return HealthCheckResult.Healthy($"Local storage healthy ({fullPath})");
     }
 }
 

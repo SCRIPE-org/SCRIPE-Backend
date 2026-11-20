@@ -82,36 +82,56 @@ public sealed class RegisterSelfServiceSagaCommandHandler(
 
         if (!string.IsNullOrWhiteSpace(body.EditionId))
         {
+            var targetEditionGuid = idEncryption.TryDecrypt(body.EditionId) ?? Guid.Empty;
+            if (targetEditionGuid == Guid.Empty)
+            {
+                return Result.Failure<SelfServiceSignupResult>(
+                    Error.Validation(
+                        ErrorCodes.InvalidId,
+                        "Selected edition is invalid or unavailable for self-service signup."
+                    )
+                );
+            }
+
             try
             {
-                var targetEditionGuid = idEncryption.TryDecrypt(body.EditionId) ?? Guid.Empty;
-                if (targetEditionGuid != Guid.Empty)
+                var lang = body.DefaultLocale ?? "en";
+                var editions = await editionProvider.GetPublicEditionsAsync(
+                    null,
+                    currency,
+                    lang,
+                    ct
+                );
+                var matchingEdition = editions?.FirstOrDefault(e =>
                 {
-                    var lang = body.DefaultLocale ?? "en";
-                    var editions = await editionProvider.GetPublicEditionsAsync(
-                        null,
-                        currency,
-                        lang,
-                        ct
-                    );
-                    var matchingEdition = editions?.FirstOrDefault(e =>
-                    {
-                        var guid = idEncryption.TryDecrypt(e.Id) ?? Guid.Empty;
-                        return guid == targetEditionGuid;
-                    });
+                    var guid = idEncryption.TryDecrypt(e.Id) ?? Guid.Empty;
+                    return guid == targetEditionGuid;
+                });
 
-                    if (matchingEdition != null)
-                    {
-                        checkoutMode = matchingEdition.CheckoutMode?.ToLowerInvariant() ?? "free";
-                    }
+                if (matchingEdition is null)
+                {
+                    return Result.Failure<SelfServiceSignupResult>(
+                        Error.Validation(
+                            ErrorCodes.InvalidId,
+                            "Selected edition is invalid or unavailable for self-service signup."
+                        )
+                    );
                 }
+
+                checkoutMode = matchingEdition.CheckoutMode?.ToLowerInvariant() ?? "free";
             }
             catch (Exception ex)
             {
-                logger.LogWarning(
+                logger.LogError(
                     ex,
-                    "RegisterSaga: failed to resolve checkout mode for EditionId {EditionId}; defaulting to 'free'",
+                    "RegisterSaga: failed to resolve checkout mode for EditionId {EditionId}",
                     body.EditionId
+                );
+                return Result.Failure<SelfServiceSignupResult>(
+                    Error.Problem(
+                        "edition_resolution_failed",
+                        "Unable to validate the selected edition. Please try again."
+                    )
                 );
             }
         }
@@ -184,17 +204,16 @@ public sealed class RegisterSelfServiceSagaCommandHandler(
                         result.Value.Mode
                     );
 
-                    // Trial/checkout cannot proceed without a Stripe session — compensate Phase 1
-                    if (result.Value.Mode == "checkout")
-                    {
-                        await CompensatePhase1Async(result.Value.SignupRef, ct);
-                        return Result.Failure<SelfServiceSignupResult>(
-                            Error.Problem(
+                    // Compensate Phase 1 in ANY mode so no orphaned active/pending tenant remains without its edition
+                    await CompensatePhase1Async(result.Value.SignupRef, ct);
+                    return Result.Failure<SelfServiceSignupResult>(
+                        result.Value.Mode == "checkout"
+                            ? Error.Problem(
                                 "checkout_init_failed",
                                 "Unable to initialize checkout. Please try again in a few moments."
                             )
-                        );
-                    }
+                            : assignResult.Error
+                    );
                 }
                 else if (result.Value.Mode == "checkout")
                 {
@@ -263,16 +282,15 @@ public sealed class RegisterSelfServiceSagaCommandHandler(
                     result.Value.Mode
                 );
 
-                if (result.Value.Mode == "checkout")
-                {
-                    await CompensatePhase1Async(result.Value.SignupRef, ct);
-                    return Result.Failure<SelfServiceSignupResult>(
-                        Error.Problem(
-                            "checkout_init_failed",
-                            "Unable to initialize checkout. Please try again."
-                        )
-                    );
-                }
+                await CompensatePhase1Async(result.Value.SignupRef, ct);
+                return Result.Failure<SelfServiceSignupResult>(
+                    Error.Problem(
+                        result.Value.Mode == "checkout"
+                            ? "checkout_init_failed"
+                            : "edition_assign_failed",
+                        "Unable to initialize subscription. Please try again."
+                    )
+                );
             }
         }
 

@@ -10,7 +10,12 @@ namespace Marketplace.Application.Queries;
 /// Represents the GetMarketplaceCommissionSettingsQuery type.
 /// </summary>
 public sealed record GetMarketplaceCommissionSettingsQuery
-    : IQuery<MarketplaceCommissionSettingsResponse>;
+    : IQuery<Result<MarketplaceCommissionSettingsResponse>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Marketplace.Enabled";
+}
 
 /// <summary>
 /// Represents the MarketplaceCommissionSettingsResponse type.
@@ -22,14 +27,20 @@ public sealed record MarketplaceCommissionSettingsResponse(decimal GlobalCommiss
 /// </summary>
 public sealed class GetMarketplaceCommissionSettingsQueryHandler(
     IMarketplaceCommissionSettingsRepository settingsRepo
-) : IRequestHandler<GetMarketplaceCommissionSettingsQuery, MarketplaceCommissionSettingsResponse>
+)
+    : IRequestHandler<
+        GetMarketplaceCommissionSettingsQuery,
+        Result<MarketplaceCommissionSettingsResponse>
+    >
 {
-    public async Task<MarketplaceCommissionSettingsResponse> Handle(
+    public async Task<Result<MarketplaceCommissionSettingsResponse>> Handle(
         GetMarketplaceCommissionSettingsQuery request,
         CancellationToken ct
     )
     {
         var settings = await settingsRepo.GetAsync(ct);
-        return new MarketplaceCommissionSettingsResponse(settings?.GlobalCommissionRate ?? 0.20m);
+        return Result.Success(
+            new MarketplaceCommissionSettingsResponse(settings?.GlobalCommissionRate ?? 0.20m)
+        );
     }
 }

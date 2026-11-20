@@ -1,10 +1,10 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mapper;
-using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.Security;
 using NSubstitute;
-using Venue.Application.DTOs;
 using Venue.Application.Queries;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
@@ -13,11 +13,14 @@ namespace Venue.Application.Tests.Queries;
 
 using Entity = Venue.Domain.Entities.Reservation;
 
+/// <summary>
+/// Unit tests for <see cref="GetReservationsQueryHandler"/>.
+/// </summary>
 public sealed class GetReservationsQueryHandlerTests
 {
     private readonly IReservationRepository _repository = Substitute.For<IReservationRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly SecureIdMapper _secureIds;
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ISchedulableResourceRepository _resources =
         Substitute.For<ISchedulableResourceRepository>();
@@ -26,8 +29,13 @@ public sealed class GetReservationsQueryHandlerTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly GetReservationsQueryHandler _handler;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GetReservationsQueryHandlerTests"/> class.
+    /// </summary>
     public GetReservationsQueryHandlerTests()
     {
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
+        _secureIds = new SecureIdMapper(new ScripeSecureIdCodec(_idEncryption));
         _l[Arg.Any<string>()].Returns("localized message");
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("localized message");
         _resources
@@ -36,7 +44,7 @@ public sealed class GetReservationsQueryHandlerTests
         _handler = new GetReservationsQueryHandler(
             _repository,
             _idEncryption,
-            _mapper,
+            _secureIds,
             _l,
             _resources,
             _scope,
@@ -44,10 +52,23 @@ public sealed class GetReservationsQueryHandlerTests
         );
     }
 
+    /// <summary>Verifies mapped list items and pagination metadata when reservations exist.</summary>
     [Fact]
     public async Task Handle_ShouldReturnMappedPagedResult_WhenItemsExist()
     {
         var query = new GetReservationsQuery(Page: 1, PageSize: 20);
+        var startUtc = new DateTime(2026, 8, 10, 10, 0, 0, DateTimeKind.Utc);
+        var held = new Entity
+        {
+            Id = Guid.NewGuid(),
+            ReservationNumber = "RES-2",
+            ResourceId = Guid.NewGuid(),
+            RequestedStartUtc = startUtc.AddHours(2),
+            RequestedEndUtc = startUtc.AddHours(3),
+            Quantity = 2,
+        };
+        held.TransitionTo(ReservationStatus.Held);
+
         var items = new List<Entity>
         {
             new()
@@ -55,36 +76,11 @@ public sealed class GetReservationsQueryHandlerTests
                 Id = Guid.NewGuid(),
                 ReservationNumber = "RES-1",
                 ResourceId = Guid.NewGuid(),
+                RequestedStartUtc = startUtc,
+                RequestedEndUtc = startUtc.AddHours(1),
+                Quantity = 1,
             },
-            new()
-            {
-                Id = Guid.NewGuid(),
-                ReservationNumber = "RES-2",
-                ResourceId = Guid.NewGuid(),
-            },
-        };
-        var dtos = new List<ReservationListResponse>
-        {
-            new(
-                "enc-1",
-                "RES-1",
-                ReservationStatus.Draft,
-                "enc-resource-1",
-                DateTime.UtcNow,
-                DateTime.UtcNow.AddHours(1),
-                1,
-                DateTime.UtcNow
-            ),
-            new(
-                "enc-2",
-                "RES-2",
-                ReservationStatus.Held,
-                "enc-resource-2",
-                DateTime.UtcNow,
-                DateTime.UtcNow.AddHours(1),
-                2,
-                DateTime.UtcNow
-            ),
+            held,
         };
 
         _repository
@@ -97,23 +93,31 @@ public sealed class GetReservationsQueryHandlerTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(((IReadOnlyList<Entity>)items, items.Count));
-        _mapper.Map<List<ReservationListResponse>>(items).Returns(dtos);
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Items.Should().BeEquivalentTo(dtos, options => options.WithStrictOrdering());
+        result.Value.Items.Count.Should().Be(2);
+        result.Value.Items[0].Id.Should().Be($"enc-{items[0].Id}");
+        result.Value.Items[0].ReservationNumber.Should().Be("RES-1");
+        result.Value.Items[0].Status.Should().Be(ReservationStatus.Draft);
+        result.Value.Items[0].ResourceId.Should().Be($"enc-{items[0].ResourceId}");
+        result.Value.Items[0].Quantity.Should().Be(1);
+        result.Value.Items[1].Id.Should().Be($"enc-{items[1].Id}");
+        result.Value.Items[1].ReservationNumber.Should().Be("RES-2");
+        result.Value.Items[1].Status.Should().Be(ReservationStatus.Held);
+        result.Value.Items[1].ResourceId.Should().Be($"enc-{items[1].ResourceId}");
+        result.Value.Items[1].Quantity.Should().Be(2);
         result.Value.TotalCount.Should().Be(2);
         result.Value.PageNumber.Should().Be(1);
         result.Value.PageSize.Should().Be(20);
     }
 
+    /// <summary>Verifies an empty paged result is returned when no reservations exist.</summary>
     [Fact]
     public async Task Handle_ShouldReturnEmptyPagedResult_WhenNoItemsExist()
     {
         var query = new GetReservationsQuery(Page: 1, PageSize: 20);
-        var items = new List<Entity>();
-
         _repository
             .GetPagedAsync(
                 1,
@@ -123,8 +127,7 @@ public sealed class GetReservationsQueryHandlerTests
                 null,
                 Arg.Any<CancellationToken>()
             )
-            .Returns(((IReadOnlyList<Entity>)items, 0));
-        _mapper.Map<List<ReservationListResponse>>(items).Returns([]);
+            .Returns(((IReadOnlyList<Entity>)new List<Entity>(), 0));
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
@@ -134,6 +137,7 @@ public sealed class GetReservationsQueryHandlerTests
         result.Value.PageNumber.Should().Be(1);
     }
 
+    /// <summary>Verifies an encrypted resource filter is decrypted and forwarded to the repository.</summary>
     [Fact]
     public async Task Handle_ShouldDecryptAndForwardResourceIdFilter_ToRepository()
     {
@@ -143,8 +147,6 @@ public sealed class GetReservationsQueryHandlerTests
             PageSize: 10,
             ResourceId: "encrypted-resource-id"
         );
-        var items = new List<Entity>();
-
         _idEncryption.TryDecrypt("encrypted-resource-id").Returns(resourceGuid);
         _repository
             .GetPagedAsync(
@@ -155,8 +157,7 @@ public sealed class GetReservationsQueryHandlerTests
                 null,
                 Arg.Any<CancellationToken>()
             )
-            .Returns(((IReadOnlyList<Entity>)items, 0));
-        _mapper.Map<List<ReservationListResponse>>(items).Returns([]);
+            .Returns(((IReadOnlyList<Entity>)new List<Entity>(), 0));
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
@@ -173,6 +174,7 @@ public sealed class GetReservationsQueryHandlerTests
             );
     }
 
+    /// <summary>Verifies malformed resource filter identifiers fail with InvalidFormat.</summary>
     [Fact]
     public async Task Handle_ShouldReturnValidationError_WhenResourceIdFilterIsMalformed()
     {
@@ -195,6 +197,7 @@ public sealed class GetReservationsQueryHandlerTests
             );
     }
 
+    /// <summary>Verifies an encrypted customer party filter is decrypted and forwarded to the repository.</summary>
     [Fact]
     public async Task Handle_ShouldDecryptAndForwardCustomerPartyIdFilter_ToRepository()
     {
@@ -204,8 +207,6 @@ public sealed class GetReservationsQueryHandlerTests
             PageSize: 20,
             CustomerPartyId: "enc-customer-party-id"
         );
-        var items = new List<Entity>();
-
         _idEncryption.TryDecrypt("enc-customer-party-id").Returns(customerGuid);
         _repository
             .GetPagedAsync(
@@ -216,8 +217,7 @@ public sealed class GetReservationsQueryHandlerTests
                 customerGuid,
                 Arg.Any<CancellationToken>()
             )
-            .Returns(((IReadOnlyList<Entity>)items, 0));
-        _mapper.Map<List<ReservationListResponse>>(items).Returns([]);
+            .Returns(((IReadOnlyList<Entity>)new List<Entity>(), 0));
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
@@ -234,6 +234,7 @@ public sealed class GetReservationsQueryHandlerTests
             );
     }
 
+    /// <summary>Verifies a raw GUID customer party filter is accepted when decryption returns null.</summary>
     [Fact]
     public async Task Handle_ShouldAcceptRawGuidCustomerPartyId_WhenEncryptionFails()
     {
@@ -243,8 +244,6 @@ public sealed class GetReservationsQueryHandlerTests
             PageSize: 20,
             CustomerPartyId: rawGuid.ToString()
         );
-        var items = new List<Entity>();
-
         _idEncryption.TryDecrypt(rawGuid.ToString()).Returns((Guid?)null);
         _repository
             .GetPagedAsync(
@@ -255,8 +254,7 @@ public sealed class GetReservationsQueryHandlerTests
                 rawGuid,
                 Arg.Any<CancellationToken>()
             )
-            .Returns(((IReadOnlyList<Entity>)items, 0));
-        _mapper.Map<List<ReservationListResponse>>(items).Returns([]);
+            .Returns(((IReadOnlyList<Entity>)new List<Entity>(), 0));
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
@@ -273,6 +271,7 @@ public sealed class GetReservationsQueryHandlerTests
             );
     }
 
+    /// <summary>Verifies malformed customer party filter identifiers fail with InvalidFormat.</summary>
     [Fact]
     public async Task Handle_ShouldReturnValidationError_WhenCustomerPartyIdFilterIsMalformed()
     {
@@ -295,12 +294,11 @@ public sealed class GetReservationsQueryHandlerTests
             );
     }
 
+    /// <summary>Verifies default page number and page size are applied when omitted.</summary>
     [Fact]
     public async Task Handle_ShouldUseDefaultPageAndPageSize_WhenNotSpecified()
     {
         var query = new GetReservationsQuery();
-        var items = new List<Entity>();
-
         _repository
             .GetPagedAsync(
                 1,
@@ -310,8 +308,7 @@ public sealed class GetReservationsQueryHandlerTests
                 null,
                 Arg.Any<CancellationToken>()
             )
-            .Returns(((IReadOnlyList<Entity>)items, 0));
-        _mapper.Map<List<ReservationListResponse>>(items).Returns([]);
+            .Returns(((IReadOnlyList<Entity>)new List<Entity>(), 0));
 
         var result = await _handler.Handle(query, CancellationToken.None);
 

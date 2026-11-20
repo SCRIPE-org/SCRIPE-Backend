@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class MenuItemConfiguration : IEntityTypeConfiguration<MenuItem>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<MenuItem> builder)
     {
         builder.HasKey(m => m.Id);

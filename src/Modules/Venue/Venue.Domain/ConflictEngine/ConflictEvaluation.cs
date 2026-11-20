@@ -15,6 +15,7 @@
 /// </summary>
 public sealed record ConflictEvaluation
 {
+    /// <summary>True when the requested allocation is permitted; otherwise false.</summary>
     public bool IsAllowed { get; }
 
     /// <summary>True only for <see cref="RetryRequired"/> outcomes. Distinguishes "the observed
@@ -22,19 +23,26 @@ public sealed record ConflictEvaluation
     /// decision and the CAS retry outcome share this type's shape but are never confused.</summary>
     public bool IsRetryable { get; }
 
+    /// <summary>Structured reason code when rejected or retryable; null when allowed.</summary>
     public ConflictReasonCode? ReasonCode { get; }
 
     /// <summary>Human-readable explanation naming the limiting factor, e.g. "shared capacity: 3
     /// already allocated, 2 requested, limit 4" — never a generic "conflict" string.</summary>
     public string Explanation { get; }
 
+    /// <summary>Identifier of the evaluated resource.</summary>
     public Guid ResourceId { get; }
 
     /// <summary>The interval actually evaluated (post buffer-expansion).</summary>
     public TimeInterval EffectiveInterval { get; }
 
+    /// <summary>Effective capacity ceiling considered during evaluation, when applicable.</summary>
     public int? EffectiveCapacity { get; }
+
+    /// <summary>Capacity already consumed across overlapping allocations, when applicable.</summary>
     public int? ConsumedQuantity { get; }
+
+    /// <summary>Capacity quantity requested by the evaluated allocation, when applicable.</summary>
     public int? RequestedQuantity { get; }
 
     private ConflictEvaluation(
@@ -60,6 +68,16 @@ public sealed record ConflictEvaluation
         RequestedQuantity = requestedQuantity;
     }
 
+    /// <summary>
+    /// Creates an allowed <see cref="ConflictEvaluation"/> outcome with optional capacity metrics.
+    /// </summary>
+    /// <param name="resourceId">Identifier of the evaluated resource.</param>
+    /// <param name="effectiveInterval">Effective UTC interval checked including buffers.</param>
+    /// <param name="explanation">Human-readable explanation of available capacity.</param>
+    /// <param name="effectiveCapacity">Effective capacity limit for the resource, if applicable.</param>
+    /// <param name="consumedQuantity">Already-consumed quantity during the interval, if applicable.</param>
+    /// <param name="requestedQuantity">Quantity requested by the allocation, if applicable.</param>
+    /// <returns>An allowed <see cref="ConflictEvaluation"/> instance.</returns>
     public static ConflictEvaluation Allowed(
         Guid resourceId,
         TimeInterval effectiveInterval,
@@ -80,6 +98,17 @@ public sealed record ConflictEvaluation
             requestedQuantity
         );
 
+    /// <summary>
+    /// Creates a hard-rejected <see cref="ConflictEvaluation"/> outcome with reason and capacity metrics.
+    /// </summary>
+    /// <param name="resourceId">Identifier of the evaluated resource.</param>
+    /// <param name="effectiveInterval">Effective UTC interval checked including buffers.</param>
+    /// <param name="reasonCode">Domain conflict dimension causing the rejection.</param>
+    /// <param name="explanation">Human-readable explanation naming the limiting factor.</param>
+    /// <param name="effectiveCapacity">Effective capacity limit for the resource, if applicable.</param>
+    /// <param name="consumedQuantity">Already-consumed quantity during the interval, if applicable.</param>
+    /// <param name="requestedQuantity">Quantity requested by the allocation, if applicable.</param>
+    /// <returns>A rejected <see cref="ConflictEvaluation"/> instance.</returns>
     public static ConflictEvaluation Rejected(
         Guid resourceId,
         TimeInterval effectiveInterval,

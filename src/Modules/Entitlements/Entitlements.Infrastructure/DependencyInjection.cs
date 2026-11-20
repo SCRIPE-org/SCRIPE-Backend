@@ -147,6 +147,9 @@ public static class DependencyInjection
         // FeatureCache: Singleton (same lifetime as AdminPermissionCache)
         services.AddSingleton<FeatureCache>();
         services.AddSingleton<IFeatureCache>(sp => sp.GetRequiredService<FeatureCache>());
+        services.AddSingleton<Core.Application.Caching.ITenantFeatureCacheInvalidator>(sp =>
+            sp.GetRequiredService<FeatureCache>()
+        );
 
         // FeatureChecker: Singleton — REPLACES the Core NoOpFeatureChecker
         // This is the key registration: when the Entitlements module is loaded,
@@ -194,6 +197,11 @@ public static class DependencyInjection
         services.AddScoped<SubscriptionReconciliationJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<SubscriptionReconciliationJob>()
+        );
+
+        services.AddScoped<QuotaLeaseExpiryCleanupJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<QuotaLeaseExpiryCleanupJob>()
         );
 
         // Register trial notification background job (IAutoRegisteredJob — managed by BackgroundJobsConfiguration)
@@ -393,17 +401,11 @@ public static class DependencyInjection
             }
         }
 
-        // Register startup seeder (FeatureSeeder)
-        services.AddSingleton<EntitlementsStartupSeeder>();
-        services.AddSingleton<IModuleSeeder>(sp =>
-            sp.GetRequiredService<EntitlementsStartupSeeder>()
-        );
-        services.AddSingleton<IHostedService>(sp =>
-            sp.GetRequiredService<EntitlementsStartupSeeder>()
-        );
+        // Register startup seeder (orchestrated via DatabaseSeeder / IModuleSeeder)
+        services.AddSingleton<IModuleSeeder, EntitlementsStartupSeeder>();
 
         // Register Entitlements Dev Data Seeder
-        services.AddSingleton<IModuleDevDataSeeder, EntitlementsDevDataSeeder>();
+        services.AddScoped<IModuleDevDataSeeder, EntitlementsDevDataSeeder>();
 
         // Register module-level permission, menu, and feature providers (discovered by DatabaseSeeder / FeatureSeeder)
         services.AddSingleton<IModulePermissionProvider, EntitlementsPermissionProvider>();

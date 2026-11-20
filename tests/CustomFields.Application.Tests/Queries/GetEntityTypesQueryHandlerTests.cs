@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Queries;
@@ -87,7 +87,7 @@ public sealed class GetEntityTypesQueryHandlerTests
         var result = await _handler.Handle(new GetEntityTypesQuery(), CancellationToken.None);
 
         result.Value.Should().HaveCount(2);
-        result.Value.Select(item => item.PermissionResource).Should().AllBe("medias");
+        result.Value.All(item => item.PermissionResource == "medias").Should().BeTrue();
         result.Value.Select(item => item.Key).Should().BeEquivalentTo("media.medias", "media.file");
     }
 }

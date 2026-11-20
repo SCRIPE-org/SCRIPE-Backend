@@ -1,4 +1,5 @@
 using System.Text.Json;
+using API.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace API.Middleware;
@@ -36,9 +37,13 @@ public class CookieAuthOptions
             "/external-login",
             "/2fa/verify",
             "/verify", // magic-link/verify, phone-otp/verify (role segment stripped by GetRouteSuffix)
+            "/callback", // oidc/callback, saml/callback
+            "/complete-workspace-selection", // oidc/complete-workspace-selection
+            "/saml/callback",
             "/impersonate",
             "/stop-impersonation",
             "/authentication/verify", // passkeys/authentication/verify
+            "/force-change-password", // rotates refresh cookie seamlessly in-session after mcp resolution
             "/register", // self-service signup — issues access + refresh tokens
         };
 
@@ -47,12 +52,18 @@ public class CookieAuthOptions
     /// and injected into the request body.
     /// </summary>
     public string[] CookieReadSuffixes { get; set; } =
-        { "/refresh", "/logout", "/sessions/revoke-all", "/stop-impersonation" };
+        {
+            "/refresh",
+            "/logout",
+            "/sessions/revoke-all",
+            "/stop-impersonation",
+            "/force-change-password",
+        };
 
     /// <summary>
     /// Route suffixes that trigger cookie deletion on response.
     /// </summary>
-    public string[] CookieClearSuffixes { get; set; } = { "/logout" };
+    public string[] CookieClearSuffixes { get; set; } = { "/logout", "/sessions/revoke-all" };
 }
 
 /// <summary>
@@ -73,6 +84,7 @@ public class CookieAuthMiddleware
     private readonly ILogger<CookieAuthMiddleware> _logger;
     private readonly CookieAuthOptions _options;
     private readonly string _cookieName;
+    private readonly string _oidcSessionCookieName;
 
     public CookieAuthMiddleware(
         RequestDelegate next,
@@ -87,6 +99,7 @@ public class CookieAuthMiddleware
         _logger = logger;
         _options = options.Value;
         _cookieName = brandingOptions.Value.RefreshTokenCookie;
+        _oidcSessionCookieName = brandingOptions.Value.OidcSessionCookie;
     }
 
     public async Task InvokeAsync(HttpContext context)
@@ -134,95 +147,115 @@ public class CookieAuthMiddleware
         using var memoryStream = new MemoryStream();
         context.Response.Body = memoryStream;
 
-        await _next(context);
-
-        memoryStream.Position = 0;
-
-        // Only process successful responses (200 OK)
-        if (context.Response.StatusCode == 200)
+        try
         {
-            try
+            await _next(context);
+
+            memoryStream.Position = 0;
+
+            // Only process successful responses (200 OK)
+            if (context.Response.StatusCode == 200)
             {
-                var responseBody = await new StreamReader(memoryStream).ReadToEndAsync();
-
-                // Guard: empty body is valid (e.g. 200 No-Content variants or timeouts);
-                // skip JSON parsing to avoid a noisy JsonReaderException.
-                if (string.IsNullOrWhiteSpace(responseBody))
+                try
                 {
-                    memoryStream.Position = 0;
-                    await memoryStream.CopyToAsync(originalBodyStream);
-                    return;
-                }
+                    var responseBody = await new StreamReader(memoryStream).ReadToEndAsync();
 
-                using var doc = JsonDocument.Parse(responseBody);
-                var root = doc.RootElement;
-
-                if (
-                    root.TryGetProperty("refreshToken", out var refreshTokenElement)
-                    || root.TryGetProperty("RefreshToken", out refreshTokenElement)
-                )
-                {
-                    var refreshToken = refreshTokenElement.GetString();
-
-                    if (!string.IsNullOrEmpty(refreshToken))
+                    // Guard: empty body is valid (e.g. 200 No-Content variants or timeouts);
+                    // skip JSON parsing to avoid a noisy JsonReaderException.
+                    if (string.IsNullOrWhiteSpace(responseBody))
                     {
-                        var staySignedIn = false;
-                        if (
-                            root.TryGetProperty("staySignedIn", out var staySignedInElement)
-                            || root.TryGetProperty("StaySignedIn", out staySignedInElement)
-                        )
-                        {
-                            staySignedIn = staySignedInElement.GetBoolean();
-                        }
-
-                        // Set httpOnly cookie with refresh token
-                        SetRefreshTokenCookie(context, refreshToken, staySignedIn);
-
-                        // Surgically remove refreshToken and staySignedIn using mutable JSON DOM.
-                        // This preserves all serializer settings (camelCase, nulls, etc.)
-                        // and avoids the double-encoding bug that manual Dictionary
-                        // reconstruction caused with nested objects like userProfile.
-                        var node = System.Text.Json.Nodes.JsonNode.Parse(responseBody)!.AsObject();
-                        node.Remove("refreshToken");
-                        node.Remove("RefreshToken");
-                        node.Remove("staySignedIn");
-                        node.Remove("StaySignedIn");
-                        var modifiedBytes = JsonSerializer.SerializeToUtf8Bytes(node);
-
-                        context.Response.ContentLength = modifiedBytes.Length;
-                        await originalBodyStream.WriteAsync(modifiedBytes);
-
-                        // Clear cookie on logout even if response had a token
-                        if (shouldClearCookie)
-                        {
-                            ClearRefreshTokenCookie(context);
-                        }
-
-                        _logger.LogDebug(
-                            "CookieAuth: Refresh token moved to httpOnly cookie for {Path}",
-                            path
-                        );
+                        memoryStream.Position = 0;
+                        await memoryStream.CopyToAsync(originalBodyStream);
                         return;
                     }
+
+                    using var doc = JsonDocument.Parse(responseBody);
+                    var root = doc.RootElement;
+
+                    if (
+                        root.TryGetProperty("refreshToken", out var refreshTokenElement)
+                        || root.TryGetProperty("RefreshToken", out refreshTokenElement)
+                    )
+                    {
+                        var refreshToken = refreshTokenElement.GetString();
+
+                        if (!string.IsNullOrEmpty(refreshToken))
+                        {
+                            var staySignedIn = false;
+                            if (
+                                root.TryGetProperty("staySignedIn", out var staySignedInElement)
+                                || root.TryGetProperty("StaySignedIn", out staySignedInElement)
+                            )
+                            {
+                                staySignedIn = staySignedInElement.ValueKind == JsonValueKind.True;
+                            }
+
+                            // Set httpOnly cookie with refresh token
+                            var isSilentRefresh = string.Equals(
+                                suffix,
+                                "/refresh",
+                                StringComparison.OrdinalIgnoreCase
+                            );
+                            SetRefreshTokenCookie(
+                                context,
+                                refreshToken,
+                                staySignedIn,
+                                clearSudoCookie: !isSilentRefresh
+                            );
+
+                            // Surgically remove refreshToken and staySignedIn using mutable JSON DOM.
+                            // This preserves all serializer settings (camelCase, nulls, etc.)
+                            // and avoids the double-encoding bug that manual Dictionary
+                            // reconstruction caused with nested objects like userProfile.
+                            var node = System
+                                .Text.Json.Nodes.JsonNode.Parse(responseBody)!
+                                .AsObject();
+                            node.Remove("refreshToken");
+                            node.Remove("RefreshToken");
+                            node.Remove("staySignedIn");
+                            node.Remove("StaySignedIn");
+                            var modifiedBytes = JsonSerializer.SerializeToUtf8Bytes(node);
+
+                            context.Response.ContentLength = modifiedBytes.Length;
+                            await originalBodyStream.WriteAsync(modifiedBytes);
+
+                            // Clear cookie on logout even if response had a token
+                            if (shouldClearCookie)
+                            {
+                                ClearRefreshTokenCookie(context);
+                            }
+
+                            _logger.LogDebug(
+                                "CookieAuth: Refresh token moved to httpOnly cookie for {Path}",
+                                path
+                            );
+                            return;
+                        }
+                    }
+                }
+                catch (JsonException ex)
+                {
+                    _logger.LogWarning(
+                        ex,
+                        "CookieAuth: Failed to parse auth response for cookie extraction"
+                    );
                 }
             }
-            catch (JsonException ex)
+
+            // Fallback: write original response
+            memoryStream.Position = 0;
+            await memoryStream.CopyToAsync(originalBodyStream);
+
+            // Still clear cookie on logout even if response wasn't 200
+            if (shouldClearCookie)
             {
-                _logger.LogWarning(
-                    ex,
-                    "CookieAuth: Failed to parse auth response for cookie extraction"
-                );
+                ClearRefreshTokenCookie(context);
             }
         }
-
-        // Fallback: write original response
-        memoryStream.Position = 0;
-        await memoryStream.CopyToAsync(originalBodyStream);
-
-        // Still clear cookie on logout even if response wasn't 200
-        if (shouldClearCookie)
+        finally
         {
-            ClearRefreshTokenCookie(context);
+            // Restore original response stream so callers and downstream handlers do not observe a disposed MemoryStream
+            context.Response.Body = originalBodyStream;
         }
     }
 
@@ -257,7 +290,12 @@ public class CookieAuthMiddleware
         return false;
     }
 
-    private void SetRefreshTokenCookie(HttpContext context, string refreshToken, bool staySignedIn)
+    private void SetRefreshTokenCookie(
+        HttpContext context,
+        string refreshToken,
+        bool staySignedIn,
+        bool clearSudoCookie = true
+    )
     {
         context.Response.Cookies.Append(
             _cookieName,
@@ -271,6 +309,15 @@ public class CookieAuthMiddleware
                 MaxAge = staySignedIn ? _options.CookieMaxAge : null,
             }
         );
+
+        // Invalidate any stale OIDC SSO cookie whenever a new SPA session is established so account
+        // switches cannot keep serving the previous user from the browser OidcSession cookie.
+        DeleteOidcSessionCookie(context);
+
+        if (clearSudoCookie)
+        {
+            context.Response.ClearSudoCookie(context);
+        }
     }
 
     private void ClearRefreshTokenCookie(HttpContext context)
@@ -288,6 +335,26 @@ public class CookieAuthMiddleware
                 Secure = !_env.IsDevelopment(),
                 SameSite = _env.IsDevelopment() ? SameSiteMode.Lax : SameSiteMode.None,
                 Path = "/", // Must match the Set path exactly
+            }
+        );
+
+        DeleteOidcSessionCookie(context);
+        context.Response.ClearSudoCookie(context);
+    }
+
+    private void DeleteOidcSessionCookie(HttpContext context)
+    {
+        if (context.Response.HasStarted || string.IsNullOrWhiteSpace(_oidcSessionCookieName))
+            return;
+
+        context.Response.Cookies.Delete(
+            _oidcSessionCookieName,
+            new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = !_env.IsDevelopment(),
+                SameSite = SameSiteMode.Lax,
+                Path = "/",
             }
         );
     }

@@ -4,6 +4,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using OrganizationCore.Application.DTOs;
+using OrganizationCore.Application.Mapping;
 using OrganizationCore.Domain.Interfaces;
 
 namespace OrganizationCore.Application.Queries;
@@ -16,19 +17,19 @@ public sealed class GetTeamByIdQueryHandler
 {
     private readonly ITeamRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
 
     public GetTeamByIdQueryHandler(
         ITeamRepository repository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
+        SecureIdMapper ids,
         ILocalizer localizer
     )
     {
         _repository = repository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
         _l = localizer;
     }
 
@@ -50,6 +51,6 @@ public sealed class GetTeamByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("team"));
         }
 
-        return _mapper.Map<TeamResponse>(entity);
+        return entity.ToResponse(_ids);
     }
 }

@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Common;
 using Entitlements.Application.Queries.Onboarding.GetSignupWelcomeContent;
 using Entitlements.Domain.Entities;

@@ -495,19 +495,52 @@ public sealed class GetAppReviewsQueryHandler(
 /// </summary>
 public sealed class GetAppPurchasesQueryHandler(
     IAppPurchaseRepository repo,
-    IIdEncryptionService idEncryption
+    IIdEncryptionService idEncryption,
+    ICurrentUser currentUser
 ) : IRequestHandler<GetAppPurchasesQuery, Result<PagedResult<AppPurchaseResponse>>>
 {
-    /// <summary>Fetches paginated purchases with optional tenant filter.</summary>
+    /// <summary>Fetches paginated purchases with strict tenant isolation.</summary>
     public async Task<Result<PagedResult<AppPurchaseResponse>>> Handle(
         GetAppPurchasesQuery request,
         CancellationToken ct
     )
     {
+        Guid? callerTenantId =
+            currentUser.ContextTenantId ?? currentUser.EffectiveTenantId ?? currentUser.TenantId;
+
+        Guid? scopedTenantId;
+        if (callerTenantId.HasValue)
+        {
+            if (request.TenantId.HasValue && request.TenantId.Value != callerTenantId.Value)
+            {
+                return Result.Failure<PagedResult<AppPurchaseResponse>>(
+                    Error.Forbidden(
+                        "Marketplace.CrossTenantPurchaseAccessDenied",
+                        "You cannot view app purchases for another tenant."
+                    )
+                );
+            }
+
+            scopedTenantId = callerTenantId.Value;
+        }
+        else if (currentUser.IsSystemProtectedAdmin)
+        {
+            scopedTenantId = request.TenantId;
+        }
+        else
+        {
+            return Result.Failure<PagedResult<AppPurchaseResponse>>(
+                Error.Forbidden(
+                    "Marketplace.TenantContextRequired",
+                    "A valid tenant context or platform administrator role is required to view app purchases."
+                )
+            );
+        }
+
         var (purchases, total) = await repo.GetPagedAsync(
             request.Page,
             request.PageSize,
-            request.TenantId,
+            scopedTenantId,
             ct
         );
         var items = purchases

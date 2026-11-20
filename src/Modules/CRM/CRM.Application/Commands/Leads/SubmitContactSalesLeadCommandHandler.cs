@@ -80,9 +80,8 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
         if (tenantByCode != null)
         {
             _logger.LogInformation(
-                "Contact-sales tenant check matched workspace with code {TenantCode} for company {Company}",
-                subdomainCode,
-                company
+                "Contact-sales tenant check matched existing workspace {TenantId}",
+                tenantByCode.Id
             );
             return Error.Conflict("workspace_exists", _localizer["error.workspaceExists"]);
         }
@@ -94,9 +93,8 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
         if (tenantByName != null)
         {
             _logger.LogInformation(
-                "Contact-sales tenant check matched workspace with name {TenantName} for company {Company}",
-                tenantByName.Name,
-                company
+                "Contact-sales tenant check matched workspace {TenantId}",
+                tenantByName.Id
             );
             return Error.Conflict("workspace_exists", _localizer["error.workspaceExists"]);
         }
@@ -113,10 +111,8 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
                 if (activeLead.CreatedAt >= DateTime.UtcNow.AddDays(-7))
                 {
                     _logger.LogInformation(
-                        "Contact-sales deduplication matched active lead {LeadId} within 7 days for {Email} / {Company}",
-                        activeLead.Id,
-                        email,
-                        company
+                        "Contact-sales deduplication matched active lead {LeadId} within 7 days",
+                        activeLead.Id
                     );
                     return new SubmitContactSalesLeadResult(
                         LeadId: _idEncryption.Encrypt(activeLead.Id),
@@ -125,9 +121,7 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
                 }
 
                 _logger.LogInformation(
-                    "Contact-sales active lead check matched duplicate email {Email} and company {Company} for lead {LeadId}",
-                    email,
-                    company,
+                    "Contact-sales active lead check matched duplicate lead {LeadId}",
                     activeLead.Id
                 );
                 return Error.Conflict("duplicate_lead", _localizer["error.duplicateLead"]);
@@ -218,10 +212,9 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation(
-            "Contact-sales CRM lead submitted. LeadId={LeadId}, Email hash={EmailHash}, Company={Company}",
+            "Contact-sales CRM lead submitted. LeadId={LeadId}, EmailHash={EmailHash}",
             lead.Id,
-            email.GetHashCode(),
-            company
+            email.GetHashCode()
         );
 
         await SendLeadEmailsAsync(lead, displayEditionName, request, ct);

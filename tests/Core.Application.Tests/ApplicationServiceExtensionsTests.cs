@@ -1,8 +1,15 @@
+using AstraFlow.Assertions;
+using AstraFlow.Diagnostics;
+using AstraFlow.Mapper;
 using AstraFlow.Mediator;
-using AwesomeAssertions;
+using Communication.Application.Commands.Templates;
 using Core.Application;
 using Core.Application.Behaviors;
+using Core.Application.Common;
+using Core.Application.DTOs;
 using Core.Application.Events;
+using Core.Application.Features.MessageTemplates.Commands;
+using Core.Application.Features.Notification.Queries;
 using Core.Domain.Events;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -120,5 +127,64 @@ public sealed class ApplicationServiceExtensionsTests
         registrations[0]
             .ImplementationType.Should()
             .Be(typeof(EntityChangeAuditCommittedEventHandler));
+    }
+
+    [Fact]
+    public void AddCoreApplication_FiltersGeneratedApiHandlersToCoreAndActiveModulesExactlyOnce()
+    {
+        var services = new ServiceCollection();
+
+        services.AddCoreApplication(
+            configuration: null,
+            typeof(API.Extensions.ModuleRegistration),
+            typeof(Communication.Application.DependencyInjection)
+        );
+
+        var coreHandlerType = typeof(IRequestHandler<
+            GetUnreadCountQuery,
+            Result<UnreadCountResponse>
+        >);
+        var coreRegistrations = services
+            .Where(descriptor => descriptor.ServiceType == coreHandlerType)
+            .ToArray();
+
+        var coreRegistration = Assert.Single(coreRegistrations);
+        Assert.Equal(typeof(GetUnreadCountQueryHandler), coreRegistration.ImplementationType);
+
+        var publishHandlerType = typeof(IRequestHandler<PublishMessageTemplateCommand, Result>);
+        var publishRegistration = Assert.Single(
+            services,
+            descriptor => descriptor.ServiceType == publishHandlerType
+        );
+        Assert.Equal(
+            typeof(PublishMessageTemplateCommandHandler),
+            publishRegistration.ImplementationType
+        );
+
+        var archiveHandlerType = typeof(IRequestHandler<ArchiveMessageTemplateCommand, Result>);
+        var archiveRegistration = Assert.Single(
+            services,
+            descriptor => descriptor.ServiceType == archiveHandlerType
+        );
+        Assert.Equal(
+            typeof(ArchiveMessageTemplateCommandHandler),
+            archiveRegistration.ImplementationType
+        );
+
+        Assert.DoesNotContain(
+            services,
+            descriptor =>
+                descriptor.ImplementationType?.Assembly
+                == typeof(Venue.Application.Queries.GetVenueOverviewQueryHandler).Assembly
+        );
+
+        Assert.Contains(
+            services,
+            descriptor => descriptor.ServiceType == typeof(IGeneratedMapperMetadataProvider)
+        );
+
+        using var provider = services.BuildServiceProvider();
+        var report = provider.GetRequiredService<IAstraFlowDiagnosticsReporter>().CreateReport();
+        Assert.DoesNotContain(report.Findings, finding => finding.Code == "AFD103");
     }
 }

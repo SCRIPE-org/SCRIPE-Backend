@@ -115,6 +115,23 @@ public static partial class CrmGovernanceCatalog
                 "both",
                 "text"
             ),
+            new("contactId", "Primary Contact", "جهة الاتصال الأساسية", "both", "text"),
+            new("accountId", "Customer Account", "حساب العميل", "both", "text"),
+            new("ownerUserId", "Assigned Owner", "المسؤول المعين", "both", "text"),
+            new(
+                "expectedCloseDate",
+                "Expected Close Date",
+                "تاريخ الإغلاق المتوقع",
+                "deal",
+                "date"
+            ),
+            new(
+                "solutionFitConfirmed",
+                "Solution Fit Confirmed",
+                "تأكيد ملاءمة الحل",
+                "deal",
+                "boolean"
+            ),
             new(
                 "estimatedAmount",
                 "Estimated Deal Amount",

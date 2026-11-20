@@ -264,7 +264,17 @@ public class LeadsController : ControllerBase
             QualificationNotes: request.QualificationNotes,
             DisqualificationReasonCode: request.DisqualificationReasonCode,
             ExpectedRowVersion: request.ExpectedRowVersion,
-            CustomFields: request.CustomFields
+            CustomFields: request.CustomFields,
+            PartyId: request.PartyId,
+            AccountId: request.AccountId,
+            EstimatedValue: request.EstimatedValue,
+            Currency: request.Currency,
+            ConvertDealTitle: request.ConvertDealTitle,
+            TargetDealPipelineId: request.TargetDealPipelineId,
+            TransitionId: request.TransitionId,
+            ContactId: request.ContactId,
+            OwnerUserId: request.OwnerUserId,
+            NextStepSummary: request.NextStepSummary
         );
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

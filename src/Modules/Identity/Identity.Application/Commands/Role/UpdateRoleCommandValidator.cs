@@ -7,6 +7,9 @@ namespace Identity.Application.Commands.Role;
 /// </summary>
 public sealed class UpdateRoleCommandValidator : AbstractValidator<UpdateRoleCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="UpdateRoleCommandValidator"/> class.
+    /// </summary>
     public UpdateRoleCommandValidator()
     {
         RuleFor(v => v.Id).NotEmpty();

@@ -5,25 +5,14 @@ using Venue.Domain.Entities;
 
 namespace Venue.Application.Abstractions;
 
-/// <summary>Result of securing the target and releasing the source bucket deltas inside an open
-/// RSB transaction. The caller must still perform the guarded Reservation mutation before commit.</summary>
 /// <summary>
-/// Represents the CapacityTransferOutcome type.
-/// </summary>
-public sealed record CapacityTransferOutcome(
-    ConflictEvaluation Evaluation,
-    IReadOnlyList<ResourceBucketKey> SourceBuckets,
-    IReadOnlyList<ResourceBucketKey> TargetBuckets
-);
-
-/// <summary>Coordinates the D-24 bucket protocol for T14/T15. It deliberately does not mutate the
+/// Coordinates the D-24 bucket protocol for T14/T15. It deliberately does not mutate the
 /// reservation: the caller's guarded expected-allocation SQL update is the booking-operation
-/// linearization point.</summary>
-/// <summary>
-/// Represents the ICapacityTransferCoordinator type.
+/// linearization point.
 /// </summary>
 public interface ICapacityTransferCoordinator
 {
+    /// <summary>Attempts to acquire target capacity and stage source release for a reservation transfer.</summary>
     Task<Result<CapacityTransferOutcome>> TryTransferAsync(
         Guid tenantId,
         Reservation reservation,

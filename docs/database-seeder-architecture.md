@@ -1,208 +1,119 @@
 # 10.3 Database Seeder Architecture
 
-> Smart, idempotent, self-healing database seeding with modular file organization.
+> Two-tier, fail-closed, idempotent database seeding across all 19 SCRIPE backend modules.
 
 ---
 
-## Architecture
+## Architecture Overview
+
+SCRIPE strictly separates **Tier 1 Production Baseline Seeding** from **Tier 2 Opt-In Development UAT Seeding**:
+
+| Tier | Contract | Master Orchestrator | Scope & Intent |
+|---|---|---|---|
+| **Tier 1 — Production Baseline** | `IModuleSeeder` (18 modules + Identity Host = 19) | `DatabaseSeeder` (`IHostedService`, sole seeding hosted service) | Migrations, Guardian DDL triggers, permissions, roles, SEC-10 SuperAdmin bootstrap, menus, features, editions, compliance rules, ISO catalogs, and tenant settings backfill |
+| **Tier 2 — Development UAT** | `IModuleDevDataSeeder` (17 active `Scoped` modules; `Marketplace` & `Plugins` business-deferred) | `DevDataSeederRunner` (`Singleton`, creating an isolated `IServiceScope` per run) | Deterministic multi-tenant UAT datasets (`DevSeedConstants` UUID v4), demo personas, sample pipelines, bookings, and transactions |
+
+### Execution Flow
 
 ```mermaid
 graph TB
-    subgraph "Orchestrator"
-        DS[DatabaseSeeder<br/>~65 lines, IHostedService]
-    end
+    Entry["Program.cs"] --> SchemaInit["InitializeDatabaseSchemasAsync()"]
+    SchemaInit --> CliCheck{"CLI --seed mode?\n(SeedingExtensions.ExecuteCliSeedModeAsync)"}
+    CliCheck -->|Yes| GuardProdFlags["SeedingEnvironmentGuard.EnsureNoForbiddenFlagsInProduction()"]
+    CliCheck -->|No (Kestrel Boot)| Hosted["DatabaseSeeder (sole IHostedService)"]
+    Hosted --> GuardProdFlags
 
-    subgraph "Seeding Modules (Persistence/Seeding/)"
-        GT[GuardianTriggerSeeder<br/>CREATE OR REPLACE]
-        PS[PermissionSeeder<br/>⭐ Smart Sync]
-        RA[RoleAndAdminSeeder<br/>⭐ Self-Healing]
-        MI[MenuItemSeeder<br/>Seed Once]
-        MT[MessageTemplateSeeder<br/>Seed Once]
-    end
+    GuardProdFlags --> EnabledCheck{"SeedDatabase:Enabled == true\nor CLI --seed?"}
+    EnabledCheck -->|No| Skip["Skip seeding cleanly"]
+    EnabledCheck -->|Yes| Scope["using SeedingScope.Begin() (AsyncLocal suppresses Outbox & Audit)"]
 
-    DS -->|1. Always| GT
-    DS -->|2. Smart| PS
-    DS -->|3. Smart| RA
-    DS -->|4. If Empty| MI
-    DS -->|5. If Empty| MT
-    PS -->|returns all perms| RA
+    Scope --> IdentityCore["Identity Core Baseline\n(MigrateAsync, GuardianTriggers, Permissions, SEC-10 Admin, Workspaces, Menus, Themes, Presets)"]
+    IdentityCore --> ModuleLoop["18 IModuleSeeder sorted by (Order, ModuleName)\n[filtered if --seed-module is set]"]
+    ModuleLoop --> DevGate{"--seed-dev or\nSeedDatabase:SeedDevData == true?"}
+    DevGate -->|No| Done["Complete (Exit 0 / Start Kestrel)"]
+    DevGate -->|Yes| DevGuard["SeedingEnvironmentGuard.EnsureDevSeedingAllowed()\nAllowlist: Development, Local, UAT, Testing"]
+    DevGuard --> DevRunner["DevDataSeederRunner (17 active Scoped IModuleDevDataSeeder, Order 10..170)"]
+    DevRunner --> Done
 ```
+
+---
+
+## Production Safety & Fail-Closed Guarantees
+
+1. **Fail-Closed Environment Guard (`SeedingEnvironmentGuard`):**
+   - Evaluates `IHostEnvironment.EnvironmentName` **plus** `ASPNETCORE_ENVIRONMENT`, `DOTNET_ENVIRONMENT`, and `ENVIRONMENT` process variables.
+   - Any environment equal to `Production` or `Prod` (or outside the explicit allowlist `Development`, `Local`, `UAT`, `Testing`) **immediately throws `InvalidOperationException`** before any dev seeding or forbidden CLI flag (`--seed-dev`, `--seed-reset`) executes.
+   - Configuration overrides (`SeedDatabase:SeedDevData = true`) **cannot bypass** Production protection.
+2. **SEC-10 SuperAdmin Bootstrap (`RoleAndAdminSeeder`):**
+   - In `Development`, `RoleAndAdminSeeder` seeds `superadmin` using `SeedDatabase:SuperAdminInitialPassword` (falling back to local dev default only in `Development`).
+   - In non-Development environments, missing `SeedDatabase:SuperAdminInitialPassword` fails closed (`InvalidOperationException`). Existing administrator password hashes and custom admin users are always preserved.
+3. **Single Seeding `IHostedService`:**
+   - `DatabaseSeeder` is the **only** seeding `IHostedService` in the host container. Individual modules (`Entitlements`, `Compliance`, `Communication`, `Plugins`, etc.) register `IModuleSeeder` only and are orchestrated sequentially by `DatabaseSeeder`.
+   - When `SeedDatabase:Enabled` is `false` on web boot, `DatabaseSeeder` exits immediately before running `MigrateAsync()` or any module seeder.
+4. **Zero Swallowed Failures & Non-Zero CLI Exit Codes:**
+   - Migration (`MigrateAsync`) and module seeder exceptions propagate to `DatabaseSeeder` and `SeedingExtensions.ExecuteCliSeedModeAsync`.
+   - On any failure in CLI `--seed` mode, `ExecuteCliSeedModeAsync` logs the critical failure, sets `Environment.ExitCode = 1`, disposes the host cleanly, and aborts startup before Kestrel listens.
+   - `OperationCanceledException` is always propagated cleanly.
 
 ---
 
 ## File Structure
 
-```
-Identity.Infrastructure/Persistence/
-├── DatabaseSeeder.cs                     # Orchestrator (IHostedService, ~65 lines)
+```text
+src/Core/Core.Infrastructure/Architecture/
+├── IModuleSeeder.cs                  # Tier 1 contract: ModuleName, Order, SeedAsync(...)
+├── IModuleDevDataSeeder.cs           # Tier 2 contract: ModuleName, Order, SeedDevAsync(...)
+├── SeedingEnvironmentGuard.cs        # Fail-closed Production guard & allowlist
+└── DevDataSeederRunner.cs            # Deterministic (Order, ModuleName) dev DAG runner
+
+src/Modules/Identity/Identity.Infrastructure/Persistence/
+├── DatabaseSeeder.cs                 # Sole IHostedService & ExecuteAsync(args, ct) entry
+├── DatabaseSeeder.Orchestration.cs   # Module targeting, exception propagation & dev gating
 └── Seeding/
-    ├── GuardianTriggerSeeder.cs          # Oracle triggers (idempotent)
-    ├── PermissionSeeder.cs              # ⭐ Smart sync — definitions + upsert
-    ├── RoleAndAdminSeeder.cs            # ⭐ Self-healing — roles + admin recovery
-    ├── MenuItemSeeder.cs                # Seed-once (menus have CRUD)
-    └── MessageTemplateSeeder.cs         # Seed-once (10 templates × 2 languages)
+    ├── GuardianTriggerSeeder.cs      # Cross-DB protective triggers
+    ├── PermissionSeeder.cs           # Smart-sync provider upsert
+    ├── RoleAndAdminSeeder*.cs        # Self-healing roles + SEC-10 SuperAdmin bootstrap
+    ├── WorkspaceSeeder.cs            # Workspace smart sync
+    ├── MenuItemSeeder.cs             # Navigation smart sync
+    ├── LoginThemeSeeder.cs           # Seed-once login themes
+    └── DashboardPresetSeeder.cs      # Seed-once dashboard presets
 ```
 
 ---
 
-## Seeding Strategies
+## Production Seeding Strategies & Scalability
 
-### Strategy 1: Smart Sync (Permissions)
-
-Runs on **every startup**. Compares code-defined permissions against the database and takes the appropriate action:
-
-| Scenario | Action |
-|---|---|
-| New permission in code, missing in DB | **INSERT** — auto-created |
-| Permission exists but name/description changed | **UPDATE** — metadata synced |
-| Permission deleted from DB | **RE-CREATE** — restored from code definition |
-| All permissions match | **NO-OP** — logged at Debug level |
-
-#### Adding a New Permission
-
-Just add a `P(...)` entry to the `Definitions` array in `PermissionSeeder.cs`:
-
-```csharp
-// PermissionSeeder.cs — Just add one line:
-P("invoices", "view",   "Invoices",  "View",   "View invoices",           "عرض الفواتير",           "Invoices", "الفواتير"),
-P("invoices", "create", "Invoices",  "Create", "Create invoices",         "إنشاء الفواتير",         "Invoices", "الفواتير"),
-P("invoices", "update", "Invoices",  "Update", "Update invoices",         "تعديل الفواتير",         "Invoices", "الفواتير"),
-P("invoices", "delete", "Invoices",  "Delete", "Delete invoices",         "حذف الفواتير",           "Invoices", "الفواتير"),
-```
-
-On next startup:
-1. `PermissionSeeder` inserts the 4 new permissions
-2. `RoleAndAdminSeeder` auto-assigns them to `SYSTEM_SUPER_ADMIN`
-
-**Zero manual SQL. Zero migration. Zero wiring.**
-
-#### Permission Definition Record
-
-```csharp
-private record PermissionDef(
-    string Resource,      // e.g. "admins"
-    string Action,        // e.g. "view"
-    string NameEn,        // Display name (English)
-    string ActionEn,      // Action display (English)
-    string DescEn,        // Description (English)
-    string DescAr,        // Description (Arabic)
-    string CategoryEn,    // Category (English)
-    string CategoryAr     // Category (Arabic)
-);
-```
-
-The `Code` is auto-generated as `{resource}.{action}` (e.g. `admins.view`).
-
----
-
-### Strategy 2: Self-Healing (Roles + Admin)
-
-Runs on **every startup**. Ensures critical system entities exist and are correctly configured:
-
-| Entity | Check | Recovery Action |
+### 1. Four Baseline Strategies
+| Strategy | Examples | Repeat-Run Behavior |
 |---|---|---|
-| `SYSTEM_SUPER_ADMIN` role | Exists? | Re-create with all permissions |
-| `SYSTEM_DEFAULT` role | Exists? | Re-create with no permissions |
-| `superadmin` user | Exists? | Re-create with default password `P@ssw0rd` |
-| Super admin ↔ role link | Assigned? | Re-link `superadmin` to `SYSTEM_SUPER_ADMIN` |
-| Missing permission assignments | All assigned? | Add new permissions (temporarily unlocks role) |
+| **Smart Sync (Upsert)** | `PermissionSeeder`, `WorkspaceSeeder`, `MenuItemSeeder`, `MessageTemplateSeeder`, `PlatformOptionSetSeeder`, `Compliance` seeders | Inserts missing code-defined items and updates metadata while preserving user/admin `IsSystem = false` customizations |
+| **Self-Healing + SEC-10** | `RoleAndAdminSeeder`, `EnsureTenantDomainsAsync`, `CrmPipelineSeeder`, `CrmSettingsSeeder` | Restores `SYSTEM_SUPER_ADMIN`, `SYSTEM_DEFAULT`, and tenant routing metadata without overwriting custom passwords or tenant settings |
+| **DDL Guardian Triggers** | `GuardianTriggerSeeder` | Ensures idempotent triggers protecting core system roles and `superadmin` |
+| **Seed-Once** | `LoginThemeSeeder`, `DashboardPresetSeeder`, `EditionSeeder`, `FeatureSeeder`, `Marketplace` catalog (when active) | Inserts baseline records only when missing so administrator deletions and edits remain intact |
 
-#### Permission Assignment Flow
+### 2. Paginated Tenant Backfill (> 1,000 Tenants)
+Modules that backfill per-tenant baseline data (`CRMModuleSeeder`, `CustomFieldsModuleSeeder`) paginate through all tenants via `ITenantInfoResolver.GetPagedAsync(page, pageSize: 200, ct)` (deterministically ordered by `HierarchyLevel`, `Name`, `Id`) and clear EF Core's change tracker (`context.ChangeTracker.Clear()`) after each batch. Cryptographic and batch failures propagate immediately without silently skipping remaining tenants.
 
-```mermaid
-flowchart TD
-    A[Load SYSTEM_SUPER_ADMIN role<br/>with RolePermissions] --> B{Role exists?}
-    B -->|No| C[Re-create role]
-    B -->|Yes| D{IsPermissionLocked?}
-    C --> D
-    D -->|Yes| E[Temporarily unlock]
-    D -->|No| F
-    E --> F[Compare existingPermIds<br/>vs allPermissions]
-    F --> G{Missing any?}
-    G -->|Yes| H[Add RolePermission<br/>for each missing]
-    G -->|No| I[Re-lock role]
-    H --> I
-```
+### 3. Deferred Modules
+`Marketplace` and `Plugins` retain `MigrateAsync()` execution in their `IModuleSeeder` so schema tables stay synchronized, while catalog seeding in `MarketplaceModuleSeeder` only activates when `IModulePermissionProvider` is registered for `"Marketplace"`. Their `IModuleDevDataSeeder` registrations remain commented out until those modules leave deferred status.
 
 ---
 
-### Strategy 3: Seed Once (Menus + Templates)
+## Ordering & DI Lifetimes
 
-Only seeds if the target table is **completely empty**. This respects admin CRUD operations — if an admin deletes a menu item, it stays deleted.
+- **Production (`IModuleSeeder`):** Registered as `Scoped` or `Singleton` (each creates its own `IServiceScope` when accessing `DbContext`). Executed in deterministic `(Order, ModuleName)` order:
+  - `Identity` (Host core) → `Entitlements` (`10`) → `Compliance` (`20`) → `Plugins` (`30`, schema-only) → remaining 15 modules (`100`, ordered alphabetically by `ModuleName`).
+- **Development (`IModuleDevDataSeeder`):** All 17 active implementations are registered consistently as **`Scoped`** and execute in unique `(Order, ModuleName)` DAG order (`Identity = 10` → `Entitlements = 20` → ... → `CatalogPricing = 80`, `CRM = 85` → ... → `Integrations = 160`).
 
-| Table | Seed Count | When |
+---
+
+## CLI Commands (`scripe-cli`)
+
+| Command | Backend Args | Behavior |
 |---|---|---|
-| `MenuItems` | 16 items (2 groups + 14 children) | Only if empty |
-| `MessageTemplates` | 20 records (10 templates × EN + AR) | Only if empty |
-
----
-
-### Strategy 4: Idempotent (Guardian Triggers)
-
-Oracle `CREATE OR REPLACE` SQL triggers that protect critical rows at the database level:
-
-| Trigger | Protects |
-|---|---|
-| `trg_guard_superadmin_role` | Prevents DELETE/deactivation of `SYSTEM_SUPER_ADMIN` role |
-| `trg_guard_superadmin_user` | Prevents DELETE/deactivation of `superadmin` user |
-| `trg_guard_default_role` | Prevents DELETE of `SYSTEM_DEFAULT` role |
-| `trg_guard_system_permissions` | Prevents DELETE of system permissions |
-
----
-
-## Orchestrator Execution Order
-
-```csharp
-// DatabaseSeeder.cs — StartAsync()
-await context.Database.MigrateAsync(ct);
-
-// 1. Guardian triggers (always — CREATE OR REPLACE)
-await GuardianTriggerSeeder.EnsureAsync(context, logger, ct);
-
-// 2. Permissions — smart sync (returns List<Permission> for step 3)
-var allPermissions = await PermissionSeeder.SyncAsync(context, logger, ct);
-
-// 3. Roles + Admin — smart recovery (uses allPermissions)
-await RoleAndAdminSeeder.SyncAsync(context, passwordHasher, allPermissions, logger, ct);
-
-// 4. Menu Items — seed once
-await MenuItemSeeder.SeedIfEmptyAsync(context, logger, ct);
-
-// 5. Message Templates — seed once
-await MessageTemplateSeeder.SeedIfEmptyAsync(context, logger, ct);
-```
-
-> **Order matters**: Step 2 must run before step 3 because `RoleAndAdminSeeder` needs the full list of permissions to assign to the super admin role.
-
----
-
-## DI Registration
-
-```csharp
-// Identity.Infrastructure/DependencyInjection.cs
-services.AddHostedService<DatabaseSeeder>();
-```
-
-The orchestrator is registered as an `IHostedService` — it runs once on application startup before HTTP traffic is accepted.
-
----
-
-## Logging
-
-| Level | When |
-|---|---|
-| `Information` | Permissions inserted/updated/re-created, roles recreated, admin recreated |
-| `Warning` | Critical entity was missing and had to be recovered |
-| `Debug` | No-op operations (everything up to date) |
-
-Example startup logs:
-
-```
-[INF] Starting database seeding...
-[INF] Permission sync: 2 inserted, 0 updated, 0 deleted. Total: 42
-[INF] Assigned 2 new permission(s) to SYSTEM_SUPER_ADMIN role
-[DBG] Role and admin sync complete
-[DBG] Menu items already seeded — skipping
-[DBG] Message templates already seeded — skipping
-[INF] Database seeding complete
-```
+| `scripe db seed` | `--seed` | Runs migrations + all 19 production baseline seeders |
+| `scripe db seed -m <Mod>` | `--seed --seed-module <Mod>` | Runs migrations + baseline seeding for `<Mod>` only (`Identity` core runs first when targeting `Identity` or when needed; unknown modules fail fast) |
+| `scripe db seed --dev` | `--seed --seed-dev` | Runs baseline + `DevDataSeederRunner` (blocked in `Production`) |
+| `scripe db seed --dev -m <Mod>` | `--seed --seed-dev --seed-module <Mod>` | Runs baseline + dev seeder for `<Mod>` only (blocked in `Production`) |
+| `scripe db reseed -m <Mod> --confirm` | Rolls back / resets migrations + `--seed [--seed-dev]` | Safe destructive reset+reseed workflow (blocked in `Production`, requires `-m`/`--all` and `--confirm`) |
+| `scripe db generate-seed <Mod> <Entity>` | N/A | Scaffolds an `IModuleDevDataSeeder` in `Persistence/Seeding/` and auto-wires `AddScoped<IModuleDevDataSeeder, ...>()` in `{Mod}.Infrastructure/DependencyInjection.cs` |

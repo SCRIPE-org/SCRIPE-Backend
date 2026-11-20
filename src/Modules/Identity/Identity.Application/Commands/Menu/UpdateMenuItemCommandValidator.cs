@@ -7,6 +7,9 @@ namespace Identity.Application.Commands.Menu;
 /// </summary>
 public sealed class UpdateMenuItemCommandValidator : AbstractValidator<UpdateMenuItemCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="UpdateMenuItemCommandValidator"/> class.
+    /// </summary>
     public UpdateMenuItemCommandValidator()
     {
         RuleFor(v => v.Id).NotEmpty();

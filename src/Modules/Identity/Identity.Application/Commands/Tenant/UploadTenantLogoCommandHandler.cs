@@ -10,7 +10,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Tenant;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="UploadTenantLogo"/> command.
+/// Executes the business operations for processing the <see cref="UploadTenantLogoCommand"/> command.
 /// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class UploadTenantLogoCommandHandler
@@ -25,6 +25,9 @@ public sealed class UploadTenantLogoCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IDataScopeService _dataScopeService;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="UploadTenantLogoCommandHandler"/> class.
+    /// </summary>
     public UploadTenantLogoCommandHandler(
         ITenantRepository tenantRepository,
         IFileService fileService,
@@ -46,6 +49,9 @@ public sealed class UploadTenantLogoCommandHandler
         _dataScopeService = dataScopeService;
     }
 
+    /// <summary>
+    /// Handles the upload tenant logo operation.
+    /// </summary>
     public async Task<Result<string>> Handle(
         UploadTenantLogoCommand request,
         CancellationToken cancellationToken

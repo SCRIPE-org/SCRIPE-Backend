@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -18,5 +18,19 @@
   <ItemGroup>
     <ProjectReference Include="..\Media.Domain\Media.Domain.csproj" />
     <ProjectReference Include="..\..\..\Core\Core.Application\Core.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference
+      Include="AstraFlow.Generators"
+      OutputItemType="Analyzer"
+      ReferenceOutputAssembly="false"
+      PrivateAssets="all"
+    />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="AstraFlow.Mediator" />
+    <PackageReference Include="AstraFlow.Mapper" />
+    <PackageReference Include="AstraFlow.Analyzers" PrivateAssets="all" />
   </ItemGroup>
 </Project>

@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Common;
 
 namespace TestCommon.Helpers;
@@ -14,11 +14,7 @@ public static class ResultAssertions
     /// </summary>
     public static void ShouldBeSuccess(this Result result)
     {
-        result
-            .IsSuccess.Should()
-            .BeTrue(
-                $"Expected Success but got Failure with Error: [{result.Error.Code}] {result.Error.Message}"
-            );
+        result.IsSuccess.Should().BeTrue();
     }
 
     /// <summary>
@@ -26,11 +22,7 @@ public static class ResultAssertions
     /// </summary>
     public static TValue ShouldBeSuccess<TValue>(this Result<TValue> result)
     {
-        result
-            .IsSuccess.Should()
-            .BeTrue(
-                $"Expected Success but got Failure with Error: [{result.Error.Code}] {result.Error.Message}"
-            );
+        result.IsSuccess.Should().BeTrue();
         return result.Value;
     }
 

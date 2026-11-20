@@ -67,7 +67,7 @@ public static class DependencyInjection
         services.AddScoped<IFinanceAnalyticsRepository, FinanceAnalyticsRepository>();
         services.AddScoped<
             Core.Application.Abstractions.IFinanceReservationSummaryReader,
-            Finance.Infrastructure.CrossModule.FinanceReservationSummaryReader
+            Finance.Infrastructure.Services.FinanceReservationSummaryReader
         >();
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)

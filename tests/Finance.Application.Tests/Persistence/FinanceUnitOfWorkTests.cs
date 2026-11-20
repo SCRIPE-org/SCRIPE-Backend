@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Infrastructure.Database;
 using Finance.Application.Abstractions;
 using Finance.Domain.Entities;

@@ -28,6 +28,9 @@ public sealed class CapacityBucketAllocator : ICapacityBucketAllocator
     private readonly IResourceCapacityBucketRepository _bucketRepository;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="CapacityBucketAllocator"/>.
+    /// </summary>
     public CapacityBucketAllocator(
         IReservationRepository reservationRepository,
         IResourceCapacityBucketRepository bucketRepository,
@@ -39,6 +42,9 @@ public sealed class CapacityBucketAllocator : ICapacityBucketAllocator
         _l = localizer;
     }
 
+    /// <summary>
+    /// Attempts to atomically reserve capacity buckets for a booking allocation request.
+    /// </summary>
     public async Task<Result<CapacityAllocationOutcome>> TryAllocateAsync(
         Guid tenantId,
         ResourceGraph graph,

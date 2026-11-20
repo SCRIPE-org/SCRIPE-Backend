@@ -16,5 +16,6 @@ public sealed record SearchAvailabilityQuery(
     int Quantity = 1
 ) : IQuery<Result<AvailabilitySearchResponse>>, IRequireFeature
 {
+    /// <inheritdoc />
     public string RequiredFeatureName => "Venue.Enabled";
 }

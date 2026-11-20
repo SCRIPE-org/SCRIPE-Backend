@@ -1,14 +1,12 @@
-﻿using Core.Domain.Abstractions;
+using Core.Domain.Abstractions;
 using Venue.Domain.Entities;
 
 namespace Venue.Domain.Interfaces;
 
 /// <summary>FacilityResourceProfile repository interface.</summary>
-/// <summary>
-/// Represents the IFacilityResourceProfileRepository type.
-/// </summary>
 public interface IFacilityResourceProfileRepository : IRepository<FacilityResourceProfile, Guid>
 {
+    /// <summary>Returns a paged list of facility resource profiles matching optional scope and filters.</summary>
     Task<(IReadOnlyList<FacilityResourceProfile> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
@@ -26,6 +24,7 @@ public interface IFacilityResourceProfileRepository : IRepository<FacilityResour
         CancellationToken ct = default
     );
 
+    /// <summary>Returns site and facility scope target tuples derived from resource profiles within a tenant.</summary>
     Task<IReadOnlyList<(Guid SiteId, Guid FacilityId, Guid ResourceId)>> GetAllTargetsAsync(
         Guid tenantId,
         CancellationToken ct = default

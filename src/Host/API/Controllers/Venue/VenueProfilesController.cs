@@ -23,10 +23,11 @@ namespace API.Controllers;
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
-public class VenueProfilesController : ControllerBase
+public sealed class VenueProfilesController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>Initializes a new instance of <see cref="VenueProfilesController"/>.</summary>
     public VenueProfilesController(ISender mediator)
     {
         _mediator = mediator;
@@ -45,8 +46,8 @@ public class VenueProfilesController : ControllerBase
         CancellationToken ct = default
     )
     {
-        // P5.3: Cap pageSize to prevent abuse
-        pageSize = Math.Min(pageSize, 100);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
 
         var query = new GetVenueProfilesQuery(page, pageSize, search);
         var result = await _mediator.Send(query, ct);
@@ -98,7 +99,11 @@ public class VenueProfilesController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return Created($"/api/v1/venue-profiles/{result.Value}", new { id = result.Value });
+        return this.ToIdempotentCreatedResult(
+            result,
+            $"/api/v1/venue-profiles/{result.Value}",
+            new { id = result.Value }
+        );
     }
 
     /// <summary>
@@ -106,7 +111,7 @@ public class VenueProfilesController : ControllerBase
     /// </summary>
     [HttpPut("{id}")]
     [PermissionRequired("venue-profiles.update")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateVenueProfile(
         string id,
@@ -129,12 +134,7 @@ public class VenueProfilesController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return NoContent();
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -142,13 +142,13 @@ public class VenueProfilesController : ControllerBase
     /// </summary>
     [HttpDelete("{id}")]
     [PermissionRequired("venue-profiles.delete")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteVenueProfile(string id, CancellationToken ct = default)
     {
         var command = new DeleteVenueProfileCommand(id);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 }

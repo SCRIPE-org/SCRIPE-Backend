@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Enums;
 

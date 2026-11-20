@@ -1,7 +1,5 @@
 using Core.Application.Abstractions;
 using Core.Infrastructure.Architecture;
-using CRM.Domain.Entities;
-using CRM.Infrastructure;
 using CRM.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,21 +8,18 @@ using Microsoft.Extensions.Logging;
 namespace CRM.Infrastructure.Persistence;
 
 /// <summary>
-/// CRM module seeder — registered via DI, invoked by the CLI seed runner.
-/// Implements IModuleSeeder so the CLI can discover and run seeders automatically.
-/// Idempotently seeds the default commercial pipeline, canonical workflow catalog, and tenant settings
-/// for all provisioned tenants resolved dynamically via <see cref="ITenantInfoResolver"/>.
+/// CRM module seeder — registered via DI, invoked by <c>DatabaseSeeder</c>.
+/// Applies pending CRM migrations and idempotently seeds the default commercial pipeline,
+/// canonical workflow catalog, and tenant settings for all provisioned tenants via paginated batches.
 /// </summary>
 public class CRMModuleSeeder : IModuleSeeder
 {
-    /// <summary>
-    /// Module name identifier ("CRM").
-    /// </summary>
+    private const int TenantBackfillPageSize = 200;
+
+    /// <summary>Module name identifier ("CRM").</summary>
     public string ModuleName => "CRM";
 
-    /// <summary>
-    /// Seeding execution order (100: executes after Identity and Entitlements).
-    /// </summary>
+    /// <summary>Seeding execution order.</summary>
     public int Order => 100;
 
     /// <summary>
@@ -37,33 +32,58 @@ public class CRMModuleSeeder : IModuleSeeder
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<CRMDbContext>();
 
-        logger.LogInformation("Applying pending CRM migrations...");
-        try
+        if (context.Database.IsRelational())
         {
+            logger.LogInformation("Applying pending CRM migrations...");
             await context.Database.MigrateAsync(ct);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(
-                ex,
-                "CRM migrations warning (tables may already exist): {Message}",
-                ex.Message
-            );
         }
 
         var tenantResolver = scope.ServiceProvider.GetService<ITenantInfoResolver>();
         if (tenantResolver != null)
         {
-            var tenants = await tenantResolver.SearchAsync(null, 1000, ct);
-            foreach (var tenant in tenants)
+            var page = 1;
+            var processed = 0;
+
+            while (true)
             {
-                await CrmPipelineSeeder.SeedDefaultPipelinesAsync(context, logger, tenant.Id, ct);
-                await CrmSettingsSeeder.SeedDefaultTenantSettingsAsync(
-                    context,
-                    logger,
-                    tenant.Id,
+                ct.ThrowIfCancellationRequested();
+
+                var (tenants, totalCount) = await tenantResolver.GetPagedAsync(
+                    page,
+                    TenantBackfillPageSize,
                     ct
                 );
+
+                if (tenants.Count == 0)
+                {
+                    break;
+                }
+
+                var tenantIds = tenants.Select(t => t.Id).ToList();
+                await CrmPipelineSeeder.SeedDefaultPipelinesBatchAsync(
+                    context,
+                    logger,
+                    tenantIds,
+                    ct
+                );
+                await CrmSettingsSeeder.SeedDefaultTenantSettingsBatchAsync(
+                    context,
+                    logger,
+                    tenantIds,
+                    ct
+                );
+
+                // Clear EF change tracker after each batch to prevent O(N^2) DetectChanges
+                // and unbounded memory growth when backfilling > 1,000 tenants.
+                context.ChangeTracker.Clear();
+                processed += tenants.Count;
+
+                if (processed >= totalCount || tenants.Count < TenantBackfillPageSize)
+                {
+                    break;
+                }
+
+                page++;
             }
         }
 
@@ -89,21 +109,4 @@ public class CRMModuleSeeder : IModuleSeeder
         Guid tenantId,
         CancellationToken ct = default
     ) => CrmPipelineSeeder.SeedDefaultPipelinesAsync(context, logger, tenantId, ct);
-
-    /// <summary>
-    /// Executes production baseline seeding followed by development sample data seeding.
-    /// </summary>
-    public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
-    {
-        await SeedAsync(serviceProvider, ct);
-        var devSeeder = serviceProvider
-            .GetServices<IModuleDevDataSeeder>()
-            .FirstOrDefault(s =>
-                s.ModuleName.Equals(ModuleName, StringComparison.OrdinalIgnoreCase)
-            );
-        if (devSeeder != null)
-        {
-            await devSeeder.SeedDevAsync(serviceProvider, ct);
-        }
-    }
 }

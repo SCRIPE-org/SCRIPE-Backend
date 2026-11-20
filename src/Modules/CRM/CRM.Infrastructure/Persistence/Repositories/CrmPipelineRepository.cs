@@ -215,7 +215,10 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
         {
             var leads = await _context
                 .Leads.Where(new NotDeletedSpec<CrmLead>())
-                .Where(l => l.StageKey == trimmedOld)
+                .Where(l =>
+                    l.StageKey == trimmedOld
+                    && (l.PipelineId == replacementStage.PipelineId || !l.PipelineId.HasValue)
+                )
                 .ToListAsync(ct);
 
             foreach (var lead in leads)
@@ -235,17 +238,61 @@ public class CrmPipelineRepository : Repository<CrmPipeline, Guid>, ICrmPipeline
 
         var deals = await _context
             .Opportunities.Where(new NotDeletedSpec<CrmOpportunity>())
-            .Where(o => o.StageKey == trimmedOld)
+            .Where(o =>
+                o.PipelineId == replacementStage.PipelineId
+                && o.StageKey == trimmedOld
+                && o.Status == Domain.Enums.OpportunityStatus.Open
+            )
             .ToListAsync(ct);
+
+        var parentVersion = await _context
+            .Pipelines.AsNoTracking()
+            .Where(p => p.Id == replacementStage.PipelineId)
+            .Select(p => p.Version)
+            .FirstOrDefaultAsync(ct);
+        var effectiveVersion = parentVersion > 0 ? parentVersion : 1;
+        var utcNow = DateTime.UtcNow;
 
         foreach (var deal in deals)
         {
+            var fromKey = deal.StageKey;
+            var fromLabelEn = deal.StageLabelEnSnapshot;
+            var fromLabelAr = deal.StageLabelArSnapshot;
+
             deal.MoveStage(
                 replacementStage.Id,
                 replacementStage.StageKey,
                 replacementStage.LabelEn,
                 replacementStage.LabelAr,
-                1
+                effectiveVersion
+            );
+
+            _context.OpportunityStageHistory.Add(
+                new CrmOpportunityStageHistory
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = deal.TenantId,
+                    OpportunityId = deal.Id,
+                    PipelineId = deal.PipelineId,
+                    PipelineVersion = effectiveVersion,
+                    FromStageKey = fromKey,
+                    ToStageKey = replacementStage.StageKey,
+                    FromStageLabelEnSnapshot = fromLabelEn,
+                    FromStageLabelArSnapshot = fromLabelAr,
+                    ToStageLabelEnSnapshot = replacementStage.LabelEn,
+                    ToStageLabelArSnapshot = replacementStage.LabelAr,
+                    FromStatus = deal.Status,
+                    ToStatus = deal.Status,
+                    TransitionKind = Domain
+                        .Enums
+                        .OpportunityStageTransitionKind
+                        .OverrideSkipForward,
+                    UsedStageOverride = true,
+                    Reason =
+                        $"Stage '{fromKey}' removed and replaced with '{replacementStage.StageKey}'",
+                    ActorUserId = deal.OwnerUserId ?? deal.CreatedBy ?? Guid.Empty,
+                    OccurredAtUtc = utcNow,
+                }
             );
         }
 

@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Core.Application.Abstractions;
+using Core.Application.DataExchange;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Events;
@@ -64,7 +65,7 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
 
     public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
     {
-        if (SeedingScope.IsActive)
+        if (SeedingScope.IsActive || BulkAuditScope.IsActive)
             return base.SavedChanges(eventData, result);
 
         if (eventData.Context is not null)
@@ -83,7 +84,7 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
         CancellationToken cancellationToken = default
     )
     {
-        if (SeedingScope.IsActive)
+        if (SeedingScope.IsActive || BulkAuditScope.IsActive)
             return await base.SavedChangesAsync(eventData, result, cancellationToken);
 
         if (eventData.Context is not null)
@@ -136,7 +137,7 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
 
     private void CapturePendingChanges(DbContext context)
     {
-        if (SeedingScope.IsActive)
+        if (SeedingScope.IsActive || BulkAuditScope.IsActive)
             return;
 
         if (context.Model.FindEntityType(typeof(OutboxMessage)) is null)

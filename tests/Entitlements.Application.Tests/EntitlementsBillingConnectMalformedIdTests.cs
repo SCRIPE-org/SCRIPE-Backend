@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
@@ -9,7 +9,7 @@ using Entitlements.Application.Commands.Billing.CreatePaymentLink;
 using Entitlements.Application.Commands.Billing.SendInvoiceEmail;
 using Entitlements.Application.Commands.Connect.CreateConnectAccount;
 using Entitlements.Application.Commands.Connect.RefreshOnboardingLink;
-using Entitlements.Application.Commands.Connect.SyncMyAccount;
+using Entitlements.Application.Commands.Connect.SyncCurrentTenantConnectAccount;
 using Entitlements.Application.Commands.Connect.UpdateTenantCommissionRate;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -150,9 +150,9 @@ public sealed class EntitlementsBillingConnectMalformedIdTests
 
     [Theory]
     [MemberData(nameof(BadIds))]
-    public async Task SyncMyAccount_ReturnsValidationError_NotThrow(string badId)
+    public async Task SyncCurrentTenantConnectAccount_ReturnsValidationError_NotThrow(string badId)
     {
-        var handler = new SyncMyAccountCommandHandler(
+        var handler = new SyncCurrentTenantConnectAccountCommandHandler(
             Substitute.For<ITenantStripeAccountRepository>(),
             Substitute.For<IStripeConnectService>(),
             Substitute.For<IEditionRepository>(),
@@ -162,9 +162,9 @@ public sealed class EntitlementsBillingConnectMalformedIdTests
             Substitute.For<IEntitlementsUnitOfWork>(),
             Localizer(),
             Substitute.For<ITenantInfoResolver>(),
-            Substitute.For<ILogger<SyncMyAccountCommandHandler>>()
+            Substitute.For<ILogger<SyncCurrentTenantConnectAccountCommandHandler>>()
         );
-        var command = new SyncMyAccountCommand(badId);
+        var command = new SyncCurrentTenantConnectAccountCommand(badId);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
         await act.Should().NotThrowAsync();

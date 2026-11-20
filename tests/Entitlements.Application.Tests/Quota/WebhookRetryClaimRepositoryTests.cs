@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Entitlements.Domain.Entities;
 using Entitlements.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;

@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -450,7 +450,10 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
         result
             .Value.CustomFieldValueFailures.Select(f => f.RowId)
             .Should()
-            .BeEquivalentTo(new[] { firstId, secondId });
+            .BeEquivalentTo(
+                new[] { firstId, secondId },
+                options => options.IgnoringCollectionOrder()
+            );
         result
             .Value.CustomFieldValueFailures.Should()
             .OnlyContain(f => f.ErrorMessage == "simulated batch failure");

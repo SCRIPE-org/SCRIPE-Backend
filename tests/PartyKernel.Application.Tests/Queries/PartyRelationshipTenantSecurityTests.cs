@@ -19,20 +19,15 @@ public sealed class PartyRelationshipTenantSecurityTests
     public async Task List_RequiresTenantAndPassesTenantToRepository()
     {
         var repository = Substitute.For<IPartyRelationshipRepository>();
-        var mapper = Substitute.For<IMapper>();
+        var ids = new SecureIdMapper(new TestSecureIdCodec());
         var currentUser = Substitute.For<ICurrentUser>();
         var tenantId = Guid.NewGuid();
         currentUser.TenantId.Returns(tenantId);
         repository
             .GetPagedAsync(tenantId, 1, 20, null, Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<Relationship>)Array.Empty<Relationship>(), 0));
-        mapper
-            .Map<List<PartyKernel.Application.DTOs.PartyRelationshipListResponse>>(
-                Arg.Any<IReadOnlyList<Relationship>>()
-            )
-            .Returns([]);
 
-        var handler = new GetPartyRelationshipsQueryHandler(repository, mapper, currentUser);
+        var handler = new GetPartyRelationshipsQueryHandler(repository, ids, currentUser);
         var result = await handler.Handle(
             new GetPartyRelationshipsQuery(1, 20, null),
             CancellationToken.None
@@ -51,7 +46,7 @@ public sealed class PartyRelationshipTenantSecurityTests
         var currentUser = Substitute.For<ICurrentUser>();
         var handler = new GetPartyRelationshipsQueryHandler(
             repository,
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new TestSecureIdCodec()),
             currentUser
         );
 
@@ -87,7 +82,7 @@ public sealed class PartyRelationshipTenantSecurityTests
         var handler = new GetPartyRelationshipByIdQueryHandler(
             repository,
             currentUser,
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new TestSecureIdCodec()),
             localizer
         );
 

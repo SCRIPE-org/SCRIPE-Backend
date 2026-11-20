@@ -9,6 +9,9 @@ namespace Identity.Application.Commands.Account;
 public sealed class CreateAccountPlanActionCommandValidator
     : AbstractValidator<CreateAccountPlanActionCommand>
 {
+    /// <summary>
+    /// Initializes validation rules for <see cref="CreateAccountPlanActionCommand"/>.
+    /// </summary>
     public CreateAccountPlanActionCommandValidator()
     {
         RuleFor(v => v.IdempotencyKey).MaximumLength(IdempotencyConstants.MaxKeyLength);

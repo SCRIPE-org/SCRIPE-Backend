@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Microsoft.Extensions.Logging;
@@ -48,16 +48,12 @@ public sealed class BookingHoldExpiryJobTests
     {
         _unitOfWork
             .ExecuteInTransactionAsync(
-                Arg.Any<
-                    Func<CancellationToken, Task<Result<BookingHoldExpiryJob.ExpiryOutcome>>>
-                >(),
+                Arg.Any<Func<CancellationToken, Task<Result<ExpiryOutcome>>>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(async callInfo =>
             {
-                var op = callInfo.Arg<
-                    Func<CancellationToken, Task<Result<BookingHoldExpiryJob.ExpiryOutcome>>>
-                >();
+                var op = callInfo.Arg<Func<CancellationToken, Task<Result<ExpiryOutcome>>>>();
                 var ct = callInfo.Arg<CancellationToken>();
                 try
                 {
@@ -188,9 +184,7 @@ public sealed class BookingHoldExpiryJobTests
         await _unitOfWork
             .DidNotReceive()
             .ExecuteInTransactionAsync(
-                Arg.Any<
-                    Func<CancellationToken, Task<Result<BookingHoldExpiryJob.ExpiryOutcome>>>
-                >(),
+                Arg.Any<Func<CancellationToken, Task<Result<ExpiryOutcome>>>>(),
                 Arg.Any<CancellationToken>()
             );
     }

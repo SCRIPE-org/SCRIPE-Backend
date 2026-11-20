@@ -23,6 +23,9 @@ public sealed class TenantUrlResolver : ITenantUrlResolver
     private readonly TenancySettings _tenancySettings;
     private readonly IHostEnvironment? _env;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="TenantUrlResolver"/>.
+    /// </summary>
     public TenantUrlResolver(
         ITenantDomainRepository domainRepo,
         IOptions<TenancySettings> tenancySettings,

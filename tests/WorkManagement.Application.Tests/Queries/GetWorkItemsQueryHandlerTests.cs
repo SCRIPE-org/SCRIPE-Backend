@@ -1,5 +1,6 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mapper;
-using AwesomeAssertions;
+using AstraFlow.Testing;
 using NSubstitute;
 using WorkManagement.Application.DTOs;
 using WorkManagement.Application.Queries;
@@ -13,12 +14,14 @@ using Entity = WorkManagement.Domain.Entities.WorkItem;
 public sealed class GetWorkItemsQueryHandlerTests
 {
     private readonly IWorkItemRepository _repository = Substitute.For<IWorkItemRepository>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly TestSecureIdCodec _codec = new();
+    private readonly SecureIdMapper _ids;
     private readonly GetWorkItemsQueryHandler _handler;
 
     public GetWorkItemsQueryHandlerTests()
     {
-        _handler = new GetWorkItemsQueryHandler(_repository, _mapper);
+        _ids = new SecureIdMapper(_codec);
+        _handler = new GetWorkItemsQueryHandler(_repository, _ids);
     }
 
     [Fact]
@@ -26,6 +29,8 @@ public sealed class GetWorkItemsQueryHandlerTests
     {
         // Arrange
         var query = new GetWorkItemsQuery(Page: 1, PageSize: 20);
+        var createdAt = DateTime.UtcNow;
+        var secondCreatedAt = createdAt.AddMinutes(1);
         var items = new List<Entity>
         {
             new()
@@ -34,6 +39,7 @@ public sealed class GetWorkItemsQueryHandlerTests
                 Title = "Prepare training plan",
                 Status = WorkItemStatus.Todo,
                 Priority = WorkItemPriority.Normal,
+                CreatedAt = createdAt,
             },
             new()
             {
@@ -41,12 +47,13 @@ public sealed class GetWorkItemsQueryHandlerTests
                 Title = "Review U12 roster",
                 Status = WorkItemStatus.Done,
                 Priority = WorkItemPriority.High,
+                CreatedAt = secondCreatedAt,
             },
         };
         var dtos = new List<WorkItemListResponse>
         {
             new(
-                "enc-1",
+                _ids.Encrypt(items[0].Id),
                 "Prepare training plan",
                 WorkItemStatus.Todo,
                 WorkItemPriority.Normal,
@@ -54,10 +61,10 @@ public sealed class GetWorkItemsQueryHandlerTests
                 null,
                 null,
                 true,
-                DateTime.UtcNow
+                createdAt
             ),
             new(
-                "enc-2",
+                _ids.Encrypt(items[1].Id),
                 "Review U12 roster",
                 WorkItemStatus.Done,
                 WorkItemPriority.High,
@@ -65,15 +72,13 @@ public sealed class GetWorkItemsQueryHandlerTests
                 null,
                 null,
                 true,
-                DateTime.UtcNow
+                secondCreatedAt
             ),
         };
 
         _repository
             .GetPagedAsync(1, 20, null, null, Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<Entity>)items, items.Count));
-        _mapper.Map<List<WorkItemListResponse>>(items).Returns(dtos);
-
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
 
@@ -95,8 +100,6 @@ public sealed class GetWorkItemsQueryHandlerTests
         _repository
             .GetPagedAsync(1, 20, null, null, Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<Entity>)items, 0));
-        _mapper.Map<List<WorkItemListResponse>>(items).Returns(new List<WorkItemListResponse>());
-
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
 
@@ -127,8 +130,6 @@ public sealed class GetWorkItemsQueryHandlerTests
         _repository
             .GetPagedAsync(2, 10, "training", "party.person", Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<Entity>)items, 0));
-        _mapper.Map<List<WorkItemListResponse>>(items).Returns(new List<WorkItemListResponse>());
-
         var result = await _handler.Handle(query, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
@@ -146,8 +147,6 @@ public sealed class GetWorkItemsQueryHandlerTests
         _repository
             .GetPagedAsync(1, 20, null, null, Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<Entity>)items, 0));
-        _mapper.Map<List<WorkItemListResponse>>(items).Returns(new List<WorkItemListResponse>());
-
         var result = await _handler.Handle(query, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();

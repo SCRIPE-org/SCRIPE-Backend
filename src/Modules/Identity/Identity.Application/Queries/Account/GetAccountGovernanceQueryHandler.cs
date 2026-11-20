@@ -26,6 +26,9 @@ public sealed class GetAccountGovernanceQueryHandler
     private readonly ILocalizer _l;
     private readonly IFeatureChecker? _featureChecker;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetAccountGovernanceQueryHandler"/>.
+    /// </summary>
     public GetAccountGovernanceQueryHandler(
         ICurrentUser currentUser,
         IAdminRepository adminRepository,
@@ -45,6 +48,9 @@ public sealed class GetAccountGovernanceQueryHandler
         _featureChecker = featureChecker;
     }
 
+    /// <summary>
+    /// Loads effective permissions, role personas, allowed branches, and authority delegations.
+    /// </summary>
     public async Task<Result<AccountGovernanceDto>> Handle(
         GetAccountGovernanceQuery request,
         CancellationToken ct
@@ -58,13 +64,11 @@ public sealed class GetAccountGovernanceQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         var mapped = _mapper.Map<AdminResponse>(admin);
-        var delegations = await _sovereignRepository.GetDelegationsAsync(
-            adminId,
-            admin.TenantId,
-            ct
-        );
-        var personas = await _sovereignRepository.GetTenantRolePersonasAsync(admin.TenantId, ct);
-        var memberships = await _sovereignRepository.GetClubMembershipsAsync(adminId, ct);
+        var delegations =
+            (await _sovereignRepository.GetDelegationsAsync(adminId, admin.TenantId, ct)) ?? [];
+        var personas =
+            (await _sovereignRepository.GetTenantRolePersonasAsync(admin.TenantId, ct)) ?? [];
+        var memberships = (await _sovereignRepository.GetClubMembershipsAsync(adminId, ct)) ?? [];
 
         var primaryRoleName =
             mapped.Roles.FirstOrDefault()?.RoleNameEn

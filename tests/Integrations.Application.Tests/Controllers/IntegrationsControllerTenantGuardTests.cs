@@ -41,7 +41,7 @@ public sealed class IntegrationsControllerTenantGuardTests
 
         var actionResult = await _controller.CreateApiKey(request, CancellationToken.None);
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Which;
         objectResult.StatusCode.Should().Be(StatusCodes.Status401Unauthorized);
 
         // The real bug: previously this would silently proceed with Guid.Empty as the "tenant"
@@ -58,7 +58,7 @@ public sealed class IntegrationsControllerTenantGuardTests
 
         var actionResult = await _controller.GetApiKeys(1, 20, CancellationToken.None);
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Which;
         objectResult.StatusCode.Should().Be(StatusCodes.Status401Unauthorized);
 
         // Previously this would silently query against Guid.Empty and return an empty page,
@@ -87,7 +87,7 @@ public sealed class IntegrationsControllerTenantGuardTests
 
         actionResult
             .Should()
-            .BeAssignableTo<ObjectResult>()
+            .BeAssignableToAndWhich<ObjectResult>()
             .Which.StatusCode.Should()
             .Be(StatusCodes.Status201Created);
         await _mediator

@@ -9,6 +9,10 @@ namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 /// </summary>
 public class BookingHoldConfiguration : IEntityTypeConfiguration<BookingHold>
 {
+    /// <summary>
+    /// Configures the database schema and indexes for <see cref="BookingHold"/>.
+    /// </summary>
+    /// <param name="builder">Entity type builder for <see cref="BookingHold"/>.</param>
     public void Configure(EntityTypeBuilder<BookingHold> builder)
     {
         builder.ToTable("BookingHolds");

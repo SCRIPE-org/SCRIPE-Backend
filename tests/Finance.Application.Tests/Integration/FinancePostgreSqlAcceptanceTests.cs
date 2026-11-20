@@ -1,6 +1,6 @@
 using System.Net;
 using System.Text.Json;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;

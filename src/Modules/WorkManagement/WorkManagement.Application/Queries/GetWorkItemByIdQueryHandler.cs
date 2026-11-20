@@ -4,6 +4,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using WorkManagement.Application.DTOs;
+using WorkManagement.Application.Mapping;
 using WorkManagement.Domain.Interfaces;
 
 namespace WorkManagement.Application.Queries;
@@ -16,19 +17,19 @@ public sealed class GetWorkItemByIdQueryHandler
 {
     private readonly IWorkItemRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
 
     public GetWorkItemByIdQueryHandler(
         IWorkItemRepository repository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
+        SecureIdMapper ids,
         ILocalizer localizer
     )
     {
         _repository = repository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
         _l = localizer;
     }
 
@@ -53,6 +54,6 @@ public sealed class GetWorkItemByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("workItem"));
         }
 
-        return _mapper.Map<WorkItemResponse>(entity);
+        return entity.ToResponse(_ids);
     }
 }

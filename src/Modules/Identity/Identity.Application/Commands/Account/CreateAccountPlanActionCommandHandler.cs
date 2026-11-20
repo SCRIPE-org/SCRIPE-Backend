@@ -24,6 +24,9 @@ public sealed class CreateAccountPlanActionCommandHandler
     private readonly ISender _sender;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="CreateAccountPlanActionCommandHandler"/>.
+    /// </summary>
     public CreateAccountPlanActionCommandHandler(
         ICurrentUser currentUser,
         ISovereignAccountRepository sovereignRepository,
@@ -41,6 +44,9 @@ public sealed class CreateAccountPlanActionCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Executes a plan workflow action such as rotating the support verification PIN.
+    /// </summary>
     public async Task<Result<AccountPlanDto>> Handle(
         CreateAccountPlanActionCommand request,
         CancellationToken ct
@@ -49,19 +55,35 @@ public sealed class CreateAccountPlanActionCommandHandler
         if (_currentUser.Id is not Guid adminId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
-        var p = request.Payload;
-        var secProfile = await _sovereignRepository.GetOrCreateSecurityProfileAsync(
-            adminId,
-            _currentUser.TenantId,
-            ct
-        );
+        if (!_currentUser.TenantId.HasValue || _currentUser.TenantId.Value == Guid.Empty)
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Platform Sovereign administrators do not hold a commercial SaaS tenant plan or tenant support escalation PIN."
+            );
+        }
 
+        var p = request.Payload;
         if (string.Equals(p.ActionType, "RotateSupportPin", StringComparison.OrdinalIgnoreCase))
         {
-            var pin = RandomNumberGenerator.GetInt32(100000, 999999);
+            var secProfile = await _sovereignRepository.GetOrCreateSecurityProfileAsync(
+                adminId,
+                _currentUser.TenantId,
+                ct
+            );
+
+            var pin = RandomNumberGenerator.GetInt32(100000, 1000000);
             secProfile.SupportVerificationPin = $"{pin / 1000:000}-{pin % 1000:000}";
             secProfile.SupportPinExpiresAtUtc = DateTime.UtcNow.AddMinutes(15);
-            await _unitOfWork.SaveChangesAsync(ct);
+            secProfile.AdvanceRowVersion();
+
+            var conflict = await AccountConcurrencyHelper.SaveChangesOrConflictAsync(
+                _unitOfWork,
+                "Your security profile was modified by another session while rotating the support PIN.",
+                ct
+            );
+            if (conflict is not null)
+                return conflict;
         }
 
         await _auditService.LogSecurityEventAsync(

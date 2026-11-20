@@ -68,6 +68,13 @@ public interface ICurrentUser
     Guid? ContextTenantId { get; }
 
     /// <summary>
+    /// Whether the active <see cref="ContextTenantId"/> was established via a standing
+    /// tenant membership (<c>MembershipMode</c>) rather than parent/platform drill-down.
+    /// Standing membership grants access solely to the explicit member tenant, never descendants.
+    /// </summary>
+    bool IsMembershipContext => false;
+
+    /// <summary>
     /// The effective tenant ID for data operations.
     /// Returns ContextTenantId if set (for system admins), otherwise TenantId.
     /// </summary>

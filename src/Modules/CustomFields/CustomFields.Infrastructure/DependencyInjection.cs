@@ -187,6 +187,11 @@ public static class DependencyInjection
             Compliance.CustomFieldsUserDataAnonymizer
         >();
 
+        services.AddScoped<
+            Core.Application.DataExchange.ICustomFieldBatchDataExchangeBridge,
+            Services.CustomFieldBatchDataExchangeBridge
+        >();
+
         return services;
     }
 }

@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using NSubstitute;
 using PartyKernel.Application.DTOs;
+using PartyKernel.Application.Mapping;
 using PartyKernel.Application.Queries;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Interfaces;
@@ -14,7 +15,7 @@ public sealed class GetContactPointsQueryHandlerTests
 {
     private readonly IContactPointRepository _repository =
         Substitute.For<IContactPointRepository>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly SecureIdMapper _ids = new(new TestSecureIdCodec());
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IRestrictedFieldsResolver _restrictions =
         Substitute.For<IRestrictedFieldsResolver>();
@@ -26,12 +27,7 @@ public sealed class GetContactPointsQueryHandlerTests
         _restrictions
             .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
-        _handler = new GetContactPointsQueryHandler(
-            _repository,
-            _mapper,
-            _currentUser,
-            _restrictions
-        );
+        _handler = new GetContactPointsQueryHandler(_repository, _ids, _currentUser, _restrictions);
     }
 
     [Fact]
@@ -46,18 +42,6 @@ public sealed class GetContactPointsQueryHandlerTests
         _repository
             .GetPagedAsync(1, 20, null, Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<ContactPoint>)[entity], 1));
-        _mapper
-            .Map<List<ContactPointListResponse>>(Arg.Any<IReadOnlyList<ContactPoint>>())
-            .Returns([
-                new(
-                    "opaque-contact-id",
-                    "opaque-party-id",
-                    "Email",
-                    entity.Value,
-                    false,
-                    DateTime.UtcNow
-                ),
-            ]);
         _restrictions
             .GetRestrictedFieldsAsync("contact-points", Arg.Any<CancellationToken>())
             .Returns(

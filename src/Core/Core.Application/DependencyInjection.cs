@@ -1,3 +1,4 @@
+using System.Reflection;
 using AstraFlow.Diagnostics;
 using AstraFlow.FluentValidation;
 using AstraFlow.Mapper;
@@ -20,9 +21,8 @@ namespace Core.Application;
 
 /// <summary>
 /// Extension methods for registering Core.Application services.
-/// Fully upgraded to AstraFlow v1.6.0: builder-based mediator, convention mapping
-/// profiles, explicit NotificationPublishOptions, stream behaviors, and
-/// pre/post/exception processors.
+/// Uses AstraFlow 2.4.7 mediator registration with active assembly markers,
+/// explicit pipeline configuration, convention mapping profiles, and generated mapper metadata.
 /// </summary>
 public static class ApplicationServiceExtensions
 {
@@ -65,59 +65,86 @@ public static class ApplicationServiceExtensions
         services.AddScoped<IIdempotencyContext, IdempotencyContext>();
         services.AddScoped(typeof(IdempotencyBehavior<,>));
 
-        // ── AstraFlow Mediator (v1.6.0 builder-based registration) ────────────
+        // ── AstraFlow Mediator 2.4.7 (generated registrations, explicit pipeline) ──
         // ORDERING IS SECURITY-CRITICAL. Post-handler unwinds in reverse.
         // DO NOT reorder without a full security review.
-        services.AddAstraFlowMediator(builder =>
+        var generatedMediatorRegistrarAssembly = handlerAssemblyMarkerTypes
+            .Select(markerType => markerType.Assembly)
+            .FirstOrDefault(assembly =>
+                string.Equals(assembly.GetName().Name, "API", StringComparison.Ordinal)
+            );
+        Type[] mediatorAssemblyMarkers = generatedMediatorRegistrarAssembly is null
+            ? [typeof(ApplicationServiceExtensions), .. handlerAssemblyMarkerTypes]
+            : [];
+
+        services.AddAstraFlowMediator(
+            builder =>
+            {
+                // ── Pipeline Behaviors (pre-handler order) ─────────────────────
+                // 1. Logging     — outermost: captures full request lifecycle
+                builder.AddOpenBehavior(typeof(LoggingBehavior<,>));
+
+                // 2. Validation  — reject invalid input before touching domain
+                //                  (hydrates IdempotencyKey from IIdempotencyContext before validating)
+                builder.AddOpenBehavior(typeof(ValidationBehavior<,>));
+
+                // 3. FeatureCheck — edition/quota gate before business logic
+                builder.AddOpenBehavior(typeof(FeatureCheckBehavior<,>));
+
+                // 4. FieldRestriction — gate against writing a field the caller cannot read, before any mutation
+                builder.AddOpenBehavior(typeof(FieldRestrictionEnforcementBehavior<,>));
+
+                // 5. WebhookDispatch — fire-after-success dispatch on writes (skips idempotent replays)
+                builder.AddOpenBehavior(typeof(WebhookDispatchBehavior<,>));
+
+                // 6. Caching     — innermost: cache hit bypasses handler entirely;
+                //                  mutating commands delegate through IdempotencyBehavior<,>
+                builder.AddOpenBehavior(typeof(CachingBehavior<,>));
+
+                // ── Pre-Processors (registered on IServiceCollection directly for open generic) ─
+                services.AddScoped(
+                    typeof(IRequestPreProcessor<>),
+                    typeof(RequestTimingPreProcessor<>)
+                );
+                services.AddScoped(
+                    typeof(IRequestPreProcessor<>),
+                    typeof(IdempotencyPreProcessor<>)
+                );
+
+                // ── Post-Processors ────────────────────────────────────────────
+                services.AddScoped(
+                    typeof(IRequestPostProcessor<>),
+                    typeof(CacheWarmingPostProcessor<>)
+                );
+
+                // ── Exception Actions ──────────────────────────────────────────
+                services.AddScoped(
+                    typeof(IRequestExceptionAction<,,>),
+                    typeof(ExceptionMetricsAction<,,>)
+                );
+
+                // ── Exception Handlers ─────────────────────────────────────────
+                services.AddScoped(
+                    typeof(IRequestExceptionHandler<,,>),
+                    typeof(DomainExceptionHandler<,,>)
+                );
+
+                // ── Stream Pipeline Behaviors ──────────────────────────────────
+                builder.AddOpenStreamBehavior(typeof(StreamLoggingBehavior<,>));
+            },
+            mediatorAssemblyMarkers
+        );
+
+        if (generatedMediatorRegistrarAssembly is not null)
         {
-            // ── Pipeline Behaviors (pre-handler order) ─────────────────────
-            // 1. Logging     — outermost: captures full request lifecycle
-            builder.AddOpenBehavior(typeof(LoggingBehavior<,>));
-
-            // 2. Validation  — reject invalid input before touching domain
-            //                  (hydrates IdempotencyKey from IIdempotencyContext before validating)
-            builder.AddOpenBehavior(typeof(ValidationBehavior<,>));
-
-            // 3. FeatureCheck — edition/quota gate before business logic
-            builder.AddOpenBehavior(typeof(FeatureCheckBehavior<,>));
-
-            // 4. FieldRestriction — gate against writing a field the caller cannot read, before any mutation
-            builder.AddOpenBehavior(typeof(FieldRestrictionEnforcementBehavior<,>));
-
-            // 5. WebhookDispatch — fire-after-success dispatch on writes (skips idempotent replays)
-            builder.AddOpenBehavior(typeof(WebhookDispatchBehavior<,>));
-
-            // 6. Caching     — innermost: cache hit bypasses handler entirely;
-            //                  mutating commands delegate through IdempotencyBehavior<,>
-            builder.AddOpenBehavior(typeof(CachingBehavior<,>));
-
-            // ── Pre-Processors (registered on IServiceCollection directly for open generic) ─
-            services.AddScoped(typeof(IRequestPreProcessor<>), typeof(RequestTimingPreProcessor<>));
-            services.AddScoped(typeof(IRequestPreProcessor<>), typeof(IdempotencyPreProcessor<>));
-
-            // ── Post-Processors ────────────────────────────────────────────
-            services.AddScoped(
-                typeof(IRequestPostProcessor<>),
-                typeof(CacheWarmingPostProcessor<>)
+            RegisterActiveGeneratedMediatorRegistrations(
+                services,
+                generatedMediatorRegistrarAssembly,
+                handlerAssemblyMarkerTypes
             );
+        }
 
-            // ── Exception Actions ──────────────────────────────────────────
-            services.AddScoped(
-                typeof(IRequestExceptionAction<,,>),
-                typeof(ExceptionMetricsAction<,,>)
-            );
-
-            // ── Exception Handlers ─────────────────────────────────────────
-            services.AddScoped(
-                typeof(IRequestExceptionHandler<,,>),
-                typeof(DomainExceptionHandler<,,>)
-            );
-
-            // ── Stream Pipeline Behaviors ──────────────────────────────────
-            builder.AddOpenStreamBehavior(typeof(StreamLoggingBehavior<,>));
-        });
-
-        // ── Notification publish strategy (AstraFlow v2.3.0 Concurrency Safety) ────
+        // ── Notification publish strategy (AstraFlow 2.4.7+ concurrency safety) ───
         // Sequential strategy is mandatory to eliminate EF Core DbContext thread-safety races
         // when multiple handlers in the same request scope access scoped repositories.
         // Continue failure policy: all handlers run even if one fails.
@@ -160,6 +187,9 @@ public static class ApplicationServiceExtensions
             sp.GetRequiredService<SecureIdEncryptResolver>()
         );
 
+        // Register the base mapper before convention mapping profiles, as required by AstraFlow 2.4.7.
+        services.AddAstraFlowMapper(handlerAssemblyMarkerTypes);
+
         services.AddAstraFlowConventionMapping(
             catalog =>
             {
@@ -194,33 +224,32 @@ public static class ApplicationServiceExtensions
             },
             options =>
             {
-                // AstraFlow v1.6.0 StrictMode (default: true) promotes ALL convention
-                // mapping findings — including AFC002 warnings (unmapped source members) —
-                // to fatal errors at startup.
+                // SCRIPE keeps convention mapping findings—including AFC001, AFC002,
+                // AFC006, and AFC007—in diagnostics as non-fatal warnings during this
+                // transition. These findings do not fail startup with StrictMode=false.
                 //
-                // Per official docs (convention-mapping.md § "Strict Mode"):
-                //   "Disable it only when a transition needs warnings without failure."
-                // Per troubleshooting.md § "AFC001 Or AFC002":
-                //   "Add an exact member, configure Ignore(...), use Include(...),
-                //    or set StrictMode = false."
-                //
-                // SCRIPE intentionally excludes audit fields (DeletedAt, CreatedBy, etc.),
-                // navigation properties (Edition, Tenant, etc.), and sensitive fields
-                // (PasswordHash, TwoFactorSecret, etc.) from DTOs by design — AFC002
-                // warnings for these are expected and correct. StrictMode=false keeps
-                // AFC002 as non-fatal warnings while destination-side validation
-                // (AFC001, AFC010-AFC013) still applies normally.
+                // Audit fields, navigation properties, and sensitive fields are intentionally
+                // omitted from DTOs. The sensitive-member guard remains deny-by-default:
+                // no permissive sensitive-member override is configured here.
                 options.StrictMode = false;
-                // AFC004 Defense (AstraFlow 2.0.0+): Disable fatal startup exception on sensitive property patterns
-                // (PasswordHash, TwoFactorSecret, SecurityStamp, etc.) detected during convention scans.
-                options.RequireExplicitSensitiveMemberAllow = false;
             }
         );
 
-        // Register the base mapper (explicit rules + projections)
-        services.AddAstraFlowMapper(handlerAssemblyMarkerTypes);
+        // Generated mapper metadata is supplemental to the runtime mapping catalog.
+        // Register it after AddAstraFlowMapper and before diagnostics snapshots DI.
+        services.AddAstraFlowGeneratedMapperMetadata();
+        foreach (var assembly in GetGeneratedApplicationAssemblies(handlerAssemblyMarkerTypes))
+        {
+            InvokeGeneratedRegistration(
+                services,
+                assembly,
+                "AstraFlow.Mapper.AstraFlowGeneratedMapperMetadataRegistration",
+                "AddAstraFlowGeneratedMapperMetadata",
+                "mapper metadata"
+            );
+        }
 
-        // ── AstraFlow Diagnostics (v1.6.0) ─────────────────────────────────────
+        // ── AstraFlow Diagnostics (2.4.7) ──────────────────────────────────────
         var diagnosticsOptions =
             configuration
                 ?.GetSection(ScripeAstraFlowDiagnosticsOptions.SectionName)
@@ -269,15 +298,104 @@ public static class ApplicationServiceExtensions
 
         // ── Domain Event Publisher ─────────────────────────────────────────────
         services.AddScoped<Events.IDomainEventPublisher, Events.ScripeDomainEventPublisher>();
-        services.AddScoped<
-            AstraFlow.Mediator.INotificationHandler<Events.DomainEventNotification<Core.Domain.Events.EntityChangeAuditCommittedEvent>>,
-            Events.EntityChangeAuditCommittedEventHandler
-        >();
-
         // ── Memory Cache ───────────────────────────────────────────────────────
         services.AddMemoryCache();
 
         return services;
+    }
+
+    private static IEnumerable<Assembly> GetGeneratedApplicationAssemblies(
+        IEnumerable<Type> handlerAssemblyMarkerTypes
+    )
+    {
+        return handlerAssemblyMarkerTypes
+            .Select(markerType => markerType.Assembly)
+            .Distinct()
+            .Where(assembly =>
+            {
+                var name = assembly.GetName().Name;
+                return name?.EndsWith(".Application", StringComparison.Ordinal) == true;
+            });
+    }
+
+    private static void RegisterActiveGeneratedMediatorRegistrations(
+        IServiceCollection services,
+        Assembly apiAssembly,
+        IEnumerable<Type> activeMarkerTypes
+    )
+    {
+        var registrationMethod = apiAssembly
+            .GetType(
+                "AstraFlow.Mediator.AstraFlowGeneratedMediatorRegistration",
+                throwOnError: false
+            )
+            ?.GetMethod("AddAstraFlowGeneratedMediatorRegistrations", [typeof(IServiceCollection)]);
+
+        if (registrationMethod is null)
+        {
+            throw new InvalidOperationException(
+                $"AstraFlow.Generators did not emit mediator registrations for active API assembly '{apiAssembly.GetName().Name}'. "
+                    + "Ensure the API project references AstraFlow.Generators as a private analyzer and rebuild it."
+            );
+        }
+
+        // The API generator currently emits handlers from every referenced project. Build that
+        // output once in isolation, then retain only concrete registrations owned by Core or
+        // an active module marker. Fail closed if the generator ever emits a different shape.
+        var generatedRegistrations = new ServiceCollection();
+        registrationMethod.Invoke(null, [generatedRegistrations]);
+
+        var activeAssemblies = activeMarkerTypes
+            .Select(markerType => markerType.Assembly)
+            .Append(typeof(ApplicationServiceExtensions).Assembly)
+            .ToHashSet();
+        var seenRegistrations = new HashSet<(Type Service, Type Implementation)>();
+
+        foreach (var descriptor in generatedRegistrations)
+        {
+            if (descriptor.ImplementationType is not { } implementationType)
+            {
+                throw new InvalidOperationException(
+                    "AstraFlow generated mediator registrations must use concrete ImplementationType descriptors. "
+                        + $"Unsupported descriptor for '{descriptor.ServiceType.FullName}'."
+                );
+            }
+
+            if (!seenRegistrations.Add((descriptor.ServiceType, implementationType)))
+            {
+                throw new InvalidOperationException(
+                    "AstraFlow generated mediator output contains a duplicate registration for "
+                        + $"'{descriptor.ServiceType.FullName}' implemented by '{implementationType.FullName}'."
+                );
+            }
+
+            if (activeAssemblies.Contains(implementationType.Assembly))
+                services.Add(descriptor);
+        }
+    }
+
+    private static void InvokeGeneratedRegistration(
+        IServiceCollection services,
+        Assembly assembly,
+        string registrationTypeName,
+        string registrationMethodName,
+        string registrationKind
+    )
+    {
+        var registrationMethod = assembly
+            .GetType(registrationTypeName, throwOnError: false)
+            ?.GetMethod(registrationMethodName, [typeof(IServiceCollection)]);
+
+        if (registrationMethod is null)
+        {
+            throw new InvalidOperationException(
+                $"AstraFlow.Generators did not emit the required {registrationKind} registration "
+                    + $"for active assembly '{assembly.GetName().Name}'. Ensure the project references "
+                    + "AstraFlow.Generators as a private analyzer and rebuild it."
+            );
+        }
+
+        registrationMethod.Invoke(null, [services]);
     }
 }
 

@@ -1,10 +1,11 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mapper;
-using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using NSubstitute;
 using PartyKernel.Application.DTOs;
+using PartyKernel.Application.Mapping;
 using PartyKernel.Application.Queries;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Enums;
@@ -18,7 +19,7 @@ public sealed class GetContactPointByIdQueryHandlerTests
 {
     private readonly IContactPointRepository _repository =
         Substitute.For<IContactPointRepository>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly SecureIdMapper _ids = new(new TestSecureIdCodec());
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
@@ -33,7 +34,7 @@ public sealed class GetContactPointByIdQueryHandlerTests
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
         _handler = new GetContactPointByIdQueryHandler(
             _repository,
-            _mapper,
+            _ids,
             _l,
             _currentUser,
             _restrictedFieldsResolver
@@ -52,16 +53,6 @@ public sealed class GetContactPointByIdQueryHandlerTests
             Value = "private@example.test",
         };
         _repository.GetByIdReadOnlyAsync(id, Arg.Any<CancellationToken>()).Returns(entity);
-        var expected = new ContactPointResponse(
-            "opaque-contact-id",
-            "opaque-party-id",
-            "Email",
-            entity.Value,
-            false,
-            DateTime.UtcNow,
-            null
-        );
-        _mapper.Map<ContactPointResponse>(entity).Returns(expected);
         _restrictedFieldsResolver
             .GetRestrictedFieldsAsync("contact-points", Arg.Any<CancellationToken>())
             .Returns(
@@ -102,20 +93,11 @@ public sealed class GetContactPointByIdQueryHandlerTests
             Value = "layla.haddad@sahara-sports.eg",
             IsPrimary = true,
         };
-        var expectedResponse = new ContactPointResponse(
-            "encrypted-contact-point-id",
-            $"encrypted-{partyId}",
-            "Email",
-            "layla.haddad@sahara-sports.eg",
-            true,
-            DateTime.UtcNow,
-            null
-        );
+        var expectedResponse = existingEntity.ToResponse(_ids);
 
         _repository
             .GetByIdReadOnlyAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(existingEntity);
-        _mapper.Map<ContactPointResponse>(existingEntity).Returns(expectedResponse);
 
         var result = await _handler.Handle(query, CancellationToken.None);
 

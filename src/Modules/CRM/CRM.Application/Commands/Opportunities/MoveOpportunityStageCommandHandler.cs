@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
 using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
@@ -33,6 +34,11 @@ public sealed partial class MoveOpportunityStageCommandHandler
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
     private readonly ICrmSalesActivityRepository? _activityRepository;
     private readonly IWorkflowEngine _workflowEngine;
+    private readonly ICrmAccountPartyRefRepository? _accountPartyRefRepository;
+    private readonly ICrmPartyReadService? _partyReadService;
+    private readonly ICrmContactPartyRefRepository? _contactPartyRefRepository;
+    private readonly ICrmTenantUserLookupReader? _tenantUserLookupReader;
+    private readonly ICrmFollowUpTaskService? _followUpTaskService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MoveOpportunityStageCommandHandler"/> class.
@@ -47,7 +53,12 @@ public sealed partial class MoveOpportunityStageCommandHandler
         IIdEncryptionService idEncryption,
         IRestrictedFieldsResolver restrictedFieldsResolver,
         ICrmSalesActivityRepository? activityRepository = null,
-        IWorkflowEngine? workflowEngine = null
+        IWorkflowEngine? workflowEngine = null,
+        ICrmAccountPartyRefRepository? accountPartyRefRepository = null,
+        ICrmPartyReadService? partyReadService = null,
+        ICrmContactPartyRefRepository? contactPartyRefRepository = null,
+        ICrmTenantUserLookupReader? tenantUserLookupReader = null,
+        ICrmFollowUpTaskService? followUpTaskService = null
     )
     {
         _opportunityRepository = opportunityRepository;
@@ -60,6 +71,11 @@ public sealed partial class MoveOpportunityStageCommandHandler
         _restrictedFieldsResolver = restrictedFieldsResolver;
         _activityRepository = activityRepository;
         _workflowEngine = workflowEngine ?? new UniversalWorkflowEngine();
+        _accountPartyRefRepository = accountPartyRefRepository;
+        _partyReadService = partyReadService;
+        _contactPartyRefRepository = contactPartyRefRepository;
+        _tenantUserLookupReader = tenantUserLookupReader;
+        _followUpTaskService = followUpTaskService;
     }
 
     /// <summary>
@@ -180,63 +196,65 @@ public sealed partial class MoveOpportunityStageCommandHandler
             }
         }
 
-        if (opportunity.IsClosed)
-        {
-            return Error.Validation(
-                "CRM_OPPORTUNITY_CLOSED",
-                "Cannot move stage on a closed opportunity."
-            );
-        }
-
-        if (CrmPipelineStage.IsLegacyTerminalStageKey(request.TargetStageKey))
-        {
-            return Error.Validation(
-                "CRM_STAGE_TERMINAL_USE_CLOSE_ENDPOINT",
-                "Closed Won and Closed Lost are terminal outcomes, use the close endpoint."
-            );
-        }
-
         var pipeline =
             await _pipelineRepository.GetByIdWithStagesAsync(opportunity.PipelineId, ct)
             ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
 
         var stages = pipeline.Stages.OrderBy(s => s.SortOrder).ToList();
-        var targetStage = stages.FirstOrDefault(s => s.StageKey == request.TargetStageKey);
-        if (targetStage == null)
+        var (targetStage, currentStage, effectiveFromStageKey, stageResolutionError) =
+            ResolveStages(pipeline, opportunity, request.TargetStageKey);
+        if (stageResolutionError is not null || targetStage is null)
         {
-            return Error.Validation(
-                "CRM_VALIDATION_FAILED",
-                $"Target stage '{request.TargetStageKey}' does not exist in pipeline."
-            );
+            return stageResolutionError
+                ?? Error.Validation("CRM_VALIDATION_FAILED", "Target stage is invalid.");
         }
 
-        if (targetStage.IsTerminalOutcome())
-        {
-            return Error.Validation(
-                "CRM_STAGE_TERMINAL_USE_CLOSE_ENDPOINT",
-                "Terminal stages (done/lost) must be finalized through the close endpoint."
-            );
-        }
-
-        var currentStage =
-            stages.FirstOrDefault(s => s.StageKey == opportunity.StageKey)
-            ?? stages.FirstOrDefault();
-
-        var fieldMutationError = ApplyAndSnapshotStageGateFields(opportunity, request);
+        var fieldMutationError = await ApplyAndSnapshotStageGateFieldsAsync(
+            opportunity,
+            request,
+            tenantId.Value,
+            ct
+        );
         if (fieldMutationError is not null)
         {
             return fieldMutationError;
         }
 
-        var gateError = ValidateStageExitGates(opportunity, stages, currentStage, targetStage);
+        var hasConfiguredTransitions = WorkflowPipelineMapper.HasConfiguredTransitions(pipeline);
+        var dealContactRoles = await _opportunityRepository.GetContactRolesAsync(
+            opportunity.Id,
+            ct
+        );
+        var gateError = ValidateStageExitGates(
+            opportunity,
+            stages,
+            currentStage,
+            targetStage,
+            hasConfiguredTransitions,
+            hasDealContactRole: dealContactRoles.Count > 0
+        );
         if (gateError is not null)
         {
             return gateError;
         }
 
-        var effectiveReason = !string.IsNullOrWhiteSpace(request.Reason)
+        var userProvidedReason = !string.IsNullOrWhiteSpace(request.Reason)
             ? request.Reason.Trim()
-            : request.StageTransitionNote?.Trim();
+            : (
+                !string.IsNullOrWhiteSpace(request.StageTransitionNote)
+                    ? request.StageTransitionNote.Trim()
+                    : (
+                        !string.IsNullOrWhiteSpace(request.CloseNotes)
+                            ? request.CloseNotes.Trim()
+                            : (
+                                !string.IsNullOrWhiteSpace(request.LossReasonCode)
+                                    ? request.LossReasonCode.Trim()
+                                    : null
+                            )
+                    )
+            );
+
+        var effectiveReason = userProvidedReason ?? "Moved stage via Kanban drag-and-drop";
 
         var (transitionError, transitionKind, usedOverride, evalResult) =
             await EvaluateStageTransitionAuthorizationAsync(
@@ -245,8 +263,10 @@ public sealed partial class MoveOpportunityStageCommandHandler
                 stages,
                 currentStage,
                 targetStage,
-                opportunity.StageKey,
+                effectiveFromStageKey,
+                userProvidedReason,
                 effectiveReason,
+                request.TransitionId,
                 ct
             );
 
@@ -256,118 +276,45 @@ public sealed partial class MoveOpportunityStageCommandHandler
         }
 
         var fromStageKey = opportunity.StageKey;
-        var fromStageLabelEn = opportunity.StageLabelEnSnapshot;
-        var fromStageLabelAr = opportunity.StageLabelArSnapshot;
+        var fromStageLabelEn =
+            opportunity.StageLabelEnSnapshot ?? currentStage?.LabelEn ?? fromStageKey;
+        var fromStageLabelAr = opportunity.StageLabelArSnapshot ?? currentStage?.LabelAr;
         var utcNow = DateTime.UtcNow;
-        var effectivePipelineVersion = pipeline.Version > 0 ? pipeline.Version : 1;
+        var fromStatus = opportunity.Status;
 
-        var history = new CrmOpportunityStageHistory
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId.Value,
-            OpportunityId = opportunity.Id,
-            PipelineId = pipeline.Id,
-            PipelineVersion = effectivePipelineVersion,
-            FromStageKey = fromStageKey,
-            ToStageKey = targetStage.StageKey,
-            FromStageLabelEnSnapshot = fromStageLabelEn,
-            FromStageLabelArSnapshot = fromStageLabelAr,
-            ToStageLabelEnSnapshot = targetStage.LabelEn,
-            ToStageLabelArSnapshot = targetStage.LabelAr,
-            FromStatus = OpportunityStatus.Open,
-            ToStatus = OpportunityStatus.Open,
-            TransitionKind = transitionKind,
-            UsedStageOverride = usedOverride,
-            Reason = effectiveReason,
-            ActorUserId = callerUserId.Value,
-            OccurredAtUtc = utcNow,
-        };
-
-        opportunity.MoveStage(
-            targetStage.Id,
-            targetStage.StageKey,
-            targetStage.LabelEn,
-            targetStage.LabelAr,
-            effectivePipelineVersion
-        );
-        _opportunityRepository.AddStageHistory(history);
-
-        await ExecuteWorkflowPostActionsAsync(
+        var executionError = await ExecuteStageChangeAndPostActionsAsync(
             opportunity,
+            pipeline,
             targetStage,
-            evalResult,
-            tenantId.Value,
-            callerUserId.Value,
-            utcNow,
-            ct
-        );
-
-        await AppendStageMovedActivityIfEnabledAsync(
-            opportunity,
-            targetStage,
+            request,
             fromStageKey,
             fromStageLabelEn,
+            fromStageLabelAr,
+            fromStatus,
             transitionKind,
             usedOverride,
             effectiveReason,
-            request,
+            evalResult,
             tenantId.Value,
             callerUserId.Value,
             utcNow,
-            evalResult,
             ct
         );
 
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
-            "crm.opportunities",
-            ct
-        );
-        var dto = CrmOpportunityDtoMapper.MapToDto(
-            opportunity,
-            restrictedFields,
-            _idEncryption,
-            isReplay: false
-        );
-
-        var receipt = new CrmIdempotencyReceipt
+        if (executionError is not null)
         {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId.Value,
-            OperationKey = OperationKey,
-            IdempotencyKeyHash = idempotencyKeyHash,
-            PayloadHash = payloadHash,
-            TargetEntityId = opportunity.Id,
-            StatusCode = 200,
-            ResponsePayloadJson = CrmIdempotencyHelper.SerializeSnapshot(dto),
-            ExpiresAtUtc = utcNow.AddDays(30),
-        };
-
-        _idempotencyStore.AddReceipt(receipt);
-
-        var raceResult = await CrmIdempotencyHelper.SaveWithRaceRecoveryAsync(
-            _unitOfWork,
-            _idempotencyStore,
-            tenantId.Value,
-            OperationKey,
-            idempotencyKeyHash,
-            payloadHash,
-            winningReceipt =>
-                ReplayFromReceiptAsync(
-                    winningReceipt,
-                    payloadHash,
-                    opportunityId,
-                    tenantId.Value,
-                    callerUserId.Value,
-                    ct
-                ),
-            ct
-        );
-
-        if (raceResult.HasValue)
-        {
-            return raceResult.Value;
+            return executionError;
         }
 
-        return dto;
+        return await FinalizeOpportunityResponseAsync(
+            opportunity,
+            opportunityId,
+            tenantId.Value,
+            callerUserId.Value,
+            idempotencyKeyHash,
+            payloadHash,
+            utcNow,
+            ct
+        );
     }
 }

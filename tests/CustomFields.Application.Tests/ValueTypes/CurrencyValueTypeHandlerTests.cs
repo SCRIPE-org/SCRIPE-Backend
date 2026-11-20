@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Core.Application.Localization;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
@@ -73,7 +73,7 @@ public sealed class CurrencyValueTypeHandlerTests
         var (scalar, wasExtractable) = CreateHandler().Parse(doc.RootElement);
 
         wasExtractable.Should().BeTrue();
-        var input = scalar.Should().BeOfType<CurrencyInput>().Subject;
+        var input = scalar.Should().BeOfTypeAndWhich<CurrencyInput>().Subject;
         input.Amount.Should().Be(100.5m);
         input.CurrencyCode.Should().Be("USD");
     }
@@ -86,7 +86,7 @@ public sealed class CurrencyValueTypeHandlerTests
         var (scalar, wasExtractable) = CreateHandler().Parse(doc.RootElement);
 
         wasExtractable.Should().BeTrue();
-        var input = scalar.Should().BeOfType<CurrencyInput>().Subject;
+        var input = scalar.Should().BeOfTypeAndWhich<CurrencyInput>().Subject;
         input.CurrencyCode.Should().BeNull();
     }
 
@@ -98,7 +98,7 @@ public sealed class CurrencyValueTypeHandlerTests
         var (scalar, wasExtractable) = CreateHandler().Parse(doc.RootElement);
 
         wasExtractable.Should().BeTrue();
-        var input = scalar.Should().BeOfType<CurrencyInput>().Subject;
+        var input = scalar.Should().BeOfTypeAndWhich<CurrencyInput>().Subject;
         input.CurrencyCode.Should().BeNull();
     }
 
@@ -110,7 +110,7 @@ public sealed class CurrencyValueTypeHandlerTests
         var (scalar, wasExtractable) = CreateHandler().Parse(doc.RootElement);
 
         wasExtractable.Should().BeTrue();
-        var input = scalar.Should().BeOfType<CurrencyInput>().Subject;
+        var input = scalar.Should().BeOfTypeAndWhich<CurrencyInput>().Subject;
         input.Amount.Should().BeNull();
         input.CurrencyCode.Should().Be("USD");
     }
@@ -201,7 +201,7 @@ public sealed class CurrencyValueTypeHandlerTests
         var result = CreateHandler().Validate(input, definition);
 
         result.IsSuccess.Should().BeTrue();
-        var value = result.Value.Should().BeOfType<CurrencyValue>().Subject;
+        var value = result.Value.Should().BeOfTypeAndWhich<CurrencyValue>().Subject;
         value.Amount.Should().Be(100.5m);
         value.CurrencyCode.Should().Be("USD");
     }
@@ -414,7 +414,7 @@ public sealed class CurrencyValueTypeHandlerTests
                 new ValueColumnReader(null, 100.5m, null, null, null, null, null, "USD", null, null)
             );
 
-        var value = result.Should().BeOfType<CurrencyValue>().Subject;
+        var value = result.Should().BeOfTypeAndWhich<CurrencyValue>().Subject;
         value.Amount.Should().Be(100.5m);
         value.CurrencyCode.Should().Be("USD");
     }
@@ -444,7 +444,7 @@ public sealed class CurrencyValueTypeHandlerTests
                 new ValueColumnReader(null, 100m, null, null, null, null, null, null, null, null)
             );
 
-        var value = result.Should().BeOfType<CurrencyValue>().Subject;
+        var value = result.Should().BeOfTypeAndWhich<CurrencyValue>().Subject;
         value.CurrencyCode.Should().BeNull();
     }
 }

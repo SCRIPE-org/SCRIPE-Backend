@@ -171,4 +171,125 @@ public sealed class ResourceBlockAuthoringServiceTests
             .DidNotReceive()
             .GetForUpdateAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task UpdateBlackout_ReturnsConflict_WhenRowVersionMismatchesSnapshot()
+    {
+        var blockId = Guid.NewGuid();
+        _ids.TryDecrypt("block-id").Returns(blockId);
+        var service = Create();
+        _blackouts
+            .GetSnapshotAsync(blockId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Blackout
+                {
+                    Id = blockId,
+                    TenantId = _tenantId,
+                    ResourceId = _resourceId,
+                    StartUtc = new DateTime(2026, 9, 15, 9, 0, 0, DateTimeKind.Utc),
+                    EndUtc = new DateTime(2026, 9, 15, 10, 0, 0, DateTimeKind.Utc),
+                    TimeZoneId = "UTC",
+                    Reason = "Safety",
+                    Version = 3,
+                    RowVersion = [1, 2, 3, 4],
+                }
+            );
+
+        var result = await service.UpdateBlackoutAsync(
+            "block-id",
+            "UTC",
+            new DateTime(2026, 9, 15, 11, 0, 0),
+            new DateTime(2026, 9, 15, 12, 0, 0),
+            true,
+            "Safety",
+            3,
+            [9, 9, 9, 9],
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+        await _blackouts
+            .DidNotReceive()
+            .TryAdvanceVersionAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task DeleteBlackout_ReturnsValidation_WhenEmptyRowVersionIsSupplied()
+    {
+        var blockId = Guid.NewGuid();
+        _ids.TryDecrypt("block-id").Returns(blockId);
+        var service = Create();
+        _blackouts
+            .GetSnapshotAsync(blockId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Blackout
+                {
+                    Id = blockId,
+                    TenantId = _tenantId,
+                    ResourceId = _resourceId,
+                    StartUtc = new DateTime(2026, 9, 15, 9, 0, 0, DateTimeKind.Utc),
+                    EndUtc = new DateTime(2026, 9, 15, 10, 0, 0, DateTimeKind.Utc),
+                    TimeZoneId = "UTC",
+                    Reason = "Safety",
+                    Version = 3,
+                    RowVersion = [1, 2, 3, 4],
+                }
+            );
+
+        var result = await service.DeleteBlackoutAsync(
+            "block-id",
+            3,
+            Array.Empty<byte>(),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        await _blackouts
+            .DidNotReceive()
+            .TryAdvanceVersionAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateMaintenanceBlock_ReturnsConflict_WhenRowVersionMismatchesSnapshot()
+    {
+        var blockId = Guid.NewGuid();
+        _ids.TryDecrypt("block-id").Returns(blockId);
+        var service = Create();
+        _maintenance
+            .GetSnapshotAsync(blockId, Arg.Any<CancellationToken>())
+            .Returns(
+                new MaintenanceBlock
+                {
+                    Id = blockId,
+                    TenantId = _tenantId,
+                    ResourceId = _resourceId,
+                    StartUtc = new DateTime(2026, 9, 15, 9, 0, 0, DateTimeKind.Utc),
+                    EndUtc = new DateTime(2026, 9, 15, 10, 0, 0, DateTimeKind.Utc),
+                    TimeZoneId = "UTC",
+                    Reason = "Routine",
+                    Version = 2,
+                    RowVersion = [1, 2, 3, 4],
+                }
+            );
+
+        var result = await service.UpdateMaintenanceBlockAsync(
+            "block-id",
+            "UTC",
+            new DateTime(2026, 9, 15, 11, 0, 0),
+            new DateTime(2026, 9, 15, 12, 0, 0),
+            false,
+            "Routine",
+            2,
+            [5, 6, 7, 8],
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+        await _maintenance
+            .DidNotReceive()
+            .TryAdvanceVersionAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>());
+    }
 }

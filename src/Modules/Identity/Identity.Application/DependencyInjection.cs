@@ -1,6 +1,5 @@
 using System.Reflection;
 using Core.Application.Abstractions;
-using Identity.Application.Projections;
 using Identity.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -19,8 +18,16 @@ public static class DependencyInjection
         // Register role audit service
         services.AddScoped<IRoleAuditService, RoleAuditService>();
         services.AddScoped<
+            Identity.Application.Queries.Menu.IMenuAccessEvaluator,
+            Identity.Application.Queries.Menu.MenuAccessEvaluator
+        >();
+        services.AddScoped<
             Identity.Application.Behaviors.ISovereignAccountSecurityEvaluator,
             Identity.Application.Behaviors.SovereignAccountSecurityEvaluator
+        >();
+        services.AddScoped<
+            Identity.Application.Abstractions.IAccountPrincipalContextResolver,
+            Identity.Application.Services.AccountPrincipalContextResolver
         >();
         services.AddTransient(
             typeof(AstraFlow.Mediator.IPipelineBehavior<,>),
@@ -53,10 +60,6 @@ public static class DependencyInjection
 
         // ── Tier 1 field-level security (cross-module, R6) ──────────────────────
         services.AddScoped<IFieldRestrictionQuery, FieldRestrictionQueryService>();
-
-        // ── AstraFlow Projections ──────────────────────────────────────────────
-        // Registered as scoped so they can be injected into query handlers.
-        services.AddScoped<PermissionListProjection>();
 
         return services;
     }

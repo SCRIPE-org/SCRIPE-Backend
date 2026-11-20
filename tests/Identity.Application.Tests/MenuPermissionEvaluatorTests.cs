@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Identity.Application.Queries.Menu;
 
 namespace Identity.Application.Tests;

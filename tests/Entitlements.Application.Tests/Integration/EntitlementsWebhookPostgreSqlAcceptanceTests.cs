@@ -1,5 +1,5 @@
 using System.Net;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Infrastructure.Database;
 using Entitlements.Domain.Entities;
 using Entitlements.Infrastructure.Persistence;

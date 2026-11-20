@@ -40,6 +40,7 @@ public abstract class EntitlementsDbContext : BaseDbContext
     public DbSet<TenantFeatureOverride> TenantFeatureOverrides => Set<TenantFeatureOverride>();
     public DbSet<TrialSnapshot> TrialSnapshots => Set<TrialSnapshot>();
     public DbSet<QuotaCounter> QuotaCounters => Set<QuotaCounter>();
+    public DbSet<QuotaReservationLease> QuotaReservationLeases => Set<QuotaReservationLease>();
     public DbSet<TrialNotification> TrialNotifications => Set<TrialNotification>();
     public DbSet<EditionVersion> EditionVersions => Set<EditionVersion>();
     public DbSet<EditionPrice> EditionPrices => Set<EditionPrice>();

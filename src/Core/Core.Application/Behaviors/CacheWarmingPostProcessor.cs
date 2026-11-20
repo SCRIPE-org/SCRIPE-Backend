@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 namespace Core.Application.Behaviors;
 
 /// <summary>
-/// AstraFlow v1.6.0 <see cref="IRequestPostProcessor{TRequest}"/> that
+/// AstraFlow <see cref="IRequestPostProcessor{TRequest}"/> that
 /// runs after successful handler execution for cache warming opportunities.
 ///
 /// <para>

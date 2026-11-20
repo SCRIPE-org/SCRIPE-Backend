@@ -7,12 +7,15 @@ using Identity.Application.Abstractions;
 using Identity.Application.Behaviors;
 using Identity.Application.DTOs.Account;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Queries.Account;
 
 /// <summary>
 /// Query handler for <see cref="GetAccountSecurityQuery"/>.
+/// Reads password, 2FA, passkey, Sudo, and CIDR allowlist posture without mutating persistence.
 /// </summary>
 public sealed class GetAccountSecurityQueryHandler
     : IRequestHandler<GetAccountSecurityQuery, Result<AccountSecurityDto>>
@@ -22,19 +25,34 @@ public sealed class GetAccountSecurityQueryHandler
     private readonly IAdminPasskeyRepository _passkeyRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly ISovereignAccountSecurityEvaluator _securityEvaluator;
+    private readonly ISudoService _sudoService;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly IFeatureChecker? _featureChecker;
+    private readonly IIdentityProviderRepository? _idpRepository;
+    private readonly ITenantRepository? _tenantRepository;
+    private readonly IExternalLoginRepository? _externalLoginRepository;
+    private readonly IDownloadService? _downloadService;
+    private readonly ILogger<GetAccountSecurityQueryHandler>? _logger;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetAccountSecurityQueryHandler"/>.
+    /// </summary>
     public GetAccountSecurityQueryHandler(
         ICurrentUser currentUser,
         IAdminRepository adminRepository,
         IAdminPasskeyRepository passkeyRepository,
         ISovereignAccountRepository sovereignRepository,
         ISovereignAccountSecurityEvaluator securityEvaluator,
+        ISudoService sudoService,
         IIdEncryptionService idEncryption,
-        IIdentityUnitOfWork unitOfWork,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IFeatureChecker? featureChecker = null,
+        IIdentityProviderRepository? idpRepository = null,
+        ITenantRepository? tenantRepository = null,
+        IExternalLoginRepository? externalLoginRepository = null,
+        IDownloadService? downloadService = null,
+        ILogger<GetAccountSecurityQueryHandler>? logger = null
     )
     {
         _currentUser = currentUser;
@@ -42,11 +60,20 @@ public sealed class GetAccountSecurityQueryHandler
         _passkeyRepository = passkeyRepository;
         _sovereignRepository = sovereignRepository;
         _securityEvaluator = securityEvaluator;
+        _sudoService = sudoService;
         _idEncryption = idEncryption;
-        _unitOfWork = unitOfWork;
         _l = localizer;
+        _featureChecker = featureChecker;
+        _idpRepository = idpRepository;
+        _tenantRepository = tenantRepository;
+        _externalLoginRepository = externalLoginRepository;
+        _downloadService = downloadService;
+        _logger = logger;
     }
 
+    /// <summary>
+    /// Returns the administrator's current security posture and optimistic concurrency token.
+    /// </summary>
     public async Task<Result<AccountSecurityDto>> Handle(
         GetAccountSecurityQuery request,
         CancellationToken ct
@@ -59,14 +86,9 @@ public sealed class GetAccountSecurityQueryHandler
         if (admin is null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
-        var secProfile = await _sovereignRepository.GetOrCreateSecurityProfileAsync(
-            adminId,
-            admin.TenantId,
-            ct
-        );
-        await _unitOfWork.SaveChangesAsync(ct);
+        var secProfile = await _sovereignRepository.GetSecurityProfileReadOnlyAsync(adminId, ct);
 
-        var passkeys = await _passkeyRepository.GetByAdminIdAsync(adminId, ct);
+        var passkeys = (await _passkeyRepository.GetByAdminIdAsync(adminId, ct)) ?? [];
         var passkeyDtos = passkeys
             .Select(p => new PasskeyListResponse(
                 _idEncryption.Encrypt(p.Id),
@@ -83,12 +105,19 @@ public sealed class GetAccountSecurityQueryHandler
         var backupCodesRemaining = 0;
         if (admin.IsTwoFactorEnabled && !string.IsNullOrEmpty(admin.BackupCodesJson))
         {
-            var codes = JsonSerializer.Deserialize<List<string>>(admin.BackupCodesJson);
-            backupCodesRemaining = codes?.Count ?? 0;
+            try
+            {
+                var codes = JsonSerializer.Deserialize<List<string>>(admin.BackupCodesJson);
+                backupCodesRemaining = codes?.Count ?? 0;
+            }
+            catch (JsonException)
+            {
+                backupCodesRemaining = 0;
+            }
         }
 
         List<string> cidrs = ["0.0.0.0/0"];
-        if (!string.IsNullOrWhiteSpace(secProfile.AllowedCidrsJson))
+        if (!string.IsNullOrWhiteSpace(secProfile?.AllowedCidrsJson))
         {
             try
             {
@@ -99,7 +128,7 @@ public sealed class GetAccountSecurityQueryHandler
             catch (JsonException) { }
         }
 
-        var (sudoActive, sudoExpiresAt) = _securityEvaluator.GetSudoElevationStatus(adminId);
+        var sudoStatus = await _sudoService.GetStatusAsync(adminId, ct);
         var (ipAllowed, _) = await _securityEvaluator.EvaluateIpAllowlistAsync(
             adminId,
             _currentUser.IpAddress,
@@ -115,6 +144,37 @@ public sealed class GetAccountSecurityQueryHandler
             ? Math.Max(0, 90 - (int)(DateTime.UtcNow - admin.PasswordLastChanged.Value).TotalDays)
             : null;
 
+        var isPlatformAdmin = !admin.TenantId.HasValue || admin.TenantId.Value == Guid.Empty;
+        var (isTwoFactorFeatureEnabled, isSsoFeatureEnabled, isSecurityPageEnabled) =
+            await AccountFeatureGateEvaluator.ResolveSecurityFeatureFlagsAsync(
+                isPlatformAdmin,
+                admin.TenantId,
+                _featureChecker,
+                ct
+            );
+
+        IReadOnlyList<AvailableSsoProviderDto> availableSso = [];
+        if (
+            isSsoFeatureEnabled
+            && _idpRepository is not null
+            && _tenantRepository is not null
+            && _externalLoginRepository is not null
+            && _downloadService is not null
+        )
+        {
+            availableSso = await AccountSsoProviderResolver.ResolveAsync(
+                adminId,
+                admin.TenantId,
+                _idpRepository,
+                _tenantRepository,
+                _externalLoginRepository,
+                _idEncryption,
+                _downloadService,
+                (ILogger?)_logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
+                ct
+            );
+        }
+
         return new AccountSecurityDto(
             score,
             admin.IsTwoFactorEnabled,
@@ -123,11 +183,19 @@ public sealed class GetAccountSecurityQueryHandler
             daysUntilExpiry == 0,
             daysUntilExpiry,
             passkeyDtos,
-            sudoActive,
-            sudoExpiresAt,
+            sudoStatus.IsActive,
+            sudoStatus.ExpiresAtUtc,
             cidrs,
-            _currentUser.IpAddress ?? "127.0.0.1",
-            ipAllowed
+            _currentUser.IpAddress ?? "unknown",
+            ipAllowed,
+            secProfile?.RowVersion,
+            sudoStatus.MethodUsed,
+            sudoStatus.MandatoryFactorPolicy,
+            sudoStatus.AvailableMethods,
+            isTwoFactorFeatureEnabled,
+            isSsoFeatureEnabled,
+            isSecurityPageEnabled,
+            availableSso
         );
     }
 }

@@ -44,12 +44,34 @@ public class CrmContactPartyRefRepository
             .FirstOrDefaultAsync(x => x.Id == id, ct);
     }
 
-    public async Task<(IReadOnlyList<CrmContactPartyRef> Items, int TotalCount)> GetPagedAsync(
+    public Task<(IReadOnlyList<CrmContactPartyRef> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
         Expression<Func<CrmContactPartyRef, bool>>? visibilityFilter = null,
         string? search = null,
         Guid? primaryAccountId = null,
+        CancellationToken ct = default
+    ) =>
+        GetPagedMatchingPartyIdsAsync(
+            page,
+            pageSize,
+            visibilityFilter,
+            search,
+            primaryAccountId,
+            null,
+            ct
+        );
+
+    public async Task<(
+        IReadOnlyList<CrmContactPartyRef> Items,
+        int TotalCount
+    )> GetPagedMatchingPartyIdsAsync(
+        int page,
+        int pageSize,
+        Expression<Func<CrmContactPartyRef, bool>>? visibilityFilter,
+        string? search,
+        Guid? primaryAccountId,
+        IReadOnlyCollection<Guid>? matchedPersonPartyIds,
         CancellationToken ct = default
     )
     {
@@ -74,11 +96,15 @@ public class CrmContactPartyRefRepository
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var s = search.Trim();
+            var s = search.Trim().ToLowerInvariant();
+            var partyIds = matchedPersonPartyIds is { Count: > 0 }
+                ? matchedPersonPartyIds.ToList()
+                : null;
             query = query.Where(x =>
-                (x.JobTitleSnapshot != null && x.JobTitleSnapshot.Contains(s))
-                || (x.DepartmentName != null && x.DepartmentName.Contains(s))
-                || (x.CommercialNotes != null && x.CommercialNotes.Contains(s))
+                (partyIds != null && partyIds.Contains(x.PersonPartyId))
+                || (x.JobTitleSnapshot != null && x.JobTitleSnapshot.ToLower().Contains(s))
+                || (x.DepartmentName != null && x.DepartmentName.ToLower().Contains(s))
+                || (x.CommercialNotes != null && x.CommercialNotes.ToLower().Contains(s))
             );
         }
 
@@ -91,5 +117,90 @@ public class CrmContactPartyRefRepository
             .ToListAsync(ct);
 
         return (items, totalCount);
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, CrmContactPartyRef>> GetByIdsAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken ct = default
+    )
+    {
+        if (ids.Count == 0)
+        {
+            return new Dictionary<Guid, CrmContactPartyRef>();
+        }
+
+        var distinctIds = ids.Where(id => id != Guid.Empty).Distinct().Take(200).ToList();
+        if (distinctIds.Count == 0)
+        {
+            return new Dictionary<Guid, CrmContactPartyRef>();
+        }
+
+        return await _context
+            .ContactPartyRefs.AsNoTracking()
+            .Where(new NotDeletedSpec<CrmContactPartyRef>())
+            .Where(x => distinctIds.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, ct);
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, CrmContactPartyRef>> GetByPersonPartyIdsAsync(
+        IReadOnlyCollection<Guid> personPartyIds,
+        CancellationToken ct = default
+    )
+    {
+        var distinctIds = personPartyIds
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .Take(200)
+            .ToList();
+        if (distinctIds.Count == 0)
+        {
+            return new Dictionary<Guid, CrmContactPartyRef>();
+        }
+
+        var rows = await _context
+            .ContactPartyRefs.AsNoTracking()
+            .Where(new NotDeletedSpec<CrmContactPartyRef>())
+            .Where(x => distinctIds.Contains(x.PersonPartyId))
+            .ToListAsync(ct);
+
+        var result = new Dictionary<Guid, CrmContactPartyRef>(rows.Count);
+        foreach (var row in rows)
+        {
+            result.TryAdd(row.PersonPartyId, row);
+        }
+
+        return result;
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, int>> CountByAccountIdsAsync(
+        IReadOnlyCollection<Guid> accountIds,
+        Expression<Func<CrmContactPartyRef, bool>>? visibilityFilter = null,
+        CancellationToken ct = default
+    )
+    {
+        var distinctIds = accountIds.Where(id => id != Guid.Empty).Distinct().ToList();
+        if (distinctIds.Count == 0)
+        {
+            return new Dictionary<Guid, int>();
+        }
+
+        var query = _context
+            .ContactPartyRefs.AsNoTracking()
+            .Where(new NotDeletedSpec<CrmContactPartyRef>())
+            .Where(x =>
+                x.PrimaryAccountId.HasValue && distinctIds.Contains(x.PrimaryAccountId.Value)
+            );
+
+        if (visibilityFilter != null)
+        {
+            query = query.Where(visibilityFilter);
+        }
+
+        var rows = await query
+            .GroupBy(x => x.PrimaryAccountId!.Value)
+            .Select(g => new { AccountId = g.Key, Count = g.Count() })
+            .ToListAsync(ct);
+
+        return rows.ToDictionary(r => r.AccountId, r => r.Count);
     }
 }

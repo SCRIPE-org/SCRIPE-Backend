@@ -20,6 +20,9 @@ public sealed class UpdateTenantDomainCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UpdateTenantDomainCommandHandler"/>.
+    /// </summary>
     public UpdateTenantDomainCommandHandler(
         ITenantDomainRepository domainRepo,
         IIdentityUnitOfWork unitOfWork,
@@ -35,6 +38,9 @@ public sealed class UpdateTenantDomainCommandHandler
         _l = l;
     }
 
+    /// <summary>
+    /// Updates configuration (such as redirect settings) for an existing tenant domain.
+    /// </summary>
     public async Task<Result<TenantDomainResponse>> Handle(
         UpdateTenantDomainCommand request,
         CancellationToken ct
@@ -67,6 +73,24 @@ public sealed class UpdateTenantDomainCommandHandler
         var domain = await _domainRepo.GetByIdAsync(domainId, ct: ct);
         if (domain == null || domain.TenantId != tenantId)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("domain"));
+
+        if (
+            domain.RowVersion is { Length: > 0 }
+            && (
+                request.RowVersion is not { Length: > 0 }
+                || !domain.RowVersion.SequenceEqual(request.RowVersion)
+            )
+        )
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
+                    ? "The domain record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
 
         if (domain.Type == "auto")
             return Error.Validation(
@@ -135,7 +159,22 @@ public sealed class UpdateTenantDomainCommandHandler
         }
 
         _domainRepo.Update(domain);
-        await _unitOfWork.SaveChangesAsync(ct);
+        domain.AdvanceRowVersion();
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
+                    ? "The domain record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
 
         return new TenantDomainResponse(
             _idEncryption.Encrypt(domain.Id),

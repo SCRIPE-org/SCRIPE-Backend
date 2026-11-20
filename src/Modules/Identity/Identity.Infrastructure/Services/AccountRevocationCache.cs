@@ -11,6 +11,9 @@ public sealed class AccountRevocationCache : IAccountRevocationCache
     private readonly ICacheService _cache;
     private readonly TimeSpan _entryLifetime;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="AccountRevocationCache"/>.
+    /// </summary>
     public AccountRevocationCache(ICacheService cache)
     {
         _cache = cache;
@@ -22,11 +25,13 @@ public sealed class AccountRevocationCache : IAccountRevocationCache
 
     private static string Key(Guid accountId) => $"account-revocation:{accountId}";
 
+    /// <inheritdoc />
     public async Task MarkRevokedAsync(Guid accountId, CancellationToken ct = default)
     {
         await MarkRevokedAtAsync(accountId, DateTime.UtcNow, ct);
     }
 
+    /// <inheritdoc />
     public async Task MarkRevokedAtAsync(
         Guid accountId,
         DateTime revokedAtUtc,
@@ -42,6 +47,7 @@ public sealed class AccountRevocationCache : IAccountRevocationCache
         );
     }
 
+    /// <inheritdoc />
     public async Task<bool> IsTokenRevokedAsync(
         Guid accountId,
         DateTime tokenIssuedAtUtc,

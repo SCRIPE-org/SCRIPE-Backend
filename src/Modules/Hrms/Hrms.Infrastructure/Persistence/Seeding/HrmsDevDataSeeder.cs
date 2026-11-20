@@ -65,6 +65,58 @@ public class HrmsDevDataSeeder : IModuleDevDataSeeder
                 Institution = "International Padel Federation (FIP)",
                 UnitId = "ORG-FALCON-RACQUET-DEPT",
             },
+            new
+            {
+                Id = DevSeedConstants.CoachAhmedHassanStaffId,
+                TenantId = DevSeedConstants.ArabContractorsTenantId,
+                FirstName = "Ahmed",
+                LastName = "Hassan",
+                Email = "ahmed.hassan@acfc-dev.local",
+                JobTitle = "Head First-Team & Academy Football Coach",
+                EmploymentType = "FullTime",
+                QualificationTitle = "CAF Pro & UEFA A Coaching License",
+                Institution = "Confederation of African Football (CAF)",
+                UnitId = "ORG-ACFC-FOOTBALL-ACADEMY",
+            },
+            new
+            {
+                Id = DevSeedConstants.CoachOmarStaffId,
+                TenantId = DevSeedConstants.ArabContractorsTenantId,
+                FirstName = "Omar",
+                LastName = "Gamal",
+                Email = "omar.gamal@acfc-dev.local",
+                JobTitle = "U-17 & Youth Football Development Coach",
+                EmploymentType = "FullTime",
+                QualificationTitle = "CAF A Youth Tactical License",
+                Institution = "Egyptian Football Association (EFA)",
+                UnitId = "ORG-ACFC-YOUTH-ACADEMY",
+            },
+            new
+            {
+                Id = DevSeedConstants.CoachKarimAcfcStaffId,
+                TenantId = DevSeedConstants.ArabContractorsTenantId,
+                FirstName = "Karim",
+                LastName = "Mustafa",
+                Email = "karim.mustafa@acfc-dev.local",
+                JobTitle = "Padel & Conditioning Performance Coach",
+                EmploymentType = "FullTime",
+                QualificationTitle = "NSCA Certified Strength & Conditioning Specialist",
+                Institution = "National Strength and Conditioning Association (NSCA)",
+                UnitId = "ORG-ACFC-PADEL-CONDITIONING",
+            },
+            new
+            {
+                Id = DevSeedConstants.CoachTarekAcfcStaffId,
+                TenantId = DevSeedConstants.ArabContractorsTenantId,
+                FirstName = "Tarek",
+                LastName = "El-Ashry",
+                Email = "tarek.elashry@acfc-dev.local",
+                JobTitle = "Senior Tactical & Set-Piece Coach",
+                EmploymentType = "FullTime",
+                QualificationTitle = "CAF Pro Coaching Diploma",
+                Institution = "Confederation of African Football (CAF)",
+                UnitId = "ORG-ACFC-FOOTBALL-ACADEMY",
+            },
         };
 
         foreach (var sc in staffConfigs)
@@ -164,6 +216,9 @@ public class HrmsDevDataSeeder : IModuleDevDataSeeder
             // 5. Certifications
             var certs =
                 sc.Id == DevSeedConstants.CoachTarekStaffId
+                || sc.Id == DevSeedConstants.CoachAhmedHassanStaffId
+                || sc.Id == DevSeedConstants.CoachOmarStaffId
+                || sc.Id == DevSeedConstants.CoachTarekAcfcStaffId
                     ? new[]
                     {
                         new
@@ -238,6 +293,9 @@ public class HrmsDevDataSeeder : IModuleDevDataSeeder
             // 6. Staff Competencies
             var comps =
                 sc.Id == DevSeedConstants.CoachTarekStaffId
+                || sc.Id == DevSeedConstants.CoachAhmedHassanStaffId
+                || sc.Id == DevSeedConstants.CoachOmarStaffId
+                || sc.Id == DevSeedConstants.CoachTarekAcfcStaffId
                     ? new[]
                     {
                         ("Tactical Match Analysis", "Expert"),
@@ -284,6 +342,9 @@ public class HrmsDevDataSeeder : IModuleDevDataSeeder
             // 7. Staff Availabilities
             var windows =
                 sc.Id == DevSeedConstants.CoachTarekStaffId
+                || sc.Id == DevSeedConstants.CoachAhmedHassanStaffId
+                || sc.Id == DevSeedConstants.CoachOmarStaffId
+                || sc.Id == DevSeedConstants.CoachTarekAcfcStaffId
                     ? new[] { (0, "16:00", "21:00"), (2, "16:00", "21:00"), (4, "16:00", "21:00") }
                 : sc.Id == DevSeedConstants.PhysioSarahStaffId
                     ? new[] { (1, "09:00", "17:00"), (3, "09:00", "17:00") }

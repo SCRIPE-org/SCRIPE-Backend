@@ -73,6 +73,18 @@ public sealed class UpdateCrmUserPreferencesCommandHandler
             );
         }
 
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.overview.read")
+            && !_currentUser.HasPermission("crm.settings.manage")
+        )
+        {
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.overview.read."
+            );
+        }
+
         string? normalizedOverrideCurrency = null;
         if (
             !string.IsNullOrWhiteSpace(request.OverrideCurrencyCode)

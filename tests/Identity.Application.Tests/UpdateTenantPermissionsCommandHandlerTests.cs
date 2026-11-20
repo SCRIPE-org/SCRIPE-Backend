@@ -1,6 +1,6 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using AstraFlow.Testing;
-using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Events;
 using Core.Application.Localization;

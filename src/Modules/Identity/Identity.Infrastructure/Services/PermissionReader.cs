@@ -14,11 +14,15 @@ public sealed class PermissionReader : IPermissionReader
 {
     private readonly IPermissionRepository _permissionRepo;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="PermissionReader"/>.
+    /// </summary>
     public PermissionReader(IPermissionRepository permissionRepo)
     {
         _permissionRepo = permissionRepo;
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Guid>> GetPermissionIdsByModuleAsync(
         string requiredModule,
         CancellationToken ct = default
@@ -27,6 +31,7 @@ public sealed class PermissionReader : IPermissionReader
         return await _permissionRepo.GetIdsByRequiredModuleAsync(requiredModule, ct);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Guid>> GetPermissionIdsByModulesAsync(
         IEnumerable<string> requiredModules,
         CancellationToken ct = default

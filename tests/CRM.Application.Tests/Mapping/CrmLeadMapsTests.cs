@@ -1,6 +1,6 @@
 using System.Reflection;
+using AstraFlow.Assertions;
 using AstraFlow.Security;
-using AwesomeAssertions;
 using CRM.Application.DTOs.Contacts;
 using CRM.Application.DTOs.Leads;
 using CRM.Application.Mapping;
@@ -11,7 +11,7 @@ using Xunit;
 namespace CRM.Application.Tests.Mapping;
 
 /// <summary>
-/// Comprehensive test suite for AstraFlow 2.3.0 compile-time source-generated mapping
+/// Comprehensive test suite for AstraFlow 2.4.7 compile-time source-generated mapping
 /// and AstraFlow.Security field-level classification in CRM.Application.
 /// </summary>
 public class CrmLeadMapsTests
@@ -246,59 +246,57 @@ public class CrmLeadMapsTests
             .GetProperty("Email")!
             .GetCustomAttribute<AstraSensitiveAttribute>()
             .Should()
-            .NotBeNull("LeadResponse.Email must be decorated with [AstraSensitive]");
+            .NotBeNull();
 
         typeof(LeadResponse)
             .GetProperty("Phone")!
             .GetCustomAttribute<AstraSensitiveAttribute>()
             .Should()
-            .NotBeNull("LeadResponse.Phone must be decorated with [AstraSensitive]");
+            .NotBeNull();
 
         // Assert - LeadListResponse PII fields
         typeof(LeadListResponse)
             .GetProperty("Email")!
             .GetCustomAttribute<AstraSensitiveAttribute>()
             .Should()
-            .NotBeNull("LeadListResponse.Email must be decorated with [AstraSensitive]");
+            .NotBeNull();
 
         typeof(LeadListResponse)
             .GetProperty("Phone")!
             .GetCustomAttribute<AstraSensitiveAttribute>()
             .Should()
-            .NotBeNull("LeadListResponse.Phone must be decorated with [AstraSensitive]");
+            .NotBeNull();
 
         // Assert - CrmLeadDto PII fields
         typeof(CrmLeadDto)
             .GetProperty("Email")!
             .GetCustomAttribute<AstraSensitiveAttribute>()
             .Should()
-            .NotBeNull("CrmLeadDto.Email must be decorated with [property: AstraSensitive]");
+            .NotBeNull();
 
         typeof(CrmLeadDto)
             .GetProperty("Phone")!
             .GetCustomAttribute<AstraSensitiveAttribute>()
             .Should()
-            .NotBeNull("CrmLeadDto.Phone must be decorated with [property: AstraSensitive]");
+            .NotBeNull();
 
         typeof(CrmLeadDto)
             .GetProperty("SubmissionMessage")!
             .GetCustomAttribute<AstraSensitiveAttribute>()
             .Should()
-            .NotBeNull(
-                "CrmLeadDto.SubmissionMessage must be decorated with [property: AstraSensitive]"
-            );
+            .NotBeNull();
 
         // Assert - CrmContactDto PII fields
         typeof(CrmContactDto)
             .GetProperty("Email")!
             .GetCustomAttribute<AstraSensitiveAttribute>()
             .Should()
-            .NotBeNull("CrmContactDto.Email must be decorated with [property: AstraSensitive]");
+            .NotBeNull();
 
         typeof(CrmContactDto)
             .GetProperty("Phone")!
             .GetCustomAttribute<AstraSensitiveAttribute>()
             .Should()
-            .NotBeNull("CrmContactDto.Phone must be decorated with [property: AstraSensitive]");
+            .NotBeNull();
     }
 }

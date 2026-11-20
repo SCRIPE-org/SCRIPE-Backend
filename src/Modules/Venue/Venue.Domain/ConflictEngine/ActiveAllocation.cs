@@ -13,10 +13,21 @@
 /// </summary>
 public sealed record ActiveAllocation
 {
+    /// <summary>Identifier of the schedulable resource holding this allocation.</summary>
     public Guid ResourceId { get; }
+
+    /// <summary>Committed capacity quantity consumed by this allocation.</summary>
     public int Quantity { get; }
+
+    /// <summary>Normalized UTC half-open interval (buffers already included) covered by this allocation.</summary>
     public TimeInterval Interval { get; }
 
+    /// <summary>
+    /// Initializes a new <see cref="ActiveAllocation"/> instance.
+    /// </summary>
+    /// <param name="resourceId">Identifier of the allocated resource.</param>
+    /// <param name="quantity">Positive capacity quantity consumed by the allocation.</param>
+    /// <param name="interval">Normalized UTC half-open interval of the commitment.</param>
     public ActiveAllocation(Guid resourceId, int quantity, TimeInterval interval)
     {
         if (quantity <= 0)

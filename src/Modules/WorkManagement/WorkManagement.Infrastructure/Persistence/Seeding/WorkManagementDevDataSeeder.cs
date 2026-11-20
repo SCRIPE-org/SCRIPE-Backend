@@ -91,6 +91,19 @@ public class WorkManagementDevDataSeeder : IModuleDevDataSeeder
                 AssigneeId = DevSeedConstants.CommunitySuperAdminId,
                 CompletedAt = (DateTime?)null,
             },
+            new
+            {
+                TenantId = DevSeedConstants.ArabContractorsTenantId,
+                Title = "Othman Ahmed Othman Stadium Turf & Floodlight Calibration",
+                Description = "Pre-match FIFA pitch laser-leveling, turf aeration, and 1500-lux stadium floodlight calibration",
+                Priority = WorkItemPriority.High,
+                Status = WorkItemStatus.InProgress,
+                DueAt = DateTime.UtcNow.AddDays(2),
+                OwnerType = "venue.resource",
+                OwnerId = DevSeedConstants.ArabContractorsStadiumFacilityId,
+                AssigneeId = DevSeedConstants.ArabContractorsSuperAdminId,
+                CompletedAt = (DateTime?)null,
+            },
         };
 
         foreach (var tc in taskConfigs)

@@ -90,6 +90,16 @@ public sealed partial class LinkPartyToLeadCommandHandler
             );
         }
 
+        if (
+            !_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.leads.qualify")
+        )
+        {
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.leads.qualify."
+            );
+        }
+
         var decryptedLeadId = _idEncryption.TryDecrypt(request.LeadId);
         if (!decryptedLeadId.HasValue || decryptedLeadId.Value == Guid.Empty)
         {
@@ -208,10 +218,26 @@ public sealed partial class LinkPartyToLeadCommandHandler
         if (!string.IsNullOrWhiteSpace(request.AccountId))
         {
             var decryptedAcc = _idEncryption.TryDecrypt(request.AccountId);
-            if (decryptedAcc.HasValue && decryptedAcc.Value != Guid.Empty)
+            if (!decryptedAcc.HasValue || decryptedAcc.Value == Guid.Empty)
             {
-                accountId = decryptedAcc.Value;
+                return Error.Validation(
+                    "CRM_INVALID_ACCOUNT_ID",
+                    "The specified account ID is invalid."
+                );
             }
+
+            var verifiedAccount =
+                await CRM.Application.Common.CrmReferenceValidationHelper.ResolveTenantAccountAsync(
+                    tenantId.Value,
+                    decryptedAcc.Value,
+                    _accountPartyRefRepository,
+                    ct
+                );
+            if (verifiedAccount.IsFailure)
+            {
+                return verifiedAccount.Error;
+            }
+            accountId = verifiedAccount.Value.AccountId;
         }
 
         accountId = await EnsurePartyRefsAndCorrelationsAsync(

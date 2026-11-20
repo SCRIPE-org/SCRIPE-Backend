@@ -1,6 +1,6 @@
 using System.Net;
 using System.Text;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Infrastructure.Payment;

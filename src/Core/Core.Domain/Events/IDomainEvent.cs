@@ -7,7 +7,7 @@ namespace Core.Domain.Events;
 /// Marker interface for domain events. Enables event-driven architecture within the domain.
 ///
 /// <para>
-/// As of AstraFlow v1.6.0, <c>IDomainEvent</c> directly extends <see cref="INotification"/>.
+/// <c>IDomainEvent</c> directly extends AstraFlow's <see cref="INotification"/> contract.
 /// This means domain events can be published directly via <c>IPublisher</c> without wrapping
 /// them in a <c>DomainEventNotification&lt;T&gt;</c> adapter. Handlers implement
 /// <c>INotificationHandler&lt;TDomainEvent&gt;</c> directly.

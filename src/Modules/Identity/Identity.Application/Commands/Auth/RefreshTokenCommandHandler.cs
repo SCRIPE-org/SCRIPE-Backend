@@ -1,3 +1,4 @@
+using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -14,7 +15,7 @@ namespace Identity.Application.Commands.Auth;
 /// Handler for refresh token command.
 /// Generates a lean JWT and primes the server-side permission cache.
 /// </summary>
-public sealed class RefreshTokenCommandHandler
+public sealed partial class RefreshTokenCommandHandler
     : IRequestHandler<RefreshTokenCommand, Result<TokenResponse>>
 {
     private readonly IRefreshTokenRepository _refreshTokenRepository;
@@ -27,7 +28,12 @@ public sealed class RefreshTokenCommandHandler
     private readonly IAccountRevocationCache _accountRevocationCache;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ILocalizer _l;
+    private readonly IMapper _mapper;
+    private readonly ITenantRepository? _tenantRepository;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RefreshTokenCommandHandler"/> class.
+    /// </summary>
     public RefreshTokenCommandHandler(
         IRefreshTokenRepository refreshTokenRepository,
         IAdminRepository adminRepository,
@@ -38,7 +44,9 @@ public sealed class RefreshTokenCommandHandler
         IAdminPermissionCache permissionCache,
         IAccountRevocationCache accountRevocationCache,
         ISubscriptionStatusProvider subscriptionStatusProvider,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IMapper mapper,
+        ITenantRepository? tenantRepository = null
     )
     {
         _refreshTokenRepository = refreshTokenRepository;
@@ -51,8 +59,13 @@ public sealed class RefreshTokenCommandHandler
         _accountRevocationCache = accountRevocationCache;
         _subscriptionStatusProvider = subscriptionStatusProvider;
         _l = localizer;
+        _mapper = mapper;
+        _tenantRepository = tenantRepository;
     }
 
+    /// <summary>
+    /// Validates and rotates a refresh token, issuing a fresh JWT access token for admins or users.
+    /// </summary>
     public async Task<Result<TokenResponse>> Handle(
         RefreshTokenCommand request,
         CancellationToken ct
@@ -95,6 +108,7 @@ public sealed class RefreshTokenCommandHandler
         string? subscriptionStatus = null;
         string? gracePhase = null;
         string? editionName = null;
+        Identity.Application.DTOs.Admin.AdminResponse? userProfile = null;
 
         var newRefreshToken = new RefreshToken
         {
@@ -116,96 +130,26 @@ public sealed class RefreshTokenCommandHandler
 
         if (token.AdminId.HasValue)
         {
-            var admin = await _adminRepository.GetWithRolesAsync(token.AdminId.Value, ct);
-            if (admin == null)
-                return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
+            var adminSession = await BuildAdminRefreshSessionAsync(token.AdminId.Value, ct);
+            if (adminSession.IsFailure)
+                return adminSession.Error;
 
-            // Block admins whose tenant has been suspended/canceled/deactivated
-            if (admin.TenantId.HasValue)
-            {
-                var tenant = admin.Tenant;
-                if (tenant != null)
-                {
-                    // Check tenant manual deactivation (IsActive = false, set by platform admin)
-                    if (!tenant.IsActive)
-                        return Error.Unauthorized(
-                            ErrorCodes.AccountDeactivated,
-                            _l["auth.tenantDeactivated"]
-                        );
-
-                    // Check subscription-driven suspension
-                    if (tenant.IsSuspended)
-                    {
-                        var isCanceled = tenant.SuspensionType == "Canceled";
-                        var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
-                        return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
-                    }
-                }
-            }
-
-            // Block deactivated, soft-deleted, or non-activated admins from refreshing tokens
-            if (!admin.IsActive || admin.IsDeleted || !admin.IsAccountActivated)
-                return Error.Unauthorized(
-                    ErrorCodes.AccountDeactivated,
-                    _l["auth.accountDeactivated"]
-                );
-
-            // Extract security data and refresh the cache
-            var tokenData = _adminSecurityService.ExtractTokenData(admin);
-
-            // Re-prime the cache with fresh data from DB
-            _permissionCache.PrimeCache(
-                admin.Id,
-                tokenData.Roles,
-                tokenData.Permissions,
-                tokenData.RestrictedFields,
-                tokenData.PermissionScopes,
-                tokenData.IsSystemProtectedAdmin
-            );
-
-            // Generate lean JWT (identity claims only)
-            accessToken = _jwtService.GenerateAdminToken(
-                admin.Id,
-                admin.Username,
-                tokenData.TenantId,
-                tokenData.HierarchyPath,
-                admin.MustChangePassword
-            );
-
-            // Capture mustChangePassword from the already-loaded admin
-            mustChangePassword = admin.MustChangePassword;
-
-            // Query subscription status — reuse the admin already loaded above, no second DB call
-            if (admin.TenantId.HasValue)
-            {
-                var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                    admin.TenantId.Value,
-                    ct
-                );
-                if (subInfo != null)
-                {
-                    subscriptionStatus = subInfo.Status;
-                    gracePhase = subInfo.GracePhase;
-                    editionName = subInfo.EditionName;
-                }
-            }
+            (
+                accessToken,
+                mustChangePassword,
+                subscriptionStatus,
+                gracePhase,
+                editionName,
+                userProfile
+            ) = adminSession.Value;
         }
         else if (token.UserId.HasValue)
         {
-            var user = await _userRepository.GetByIdAsync(token.UserId.Value, ct);
-            if (user == null)
-                return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"));
+            var userAccessToken = await BuildUserRefreshSessionAsync(token.UserId.Value, ct);
+            if (userAccessToken.IsFailure)
+                return userAccessToken.Error;
 
-            // SF-5: block deactivated or soft-deleted users from refreshing tokens — mirrors
-            // the Admin branch above. Without this, a deactivated/deleted user could keep
-            // refreshing their session indefinitely.
-            if (!user.IsActive || user.IsDeleted)
-                return Error.Unauthorized(
-                    ErrorCodes.AccountDeactivated,
-                    _l["auth.accountDeactivated"]
-                );
-
-            accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, user.TenantId);
+            accessToken = userAccessToken.Value;
         }
         else
         {
@@ -256,44 +200,8 @@ public sealed class RefreshTokenCommandHandler
             MustChangePassword: mustChangePassword,
             SubscriptionStatus: subscriptionStatus,
             GracePhase: gracePhase,
-            EditionName: editionName
+            EditionName: editionName,
+            UserProfile: userProfile
         );
-    }
-
-    private async Task RevokeAccountSessionsAsync(RefreshToken token, CancellationToken ct)
-    {
-        await _unitOfWork.ExecuteInTransactionAsync(
-            async transactionCt =>
-            {
-                if (token.AdminId.HasValue)
-                {
-                    await _refreshTokenRepository.RevokeAllForAdminAsync(
-                        token.AdminId.Value,
-                        "Refresh token reuse detected",
-                        transactionCt
-                    );
-                }
-                else if (token.UserId.HasValue)
-                {
-                    await _refreshTokenRepository.RevokeAllForUserAsync(
-                        token.UserId.Value,
-                        "Refresh token reuse detected",
-                        transactionCt
-                    );
-                }
-
-                var accountId = token.AdminId ?? token.UserId;
-                if (accountId.HasValue)
-                {
-                    // Persist the access-token cutoff before UnitOfWork saves and commits the
-                    // refresh-token revocations. Cache failure therefore rolls back the transaction.
-                    await _accountRevocationCache.MarkRevokedAsync(accountId.Value, transactionCt);
-                }
-            },
-            ct
-        );
-
-        if (token.AdminId.HasValue)
-            _permissionCache.InvalidateAdmin(token.AdminId.Value);
     }
 }

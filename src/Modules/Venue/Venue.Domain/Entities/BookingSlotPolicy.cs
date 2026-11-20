@@ -1,14 +1,11 @@
 ﻿namespace Venue.Domain.Entities;
 
+// ARCH-EXEMPT: Owned value object configured via OwnsOne (NOT AuditableEntity)
 /// <summary>
 /// Owned value object: the booking slot policy for a schedulable resource.
 /// Defines slot duration, allowed start increment / grid, and optional timezone.
 /// When configured on a resource, all booking operations (draft creation, holds, confirmation,
 /// reschedule, resource change, availability search) must strictly align with this policy.
-/// </summary>
-// ARCH-EXEMPT: Owned value object configured via OwnsOne (NOT AuditableEntity)
-/// <summary>
-/// Represents the BookingSlotPolicy type.
 /// </summary>
 public class BookingSlotPolicy
 {

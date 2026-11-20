@@ -1,5 +1,5 @@
 using System.Text.Json;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using CustomFields.Application.SchemaPortability;
 
 namespace CustomFields.Application.Tests.SchemaPortability;
@@ -44,7 +44,7 @@ public sealed class SchemaPortabilityContainmentTests
             fileName
         );
 
-        File.Exists(path).Should().BeTrue($"expected {path} to exist");
+        File.Exists(path).Should().BeTrue();
         using var document = JsonDocument.Parse(File.ReadAllText(path));
 
         return document

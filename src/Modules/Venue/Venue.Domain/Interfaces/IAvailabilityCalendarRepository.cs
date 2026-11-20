@@ -1,4 +1,4 @@
-﻿using Core.Domain.Abstractions;
+using Core.Domain.Abstractions;
 using Venue.Domain.Entities;
 
 namespace Venue.Domain.Interfaces;
@@ -6,9 +6,6 @@ namespace Venue.Domain.Interfaces;
 using Entity = Entities.AvailabilityCalendar;
 
 /// <summary>AvailabilityCalendar repository interface.</summary>
-/// <summary>
-/// Represents the IAvailabilityCalendarRepository type.
-/// </summary>
 public interface IAvailabilityCalendarRepository : IRepository<Entity, Guid>
 {
     /// <summary>
@@ -23,6 +20,7 @@ public interface IAvailabilityCalendarRepository : IRepository<Entity, Guid>
         CancellationToken ct = default
     );
 
+    /// <summary>Checks whether any other active calendar overlaps the requested effective date window for a resource.</summary>
     Task<bool> HasOverlappingActiveCalendarAsync(
         Guid resourceId,
         DateTime effectiveFrom,
@@ -31,6 +29,7 @@ public interface IAvailabilityCalendarRepository : IRepository<Entity, Guid>
         CancellationToken ct = default
     );
 
+    /// <summary>Checks whether the resource has at least one active availability calendar usable at the given instant.</summary>
     Task<bool> HasAnyUsableActiveCalendarAsync(
         Guid resourceId,
         DateTime instantUtc,
@@ -59,6 +58,7 @@ public interface IAvailabilityCalendarRepository : IRepository<Entity, Guid>
     /// </summary>
     Task<Entity?> GetByIdWithWindowsAsync(Guid id, CancellationToken ct = default);
 
+    /// <summary>Loads an availability calendar and its recurring weekly windows tracked for update.</summary>
     Task<Entity?> GetByIdWithWindowsForUpdateAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>
@@ -77,6 +77,7 @@ public interface IAvailabilityCalendarRepository : IRepository<Entity, Guid>
         CancellationToken ct = default
     );
 
+    /// <summary>Retrieves active availability calendars and their windows for the given resources at <paramref name="instantUtc"/>.</summary>
     Task<IReadOnlyList<Entity>> GetActiveForResourcesAsync(
         IReadOnlyCollection<Guid> resourceIds,
         DateTime instantUtc,

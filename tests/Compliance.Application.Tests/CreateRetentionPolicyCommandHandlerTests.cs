@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Compliance.Application.Abstractions;
 using Compliance.Application.Commands.Retention;
 using Compliance.Domain.Entities;
@@ -70,11 +70,7 @@ public sealed class CreateRetentionPolicyCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         saved.Should().NotBeNull();
-        saved!
-            .TenantId.Should()
-            .BeNull(
-                "a no-tenant caller mints a genuine global template, not a Guid.Empty-tenant row"
-            );
+        saved!.TenantId.Should().BeNull();
 
         // The real bug: previously this coalesced to Guid.Empty and DID call GetLimitAsync,
         // sharing one fake platform-wide quota bucket of size 1 across every no-tenant caller.

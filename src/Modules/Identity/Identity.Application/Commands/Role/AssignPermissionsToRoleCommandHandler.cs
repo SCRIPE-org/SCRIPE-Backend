@@ -14,7 +14,7 @@ namespace Identity.Application.Commands.Role;
 /// <summary>
 /// Handler for assign permissions command
 /// </summary>
-public sealed class AssignPermissionsToRoleCommandHandler
+public sealed partial class AssignPermissionsToRoleCommandHandler
     : IRequestHandler<AssignPermissionsToRoleCommand, Result<bool>>
 {
     private readonly IRoleRepository _roleRepository;
@@ -30,7 +30,11 @@ public sealed class AssignPermissionsToRoleCommandHandler
     private readonly ICacheService _cacheService;
     private readonly ILocalizer _l;
     private readonly ICustomFieldRequiredFieldsQuery _requiredFields;
+    private readonly IAdminRepository? _adminRepository;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AssignPermissionsToRoleCommandHandler"/> class.
+    /// </summary>
     public AssignPermissionsToRoleCommandHandler(
         IRoleRepository roleRepository,
         IPermissionRepository permissionRepository,
@@ -44,7 +48,8 @@ public sealed class AssignPermissionsToRoleCommandHandler
         IAdminPermissionCache permissionCache,
         ICacheService cacheService,
         ILocalizer localizer,
-        ICustomFieldRequiredFieldsQuery requiredFields
+        ICustomFieldRequiredFieldsQuery requiredFields,
+        IAdminRepository? adminRepository = null
     )
     {
         _roleRepository = roleRepository;
@@ -60,8 +65,12 @@ public sealed class AssignPermissionsToRoleCommandHandler
         _cacheService = cacheService;
         _l = localizer;
         _requiredFields = requiredFields;
+        _adminRepository = adminRepository;
     }
 
+    /// <summary>
+    /// Validates role permission assignments against privilege and field-restriction guards and replaces role permissions.
+    /// </summary>
     public async Task<Result<bool>> Handle(
         AssignPermissionsToRoleCommand request,
         CancellationToken ct
@@ -95,150 +104,45 @@ public sealed class AssignPermissionsToRoleCommandHandler
             return Result.Failure<bool>(guardianResult.Error);
         }
 
-        // 2. Parse and validate new assignments
-        var userPermissionCodes = _currentUser.Permissions.ToHashSet(
-            StringComparer.OrdinalIgnoreCase
-        );
-
-        var requestedAssignments =
-            new List<(Guid PermissionId, string? Scope, List<string>? Restrictions)>();
-        var seenPermissionIds = new HashSet<Guid>();
-
-        foreach (var assignment in request.Permissions)
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && _adminRepository != null
+            && _currentUser.Id.HasValue
+        )
         {
-            var permissionId = Guid.TryParse(assignment.PermissionId, out var directPermId)
-                ? directPermId
-                : _idEncryption.TryDecrypt(assignment.PermissionId);
-
-            if (!permissionId.HasValue)
-                continue;
-
-            if (!seenPermissionIds.Add(permissionId.Value))
-                continue;
-
-            requestedAssignments.Add(
-                (
-                    permissionId.Value,
-                    assignment.ScopeOverride,
-                    assignment.RestrictedFields?.ToList()
-                )
-            );
-        }
-
-        var permissionsById = (
-            await _permissionRepository.GetByIdsAsync(seenPermissionIds, ct)
-        ).ToDictionary(permission => permission.Id);
-
-        HashSet<Guid>? tenantAllowedPermissionIds = null;
-        if (role.TenantId.HasValue)
-        {
-            var tenantPermIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(
-                role.TenantId.Value,
-                ct
-            );
-            tenantAllowedPermissionIds = tenantPermIds.ToHashSet();
-        }
-
-        var validAssignments =
-            new List<(Guid PermissionId, string? Scope, List<string>? Restrictions)>();
-        foreach (var (permissionId, scope, restrictions) in requestedAssignments)
-        {
-            if (!permissionsById.TryGetValue(permissionId, out var permission))
-                continue;
-
-            var permissionCode = $"{permission.Resource}.{permission.Action}";
-            if (!userPermissionCodes.Contains(permissionCode))
+            var now = DateTime.UtcNow;
+            var caller = await _adminRepository.GetWithRolesAsync(_currentUser.Id.Value, ct);
+            if (caller != null)
             {
-                return Error.Forbidden(
-                    ErrorCodes.PermissionEscalation,
-                    _l["role.permissionEscalation", new { permission = permissionCode }]
-                );
-            }
-
-            // PlatformOnly permissions are NEVER grantable to a tenant-scoped role --
-            // same invariant TenantPermissionManager already enforces on its own two
-            // grant paths (module/feature sync, bundle sync). This manual assignment
-            // endpoint is a third path into RolePermission and didn't re-apply it.
-            if (permission.PlatformOnly && role.TenantId.HasValue)
-            {
-                return Error.Forbidden(
-                    ErrorCodes.PermissionEscalation,
-                    _l[
-                        "role.platformOnlyPermissionOnTenantRole",
-                        new { permission = permissionCode }
-                    ]
-                );
-            }
-
-            // A tenant role cannot be assigned a capability that the tenant does not possess
-            if (
-                role.TenantId.HasValue
-                && tenantAllowedPermissionIds != null
-                && !tenantAllowedPermissionIds.Contains(permissionId)
-            )
-            {
-                return Error.Forbidden(
-                    ErrorCodes.PermissionEscalation,
-                    _l["role.tenantLacksPermission", new { permission = permissionCode }]
-                );
-            }
-
-            validAssignments.Add((permissionId, scope, restrictions));
-        }
-
-        // Tier 1 field-level security, ruling R6, the ROLE-RESTRICTION half of the guard.
-        // A currently-required custom field may not be added to a restriction list: a
-        // save can never omit it, so a caller restricted from supplying it would be
-        // holding a role that makes every record of that entity type unsavable to them.
-        // Checked here, before step 4's nuke-and-pave, so a rejection leaves the role's
-        // existing permissions untouched -- consistent with every other validation gate
-        // above running before any mutation. Grouped by resource so a role naming the
-        // same resource on more than one permission (e.g. both .view and .update) costs
-        // one lookup, not one per assignment.
-        var resourcesWithRestrictions = validAssignments
-            .Where(a => a.Restrictions is { Count: > 0 })
-            .Select(a => permissionsById[a.PermissionId].Resource)
-            .Distinct(StringComparer.OrdinalIgnoreCase);
-        foreach (var resource in resourcesWithRestrictions)
-        {
-            // Never null by contract (see ICustomFieldRequiredFieldsQuery), but
-            // defended anyway: a bug in an implementation must not turn into an
-            // unhandled NullReferenceException on a request that would otherwise
-            // succeed cleanly.
-            var requiredKeys =
-                await _requiredFields.GetRequiredFieldKeysAsync(resource, ct)
-                ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            foreach (var (permissionId, _, restrictions) in validAssignments)
-            {
-                if (restrictions is not { Count: > 0 })
-                {
-                    continue;
-                }
-                if (
-                    !string.Equals(
-                        permissionsById[permissionId].Resource,
-                        resource,
-                        StringComparison.OrdinalIgnoreCase
+                var callerBestPriority = caller
+                    .AdminRoles.Where(ar =>
+                        ar.IsActive
+                        && !ar.IsDeleted
+                        && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
+                        && ar.Role != null
+                        && !ar.Role.IsDeleted
                     )
-                )
+                    .Select(ar => ar.Role!.Priority)
+                    .DefaultIfEmpty(int.MaxValue)
+                    .Min();
+                if (role.Priority <= callerBestPriority)
                 {
-                    continue;
-                }
-
-                var conflicting = restrictions.Where(requiredKeys.Contains).ToList();
-                if (conflicting.Count > 0)
-                {
-                    return Error.Validation(
-                        ErrorCodes.ValidationFailed,
+                    return Error.Forbidden(
+                        ErrorCodes.RoleInsufficientPriority,
                         _l[
-                            "fieldRestriction.requiredFieldCannotBeRestricted",
-                            new { field = string.Join(", ", conflicting) }
+                            "role.insufficientPriority",
+                            new { priority = role.Priority, minPriority = callerBestPriority }
                         ]
                     );
                 }
             }
         }
+
+        var validationResult = await ParseAndValidateAssignmentsAsync(role, request, ct);
+        if (validationResult.IsFailure)
+            return validationResult.Error;
+
+        var validAssignments = validationResult.Value;
 
         // 3. Fetch existing permissions for Audit (AsNoTracking - purely for diffing)
         var oldPermissionIds = (await _rolePermissionRepository.GetByRoleIdAsync(role.Id, ct))

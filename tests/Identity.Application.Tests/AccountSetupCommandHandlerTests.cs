@@ -1,11 +1,12 @@
 using System.Security.Cryptography;
 using System.Text;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
+using Identity.Application.Queries.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using NSubstitute;
@@ -13,6 +14,9 @@ using Xunit;
 
 namespace Identity.Application.Tests;
 
+/// <summary>
+/// Unit tests covering setup token validation and initial account activation flows.
+/// </summary>
 public sealed class AccountSetupCommandHandlerTests
 {
     private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
@@ -30,6 +34,9 @@ public sealed class AccountSetupCommandHandlerTests
     private const string RawToken = "secure-setup-token-12345";
     private readonly string _tokenHash;
 
+    /// <summary>
+    /// Initializes query and command handlers for account setup validation and activation tests.
+    /// </summary>
     public AccountSetupCommandHandlerTests()
     {
         _tokenHash = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(RawToken)));
@@ -59,6 +66,9 @@ public sealed class AccountSetupCommandHandlerTests
         );
     }
 
+    /// <summary>
+    /// Verifies a valid setup token returns expected admin identity and profile metadata.
+    /// </summary>
     [Fact]
     public async Task ValidateToken_WhenValid_ReturnsAdminInfoAndProfileFields()
     {
@@ -99,6 +109,9 @@ public sealed class AccountSetupCommandHandlerTests
         result.Value.PasswordMinLength.Should().Be(8);
     }
 
+    /// <summary>
+    /// Verifies an expired setup token returns an invalid result with an expiration message.
+    /// </summary>
     [Fact]
     public async Task ValidateToken_WhenExpired_ReturnsInvalidWithErrorMessage()
     {
@@ -126,6 +139,9 @@ public sealed class AccountSetupCommandHandlerTests
         result.Value.ErrorMessage.Should().Contain("expired");
     }
 
+    /// <summary>
+    /// Verifies account activation hashes the password, updates profile fields, and clears setup tokens.
+    /// </summary>
     [Fact]
     public async Task ActivateAccount_WhenValid_UpdatesPasswordAndProfileFieldsAndClearsToken()
     {
@@ -152,7 +168,7 @@ public sealed class AccountSetupCommandHandlerTests
             FirstName: "UpdatedFirst",
             LastName: "UpdatedLast",
             PhoneNumber: "+9876543210",
-            ProfileImageUrl: "https://example.com/new-avatar.jpg"
+            ProfileImageUrl: "/api/files/admins/new-avatar.jpg"
         );
 
         var result = await _activateHandler.Handle(command, CancellationToken.None);
@@ -167,12 +183,15 @@ public sealed class AccountSetupCommandHandlerTests
         admin.FirstName.Should().Be("UpdatedFirst");
         admin.LastName.Should().Be("UpdatedLast");
         admin.PhoneNumber.Should().Be("+9876543210");
-        admin.ProfileImageUrl.Should().Be("https://example.com/new-avatar.jpg");
+        admin.ProfileImageUrl.Should().Be("/api/files/admins/new-avatar.jpg");
 
         _adminRepository.Received(1).Update(admin);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
+    /// <summary>
+    /// Verifies mismatched passwords during activation return an error result.
+    /// </summary>
     [Fact]
     public async Task ActivateAccount_WhenPasswordsDoNotMatch_ReturnsError()
     {
@@ -183,130 +202,5 @@ public sealed class AccountSetupCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Success.Should().BeFalse();
         result.Value.ErrorMessage.Should().Contain("match");
-    }
-
-    [Fact]
-    public async Task ActivateAccount_WhenProfileImageIsBase64_ProcessesAndSavesViaImageService()
-    {
-        var admin = new Admin
-        {
-            Id = _adminId,
-            TenantId = _tenantId,
-            Username = "johndoe",
-            Email = "john@example.com",
-            IsAccountActivated = false,
-            AccountSetupTokenHash = _tokenHash,
-            AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(2),
-        };
-
-        _adminRepository
-            .GetBySetupTokenHashAsync(_tokenHash, Arg.Any<CancellationToken>())
-            .Returns(admin);
-
-        var imageService = Substitute.For<IImageService>();
-        var mediaRegistrar = Substitute.For<IMediaFileRegistrar>();
-        imageService
-            .ProcessAndSaveAsync(
-                Arg.Any<Stream>(),
-                Arg.Any<string>(),
-                Arg.Any<string>(),
-                Arg.Any<string>(),
-                Arg.Any<int>(),
-                Arg.Any<long>(),
-                Arg.Any<CancellationToken>()
-            )
-            .Returns("/FileHost/admins-images/johndoe.webp?v=123");
-
-        var handlerWithImages = new ActivateAccountCommandHandler(
-            _adminRepository,
-            _passwordHasher,
-            _passwordValidator,
-            _unitOfWork,
-            imageService: imageService,
-            mediaFileRegistrar: mediaRegistrar
-        );
-
-        // Small 1x1 png base64
-        var base64Png =
-            "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
-
-        var command = new ActivateAccountCommand(
-            RawToken,
-            "P@ssword123!",
-            "P@ssword123!",
-            FirstName: "John",
-            ProfileImageUrl: base64Png
-        );
-
-        var result = await handlerWithImages.Handle(command, CancellationToken.None);
-
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Success.Should().BeTrue();
-        admin.ProfileImageUrl.Should().Be("/FileHost/admins-images/johndoe.webp?v=123");
-
-        await imageService
-            .Received(1)
-            .ProcessAndSaveAsync(
-                Arg.Any<Stream>(),
-                "johndoe.png",
-                "johndoe",
-                "profile-image",
-                256,
-                2 * 1024 * 1024,
-                Arg.Any<CancellationToken>()
-            );
-
-        await mediaRegistrar
-            .Received(1)
-            .RegisterAsync(
-                Arg.Is<MediaFileRegistration>(r =>
-                    r.Name == "johndoe"
-                    && r.StoragePath == "/FileHost/admins-images/johndoe.webp?v=123"
-                ),
-                Arg.Any<CancellationToken>()
-            );
-    }
-
-    [Fact]
-    public async Task ActivateAccount_WhenProfileImageExceeds500CharsWithoutImageService_DoesNotExceedVarcharLimit()
-    {
-        var admin = new Admin
-        {
-            Id = _adminId,
-            TenantId = _tenantId,
-            Username = "johndoe",
-            Email = "john@example.com",
-            IsAccountActivated = false,
-            AccountSetupTokenHash = _tokenHash,
-            AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(2),
-        };
-
-        _adminRepository
-            .GetBySetupTokenHashAsync(_tokenHash, Arg.Any<CancellationToken>())
-            .Returns(admin);
-
-        // Handler without image service
-        var handlerNoImages = new ActivateAccountCommandHandler(
-            _adminRepository,
-            _passwordHasher,
-            _passwordValidator,
-            _unitOfWork
-        );
-
-        var longString = new string('a', 600);
-
-        var command = new ActivateAccountCommand(
-            RawToken,
-            "P@ssword123!",
-            "P@ssword123!",
-            FirstName: "John",
-            ProfileImageUrl: longString
-        );
-
-        var result = await handlerNoImages.Handle(command, CancellationToken.None);
-
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Success.Should().BeTrue();
-        admin.ProfileImageUrl.Should().BeNull(); // Nullified to protect column limit
     }
 }

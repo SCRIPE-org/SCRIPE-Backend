@@ -12,10 +12,11 @@ using PartyKernel.Application;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Interfaces;
 using PartyKernel.Infrastructure.BackgroundJobs;
-using PartyKernel.Infrastructure.CrossModule;
 using PartyKernel.Infrastructure.Persistence;
 using PartyKernel.Infrastructure.Persistence.Repositories;
+using PartyKernel.Infrastructure.Persistence.Seeding;
 using PartyKernel.Infrastructure.Providers;
+using PartyKernel.Infrastructure.Services;
 
 namespace PartyKernel.Infrastructure;
 
@@ -65,10 +66,7 @@ public static class DependencyInjection
 
         // Register module seeder for CLI seed command (scripe db seed)
         services.AddSingleton<IModuleSeeder, PartyKernelModuleSeeder>();
-        services.AddSingleton<
-            Core.Infrastructure.Architecture.IModuleDevDataSeeder,
-            PartyKernel.Infrastructure.Persistence.Seeding.PartyKernelDevDataSeeder
-        >();
+        services.AddScoped<IModuleDevDataSeeder, PartyKernelDevDataSeeder>();
 
         // Register permission + menu providers (auto-discovered by DatabaseSeeder at startup)
         // The DatabaseSeeder calls GetServices<IModulePermissionProvider>() and
@@ -112,6 +110,20 @@ public static class DependencyInjection
         services.AddScoped<
             Core.Application.Abstractions.Crm.ICrmPartyWriteFacade,
             CrmPartyWriteFacade
+        >();
+
+        // SCRIPE Data Exchange Studio providers
+        services.AddScoped<
+            Core.Application.DataExchange.IEntityDataExchangeProvider,
+            DataExchange.PartyPersonDataExchangeProvider
+        >();
+        services.AddScoped<
+            Core.Application.DataExchange.IEntityDataExchangeProvider,
+            DataExchange.PartyOrganizationDataExchangeProvider
+        >();
+        services.AddScoped<
+            Core.Application.DataExchange.IEntityDataExchangeProvider,
+            DataExchange.PartyContactPointDataExchangeProvider
         >();
 
         return services;

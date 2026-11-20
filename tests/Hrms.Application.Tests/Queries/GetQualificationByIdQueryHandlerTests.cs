@@ -1,5 +1,6 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mapper;
-using AwesomeAssertions;
+using AstraFlow.Testing;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -18,13 +19,15 @@ public sealed class GetQualificationByIdQueryHandlerTests
     private readonly IQualificationRepository _repository =
         Substitute.For<IQualificationRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly TestSecureIdCodec _codec = new();
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly GetQualificationByIdQueryHandler _handler;
 
     public GetQualificationByIdQueryHandlerTests()
     {
-        _handler = new GetQualificationByIdQueryHandler(_repository, _idEncryption, _mapper, _l);
+        _ids = new SecureIdMapper(_codec);
+        _handler = new GetQualificationByIdQueryHandler(_repository, _idEncryption, _ids, _l);
     }
 
     [Fact]
@@ -32,6 +35,7 @@ public sealed class GetQualificationByIdQueryHandlerTests
     {
         // Arrange
         var id = Guid.NewGuid();
+        var createdAt = new DateTime(2018, 5, 1, 0, 0, 0, DateTimeKind.Utc);
         var existing = new Entity
         {
             Id = id,
@@ -39,21 +43,20 @@ public sealed class GetQualificationByIdQueryHandlerTests
             Title = "BSc Sports Science",
             Institution = "Cairo University",
             AwardedOn = new DateTime(2018, 6, 1),
+            CreatedAt = createdAt,
         };
         var response = new QualificationResponse(
-            "enc-id",
+            _ids.Encrypt(id),
             "stf_1",
             "BSc Sports Science",
             "Cairo University",
             new DateTime(2018, 6, 1),
-            new DateTime(2018, 5, 1),
+            createdAt,
             null
         );
 
         _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
-        _mapper.Map<QualificationResponse>(existing).Returns(response);
-
         var query = new GetQualificationByIdQuery("enc-id");
 
         // Act

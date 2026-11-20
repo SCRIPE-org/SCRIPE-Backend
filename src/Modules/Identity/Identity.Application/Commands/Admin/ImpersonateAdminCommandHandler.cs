@@ -32,6 +32,9 @@ public sealed partial class ImpersonateAdminCommandHandler
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ImpersonateAdminCommandHandler"/> class.
+    /// </summary>
     public ImpersonateAdminCommandHandler(
         IAdminRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
@@ -59,6 +62,9 @@ public sealed partial class ImpersonateAdminCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the impersonate admin operation.
+    /// </summary>
     public async Task<Result<TokenResponse>> Handle(
         ImpersonateAdminCommand request,
         CancellationToken ct

@@ -19,6 +19,9 @@ public sealed class RevokeRefreshTokenCommandHandler
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IAccountRevocationCache _accountRevocationCache;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RevokeRefreshTokenCommandHandler"/> class.
+    /// </summary>
     public RevokeRefreshTokenCommandHandler(
         IRefreshTokenRepository refreshTokenRepository,
         IIdentityUnitOfWork unitOfWork,
@@ -32,6 +35,9 @@ public sealed class RevokeRefreshTokenCommandHandler
         _accountRevocationCache = accountRevocationCache;
     }
 
+    /// <summary>
+    /// Handles the revoke refresh token operation.
+    /// </summary>
     public async Task<Result> Handle(RevokeRefreshTokenCommand request, CancellationToken ct)
     {
         var token = await _refreshTokenRepository.GetByTokenAsync(request.RefreshToken, ct);

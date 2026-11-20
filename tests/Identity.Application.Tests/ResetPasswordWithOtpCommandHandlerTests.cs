@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
@@ -93,7 +93,7 @@ public sealed class ResetPasswordWithOtpCommandHandlerTests
             .Received(1)
             .RevokeAllForUserAsync(userId, Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        _revocationCache.Received(1).MarkRevokedAsync(userId);
+        await _revocationCache.Received(1).MarkRevokedAsync(userId);
     }
 
     [Fact]
@@ -117,6 +117,6 @@ public sealed class ResetPasswordWithOtpCommandHandlerTests
         await _refreshTokenRepository
             .DidNotReceiveWithAnyArgs()
             .RevokeAllForUserAsync(default, default, default);
-        _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default);
+        await _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default);
     }
 }

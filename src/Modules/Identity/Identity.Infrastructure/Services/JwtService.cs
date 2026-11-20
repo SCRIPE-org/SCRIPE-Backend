@@ -9,26 +9,17 @@ using Microsoft.IdentityModel.Tokens;
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// Defines utility methods and parameters for the Jwt Options component within the identity, billing, or system layers.
-/// </summary>
-public class JwtOptions
-{
-    public const string SectionName = "Jwt";
-    public string Secret { get; set; } = string.Empty;
-    public string Issuer { get; set; } = "SCRIPE"; // Overridden from appsettings Jwt:Issuer
-    public string Audience { get; set; } = "SCRIPE"; // Overridden from appsettings Jwt:Audience
-    public int ExpiryMinutes { get; set; } = 60;
-    public int RefreshExpiryDays { get; set; } = 7;
-}
-
-/// <summary>
-/// Defines utility methods and parameters for the Jwt Service component within the identity, billing, or system layers.
+/// Issues and validates HMAC-SHA256 JWT access tokens and cryptographic refresh tokens.
 /// </summary>
 public sealed class JwtService : IJwtService
 {
     private readonly JwtOptions _options;
     private readonly SymmetricSecurityKey _key;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="JwtService"/> class.
+    /// </summary>
+    /// <param name="options">Bound JWT signing and lifetime configuration options.</param>
     public JwtService(IOptions<JwtOptions> options)
     {
         _options = options.Value;
@@ -86,6 +77,13 @@ public sealed class JwtService : IJwtService
         return GenerateToken(claims);
     }
 
+    /// <summary>
+    /// Generates a signed JWT access token for a standard end user.
+    /// </summary>
+    /// <param name="userId">Unique identifier of the user.</param>
+    /// <param name="username">Authenticated username claim value.</param>
+    /// <param name="tenantId">Optional tenant identifier claim.</param>
+    /// <returns>A serialized JWT access token string.</returns>
     public string GenerateUserToken(Guid userId, string username, Guid? tenantId = null)
     {
         var claims = new List<Claim>
@@ -104,6 +102,10 @@ public sealed class JwtService : IJwtService
         return GenerateToken(claims);
     }
 
+    /// <summary>
+    /// Generates a cryptographically secure random refresh token encoded as Base64.
+    /// </summary>
+    /// <returns>A 512-bit random Base64 refresh token string.</returns>
     public string GenerateRefreshToken()
     {
         var randomBytes = new byte[64];
@@ -112,6 +114,11 @@ public sealed class JwtService : IJwtService
         return Convert.ToBase64String(randomBytes);
     }
 
+    /// <summary>
+    /// Validates a JWT access token's signature, issuer, audience, and lifetime.
+    /// </summary>
+    /// <param name="token">Serialized JWT access token string.</param>
+    /// <returns>Validation result containing validity flag, parsed user ID, and username when valid.</returns>
     public (bool isValid, Guid? userId, string? username) ValidateToken(string token)
     {
         try

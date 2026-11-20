@@ -8,6 +8,9 @@ namespace Venue.Application.Commands;
 public sealed class UpdateVenueProfileCommandValidator
     : AbstractValidator<UpdateVenueProfileCommand>
 {
+    /// <summary>
+    /// Initializes validation rules for <see cref="UpdateVenueProfileCommand"/>.
+    /// </summary>
     public UpdateVenueProfileCommandValidator()
     {
         RuleFor(v => v.Id).NotEmpty();

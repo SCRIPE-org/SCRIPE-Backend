@@ -1,6 +1,6 @@
 using System.Linq.Expressions;
 using System.Text.Json;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using CRM.Application.Abstractions;
@@ -862,7 +862,7 @@ public class OpportunityLifecycleTests
 
         result.IsSuccess.Should().BeTrue();
         opp.OwnerUserId.Should().Be(newOwnerId);
-        opp.RowVersion.Should().NotEqual(initialRowVersion);
+        opp.RowVersion.Should().NotBeEquivalentTo(initialRowVersion);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 

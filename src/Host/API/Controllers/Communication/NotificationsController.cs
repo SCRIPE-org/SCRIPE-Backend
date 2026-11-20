@@ -3,7 +3,6 @@ using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
-using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Features.Notification.Commands;
 using Core.Application.Features.Notification.Queries;
@@ -15,8 +14,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// Notification endpoints for managing user notifications, unread counts, and preferences.
-/// Hosted by Identity module — notification data lives in IdentityDbContext.
+/// Notification endpoints for reading user notifications, unread counts, delivery targets, and preferences.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -24,12 +22,18 @@ namespace API.Controllers;
 [AdminOnly]
 [EnableRateLimiting("per-user")]
 [BelongsToModule("Communication")]
-public class NotificationsController : ControllerBase
+public sealed class NotificationsController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="NotificationsController"/> class.
+    /// </summary>
+    /// <param name="mediator">The AstraFlow mediator sender.</param>
+    /// <param name="currentUser">The current authenticated user accessor.</param>
+    /// <param name="idEncryption">The identifier encryption service.</param>
     public NotificationsController(
         ISender mediator,
         ICurrentUser currentUser,
@@ -44,8 +48,13 @@ public class NotificationsController : ControllerBase
     // ─── Queries ──────────────────────────────────────────────────
 
     /// <summary>
-    /// Get paginated notifications for the current user.
+    /// Gets paginated notifications for the current authenticated user.
     /// </summary>
+    /// <param name="page">The 1-based page number.</param>
+    /// <param name="pageSize">The number of notifications per page, clamped to 1..100.</param>
+    /// <param name="isRead">Optional read-status filter.</param>
+    /// <param name="category">Optional notification category filter.</param>
+    /// <returns>A paginated list of user notifications.</returns>
     [HttpGet]
     [PermissionRequired("notifications.view")]
     [ProducesResponseType(typeof(NotificationListResponse), StatusCodes.Status200OK)]
@@ -56,7 +65,8 @@ public class NotificationsController : ControllerBase
         [FromQuery] string? category = null
     )
     {
-        pageSize = Math.Min(pageSize, 100);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
         Core.Domain.Enums.NotificationCategory? cat = null;
         if (
             !string.IsNullOrEmpty(category)
@@ -73,8 +83,9 @@ public class NotificationsController : ControllerBase
     }
 
     /// <summary>
-    /// Get unread notification count for the bell badge.
+    /// Gets the unread notification count for the current user's bell badge.
     /// </summary>
+    /// <returns>The unread notification count payload.</returns>
     [HttpGet("unread-count")]
     [PermissionRequired("notifications.view")]
     [ProducesResponseType(typeof(UnreadCountResponse), StatusCodes.Status200OK)]
@@ -85,8 +96,9 @@ public class NotificationsController : ControllerBase
     }
 
     /// <summary>
-    /// Get notification preferences for the current user.
+    /// Gets notification channel and category preferences for the current user.
     /// </summary>
+    /// <returns>The user's notification preference settings.</returns>
     [HttpGet("preferences")]
     [PermissionRequired("notifications.view")]
     [ProducesResponseType(
@@ -102,8 +114,10 @@ public class NotificationsController : ControllerBase
     // ─── Commands ─────────────────────────────────────────────────
 
     /// <summary>
-    /// Search admins and roles for the notification sender autocomplete.
+    /// Searches admins and roles for the notification sender target autocomplete.
     /// </summary>
+    /// <param name="search">The search text query.</param>
+    /// <returns>A list of matching notification target recipients.</returns>
     [HttpGet("search-targets")]
     [PermissionRequired("notifications.create")]
     [ProducesResponseType(typeof(IReadOnlyList<NotificationTargetResult>), StatusCodes.Status200OK)]
@@ -114,8 +128,10 @@ public class NotificationsController : ControllerBase
     }
 
     /// <summary>
-    /// Send a notification (admin/system use).
+    /// Sends a notification to targeted users, roles, or tenants.
     /// </summary>
+    /// <param name="request">The notification composition and targeting payload.</param>
+    /// <returns>No content when the notification is queued.</returns>
     [HttpPost("send")]
     [PermissionRequired("notifications.create")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -143,8 +159,10 @@ public class NotificationsController : ControllerBase
     }
 
     /// <summary>
-    /// Mark a single notification as read.
+    /// Marks a single notification as read for the current user.
     /// </summary>
+    /// <param name="id">The encrypted notification identifier.</param>
+    /// <returns>No content when marked as read.</returns>
     [HttpPatch("{id}/read")]
     [PermissionRequired("notifications.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -157,8 +175,9 @@ public class NotificationsController : ControllerBase
     }
 
     /// <summary>
-    /// Mark all notifications as read for the current user.
+    /// Marks all unread notifications as read for the current user.
     /// </summary>
+    /// <returns>No content when all notifications are marked as read.</returns>
     [HttpPatch("read-all")]
     [PermissionRequired("notifications.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -169,8 +188,10 @@ public class NotificationsController : ControllerBase
     }
 
     /// <summary>
-    /// Delete a notification.
+    /// Deletes a notification for the current user.
     /// </summary>
+    /// <param name="id">The encrypted notification identifier.</param>
+    /// <returns>No content when the notification is deleted.</returns>
     [HttpDelete("{id}")]
     [PermissionRequired("notifications.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -185,8 +206,10 @@ public class NotificationsController : ControllerBase
     }
 
     /// <summary>
-    /// Update notification preferences for the current user.
+    /// Updates notification preferences for the current user.
     /// </summary>
+    /// <param name="request">The updated preference collection payload.</param>
+    /// <returns>No content when preferences are updated.</returns>
     [HttpPut("preferences")]
     [PermissionRequired("notifications.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

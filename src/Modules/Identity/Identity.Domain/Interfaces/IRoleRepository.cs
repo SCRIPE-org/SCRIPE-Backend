@@ -8,9 +8,16 @@ namespace Identity.Domain.Interfaces;
 /// </summary>
 public interface IRoleRepository : IRepository<Role, Guid>
 {
+    /// <summary>Gets a role by its unique code within the active tenant scope.</summary>
     Task<Role?> GetByCodeAsync(string code, CancellationToken ct = default);
+
+    /// <summary>Loads a role together with its permission assignments.</summary>
     Task<Role?> GetWithPermissionsAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Lists all roles belonging to the specified tenant or platform scope.</summary>
     Task<IReadOnlyList<Role>> GetByTenantAsync(Guid? tenantId, CancellationToken ct = default);
+
+    /// <summary>Gets the super-admin role configured for the specified tenant or platform scope.</summary>
     Task<Role?> GetTenantSuperAdminRoleAsync(Guid? tenantId, CancellationToken ct = default);
 
     /// <summary>
@@ -19,7 +26,20 @@ public interface IRoleRepository : IRepository<Role, Guid>
     /// operate on tenant data from a system admin context (CurrentTenantId = null).
     /// </summary>
     Task<Role?> GetByIdIgnoringFiltersAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Checks whether a role code is already used by another role.</summary>
     Task<bool> CodeExistsAsync(string code, Guid? excludeId = null, CancellationToken ct = default);
+
+    /// <summary>
+    /// Checks whether a role code is already used within an explicit tenant scope (or platform scope
+    /// when <paramref name="tenantId"/> is null), bypassing ambient tenant query filters.
+    /// </summary>
+    Task<bool> CodeExistsAsync(
+        string code,
+        Guid? tenantId,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Returns the subset of requested role IDs that currently exists.

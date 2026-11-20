@@ -1,5 +1,5 @@
 using System.Linq.Expressions;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
@@ -43,6 +43,9 @@ public class CrmActivitiesTests
         _currentUser.Id.Returns(_userId);
         _currentUser.Username.Returns("test.manager@scripe-dev.local");
         _currentUser.IsAuthenticated.Returns(true);
+        _currentUser.HasPermission("crm.activities.read").Returns(true);
+        _currentUser.HasPermission("crm.activities.create").Returns(true);
+        _currentUser.HasPermission("crm.activities.followup").Returns(true);
 
         _idEncryption = Substitute.For<IIdEncryptionService>();
         _idEncryption
@@ -183,6 +186,56 @@ public class CrmActivitiesTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("CRM_ACTIVITIES_PARENT_REQUIRED");
+    }
+
+    [Fact]
+    public async Task GetActivities_WhenIncludeAllVisibleTrue_WithoutParent_ShouldReturnPagedActivities()
+    {
+        // Arrange
+        var activities = new List<CrmSalesActivity>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                ActivityKind = SalesActivityKind.Note,
+                Summary = "Workspace-wide call summary",
+                BodyText = "Discussed seasonal sponsorship packages across accounts",
+                ActorUserId = _userId,
+                ActorDisplaySnapshot = "Commercial Director",
+                OccurredAtUtc = DateTime.UtcNow.AddHours(-1),
+            },
+        };
+
+        _activityRepository
+            .GetPagedActivitiesAsync(1, 20, null, null, null, null, Arg.Any<CancellationToken>())
+            .Returns((activities, 1));
+
+        var handler = new GetSalesActivitiesQueryHandler(
+            _activityRepository,
+            _leadRepository,
+            _accountRepository,
+            _opportunityRepository,
+            _visibilityPolicy,
+            _followUpTaskService,
+            _currentUser,
+            _idEncryption,
+            _restrictedFieldsResolver
+        );
+
+        var query = new GetSalesActivitiesQuery(IncludeAllVisible: true);
+
+        // Act
+        var result = await handler.Handle(query, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Items.Should().HaveCount(1);
+        result.Value.Items[0].Summary.Should().Be("Workspace-wide call summary");
+        result
+            .Value.Items[0]
+            .BodyText.Should()
+            .Be("Discussed seasonal sponsorship packages across accounts");
     }
 
     [Fact]

@@ -18,6 +18,11 @@ public sealed class GetOAuthApplicationByClientIdQueryHandler
     private readonly IOAuthApplicationRepository _repository;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetOAuthApplicationByClientIdQueryHandler"/>.
+    /// </summary>
+    /// <param name="repository">Repository for querying OAuth/SAML application entities.</param>
+    /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
     public GetOAuthApplicationByClientIdQueryHandler(
         IOAuthApplicationRepository repository,
         ILocalizer localizer
@@ -27,6 +32,12 @@ public sealed class GetOAuthApplicationByClientIdQueryHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetOAuthApplicationByClientIdQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<global::Identity.Domain.Entities.OAuthApplication>> Handle(
         GetOAuthApplicationByClientIdQuery request,
         CancellationToken ct

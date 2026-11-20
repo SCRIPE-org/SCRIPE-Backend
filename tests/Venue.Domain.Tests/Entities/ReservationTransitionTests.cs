@@ -1,4 +1,4 @@
-﻿using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Venue.Domain.Entities;
 
 namespace Venue.Domain.Tests.Entities;
@@ -99,8 +99,8 @@ public sealed class ReservationTransitionTests
         // a direct assignment would simply fail to compile.
         var setter = typeof(Reservation).GetProperty(nameof(Reservation.Status))!.SetMethod;
 
-        setter.Should().NotBeNull("EF Core still needs to materialise the column");
-        setter!.IsPublic.Should().BeFalse("status may only change through TransitionTo");
+        setter.Should().NotBeNull();
+        setter!.IsPublic.Should().BeFalse();
     }
 
     [Theory]

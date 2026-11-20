@@ -12,6 +12,12 @@ namespace Venue.Infrastructure.BackgroundJobs;
 /// </summary>
 public class VenueSoftDeleteCleanupJob : SoftDeleteCleanupJob<VenueDbContext>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="VenueSoftDeleteCleanupJob"/> class.
+    /// </summary>
+    /// <param name="context">The Venue module DbContext.</param>
+    /// <param name="options">Soft-delete cleanup retention options.</param>
+    /// <param name="logger">Diagnostic logger.</param>
     public VenueSoftDeleteCleanupJob(
         VenueDbContext context,
         IOptions<SoftDeleteCleanupOptions> options,
@@ -19,5 +25,6 @@ public class VenueSoftDeleteCleanupJob : SoftDeleteCleanupJob<VenueDbContext>
     )
         : base(context, options, logger) { }
 
+    /// <inheritdoc />
     public override string JobId => "venue-soft-delete-cleanup";
 }

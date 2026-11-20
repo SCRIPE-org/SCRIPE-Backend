@@ -1,5 +1,5 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
-using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -132,9 +132,7 @@ public sealed class CreateUserGroupCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(TenantId), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse("SYSTEM_SUPER_ADMIN must never be linkable via group management");
+        result.IsSuccess.Should().BeFalse();
         await _repo.DidNotReceive().AddAsync(Arg.Any<UserGroup>(), Arg.Any<CancellationToken>());
         await _repo
             .DidNotReceive()
@@ -165,9 +163,7 @@ public sealed class CreateUserGroupCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(TenantId), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse("a role belonging to a different tenant must not be linkable");
+        result.IsSuccess.Should().BeFalse();
         await _repo.DidNotReceive().AddAsync(Arg.Any<UserGroup>(), Arg.Any<CancellationToken>());
     }
 
@@ -180,11 +176,7 @@ public sealed class CreateUserGroupCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(TenantId), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse(
-                "a scope-restricted caller must not create a group under an inaccessible tenant"
-            );
+        result.IsSuccess.Should().BeFalse();
         await _repo.DidNotReceive().AddAsync(Arg.Any<UserGroup>(), Arg.Any<CancellationToken>());
     }
 
@@ -197,9 +189,7 @@ public sealed class CreateUserGroupCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(null), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse("a scope-restricted caller must not create a global (TenantId=null) group");
+        result.IsSuccess.Should().BeFalse();
         await _repo.DidNotReceive().AddAsync(Arg.Any<UserGroup>(), Arg.Any<CancellationToken>());
     }
 
@@ -315,11 +305,7 @@ public sealed class CreateUserGroupCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(TenantId), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse(
-                "a caller cannot link a role whose priority is equal to their own best priority"
-            );
+        result.IsSuccess.Should().BeFalse();
         await _repo.DidNotReceive().AddAsync(Arg.Any<UserGroup>(), Arg.Any<CancellationToken>());
     }
 
@@ -408,9 +394,7 @@ public sealed class CreateUserGroupCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(TenantId), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse("a caller cannot link a role bearing a permission they do not already hold");
+        result.IsSuccess.Should().BeFalse();
         await _repo.DidNotReceive().AddAsync(Arg.Any<UserGroup>(), Arg.Any<CancellationToken>());
     }
 
@@ -542,9 +526,7 @@ public sealed class CreateUserGroupCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(TenantId), CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeTrue("System Protected Admin bypasses the priority/permission escalation checks");
+        result.IsSuccess.Should().BeTrue();
         await _repo.Received(1).AddAsync(Arg.Any<UserGroup>(), Arg.Any<CancellationToken>());
         await _roleRepository
             .DidNotReceive()

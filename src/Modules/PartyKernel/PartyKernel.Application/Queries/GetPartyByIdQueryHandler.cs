@@ -4,6 +4,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using PartyKernel.Application.DTOs;
+using PartyKernel.Application.Mapping;
 using PartyKernel.Domain.Interfaces;
 
 namespace PartyKernel.Application.Queries;
@@ -15,17 +16,17 @@ public sealed class GetPartyByIdQueryHandler
     : IRequestHandler<GetPartyByIdQuery, Result<PartyResponse>>
 {
     private readonly IPartyRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
 
     public GetPartyByIdQueryHandler(
         IPartyRepository repository,
-        IMapper mapper,
+        SecureIdMapper ids,
         ILocalizer localizer
     )
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
         _l = localizer;
     }
 
@@ -46,6 +47,6 @@ public sealed class GetPartyByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
         }
 
-        return _mapper.Map<PartyResponse>(entity);
+        return entity.ToResponse(_ids);
     }
 }

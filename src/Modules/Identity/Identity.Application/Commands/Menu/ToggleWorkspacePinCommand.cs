@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Identity.Application.DTOs.Menu;
@@ -18,8 +19,16 @@ namespace Identity.Application.Commands.Menu;
 /// </summary>
 public sealed record ToggleWorkspacePinCommand(string WorkspaceKey)
     : ICommand<TogglePinResponse>,
+        IInvalidatesCache,
         IIdempotentCommand
 {
+    /// <summary>Gets or sets the optimistic concurrency token for the pin operation.</summary>
     public byte[]? RowVersion { get; set; }
+
+    /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
+    /// <summary>Gets the cache key prefixes invalidated when a workspace pin is toggled.</summary>
+    public string[] CachePrefixesToInvalidate =>
+        ["Workspaces:", "AuthorizedNavigation:", "MenuItems:"];
 }

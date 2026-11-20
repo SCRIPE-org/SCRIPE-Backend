@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Core.Application.Localization;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
@@ -75,7 +75,7 @@ public sealed class DateTimeValueTypeHandlerTests
         var (scalar, wasExtractable) = CreateHandler().Parse(doc.RootElement);
 
         wasExtractable.Should().BeTrue();
-        var input = scalar.Should().BeOfType<DateTimeZoneInput>().Subject;
+        var input = scalar.Should().BeOfTypeAndWhich<DateTimeZoneInput>().Subject;
         input.Value.Should().Be("2026-08-18T10:30:00Z");
         input.TimeZoneId.Should().Be("America/New_York");
     }
@@ -88,7 +88,7 @@ public sealed class DateTimeValueTypeHandlerTests
         var (scalar, wasExtractable) = CreateHandler().Parse(doc.RootElement);
 
         wasExtractable.Should().BeTrue();
-        var input = scalar.Should().BeOfType<DateTimeZoneInput>().Subject;
+        var input = scalar.Should().BeOfTypeAndWhich<DateTimeZoneInput>().Subject;
         input.TimeZoneId.Should().BeNull();
     }
 
@@ -102,7 +102,7 @@ public sealed class DateTimeValueTypeHandlerTests
         var (scalar, wasExtractable) = CreateHandler().Parse(doc.RootElement);
 
         wasExtractable.Should().BeTrue();
-        var input = scalar.Should().BeOfType<DateTimeZoneInput>().Subject;
+        var input = scalar.Should().BeOfTypeAndWhich<DateTimeZoneInput>().Subject;
         input.TimeZoneId.Should().BeNull();
     }
 
@@ -114,7 +114,7 @@ public sealed class DateTimeValueTypeHandlerTests
         var (scalar, wasExtractable) = CreateHandler().Parse(doc.RootElement);
 
         wasExtractable.Should().BeTrue();
-        var input = scalar.Should().BeOfType<DateTimeZoneInput>().Subject;
+        var input = scalar.Should().BeOfTypeAndWhich<DateTimeZoneInput>().Subject;
         input.Value.Should().BeNull();
         input.TimeZoneId.Should().Be("America/New_York");
     }
@@ -208,7 +208,7 @@ public sealed class DateTimeValueTypeHandlerTests
         var result = CreateHandler().Validate(input, definition);
 
         result.IsSuccess.Should().BeTrue();
-        var value = result.Value.Should().BeOfType<DateTimeZoneValue>().Subject;
+        var value = result.Value.Should().BeOfTypeAndWhich<DateTimeZoneValue>().Subject;
         value.TimeZoneId.Should().Be(ValidZoneId);
     }
 
@@ -402,7 +402,7 @@ public sealed class DateTimeValueTypeHandlerTests
                 )
             );
 
-        var value = result.Should().BeOfType<DateTimeZoneValue>().Subject;
+        var value = result.Should().BeOfTypeAndWhich<DateTimeZoneValue>().Subject;
         value.Value.Should().Be(instant);
         value.TimeZoneId.Should().Be(ValidZoneId);
     }
@@ -434,7 +434,7 @@ public sealed class DateTimeValueTypeHandlerTests
                 new ValueColumnReader(null, null, null, instant, null, null, null, null, null, null)
             );
 
-        var value = result.Should().BeOfType<DateTimeZoneValue>().Subject;
+        var value = result.Should().BeOfTypeAndWhich<DateTimeZoneValue>().Subject;
         value.TimeZoneId.Should().BeNull();
     }
 }

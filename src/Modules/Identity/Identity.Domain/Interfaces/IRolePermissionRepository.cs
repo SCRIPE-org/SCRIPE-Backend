@@ -7,9 +7,16 @@ namespace Identity.Domain.Interfaces;
 /// </summary>
 public interface IRolePermissionRepository
 {
+    /// <summary>Gets all permission assignments belonging to a role.</summary>
     Task<List<RolePermission>> GetByRoleIdAsync(Guid roleId, CancellationToken ct = default);
+
+    /// <summary>Adds a role-permission association.</summary>
     Task AddAsync(RolePermission rolePermission, CancellationToken ct = default);
+
+    /// <summary>Removes a role-permission association.</summary>
     Task DeleteAsync(RolePermission rolePermission, CancellationToken ct = default);
+
+    /// <summary>Gets a specific role-permission association if present.</summary>
     Task<RolePermission?> GetAsync(Guid roleId, Guid permissionId, CancellationToken ct = default);
 
     /// <summary>

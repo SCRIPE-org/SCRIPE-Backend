@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Core.Application.Services;
@@ -489,8 +489,10 @@ public class IdentityAdminLookupProviderTests
             .SearchAsync(new EntityLookupRequest(AdminKey, null, 1, 20), TenantScope, default);
 
         var item = page.Items.Should().ContainSingle().Subject.Item;
-        item.DisplayName.Should().NotContain("@").And.NotContain("+2");
-        item.Secondary.Should().NotContain("@").And.NotContain("+2");
+        item.DisplayName.Should().NotContain("@");
+        item.DisplayName.Should().NotContain("+2");
+        item.Secondary.Should().NotContain("@");
+        item.Secondary.Should().NotContain("+2");
     }
 
     [Fact]

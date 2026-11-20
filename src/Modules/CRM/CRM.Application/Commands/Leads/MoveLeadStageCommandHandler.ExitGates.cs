@@ -14,7 +14,8 @@ public sealed partial class MoveLeadStageCommandHandler
     private static Error? ValidateLeadExitGates(
         CrmLead lead,
         CrmPipelineStage currentStage,
-        IReadOnlyDictionary<string, string>? customFields
+        IReadOnlyDictionary<string, string>? customFields,
+        string? nextStepSummary = null
     )
     {
         if (string.IsNullOrWhiteSpace(currentStage.RequiredExitFieldsJson))
@@ -47,13 +48,65 @@ public sealed partial class MoveLeadStageCommandHandler
                 }
 
                 if (
-                    string.Equals(field, "leadSource", StringComparison.OrdinalIgnoreCase)
-                    && string.IsNullOrWhiteSpace(lead.Source)
+                    (
+                        string.Equals(field, "leadSource", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(
+                            field,
+                            "leadSourceChannel",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    ) && string.IsNullOrWhiteSpace(lead.Source)
                 )
                 {
                     return Error.Validation(
                         "CRM_STAGE_EXIT_FIELD_REQUIRED",
                         $"Lead Source is required before exiting stage '{currentStage.LabelEn}'."
+                    );
+                }
+
+                if (
+                    string.Equals(field, "contactId", StringComparison.OrdinalIgnoreCase)
+                    && !lead.PersonPartyId.HasValue
+                    && !lead.ConvertedContactId.HasValue
+                )
+                {
+                    return Error.Validation(
+                        "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                        $"Primary Contact is required before exiting stage '{currentStage.LabelEn}'."
+                    );
+                }
+
+                if (
+                    string.Equals(field, "accountId", StringComparison.OrdinalIgnoreCase)
+                    && !lead.AccountId.HasValue
+                )
+                {
+                    return Error.Validation(
+                        "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                        $"Customer Account is required before exiting stage '{currentStage.LabelEn}'."
+                    );
+                }
+
+                if (
+                    string.Equals(field, "ownerUserId", StringComparison.OrdinalIgnoreCase)
+                    && (!lead.OwnerUserId.HasValue || lead.OwnerUserId.Value == Guid.Empty)
+                )
+                {
+                    return Error.Validation(
+                        "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                        $"Assigned Owner is required before exiting stage '{currentStage.LabelEn}'."
+                    );
+                }
+
+                if (
+                    string.Equals(field, "nextStepSummary", StringComparison.OrdinalIgnoreCase)
+                    && string.IsNullOrWhiteSpace(nextStepSummary)
+                    && string.IsNullOrWhiteSpace(lead.QualificationNotes)
+                )
+                {
+                    return Error.Validation(
+                        "CRM_STAGE_EXIT_FIELD_REQUIRED",
+                        $"Next Step Summary is required before exiting stage '{currentStage.LabelEn}'."
                     );
                 }
 
@@ -135,6 +188,24 @@ public sealed partial class MoveLeadStageCommandHandler
         return null;
     }
 
+    private static readonly HashSet<string> ReservedWorkflowEvaluationKeys = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        "userRoles",
+        "approvedByRoles",
+        "visitedStageKeys",
+        "hasManagerApproval",
+        "allActivitiesCompleted",
+        "hasOpenSubtasks",
+        "hasActiveQuote",
+        "actorUserId",
+        "lastTransitionActorUserId",
+        "__proto__",
+        "constructor",
+        "prototype",
+    };
+
     private static Dictionary<string, string?> BuildLeadRecordFields(
         CrmLead lead,
         IReadOnlyDictionary<string, string>? customFields
@@ -144,25 +215,62 @@ public sealed partial class MoveLeadStageCommandHandler
         {
             ["leadPhoneOrEmail"] = !string.IsNullOrWhiteSpace(lead.Email) ? lead.Email : lead.Phone,
             ["leadSource"] = lead.Source,
+            ["leadSourceChannel"] = lead.Source,
             ["leadBantNotes"] = !string.IsNullOrWhiteSpace(lead.QualificationNotes)
                 ? lead.QualificationNotes
                 : lead.Notes,
             ["qualificationNotes"] = !string.IsNullOrWhiteSpace(lead.QualificationNotes)
                 ? lead.QualificationNotes
                 : lead.Notes,
+            ["partyId"] = (
+                lead.VerifiedPartyId ?? lead.OrganizationPartyId ?? lead.PersonPartyId
+            )?.ToString(),
+            ["accountId"] = lead.AccountId?.ToString(),
+            ["contactId"] = (lead.PersonPartyId ?? lead.ConvertedContactId)?.ToString(),
+            ["ownerUserId"] = lead.OwnerUserId?.ToString(),
+            ["nextStepSummary"] = lead.QualificationNotes,
+            ["leadAccountOrContact"] = (
+                lead.VerifiedPartyId
+                ?? lead.OrganizationPartyId
+                ?? lead.PersonPartyId
+                ?? lead.AccountId
+            )?.ToString(),
+            ["disqualificationReasonCode"] = lead.DisqualificationReasonCode,
         };
         if (customFields is { Count: > 0 })
         {
+            var protectedKeys = new HashSet<string>(
+                ReservedWorkflowEvaluationKeys,
+                StringComparer.OrdinalIgnoreCase
+            );
+            foreach (var k in recordFields.Keys)
+            {
+                protectedKeys.Add(k);
+            }
+            foreach (var k in CRM.Application.Common.PermittedExitFieldKeys.All)
+            {
+                protectedKeys.Add(k);
+            }
+
             foreach (var kv in customFields)
             {
-                if (!string.IsNullOrWhiteSpace(kv.Key))
+                if (string.IsNullOrWhiteSpace(kv.Key))
                 {
-                    recordFields[kv.Key.Trim()] = kv.Value;
-                    if (!kv.Key.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))
-                    {
-                        recordFields[$"custom:{kv.Key.Trim()}"] = kv.Value;
-                    }
+                    continue;
                 }
+
+                var trimmedKey = kv.Key.Trim();
+                var bareKey = trimmedKey.StartsWith("custom:", StringComparison.OrdinalIgnoreCase)
+                    ? trimmedKey["custom:".Length..].Trim()
+                    : trimmedKey;
+
+                if (string.IsNullOrWhiteSpace(bareKey) || protectedKeys.Contains(bareKey))
+                {
+                    continue;
+                }
+
+                recordFields[$"custom:{bareKey}"] = kv.Value;
+                recordFields[bareKey] = kv.Value;
             }
         }
         return recordFields;

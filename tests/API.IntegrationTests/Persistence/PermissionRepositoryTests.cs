@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Infrastructure.Database;
 using Identity.Domain.Entities;
 using Identity.Infrastructure.Persistence;

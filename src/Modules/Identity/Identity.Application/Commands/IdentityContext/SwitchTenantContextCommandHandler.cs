@@ -20,6 +20,9 @@ public sealed class SwitchTenantContextCommandHandler
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SwitchTenantContextCommandHandler"/> class.
+    /// </summary>
     public SwitchTenantContextCommandHandler(
         ITenantMembershipRepository memberships,
         ICurrentUser currentUser,
@@ -35,6 +38,9 @@ public sealed class SwitchTenantContextCommandHandler
         _l = l;
     }
 
+    /// <summary>
+    /// Handles the switch tenant context operation.
+    /// </summary>
     public async Task<Result> Handle(SwitchTenantContextCommand request, CancellationToken ct)
     {
         if (!_currentUser.Id.HasValue)

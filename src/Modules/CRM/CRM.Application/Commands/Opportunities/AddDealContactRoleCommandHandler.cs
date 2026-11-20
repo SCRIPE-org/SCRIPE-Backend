@@ -23,13 +23,19 @@ public sealed class AddDealContactRoleCommandHandler
     private readonly ICRMUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICrmContactPartyRefRepository? _contactRepository;
+    private readonly Core.Application.Abstractions.Crm.ICrmPartyReadService? _partyReadService;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public AddDealContactRoleCommandHandler(
         ICrmOpportunityRepository opportunityRepository,
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICRMUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        ICrmContactPartyRefRepository? contactRepository = null,
+        Core.Application.Abstractions.Crm.ICrmPartyReadService? partyReadService = null,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _opportunityRepository = opportunityRepository;
@@ -37,6 +43,9 @@ public sealed class AddDealContactRoleCommandHandler
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
+        _contactRepository = contactRepository;
+        _partyReadService = partyReadService;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<CrmDealContactRoleDto>> Handle(
@@ -50,6 +59,18 @@ public sealed class AddDealContactRoleCommandHandler
             return Error.Forbidden(
                 "CRM_TENANT_CONTEXT_REQUIRED",
                 "A valid tenant context is required."
+            );
+        }
+
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("crm.opportunities.update")
+            && !_currentUser.HasPermission("crm.opportunities.stage")
+        )
+        {
+            return Error.Forbidden(
+                "Forbidden",
+                "You do not have permission to manage deal buying committee contacts."
             );
         }
 
@@ -86,28 +107,85 @@ public sealed class AddDealContactRoleCommandHandler
         }
 
         Guid contactPartyGuid;
-        if (
-            !string.IsNullOrWhiteSpace(request.ContactPartyId)
-            && TryResolveGuid(request.ContactPartyId, out var parsedParty)
-        )
+        if (string.IsNullOrWhiteSpace(request.ContactPartyId))
         {
-            contactPartyGuid = parsedParty;
+            return Error.Validation(
+                "CRM_INVALID_CONTACT_ID",
+                "A valid encrypted Contact ID is required."
+            );
+        }
+
+        var decryptedContact = _idEncryption.TryDecrypt(request.ContactPartyId.Trim());
+        if (!decryptedContact.HasValue || decryptedContact.Value == Guid.Empty)
+        {
+            return Error.Validation(
+                "CRM_INVALID_CONTACT_ID",
+                "The specified Contact ID is invalid."
+            );
+        }
+
+        var resolvedContact =
+            await CRM.Application.Common.CrmReferenceValidationHelper.ResolveTenantContactOrPartyAsync(
+                tenantId.Value,
+                decryptedContact.Value,
+                _contactRepository,
+                _partyReadService,
+                ct
+            );
+        if (resolvedContact.IsFailure)
+        {
+            return resolvedContact.Error;
+        }
+
+        contactPartyGuid = resolvedContact.Value.PersonPartyId;
+
+        var existingRole = await _opportunityRepository.FindContactRoleIncludingDeletedAsync(
+            tenantId.Value,
+            oppId,
+            contactPartyGuid,
+            ct
+        );
+
+        CrmDealContactRole roleEntity;
+        if (existingRole != null)
+        {
+            if (!existingRole.IsDeleted)
+            {
+                return Error.Conflict(
+                    "CRM_DUPLICATE_DEAL_CONTACT",
+                    "This contact is already assigned a role on this deal's buying committee."
+                );
+            }
+
+            existingRole.IsDeleted = false;
+            existingRole.DeletedAt = null;
+            existingRole.DeletedBy = null;
+            existingRole.StakeholderRole = request.StakeholderRole.Trim();
+            existingRole.IsPrimary = request.IsPrimary;
+            existingRole.Notes = request.Notes?.Trim();
+            existingRole.ModifiedAt = DateTime.UtcNow;
+            existingRole.ModifiedBy = _currentUser.Id;
+            roleEntity = existingRole;
         }
         else
         {
-            contactPartyGuid = opportunity.PartyId ?? Guid.NewGuid();
+            roleEntity = new CrmDealContactRole
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                OpportunityId = oppId,
+                ContactPartyId = contactPartyGuid,
+                StakeholderRole = request.StakeholderRole.Trim(),
+                IsPrimary = request.IsPrimary,
+                Notes = request.Notes?.Trim(),
+            };
+            await _opportunityRepository.AddContactRoleAsync(roleEntity, ct);
         }
 
-        var roleEntity = new CrmDealContactRole
+        if (roleEntity.IsPrimary)
         {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId.Value,
-            OpportunityId = oppId,
-            ContactPartyId = contactPartyGuid,
-            StakeholderRole = request.StakeholderRole.Trim(),
-            IsPrimary = request.IsPrimary,
-            Notes = request.Notes?.Trim(),
-        };
+            await _opportunityRepository.ClearPrimaryContactFlagAsync(oppId, roleEntity.Id, ct);
+        }
 
         if (request.IsPrimary || string.IsNullOrWhiteSpace(opportunity.PrimaryContactRole))
         {
@@ -115,8 +193,46 @@ public sealed class AddDealContactRoleCommandHandler
             opportunity.AdvanceRowVersion();
         }
 
-        await _opportunityRepository.AddContactRoleAsync(roleEntity, ct);
         await _unitOfWork.SaveChangesAsync(ct);
+
+        string? contactDisplayName = null;
+        string? email = null;
+        string? jobTitle = null;
+        var restrictedContactFields =
+            _restrictedFieldsResolver != null
+                ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.contacts", ct)
+                    ?? new HashSet<string>()
+                : new HashSet<string>();
+
+        if (_partyReadService != null)
+        {
+            var summary = await _partyReadService.GetPartySummaryAsync(contactPartyGuid, ct);
+            if (summary != null)
+            {
+                contactDisplayName = summary.LegalNameEn;
+                if (
+                    !restrictedContactFields.Any(f =>
+                        string.Equals(f, "email", StringComparison.OrdinalIgnoreCase)
+                    )
+                )
+                {
+                    email = summary.PrimaryEmail;
+                }
+            }
+        }
+
+        if (_contactRepository != null)
+        {
+            var contactRef = await _contactRepository.GetByPersonPartyIdAsync(contactPartyGuid, ct);
+            if (
+                contactRef != null
+                && contactRef.TenantId == tenantId.Value
+                && !contactRef.IsDeleted
+            )
+            {
+                jobTitle = contactRef.JobTitleSnapshot;
+            }
+        }
 
         return Result<CrmDealContactRoleDto>.Success(
             new CrmDealContactRoleDto(
@@ -126,7 +242,10 @@ public sealed class AddDealContactRoleCommandHandler
                 StakeholderRole: roleEntity.StakeholderRole,
                 IsPrimary: roleEntity.IsPrimary,
                 Notes: roleEntity.Notes,
-                CreatedAt: roleEntity.CreatedAt
+                CreatedAt: roleEntity.CreatedAt,
+                ContactDisplayName: contactDisplayName,
+                Email: email,
+                JobTitle: jobTitle
             )
         );
     }
@@ -139,6 +258,7 @@ public sealed class AddDealContactRoleCommandHandler
             guid = dec.Value;
             return true;
         }
-        return Guid.TryParse(encryptedOrRaw, out guid);
+        guid = Guid.Empty;
+        return false;
     }
 }

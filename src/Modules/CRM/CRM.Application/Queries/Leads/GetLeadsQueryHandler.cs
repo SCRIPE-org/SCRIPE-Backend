@@ -22,13 +22,21 @@ public sealed class GetLeadsQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
+    private readonly Core.Application.Abstractions.Crm.ICrmPartyReadService? _partyReadService;
+    private readonly ICrmAccountPartyRefRepository? _accountRepository;
+    private readonly Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? _userLookupReader;
+    private readonly Core.Application.Abstractions.Crm.ICrmTenantTeamLookupReader? _teamLookupReader;
 
     public GetLeadsQueryHandler(
         ICrmLeadRepository leadRepository,
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        IRestrictedFieldsResolver restrictedFieldsResolver
+        IRestrictedFieldsResolver restrictedFieldsResolver,
+        Core.Application.Abstractions.Crm.ICrmPartyReadService? partyReadService = null,
+        ICrmAccountPartyRefRepository? accountRepository = null,
+        Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? userLookupReader = null,
+        Core.Application.Abstractions.Crm.ICrmTenantTeamLookupReader? teamLookupReader = null
     )
     {
         _leadRepository = leadRepository;
@@ -36,6 +44,10 @@ public sealed class GetLeadsQueryHandler
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _restrictedFieldsResolver = restrictedFieldsResolver;
+        _partyReadService = partyReadService;
+        _accountRepository = accountRepository;
+        _userLookupReader = userLookupReader;
+        _teamLookupReader = teamLookupReader;
     }
 
     public async Task<Result<PagedResult<CrmLeadDto>>> Handle(
@@ -59,6 +71,11 @@ public sealed class GetLeadsQueryHandler
                 "NotAuthenticated",
                 "An authenticated user context is required."
             );
+        }
+
+        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.leads.read"))
+        {
+            return Error.Forbidden("Forbidden", "You do not have permission to read leads.");
         }
 
         var callerTeamIds = request.CallerTeamIds ?? Array.Empty<Guid>();
@@ -106,9 +123,26 @@ public sealed class GetLeadsQueryHandler
             ct
         );
 
+        var displayNames =
+            await CRM.Application.Common.CrmDisplayNameResolutionHelper.ResolveForLeadsAsync(
+                tenantId.Value,
+                items,
+                _partyReadService,
+                _accountRepository,
+                _userLookupReader,
+                _teamLookupReader,
+                ct
+            );
+
         var dtos = items
             .Select(lead =>
-                CrmLeadDtoMapper.MapToDto(lead, restrictedFields, _idEncryption, isReplay: false)
+                CrmLeadDtoMapper.MapToDto(
+                    lead,
+                    restrictedFields,
+                    _idEncryption,
+                    isReplay: false,
+                    displayNames.GetValueOrDefault(lead.Id)
+                )
             )
             .ToList();
 

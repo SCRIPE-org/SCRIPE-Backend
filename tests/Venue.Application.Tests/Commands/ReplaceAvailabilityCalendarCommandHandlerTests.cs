@@ -1,10 +1,11 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using NSubstitute;
 using Venue.Application.Abstractions;
 using Venue.Application.Commands;
+using Venue.Application.DTOs;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
 
@@ -228,6 +229,30 @@ public sealed class ReplaceAvailabilityCalendarCommandHandlerTests
             .Returns<IAsyncDisposable>(_ => throw new TimeoutException());
 
         var result = await _handler.Handle(Command(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+        await _calendars
+            .DidNotReceive()
+            .TryAdvanceVersionAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnConcurrencyConflict_WhenRowVersionMismatchesSnapshot()
+    {
+        var snapshot = Calendar();
+        snapshot.RowVersion = [1, 2, 3, 4];
+        _calendars
+            .GetByIdWithWindowsAsync(_calendarId, Arg.Any<CancellationToken>())
+            .Returns(snapshot);
+
+        var result = await _handler.Handle(
+            Command() with
+            {
+                RowVersion = [9, 9, 9, 9],
+            },
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);

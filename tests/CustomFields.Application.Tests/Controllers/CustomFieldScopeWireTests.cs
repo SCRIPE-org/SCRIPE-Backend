@@ -143,7 +143,7 @@ public sealed class CustomFieldScopeWireTests
 
         actionResult
             .Should()
-            .BeAssignableTo<ObjectResult>()
+            .BeAssignableToAndWhich<ObjectResult>()
             .Which.StatusCode.Should()
             .Be(StatusCodes.Status422UnprocessableEntity);
     }
@@ -166,7 +166,7 @@ public sealed class CustomFieldScopeWireTests
 
         actionResult
             .Should()
-            .BeAssignableTo<ObjectResult>()
+            .BeAssignableToAndWhich<ObjectResult>()
             .Which.StatusCode.Should()
             .Be(StatusCodes.Status403Forbidden);
     }

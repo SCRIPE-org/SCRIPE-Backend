@@ -9,6 +9,10 @@ namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 /// </summary>
 public class BlackoutConfiguration : IEntityTypeConfiguration<Blackout>
 {
+    /// <summary>
+    /// Configures the database schema and indexes for <see cref="Blackout"/>.
+    /// </summary>
+    /// <param name="builder">Entity type builder for <see cref="Blackout"/>.</param>
     public void Configure(EntityTypeBuilder<Blackout> builder)
     {
         builder.ToTable("Blackouts");

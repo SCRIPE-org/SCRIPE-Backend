@@ -9,6 +9,7 @@ namespace Venue.Domain.Entities;
 /// </summary>
 public class BookingStatusHistory : AuditableEntity<Guid>, ITenantAwareEntity
 {
+    /// <summary>Owning tenant identifier.</summary>
     public Guid? TenantId { get; set; }
 
     /// <summary>Same-module reference to the Reservation that transitioned (ordinary FK, no navigation back).</summary>
@@ -17,6 +18,7 @@ public class BookingStatusHistory : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>Null only for T01 (creation — there is no prior status).</summary>
     public ReservationStatus? FromStatus { get; set; }
 
+    /// <summary>Target reservation status entered by this transition.</summary>
     public ReservationStatus ToStatus { get; set; }
 
     /// <summary>The Decision Register D-01 transition code, e.g. "T01", "T03" — kept as a stable, human-traceable label independent of the enum's own naming.</summary>
@@ -37,6 +39,7 @@ public class BookingStatusHistory : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>Correlates every row/event produced by the single command invocation that caused this transition (D-17 event envelope shape).</summary>
     public Guid CorrelationId { get; set; }
 
+    /// <summary>Optimistic concurrency row version token.</summary>
     [Timestamp]
     public byte[] RowVersion { get; set; } = [];
 }

@@ -12,8 +12,16 @@ public sealed class VenueProfileSearchSpec : Specification<VenueProfile>
 {
     private readonly string _search;
 
+    /// <summary>
+    /// Initializes a search specification matching <see cref="VenueProfile"/> records.
+    /// </summary>
+    /// <param name="search">Case-insensitive search term matched against name or description.</param>
     public VenueProfileSearchSpec(string search) => _search = search.ToLowerInvariant();
 
+    /// <summary>
+    /// Builds the predicate expression filtering venue profiles by name or description.
+    /// </summary>
+    /// <returns>A LINQ predicate expression for <see cref="VenueProfile"/>.</returns>
     public override Expression<Func<VenueProfile, bool>> ToExpression() =>
         e =>
             e.Name.ToLower().Contains(_search)

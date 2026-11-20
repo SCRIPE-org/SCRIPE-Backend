@@ -1,5 +1,5 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
-using AwesomeAssertions;
 using Core.Application.Events;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;

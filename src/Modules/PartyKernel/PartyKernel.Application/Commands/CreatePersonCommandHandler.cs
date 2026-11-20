@@ -23,6 +23,7 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
     private readonly ILocalizer _localizer;
     private readonly IAdminReader? _adminReader;
     private readonly IUserReader? _userReader;
+    private readonly IQuotaCounterService? _quotaCounterService;
 
     public CreatePersonCommandHandler(
         IPartyRepository parties,
@@ -34,7 +35,8 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
         IFeatureChecker featureChecker,
         ILocalizer localizer,
         IAdminReader? adminReader = null,
-        IUserReader? userReader = null
+        IUserReader? userReader = null,
+        IQuotaCounterService? quotaCounterService = null
     )
     {
         _parties = parties;
@@ -47,6 +49,7 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
         _localizer = localizer;
         _adminReader = adminReader;
         _userReader = userReader;
+        _quotaCounterService = quotaCounterService;
     }
 
     public async Task<Result<Guid>> Handle(CreatePersonCommand request, CancellationToken ct)
@@ -196,6 +199,15 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
             return Error.Validation(
                 ErrorCodes.QuotaExceeded,
                 "The maximum party profiles limit was reached by a concurrent create."
+            );
+        }
+
+        if (_quotaCounterService is not null)
+        {
+            await _quotaCounterService.IncrementUsedAsync(
+                tenantId.Value,
+                QuotaResourceTypes.Party,
+                ct
             );
         }
 

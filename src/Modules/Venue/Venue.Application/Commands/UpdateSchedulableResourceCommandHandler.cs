@@ -10,10 +10,7 @@ using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Commands;
 
-/// <summary>Handler for UpdateSchedulableResourceCommand.</summary>
-/// <summary>
-/// Represents the UpdateSchedulableResourceCommandHandler type.
-/// </summary>
+/// <summary>Handler for <see cref="UpdateSchedulableResourceCommand"/>.</summary>
 public sealed class UpdateSchedulableResourceCommandHandler
     : IRequestHandler<UpdateSchedulableResourceCommand, Result>
 {
@@ -23,6 +20,9 @@ public sealed class UpdateSchedulableResourceCommandHandler
     private readonly ILocalizer _l;
     private readonly VenueOperationalScopeGuard _scope;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UpdateSchedulableResourceCommandHandler"/>.
+    /// </summary>
     public UpdateSchedulableResourceCommandHandler(
         ISchedulableResourceRepository repository,
         IIdEncryptionService idEncryption,
@@ -38,6 +38,9 @@ public sealed class UpdateSchedulableResourceCommandHandler
         _scope = scope;
     }
 
+    /// <summary>
+    /// Updates an existing schedulable resource after enforcing scope, hierarchy, and concurrency checks.
+    /// </summary>
     public async Task<Result> Handle(UpdateSchedulableResourceCommand request, CancellationToken ct)
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);

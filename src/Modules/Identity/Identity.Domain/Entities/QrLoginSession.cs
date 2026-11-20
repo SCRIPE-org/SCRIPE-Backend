@@ -9,11 +9,11 @@ namespace Identity.Domain.Entities;
 /// Flow:
 ///   1. Desktop browser creates a session (Pending) → QR code displayed
 ///   2. User scans QR with authenticated mobile device → status = Scanned
-///   3. User approves on mobile → status = Approved, JWT + refresh token stored
-///   4. Desktop browser polls and receives tokens → status = Consumed
+///   3. User approves on mobile → status = Approved (no token stored at rest)
+///   4. Desktop browser polls once → atomic Approved → Consumed, tokens minted on collection
 ///
 /// Sessions are short-lived (5 minutes) and single-use.
-/// Expired sessions are cleaned up by QrSessionCleanupJob.
+/// Expired sessions are cleaned up by AuthSessionCleanupJob.
 /// </summary>
 public class QrLoginSession : AuditableEntity<Guid>
 {
@@ -34,11 +34,12 @@ public class QrLoginSession : AuditableEntity<Guid>
     [MaxLength(50)]
     public string? InitiatorIp { get; set; }
 
-    /// <summary>User-Agent of the initiating browser (shown to approver for verification)</summary>
+    /// <summary>Maximum allowed length for the initiating browser User-Agent string.</summary>
     public const int MaxInitiatorUserAgentLength = 500;
 
     private string? _initiatorUserAgent;
 
+    /// <summary>User-Agent of the initiating browser (shown to approver for verification).</summary>
     [AuditRedacted]
     [MaxLength(MaxInitiatorUserAgentLength)]
     public string? InitiatorUserAgent
@@ -83,32 +84,6 @@ public class QrLoginSession : AuditableEntity<Guid>
     public Guid? TenantId { get; set; }
 
     // Navigation
+    /// <summary>Navigation property to the administrator who approved this QR login session.</summary>
     public virtual Admin? ApprovedByAdmin { get; set; }
-}
-
-/// <summary>
-/// Status progression for QR login sessions.
-/// Flow: Pending → Scanned → Approved → Consumed (success)
-///       Pending → Expired (timeout)
-///       Scanned → Rejected (user denied)
-/// </summary>
-public enum QrSessionStatus
-{
-    /// <summary>QR code displayed on desktop, waiting for mobile scan</summary>
-    Pending = 0,
-
-    /// <summary>QR scanned on mobile, showing confirmation prompt</summary>
-    Scanned = 1,
-
-    /// <summary>User approved on mobile — tokens ready for desktop</summary>
-    Approved = 2,
-
-    /// <summary>User explicitly rejected the sign-in request</summary>
-    Rejected = 3,
-
-    /// <summary>Session TTL exceeded (5 minutes)</summary>
-    Expired = 4,
-
-    /// <summary>Tokens successfully delivered to desktop browser (terminal state)</summary>
-    Consumed = 5,
 }

@@ -7,6 +7,9 @@ namespace Identity.Application.Commands.Signup;
 /// </summary>
 public sealed class VerifySignupOtpCommandValidator : AbstractValidator<VerifySignupOtpCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="VerifySignupOtpCommandValidator"/> class.
+    /// </summary>
     public VerifySignupOtpCommandValidator()
     {
         RuleFor(v => v.Email).NotEmpty().MaximumLength(200);

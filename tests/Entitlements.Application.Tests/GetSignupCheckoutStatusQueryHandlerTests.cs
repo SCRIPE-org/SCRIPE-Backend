@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Entitlements.Application.Queries.Billing.GetSignupCheckoutStatus;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;

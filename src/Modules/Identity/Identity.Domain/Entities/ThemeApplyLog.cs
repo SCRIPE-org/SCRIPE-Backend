@@ -54,7 +54,12 @@ public class ThemeApplyLog : AuditableEntity<Guid>
     public bool MergeMode { get; set; }
 
     // Navigation
+    /// <summary>Navigation property to the tenant that applied the theme.</summary>
     public virtual Tenant? Tenant { get; set; }
+
+    /// <summary>Navigation property to the administrator who applied the theme.</summary>
     public virtual Admin? Admin { get; set; }
+
+    /// <summary>Navigation property to the applied login theme.</summary>
     public virtual LoginTheme? LoginTheme { get; set; }
 }

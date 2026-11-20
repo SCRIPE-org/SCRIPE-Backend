@@ -9,6 +9,10 @@ namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 /// </summary>
 public class MaintenanceBlockConfiguration : IEntityTypeConfiguration<MaintenanceBlock>
 {
+    /// <summary>
+    /// Configures the database schema and indexes for <see cref="MaintenanceBlock"/>.
+    /// </summary>
+    /// <param name="builder">Entity type builder for <see cref="MaintenanceBlock"/>.</param>
     public void Configure(EntityTypeBuilder<MaintenanceBlock> builder)
     {
         builder.ToTable("MaintenanceBlocks");

@@ -4,8 +4,8 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
-using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 
@@ -13,7 +13,7 @@ namespace Identity.Application.Commands.Passkey;
 
 /// <summary>
 /// Begin passkey registration — generates a challenge and returns
-/// PublicKeyCredentialCreationOptions for navigator.credentials.create().
+/// <c>PublicKeyCredentialCreationOptions</c> for <c>navigator.credentials.create()</c>.
 /// </summary>
 public sealed class BeginPasskeyRegistrationHandler
     : IRequestHandler<BeginPasskeyRegistrationCommand, Result<PasskeyRegistrationOptions>>
@@ -26,7 +26,12 @@ public sealed class BeginPasskeyRegistrationHandler
     private readonly IWebAuthnService _webAuthnService;
     private readonly ILogger<BeginPasskeyRegistrationHandler> _logger;
     private readonly IMemoryCache? _cache;
+    private readonly IDistributedCache? _distributedCache;
+    private readonly ISudoService? _sudoService;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BeginPasskeyRegistrationHandler"/> class.
+    /// </summary>
     public BeginPasskeyRegistrationHandler(
         ICurrentUser currentUser,
         IAdminRepository adminRepository,
@@ -35,7 +40,9 @@ public sealed class BeginPasskeyRegistrationHandler
         IIdentityUnitOfWork unitOfWork,
         IWebAuthnService webAuthnService,
         ILogger<BeginPasskeyRegistrationHandler> logger,
-        IMemoryCache? cache = null
+        IMemoryCache? cache = null,
+        IDistributedCache? distributedCache = null,
+        ISudoService? sudoService = null
     )
     {
         _currentUser = currentUser;
@@ -46,8 +53,13 @@ public sealed class BeginPasskeyRegistrationHandler
         _webAuthnService = webAuthnService;
         _logger = logger;
         _cache = cache;
+        _distributedCache = distributedCache;
+        _sudoService = sudoService;
     }
 
+    /// <summary>
+    /// Handles the begin passkey registration operation.
+    /// </summary>
     public async Task<Result<PasskeyRegistrationOptions>> Handle(
         BeginPasskeyRegistrationCommand request,
         CancellationToken ct
@@ -55,92 +67,119 @@ public sealed class BeginPasskeyRegistrationHandler
     {
         var adminId = _currentUser.Id;
         if (!adminId.HasValue)
-            return Error.Unauthorized(ErrorCodes.Unauthorized, "Authentication required");
-
-        var admin = await _adminRepository.GetByIdAsync(adminId.Value, ct);
-        if (admin is null)
-            return Error.NotFound(ErrorCodes.NotFound, "Admin not found");
-
-        // Get existing passkey credential IDs for excludeCredentials
-        var existingPasskeys = await _passkeyRepository.GetByAdminIdAsync(adminId.Value, ct);
-        var existingCredentialIds = existingPasskeys
-            .Select(p => Convert.FromBase64String(p.CredentialId))
-            .ToList();
-
-        // Generate registration options via WebAuthn service
-        var (options, challengeBytes) = await _webAuthnService.BeginRegistrationAsync(
-            adminId.Value,
-            admin.Username,
-            $"{admin.FirstName} {admin.LastName}".Trim(),
-            existingCredentialIds
-        );
-
-        var stdBase64 = Convert.ToBase64String(challengeBytes);
-        var b64Url = stdBase64.TrimEnd('=').Replace('+', '-').Replace('/', '_');
-
-        if (_cache != null)
         {
-            var cached = new CachedWebAuthnChallenge(
-                adminId.Value,
-                challengeBytes,
-                "registration",
-                DateTime.UtcNow.AddMinutes(5)
+            _logger.LogWarning(
+                "Passkey registration begin rejected: missing authenticated admin context."
             );
-            _cache.Set($"passkey_challenge:{stdBase64}", cached, TimeSpan.FromMinutes(5));
-            _cache.Set($"passkey_challenge:{b64Url}", cached, TimeSpan.FromMinutes(5));
-            _cache.Set(
-                $"passkey_registration_challenge:{stdBase64}",
-                cached,
-                TimeSpan.FromMinutes(5)
-            );
-            _cache.Set($"passkey_registration_challenge:{b64Url}", cached, TimeSpan.FromMinutes(5));
+            return Error.Unauthorized(ErrorCodes.Unauthorized, "Authentication required");
         }
 
-        // Store challenge for verification in DB
-        var challenge = new WebAuthnChallenge
+        if (_sudoService is not null)
         {
-            Id = Guid.NewGuid(),
-            Challenge = stdBase64,
-            AdminId = adminId.Value,
-            CeremonyType = "registration",
-            ExpiresAt = DateTime.UtcNow.AddMinutes(5),
-            IsUsed = false,
-            Origin = _currentUser.GetClaim("iss"),
-        };
-        await _challengeRepository.AddAsync(challenge, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+            var sudoOutcome = await _sudoService.ValidateCurrentSessionElevationAsync(
+                adminId.Value,
+                request.StepUpToken,
+                ct
+            );
+            if (!sudoOutcome.IsValid)
+            {
+                return Error.Forbidden(
+                    sudoOutcome.FailureCode ?? "Identity.SudoRequired",
+                    sudoOutcome.FailureMessage
+                        ?? "Cryptographic Sudo elevation is required before registering a passkey."
+                );
+            }
+        }
+
+        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(adminId.Value, ct);
+        if (admin is null)
+        {
+            _logger.LogWarning(
+                "Passkey registration begin rejected: admin {AdminId} not found.",
+                adminId.Value
+            );
+            return Error.NotFound(ErrorCodes.NotFound, "Admin not found");
+        }
+
+        var existingPasskeys = await _passkeyRepository.GetByAdminIdAsync(adminId.Value, ct);
+        var existingCredentialIds = existingPasskeys
+            .Select(p => WebAuthnChallengeHelper.FromBase64Url(p.CredentialId))
+            .Where(b => b.Length > 0)
+            .ToList();
+
+        var userDisplayName = $"{admin.FirstName} {admin.LastName}".Trim();
+        if (string.IsNullOrWhiteSpace(userDisplayName))
+            userDisplayName = admin.Username;
+
+        PasskeyRegistrationBeginResult beginResult;
+        try
+        {
+            beginResult = await _webAuthnService.BeginRegistrationWithModeAsync(
+                adminId.Value,
+                admin.Username,
+                userDisplayName,
+                existingCredentialIds,
+                mode: request.Mode,
+                ct: ct
+            );
+        }
+        catch (ArgumentException ex)
+        {
+            return Error.Validation(ErrorCodes.ValidationFailed, ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Error.Validation(ErrorCodes.ValidationFailed, ex.Message);
+        }
+
+        var challengeToken = await PasskeyChallengeStore.StoreAsync(
+            _challengeRepository,
+            _unitOfWork,
+            adminId.Value,
+            beginResult.Challenge,
+            "registration",
+            beginResult.ResolvedOrigin,
+            beginResult.OptionsJson,
+            beginResult.AttachmentMode,
+            _distributedCache,
+            _cache,
+            ct
+        );
 
         _logger.LogInformation(
-            "Passkey registration begun for admin {AdminId}, device: {DeviceName}",
+            "Passkey registration begun for admin {AdminId}, mode: {Mode}, device: {DeviceName}",
             adminId.Value,
+            beginResult.AttachmentMode,
             request.DeviceName ?? "Unknown"
         );
 
-        // Map Fido2 options to our DTO
         var excludeCredentials = existingPasskeys
             .Select(p => new ExcludeCredential(
-                p.CredentialId,
+                WebAuthnChallengeHelper.NormalizeChallengeVariations(p.CredentialId).b64Url,
                 "public-key",
-                p.Transports?.Split(
-                        ',',
-                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
-                    )
-                    .ToList()
+                WebAuthnChallengeHelper.ParseTransportsCsv(p.Transports)?.ToList()
             ))
             .ToList();
 
+        var challengeB64Url = WebAuthnChallengeHelper.ToBase64Url(beginResult.Challenge);
+        var userIdB64Url = WebAuthnChallengeHelper.ToBase64Url(adminId.Value.ToByteArray());
+
         return new PasskeyRegistrationOptions(
-            Challenge: Convert.ToBase64String(challengeBytes),
-            RpId: options.RpId,
-            RpName: options.RpName,
-            UserId: Convert.ToBase64String(adminId.Value.ToByteArray()),
+            Challenge: challengeB64Url,
+            RpId: beginResult.Options.RpId,
+            RpName: beginResult.Options.RpName,
+            UserId: userIdB64Url,
             UserName: admin.Username,
-            UserDisplayName: $"{admin.FirstName} {admin.LastName}".Trim(),
-            PubKeyCredParams: options.PubKeyCredParams,
+            UserDisplayName: userDisplayName,
+            PubKeyCredParams: beginResult.Options.PubKeyCredParams,
             ExcludeCredentials: excludeCredentials.Count > 0 ? excludeCredentials : null,
-            Timeout: options.Timeout,
-            Attestation: options.Attestation,
-            AuthenticatorSelection: options.AuthenticatorSelection
+            Timeout: beginResult.Options.Timeout,
+            Attestation: beginResult.Options.Attestation,
+            AuthenticatorSelection: beginResult.Options.AuthenticatorSelection,
+            Rp: new PasskeyRpEntity(beginResult.Options.RpName, beginResult.Options.RpId),
+            User: new PasskeyUserEntity(userIdB64Url, admin.Username, userDisplayName),
+            ChallengeToken: challengeToken,
+            Mode: beginResult.AttachmentMode
         );
     }
 }

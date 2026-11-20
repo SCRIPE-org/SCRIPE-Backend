@@ -1,8 +1,8 @@
 using System.Reflection;
 using System.Security;
 using API.Controllers;
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
-using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using global::Media.Application.Queries;
@@ -159,12 +159,7 @@ public sealed class DownloadsControllerTests
             nameof(DownloadsController.DownloadBySession)
         );
 
-        controllerType
-            .GetCustomAttribute<AuthorizeAttribute>()
-            .Should()
-            .NotBeNull(
-                "the controller's class-level [Authorize] is what actually gates CreateSession"
-            );
+        controllerType.GetCustomAttribute<AuthorizeAttribute>().Should().NotBeNull();
         createSessionMethod!
             .GetCustomAttribute<AllowAnonymousAttribute>()
             .Should()
@@ -172,12 +167,7 @@ public sealed class DownloadsControllerTests
                 "removing/weakening CreateSession's auth requirement would let any "
                     + "authenticated-or-not caller mint a session for an arbitrary file path"
             );
-        downloadBySessionMethod!
-            .GetCustomAttribute<AllowAnonymousAttribute>()
-            .Should()
-            .NotBeNull(
-                "DownloadBySession redeems an already-minted session and must stay anonymous"
-            );
+        downloadBySessionMethod!.GetCustomAttribute<AllowAnonymousAttribute>().Should().NotBeNull();
     }
 
     // ── Gap: CreateSession touched the filesystem before checking access ──

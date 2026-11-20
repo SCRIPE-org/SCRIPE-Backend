@@ -5,6 +5,32 @@ namespace Identity.Application.DTOs.Tenant;
 /// Contains only safe-to-expose branding data — no internal IDs, no secrets.
 /// Enhanced with customization system fields for login page rendering.
 /// </summary>
+/// <param name="TenantId">Encrypted tenant identifier, or null for platform administrators.</param>
+/// <param name="Name">Display name of the tenant.</param>
+/// <param name="CompanyName">Configured company display name.</param>
+/// <param name="LogoUrl">Brand logo image URL.</param>
+/// <param name="FaviconUrl">Browser favicon URL.</param>
+/// <param name="PrimaryColor">Primary brand accent color.</param>
+/// <param name="SecondaryColor">Secondary brand accent color.</param>
+/// <param name="LoginHeadline">Custom headline rendered on the login page.</param>
+/// <param name="LoginSubtitle">Custom subtitle rendered on the login page.</param>
+/// <param name="IdentityProviderMode">External identity provider inheritance mode.</param>
+/// <param name="LoginBrandingJson">Serialized login page visual branding JSON.</param>
+/// <param name="LoginTextOverridesJson">Serialized login screen localized copy overrides JSON.</param>
+/// <param name="CustomFeaturesJson">Serialized custom showcase feature blocks JSON.</param>
+/// <param name="SlotConfigJson">Serialized login page layout slot configuration JSON.</param>
+/// <param name="DashboardThemeJson">Tenant display defaults (theme, language, sidebar).</param>
+/// <param name="AllowAdminThemeOverride">True if individual admins may override dashboard theme settings.</param>
+/// <param name="AllowedAdminSettingsJson">JSON allow-list of dashboard settings admins can customize.</param>
+/// <param name="AuthPagesBrandingJson">Per-auth-page overrides (register, forgot-password, etc.).</param>
+/// <param name="TermsOfServiceUrl">Terms of Service link URL.</param>
+/// <param name="PrivacyPolicyUrl">Privacy Policy link URL.</param>
+/// <param name="IsSafeMode">True when custom branding overrides are temporarily disabled via safe mode.</param>
+/// <param name="Status">Tenant status: "suspended", "canceled", or null when active.</param>
+/// <param name="StatusReason">Administrative suspension or cancellation reason, if applicable.</param>
+/// <param name="DraftBrandingJson">Serialized unpublished draft branding JSON.</param>
+/// <param name="SettingsVersion">Monotonic version number of the tenant settings snapshot.</param>
+/// <param name="Mode">Context mode: "my" (tenant admin), "system" (system admin), "tenant" (drilldown)</param>
 public record PublicTenantBrandingDto(
     string? TenantId,
     string Name,
@@ -34,8 +60,5 @@ public record PublicTenantBrandingDto(
     // Versioning
     string? DraftBrandingJson = null,
     int SettingsVersion = 0,
-    /// <summary>
-    /// Context mode: "my" (tenant admin), "system" (system admin), "tenant" (drilldown)
-    /// </summary>
     string Mode = "my"
 );

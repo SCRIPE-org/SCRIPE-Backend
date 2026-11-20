@@ -85,4 +85,79 @@ public sealed class FallbackCrmPartyService : ICrmPartyReadService, ICrmPartyWri
     {
         return Task.CompletedTask;
     }
+
+    public Task<IReadOnlyDictionary<int, BatchPartyEnsureResultItem>> EnsurePartiesBatchAsync(
+        IReadOnlyList<BatchPartyEnsureRequestItem> items,
+        CancellationToken cancellationToken = default
+    )
+    {
+        IReadOnlyDictionary<int, BatchPartyEnsureResultItem> result = items.ToDictionary(
+            i => i.RowNumber,
+            i => new BatchPartyEnsureResultItem(i.RowNumber, Guid.NewGuid(), true)
+        );
+        return Task.FromResult(result);
+    }
+
+    public Task<IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto>> GetPartySummariesAsync(
+        IReadOnlyCollection<Guid> partyIds,
+        CancellationToken cancellationToken = default
+    ) => GetPartySummariesBatchAsync(partyIds, cancellationToken);
+
+    public Task<IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto>> GetPartySummariesBatchAsync(
+        IReadOnlyCollection<Guid> partyIds,
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto>>(
+            new Dictionary<Guid, CrmPartyMaskedSummaryDto>()
+        );
+
+    public Task<
+        IReadOnlyDictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>
+    > GetPartyContactPointsBatchAsync(
+        IReadOnlyCollection<Guid> partyIds,
+        CancellationToken cancellationToken = default
+    )
+    {
+        IReadOnlyDictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>> result = partyIds
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .ToDictionary(
+                id => id,
+                _ => (IReadOnlyList<CrmPartyContactPointDto>)Array.Empty<CrmPartyContactPointDto>()
+            );
+        return Task.FromResult(result);
+    }
+
+    public Task<IReadOnlyList<Guid>> SearchPartyIdsAsync(
+        string searchTerm,
+        string? partyKind = null,
+        bool includeDisplayName = true,
+        bool includeEmail = true,
+        bool includePhone = true,
+        int maxResults = 5000,
+        CancellationToken cancellationToken = default
+    ) => Task.FromResult<IReadOnlyList<Guid>>(Array.Empty<Guid>());
+
+    public Task EnsureContactPointsBatchAsync(
+        IReadOnlyList<BatchPartyContactPointRequestItem> items,
+        CancellationToken cancellationToken = default
+    ) => Task.CompletedTask;
+
+    public Task UpdatePartiesBatchAsync(
+        IReadOnlyList<BatchPartyUpdateRequestItem> items,
+        CancellationToken cancellationToken = default
+    ) => Task.CompletedTask;
+
+    public Task<CrmPartyBatchMatchResult?> ResolvePartyIdsBatchAsync(
+        string partyKind,
+        IReadOnlyCollection<string> names,
+        IReadOnlyCollection<string> emails,
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult<CrmPartyBatchMatchResult?>(
+            new CrmPartyBatchMatchResult(
+                new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase),
+                new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
+            )
+        );
 }

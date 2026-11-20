@@ -1,0 +1,147 @@
+using Core.Application.Abstractions;
+
+namespace Core.Application.DataExchange;
+
+/// <summary>
+/// Captured identity and tenant context snapshot carried safely from an HTTP request into an
+/// IAutoRegisteredJob background worker without relying on HttpContext.
+/// </summary>
+public sealed record DataTransferActorSnapshot(
+    Guid UserId,
+    string Username,
+    bool IsAdmin,
+    bool IsSuperAdmin,
+    bool IsSystemProtectedAdmin,
+    Guid? ClaimTenantId,
+    Guid? ContextTenantId,
+    string? TenantHierarchyPath,
+    bool IncludeChildTenants,
+    string? IpAddress,
+    string? UserAgent,
+    IReadOnlyList<string> Roles,
+    HashSet<string> Permissions,
+    bool IsMembershipContext = false,
+    Dictionary<string, List<string>>? RestrictedFields = null,
+    Dictionary<string, string>? PermissionScopes = null,
+    bool CanViewSensitiveCustomFields = false,
+    HashSet<string>? EffectivePermissions = null
+);
+
+/// <summary>
+/// AsyncLocal ambient actor context inspected by CurrentUserService when HttpContext is absent.
+/// </summary>
+public static class DataExchangeAmbientContext
+{
+    private static readonly AsyncLocal<DataTransferActorSnapshot?> _current = new();
+
+    public static DataTransferActorSnapshot? Current => _current.Value;
+
+    public static IDisposable Begin(DataTransferActorSnapshot snapshot)
+    {
+        var prior = _current.Value;
+        _current.Value = snapshot;
+        return new RestoreScope(prior);
+    }
+
+    public static DataTransferActorSnapshot? Capture(ICurrentUser currentUser)
+    {
+        if (!currentUser.Id.HasValue || !currentUser.IsAuthenticated)
+            return null;
+
+        var effectivePermissions = currentUser.Permissions.ToHashSet(
+            StringComparer.OrdinalIgnoreCase
+        );
+        var restrictedFields = currentUser.RestrictedFields.ToDictionary(
+            kv => kv.Key,
+            kv => kv.Value.ToList(),
+            StringComparer.OrdinalIgnoreCase
+        );
+        var permissionScopes = currentUser.PermissionScopes.ToDictionary(
+            kv => kv.Key,
+            kv => kv.Value,
+            StringComparer.OrdinalIgnoreCase
+        );
+        var canViewSensitive =
+            currentUser.IsSystemProtectedAdmin
+            || effectivePermissions.Contains("custom-fields.view-sensitive")
+            || currentUser.HasPermission("custom-fields.view-sensitive");
+
+        return new DataTransferActorSnapshot(
+            UserId: currentUser.Id.Value,
+            Username: currentUser.Username ?? "system",
+            IsAdmin: currentUser.IsAdmin,
+            IsSuperAdmin: currentUser.IsSuperAdmin,
+            IsSystemProtectedAdmin: currentUser.IsSystemProtectedAdmin,
+            ClaimTenantId: currentUser.ClaimTenantId,
+            ContextTenantId: currentUser.ContextTenantId,
+            TenantHierarchyPath: currentUser.TenantHierarchyPath,
+            IncludeChildTenants: currentUser.IncludeChildTenants,
+            IpAddress: currentUser.IpAddress,
+            UserAgent: currentUser.UserAgent,
+            Roles: currentUser.Roles.ToArray(),
+            Permissions: effectivePermissions,
+            IsMembershipContext: currentUser.IsMembershipContext,
+            RestrictedFields: restrictedFields,
+            PermissionScopes: permissionScopes,
+            CanViewSensitiveCustomFields: canViewSensitive,
+            EffectivePermissions: new HashSet<string>(
+                effectivePermissions,
+                StringComparer.OrdinalIgnoreCase
+            )
+        );
+    }
+
+    private sealed class RestoreScope(DataTransferActorSnapshot? prior) : IDisposable
+    {
+        private bool _disposed;
+
+        public void Dispose()
+        {
+            if (!_disposed)
+            {
+                _current.Value = prior;
+                _disposed = true;
+            }
+        }
+    }
+}
+
+/// <summary>
+/// Suppresses per-row EntityChangeAuditCommittedEvent Outbox rows during bulk DataExchange commits
+/// while preserving aggregate domain events and chunk-level audit summaries.
+/// </summary>
+public static class BulkAuditScope
+{
+    private static readonly AsyncLocal<bool> _isActive = new();
+
+    public static bool IsActive => _isActive.Value;
+
+    public static IDisposable Begin()
+    {
+        var prior = _isActive.Value;
+        _isActive.Value = true;
+        return new RestoreScope(prior);
+    }
+
+    private sealed class RestoreScope(bool prior) : IDisposable
+    {
+        private bool _disposed;
+
+        public void Dispose()
+        {
+            if (!_disposed)
+            {
+                _isActive.Value = prior;
+                _disposed = true;
+            }
+        }
+    }
+}
+
+/// <summary>
+/// HttpContext.Items keys used by handlers that enforce Field-Level Security themselves (e.g. DataTransfer exports).
+/// </summary>
+public static class FieldLevelSecurityKeys
+{
+    public const string SelfEnforced = "Scripe.FieldProjection.SelfEnforced";
+}

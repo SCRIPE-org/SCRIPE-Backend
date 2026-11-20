@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -11,21 +12,28 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Application.Commands.Passkey;
 
 /// <summary>
-/// Remove a passkey by ID.
+/// Remove a registered passkey by encrypted ID, enforcing owner match and last-credential protection.
 /// </summary>
 public sealed class RemovePasskeyHandler : IRequestHandler<RemovePasskeyCommand, Result>
 {
     private readonly ICurrentUser _currentUser;
     private readonly IAdminPasskeyRepository _passkeyRepository;
+    private readonly ISudoService _sudoService;
+    private readonly IIdEncryptionService _idEncryptionService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
     private readonly ILogger<RemovePasskeyHandler> _logger;
     private readonly INotificationService? _notificationService;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RemovePasskeyHandler"/> class.
+    /// </summary>
     public RemovePasskeyHandler(
         ICurrentUser currentUser,
         IAdminPasskeyRepository passkeyRepository,
+        ISudoService sudoService,
+        IIdEncryptionService idEncryptionService,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         ILocalizer localizer,
@@ -35,6 +43,8 @@ public sealed class RemovePasskeyHandler : IRequestHandler<RemovePasskeyCommand,
     {
         _currentUser = currentUser;
         _passkeyRepository = passkeyRepository;
+        _sudoService = sudoService;
+        _idEncryptionService = idEncryptionService;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _l = localizer;
@@ -42,29 +52,40 @@ public sealed class RemovePasskeyHandler : IRequestHandler<RemovePasskeyCommand,
         _notificationService = notificationService;
     }
 
+    /// <summary>
+    /// Handles removing the target passkey for the authenticated administrator.
+    /// </summary>
     public async Task<Result> Handle(RemovePasskeyCommand request, CancellationToken ct)
     {
         var adminId = _currentUser.Id;
         if (!adminId.HasValue)
             return Error.Unauthorized(ErrorCodes.Unauthorized, "Authentication required");
 
-        var passkey = await _passkeyRepository.GetByIdAsync(request.PasskeyId, ct);
-        if (passkey is null)
+        var passkeyId = _idEncryptionService.TryDecrypt(request.PasskeyId);
+        if (!passkeyId.HasValue)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("passkey"));
+
+        var passkey = await _passkeyRepository.GetByIdAsync(passkeyId.Value, ct);
+        if (passkey is null || passkey.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("passkey"));
 
         if (passkey.AdminId != adminId.Value)
             return Error.Forbidden(ErrorCodes.Forbidden, "You can only remove your own passkeys.");
+
+        var guardResult = await _sudoService.CanRemovePasskeyAsync(adminId.Value, passkey.Id, ct);
+        if (guardResult.IsFailure)
+            return guardResult.Error;
 
         _passkeyRepository.Delete(passkey);
         await _unitOfWork.SaveChangesAsync(ct);
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.PasskeyRemoved,
-            System.Text.Json.JsonSerializer.Serialize(
+            JsonSerializer.Serialize(
                 new
                 {
                     AdminId = adminId.Value,
-                    PasskeyId = request.PasskeyId,
+                    PasskeyId = passkey.Id,
                     DeviceName = passkey.DeviceName,
                 }
             ),
@@ -73,22 +94,33 @@ public sealed class RemovePasskeyHandler : IRequestHandler<RemovePasskeyCommand,
 
         if (_notificationService is not null)
         {
-            await _notificationService.SendAsync(
-                "WebAuthn Passkey Revoked",
-                $"Hardware passkey '{passkey.DeviceName}' was removed from your account.",
-                NotificationType.Warning,
-                NotificationTarget.User,
-                userId: adminId.Value,
-                tenantId: _currentUser.TenantId,
-                category: NotificationCategory.Security,
-                actionUrl: "/account/security",
-                ct: ct
-            );
+            try
+            {
+                await _notificationService.SendAsync(
+                    "WebAuthn Passkey Revoked",
+                    $"Hardware passkey '{passkey.DeviceName}' was removed from your account.",
+                    NotificationType.Warning,
+                    NotificationTarget.User,
+                    userId: adminId.Value,
+                    tenantId: _currentUser.TenantId,
+                    category: NotificationCategory.Security,
+                    actionUrl: "/account/security",
+                    ct: ct
+                );
+            }
+            catch (Exception notifEx)
+            {
+                _logger.LogWarning(
+                    notifEx,
+                    "Non-fatal failure dispatching passkey revocation notification for admin {AdminId}",
+                    adminId.Value
+                );
+            }
         }
 
         _logger.LogInformation(
             "Passkey {PasskeyId} removed for admin {AdminId}, device: {DeviceName}",
-            request.PasskeyId,
+            passkey.Id,
             adminId.Value,
             passkey.DeviceName
         );

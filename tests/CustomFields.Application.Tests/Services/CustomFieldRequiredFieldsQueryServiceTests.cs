@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using CustomFields.Application.Services;
 using CustomFields.Domain.Enums;
@@ -59,7 +59,7 @@ public sealed class CustomFieldRequiredFieldsQueryServiceTests
 
         var result = await Build().GetRequiredFieldKeysAsync(Resource, CancellationToken.None);
 
-        result.Should().BeEquivalentTo("salary");
+        result.Should().BeEquivalentTo(["salary"], options => options.IgnoringCollectionOrder());
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public sealed class CustomFieldRequiredFieldsQueryServiceTests
         var result = await Build()
             .GetRequiredFieldKeysAsync("party-people", CancellationToken.None);
 
-        result.Should().BeEquivalentTo("salary");
+        result.Should().BeEquivalentTo(["salary"], options => options.IgnoringCollectionOrder());
     }
 
     [Fact]

@@ -4,6 +4,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using PartyKernel.Application.DTOs;
+using PartyKernel.Application.Mapping;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Interfaces;
 
@@ -16,19 +17,19 @@ public sealed class GetContactPointsQueryHandler
     : IRequestHandler<GetContactPointsQuery, Result<PagedResult<ContactPointListResponse>>>
 {
     private readonly IContactPointRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
 
     public GetContactPointsQueryHandler(
         IContactPointRepository repository,
-        IMapper mapper,
+        SecureIdMapper ids,
         ICurrentUser currentUser,
         IRestrictedFieldsResolver restrictedFieldsResolver
     )
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
         _currentUser = currentUser;
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
@@ -79,7 +80,7 @@ public sealed class GetContactPointsQueryHandler
             )
             : await _repository.GetPagedAsync(request.Page, request.PageSize, request.Search, ct);
 
-        var dtos = _mapper.Map<List<ContactPointListResponse>>(items);
+        var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
         if (valueRestricted)
         {
             dtos = dtos.Select(item => item with { Value = null }).ToList();

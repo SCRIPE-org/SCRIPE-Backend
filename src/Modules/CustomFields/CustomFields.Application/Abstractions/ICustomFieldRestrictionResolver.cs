@@ -61,4 +61,15 @@ public interface ICustomFieldRestrictionResolver
     /// not have to materialise the set.
     /// </summary>
     bool IsRestricted(string permissionResource, string fieldKey);
+
+    /// <summary>
+    /// Resolves restricted keys strictly for security-critical batch/data-exchange flows:
+    /// prefers caller/ambient configuration, falls back to DB-backed restriction lookup when
+    /// available, and signals <c>IsAvailable = false</c> so callers fail closed if restrictions
+    /// cannot be verified.
+    /// </summary>
+    Task<(bool IsAvailable, IReadOnlySet<string> RestrictedKeys)> ResolveStrictAsync(
+        string permissionResource,
+        CancellationToken ct = default
+    ) => Task.FromResult((true, GetRestrictedKeys(permissionResource)));
 }

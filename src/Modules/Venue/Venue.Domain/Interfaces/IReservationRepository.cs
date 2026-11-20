@@ -5,25 +5,7 @@ namespace Venue.Domain.Interfaces;
 
 using Entity = Entities.Reservation;
 
-/// <summary>A bounded operations-calendar row composed entirely from RSB-owned persistence.</summary>
-/// <summary>
-/// Represents the OperationsCalendarAllocation type.
-/// </summary>
-public sealed record OperationsCalendarAllocation(Entity Reservation, DateTime? HoldExpiresAtUtc);
-
-/// <summary>Bounded result; truncation is explicit so an operations UI never mistakes a partial day for truth.</summary>
-/// <summary>
-/// Represents the OperationsCalendarAllocationPage type.
-/// </summary>
-public sealed record OperationsCalendarAllocationPage(
-    IReadOnlyList<OperationsCalendarAllocation> Items,
-    bool IsTruncated
-);
-
-/// <summary>Reservation repository interface.</summary>
-/// <summary>
-/// Represents the IReservationRepository type.
-/// </summary>
+/// <summary>Reservation repository interface for scheduling allocations and compare-and-set lifecycle updates.</summary>
 public interface IReservationRepository : IRepository<Entity, Guid>
 {
     /// <summary>True when <paramref name="reservationNumber"/> is already used by a non-deleted reservation for the tenant (ambient query filter scopes this).</summary>

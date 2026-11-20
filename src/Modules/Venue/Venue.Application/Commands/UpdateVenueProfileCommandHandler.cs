@@ -21,6 +21,9 @@ public sealed class UpdateVenueProfileCommandHandler
     private readonly ILocalizer _l;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UpdateVenueProfileCommandHandler"/>.
+    /// </summary>
     public UpdateVenueProfileCommandHandler(
         IVenueProfileRepository repository,
         IIdEncryptionService idEncryption,
@@ -36,6 +39,9 @@ public sealed class UpdateVenueProfileCommandHandler
         _scopeGuard = scopeGuard;
     }
 
+    /// <summary>
+    /// Updates an existing venue profile after enforcing scope and concurrency checks.
+    /// </summary>
     public async Task<Result> Handle(UpdateVenueProfileCommand request, CancellationToken ct)
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);

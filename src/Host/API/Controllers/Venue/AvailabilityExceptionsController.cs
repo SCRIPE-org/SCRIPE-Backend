@@ -24,10 +24,11 @@ namespace API.Controllers;
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
-public class AvailabilityExceptionsController : ControllerBase
+public sealed class AvailabilityExceptionsController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>Initializes a new instance of <see cref="AvailabilityExceptionsController"/>.</summary>
     public AvailabilityExceptionsController(ISender mediator)
     {
         _mediator = mediator;
@@ -49,8 +50,8 @@ public class AvailabilityExceptionsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        // P5.3: Cap pageSize to prevent abuse
-        pageSize = Math.Min(pageSize, 100);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
 
         var query = new GetAvailabilityExceptionsQuery(page, pageSize, resourceId);
         var result = await _mediator.Send(query, ct);
@@ -109,7 +110,8 @@ public class AvailabilityExceptionsController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return Created(
+        return this.ToIdempotentCreatedResult(
+            result,
             $"/api/v1/availability-exceptions/{result.Value}",
             new { id = result.Value }
         );

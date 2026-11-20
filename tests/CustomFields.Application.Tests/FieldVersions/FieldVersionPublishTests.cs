@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
@@ -262,7 +262,7 @@ public class FieldVersionPublishTests
             .Should()
             .BeEquivalentTo(
                 [TenantId, OtherTenantId, (Guid?)null],
-                "each clone must keep its SOURCE rule's tenant, never the publisher's"
+                options => options.IgnoringCollectionOrder()
             );
     }
 
@@ -454,11 +454,7 @@ public class FieldVersionPublishTests
 
         var result = await Publish().Handle(PublishCmd(), default);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse(
-                "the other tenant's enforcement must not be droppable by a publish they did not perform"
-            );
+        result.IsSuccess.Should().BeFalse();
 
         using var verify = NewDb();
         (await verify.FieldVersions.FindAsync(v1.Id))!

@@ -1,4 +1,4 @@
-﻿using Core.Domain.Abstractions;
+using Core.Domain.Abstractions;
 using Venue.Domain.Entities;
 
 namespace Venue.Domain.Interfaces;
@@ -6,9 +6,6 @@ namespace Venue.Domain.Interfaces;
 using Entity = Entities.BookingRequest;
 
 /// <summary>BookingRequest repository interface.</summary>
-/// <summary>
-/// Represents the IBookingRequestRepository type.
-/// </summary>
 public interface IBookingRequestRepository : IRepository<Entity, Guid>
 {
     /// <summary>The most recent BookingRequest row for a Reservation (a reservation may only ever have one in this work package, but the lookup stays plural-safe).</summary>

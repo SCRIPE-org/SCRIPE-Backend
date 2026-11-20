@@ -82,11 +82,11 @@ public class ComplianceDsrController(
     }
 
     /// <summary>Self-service: authenticated user submits a DSR for their own data.</summary>
-    [HttpPost("me")]
+    [HttpPost("self-service")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> SubmitDsrSelf(
+    public async Task<IActionResult> SubmitSelfServiceDsr(
         [FromBody] SubmitDsrRequest request,
         CancellationToken ct
     )

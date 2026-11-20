@@ -10,7 +10,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Menu;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="DeleteMenuOverride"/> command.
+/// Executes the business operations for processing the <see cref="DeleteMenuOverrideCommand"/> command.
 /// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class DeleteMenuOverrideCommandHandler
@@ -21,6 +21,9 @@ public sealed class DeleteMenuOverrideCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DeleteMenuOverrideCommandHandler"/> class.
+    /// </summary>
     public DeleteMenuOverrideCommandHandler(
         ITenantMenuOverrideRepository overrideRepository,
         ICurrentUser currentUser,
@@ -34,6 +37,9 @@ public sealed class DeleteMenuOverrideCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the delete menu override operation.
+    /// </summary>
     public async Task<Result> Handle(DeleteMenuOverrideCommand request, CancellationToken ct)
     {
         var existing = await _overrideRepository.GetByIdAsync(request.Id, ct);

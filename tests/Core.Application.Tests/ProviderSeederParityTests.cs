@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Entitlements.Domain.Entities;
@@ -33,6 +33,7 @@ public sealed class ProviderSeederParityTests
         typeof(Venue.Infrastructure.Providers.VenueFeatureProvider).Assembly,
         typeof(Finance.Infrastructure.Providers.FinanceFeatureProvider).Assembly,
         typeof(CatalogPricing.Infrastructure.Providers.CatalogPricingFeatureProvider).Assembly,
+        typeof(DataTransfer.Infrastructure.Providers.DataTransferFeatureProvider).Assembly,
     };
 
     private static Dictionary<string, Feature> BuildDummyFeatureLookup(

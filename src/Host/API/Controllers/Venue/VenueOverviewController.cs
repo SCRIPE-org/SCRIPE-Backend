@@ -27,8 +27,10 @@ public sealed class VenueOverviewController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>Initializes a new instance of <see cref="VenueOverviewController"/>.</summary>
     public VenueOverviewController(ISender mediator) => _mediator = mediator;
 
+    /// <summary>Gets the aggregated Venue overview dashboard snapshot for the requested facility and date.</summary>
     [HttpGet]
     [PermissionRequired("venue-dashboard.view")]
     [ProducesResponseType(typeof(VenueOverviewDto), StatusCodes.Status200OK)]

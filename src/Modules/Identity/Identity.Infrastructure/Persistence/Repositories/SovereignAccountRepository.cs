@@ -13,11 +13,15 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
 {
     private readonly IdentityDbContext _db;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="SovereignAccountRepository"/>.
+    /// </summary>
     public SovereignAccountRepository(IdentityDbContext db)
     {
         _db = db;
     }
 
+    /// <inheritdoc />
     public async Task<AdminSecurityProfile> GetOrCreateSecurityProfileAsync(
         Guid adminId,
         Guid? tenantId,
@@ -30,12 +34,24 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
 
         if (existing is not null)
         {
+            if (!tenantId.HasValue)
+            {
+                if (existing.SupportVerificationPin == "842-910")
+                {
+                    existing.SupportVerificationPin = null;
+                    existing.SupportPinExpiresAtUtc = null;
+                }
+                return existing;
+            }
+
             if (
-                existing.SupportPinExpiresAtUtc is null
+                string.IsNullOrWhiteSpace(existing.SupportVerificationPin)
+                || existing.SupportVerificationPin == "842-910"
+                || existing.SupportPinExpiresAtUtc is null
                 || existing.SupportPinExpiresAtUtc <= DateTime.UtcNow
             )
             {
-                existing.SupportVerificationPin = GenerateSupportPin(adminId);
+                existing.SupportVerificationPin = GenerateSupportPin();
                 existing.SupportPinExpiresAtUtc = DateTime.UtcNow.AddMinutes(15);
             }
             return existing;
@@ -47,14 +63,15 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
             AdminId = adminId,
             TenantId = tenantId,
             AllowedCidrsJson = "[\"0.0.0.0/0\"]",
-            SupportVerificationPin = GenerateSupportPin(adminId),
-            SupportPinExpiresAtUtc = DateTime.UtcNow.AddMinutes(15),
+            SupportVerificationPin = tenantId.HasValue ? GenerateSupportPin() : null,
+            SupportPinExpiresAtUtc = tenantId.HasValue ? DateTime.UtcNow.AddMinutes(15) : null,
         };
 
         _db.AdminSecurityProfiles.Add(created);
         return created;
     }
 
+    /// <inheritdoc />
     public async Task<AdminSecurityProfile?> GetSecurityProfileReadOnlyAsync(
         Guid adminId,
         CancellationToken ct = default
@@ -66,6 +83,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
             .FirstOrDefaultAsync(x => x.AdminId == adminId && !x.IsDeleted, ct);
     }
 
+    /// <inheritdoc />
     public async Task<AdminPreference> GetOrCreatePreferenceAsync(
         Guid adminId,
         Guid? tenantId,
@@ -109,6 +127,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         return created;
     }
 
+    /// <inheritdoc />
     public async Task<AdminPreference?> GetPreferenceReadOnlyAsync(
         Guid adminId,
         CancellationToken ct = default
@@ -120,6 +139,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
             .FirstOrDefaultAsync(x => x.AdminId == adminId && !x.IsDeleted, ct);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<AdminDelegation>> GetDelegationsAsync(
         Guid adminId,
         Guid? tenantId,
@@ -137,6 +157,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public Task<AdminDelegation> AddDelegationAsync(
         AdminDelegation delegation,
         CancellationToken ct = default
@@ -146,6 +167,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         return Task.FromResult(delegation);
     }
 
+    /// <inheritdoc />
     public async Task<bool> RevokeDelegationAsync(
         Guid adminId,
         Guid delegationId,
@@ -165,6 +187,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         return true;
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<PersonalAccessToken>> GetPersonalAccessTokensAsync(
         Guid adminId,
         CancellationToken ct = default
@@ -179,6 +202,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public Task<PersonalAccessToken> AddPersonalAccessTokenAsync(
         PersonalAccessToken pat,
         CancellationToken ct = default
@@ -188,6 +212,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         return Task.FromResult(pat);
     }
 
+    /// <inheritdoc />
     public async Task<bool> RevokePersonalAccessTokenAsync(
         Guid adminId,
         Guid patId,

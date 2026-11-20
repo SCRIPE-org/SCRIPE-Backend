@@ -1,6 +1,7 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -18,6 +19,9 @@ public sealed class RegisterDeviceCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RegisterDeviceCommandHandler"/> class.
+    /// </summary>
     public RegisterDeviceCommandHandler(
         IDeviceRegistrationRepository devices,
         IIdentityUnitOfWork unitOfWork,
@@ -31,6 +35,9 @@ public sealed class RegisterDeviceCommandHandler
         _idEncryption = idEncryption;
     }
 
+    /// <summary>
+    /// Handles the register device operation.
+    /// </summary>
     public async Task<Result<string>> Handle(RegisterDeviceCommand request, CancellationToken ct)
     {
         if (!_currentUser.Id.HasValue)
@@ -41,6 +48,17 @@ public sealed class RegisterDeviceCommandHandler
         var existing = await _devices.GetByDeviceIdentifierAsync(request.DeviceIdentifier, ct);
         if (existing is not null)
         {
+            var isOwner = _currentUser.IsAdmin
+                ? existing.AdminId == _currentUser.Id && existing.UserId is null
+                : existing.UserId == _currentUser.Id && existing.AdminId is null;
+            if (!isOwner)
+            {
+                return Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    "Device identifier is already registered to another account."
+                );
+            }
+
             existing.DeviceName = request.DeviceName;
             existing.Platform = request.Platform;
             existing.PushToken = request.PushToken;

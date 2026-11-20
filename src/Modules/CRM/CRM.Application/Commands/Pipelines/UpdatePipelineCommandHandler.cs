@@ -6,6 +6,7 @@ using CRM.Application.Abstractions;
 using CRM.Application.Common;
 using CRM.Application.DTOs.Pipelines;
 using CRM.Application.Queries.Pipelines;
+using CRM.Domain.Constants;
 using CRM.Domain.Entities;
 using CRM.Domain.Interfaces;
 
@@ -52,7 +53,7 @@ public sealed class UpdatePipelineCommandHandler
             request.PipelineIdOrCode,
             ct
         );
-        if (pipeline is null)
+        if (pipeline is null || pipeline.TenantId != tenantId)
         {
             isNew = true;
             var inferredEntity = !string.IsNullOrWhiteSpace(request.EntityType)
@@ -96,7 +97,18 @@ public sealed class UpdatePipelineCommandHandler
             pipeline.IsDefault = true;
         }
         pipeline.NameEn = request.NameEn.Trim();
-        pipeline.NameAr = request.NameAr?.Trim();
+        if (
+            !string.IsNullOrWhiteSpace(request.NameAr)
+            && request.NameAr.Trim() != request.NameEn.Trim()
+        )
+        {
+            pipeline.NameAr = request.NameAr.Trim();
+        }
+        else if (string.IsNullOrWhiteSpace(pipeline.NameAr) || pipeline.NameAr == pipeline.NameEn)
+        {
+            if (CanonicalStageLocales.TryGetPipelineNameAr(pipeline.Key, out var cPipeAr))
+                pipeline.NameAr = cPipeAr;
+        }
         if (request.TransitionsJson is not null)
         {
             pipeline.TransitionsJson = request.TransitionsJson;
@@ -132,7 +144,26 @@ public sealed class UpdatePipelineCommandHandler
             {
                 existing.SortOrder = idx++;
                 existing.LabelEn = inputStage.LabelEn.Trim();
-                existing.LabelAr = inputStage.LabelAr?.Trim();
+                if (
+                    !string.IsNullOrWhiteSpace(inputStage.LabelAr)
+                    && inputStage.LabelAr.Trim() != inputStage.LabelEn.Trim()
+                )
+                {
+                    existing.LabelAr = inputStage.LabelAr.Trim();
+                }
+                else if (
+                    string.IsNullOrWhiteSpace(existing.LabelAr)
+                    || existing.LabelAr == existing.LabelEn
+                )
+                {
+                    if (
+                        CanonicalStageLocales.TryGetStageLabelAr(
+                            inputStage.StageKey,
+                            out var cStgAr
+                        )
+                    )
+                        existing.LabelAr = cStgAr;
+                }
                 existing.ProbabilityPercent = inputStage.ProbabilityPercent;
                 existing.RequiredExitFieldsJson = inputStage.RequiredExitFields is { Count: > 0 }
                     ? JsonSerializer.Serialize(inputStage.RequiredExitFields)
@@ -153,6 +184,21 @@ public sealed class UpdatePipelineCommandHandler
             }
             else
             {
+                var newLabelAr =
+                    (
+                        !string.IsNullOrWhiteSpace(inputStage.LabelAr)
+                        && inputStage.LabelAr.Trim() != inputStage.LabelEn.Trim()
+                    )
+                        ? inputStage.LabelAr.Trim()
+                        : (
+                            CanonicalStageLocales.TryGetStageLabelAr(
+                                inputStage.StageKey,
+                                out var cNewAr
+                            )
+                                ? cNewAr
+                                : inputStage.LabelAr?.Trim()
+                        );
+
                 pipeline.Stages.Add(
                     new CrmPipelineStage
                     {
@@ -162,7 +208,7 @@ public sealed class UpdatePipelineCommandHandler
                         StageKey = inputStage.StageKey.Trim(),
                         SortOrder = idx++,
                         LabelEn = inputStage.LabelEn.Trim(),
-                        LabelAr = inputStage.LabelAr?.Trim(),
+                        LabelAr = newLabelAr,
                         ProbabilityPercent = inputStage.ProbabilityPercent,
                         RequiredExitFieldsJson = inputStage.RequiredExitFields is { Count: > 0 }
                             ? JsonSerializer.Serialize(inputStage.RequiredExitFields)

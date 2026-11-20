@@ -29,6 +29,9 @@ public sealed class PublishSchedulableResourceCommandHandler
     private readonly IAvailabilityCalendarRepository _calendars;
     private readonly VenueOperationalScopeGuard _scope;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="PublishSchedulableResourceCommandHandler"/>.
+    /// </summary>
     public PublishSchedulableResourceCommandHandler(
         ISchedulableResourceRepository repository,
         IIdEncryptionService idEncryption,
@@ -50,6 +53,9 @@ public sealed class PublishSchedulableResourceCommandHandler
         _scope = scope;
     }
 
+    /// <summary>
+    /// Validates publication prerequisites and transitions the resource to Published status.
+    /// </summary>
     public async Task<Result> Handle(
         PublishSchedulableResourceCommand request,
         CancellationToken ct

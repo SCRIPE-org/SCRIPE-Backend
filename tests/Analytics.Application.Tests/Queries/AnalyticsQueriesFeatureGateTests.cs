@@ -1,5 +1,5 @@
 using Analytics.Application.Queries;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 
 namespace Analytics.Application.Tests.Queries;

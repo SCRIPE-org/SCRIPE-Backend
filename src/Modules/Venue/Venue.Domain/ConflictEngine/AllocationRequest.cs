@@ -9,12 +9,29 @@
 /// </summary>
 public sealed record AllocationRequest
 {
+    /// <summary>Identifier of the target schedulable resource.</summary>
     public Guid ResourceId { get; }
+
+    /// <summary>Requested capacity quantity (must be positive).</summary>
     public int Quantity { get; }
+
+    /// <summary>Customer-requested UTC half-open interval prior to buffer expansion.</summary>
     public TimeInterval Interval { get; }
+
+    /// <summary>Setup buffer duration applied before <see cref="Interval"/>.</summary>
     public TimeSpan BufferBefore { get; }
+
+    /// <summary>Cleanup buffer duration applied after <see cref="Interval"/>.</summary>
     public TimeSpan BufferAfter { get; }
 
+    /// <summary>
+    /// Initializes a new <see cref="AllocationRequest"/> instance with optional setup and cleanup buffers.
+    /// </summary>
+    /// <param name="resourceId">Identifier of the target resource.</param>
+    /// <param name="quantity">Positive capacity quantity requested.</param>
+    /// <param name="interval">Requested UTC half-open interval.</param>
+    /// <param name="bufferBefore">Non-negative setup buffer before the interval.</param>
+    /// <param name="bufferAfter">Non-negative cleanup buffer after the interval.</param>
     public AllocationRequest(
         Guid resourceId,
         int quantity,

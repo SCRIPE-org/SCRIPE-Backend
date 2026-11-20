@@ -1,0 +1,226 @@
+using Core.Application.Common;
+using Core.Application.Localization;
+using Identity.Domain.Entities;
+using Microsoft.Extensions.Logging;
+
+namespace Identity.Application.Commands.Passkey;
+
+/// <summary>
+/// Verification half of <see cref="VerifyPasskeyAuthenticationHandler"/>.
+/// </summary>
+public sealed partial class VerifyPasskeyAuthenticationHandler
+{
+    private async Task<Result<Identity.Domain.Entities.Admin>> VerifyAssertionAndAccountHealthAsync(
+        AdminPasskey passkey,
+        WebAuthnChallenge consumedChallenge,
+        byte[]? userHandleBytes,
+        VerifyPasskeyAuthenticationCommand request,
+        CancellationToken ct
+    )
+    {
+        Guid? expectedTenantId = null;
+        if (!string.IsNullOrWhiteSpace(request.TenantId))
+        {
+            expectedTenantId = _idEncryption is not null
+                ? _idEncryption.TryDecrypt(request.TenantId)
+                : (Guid.TryParse(request.TenantId, out var parsed) ? parsed : null);
+
+            if (expectedTenantId is null || expectedTenantId == Guid.Empty)
+            {
+                return Error.Validation(
+                    ErrorCodes.InvalidId,
+                    _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+                );
+            }
+        }
+
+        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(passkey.AdminId, ct);
+        if (admin is null)
+        {
+            _logger.LogWarning(
+                "Passkey authentication rejected: admin {AdminId} linked to passkey {PasskeyId} not found.",
+                passkey.AdminId,
+                passkey.Id
+            );
+            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
+        }
+
+        if (expectedTenantId.HasValue && admin.TenantId != expectedTenantId.Value)
+        {
+            _logger.LogWarning(
+                "Passkey authentication rejected: admin {AdminId} does not belong to requested tenant {TenantId}.",
+                admin.Id,
+                expectedTenantId.Value
+            );
+            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
+        }
+
+        if (!admin.IsActive)
+        {
+            _logger.LogWarning(
+                "Passkey authentication rejected: admin {AdminId} is deactivated.",
+                admin.Id
+            );
+            await _auditService.LogLoginAttemptAsync(
+                admin.Username,
+                false,
+                true,
+                "Account deactivated (passkey)",
+                ct
+            );
+            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.accountDeactivated"]);
+        }
+
+        if (!admin.IsAccountActivated)
+        {
+            _logger.LogWarning(
+                "Passkey authentication rejected: admin {AdminId} is not activated.",
+                admin.Id
+            );
+            await _auditService.LogLoginAttemptAsync(
+                admin.Username,
+                false,
+                true,
+                "Account not activated (passkey)",
+                ct
+            );
+            return Error.Unauthorized(
+                ErrorCodes.InvalidCredentials,
+                _l["auth.accountNotActivated"]
+            );
+        }
+
+        if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+        {
+            _logger.LogWarning(
+                "Passkey authentication rejected: admin {AdminId} is locked out until {LockoutEnd}.",
+                admin.Id,
+                admin.LockoutEnd
+            );
+            await _auditService.LogLoginAttemptAsync(
+                admin.Username,
+                false,
+                true,
+                "Account locked out (passkey)",
+                ct
+            );
+            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.accountLocked"]);
+        }
+
+        try
+        {
+            var credentialIdBytes = WebAuthnChallengeHelper.FromBase64Url(passkey.CredentialId);
+            var publicKeyBytes = WebAuthnChallengeHelper.FromBase64Url(passkey.PublicKey);
+            if (credentialIdBytes.Length == 0 || publicKeyBytes.Length == 0)
+            {
+                _logger.LogWarning(
+                    "Passkey authentication rejected: invalid stored credential format for passkey {PasskeyId} (admin {AdminId}).",
+                    passkey.Id,
+                    admin.Id
+                );
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Invalid passkey credential format in storage."
+                );
+            }
+
+            uint newSignCount;
+            bool isBackedUp = passkey.IsBackedUp;
+
+            if (!string.IsNullOrWhiteSpace(consumedChallenge.OptionsJson))
+            {
+                var verified = await _webAuthnService.VerifyAssertionWithOptionsAsync(
+                    consumedChallenge.OptionsJson,
+                    credentialIdBytes,
+                    publicKeyBytes,
+                    passkey.SignatureCounter,
+                    request.AuthenticatorDataBase64,
+                    request.ClientDataJsonBase64,
+                    request.SignatureBase64,
+                    userHandle: userHandleBytes,
+                    isUserHandleOwner: (_, handle, _) =>
+                        Task.FromResult(VerifyUserHandleOwnership(passkey, handle)),
+                    expectedOrigin: consumedChallenge.Origin,
+                    ct: ct
+                );
+                newSignCount = verified.NewSignCount;
+                isBackedUp = verified.IsBackedUp;
+            }
+            else
+            {
+                var challengeBytes = WebAuthnChallengeHelper.FromBase64Url(
+                    consumedChallenge.Challenge
+                );
+                if (challengeBytes.Length == 0)
+                {
+                    _logger.LogWarning(
+                        "Passkey authentication rejected for admin {AdminId}: stored challenge could not be decoded.",
+                        admin.Id
+                    );
+                    return Error.Unauthorized(
+                        ErrorCodes.InvalidCredentials,
+                        "No valid authentication challenge found. Please restart login."
+                    );
+                }
+
+                (_, newSignCount, _) = await _webAuthnService.VerifyAssertionAsync(
+                    challengeBytes,
+                    credentialIdBytes,
+                    publicKeyBytes,
+                    passkey.SignatureCounter,
+                    request.AuthenticatorDataBase64,
+                    request.ClientDataJsonBase64,
+                    request.SignatureBase64
+                );
+            }
+
+            passkey.SignatureCounter = newSignCount;
+            passkey.IsBackedUp = isBackedUp;
+            passkey.LastUsedAt = DateTime.UtcNow;
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            return admin;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Passkey assertion verification failed for admin {AdminId}",
+                admin.Id
+            );
+
+            admin.FailedLoginAttempts++;
+            var securityOpts = _securityOptions.Value;
+            if (admin.FailedLoginAttempts >= securityOpts.MaxFailedAttempts)
+            {
+                admin.LockoutEnd = DateTime.UtcNow.AddMinutes(securityOpts.LockoutMinutes);
+                _logger.LogWarning(
+                    "Admin {AdminId} account locked out due to multiple failed passkey verification attempts.",
+                    admin.Id
+                );
+            }
+
+            await _unitOfWork.SaveChangesAsync(ct);
+            await _auditService.LogLoginAttemptAsync(
+                admin.Username,
+                false,
+                true,
+                "Passkey assertion failed",
+                ct
+            );
+
+            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
+        }
+    }
+
+    private static bool VerifyUserHandleOwnership(AdminPasskey passkey, byte[]? userHandle)
+    {
+        if (userHandle is null || userHandle.Length == 0)
+            return true;
+
+        if (passkey.UserHandle is { Length: > 0 })
+            return passkey.UserHandle.SequenceEqual(userHandle);
+
+        return userHandle.Length == 16 && new Guid(userHandle) == passkey.AdminId;
+    }
+}

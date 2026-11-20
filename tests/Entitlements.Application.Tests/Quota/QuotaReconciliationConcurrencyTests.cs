@@ -1,5 +1,5 @@
 using System.Data.Common;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
@@ -129,9 +129,7 @@ public sealed class QuotaReconciliationConcurrencyTests
             .Reserved.Should()
             .BeGreaterThanOrEqualTo(0, "the non-negative invariant is absolute");
         counter.Used.Should().BeGreaterThanOrEqualTo(0);
-        counter
-            .Used.Should()
-            .BeOneOf([10, 12], "Used is only written by the reconcile in this scenario");
+        counter.Used.Should().BeOneOf([10, 12]);
     }
 
     [Fact]

@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -59,7 +59,7 @@ public sealed class UpdateTenantDomainCommandHandlerTests
             new UpdateTenantDomainCommand(
                 "encrypted-tenant-id",
                 "encrypted-domain-id",
-                new byte[] { 1 },
+                domain.RowVersion!,
                 "seif.com",
                 301
             ),
@@ -92,7 +92,7 @@ public sealed class UpdateTenantDomainCommandHandlerTests
             new UpdateTenantDomainCommand(
                 "encrypted-tenant-id",
                 "encrypted-domain-id",
-                new byte[] { 1 },
+                domain.RowVersion!,
                 null,
                 null
             ),
@@ -122,7 +122,7 @@ public sealed class UpdateTenantDomainCommandHandlerTests
             new UpdateTenantDomainCommand(
                 "encrypted-tenant-id",
                 "encrypted-domain-id",
-                new byte[] { 1 },
+                domain.RowVersion!,
                 "seif.com",
                 308
             ),
@@ -131,5 +131,33 @@ public sealed class UpdateTenantDomainCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnConcurrencyConflict_WhenRowVersionStale()
+    {
+        var domain = new TenantDomain
+        {
+            Id = _domainId,
+            TenantId = _tenantId,
+            Domain = "www.seif.com",
+            Type = "custom",
+        };
+        _domainRepo.GetByIdAsync(_domainId, ct: Arg.Any<CancellationToken>()).Returns(domain);
+
+        var result = await _handler.Handle(
+            new UpdateTenantDomainCommand(
+                "encrypted-tenant-id",
+                "encrypted-domain-id",
+                new byte[] { 1 },
+                "seif.com",
+                301
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

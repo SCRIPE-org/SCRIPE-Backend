@@ -3,6 +3,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using PartyKernel.Application.DTOs;
+using PartyKernel.Application.Mapping;
 using PartyKernel.Domain.Interfaces;
 
 namespace PartyKernel.Application.Queries;
@@ -17,17 +18,17 @@ public sealed class GetPartyOrganizationsQueryHandler
     >
 {
     private readonly IPartyOrganizationRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetPartyOrganizationsQueryHandler(
         IPartyOrganizationRepository repository,
-        IMapper mapper,
+        SecureIdMapper ids,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
@@ -46,7 +47,7 @@ public sealed class GetPartyOrganizationsQueryHandler
             )
             : await _repository.GetPagedAsync(request.Page, request.PageSize, request.Search, ct);
 
-        var dtos = _mapper.Map<List<PartyOrganizationListResponse>>(items);
+        var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
         if (_restrictedFieldsResolver is not null && dtos.Count > 0)
         {
             var restricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(

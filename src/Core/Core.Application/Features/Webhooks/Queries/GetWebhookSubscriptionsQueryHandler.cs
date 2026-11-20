@@ -38,8 +38,21 @@ public sealed class GetWebhookSubscriptionsQueryHandler
         CancellationToken cancellationToken
     )
     {
-        // Scope visibility: Super Admins see all, Tenant Admins see only their tenant's webhooks
-        Guid? scopeTenantId = _currentUser.IsSystemProtectedAdmin ? null : _currentUser.TenantId;
+        Guid? resolvedTenantId =
+            Commands.CreateWebhookSubscriptionCommandHandler.ResolveEffectiveTenantId(_currentUser);
+        if (!_currentUser.IsSystemProtectedAdmin && !resolvedTenantId.HasValue)
+            return Result.Failure<WebhookSubscriptionListResponse>(
+                Error.Forbidden(
+                    "Webhook.Unauthorized",
+                    "You must be a system protected admin or belong to a tenant to list webhooks."
+                )
+            );
+
+        // Scope visibility: Un-drilled System Protected Admins see all; drilled/tenant callers see only their tenant's webhooks
+        Guid? scopeTenantId =
+            _currentUser.IsSystemProtectedAdmin && !resolvedTenantId.HasValue
+                ? null
+                : resolvedTenantId;
 
         var (items, total) = await _repo.GetPagedAsync(
             request.Page,

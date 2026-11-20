@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.Auth;
 public sealed class RegenerateBackupCodesCommandValidator
     : AbstractValidator<RegenerateBackupCodesCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RegenerateBackupCodesCommandValidator"/> class.
+    /// </summary>
     public RegenerateBackupCodesCommandValidator()
     {
         RuleFor(v => v.AdminId).NotEmpty();

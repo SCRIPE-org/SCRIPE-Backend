@@ -28,6 +28,7 @@ public sealed partial class CloseOpportunityCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
     private readonly ICrmSalesActivityRepository? _activityRepository;
+    private readonly ICrmPipelineRepository? _pipelineRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CloseOpportunityCommandHandler"/> class.
@@ -40,7 +41,8 @@ public sealed partial class CloseOpportunityCommandHandler
         ICrmRecordVisibilityPolicy visibilityPolicy,
         IIdEncryptionService idEncryption,
         IRestrictedFieldsResolver restrictedFieldsResolver,
-        ICrmSalesActivityRepository? activityRepository = null
+        ICrmSalesActivityRepository? activityRepository = null,
+        ICrmPipelineRepository? pipelineRepository = null
     )
     {
         _opportunityRepository = opportunityRepository;
@@ -51,6 +53,7 @@ public sealed partial class CloseOpportunityCommandHandler
         _idEncryption = idEncryption;
         _restrictedFieldsResolver = restrictedFieldsResolver;
         _activityRepository = activityRepository;
+        _pipelineRepository = pipelineRepository;
     }
 
     /// <summary>

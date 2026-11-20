@@ -23,6 +23,9 @@ public sealed class VerifySignupOtpCommandHandler
     private readonly IConfiguration _configuration;
     private readonly ILogger<VerifySignupOtpCommandHandler> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="VerifySignupOtpCommandHandler"/> class.
+    /// </summary>
     public VerifySignupOtpCommandHandler(
         IOtpService otpService,
         IConfiguration configuration,
@@ -34,6 +37,9 @@ public sealed class VerifySignupOtpCommandHandler
         _logger = logger;
     }
 
+    /// <summary>
+    /// Handles the verify signup otp operation.
+    /// </summary>
     public async Task<Result<SignupOtpVerificationResult>> Handle(
         VerifySignupOtpCommand request,
         CancellationToken ct
@@ -120,8 +126,20 @@ public sealed class VerifySignupOtpCommandHandler
     /// Checks HMAC signature, expiry (15 min), and email match.
     /// Used by RegisterTenantSelfServiceCommandHandler.
     /// </summary>
-    public static bool ValidateVerificationToken(string token, string email, string jwtSecret)
+    public static bool ValidateVerificationToken(string token, string email, string jwtSecret) =>
+        TryValidateAndExtractNonce(token, email, jwtSecret, out _);
+
+    /// <summary>
+    /// Verifies a previously issued verification token and outputs its single-use nonce.
+    /// </summary>
+    public static bool TryValidateAndExtractNonce(
+        string token,
+        string email,
+        string jwtSecret,
+        out string nonce
+    )
     {
+        nonce = string.Empty;
         try
         {
             var parts = token.Split('.');
@@ -157,7 +175,7 @@ public sealed class VerifySignupOtpCommandHandler
 
             // Parse payload
             var segments = payload.Split('|');
-            if (segments.Length != 3)
+            if (segments.Length != 3 || string.IsNullOrWhiteSpace(segments[2]))
                 return false;
 
             var tokenEmail = segments[0];
@@ -172,6 +190,7 @@ public sealed class VerifySignupOtpCommandHandler
             if (DateTimeOffset.UtcNow - tokenTime > TimeSpan.FromMinutes(15))
                 return false;
 
+            nonce = segments[2];
             return true;
         }
         catch

@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Communication.Application.Abstractions;
 using Communication.Application.Commands.Templates;
 using Communication.Domain.Entities;
@@ -68,9 +68,7 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error!.Type.Should().Be(ErrorType.NotFound);
-        template
-            .IsActive.Should()
-            .BeTrue("a refused caller must not archive the platform-owned template");
+        template.IsActive.Should().BeTrue();
     }
 
     [Fact]

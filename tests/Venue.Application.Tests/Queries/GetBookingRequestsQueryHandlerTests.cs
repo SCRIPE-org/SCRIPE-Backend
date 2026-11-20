@@ -1,10 +1,10 @@
-﻿using AstraFlow.Mapper;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.Security;
 using NSubstitute;
-using Venue.Application.DTOs;
 using Venue.Application.Queries;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
@@ -13,12 +13,15 @@ namespace Venue.Application.Tests.Queries;
 
 using Entity = Venue.Domain.Entities.BookingRequest;
 
+/// <summary>
+/// Unit tests for <see cref="GetBookingRequestsQueryHandler"/>.
+/// </summary>
 public sealed class GetBookingRequestsQueryHandlerTests
 {
     private readonly IBookingRequestRepository _repository =
         Substitute.For<IBookingRequestRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly SecureIdMapper _secureIds;
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly IReservationRepository _reservations =
         Substitute.For<IReservationRepository>();
@@ -29,8 +32,13 @@ public sealed class GetBookingRequestsQueryHandlerTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly GetBookingRequestsQueryHandler _handler;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GetBookingRequestsQueryHandlerTests"/> class.
+    /// </summary>
     public GetBookingRequestsQueryHandlerTests()
     {
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
+        _secureIds = new SecureIdMapper(new ScripeSecureIdCodec(_idEncryption));
         _l[Arg.Any<string>()].Returns("localized message");
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("localized message");
         _reservations
@@ -42,7 +50,7 @@ public sealed class GetBookingRequestsQueryHandlerTests
         _handler = new GetBookingRequestsQueryHandler(
             _repository,
             _idEncryption,
-            _mapper,
+            _secureIds,
             _l,
             _reservations,
             _resources,
@@ -51,6 +59,7 @@ public sealed class GetBookingRequestsQueryHandlerTests
         );
     }
 
+    /// <summary>Verifies mapped list items and pagination metadata when booking requests exist.</summary>
     [Fact]
     public async Task Handle_ShouldReturnMappedPagedResult_WhenItemsExist()
     {
@@ -59,11 +68,6 @@ public sealed class GetBookingRequestsQueryHandlerTests
         {
             new() { Id = Guid.NewGuid(), ReservationId = Guid.NewGuid() },
             new() { Id = Guid.NewGuid(), ReservationId = Guid.NewGuid() },
-        };
-        var dtos = new List<BookingRequestListResponse>
-        {
-            new("enc-1", "enc-reservation-1", DateTime.UtcNow),
-            new("enc-2", "enc-reservation-2", DateTime.UtcNow),
         };
 
         _repository
@@ -75,17 +79,21 @@ public sealed class GetBookingRequestsQueryHandlerTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(((IReadOnlyList<Entity>)items, items.Count));
-        _mapper.Map<List<BookingRequestListResponse>>(items).Returns(dtos);
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Items.Should().BeEquivalentTo(dtos, options => options.WithStrictOrdering());
+        result.Value.Items.Count.Should().Be(2);
+        result.Value.Items[0].Id.Should().Be($"enc-{items[0].Id}");
+        result.Value.Items[0].ReservationId.Should().Be($"enc-{items[0].ReservationId}");
+        result.Value.Items[1].Id.Should().Be($"enc-{items[1].Id}");
+        result.Value.Items[1].ReservationId.Should().Be($"enc-{items[1].ReservationId}");
         result.Value.TotalCount.Should().Be(2);
         result.Value.PageNumber.Should().Be(1);
         result.Value.PageSize.Should().Be(20);
     }
 
+    /// <summary>Verifies an empty paged result is returned when no booking requests exist.</summary>
     [Fact]
     public async Task Handle_ShouldReturnEmptyPagedResult_WhenNoItemsExist()
     {
@@ -101,7 +109,6 @@ public sealed class GetBookingRequestsQueryHandlerTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(((IReadOnlyList<Entity>)items, 0));
-        _mapper.Map<List<BookingRequestListResponse>>(items).Returns([]);
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
@@ -111,6 +118,7 @@ public sealed class GetBookingRequestsQueryHandlerTests
         result.Value.PageNumber.Should().Be(1);
     }
 
+    /// <summary>Verifies an encrypted reservation filter is decrypted and forwarded to the repository.</summary>
     [Fact]
     public async Task Handle_ShouldDecryptAndForwardReservationIdFilter_ToRepository()
     {
@@ -132,7 +140,6 @@ public sealed class GetBookingRequestsQueryHandlerTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(((IReadOnlyList<Entity>)items, 0));
-        _mapper.Map<List<BookingRequestListResponse>>(items).Returns([]);
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
@@ -148,6 +155,7 @@ public sealed class GetBookingRequestsQueryHandlerTests
             );
     }
 
+    /// <summary>Verifies malformed reservation filter identifiers fail with InvalidFormat.</summary>
     [Fact]
     public async Task Handle_ShouldReturnValidationError_WhenReservationIdFilterIsMalformed()
     {
@@ -169,6 +177,7 @@ public sealed class GetBookingRequestsQueryHandlerTests
             );
     }
 
+    /// <summary>Verifies default page number and page size are applied when omitted.</summary>
     [Fact]
     public async Task Handle_ShouldUseDefaultPageAndPageSize_WhenNotSpecified()
     {
@@ -184,7 +193,6 @@ public sealed class GetBookingRequestsQueryHandlerTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(((IReadOnlyList<Entity>)items, 0));
-        _mapper.Map<List<BookingRequestListResponse>>(items).Returns([]);
 
         var result = await _handler.Handle(query, CancellationToken.None);
 

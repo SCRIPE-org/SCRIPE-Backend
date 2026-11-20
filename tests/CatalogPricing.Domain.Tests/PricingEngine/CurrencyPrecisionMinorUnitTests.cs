@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using CatalogPricing.Domain.PricingEngine;
 
 namespace CatalogPricing.Domain.Tests.PricingEngine;

@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text.RegularExpressions;
 using Core.Application.Emails;
 using Core.Domain.Enums;
@@ -223,9 +223,9 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
             return string.Empty;
 
         var text = companyName.Trim().ToLowerInvariant();
-        text = Regex.Replace(text, @"\s+", "-");
-        text = Regex.Replace(text, @"[^a-z0-9-]", "");
-        text = Regex.Replace(text, @"-+", "-");
+        text = MyRegex().Replace(text, "-");
+        text = MyRegex1().Replace(text, "");
+        text = MyRegex2().Replace(text, "-");
         text = text.Trim('-');
 
         if (text.Length > 63)
@@ -235,4 +235,13 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
 
         return text.ToUpperInvariant();
     }
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex MyRegex();
+
+    [GeneratedRegex(@"[^a-z0-9-]")]
+    private static partial Regex MyRegex1();
+
+    [GeneratedRegex(@"-+")]
+    private static partial Regex MyRegex2();
 }

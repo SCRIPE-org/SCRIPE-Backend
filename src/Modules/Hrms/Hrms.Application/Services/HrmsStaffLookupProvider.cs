@@ -176,7 +176,7 @@ public sealed class HrmsStaffLookupProvider(
                 // initialiser never runs, so a freshly-constructed-but-unpersisted instance defaults to
                 // false). It is genuinely populated: CreateStaffMemberCommandHandler and
                 // UpdateStaffMemberCommandHandler both set it from the request DTO, and
-                // StaffMemberMappingRule reads the same property into StaffMemberResponse and
+                // StaffMemberMaps reads the same property into StaffMemberResponse and
                 // StaffMemberListResponse -- the staff list screen's own active/inactive column. Reading it
                 // here instead of hardcoding true is what keeps the picker and that screen agreeing about
                 // which staff are dormant.

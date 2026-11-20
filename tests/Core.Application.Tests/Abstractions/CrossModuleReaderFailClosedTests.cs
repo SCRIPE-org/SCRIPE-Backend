@@ -1,6 +1,6 @@
 using System.Linq;
 using System.Reflection;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Xunit;
 
@@ -25,7 +25,7 @@ public sealed class CrossModuleReaderFailClosedTests
     public void ISiteReader_HasExactlyOneImplementationAndItIsNotANoOp()
     {
         AssertExactlyOneRealImplementation<ISiteReader>(
-            typeof(OrganizationCore.Infrastructure.CrossModule.SiteReader)
+            typeof(OrganizationCore.Infrastructure.Services.SiteReader)
         );
     }
 
@@ -33,7 +33,7 @@ public sealed class CrossModuleReaderFailClosedTests
     public void IPartyReader_HasExactlyOneImplementationAndItIsNotANoOp()
     {
         AssertExactlyOneRealImplementation<IPartyReader>(
-            typeof(PartyKernel.Infrastructure.CrossModule.PartyReader)
+            typeof(PartyKernel.Infrastructure.Services.PartyReader)
         );
     }
 
@@ -41,7 +41,7 @@ public sealed class CrossModuleReaderFailClosedTests
     public void IStaffReader_HasExactlyOneImplementationAndItIsNotANoOp()
     {
         AssertExactlyOneRealImplementation<IStaffReader>(
-            typeof(Hrms.Infrastructure.CrossModule.StaffReader)
+            typeof(Hrms.Infrastructure.Services.StaffReader)
         );
     }
 
@@ -49,7 +49,7 @@ public sealed class CrossModuleReaderFailClosedTests
     public void IFacilityResourceProfileReader_HasExactlyOneImplementationAndItIsNotANoOp()
     {
         AssertExactlyOneRealImplementation<IFacilityResourceProfileReader>(
-            typeof(Venue.Infrastructure.CrossModule.FacilityResourceProfileReader)
+            typeof(Venue.Infrastructure.Services.FacilityResourceProfileReader)
         );
     }
 
@@ -65,9 +65,7 @@ public sealed class CrossModuleReaderFailClosedTests
         candidates
             .Should()
             .Contain(t => t == typeof(Analytics.Infrastructure.Recording.AnalyticsRecorder));
-        candidates
-            .Should()
-            .HaveCount(2, "exactly the real recorder plus its approved no-op — nothing else");
+        candidates.Should().HaveCount(2);
     }
 
     private static void AssertExactlyOneRealImplementation<TReader>(Type knownRealImplementation)

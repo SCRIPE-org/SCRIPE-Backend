@@ -9,6 +9,9 @@ namespace Identity.Application.Commands.Passkey;
 public sealed class BeginPasskeyAuthenticationCommandValidator
     : AbstractValidator<BeginPasskeyAuthenticationCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BeginPasskeyAuthenticationCommandValidator"/> class.
+    /// </summary>
     public BeginPasskeyAuthenticationCommandValidator()
     {
         RuleFor(v => v.Identifier).MaximumLength(256).When(v => v.Identifier != null);

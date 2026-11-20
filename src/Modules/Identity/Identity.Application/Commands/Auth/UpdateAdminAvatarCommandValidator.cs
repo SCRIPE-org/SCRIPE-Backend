@@ -7,6 +7,9 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed class UpdateAdminAvatarCommandValidator : AbstractValidator<UpdateAdminAvatarCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="UpdateAdminAvatarCommandValidator"/> class.
+    /// </summary>
     public UpdateAdminAvatarCommandValidator()
     {
         RuleFor(v => v.AdminId).NotEmpty();

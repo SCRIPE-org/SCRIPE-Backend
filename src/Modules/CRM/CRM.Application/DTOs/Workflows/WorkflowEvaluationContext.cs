@@ -29,5 +29,6 @@ public sealed record WorkflowEvaluationContext(
     Guid? RecordCreatorUserId = null,
     Guid? OwnerManagerUserId = null,
     Guid? TeamLeadUserId = null,
-    IReadOnlyCollection<string>? ApprovedByRoles = null
+    IReadOnlyCollection<string>? ApprovedByRoles = null,
+    string? TransitionId = null
 );

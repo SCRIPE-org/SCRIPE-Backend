@@ -3,8 +3,8 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using API.Controllers;
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
-using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using global::Identity.Application.DTOs.Tenant;
@@ -94,8 +94,8 @@ public sealed class CustomizationControllerBrandingSessionTests
         );
 
         // Assert
-        var ok = result.Should().BeOfType<OkObjectResult>().Subject;
-        var branding = ok.Value.Should().BeOfType<PublicTenantBrandingDto>().Subject;
+        var ok = result.Should().BeOfTypeAndWhich<OkObjectResult>().Subject;
+        var branding = ok.Value.Should().BeOfTypeAndWhich<PublicTenantBrandingDto>().Subject;
 
         branding
             .LogoUrl.Should()
@@ -128,8 +128,8 @@ public sealed class CustomizationControllerBrandingSessionTests
             ct: CancellationToken.None
         );
 
-        var ok = result.Should().BeOfType<OkObjectResult>().Subject;
-        var branding = ok.Value.Should().BeOfType<PublicTenantBrandingDto>().Subject;
+        var ok = result.Should().BeOfTypeAndWhich<OkObjectResult>().Subject;
+        var branding = ok.Value.Should().BeOfTypeAndWhich<PublicTenantBrandingDto>().Subject;
         branding.LogoUrl.Should().BeNull();
         branding.FaviconUrl.Should().BeNull();
         await _downloadService
@@ -161,8 +161,8 @@ public sealed class CustomizationControllerBrandingSessionTests
             ct: CancellationToken.None
         );
 
-        var ok = result.Should().BeOfType<OkObjectResult>().Subject;
-        var branding = ok.Value.Should().BeOfType<PublicTenantBrandingDto>().Subject;
+        var ok = result.Should().BeOfTypeAndWhich<OkObjectResult>().Subject;
+        var branding = ok.Value.Should().BeOfTypeAndWhich<PublicTenantBrandingDto>().Subject;
         branding.LogoUrl.Should().Be(rawLogoPath);
     }
 
@@ -172,9 +172,6 @@ public sealed class CustomizationControllerBrandingSessionTests
         var method = typeof(CustomizationController).GetMethod(
             nameof(CustomizationController.ResolveTenantByDomain)
         );
-        method!
-            .GetCustomAttribute<AllowAnonymousAttribute>()
-            .Should()
-            .NotBeNull("a pre-login visitor reaches this endpoint with no Authorization header");
+        method!.GetCustomAttribute<AllowAnonymousAttribute>().Should().NotBeNull();
     }
 }

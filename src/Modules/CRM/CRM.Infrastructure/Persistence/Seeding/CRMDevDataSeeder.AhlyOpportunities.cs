@@ -293,8 +293,23 @@ public partial class CRMDevDataSeeder
         DateTime occurredAtUtc,
         string? reason,
         bool usedOverride = false
-    ) =>
-        new()
+    )
+    {
+        string? fromLabelAr = null;
+        string? toLabelAr = null;
+        if (
+            fromStageKey != null
+            && CrmPipelineSeedCatalog.TryGetCanonicalStageLabelAr(fromStageKey, out var cFromAr)
+        )
+        {
+            fromLabelAr = cFromAr;
+        }
+        if (CrmPipelineSeedCatalog.TryGetCanonicalStageLabelAr(toStageKey, out var cToAr))
+        {
+            toLabelAr = cToAr;
+        }
+
+        return new()
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -305,6 +320,8 @@ public partial class CRMDevDataSeeder
             ToStageKey = toStageKey,
             FromStageLabelEnSnapshot = fromLabelEn,
             ToStageLabelEnSnapshot = toLabelEn,
+            FromStageLabelArSnapshot = fromLabelAr,
+            ToStageLabelArSnapshot = toLabelAr,
             FromStatus = OpportunityStatus.Open,
             ToStatus = OpportunityStatus.Open,
             TransitionKind = kind,
@@ -313,4 +330,5 @@ public partial class CRMDevDataSeeder
             ActorUserId = actorUserId,
             OccurredAtUtc = occurredAtUtc,
         };
+    }
 }

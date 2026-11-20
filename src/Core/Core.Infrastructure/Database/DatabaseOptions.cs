@@ -197,6 +197,9 @@ public class DatabaseOptions
     /// </summary>
     public DatabaseProvider GetModuleProvider(string? moduleName = null)
     {
+        if (IsSingleDatabase)
+            return GetProvider();
+
         if (
             !string.IsNullOrEmpty(moduleName)
             && Modules.TryGetValue(moduleName, out var moduleOpts)

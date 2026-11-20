@@ -1,5 +1,5 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mapper;
-using AwesomeAssertions;
 using NSubstitute;
 using PartyKernel.Application.DTOs;
 using PartyKernel.Application.Mapping;
@@ -8,14 +8,14 @@ using PartyKernel.Domain.Enums;
 
 namespace PartyKernel.Application.Tests.Mapping;
 
-public sealed class PartyMappingRuleTests
+public sealed class PartyMapsTests
 {
     [Fact]
     public void Detail_and_list_encrypt_linked_identity_references()
     {
         var codec = Substitute.For<ISecureIdCodec>();
         codec.Encrypt(Arg.Any<Guid>()).Returns(call => $"enc-{call.Arg<Guid>()}");
-        var mapper = new AstraFlowObjectMapper([new PartyMappingRule(new SecureIdMapper(codec))]);
+        var ids = new SecureIdMapper(codec);
         var entity = new PartyKernel.Domain.Entities.Party
         {
             Id = Guid.NewGuid(),
@@ -25,8 +25,8 @@ public sealed class PartyMappingRuleTests
             LinkedUserId = Guid.NewGuid(),
         };
 
-        var detail = mapper.Map<PartyResponse>(entity);
-        var list = mapper.Map<PartyListResponse>(entity);
+        var detail = entity.ToResponse(ids);
+        var list = entity.ToListResponse(ids);
 
         detail.Id.Should().Be($"enc-{entity.Id}");
         detail.LinkedAdminId.Should().Be($"enc-{entity.LinkedAdminId}");
@@ -39,7 +39,7 @@ public sealed class PartyMappingRuleTests
     public void Detail_and_list_keep_absent_linked_references_null()
     {
         var codec = Substitute.For<ISecureIdCodec>();
-        var mapper = new AstraFlowObjectMapper([new PartyMappingRule(new SecureIdMapper(codec))]);
+        var ids = new SecureIdMapper(codec);
         var entity = new PartyKernel.Domain.Entities.Party
         {
             Id = Guid.NewGuid(),
@@ -47,8 +47,8 @@ public sealed class PartyMappingRuleTests
             DisplayName = "Sports Org",
         };
 
-        var detail = mapper.Map<PartyResponse>(entity);
-        var list = mapper.Map<PartyListResponse>(entity);
+        var detail = entity.ToResponse(ids);
+        var list = entity.ToListResponse(ids);
 
         detail.LinkedAdminId.Should().BeNull();
         detail.LinkedUserId.Should().BeNull();

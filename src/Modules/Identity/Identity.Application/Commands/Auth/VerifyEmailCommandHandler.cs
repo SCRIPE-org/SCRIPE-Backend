@@ -9,7 +9,9 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Handler for VerifyEmailCommand.
+/// Handler for <see cref="VerifyEmailCommand"/>.
+/// Returns a uniform <c>OTP_INVALID_OR_EXPIRED</c> validation error for both invalid OTP codes
+/// and missing/deleted accounts so email existence cannot be enumerated.
 /// </summary>
 public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailCommand, Result>
 {
@@ -18,6 +20,9 @@ public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailComma
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="VerifyEmailCommandHandler"/> class.
+    /// </summary>
     public VerifyEmailCommandHandler(
         IOtpService otpService,
         IUserRepository userRepository,
@@ -31,9 +36,11 @@ public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailComma
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the verify email operation.
+    /// </summary>
     public async Task<Result> Handle(VerifyEmailCommand request, CancellationToken ct)
     {
-        // Verify OTP
         var result = await _otpService.VerifyOtpAsync(
             request.Email,
             request.Code,
@@ -48,19 +55,19 @@ public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailComma
             );
         }
 
-        // Find user by email
         var user = await _userRepository.GetByEmailAsync(request.Email, ct: ct);
-        if (user is null)
+        if (user is null || user.IsDeleted)
         {
-            return Result.Failure(Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user")));
+            // Return the exact same error as an invalid OTP to prevent account enumeration (no 404 vs 422 oracle).
+            return Result.Failure(
+                Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"])
+            );
         }
 
-        // Mark email as verified
         user.IsEmailVerified = true;
+        _userRepository.Update(user);
 
-        // Invalidate all email verification OTPs for this user
         await _otpService.InvalidateAllOtpsAsync(request.Email, OtpPurpose.EmailVerification, ct);
-
         await _unitOfWork.SaveChangesAsync(ct);
 
         return Result.Success();

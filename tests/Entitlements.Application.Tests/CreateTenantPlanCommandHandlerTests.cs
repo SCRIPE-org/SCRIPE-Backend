@@ -1,5 +1,5 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
-using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Entitlements.Application.Abstractions;
@@ -130,11 +130,7 @@ public sealed class CreateTenantPlanCommandHandlerTests
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
-        result
-            .IsSuccess.Should()
-            .BeTrue(
-                "a foreign-tenant feature reference must not fail plan creation, just be excluded"
-            );
+        result.IsSuccess.Should().BeTrue();
         added.Should().NotBeNull();
         added!.Features.Should().BeEmpty();
     }

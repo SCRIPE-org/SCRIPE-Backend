@@ -17,7 +17,17 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="AstraFlow.Generators" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <PackageReference
+      Include="AstraFlow.Generators"
+      OutputItemType="Analyzer"
+      ReferenceOutputAssembly="false"
+      PrivateAssets="all"
+    />
     <PackageReference Include="AstraFlow.Security" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="AstraFlow.Mediator" />
+    <PackageReference Include="AstraFlow.Mapper" />
+    <PackageReference Include="AstraFlow.Analyzers" PrivateAssets="all" />
   </ItemGroup>
 </Project>

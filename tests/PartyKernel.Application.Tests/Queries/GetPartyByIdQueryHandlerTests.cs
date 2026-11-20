@@ -1,10 +1,11 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mapper;
-using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using NSubstitute;
 using PartyKernel.Application.DTOs;
+using PartyKernel.Application.Mapping;
 using PartyKernel.Application.Queries;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Interfaces;
@@ -16,13 +17,13 @@ using Entity = PartyKernel.Domain.Entities.Party;
 public sealed class GetPartyByIdQueryHandlerTests
 {
     private readonly IPartyRepository _repository = Substitute.For<IPartyRepository>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly SecureIdMapper _ids = new(new TestSecureIdCodec());
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly GetPartyByIdQueryHandler _handler;
 
     public GetPartyByIdQueryHandlerTests()
     {
-        _handler = new GetPartyByIdQueryHandler(_repository, _mapper, _l);
+        _handler = new GetPartyByIdQueryHandler(_repository, _ids, _l);
     }
 
     [Fact]
@@ -31,21 +32,17 @@ public sealed class GetPartyByIdQueryHandlerTests
         // Arrange
         var query = new GetPartyByIdQuery(Guid.NewGuid());
         var decryptedGuid = query.Id;
-        var existingEntity = new Entity { Id = decryptedGuid };
-        var expectedResponse = new PartyResponse(
-            "encrypted-id",
-            "Person",
-            "Layla Haddad",
-            null,
-            null,
-            DateTime.UtcNow,
-            null
-        );
+        var existingEntity = new Entity
+        {
+            Id = decryptedGuid,
+            Type = PartyKernel.Domain.Enums.PartyType.Person,
+            DisplayName = "Layla Haddad",
+        };
+        var expectedResponse = existingEntity.ToResponse(_ids);
 
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(existingEntity);
-        _mapper.Map<PartyResponse>(existingEntity).Returns(expectedResponse);
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);

@@ -26,6 +26,7 @@ public sealed class CreateOrganizationCommandHandler
     private readonly IAdminReader? _adminReader;
     private readonly IUserReader? _userReader;
     private readonly ILocalizer? _localizer;
+    private readonly IQuotaCounterService? _quotaCounterService;
 
     public CreateOrganizationCommandHandler(
         IPartyRepository parties,
@@ -37,7 +38,8 @@ public sealed class CreateOrganizationCommandHandler
         IFeatureChecker featureChecker,
         IAdminReader? adminReader = null,
         IUserReader? userReader = null,
-        ILocalizer? localizer = null
+        ILocalizer? localizer = null,
+        IQuotaCounterService? quotaCounterService = null
     )
     {
         _parties = parties;
@@ -50,6 +52,7 @@ public sealed class CreateOrganizationCommandHandler
         _adminReader = adminReader;
         _userReader = userReader;
         _localizer = localizer;
+        _quotaCounterService = quotaCounterService;
     }
 
     public async Task<Result<Guid>> Handle(CreateOrganizationCommand request, CancellationToken ct)
@@ -187,6 +190,11 @@ public sealed class CreateOrganizationCommandHandler
                 ErrorCodes.QuotaExceeded,
                 "The maximum party profiles limit was reached by a concurrent create."
             );
+        }
+
+        if (_quotaCounterService is not null)
+        {
+            await _quotaCounterService.IncrementUsedAsync(tenantId, QuotaResourceTypes.Party, ct);
         }
 
         return party.Id;

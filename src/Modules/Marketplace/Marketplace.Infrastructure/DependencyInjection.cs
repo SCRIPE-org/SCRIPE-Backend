@@ -99,9 +99,10 @@ public static class DependencyInjection
         // Register module in the Module Registry (Commented out — business-deferred module)
         // services.AddSingleton<IModuleRegistration>(new MarketplaceModuleRegistration());
 
-        // Register module seeder for CLI seed command (scripe db seed)
+        // Register module seeder for schema migrations (catalog seeding gated while business-deferred)
         services.AddSingleton<IModuleSeeder, MarketplaceModuleSeeder>();
-        services.AddScoped<IModuleDevDataSeeder, Persistence.Seeding.MarketplaceDevDataSeeder>();
+        // Dev data seeder commented out — business-deferred module (re-enable alongside providers & IModuleRegistration)
+        // services.AddScoped<IModuleDevDataSeeder, Persistence.Seeding.MarketplaceDevDataSeeder>();
 
         // Register permission + menu providers (auto-discovered by DatabaseSeeder at startup) (Commented out — business-deferred module)
         // The DatabaseSeeder calls GetServices<IModulePermissionProvider>() and

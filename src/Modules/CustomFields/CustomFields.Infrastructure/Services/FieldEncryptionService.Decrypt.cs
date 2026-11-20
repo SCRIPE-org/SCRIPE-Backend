@@ -82,49 +82,6 @@ public sealed partial class FieldEncryptionService
         }
         catch (CryptographicException ex)
         {
-            if (
-                tenantId != Guid.Empty
-                || !string.Equals(tenantCode, "default", StringComparison.OrdinalIgnoreCase)
-                || entityId != Guid.Empty
-                || fieldDefinitionId != Guid.Empty
-                || customTenantSecret != null
-            )
-            {
-                try
-                {
-                    var fallbackKey = DeriveFieldKey(
-                        (int)platformKeyId,
-                        tenantVer,
-                        "default",
-                        Guid.Empty,
-                        null
-                    );
-                    var fallbackAad = BuildAad(Guid.Empty, Guid.Empty, Guid.Empty);
-                    var fallbackPlainBytes = new byte[cipherBytes.Length];
-                    using (var fallbackGcm = new AesGcm(fallbackKey, TagSize))
-                    {
-                        fallbackGcm.Decrypt(
-                            nonce,
-                            cipherBytes,
-                            tag,
-                            fallbackPlainBytes,
-                            fallbackAad
-                        );
-                    }
-
-                    _logger.LogWarning(
-                        "Fallback decryption succeeded using default envelope context for field {FieldId} on entity {EntityId}.",
-                        fieldDefinitionId,
-                        entityId
-                    );
-                    return Encoding.UTF8.GetString(fallbackPlainBytes);
-                }
-                catch
-                {
-                    // Fallback attempt failed; fall through to standard error log
-                }
-            }
-
             _logger.LogError(
                 ex,
                 "Authentication tag or AAD mismatch decrypting field {FieldId} on entity {EntityId}.",

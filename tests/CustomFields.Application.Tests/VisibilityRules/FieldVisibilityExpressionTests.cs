@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using CustomFields.Application.VisibilityRules;
 
 namespace CustomFields.Application.Tests.VisibilityRules;
@@ -169,7 +169,8 @@ public sealed class FieldVisibilityExpressionTests
             .Should()
             .BeFalse();
         expression.Should().BeNull();
-        reason.Should().NotBeNullOrWhiteSpace().And.Contain(expectedInReason);
+        reason.Should().NotBeNullOrWhiteSpace();
+        reason!.Should().Contain(expectedInReason);
     }
 
     [Theory]

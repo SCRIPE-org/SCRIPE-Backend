@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using CRM.Application.Abstractions;
 using CRM.Application.Commands.Leads;
@@ -12,6 +12,7 @@ using CRM.Application.Services;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
+using CRM.Infrastructure.Persistence.Seeding;
 using NSubstitute;
 using Xunit;
 
@@ -320,7 +321,13 @@ public sealed class CrmUniversalWorkflowEngineTests
         lead.MoveWorkflowStage("lead.qualified", "in_progress", "Qualified", "مؤهل");
         lead.Status.Should().Be(LeadStatus.Qualified);
 
-        lead.MoveWorkflowStage("lead.converted", "done", "Converted", "تم التحويل");
+        lead.MoveWorkflowStage(
+            "lead.converted",
+            "done",
+            "Converted",
+            "تم التحويل",
+            triggersDealConversion: true
+        );
         lead.Status.Should().Be(LeadStatus.Converted);
     }
 
@@ -430,7 +437,7 @@ public sealed class CrmUniversalWorkflowEngineTests
         res.Value.Stages.Should().HaveCount(3);
         res.Value.Stages[0].StatusCategory.Should().Be("todo");
         res.Value.Stages[0].SlaTargetDays.Should().Be(5);
-        res.Value.Stages[2].TriggerDealConversion.Should().BeTrue();
+        res.Value.Stages[2].TriggerDealConversion.Should().HaveValue().Which.Should().BeTrue();
 
         pipeline.Transitions.Should().HaveCount(1);
         var persistedTransition = pipeline.Transitions.First();
@@ -996,7 +1003,7 @@ public sealed class CrmUniversalWorkflowEngineTests
             out var referencedPermissions
         );
 
-        spec.Stages.First().Properties.Should().NotBeNull();
+        ((object?)spec.Stages.First().Properties).Should().NotBeNull();
         spec.Stages.First().Properties!["lockedFields"].Should().Be("estimatedAmount,currency");
         spec.Stages.First()
             .Properties!["playbookTasks"]
@@ -1212,5 +1219,290 @@ public sealed class CrmUniversalWorkflowEngineTests
 
         allowed.IsSuccess.Should().BeTrue();
         opp.EstimatedAmount.Should().Be(150000m);
+    }
+
+    [Fact]
+    public void WorkflowStudio_All12StagePortIds_ShouldRoundTripCleanly()
+    {
+        // Arrange: 12 ports: top-1..3, right-1..3, bottom-1..3, left-1..3
+        var ports = new[]
+        {
+            ("top-1", "bottom-1"),
+            ("top-2", "bottom-2"),
+            ("top-3", "bottom-3"),
+            ("right-1", "left-1"),
+            ("right-2", "left-2"),
+            ("right-3", "left-3"),
+            ("bottom-1", "top-1"),
+            ("bottom-2", "top-2"),
+            ("bottom-3", "top-3"),
+            ("left-1", "right-1"),
+            ("left-2", "right-2"),
+            ("left-3", "right-3"),
+        };
+
+        var stages = new List<CrmPipelineStage>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                StageKey = "stage_a",
+                SortOrder = 1,
+                LabelEn = "Stage A",
+                StatusCategory = "todo",
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                StageKey = "stage_b",
+                SortOrder = 2,
+                LabelEn = "Stage B",
+                StatusCategory = "in_progress",
+            },
+        };
+
+        var pipeline = new CrmPipeline
+        {
+            Id = Guid.NewGuid(),
+            Key = "pipe_ports",
+            EntityType = "deal",
+            NameEn = "12-Port Test Pipeline",
+            Stages = stages,
+        };
+
+        var jsonItems = new List<object>();
+        for (var i = 0; i < ports.Length; i++)
+        {
+            var (sp, tp) = ports[i];
+            jsonItems.Add(
+                new
+                {
+                    id = $"tr-port-{i + 1}",
+                    nameEn = $"Port Transition {i + 1} ({sp} -> {tp})",
+                    fromStageKey = "stage_a",
+                    fromStageKeys = new[] { "stage_a" },
+                    toStageKey = "stage_b",
+                    direction = "forward",
+                    sourcePort = sp,
+                    targetPort = tp,
+                    rules = new { allowRollback = true },
+                }
+            );
+        }
+        pipeline.TransitionsJson = System.Text.Json.JsonSerializer.Serialize(jsonItems);
+
+        // Act
+        var spec = WorkflowPipelineMapper.BuildSpec(pipeline, stages, out _);
+
+        // Assert
+        spec.Transitions.Should().HaveCount(12);
+        for (var i = 0; i < ports.Length; i++)
+        {
+            var (expectedSp, expectedTp) = ports[i];
+            var tr = spec.Transitions[i];
+            tr.Id.Should().Be($"tr-port-{i + 1}");
+            tr.SourcePort.Should().Be(expectedSp);
+            tr.TargetPort.Should().Be(expectedTp);
+        }
+    }
+
+    [Fact]
+    public void WorkflowStudio_ArbitraryCoordinates_ShouldPersistWithoutTruncation()
+    {
+        // Arrange: Negative coordinates and large coordinates (x > 1100)
+        var stages = new List<CrmPipelineStage>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                StageKey = "pan_left",
+                SortOrder = 1,
+                LabelEn = "Pan Left",
+                CanvasX = -650,
+                CanvasY = -320,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                StageKey = "standard",
+                SortOrder = 2,
+                LabelEn = "Center",
+                CanvasX = 460,
+                CanvasY = 120,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                StageKey = "deep_right",
+                SortOrder = 3,
+                LabelEn = "Far Right",
+                CanvasX = 3200,
+                CanvasY = 1450,
+            },
+        };
+
+        var pipeline = new CrmPipeline
+        {
+            Id = Guid.NewGuid(),
+            Key = "pipe_coords",
+            EntityType = "deal",
+            NameEn = "Arbitrary Coords Pipeline",
+            Stages = stages,
+        };
+
+        // Act
+        var spec = WorkflowPipelineMapper.BuildSpec(pipeline, stages, out _);
+
+        // Assert
+        stages[0].CanvasX.Should().Be(-650);
+        stages[0].CanvasY.Should().Be(-320);
+        stages[1].CanvasX.Should().Be(460);
+        stages[1].CanvasY.Should().Be(120);
+        stages[2].CanvasX.Should().Be(3200);
+        stages[2].CanvasY.Should().Be(1450);
+    }
+
+    [Fact]
+    public void MultiParallelTransitions_ShouldEvaluateSpecificTransitionOrAutoSelectEligible()
+    {
+        // Arrange: 2 parallel transitions between "proposal" and "negotiation"
+        var stages = new List<CrmPipelineStage>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                StageKey = "proposal",
+                SortOrder = 1,
+                LabelEn = "Proposal",
+                StatusCategory = "in_progress",
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                StageKey = "negotiation",
+                SortOrder = 2,
+                LabelEn = "Negotiation",
+                StatusCategory = "in_progress",
+            },
+        };
+
+        var pipeline = new CrmPipeline
+        {
+            Id = Guid.NewGuid(),
+            Key = "pipe_parallel",
+            EntityType = "deal",
+            NameEn = "Parallel Transitions Pipeline",
+            Stages = stages,
+            TransitionsJson = System.Text.Json.JsonSerializer.Serialize(
+                new object[]
+                {
+                    new
+                    {
+                        id = "tr-fast-track",
+                        nameEn = "Fast-Track Approval",
+                        fromStageKey = "proposal",
+                        fromStageKeys = new[] { "proposal" },
+                        toStageKey = "negotiation",
+                        direction = "forward",
+                        sourcePort = "right-1",
+                        targetPort = "left-1",
+                        rules = new { requiredPermission = "crm.admin", allowRollback = true },
+                    },
+                    new
+                    {
+                        id = "tr-standard-review",
+                        nameEn = "Standard Review",
+                        fromStageKey = "proposal",
+                        fromStageKeys = new[] { "proposal" },
+                        toStageKey = "negotiation",
+                        direction = "forward",
+                        sourcePort = "right-2",
+                        targetPort = "left-2",
+                        rules = new { requiredPermission = (string?)null, allowRollback = true },
+                    },
+                }
+            ),
+        };
+
+        var spec = WorkflowPipelineMapper.BuildSpec(pipeline, stages, out _);
+        spec.Transitions.Should().HaveCount(2);
+
+        // Case A: User without crm.admin does NOT specify TransitionId -> Engine auto-selects eligible tr-standard-review!
+        var ctxStandard = new WorkflowEvaluationContext(
+            CurrentStageKey: "proposal",
+            TargetStageKey: "negotiation",
+            UserPermissions: new[] { "crm.opportunities.stage" }
+        );
+        var resultStandard = _engine.EvaluateTransition(spec, ctxStandard);
+        resultStandard.IsAllowed.Should().BeTrue();
+        resultStandard.MatchedTransition.Should().NotBeNull();
+        resultStandard.MatchedTransition!.Id.Should().Be("tr-standard-review");
+
+        // Case B: User WITH crm.admin specifies TransitionId: "tr-fast-track" -> Executes fast track!
+        var ctxFastAdmin = new WorkflowEvaluationContext(
+            CurrentStageKey: "proposal",
+            TargetStageKey: "negotiation",
+            UserPermissions: new[] { "crm.opportunities.stage", "crm.admin" },
+            TransitionId: "tr-fast-track"
+        );
+        var resultFastAdmin = _engine.EvaluateTransition(spec, ctxFastAdmin);
+        resultFastAdmin.IsAllowed.Should().BeTrue();
+        resultFastAdmin.MatchedTransition!.Id.Should().Be("tr-fast-track");
+
+        // Case C: User WITHOUT crm.admin explicitly requests TransitionId: "tr-fast-track" -> Blocked!
+        var ctxFastDenied = new WorkflowEvaluationContext(
+            CurrentStageKey: "proposal",
+            TargetStageKey: "negotiation",
+            UserPermissions: new[] { "crm.opportunities.stage" },
+            TransitionId: "tr-fast-track"
+        );
+        var resultFastDenied = _engine.EvaluateTransition(spec, ctxFastDenied);
+        resultFastDenied.IsAllowed.Should().BeFalse();
+        resultFastDenied.ErrorCode.Should().Be("CRM_STAGE_OVERRIDE_FORBIDDEN");
+    }
+
+    [Fact]
+    public void CanonicalSeedCatalog_ShouldUseSpaciousCoordinates()
+    {
+        // Act: Create Deal pipeline seed
+        var dealPipeline = CrmPipelineSeedCatalog.CreateDefaultDealPipeline(Guid.NewGuid());
+
+        // Assert: Spacious coordinates dx = 460, dy = 300
+        var discovery = dealPipeline.Stages.First(s => s.StageKey == "default.discovery");
+        var qualification = dealPipeline.Stages.First(s => s.StageKey == "default.qualification");
+        var solutionFit = dealPipeline.Stages.First(s => s.StageKey == "default.solution_fit");
+        var proposal = dealPipeline.Stages.First(s => s.StageKey == "default.proposal");
+        var negotiation = dealPipeline.Stages.First(s => s.StageKey == "default.negotiation");
+        var closedWon = dealPipeline.Stages.First(s => s.StageKey == "default.closed_won");
+        var closedLost = dealPipeline.Stages.First(s => s.StageKey == "default.closed_lost");
+
+        discovery.CanvasX.Should().Be(80);
+        discovery.CanvasY.Should().Be(120);
+
+        qualification.CanvasX.Should().Be(540);
+        (qualification.CanvasX!.Value - discovery.CanvasX!.Value).Should().Be(460); // dx = 460
+
+        solutionFit.CanvasX.Should().Be(1000);
+        (solutionFit.CanvasX!.Value - qualification.CanvasX!.Value).Should().Be(460); // dx = 460
+
+        proposal.CanvasX.Should().Be(1460);
+        negotiation.CanvasX.Should().Be(1920);
+
+        closedWon.CanvasX.Should().Be(2380);
+        closedWon.CanvasY.Should().Be(60);
+
+        closedLost.CanvasX.Should().Be(2380);
+        closedLost.CanvasY.Should().Be(360);
+        (closedLost.CanvasY!.Value - closedWon.CanvasY!.Value).Should().Be(300); // dy = 300
+
+        // Lead catalog
+        var leadCatalog = CrmPipelineSeedCatalog.BuildLeadWorkflowCatalog(Guid.NewGuid());
+        var leadDefault = leadCatalog.First(p => p.Key == "lead.default");
+        var leadConv = leadDefault.Stages.First(s => s.StageKey == "lead.converted");
+        var leadDisq = leadDefault.Stages.First(s => s.StageKey == "lead.disqualified");
+
+        leadConv.CanvasY.Should().Be(60);
+        leadDisq.CanvasY.Should().Be(360);
+        (leadDisq.CanvasY!.Value - leadConv.CanvasY!.Value).Should().Be(300); // dy = 300
     }
 }

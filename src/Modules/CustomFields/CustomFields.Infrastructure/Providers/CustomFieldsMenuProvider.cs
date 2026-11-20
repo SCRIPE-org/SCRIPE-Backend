@@ -17,7 +17,7 @@ namespace CustomFields.Infrastructure.Providers;
 /// is a resource this module actually seeds -- see CustomFieldsPermissionProvider
 /// and CustomFieldOptionSetsPermissionProvider. Both halves matter: an item whose
 /// route 404s is a dead link, and an item naming an unseeded resource is hidden
-/// from everyone by GetMyMenuQueryHandler and looks identical to a missing feature.
+/// from everyone by GetAuthorizedNavigationQueryHandler and looks identical to a missing feature.
 /// The WorkspaceSeeder de-duplicates Workspace metadata by Key — it groups all
 /// providers by Key and keeps only the FIRST-registered one's fields (see
 /// WorkspaceSeeder.SyncAsync, GroupBy(w => w.Key).Select(g => g.First())).
@@ -29,7 +29,7 @@ namespace CustomFields.Infrastructure.Providers;
 /// The real "CustomFields.Access" edition feature flag (see
 /// CustomFieldsFeatureProvider, actively enforced by EditionSeeder) moved from
 /// the workspace level down to this group's MenuItemDefinition.FeatureFlag —
-/// the admin workspace itself is not feature-gated, but GetMyMenuQueryHandler
+/// the admin workspace itself is not feature-gated, but GetAuthorizedNavigationQueryHandler
 /// still enforces per-item FeatureFlag (IsVisible), so entitlement gating is
 /// preserved.
 ///
@@ -88,7 +88,7 @@ public sealed class CustomFieldsMenuProvider : IModuleMenuProvider
                     // palette. Added here as real siblings.
                     //
                     // Each carries the resource that actually gates its data, NOT a blanket
-                    // "custom-fields": GetMyMenuQueryHandler hides an item whose resource the caller
+                    // "custom-fields": GetAuthorizedNavigationQueryHandler hides an item whose resource the caller
                     // lacks, so an over-broad resource would advertise a page that then 403s, and an
                     // under-broad one would hide a page the caller can legitimately use.
                     new(

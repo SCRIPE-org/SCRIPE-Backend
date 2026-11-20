@@ -8,6 +8,9 @@ namespace Venue.Application.Commands;
 public sealed class CreateMaintenanceBlockCommandValidator
     : AbstractValidator<CreateMaintenanceBlockCommand>
 {
+    /// <summary>
+    /// Initializes validation rules for <see cref="CreateMaintenanceBlockCommand"/>.
+    /// </summary>
     public CreateMaintenanceBlockCommandValidator()
     {
         RuleFor(v => v.ResourceId).NotEmpty();

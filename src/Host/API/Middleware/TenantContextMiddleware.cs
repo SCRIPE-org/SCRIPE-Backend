@@ -1,7 +1,10 @@
 using System.Net;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Application.Constants;
 using Identity.Application.Abstractions;
+using Identity.Domain.Interfaces;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace API.Middleware;
 
@@ -9,10 +12,8 @@ namespace API.Middleware;
 /// Validates tenant-context switching before the selected tenant becomes ambient scope.
 /// </summary>
 /// <remarks>
-/// Tenant-scoped callers must target their own tenant or a descendant. A tenantless
-/// protected platform administrator needs a live, target-bound audited Identity grant.
-/// The validated tenant is placed in server-owned request items; downstream tenant
-/// scoping never trusts the raw client header.
+/// Supports hierarchy/grant-backed <c>tenants.drill_down</c> AND standing membership
+/// <c>identity_context.switch</c> without cross-escalating permissions or allowing inactive/suspended targets.
 /// </remarks>
 public class TenantContextMiddleware
 {
@@ -21,6 +22,7 @@ public class TenantContextMiddleware
 
     private const string TenantContextHeader = "X-Tenant-Context";
     private const string DrillDownPermission = "tenants.drill_down";
+    private const string SwitchPermission = "identity_context.switch";
 
     public TenantContextMiddleware(RequestDelegate next, ILogger<TenantContextMiddleware> logger)
     {
@@ -36,22 +38,25 @@ public class TenantContextMiddleware
         ITenantContextGrantVerifier tenantContextGrantVerifier
     )
     {
-        context.Items.Remove(TenantContextRequestItemKeys.ValidatedTenantId);
-        var tenantContextHeader = context.Request.Headers[TenantContextHeader].FirstOrDefault();
+        ClearRequestContextItems(context);
 
+        var tenantContextHeader = context.Request.Headers[TenantContextHeader].FirstOrDefault();
         if (string.IsNullOrEmpty(tenantContextHeader))
         {
             await _next(context);
             return;
         }
 
-        if (!currentUser.HasPermission(DrillDownPermission))
+        var hasDrillDown = currentUser.HasPermission(DrillDownPermission);
+        var hasSwitch = currentUser.HasPermission(SwitchPermission);
+        if (!hasDrillDown && !hasSwitch)
         {
             _logger.LogWarning(
-                "User {UserId} attempted tenant context switch to '{TenantContext}' without {Permission} permission",
+                "User {UserId} attempted tenant context switch to '{TenantContext}' without {Permission} or {SwitchPermission} permission",
                 currentUser.Id,
                 tenantContextHeader,
-                DrillDownPermission
+                DrillDownPermission,
+                SwitchPermission
             );
 
             await WriteForbiddenAsync(
@@ -79,41 +84,152 @@ public class TenantContextMiddleware
             return;
         }
 
-        var callerTenantId = currentUser.ClaimTenantId;
-        var permitted = callerTenantId.HasValue
-            ? await tenantHierarchy.IsDescendantOrSameAsync(
-                callerTenantId.Value,
+        var services = context.RequestServices;
+        var tenantRepo = services?.GetService<ITenantRepository>();
+        if (tenantRepo is not null)
+        {
+            var isActive = await tenantRepo.IsActiveTenantAsync(
                 targetTenantId.Value,
                 context.RequestAborted
+            );
+            if (!isActive)
+            {
+                await WriteForbiddenAsync(
+                    context,
+                    "TENANT_CONTEXT_OUT_OF_SCOPE",
+                    "You may only switch context to an active tenant."
+                );
+                return;
+            }
+        }
+
+        if (
+            hasDrillDown
+            && await IsDrillDownPermittedAsync(
+                context,
+                currentUser,
+                targetTenantId.Value,
+                tenantHierarchy,
+                tenantContextGrantVerifier,
+                services
             )
-            : currentUser.IsSystemProtectedAdmin
-                && currentUser.Id.HasValue
-                && await tenantContextGrantVerifier.HasActiveGrantAsync(
+        )
+        {
+            context.Items[TenantContextRequestItemKeys.ValidatedTenantId] = targetTenantId.Value;
+            context.Items[TenantContextRequestItemKeys.ValidatedContextMode] =
+                TenantContextRequestItemKeys.DrillDownMode;
+            await _next(context);
+            return;
+        }
+
+        if (hasSwitch && currentUser.Id.HasValue)
+        {
+            var membershipResolver = services?.GetService<ITenantMembershipContextResolver>();
+            if (membershipResolver is not null)
+            {
+                var membershipSecurity = await membershipResolver.ResolveAsync(
                     currentUser.Id.Value,
                     targetTenantId.Value,
                     context.RequestAborted
                 );
-
-        if (!permitted)
-        {
-            _logger.LogWarning(
-                "SECURITY: User {UserId} with tenant {CallerTenantId} attempted unauthorized drill-down into tenant {TargetTenantId}",
-                currentUser.Id,
-                callerTenantId,
-                targetTenantId
-            );
-
-            await WriteForbiddenAsync(
-                context,
-                "TENANT_CONTEXT_OUT_OF_SCOPE",
-                "You may only switch context to an authorized tenant."
-            );
-            return;
+                if (membershipSecurity is not null)
+                {
+                    context.Items[TenantContextRequestItemKeys.ValidatedTenantId] =
+                        targetTenantId.Value;
+                    context.Items[TenantContextRequestItemKeys.ValidatedContextMode] =
+                        TenantContextRequestItemKeys.MembershipMode;
+                    context.Items[TenantContextRequestItemKeys.EffectiveRoles] =
+                        membershipSecurity.Roles;
+                    context.Items[TenantContextRequestItemKeys.EffectivePermissions] =
+                        membershipSecurity.Permissions;
+                    await _next(context);
+                    return;
+                }
+            }
         }
 
-        context.Items[TenantContextRequestItemKeys.ValidatedTenantId] = targetTenantId.Value;
-        await _next(context);
+        _logger.LogWarning(
+            "SECURITY: User {UserId} with tenant {CallerTenantId} attempted unauthorized switch into tenant {TargetTenantId}",
+            currentUser.Id,
+            currentUser.ClaimTenantId,
+            targetTenantId
+        );
+
+        await WriteForbiddenAsync(
+            context,
+            "TENANT_CONTEXT_OUT_OF_SCOPE",
+            "You may only switch context to an authorized tenant."
+        );
     }
+
+    private static void ClearRequestContextItems(HttpContext context)
+    {
+        context.Items.Remove(TenantContextRequestItemKeys.ValidatedTenantId);
+        context.Items.Remove(TenantContextRequestItemKeys.ValidatedContextMode);
+        context.Items.Remove(TenantContextRequestItemKeys.EffectiveRoles);
+        context.Items.Remove(TenantContextRequestItemKeys.EffectivePermissions);
+    }
+
+    private static async Task<bool> IsDrillDownPermittedAsync(
+        HttpContext context,
+        ICurrentUser currentUser,
+        Guid targetTenantId,
+        ITenantHierarchyService tenantHierarchy,
+        ITenantContextGrantVerifier tenantContextGrantVerifier,
+        IServiceProvider? services
+    )
+    {
+        var callerTenantId = currentUser.ClaimTenantId;
+        if (callerTenantId.HasValue)
+        {
+            return await tenantHierarchy.IsDescendantOrSameAsync(
+                callerTenantId.Value,
+                targetTenantId,
+                context.RequestAborted
+            );
+        }
+
+        if (!currentUser.Id.HasValue)
+        {
+            return false;
+        }
+
+        if (currentUser.IsSystemProtectedAdmin)
+        {
+            return await tenantContextGrantVerifier.HasActiveGrantAsync(
+                currentUser.Id.Value,
+                targetTenantId,
+                context.RequestAborted
+            );
+        }
+
+        // Tenantless non-protected admin: requires an explicit persisted ScopeGrant("tenants.drill_down", all_tenants)
+        // or a live tenant-bound OperationalScopeGrant(TenantContext) for the exact target tenant.
+        var scopeGrantResolver = services?.GetService<IScopeGrantResolver>();
+        if (scopeGrantResolver is not null)
+        {
+            var activeGrant = await scopeGrantResolver.GetActiveGrantAsync(
+                currentUser.Id.Value,
+                DrillDownPermission,
+                context.RequestAborted
+            );
+            if (activeGrant is not null && IsAllTenantsScope(activeGrant.Scope))
+            {
+                return true;
+            }
+        }
+
+        var grantRepo = services?.GetService<IOperationalScopeGrantRepository>();
+        return grantRepo is not null
+            && await grantRepo.HasActiveTenantContextGrantAsync(
+                currentUser.Id.Value,
+                targetTenantId,
+                context.RequestAborted
+            );
+    }
+
+    private static bool IsAllTenantsScope(string? scope) =>
+        scope?.Trim().ToLowerInvariant() is "all" or "global" or DataScope.AllTenants;
 
     private static async Task WriteForbiddenAsync(HttpContext context, string error, string message)
     {

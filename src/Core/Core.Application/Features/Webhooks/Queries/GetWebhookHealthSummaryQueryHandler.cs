@@ -32,7 +32,20 @@ public sealed class GetWebhookHealthSummaryQueryHandler
         CancellationToken cancellationToken
     )
     {
-        Guid? scopeTenantId = _currentUser.IsSystemProtectedAdmin ? null : _currentUser.TenantId;
+        Guid? resolvedTenantId =
+            Commands.CreateWebhookSubscriptionCommandHandler.ResolveEffectiveTenantId(_currentUser);
+        if (!_currentUser.IsSystemProtectedAdmin && !resolvedTenantId.HasValue)
+            return Result.Failure<WebhookHealthSummaryResponse>(
+                Error.Forbidden(
+                    "Webhook.Unauthorized",
+                    "You must be a system protected admin or belong to a tenant to view webhook health."
+                )
+            );
+
+        Guid? scopeTenantId =
+            _currentUser.IsSystemProtectedAdmin && !resolvedTenantId.HasValue
+                ? null
+                : resolvedTenantId;
 
         var summary = await _repo.GetHealthSummaryAsync(scopeTenantId, cancellationToken);
 

@@ -1,5 +1,5 @@
 using System.Reflection;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Idempotency;
 using Xunit;
 

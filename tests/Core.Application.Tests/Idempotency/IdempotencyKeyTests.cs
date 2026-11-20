@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
 using Xunit;

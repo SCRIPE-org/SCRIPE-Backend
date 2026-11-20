@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
@@ -239,7 +239,7 @@ public class ChangeFieldTypeCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value!.Applied.Should().BeTrue();
         result.Value.Converted.Should().Be(2);
-        result.Value.JobRunId.Should().NotBe(Guid.Empty, "an applied change must be rollbackable");
+        result.Value.JobRunId.Should().NotBe(Guid.Empty);
 
         var reloadedA = await _db.EntityFieldValues.FindAsync(a.Id);
         var reloadedB = await _db.EntityFieldValues.FindAsync(b.Id);
@@ -281,7 +281,7 @@ public class ChangeFieldTypeCommandHandlerTests
         var result = await Handler()
             .Handle(Change(CustomFieldValueType.Number, confirm: true), default);
 
-        result.IsSuccess.Should().BeTrue("a refusal is a reported outcome, not an error");
+        result.IsSuccess.Should().BeTrue();
         result.Value!.Applied.Should().BeFalse();
         result.Value.TotalRefusals.Should().Be(1);
         result
@@ -374,7 +374,7 @@ public class ChangeFieldTypeCommandHandlerTests
         var reloadedA = await _db.EntityFieldValues.FindAsync(a.Id);
         var reloadedB = await _db.EntityFieldValues.FindAsync(b.Id);
         reloadedA!.ValueText.Should().Be("hello");
-        reloadedA.ValueLongText.Should().BeNull("the converted column must be cleared again");
+        reloadedA.ValueLongText.Should().BeNull();
         reloadedB!.ValueText.Should().Be("world");
         reloadedB.ValueLongText.Should().BeNull();
     }
@@ -422,11 +422,7 @@ public class ChangeFieldTypeCommandHandlerTests
         reloadedMine.ValueText.Should().Be("mine");
         reloadedMine.ValueLongText.Should().BeNull();
         reloadedTheirs.ValueText.Should().Be("theirs");
-        reloadedTheirs
-            .ValueLongText.Should()
-            .BeNull(
-                "the other tenant's row must be restored too, not stranded in the converted column"
-            );
+        reloadedTheirs.ValueLongText.Should().BeNull();
     }
 
     [Fact]
@@ -643,9 +639,7 @@ public class ChangeFieldTypeCommandHandlerTests
         var result = await Handler()
             .Handle(Change(CustomFieldValueType.Select, confirm: true), default);
 
-        result
-            .IsSuccess.Should()
-            .BeFalse("an impossible conversion is a request error, not an outcome");
+        result.IsSuccess.Should().BeFalse();
         _db.FieldValueSnapshots.Should().BeEmpty();
         (await _db.EntityFieldValues.FindAsync(value.Id))!.ValueOptionId.Should().BeNull();
     }

@@ -19,6 +19,9 @@ public sealed class SetUserActiveCommandHandler : IRequestHandler<SetUserActiveC
     private readonly IDataScopeService _dataScopeService;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="SetUserActiveCommandHandler"/>.
+    /// </summary>
     public SetUserActiveCommandHandler(
         IUserRepository userRepository,
         IIdEncryptionService idEncryption,
@@ -34,6 +37,9 @@ public sealed class SetUserActiveCommandHandler : IRequestHandler<SetUserActiveC
         _l = localizer;
     }
 
+    /// <summary>
+    /// Activates or deactivates an end-user account.
+    /// </summary>
     public async Task<Result> Handle(SetUserActiveCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);
@@ -52,6 +58,22 @@ public sealed class SetUserActiveCommandHandler : IRequestHandler<SetUserActiveC
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
         }
 
+        if (
+            request.RowVersion is { Length: > 0 }
+            && user.RowVersion is { Length: > 0 }
+            && !user.RowVersion.SequenceEqual(request.RowVersion)
+        )
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
+                    ? "The user record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
+
         // Validate Data Scope
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
             "users.update",
@@ -66,7 +88,22 @@ public sealed class SetUserActiveCommandHandler : IRequestHandler<SetUserActiveC
         }
 
         user.IsActive = request.IsActive;
-        await _unitOfWork.SaveChangesAsync(ct);
+        user.AdvanceRowVersion();
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
+                    ? "The user record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
 
         return Result.Success();
     }

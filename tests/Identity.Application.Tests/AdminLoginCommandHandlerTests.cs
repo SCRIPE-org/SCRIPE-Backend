@@ -1,5 +1,5 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mapper;
-using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -356,7 +356,7 @@ public class AdminLoginCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Requires2FA.Should().BeTrue();
-        result.Value.AccessToken.Should().BeNull();
+        result.Value.AccessToken.Should().BeEmpty();
     }
 
     // ──────────────────────────────────────────────

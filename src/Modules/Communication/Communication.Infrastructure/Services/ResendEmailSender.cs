@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
@@ -5,6 +7,7 @@ using Communication.Infrastructure.Settings;
 using Core.Application.Abstractions;
 using Core.Application.Emails;
 using Core.Application.Settings;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -24,13 +27,15 @@ public sealed class ResendEmailSender : IEmailSender
     private readonly (string Email, string Name)? _fromOverride;
     private readonly EmailSenderRole _role;
     private readonly string? _apiKey;
+    private readonly bool _isDevelopment;
 
     public ResendEmailSender(
         HttpClient httpClient,
         IOptions<EmailSettings> settings,
         IOptions<TenancySettings> tenancySettings,
         IScripeEmailTemplateService templateService,
-        ILogger<ResendEmailSender> logger
+        ILogger<ResendEmailSender> logger,
+        IHostEnvironment? hostEnvironment = null
     )
     {
         _httpClient = httpClient;
@@ -41,18 +46,16 @@ public sealed class ResendEmailSender : IEmailSender
         _fromOverride = null;
         _role = EmailSenderRole.Default;
 
-        _apiKey = !string.IsNullOrWhiteSpace(_settings.Resend.ApiKey)
-            ? _settings.Resend.ApiKey
-            : (
-                _settings.Pass?.StartsWith("re_", StringComparison.OrdinalIgnoreCase) == true
-                    ? _settings.Pass
-                    : null
-            );
+        _apiKey = ResolveApiKey(_settings);
+        _isDevelopment =
+            (hostEnvironment?.IsDevelopment() ?? false)
+            || string.Equals(_settings.Mode, "Dev", StringComparison.OrdinalIgnoreCase);
 
-        // Fail closed at startup if Resend provider is active without an API key
+        // Fail closed at startup in non-development production mode if Resend is active without a valid API key.
         if (
-            string.Equals(_settings.Mode, "Prod", StringComparison.OrdinalIgnoreCase)
-            && string.IsNullOrWhiteSpace(_apiKey)
+            !_isDevelopment
+            && string.Equals(_settings.Mode, "Prod", StringComparison.OrdinalIgnoreCase)
+            && IsMissingOrPlaceholderApiKey(_apiKey)
         )
         {
             throw new InvalidOperationException(
@@ -70,7 +73,8 @@ public sealed class ResendEmailSender : IEmailSender
         ILogger<ResendEmailSender> logger,
         (string Email, string Name) fromOverride,
         EmailSenderRole role,
-        string? apiKey
+        string? apiKey,
+        bool isDevelopment
     )
     {
         _httpClient = httpClient;
@@ -81,6 +85,49 @@ public sealed class ResendEmailSender : IEmailSender
         _fromOverride = fromOverride;
         _role = role;
         _apiKey = apiKey;
+        _isDevelopment = isDevelopment;
+    }
+
+    /// <summary>
+    /// Resolves the effective Resend API key from <see cref="EmailSettings.Resend"/> or legacy <see cref="EmailSettings.Pass"/>.
+    /// </summary>
+    public static string? ResolveApiKey(EmailSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        if (!string.IsNullOrWhiteSpace(settings.Resend.ApiKey))
+        {
+            return settings.Resend.ApiKey.Trim();
+        }
+
+        if (
+            settings.Pass?.TrimStart().StartsWith("re_", StringComparison.OrdinalIgnoreCase) == true
+        )
+        {
+            return settings.Pass.Trim();
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Returns true when the supplied Resend API key is missing, empty, or an obvious template placeholder.
+    /// </summary>
+    public static bool IsMissingOrPlaceholderApiKey(string? apiKey)
+    {
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            return true;
+        }
+
+        var trimmed = apiKey.Trim();
+        return trimmed.Length < 8
+            || trimmed.StartsWith("re_YOUR_", StringComparison.OrdinalIgnoreCase)
+            || trimmed.StartsWith("YOUR_", StringComparison.OrdinalIgnoreCase)
+            || trimmed.StartsWith("change-this", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Contains("placeholder", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Contains("REPLACE_ME", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Equals("re_xxx", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <inheritdoc />
@@ -96,7 +143,8 @@ public sealed class ResendEmailSender : IEmailSender
             _logger,
             resolved,
             role,
-            _apiKey
+            _apiKey,
+            _isDevelopment
         );
     }
 
@@ -120,6 +168,34 @@ public sealed class ResendEmailSender : IEmailSender
         CancellationToken cancellationToken = default
     )
     {
+        if (IsMissingOrPlaceholderApiKey(_apiKey))
+        {
+            RecordEmailTelemetry("unconfigured", HttpStatusCode.Unauthorized, isTransient: false);
+            if (_isDevelopment)
+            {
+                _logger.LogWarning(
+                    "[DEV EMAIL FALLBACK] Resend API key is missing or placeholder in Development. "
+                        + "Logging email locally without calling Resend API -> To: {Recipient} | Subject: {Subject} | Role: {Role}",
+                    recipient,
+                    subject,
+                    _role
+                );
+                return;
+            }
+
+            _logger.LogError(
+                "Resend API key is missing or uses a placeholder value; email to {Recipient} (Role: {Role}) cannot be dispatched.",
+                recipient,
+                _role
+            );
+            throw new PermanentEmailDeliveryException(
+                provider: "Resend",
+                message: "Resend API key is missing or contains a placeholder value.",
+                statusCode: HttpStatusCode.Unauthorized,
+                isConfigurationError: true
+            );
+        }
+
         var (fromEmail, fromName) = _fromOverride ?? (_settings.FromEmail, _settings.FromName);
         var formattedFrom = string.IsNullOrWhiteSpace(fromName)
             ? fromEmail
@@ -185,34 +261,133 @@ public sealed class ResendEmailSender : IEmailSender
 
         try
         {
-            var response = await _httpClient.SendAsync(request, cancellationToken);
+            using var response = await _httpClient.SendAsync(request, cancellationToken);
 
             if (!response.IsSuccessStatusCode)
             {
                 var errorBody = await response.Content.ReadAsStringAsync(cancellationToken);
+                var statusCode = response.StatusCode;
+                var isAuthOrConfigRejection =
+                    statusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden;
+                var isTransient =
+                    statusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests
+                    || (int)statusCode >= 500;
+
                 _logger.LogError(
-                    "Resend API rejected email to {Recipient} with status {StatusCode}: {ErrorDetails}",
+                    "Resend API rejected email to {Recipient} (Role: {Role}) with status {StatusCode} ({StatusInt}): {ErrorDetails}",
                     recipient,
-                    response.StatusCode,
+                    _role,
+                    statusCode,
+                    (int)statusCode,
                     errorBody
                 );
-                response.EnsureSuccessStatusCode();
+
+                RecordEmailTelemetry("rejected", statusCode, isTransient);
+
+                if (_isDevelopment)
+                {
+                    _logger.LogWarning(
+                        "[DEV EMAIL FALLBACK] Resend API returned {StatusCode} in Development; "
+                            + "falling back locally instead of throwing unhandled exception -> To: {Recipient} | Subject: {Subject} | Role: {Role}",
+                        statusCode,
+                        recipient,
+                        subject,
+                        _role
+                    );
+                    return;
+                }
+
+                var errorMessage =
+                    $"Resend API rejected email with status {(int)statusCode} ({statusCode}).";
+                if (isTransient)
+                {
+                    throw new EmailDeliveryException(
+                        provider: "Resend",
+                        message: errorMessage,
+                        statusCode: statusCode,
+                        isTransient: true,
+                        isConfigurationError: false,
+                        providerErrorBody: errorBody
+                    );
+                }
+
+                throw new PermanentEmailDeliveryException(
+                    provider: "Resend",
+                    message: errorMessage,
+                    statusCode: statusCode,
+                    isConfigurationError: isAuthOrConfigRejection,
+                    providerErrorBody: errorBody
+                );
             }
 
+            RecordEmailTelemetry("sent", response.StatusCode, isTransient: false);
             _logger.LogInformation(
                 "Email dispatched via Resend to {Recipient} (Role: {Role})",
                 recipient,
                 _role
             );
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            throw;
+        }
+        catch (EmailDeliveryException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+            when (ex is HttpRequestException or TaskCanceledException or TimeoutException)
+        {
+            var statusCode = (ex as HttpRequestException)?.StatusCode;
+            RecordEmailTelemetry("transport_error", statusCode, isTransient: true);
+
+            if (_isDevelopment)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "[DEV EMAIL FALLBACK] Transport failure reaching Resend in Development; "
+                        + "falling back locally -> To: {Recipient} | Subject: {Subject} | Role: {Role}",
+                    recipient,
+                    subject,
+                    _role
+                );
+                return;
+            }
+
             _logger.LogError(
-                "Failed to send email via Resend to {Recipient}: {Reason}",
+                ex,
+                "Failed to send email via Resend to {Recipient} (Role: {Role}): {Reason}",
                 recipient,
+                _role,
                 ex.Message
             );
-            throw;
+
+            throw new EmailDeliveryException(
+                provider: "Resend",
+                message: $"Failed to reach Resend API: {ex.Message}",
+                statusCode: statusCode,
+                isTransient: true,
+                isConfigurationError: false,
+                innerException: ex
+            );
+        }
+    }
+
+    private void RecordEmailTelemetry(string outcome, HttpStatusCode? statusCode, bool isTransient)
+    {
+        var activity = Activity.Current;
+        if (activity is null)
+        {
+            return;
+        }
+
+        activity.SetTag("email.provider", "Resend");
+        activity.SetTag("email.role", _role.ToString());
+        activity.SetTag("email.outcome", outcome);
+        activity.SetTag("email.transient", isTransient);
+        if (statusCode.HasValue)
+        {
+            activity.SetTag("email.http_status_code", (int)statusCode.Value);
         }
     }
 

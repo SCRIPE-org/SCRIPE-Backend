@@ -3,7 +3,6 @@ using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Idempotency;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
@@ -27,13 +26,19 @@ namespace API.Controllers.Venue;
 [Route("api/v{version:apiVersion}/venue/guest")]
 [BelongsToModule("Venue")]
 [AllowAnonymous]
-public class GuestBookingsController : ControllerBase
+public sealed class GuestBookingsController : ControllerBase
 {
     private const string SessionCookieName = "scr_guest_session";
     private readonly ISender _mediator;
     private readonly IWebHostEnvironment _env;
     private readonly GuestSessionTokenService _sessionService;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GuestBookingsController"/> class.
+    /// </summary>
+    /// <param name="mediator">AstraFlow request sender used to dispatch guest queries and commands.</param>
+    /// <param name="env">Host environment used to determine secure cookie flags.</param>
+    /// <param name="sessionService">Signed guest session token validation service.</param>
     public GuestBookingsController(
         ISender mediator,
         IWebHostEnvironment env,
@@ -71,7 +76,7 @@ public class GuestBookingsController : ControllerBase
 
         if (!result.IsSuccess)
         {
-            return this.ErrorResult(result.Error);
+            return this.ToIdempotentOkResult(result);
         }
 
         Response.Cookies.Append(
@@ -92,7 +97,7 @@ public class GuestBookingsController : ControllerBase
         {
             GuestSessionToken = string.Empty,
         };
-        return Ok(safeResponse);
+        return this.ToIdempotentOkResult(result, safeResponse);
     }
 
     /// <summary>
@@ -137,13 +142,7 @@ public class GuestBookingsController : ControllerBase
             return this.UnauthorizedError("A valid guest session is required.");
         }
 
-        var idempotencyKey =
-            IdempotencyContext.ResolveAmbientKey()
-            ?? (
-                Request.Headers.TryGetValue(IdempotencyConstants.HeaderName, out var hk)
-                    ? hk.ToString().Trim()
-                    : null
-            );
+        var idempotencyKey = this.GetIdempotencyKey();
 
         var command = new CancelGuestReservationCommand(
             session,
@@ -175,6 +174,7 @@ public class GuestBookingsController : ControllerBase
     /// Terminates the guest session and clears the cookie.
     /// </summary>
     [HttpPost("logout")]
+    [EnableRateLimiting("PerIp")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public IActionResult Logout()
     {
@@ -225,7 +225,3 @@ public class GuestBookingsController : ControllerBase
         return null;
     }
 }
-
-public record ExchangeGuestSessionApiRequest(string Token);
-
-public record GuestCancelBookingApiRequest(string? Reason, string? CancellationCode = null);

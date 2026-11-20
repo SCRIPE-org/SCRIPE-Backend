@@ -1,7 +1,7 @@
 using API.Filters;
 using API.Middleware;
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
-using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
@@ -231,7 +231,10 @@ public class UnifiedIdempotencyPipelineTests
         var filter = new IdempotencyResultFilter(idempotencyContext);
         filter.OnResultExecuting(resultExecutingContext);
 
-        var normalized = resultExecutingContext.Result.Should().BeOfType<OkObjectResult>().Subject;
+        var normalized = resultExecutingContext
+            .Result.Should()
+            .BeOfTypeAndWhich<OkObjectResult>()
+            .Subject;
         normalized.StatusCode.Should().Be(StatusCodes.Status200OK);
         httpContext
             .Response.Headers[IdempotencyConstants.ReplayedHeaderName]

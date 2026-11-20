@@ -7,20 +7,25 @@ namespace Identity.Domain.Entities;
 /// </summary>
 public class Permission : AuditableEntity<Guid>
 {
+    /// <summary>Resource segment of the permission code (e.g. "admins", "venues").</summary>
     [Required]
     [MaxLength(100)]
     public string Resource { get; set; } = null!;
 
+    /// <summary>Action segment of the permission code (e.g. "view", "manage").</summary>
     [Required]
     [MaxLength(50)]
     public string Action { get; set; } = null!;
 
+    /// <summary>Default access scope applied when no role override is specified.</summary>
     [MaxLength(50)]
     public string DefaultScope { get; set; } = "own_tenant";
 
+    /// <summary>Optional English description of what this permission grants.</summary>
     [MaxLength(500)]
     public string? DescriptionEn { get; set; }
 
+    /// <summary>Optional Arabic description of what this permission grants.</summary>
     [MaxLength(500)]
     public string? DescriptionAr { get; set; }
 
@@ -36,6 +41,7 @@ public class Permission : AuditableEntity<Guid>
     [MaxLength(200)]
     public string? NameAr { get; set; }
 
+    /// <summary>Logical permission grouping category for administration UI.</summary>
     [MaxLength(100)]
     public string? Category { get; set; }
 
@@ -55,8 +61,10 @@ public class Permission : AuditableEntity<Guid>
     [MaxLength(200)]
     public string? RequiredFeature { get; set; }
 
+    /// <summary>Relative sort order within its category.</summary>
     public int DisplayOrder { get; set; }
 
+    /// <summary>Whether this permission is system-seeded and protected from deletion.</summary>
     public bool IsSystem { get; set; }
 
     /// <summary>
@@ -70,9 +78,13 @@ public class Permission : AuditableEntity<Guid>
     public bool PlatformOnly { get; set; }
 
     // Computed
+    /// <summary>Canonical dot-delimited permission code (<c>{Resource}.{Action}</c>).</summary>
     public string PermissionCode => $"{Resource}.{Action}";
 
     // Navigation
+    /// <summary>Role permission assignments referencing this permission.</summary>
     public virtual ICollection<RolePermission> RolePermissions { get; set; } = [];
+
+    /// <summary>Tenant permission grants referencing this permission.</summary>
     public virtual ICollection<TenantPermission> TenantPermissions { get; set; } = [];
 }

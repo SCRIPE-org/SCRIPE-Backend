@@ -4,7 +4,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using Xunit;
@@ -145,14 +145,8 @@ public sealed class LiveFullHappyPathGateTests
                 checkCmd.Parameters.AddWithValue("id", venueProfileId);
                 await using var reader = await checkCmd.ExecuteReaderAsync();
                 (await reader.ReadAsync()).Should().BeTrue();
-                reader
-                    .GetBoolean(0)
-                    .Should()
-                    .BeFalse("Operational default must be initially disabled");
-                reader
-                    .GetBoolean(1)
-                    .Should()
-                    .BeFalse("Operational cancellation exposure must be initially disabled");
+                reader.GetBoolean(0).Should().BeFalse();
+                reader.GetBoolean(1).Should().BeFalse();
             }
 
             // ── Step 5: Enable Guest Experience (A1.5) ──
@@ -406,7 +400,7 @@ public sealed class LiveFullHappyPathGateTests
             // Verify Set-Cookie header has HttpOnly, SameSite=Lax, and scr_guest_session
             var allCookies = sessionResponse.Headers.GetValues("Set-Cookie").ToList();
             var guestCookie = allCookies.FirstOrDefault(c => c.Contains("scr_guest_session="));
-            guestCookie.Should().NotBeNull("Response must set scr_guest_session cookie");
+            guestCookie.Should().NotBeNull();
             guestCookie!.ToLowerInvariant().Should().Contain("httponly");
             guestCookie.ToLowerInvariant().Should().Contain("samesite=lax");
 
@@ -517,12 +511,7 @@ public sealed class LiveFullHappyPathGateTests
                     .GetGuid(1)
                     .Should()
                     .Be(accessId, "GuestAccessId must record the guest access ID");
-                reader
-                    .IsDBNull(2)
-                    .Should()
-                    .BeTrue(
-                        "ActorId MUST remain null for guest actions to protect Identity FK integrity"
-                    );
+                reader.IsDBNull(2).Should().BeTrue();
                 reader.GetString(3).Should().Contain("Family emergency conflict");
             }
 

@@ -8,7 +8,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Admin;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="BulkDeleteAdmins"/> command.
+/// Executes the business operations for processing the <see cref="BulkDeleteAdminsCommand"/> command.
 /// Coordinates mutations and saves modifications into repository storage.
 /// </summary>
 public sealed class BulkDeleteAdminsCommandHandler
@@ -19,6 +19,9 @@ public sealed class BulkDeleteAdminsCommandHandler
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IDataScopeService _dataScopeService;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BulkDeleteAdminsCommandHandler"/> class.
+    /// </summary>
     public BulkDeleteAdminsCommandHandler(
         IAdminRepository adminRepository,
         IAuditService auditService,
@@ -32,6 +35,9 @@ public sealed class BulkDeleteAdminsCommandHandler
         _dataScopeService = dataScopeService;
     }
 
+    /// <summary>
+    /// Handles the bulk delete admins operation.
+    /// </summary>
     public async Task<Result<int>> Handle(BulkDeleteAdminsCommand request, CancellationToken ct)
     {
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(

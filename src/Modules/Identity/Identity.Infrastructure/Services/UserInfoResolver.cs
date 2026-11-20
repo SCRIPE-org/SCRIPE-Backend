@@ -13,11 +13,15 @@ public sealed class UserInfoResolver : IUserInfoResolver
 {
     private readonly IUserRepository _userRepo;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UserInfoResolver"/>.
+    /// </summary>
     public UserInfoResolver(IUserRepository userRepo)
     {
         _userRepo = userRepo;
     }
 
+    /// <inheritdoc />
     public async Task<UserBasicInfo?> GetByIdAsync(Guid userId, CancellationToken ct = default)
     {
         var user = await _userRepo.GetByIdAsync(userId, ct);
@@ -30,6 +34,7 @@ public sealed class UserInfoResolver : IUserInfoResolver
         );
     }
 
+    /// <inheritdoc />
     public async Task<Dictionary<Guid, UserBasicInfo>> GetByIdsAsync(
         IEnumerable<Guid> userIds,
         CancellationToken ct = default

@@ -71,8 +71,16 @@ public sealed class UpdateDefaultPipelineCommandValidator
                                 return false;
                             if (!cmd.AllowDynamicStages)
                             {
-                                return keys.Count == 5
-                                    && DefaultStageKeys.All.All(k => keys.Contains(k));
+                                return (
+                                        keys.Count == 5
+                                        && DefaultStageKeys.All.All(k => keys.Contains(k))
+                                    )
+                                    || (
+                                        keys.Count == 7
+                                        && DefaultStageKeys.CanonicalWithTerminals.All(k =>
+                                            keys.Contains(k)
+                                        )
+                                    );
                             }
                             return true;
                         }

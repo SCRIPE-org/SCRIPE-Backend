@@ -1,4 +1,4 @@
-﻿using Core.Infrastructure.Persistence;
+using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Venue.Domain.Interfaces;
 using Venue.Infrastructure.Persistence;
@@ -8,14 +8,13 @@ namespace Venue.Infrastructure.Persistence.Repositories;
 using Entity = Venue.Domain.Entities.Blackout;
 
 /// <summary>Blackout repository implementation.</summary>
-/// <summary>
-/// Represents the BlackoutRepository type.
-/// </summary>
 public class BlackoutRepository : Repository<Entity, Guid>, IBlackoutRepository
 {
+    /// <summary>Initializes a new instance of the <see cref="BlackoutRepository"/> class.</summary>
     public BlackoutRepository(VenueDbContext context)
         : base(context) { }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Entity>> GetOverlappingAsync(
         Guid resourceId,
         DateTime startUtc,
@@ -26,6 +25,7 @@ public class BlackoutRepository : Repository<Entity, Guid>, IBlackoutRepository
             .Where(e => e.ResourceId == resourceId && e.StartUtc < endUtc && startUtc < e.EndUtc)
             .ToListAsync(ct);
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Entity>> GetOverlappingForResourcesAsync(
         IReadOnlyCollection<Guid> resourceIds,
         DateTime startUtc,
@@ -42,6 +42,7 @@ public class BlackoutRepository : Repository<Entity, Guid>, IBlackoutRepository
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
@@ -50,7 +51,7 @@ public class BlackoutRepository : Repository<Entity, Guid>, IBlackoutRepository
     )
     {
         page = Math.Max(1, page);
-        pageSize = Math.Max(1, pageSize);
+        pageSize = Math.Clamp(pageSize, 1, 100);
         var query = AsNoTracking().Where(e => !e.IsDeleted);
         if (resourceId.HasValue)
             query = query.Where(e => e.ResourceId == resourceId.Value);
@@ -63,6 +64,7 @@ public class BlackoutRepository : Repository<Entity, Guid>, IBlackoutRepository
         return (items, totalCount);
     }
 
+    /// <inheritdoc />
     public Task<int> TryAdvanceVersionAsync(
         Guid id,
         long expectedVersion,
@@ -72,9 +74,11 @@ public class BlackoutRepository : Repository<Entity, Guid>, IBlackoutRepository
             .Where(e => e.Id == id && e.Version == expectedVersion)
             .ExecuteUpdateAsync(s => s.SetProperty(e => e.Version, expectedVersion + 1), ct);
 
+    /// <inheritdoc />
     public Task<Entity?> GetSnapshotAsync(Guid id, CancellationToken ct = default) =>
         AsNoTracking().FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted, ct);
 
+    /// <inheritdoc />
     public Task<Entity?> GetForUpdateAsync(Guid id, CancellationToken ct = default) =>
         DbSet.FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted, ct);
 }

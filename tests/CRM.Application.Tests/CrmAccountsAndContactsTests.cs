@@ -1,6 +1,6 @@
 using System.Linq.Expressions;
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
-using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
@@ -49,6 +49,15 @@ public class CrmAccountsAndContactsTests
         _currentUser.EffectiveTenantId.Returns(_tenantId);
         _currentUser.Id.Returns(_userId);
         _currentUser.IsAuthenticated.Returns(true);
+        _currentUser.HasPermission("crm.accounts.read").Returns(true);
+        _currentUser.HasPermission("crm.accounts.create").Returns(true);
+        _currentUser.HasPermission("crm.accounts.update").Returns(true);
+        _currentUser.HasPermission("crm.contacts.read").Returns(true);
+        _currentUser.HasPermission("crm.contacts.create").Returns(true);
+        _currentUser.HasPermission("crm.contacts.update").Returns(true);
+        _currentUser.HasPermission("crm.leads.read").Returns(true);
+        _currentUser.HasPermission("crm.leads.update").Returns(true);
+        _currentUser.HasPermission("crm.opportunities.read").Returns(true);
 
         _idEncryption = Substitute.For<IIdEncryptionService>();
         _idEncryption
@@ -246,7 +255,7 @@ public class CrmAccountsAndContactsTests
         existing.CommercialTierCode.Should().Be("Enterprise");
         existing.PreferredCurrencyCode.Should().Be("USD");
         existing.CommercialNotes.Should().Be("Upgraded tier");
-        existing.RowVersion.Should().NotEqual(new byte[] { 1, 2, 3 });
+        existing.RowVersion.Should().NotBeEquivalentTo(new byte[] { 1, 2, 3 });
 
         _accountRepository.Received(1).Update(existing);
         await _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -565,7 +574,7 @@ public class CrmAccountsAndContactsTests
         result.IsSuccess.Should().BeTrue();
         existing.JobTitleSnapshot.Should().Be("Senior Director");
         existing.DepartmentName.Should().Be("Executive");
-        existing.RowVersion.Should().NotEqual(new byte[] { 4, 5, 6 });
+        existing.RowVersion.Should().NotBeEquivalentTo(new byte[] { 4, 5, 6 });
 
         _contactRepository.Received(1).Update(existing);
         await _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -1056,6 +1065,9 @@ public class CrmAccountsAndContactsTests
             .FindCandidatePartiesAsync(
                 "Ahly",
                 CrmPartyReadPurpose.AccountDirectoryAndDetail,
+                "Organization",
+                true,
+                true,
                 Arg.Any<CancellationToken>()
             )
             .Returns(

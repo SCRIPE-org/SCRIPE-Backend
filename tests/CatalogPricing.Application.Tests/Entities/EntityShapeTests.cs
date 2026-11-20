@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using CatalogPricing.Domain.Entities;
 using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
@@ -47,12 +47,7 @@ public class EntityShapeTests
     [MemberData(nameof(AllEntityTypes))]
     public void Entity_ImplementsITenantAwareEntity(Type entityType)
     {
-        typeof(ITenantAwareEntity)
-            .IsAssignableFrom(entityType)
-            .Should()
-            .BeTrue(
-                $"{entityType.Name} must implement ITenantAwareEntity so BaseDbContext.ApplyTenantFilters scopes it (CO-01)"
-            );
+        typeof(ITenantAwareEntity).IsAssignableFrom(entityType).Should().BeTrue();
     }
 
     [Theory]

@@ -1,4 +1,4 @@
-﻿using AstraFlow.Mediator;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Identity.Application.DTOs.IdentityContext;
@@ -17,6 +17,13 @@ public sealed class GetScopeGrantsQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetScopeGrantsQueryHandler"/>.
+    /// </summary>
+    /// <param name="scopeGrants">Repository for querying explicit permission scope grants.</param>
+    /// <param name="permissions">Repository for querying permission definitions.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
     public GetScopeGrantsQueryHandler(
         IScopeGrantRepository scopeGrants,
         IPermissionRepository permissions,
@@ -30,6 +37,12 @@ public sealed class GetScopeGrantsQueryHandler
         _idEncryption = idEncryption;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetScopeGrantsQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<IReadOnlyList<ScopeGrantResponse>>> Handle(
         GetScopeGrantsQuery request,
         CancellationToken ct

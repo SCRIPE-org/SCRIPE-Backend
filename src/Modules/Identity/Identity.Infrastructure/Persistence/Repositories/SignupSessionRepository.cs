@@ -15,24 +15,31 @@ public class SignupSessionRepository : ISignupSessionRepository
 {
     private readonly IdentityDbContext _db;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="SignupSessionRepository"/>.
+    /// </summary>
     public SignupSessionRepository(IdentityDbContext db)
     {
         _db = db;
     }
 
+    /// <inheritdoc />
     public async Task AddAsync(SignupSession session, CancellationToken ct = default)
     {
         await _db.SignupSessions.AddAsync(session, ct);
     }
 
+    /// <inheritdoc />
     public async Task<SignupSession?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
         await _db.SignupSessions.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id, ct);
 
+    /// <inheritdoc />
     public async Task<SignupSession?> GetByRefAsync(
         string sessionRef,
         CancellationToken ct = default
     ) => await _db.SignupSessions.FirstOrDefaultAsync(s => s.Ref == sessionRef, ct);
 
+    /// <inheritdoc />
     public async Task<SignupSession?> GetByCheckoutSessionIdAsync(
         string stripeCheckoutSessionId,
         CancellationToken ct = default
@@ -48,6 +55,7 @@ public class SignupSessionRepository : ISignupSessionRepository
     // results to TenantId == null sessions only, missing every real tenant's stale/terminal
     // signup sessions. These sweeps are intentionally system-wide across all tenants.
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<SignupSession>> GetStaleAwaitingPaymentAsync(
         DateTime olderThan,
         CancellationToken ct = default
@@ -60,6 +68,7 @@ public class SignupSessionRepository : ISignupSessionRepository
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<SignupSession>> GetStaleByStatusAsync(
         SignupSessionStatus status,
         DateTime olderThan,
@@ -73,6 +82,7 @@ public class SignupSessionRepository : ISignupSessionRepository
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<SignupSession>> GetTerminalOlderThanAsync(
         DateTime olderThan,
         CancellationToken ct = default
@@ -92,11 +102,13 @@ public class SignupSessionRepository : ISignupSessionRepository
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task UpdateAsync(SignupSession session, CancellationToken ct = default)
     {
         _db.SignupSessions.Update(session);
     }
 
+    /// <inheritdoc />
     public async Task HardDeleteAsync(Guid id, CancellationToken ct = default)
     {
         await _db.SignupSessions.Where(s => s.Id == id).ExecuteDeleteAsync(ct);

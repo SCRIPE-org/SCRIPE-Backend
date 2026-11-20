@@ -11,7 +11,7 @@
     <PackageReference Include="NSubstitute" Version="6.*" />
     <PackageReference Include="AstraFlow.Testing" />
     <PackageReference Include="AstraFlow.Contracts" />
-    <PackageReference Include="AwesomeAssertions" Version="9.6.0" />
+    <PackageReference Include="AstraFlow.Assertions" />
   </ItemGroup>
 
   <ItemGroup>

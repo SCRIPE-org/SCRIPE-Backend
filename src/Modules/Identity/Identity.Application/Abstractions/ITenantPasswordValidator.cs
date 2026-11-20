@@ -39,13 +39,3 @@ public interface ITenantPasswordValidator
         CancellationToken ct = default
     );
 }
-
-/// <summary>
-/// Defines utility methods and parameters for the Tenant Password Policy Dto component within the identity, billing, or system layers.
-/// </summary>
-public sealed record TenantPasswordPolicyDto(
-    int MinLength,
-    bool RequireUppercase,
-    bool RequireNumber,
-    bool RequireSpecial
-);

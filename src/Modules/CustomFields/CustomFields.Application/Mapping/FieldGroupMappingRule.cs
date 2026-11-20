@@ -38,15 +38,7 @@ public sealed class FieldGroupMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(FieldGroupResponse))
         {
-            return new FieldGroupResponse(
-                _ids.Encrypt(entity.Id),
-                entity.EntityTypeKey,
-                entity.StableKey,
-                entity.LabelEn,
-                entity.LabelAr,
-                entity.SortOrder,
-                entity.TenantId is null
-            );
+            return entity.ToResponse(_ids);
         }
 
         throw new InvalidOperationException(

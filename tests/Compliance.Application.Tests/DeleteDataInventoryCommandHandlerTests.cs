@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Compliance.Application.Abstractions;
 using Compliance.Application.Commands.DataInventory;
 using Compliance.Domain.Entities;
@@ -71,11 +71,7 @@ public sealed class DeleteDataInventoryCommandHandlerTests
             CancellationToken.None
         );
 
-        result
-            .IsSuccess.Should()
-            .BeFalse(
-                "a tenant-scoped caller must not be able to delete shared/global reference data"
-            );
+        result.IsSuccess.Should().BeFalse();
         _repository.DidNotReceive().Delete(Arg.Any<DataInventoryItem>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -98,9 +94,7 @@ public sealed class DeleteDataInventoryCommandHandlerTests
             CancellationToken.None
         );
 
-        result
-            .IsSuccess.Should()
-            .BeTrue("a platform-level caller with no ambient tenant retains unrestricted access");
+        result.IsSuccess.Should().BeTrue();
         _repository.Received(1).Delete(item);
     }
 

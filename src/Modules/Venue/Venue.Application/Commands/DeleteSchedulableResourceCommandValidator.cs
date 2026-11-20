@@ -8,6 +8,9 @@ namespace Venue.Application.Commands;
 public sealed class DeleteSchedulableResourceCommandValidator
     : AbstractValidator<DeleteSchedulableResourceCommand>
 {
+    /// <summary>
+    /// Initializes validation rules for <see cref="DeleteSchedulableResourceCommand"/>.
+    /// </summary>
     public DeleteSchedulableResourceCommandValidator()
     {
         RuleFor(v => v.Id).NotEmpty();

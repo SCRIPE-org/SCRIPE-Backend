@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 using Identity.Domain.Enums;
 
 namespace Identity.Domain.Entities;
@@ -7,7 +8,7 @@ namespace Identity.Domain.Entities;
 /// Tenant Settings - Configurable options for a tenant.
 /// One-to-one relationship with Tenant.
 /// </summary>
-public class TenantSettings : AuditableEntity<Guid>
+public class TenantSettings : AuditableEntity<Guid>, IConcurrencyAwareEntity
 {
     /// <summary>
     /// The tenant these settings belong to
@@ -262,5 +263,16 @@ public class TenantSettings : AuditableEntity<Guid>
     public bool IsSafeMode { get; set; }
 
     // ===== NAVIGATION =====
+    /// <summary>Navigation property to the owning tenant.</summary>
     public virtual Tenant Tenant { get; set; } = null!;
+
+    /// <summary>
+    /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.
+    /// </summary>
+    public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();
+
+    /// <summary>
+    /// Advances the optimistic concurrency token on mutation.
+    /// </summary>
+    public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 }

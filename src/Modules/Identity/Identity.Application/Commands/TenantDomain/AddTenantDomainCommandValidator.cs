@@ -7,6 +7,9 @@ namespace Identity.Application.Commands.TenantDomain;
 /// </summary>
 public sealed class AddTenantDomainCommandValidator : AbstractValidator<AddTenantDomainCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AddTenantDomainCommandValidator"/> class.
+    /// </summary>
     public AddTenantDomainCommandValidator()
     {
         RuleFor(v => v.TenantId).NotEmpty();

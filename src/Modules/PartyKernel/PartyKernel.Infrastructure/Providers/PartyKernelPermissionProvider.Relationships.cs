@@ -178,5 +178,27 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 Category: "Contacts Management",
                 RequiredModule: "PartyKernel"
             ),
+            // ── Contact Points Data Exchange (.import / .export) ──
+            new(
+                Resource: "contact-points",
+                Action: "import",
+                DescriptionEn: "Bulk import phone and email contact methods via Data Exchange Studio.",
+                DescriptionAr: "استيراد وسائل الاتصال بشكل جماعي عبر استوديو تبادل البيانات.",
+                NameEn: "Import Contact Methods",
+                NameAr: "استيراد وسائل الاتصال",
+                Category: "Contacts Data Exchange",
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.DataImport"
+            ),
+            new(
+                Resource: "contact-points",
+                Action: "export",
+                DescriptionEn: "Export phone and email contact methods via Data Exchange Studio.",
+                DescriptionAr: "تصدير وسائل الاتصال عبر استوديو تبادل البيانات.",
+                NameEn: "Export Contact Methods",
+                NameAr: "تصدير وسائل الاتصال",
+                Category: "Contacts Data Exchange",
+                RequiredModule: "PartyKernel"
+            ),
         };
 }

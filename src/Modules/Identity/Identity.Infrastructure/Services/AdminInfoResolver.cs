@@ -12,12 +12,16 @@ public sealed class AdminInfoResolver : IAdminInfoResolver
     private readonly IAdminRepository _adminRepository;
     private readonly IDataScopeService _dataScopeService;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="AdminInfoResolver"/>.
+    /// </summary>
     public AdminInfoResolver(IAdminRepository adminRepository, IDataScopeService dataScopeService)
     {
         _adminRepository = adminRepository;
         _dataScopeService = dataScopeService;
     }
 
+    /// <inheritdoc />
     public async Task<AdminBasicInfo?> GetAccessibleActiveAdminAsync(
         Guid adminId,
         string permissionCode,

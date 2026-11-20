@@ -20,19 +20,21 @@ namespace API.Controllers;
 [AdminOnly]
 [BelongsToModule("Identity")]
 [EnableRateLimiting("per-user")]
-public class IdentityContextController : ControllerBase
+public sealed class IdentityContextController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>Initializes a new instance of <see cref="IdentityContextController"/>.</summary>
     public IdentityContextController(ISender mediator)
     {
         _mediator = mediator;
     }
 
-    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+    // ═══════════════════════════════════════════════════════════
     // ACTOR CONTEXT
-    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+    // ═══════════════════════════════════════════════════════════
 
+    /// <summary>Retrieves the current actor and active tenant context.</summary>
     [HttpGet("actor")]
     [PermissionRequired("identity_context.switch")]
     public async Task<IActionResult> GetActorContext()
@@ -41,6 +43,7 @@ public class IdentityContextController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
+    /// <summary>Switches the active tenant context for the current administrator.</summary>
     [HttpPost("switch")]
     [PermissionRequired("identity_context.switch")]
     public async Task<IActionResult> SwitchTenantContext(
@@ -48,9 +51,10 @@ public class IdentityContextController : ControllerBase
     )
     {
         var result = await _mediator.Send(new SwitchTenantContextCommand(request.TargetTenantId));
-        return result.IsSuccess ? Ok() : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
+    /// <summary>Lists all tenant memberships available to the current administrator.</summary>
     [HttpGet("memberships")]
     [PermissionRequired("identity_context.switch")]
     public async Task<IActionResult> GetTenantMemberships()
@@ -59,10 +63,11 @@ public class IdentityContextController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+    // ═══════════════════════════════════════════════════════════
     // SCOPE GRANTS
-    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+    // ═══════════════════════════════════════════════════════════
 
+    /// <summary>Evaluates effective data scopes for the requested permission codes.</summary>
     [HttpGet("scopes")]
     [PermissionRequired("identity_context.scopes_view")]
     public async Task<IActionResult> GetEffectiveScopes([FromQuery] string[] permissionCodes)
@@ -71,6 +76,7 @@ public class IdentityContextController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
+    /// <summary>Lists active ad-hoc scope grants for the current tenant context.</summary>
     [HttpGet("scope-grants")]
     [PermissionRequired("identity_context.scopes_view")]
     public async Task<IActionResult> GetScopeGrants()
@@ -79,17 +85,24 @@ public class IdentityContextController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
+    /// <summary>Creates an ad-hoc scoped access grant.</summary>
     [HttpPost("scope-grants")]
     [PermissionRequired("identity_context.scopes_manage")]
     [ProducesResponseType(StatusCodes.Status201Created)]
     public async Task<IActionResult> GrantScopedAccess([FromBody] GrantScopedAccessCommand command)
     {
         var result = await _mediator.Send(command);
-        return result.IsSuccess
-            ? Created(string.Empty, new { id = result.Value })
-            : this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
+
+        return this.ToIdempotentCreatedResult(
+            string.Empty,
+            new { id = result.Value },
+            result.IsReplay()
+        );
     }
 
+    /// <summary>Revokes an existing ad-hoc scope grant.</summary>
     [HttpDelete("scope-grants/{grantId}")]
     [PermissionRequired("identity_context.scopes_manage")]
     public async Task<IActionResult> RevokeScopedAccess(string grantId)
@@ -98,6 +111,7 @@ public class IdentityContextController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
+    /// <summary>Creates an operational scope grant.</summary>
     [HttpPost("operational-scope-grants")]
     [PermissionRequired("identity_context.scopes_manage")]
     [ProducesResponseType(StatusCodes.Status201Created)]
@@ -106,11 +120,17 @@ public class IdentityContextController : ControllerBase
     )
     {
         var result = await _mediator.Send(command);
-        return result.IsSuccess
-            ? Created(string.Empty, new { id = result.Value })
-            : this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
+
+        return this.ToIdempotentCreatedResult(
+            string.Empty,
+            new { id = result.Value },
+            result.IsReplay()
+        );
     }
 
+    /// <summary>Revokes an existing operational scope grant.</summary>
     [HttpDelete("operational-scope-grants/{grantId}")]
     [PermissionRequired("identity_context.scopes_manage")]
     public async Task<IActionResult> RevokeOperationalScope(string grantId)
@@ -119,10 +139,11 @@ public class IdentityContextController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+    // ═══════════════════════════════════════════════════════════
     // DEVICES
-    // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+    // ═══════════════════════════════════════════════════════════
 
+    /// <summary>Lists registered trusted devices for the current actor.</summary>
     [HttpGet("devices")]
     [PermissionRequired("identity_context.devices_manage")]
     public async Task<IActionResult> GetRegisteredDevices()
@@ -131,17 +152,24 @@ public class IdentityContextController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
+    /// <summary>Registers a new trusted device for the current actor.</summary>
     [HttpPost("devices")]
     [PermissionRequired("identity_context.devices_manage")]
     [ProducesResponseType(StatusCodes.Status201Created)]
     public async Task<IActionResult> RegisterDevice([FromBody] RegisterDeviceCommand command)
     {
         var result = await _mediator.Send(command);
-        return result.IsSuccess
-            ? Created(string.Empty, new { id = result.Value })
-            : this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
+
+        return this.ToIdempotentCreatedResult(
+            string.Empty,
+            new { id = result.Value },
+            result.IsReplay()
+        );
     }
 
+    /// <summary>Revokes a registered trusted device.</summary>
     [HttpDelete("devices/{deviceRegistrationId}")]
     [PermissionRequired("identity_context.devices_manage")]
     public async Task<IActionResult> RevokeDevice(string deviceRegistrationId)
@@ -150,8 +178,3 @@ public class IdentityContextController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 }
-
-/// <summary>
-/// Represents the SwitchTenantContextRequest type.
-/// </summary>
-public sealed record SwitchTenantContextRequest(string TargetTenantId);

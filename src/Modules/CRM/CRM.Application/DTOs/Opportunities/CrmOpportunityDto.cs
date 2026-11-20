@@ -1,3 +1,4 @@
+using AstraFlow.Security;
 using CRM.Domain.Enums;
 
 namespace CRM.Application.DTOs.Opportunities;
@@ -30,8 +31,8 @@ public sealed record CrmOpportunityDto(
     string StatusName,
     string? LossReasonCode,
     string? CompetitorName,
-    string? CloseNotes,
-    string? ApprovalEvidenceRef,
+    [property: AstraSensitive] string? CloseNotes,
+    [property: AstraSensitive] string? ApprovalEvidenceRef,
     DateTime? ClosedAtUtc,
     string? ClosedByUserId,
     string? DirectCreateSource,
@@ -42,5 +43,12 @@ public sealed record CrmOpportunityDto(
     IReadOnlyList<string> MaskedFieldKeys,
     bool IsReplay = false,
     string? PrimaryContactRole = null,
-    bool SolutionFitConfirmed = false
+    bool SolutionFitConfirmed = false,
+    string? PartyDisplayName = null,
+    string? AccountDisplayName = null,
+    string? PrimaryContactName = null,
+    string? OwnerDisplayName = null,
+    DateTime? EnteredStageAtUtc = null,
+    decimal? DiscountPercent = null,
+    string? NextStepSummary = null
 );

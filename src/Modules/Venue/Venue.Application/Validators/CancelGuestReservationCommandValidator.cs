@@ -10,6 +10,9 @@ namespace Venue.Application.Validators;
 public sealed class CancelGuestReservationCommandValidator
     : AbstractValidator<CancelGuestReservationCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CancelGuestReservationCommandValidator"/> class.
+    /// </summary>
     public CancelGuestReservationCommandValidator()
     {
         RuleFor(x => x.IdempotencyKey)

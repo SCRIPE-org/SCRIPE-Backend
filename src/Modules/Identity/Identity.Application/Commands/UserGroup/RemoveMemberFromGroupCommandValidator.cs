@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.UserGroup;
 public sealed class RemoveMemberFromGroupCommandValidator
     : AbstractValidator<RemoveMemberFromGroupCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RemoveMemberFromGroupCommandValidator"/> class.
+    /// </summary>
     public RemoveMemberFromGroupCommandValidator()
     {
         RuleFor(v => v.GroupId).NotEmpty();

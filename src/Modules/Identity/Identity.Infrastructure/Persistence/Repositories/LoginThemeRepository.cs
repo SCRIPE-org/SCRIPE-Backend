@@ -5,43 +5,75 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// EF Core implementation of ILoginThemeRepository.
-/// Handles all theme marketplace data operations.
-/// Business logic (edition validation, merge strategy, etc.) stays in command handlers.
+/// EF Core implementation of <see cref="ILoginThemeRepository"/> handling theme marketplace data operations.
 /// </summary>
-public class LoginThemeRepository : ILoginThemeRepository
+public partial class LoginThemeRepository : ILoginThemeRepository
 {
     private readonly IdentityDbContext _dbContext;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="LoginThemeRepository"/> class.
+    /// </summary>
     public LoginThemeRepository(IdentityDbContext dbContext)
     {
         _dbContext = dbContext;
     }
 
-    // ─── CRUD ──────────────────────────────────────────────
+    // ─── CRUD & Validation ─────────────────────────────────
 
+    /// <summary>
+    /// Retrieves a tracked login theme by its unique identifier.
+    /// </summary>
     public async Task<LoginTheme?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return await _dbContext.LoginThemes.FirstOrDefaultAsync(t => t.Id == id, ct);
     }
 
+    /// <summary>
+    /// Retrieves a tracked login theme by its URL slug.
+    /// </summary>
     public async Task<LoginTheme?> GetBySlugAsync(string slug, CancellationToken ct = default)
     {
         return await _dbContext.LoginThemes.FirstOrDefaultAsync(t => t.Slug == slug, ct);
     }
 
+    /// <summary>
+    /// Stages a new login theme for insertion.
+    /// </summary>
     public async Task AddAsync(LoginTheme theme, CancellationToken ct = default)
     {
         await _dbContext.LoginThemes.AddAsync(theme, ct);
     }
 
+    /// <summary>
+    /// Marks an existing login theme as modified.
+    /// </summary>
     public void Update(LoginTheme theme)
     {
         _dbContext.LoginThemes.Update(theme);
     }
 
+    /// <summary>
+    /// Checks whether a login theme slug already exists, optionally excluding a specific theme.
+    /// </summary>
+    public async Task<bool> SlugExistsAsync(
+        string slug,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = _dbContext.LoginThemes.AsNoTracking().Where(t => t.Slug == slug);
+        if (excludeId.HasValue)
+            query = query.Where(t => t.Id != excludeId.Value);
+
+        return await query.AnyAsync(ct);
+    }
+
     // ─── Marketplace Queries ───────────────────────────────
 
+    /// <summary>
+    /// Retrieves a paginated, filtered list of active marketplace login themes.
+    /// </summary>
     public async Task<(IReadOnlyList<LoginTheme> Items, int TotalCount)> GetMarketplacePagedAsync(
         ThemeMarketplaceFilter filter,
         int page,
@@ -49,9 +81,8 @@ public class LoginThemeRepository : ILoginThemeRepository
         CancellationToken ct = default
     )
     {
-        var query = _dbContext.LoginThemes.Where(t => t.IsActive).AsQueryable();
+        var query = _dbContext.LoginThemes.AsNoTracking().Where(t => t.IsActive);
 
-        // ── Apply filters ──
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
             var search = filter.Search.ToLower();
@@ -91,7 +122,6 @@ public class LoginThemeRepository : ILoginThemeRepository
 
         if (filter.Tags is { Length: > 0 })
         {
-            // Theme must match at least one tag
             foreach (var tag in filter.Tags)
             {
                 var tagLower = tag.ToLower();
@@ -101,7 +131,6 @@ public class LoginThemeRepository : ILoginThemeRepository
             }
         }
 
-        // Tier-level filter: themes available for this tenant's edition tier
         if (filter.TenantTierLevel.HasValue)
         {
             var tier = filter.TenantTierLevel.Value;
@@ -114,7 +143,6 @@ public class LoginThemeRepository : ILoginThemeRepository
             );
         }
 
-        // ── Apply sorting ──
         query = filter.SortBy?.ToLower() switch
         {
             "newest" => query.OrderByDescending(t => t.PublishedAt ?? t.CreatedAt),
@@ -124,19 +152,18 @@ public class LoginThemeRepository : ILoginThemeRepository
             _ => query
                 .OrderByDescending(t => t.UsageCount)
                 .ThenByDescending(t => t.LikeCount)
-                .ThenBy(t => t.DisplayOrder), // "popular" default
+                .ThenBy(t => t.DisplayOrder),
         };
 
         var totalCount = await query.CountAsync(ct);
-        var items = await query
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .AsNoTracking()
-            .ToListAsync(ct);
+        var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
 
         return (items, totalCount);
     }
 
+    /// <summary>
+    /// Retrieves currently featured login themes ordered by display priority.
+    /// </summary>
     public async Task<IReadOnlyList<LoginTheme>> GetFeaturedAsync(
         int limit = 6,
         CancellationToken ct = default
@@ -144,181 +171,45 @@ public class LoginThemeRepository : ILoginThemeRepository
     {
         var now = DateTime.UtcNow;
         return await _dbContext
-            .LoginThemes.Where(t =>
+            .LoginThemes.AsNoTracking()
+            .Where(t =>
                 t.IsActive && t.IsFeatured && (t.FeaturedUntil == null || t.FeaturedUntil > now)
             )
             .OrderBy(t => t.DisplayOrder)
             .Take(limit)
-            .AsNoTracking()
             .ToListAsync(ct);
     }
 
+    /// <summary>
+    /// Retrieves the most popular active login themes by usage and likes.
+    /// </summary>
     public async Task<IReadOnlyList<LoginTheme>> GetPopularAsync(
         int limit = 10,
         CancellationToken ct = default
     )
     {
         return await _dbContext
-            .LoginThemes.Where(t => t.IsActive)
+            .LoginThemes.AsNoTracking()
+            .Where(t => t.IsActive)
             .OrderByDescending(t => t.UsageCount)
             .ThenByDescending(t => t.LikeCount)
             .Take(limit)
-            .AsNoTracking()
             .ToListAsync(ct);
     }
 
+    /// <summary>
+    /// Retrieves newly published active login themes ordered by publication date.
+    /// </summary>
     public async Task<IReadOnlyList<LoginTheme>> GetNewAsync(
         int limit = 10,
         CancellationToken ct = default
     )
     {
         return await _dbContext
-            .LoginThemes.Where(t => t.IsActive && t.IsNew)
+            .LoginThemes.AsNoTracking()
+            .Where(t => t.IsActive && t.IsNew)
             .OrderByDescending(t => t.PublishedAt ?? t.CreatedAt)
             .Take(limit)
-            .AsNoTracking()
             .ToListAsync(ct);
-    }
-
-    // ─── Favorites ─────────────────────────────────────────
-
-    public async Task<bool> IsFavoritedAsync(
-        Guid adminId,
-        Guid themeId,
-        CancellationToken ct = default
-    )
-    {
-        return await _dbContext.TenantThemeFavorites.AnyAsync(
-            f => f.AdminId == adminId && f.LoginThemeId == themeId,
-            ct
-        );
-    }
-
-    public async Task AddFavoriteAsync(TenantThemeFavorite favorite, CancellationToken ct = default)
-    {
-        await _dbContext.TenantThemeFavorites.AddAsync(favorite, ct);
-    }
-
-    public async Task RemoveFavoriteAsync(
-        Guid adminId,
-        Guid themeId,
-        CancellationToken ct = default
-    )
-    {
-        var favorite = await _dbContext.TenantThemeFavorites.FirstOrDefaultAsync(
-            f => f.AdminId == adminId && f.LoginThemeId == themeId,
-            ct
-        );
-
-        if (favorite != null)
-            _dbContext.TenantThemeFavorites.Remove(favorite);
-    }
-
-    public async Task<IReadOnlyList<Guid>> GetFavoriteThemeIdsAsync(
-        Guid adminId,
-        CancellationToken ct = default
-    )
-    {
-        return await _dbContext
-            .TenantThemeFavorites.Where(f => f.AdminId == adminId)
-            .AsNoTracking()
-            .Select(f => f.LoginThemeId)
-            .ToListAsync(ct);
-    }
-
-    public async Task<(
-        IReadOnlyList<LoginTheme> Items,
-        int TotalCount
-    )> GetFavoriteThemesPagedAsync(
-        Guid adminId,
-        int page,
-        int pageSize,
-        CancellationToken ct = default
-    )
-    {
-        var query = _dbContext
-            .TenantThemeFavorites.Where(f => f.AdminId == adminId)
-            .Join(
-                _dbContext.LoginThemes.Where(t => t.IsActive),
-                f => f.LoginThemeId,
-                t => t.Id,
-                (f, t) => t
-            )
-            .OrderByDescending(t => t.LikeCount);
-
-        var totalCount = await query.CountAsync(ct);
-        var items = await query
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .AsNoTracking()
-            .ToListAsync(ct);
-
-        return (items, totalCount);
-    }
-
-    // ─── Apply Log ─────────────────────────────────────────
-
-    public async Task AddApplyLogAsync(ThemeApplyLog log, CancellationToken ct = default)
-    {
-        await _dbContext.ThemeApplyLogs.AddAsync(log, ct);
-    }
-
-    public async Task<string?> GetCurrentThemeSlugAsync(
-        Guid tenantId,
-        CancellationToken ct = default
-    )
-    {
-        return await _dbContext
-            .ThemeApplyLogs.Where(l => l.TenantId == tenantId)
-            .OrderByDescending(l => l.AppliedAt)
-            .Select(l => l.ThemeSlug)
-            .FirstOrDefaultAsync(ct);
-    }
-
-    // ─── Validation ────────────────────────────────────────
-
-    public async Task<bool> SlugExistsAsync(
-        string slug,
-        Guid? excludeId = null,
-        CancellationToken ct = default
-    )
-    {
-        var query = _dbContext.LoginThemes.Where(t => t.Slug == slug);
-        if (excludeId.HasValue)
-            query = query.Where(t => t.Id != excludeId.Value);
-
-        return await query.AnyAsync(ct);
-    }
-
-    // ─── Purchases ─────────────────────────────────────────
-
-    public async Task<HashSet<Guid>> GetPurchasedThemeIdsAsync(
-        Guid tenantId,
-        CancellationToken ct = default
-    )
-    {
-        var ids = await _dbContext
-            .LoginThemePurchases.Where(p => p.TenantId == tenantId && !p.IsRefunded && !p.IsDeleted)
-            .Select(p => p.LoginThemeId)
-            .ToListAsync(ct);
-
-        return ids.ToHashSet();
-    }
-
-    public async Task<LoginThemePurchase?> GetPurchaseAsync(
-        Guid tenantId,
-        Guid themeId,
-        CancellationToken ct = default
-    )
-    {
-        return await _dbContext.LoginThemePurchases.FirstOrDefaultAsync(
-            p => p.TenantId == tenantId && p.LoginThemeId == themeId && !p.IsRefunded,
-            ct
-        );
-    }
-
-    public async Task AddPurchaseAsync(LoginThemePurchase purchase, CancellationToken ct = default)
-    {
-        await _dbContext.LoginThemePurchases.AddAsync(purchase, ct);
     }
 }

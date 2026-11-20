@@ -9,6 +9,10 @@ namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 /// </summary>
 public class AvailabilityWindowConfiguration : IEntityTypeConfiguration<AvailabilityWindow>
 {
+    /// <summary>
+    /// Configures the database schema and indexes for <see cref="AvailabilityWindow"/>.
+    /// </summary>
+    /// <param name="builder">Entity type builder for <see cref="AvailabilityWindow"/>.</param>
     public void Configure(EntityTypeBuilder<AvailabilityWindow> builder)
     {
         builder.ToTable("AvailabilityWindows");

@@ -1,3 +1,4 @@
+using AstraFlow.Security;
 using CRM.Domain.Enums;
 
 namespace CRM.Application.DTOs.Accounts;
@@ -15,7 +16,7 @@ public sealed record CrmAccountDto(
     string? PreferredCurrencyCode,
     string? OwnerUserId,
     string? OwnerTeamId,
-    string? CommercialNotes,
+    [property: AstraSensitive] string? CommercialNotes,
     int LinkedContactsCount,
     int ActiveOpportunitiesCount,
     string RowVersion,

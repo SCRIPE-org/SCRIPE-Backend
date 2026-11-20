@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using CustomFields.Domain.Entities;
 using CustomFields.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -142,10 +142,9 @@ public class OptionSetModelConfigurationTests
 
         foreach (var name in new[] { "Key", "LabelEn", "LabelAr", "Color", "IconKey" })
         {
-            item.FindProperty(name)!
-                .GetMaxLength()
+            (item.FindProperty(name)!.GetMaxLength() == option.FindProperty(name)!.GetMaxLength())
                 .Should()
-                .Be(option.FindProperty(name)!.GetMaxLength(), name);
+                .BeTrue(name);
         }
     }
 }

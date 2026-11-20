@@ -1,6 +1,7 @@
 using System.Reflection;
 using Core.Infrastructure.BackgroundJobs;
 using CRM.Infrastructure.BackgroundJobs;
+using DataTransfer.Infrastructure.BackgroundJobs;
 using Finance.Infrastructure.BackgroundJobs;
 using Hangfire;
 using Hangfire.MemoryStorage;

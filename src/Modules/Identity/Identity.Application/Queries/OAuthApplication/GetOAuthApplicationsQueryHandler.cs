@@ -16,6 +16,12 @@ public sealed class GetOAuthApplicationsQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetOAuthApplicationsQueryHandler"/>.
+    /// </summary>
+    /// <param name="repository">Repository for querying OAuth/SAML application entities.</param>
+    /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     public GetOAuthApplicationsQueryHandler(
         IOAuthApplicationRepository repository,
         IIdEncryptionService idEncryption,
@@ -27,6 +33,12 @@ public sealed class GetOAuthApplicationsQueryHandler
         _currentUser = currentUser;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetOAuthApplicationsQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<PagedResult<OAuthApplicationListResponse>>> Handle(
         GetOAuthApplicationsQuery request,
         CancellationToken ct

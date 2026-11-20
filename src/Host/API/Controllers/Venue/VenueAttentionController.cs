@@ -18,6 +18,7 @@ namespace API.Controllers;
 [EnableRateLimiting("per-user")]
 public sealed class VenueAttentionController(ISender mediator) : ControllerBase
 {
+    /// <summary>Gets paginated operational attention signals for the Venue workspace.</summary>
     [HttpGet]
     [PermissionRequired("venue-attention.view")]
     public async Task<IActionResult> Get(
@@ -27,8 +28,10 @@ public sealed class VenueAttentionController(ISender mediator) : ControllerBase
         CancellationToken ct = default
     )
     {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
         var result = await mediator.Send(
-            new GetVenueAttentionSignalsQuery(page, Math.Min(pageSize, 100), kind),
+            new GetVenueAttentionSignalsQuery(page, pageSize, kind),
             ct
         );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

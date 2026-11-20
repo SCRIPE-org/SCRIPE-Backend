@@ -146,7 +146,7 @@ public class EntityReferenceValueTypeHandlerTests
             .Parse(Json($$"""{"entityTypeKey":"{{StaffKey}}","entityId":"enc:abc"}"""));
 
         wasExtractable.Should().BeTrue();
-        var input = scalar.Should().BeOfType<EntityReferenceInput>().Subject;
+        var input = scalar.Should().BeOfTypeAndWhich<EntityReferenceInput>().Subject;
         input.EntityTypeKey.Should().Be(StaffKey);
         input.EncryptedEntityId.Should().Be("enc:abc");
     }
@@ -262,7 +262,7 @@ public class EntityReferenceValueTypeHandlerTests
             );
 
         result.IsSuccess.Should().BeTrue();
-        var value = result.Value.Should().BeOfType<EntityReferenceValue>().Subject;
+        var value = result.Value.Should().BeOfTypeAndWhich<EntityReferenceValue>().Subject;
         value.EntityId.Should().Be(id);
         // The registry's own casing, not the caller's -- so two writes of the same target through
         // differently-cased keys produce the same stored row and the same index entry.
@@ -414,7 +414,7 @@ public class EntityReferenceValueTypeHandlerTests
 
         var projected = handler.Project(Reader(targetKey, targetId));
 
-        var projection = projected.Should().BeOfType<EntityReferenceProjection>().Subject;
+        var projection = projected.Should().BeOfTypeAndWhich<EntityReferenceProjection>().Subject;
         projection.EntityTypeKey.Should().Be(AllowedKey);
         projection.EntityId.Should().Be("enc:" + id);
         // And never the raw Guid: a client must not be able to read another module's primary key off
@@ -438,7 +438,7 @@ public class EntityReferenceValueTypeHandlerTests
         projected.Should().NotBeNull();
         projected
             .Should()
-            .BeOfType<EntityReferenceProjection>()
+            .BeOfTypeAndWhich<EntityReferenceProjection>()
             .Which.EntityId.Should()
             .Be("enc:" + id);
     }

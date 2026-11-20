@@ -17,9 +17,13 @@ public class AuthSessionCleanupJob(
     ILogger<AuthSessionCleanupJob> logger
 ) : IAutoRegisteredJob
 {
+    /// <inheritdoc />
     public string JobId => "identity-auth-session-cleanup";
+
+    /// <inheritdoc />
     public string CronExpression => "*/15 * * * *"; // Every 15 minutes
 
+    /// <inheritdoc />
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
         // Clean up expired QR sessions

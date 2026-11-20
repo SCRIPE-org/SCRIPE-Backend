@@ -1,9 +1,11 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mapper;
-using AwesomeAssertions;
+using AstraFlow.Testing;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Media.Application.DTOs;
+using Media.Application.Mapping;
 using Media.Application.Queries;
 using Media.Domain.Entities;
 using Media.Domain.Interfaces;
@@ -17,13 +19,13 @@ public sealed class GetMediasByIdQueryHandlerTests
 {
     private readonly IMediasRepository _repository = Substitute.For<IMediasRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly SecureIdMapper _ids = new(new TestSecureIdCodec());
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly GetMediasByIdQueryHandler _handler;
 
     public GetMediasByIdQueryHandlerTests()
     {
-        _handler = new GetMediasByIdQueryHandler(_repository, _idEncryption, _mapper, _l);
+        _handler = new GetMediasByIdQueryHandler(_repository, _idEncryption, _ids, _l);
     }
 
     [Fact]
@@ -33,20 +35,12 @@ public sealed class GetMediasByIdQueryHandlerTests
         var query = new GetMediasByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid };
-        var expectedResponse = new MediasResponse(
-            query.Id,
-            "Media",
-            null,
-            true,
-            DateTime.UtcNow,
-            null
-        );
+        var expectedResponse = existingEntity.ToResponse(_ids);
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(existingEntity);
-        _mapper.Map<MediasResponse>(existingEntity).Returns(expectedResponse);
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);

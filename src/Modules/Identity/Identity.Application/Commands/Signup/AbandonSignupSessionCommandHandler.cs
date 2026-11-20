@@ -26,6 +26,9 @@ public sealed class AbandonSignupSessionCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILogger<AbandonSignupSessionCommandHandler> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AbandonSignupSessionCommandHandler"/> class.
+    /// </summary>
     public AbandonSignupSessionCommandHandler(
         ISignupSessionRepository sessions,
         ITenantRepository tenantRepository,
@@ -39,6 +42,9 @@ public sealed class AbandonSignupSessionCommandHandler
         _logger = logger;
     }
 
+    /// <summary>
+    /// Handles the abandon signup session operation.
+    /// </summary>
     public async Task<Result> Handle(AbandonSignupSessionCommand request, CancellationToken ct)
     {
         var session = await _sessions.GetByRefAsync(request.SignupRef, ct);

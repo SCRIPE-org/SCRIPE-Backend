@@ -21,6 +21,14 @@ public sealed class GetAdminRolesQueryHandler
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetAdminRolesQueryHandler"/>.
+    /// </summary>
+    /// <param name="adminRepository">Repository for querying administrator entities.</param>
+    /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
+    /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
+    /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
+    /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
     public GetAdminRolesQueryHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
@@ -36,6 +44,12 @@ public sealed class GetAdminRolesQueryHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetAdminRolesQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<List<AdminRoleResponse>>> Handle(
         GetAdminRolesQuery request,
         CancellationToken ct
@@ -67,26 +81,34 @@ public sealed class GetAdminRolesQueryHandler
         );
         if (accessibleTenantIds != null)
         {
-            var adminTenantIds = admin
-                .AdminRoles.Where(ar => ar.TenantId.HasValue)
-                .Select(ar => ar.TenantId.GetValueOrDefault())
-                .ToList();
-
-            if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
+            if (accessibleTenantIds.Count == 0)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
             }
 
+            var adminTenantIds = admin
+                .AdminRoles.Where(ar => !ar.IsDeleted && ar.TenantId.HasValue)
+                .Select(ar => ar.TenantId!.Value)
+                .ToList();
+
             if (
-                adminTenantIds.Count > 0
-                && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid))
+                adminTenantIds.Count == 0
+                || !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid))
             )
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
             }
         }
 
-        var activeRoles = admin.AdminRoles.Where(ar => !ar.IsDeleted).ToList();
+        var activeRoles = admin
+            .AdminRoles.Where(ar =>
+                !ar.IsDeleted
+                && (
+                    accessibleTenantIds == null
+                    || (ar.TenantId.HasValue && accessibleTenantIds.Contains(ar.TenantId.Value))
+                )
+            )
+            .ToList();
         return _mapper.Map<List<AdminRoleResponse>>(activeRoles);
     }
 }

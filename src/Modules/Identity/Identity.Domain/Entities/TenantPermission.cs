@@ -11,7 +11,10 @@ namespace Identity.Domain.Entities;
 /// </summary>
 public class TenantPermission : AuditableEntity<Guid>
 {
+    /// <summary>Identifier of the tenant granted this permission.</summary>
     public Guid TenantId { get; set; }
+
+    /// <summary>Identifier of the granted permission.</summary>
     public Guid PermissionId { get; set; }
 
     /// <summary>
@@ -27,6 +30,9 @@ public class TenantPermission : AuditableEntity<Guid>
     public DateTime AssignedAt { get; set; }
 
     // Navigation properties
+    /// <summary>Navigation property to the owning tenant.</summary>
     public virtual Tenant Tenant { get; set; } = null!;
+
+    /// <summary>Navigation property to the assigned permission.</summary>
     public virtual Permission Permission { get; set; } = null!;
 }

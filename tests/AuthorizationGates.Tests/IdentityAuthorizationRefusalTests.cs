@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -6,6 +6,8 @@ using Identity.Application.Abstractions;
 using Identity.Application.Commands.IdentityContext;
 using Identity.Application.Commands.Menu;
 using Identity.Application.Commands.Tenant;
+using Identity.Application.Queries.Tenant;
+using Identity.Application.Queries.Workspace;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using NSubstitute;
@@ -487,4 +489,249 @@ public sealed class IdentityAuthorizationRefusalTests
         ICurrentUser caller,
         ITenantMenuOverrideRepository overrides
     ) => new(overrides, caller, Substitute.For<IIdentityUnitOfWork>(), _l);
+
+    // ── Workspace enumeration ──────────────────────────────────────────────────
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(GetAllWorkspacesQueryHandler),
+        "menus.view (or SuperAdmin) gates GetAllWorkspacesQueryHandler against unprivileged callers"
+    )]
+    public async Task GetAllWorkspaces_ShouldRefuse_WhenCallerLacksMenusViewPermission()
+    {
+        var caller = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
+
+        var workspaces = Substitute.For<IWorkspaceRepository>();
+        var menuItems = Substitute.For<IMenuItemRepository>();
+        var handler = new GetAllWorkspacesQueryHandler(workspaces, menuItems, caller, _enc, _l);
+
+        var result = await handler.Handle(
+            new GetAllWorkspacesQuery(IncludeDisabled: true),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        result.Error.Message.Should().Be("auth.forbidden");
+        await workspaces.DidNotReceive().GetAllAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GetAllWorkspaces_ShouldExcludeDisabledWorkspaces_WhenRegularAdminWithMenusViewPassesIncludeDisabled()
+    {
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("menus.view");
+
+        var workspaces = Substitute.For<IWorkspaceRepository>();
+        workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns(new List<Workspace>());
+        var menuItems = Substitute.For<IMenuItemRepository>();
+        menuItems.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns(new List<MenuItem>());
+
+        var handler = new GetAllWorkspacesQueryHandler(workspaces, menuItems, caller, _enc, _l);
+
+        var result = await handler.Handle(
+            new GetAllWorkspacesQuery(IncludeDisabled: true),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        await workspaces.Received(1).GetAllEnabledAsync(Arg.Any<CancellationToken>());
+        await workspaces.DidNotReceive().GetAllAsync(Arg.Any<CancellationToken>());
+        await menuItems.Received(1).GetAllActiveAsync(Arg.Any<CancellationToken>());
+        await menuItems.DidNotReceive().GetAllIncludingInactiveAsync(Arg.Any<CancellationToken>());
+    }
+
+    // ── Switchable tenant discovery ────────────────────────────────────────────
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(GetSwitchableTenantsQueryHandler),
+        "tenants.drill_down gates GetSwitchableTenantsQueryHandler against unprivileged callers"
+    )]
+    public async Task GetSwitchableTenants_ShouldRefuse_WhenCallerLacksDrillDownPermission()
+    {
+        var caller = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
+
+        var tenants = Substitute.For<ITenantRepository>();
+        var hierarchy = Substitute.For<ITenantHierarchyService>();
+        var grants = Substitute.For<IOperationalScopeGrantRepository>();
+        var handler = new GetSwitchableTenantsQueryHandler(
+            tenants,
+            hierarchy,
+            grants,
+            _enc,
+            caller,
+            _l
+        );
+
+        var result = await handler.Handle(
+            new GetSwitchableTenantsQuery(null, 1, 50),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        result.Error.Message.Should().Be("auth.forbidden");
+        await tenants
+            .DidNotReceiveWithAnyArgs()
+            .GetSwitchablePagedAsync(default, default, default, default, default);
+    }
+
+    [Fact]
+    public async Task GetSwitchableTenants_ShouldReturnEmptyPage_WhenProtectedAdminHasNoActiveGrants()
+    {
+        var caller = FakeCurrentUser.SystemProtectedAdmin().WithId(CallerId);
+
+        var tenants = Substitute.For<ITenantRepository>();
+        var hierarchy = Substitute.For<ITenantHierarchyService>();
+        var grants = Substitute.For<IOperationalScopeGrantRepository>();
+        grants
+            .GetActiveTenantContextTargetIdsAsync(CallerId, Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<Guid>());
+        var handler = new GetSwitchableTenantsQueryHandler(
+            tenants,
+            hierarchy,
+            grants,
+            _enc,
+            caller,
+            _l
+        );
+
+        var result = await handler.Handle(
+            new GetSwitchableTenantsQuery(null, 1, 50),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Items.Should().BeEmpty();
+        result.Value.TotalCount.Should().Be(0);
+    }
+
+    // ── Tenant settings self-edit quota/audit refusal ─────────────────────────
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(UpdateTenantSettingsCommandHandler),
+        "tenants.update and platform ownership guard refuse unauthorized callers and tenant self-edits of quota/audit settings"
+    )]
+    public async Task UpdateTenantSettings_ShouldRefuse_WhenTenantSelfEditsPlatformOwnedQuotaOrAuditFields()
+    {
+        var tenant = new Tenant
+        {
+            Id = TenantA,
+            Code = "ORG_A",
+            Name = "Org A",
+            IsActive = true,
+            Settings = new TenantSettings
+            {
+                TenantId = TenantA,
+                MaxAdmins = 5,
+                AuditEnabled = true,
+                AuditRetentionDays = 90,
+            },
+        };
+        var tenants = Substitute.For<ITenantRepository>();
+        tenants.GetByIdWithSettingsAsync(TenantA, Arg.Any<CancellationToken>()).Returns(tenant);
+        var dataScope = Substitute.For<IDataScopeService>();
+        dataScope
+            .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)[TenantA]);
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+
+        // 1. Missing tenants.update refuses before loading the tenant.
+        var noPermCaller = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
+        var noPermHandler = new UpdateTenantSettingsCommandHandler(
+            tenants,
+            _enc,
+            dataScope,
+            uow,
+            Substitute.For<AstraFlow.Mediator.IPublisher>(),
+            noPermCaller,
+            _l
+        );
+        var noPermResult = await noPermHandler.Handle(
+            new UpdateTenantSettingsCommand(_enc.Encrypt(TenantA), CompanyName: "X"),
+            CancellationToken.None
+        );
+        noPermResult.IsSuccess.Should().BeFalse();
+        noPermResult.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await tenants.DidNotReceiveWithAnyArgs().GetByIdWithSettingsAsync(default, default);
+
+        // 2. Tenant caller WITH tenants.update cannot self-raise quotas or disable audit.
+        var tenantCaller = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("tenants.update");
+        var handler = new UpdateTenantSettingsCommandHandler(
+            tenants,
+            _enc,
+            dataScope,
+            uow,
+            Substitute.For<AstraFlow.Mediator.IPublisher>(),
+            tenantCaller,
+            _l
+        );
+
+        var result = await handler.Handle(
+            new UpdateTenantSettingsCommand(_enc.Encrypt(TenantA), MaxAdmins: 999),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateTenantSettings_ShouldSucceed_WhenPlatformAdminChangesQuotas()
+    {
+        var tenant = new Tenant
+        {
+            Id = TenantA,
+            Code = "ORG_A",
+            Name = "Org A",
+            IsActive = true,
+            Settings = new TenantSettings
+            {
+                TenantId = TenantA,
+                MaxAdmins = 5,
+                AuditEnabled = true,
+                AuditRetentionDays = 90,
+            },
+        };
+        var tenants = Substitute.For<ITenantRepository>();
+        tenants.GetByIdWithSettingsAsync(TenantA, Arg.Any<CancellationToken>()).Returns(tenant);
+        var dataScope = Substitute.For<IDataScopeService>();
+        dataScope
+            .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)null);
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        var platformCaller = FakeCurrentUser
+            .SystemProtectedAdmin()
+            .WithId(CallerId)
+            .WithPermissions("tenants.update");
+
+        var handler = new UpdateTenantSettingsCommandHandler(
+            tenants,
+            _enc,
+            dataScope,
+            uow,
+            Substitute.For<AstraFlow.Mediator.IPublisher>(),
+            platformCaller,
+            _l
+        );
+
+        var result = await handler.Handle(
+            new UpdateTenantSettingsCommand(_enc.Encrypt(TenantA), MaxAdmins: 999),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        tenant.Settings.MaxAdmins.Should().Be(999);
+        await uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
 }

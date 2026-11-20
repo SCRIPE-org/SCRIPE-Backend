@@ -1,6 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Xunit;
 
 namespace API.IntegrationTests.Controllers;

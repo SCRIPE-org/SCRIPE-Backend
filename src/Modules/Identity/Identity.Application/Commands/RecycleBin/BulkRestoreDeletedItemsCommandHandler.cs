@@ -3,32 +3,14 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.RecycleBin;
 
 /// <summary>
-/// Command payload record used to execute state changes for bulk restore deleted items command.
-/// Contains fields such as RequiredFeatureName, EntityType.
-/// </summary>
-public sealed record BulkRestoreDeletedItemsCommand(List<BulkRestoreItem> Items)
-    : ICommand<int>,
-        IRequireFeature,
-        Core.Application.Idempotency.IIdempotentCommand
-{
-    public string? IdempotencyKey { get; init; } =
-        Core.Application.Idempotency.IdempotencyContext.ResolveAmbientKey();
-    public string RequiredFeatureName => "Identity.RecycleBin.Enabled";
-}
-
-/// <summary>
-/// Defines utility methods and parameters for the Bulk Restore Item component within the identity, billing, or system layers.
-/// </summary>
-public sealed record BulkRestoreItem(string EntityType, string Id, bool RestoreAdmins = false);
-
-/// <summary>
-/// Handler for BulkRestoreDeletedItemsCommand.
-/// Restores multiple soft-deleted entities, returns the count of items successfully restored.
+/// Handler for <see cref="BulkRestoreDeletedItemsCommand"/>.
+/// Restores multiple soft-deleted entities and returns the count of items successfully restored.
 /// </summary>
 public sealed class BulkRestoreDeletedItemsCommandHandler
     : IRequestHandler<BulkRestoreDeletedItemsCommand, Result<int>>
@@ -38,13 +20,18 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IDataScopeService? _dataScopeService;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BulkRestoreDeletedItemsCommandHandler"/> class.
+    /// </summary>
     public BulkRestoreDeletedItemsCommandHandler(
         IRecycleBinRepository recycleBinRepository,
         IIdEncryptionService idEncryption,
         IAdminPermissionCache permissionCache,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IDataScopeService? dataScopeService = null
     )
     {
         _recycleBinRepository = recycleBinRepository;
@@ -52,8 +39,12 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
         _permissionCache = permissionCache;
         _currentUser = currentUser;
         _l = localizer;
+        _dataScopeService = dataScopeService;
     }
 
+    /// <summary>
+    /// Handles the bulk restore deleted items operation.
+    /// </summary>
     public async Task<Result<int>> Handle(
         BulkRestoreDeletedItemsCommand request,
         CancellationToken ct
@@ -68,6 +59,25 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
         // no tenant to scope by and is platform-admin only. See
         // SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-9.
         var callerTenantId = _currentUser.TenantId;
+        var isProtected = AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser);
+        if (!callerTenantId.HasValue && !isProtected)
+        {
+            if (_dataScopeService == null)
+            {
+                return AccountScopePolicyHelper.Forbidden(_l);
+            }
+
+            var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+                "recycle_bin.restore",
+                ct
+            );
+            if (accessibleTenantIds == null || accessibleTenantIds.Count == 0)
+            {
+                return AccountScopePolicyHelper.Forbidden(_l);
+            }
+
+            callerTenantId = accessibleTenantIds[0];
+        }
 
         foreach (var item in request.Items)
         {
@@ -79,7 +89,12 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
             var entityType = item.EntityType.ToLowerInvariant();
             var result = entityType switch
             {
-                "tenant" => await RestoreTenantWithCascadeAsync(id, callerTenantId, ct),
+                "tenant" => await RestoreTenantWithCascadeAsync(
+                    id,
+                    callerTenantId,
+                    isProtected,
+                    ct
+                ),
                 "admin" => await RestoreAsync(() =>
                     _recycleBinRepository.RestoreAdminAsync(id, callerTenantId, ct)
                 ),
@@ -120,11 +135,12 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
     private async Task<bool> RestoreTenantWithCascadeAsync(
         Guid id,
         Guid? callerTenantId,
+        bool isProtected,
         CancellationToken ct
     )
     {
-        if (callerTenantId.HasValue)
-            return false; // Platform-admin only — see class remarks.
+        if (callerTenantId.HasValue || !isProtected)
+            return false; // System-protected platform admin only — see class remarks.
 
         var tenant = await _recycleBinRepository.RestoreTenantAsync(id, ct);
         if (tenant == null)

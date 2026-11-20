@@ -7,6 +7,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
 using Identity.Application.Commands.Auth;
+using Identity.Application.Queries.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -23,11 +24,14 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/account-setup")]
 [BelongsToModule("Auth")]
 [EnableRateLimiting("Login")] // Strict rate limiting to prevent brute-force
-public class AccountSetupController : ControllerBase
+public sealed class AccountSetupController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="AccountSetupController"/>.
+    /// </summary>
     public AccountSetupController(ISender mediator, ILocalizer localizer)
     {
         _mediator = mediator;
@@ -109,7 +113,7 @@ public class AccountSetupController : ControllerBase
             return this.BadRequestError(result.Value.ErrorMessage ?? "Account setup failed.");
         }
 
-        return Ok(result.Value);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -133,25 +137,9 @@ public class AccountSetupController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return Ok(new { success = true, message = _l["auth.setupEmailResent"] });
+        return this.ToIdempotentOkResult(
+            result,
+            new { success = true, message = _l["auth.setupEmailResent"] }
+        );
     }
 }
-
-/// <summary>
-/// Request DTO for account activation.
-/// </summary>
-public sealed record ActivateAccountRequest(
-    string Token,
-    string Password,
-    string ConfirmPassword,
-    string? FirstName = null,
-    string? LastName = null,
-    string? PhoneNumber = null,
-    string? ProfileImageUrl = null,
-    Dictionary<string, object?>? CustomFieldValues = null
-);
-
-/// <summary>
-/// Request DTO for resending setup email.
-/// </summary>
-public sealed record ResendSetupEmailRequest(string AdminId);

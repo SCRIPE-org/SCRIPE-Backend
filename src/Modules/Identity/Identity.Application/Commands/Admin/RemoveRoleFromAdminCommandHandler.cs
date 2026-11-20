@@ -26,6 +26,9 @@ public sealed class RemoveRoleFromAdminCommandHandler
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RemoveRoleFromAdminCommandHandler"/> class.
+    /// </summary>
     public RemoveRoleFromAdminCommandHandler(
         IAdminRepository adminRepository,
         IRoleRepository roleRepository,
@@ -49,6 +52,9 @@ public sealed class RemoveRoleFromAdminCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the remove role from admin operation.
+    /// </summary>
     public async Task<Result<bool>> Handle(RemoveRoleFromAdminCommand request, CancellationToken ct)
     {
         var adminId = _idEncryption.TryDecrypt(request.AdminId);
@@ -104,8 +110,29 @@ public sealed class RemoveRoleFromAdminCommandHandler
         if (assignment == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("roleAssignment"));
 
-        // Last SuperAdmin protection: check if removing a *_SUPER_ADMIN role would leave none
-        var role = await _roleRepository.GetByIdAsync(roleId.Value, ct);
+        if (admin.IsProtected && !_currentUser.IsSystemProtectedAdmin)
+            return AccountScopePolicyHelper.Forbidden(_l);
+
+        // Last SuperAdmin protection & caller privilege validation
+        var role =
+            await _roleRepository.GetByIdAsync(roleId.Value, ct)
+            ?? await _roleRepository.GetByIdIgnoringFiltersAsync(roleId.Value, ct);
+        if (role != null)
+        {
+            var guardResult = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
+                _roleRepository,
+                _adminRepository,
+                _currentUser,
+                [role],
+                _l,
+                ct
+            );
+            if (guardResult.IsFailure)
+            {
+                return guardResult.Error;
+            }
+        }
+
         if (role != null && role.Code.EndsWith("_SUPER_ADMIN", StringComparison.OrdinalIgnoreCase))
         {
             // Count other admins with this role (excluding current admin being modified)

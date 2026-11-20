@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Core.Domain.Abstractions;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
@@ -45,4 +46,19 @@ public interface ICrmSalesActivityRepository : IRepository<CrmSalesActivity, Gui
         Guid? opportunityId,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Gets a paged list of activities scoped by tenant, unlinked actor ownership, and D4 parent visibility predicates.
+    /// </summary>
+    Task<(IReadOnlyList<CrmSalesActivity> Items, int TotalCount)> GetPagedVisibleActivitiesAsync(
+        int page,
+        int pageSize,
+        Guid tenantId,
+        Guid callerUserId,
+        Expression<Func<CrmLead, bool>> leadVisibility,
+        Expression<Func<CrmAccountPartyRef, bool>> accountVisibility,
+        Expression<Func<CrmOpportunity, bool>> oppVisibility,
+        SalesActivityKind? activityKind = null,
+        CancellationToken ct = default
+    ) => GetPagedActivitiesAsync(page, pageSize, null, null, null, activityKind, ct);
 }

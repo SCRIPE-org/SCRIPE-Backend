@@ -23,10 +23,11 @@ namespace API.Controllers;
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
-public class SchedulableResourcesController : ControllerBase
+public sealed class SchedulableResourcesController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>Initializes a new instance of <see cref="SchedulableResourcesController"/>.</summary>
     public SchedulableResourcesController(ISender mediator)
     {
         _mediator = mediator;
@@ -49,8 +50,8 @@ public class SchedulableResourcesController : ControllerBase
         CancellationToken ct = default
     )
     {
-        // P5.3: Cap pageSize to prevent abuse
-        pageSize = Math.Min(pageSize, 100);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
 
         var profileIds = facilityResourceProfileIds
             ?.SelectMany(value =>
@@ -120,7 +121,11 @@ public class SchedulableResourcesController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return Created($"/api/v1/schedulable-resources/{result.Value}", new { id = result.Value });
+        return this.ToIdempotentCreatedResult(
+            result,
+            $"/api/v1/schedulable-resources/{result.Value}",
+            new { id = result.Value }
+        );
     }
 
     /// <summary>
@@ -128,7 +133,7 @@ public class SchedulableResourcesController : ControllerBase
     /// </summary>
     [HttpPut("{id}")]
     [PermissionRequired("schedulable-resources.update")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateSchedulableResource(
         string id,
@@ -156,12 +161,7 @@ public class SchedulableResourcesController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return NoContent();
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -169,7 +169,7 @@ public class SchedulableResourcesController : ControllerBase
     /// </summary>
     [HttpDelete("{id}")]
     [PermissionRequired("schedulable-resources.delete")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteSchedulableResource(
         string id,
@@ -179,7 +179,7 @@ public class SchedulableResourcesController : ControllerBase
         var command = new DeleteSchedulableResourceCommand(id);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>Get the full publication checklist for a schedulable resource.</summary>
@@ -201,7 +201,7 @@ public class SchedulableResourcesController : ControllerBase
     /// <summary>Publish a schedulable resource for operational scheduling.</summary>
     [HttpPost("{id}/publish")]
     [PermissionRequired("schedulable-resources.update")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -213,11 +213,6 @@ public class SchedulableResourcesController : ControllerBase
         var command = new PublishSchedulableResourceCommand(id);
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return NoContent();
+        return this.ToIdempotentOkResult(result);
     }
 }

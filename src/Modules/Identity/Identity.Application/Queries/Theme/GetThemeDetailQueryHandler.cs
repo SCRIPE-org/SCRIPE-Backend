@@ -19,6 +19,12 @@ public sealed class GetThemeDetailQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetThemeDetailQueryHandler"/>.
+    /// </summary>
+    /// <param name="themeRepo">Repository for querying login theme marketplace items.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="featureChecker">Service for evaluating tenant feature flag enablement.</param>
     public GetThemeDetailQueryHandler(
         ILoginThemeRepository themeRepo,
         ICurrentUser currentUser,
@@ -30,6 +36,12 @@ public sealed class GetThemeDetailQueryHandler
         _featureChecker = featureChecker;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetThemeDetailQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<ThemeDetailDto>> Handle(
         GetThemeDetailQuery request,
         CancellationToken ct

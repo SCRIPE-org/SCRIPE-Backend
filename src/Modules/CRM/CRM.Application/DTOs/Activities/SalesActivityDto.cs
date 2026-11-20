@@ -1,3 +1,4 @@
+using AstraFlow.Security;
 using CRM.Domain.Enums;
 
 namespace CRM.Application.DTOs.Activities;
@@ -14,7 +15,7 @@ public sealed record SalesActivityDto(
     string? PartyId,
     SalesActivityKind ActivityKind,
     string Summary,
-    string? BodyText,
+    [property: AstraSensitive] string? BodyText,
     string? WorkItemRefId,
     string? WorkItemStatus,
     string? CommunicationRefId,

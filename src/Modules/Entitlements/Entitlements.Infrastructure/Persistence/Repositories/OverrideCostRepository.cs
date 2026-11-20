@@ -22,7 +22,8 @@ public class OverrideCostRepository : IOverrideCostRepository
     )
     {
         return await _context
-            .OverrideCostAdjustments.AsNoTracking()
+            .OverrideCostAdjustments.IgnoreQueryFilters()
+            .AsNoTracking()
             .FirstOrDefaultAsync(a => a.OverrideId == overrideId && !a.IsDeleted, ct);
     }
 
@@ -32,10 +33,12 @@ public class OverrideCostRepository : IOverrideCostRepository
     )
     {
         return await _context
-            .OverrideCostAdjustments.AsNoTracking()
+            .OverrideCostAdjustments.IgnoreQueryFilters()
+            .AsNoTracking()
             .Where(a =>
                 _context
-                    .TenantFeatureOverrides.Where(o => o.TenantId == tenantId && !o.IsDeleted)
+                    .TenantFeatureOverrides.IgnoreQueryFilters()
+                    .Where(o => o.TenantId == tenantId && !o.IsDeleted)
                     .Select(o => o.Id)
                     .Contains(a.OverrideId) && !a.IsDeleted
             )
@@ -44,11 +47,10 @@ public class OverrideCostRepository : IOverrideCostRepository
 
     public async Task UpsertAsync(OverrideCostAdjustment adjustment, CancellationToken ct = default)
     {
-        // Include soft-deleted records to reuse the same row instead of creating duplicates
-        var existing = await _context.OverrideCostAdjustments.FirstOrDefaultAsync(
-            a => a.OverrideId == adjustment.OverrideId,
-            ct
-        );
+        // Include soft-deleted records and bypass tenant filters to reuse the same row safely.
+        var existing = await _context
+            .OverrideCostAdjustments.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(a => a.OverrideId == adjustment.OverrideId, ct);
 
         if (existing != null)
         {
@@ -66,10 +68,9 @@ public class OverrideCostRepository : IOverrideCostRepository
 
     public async Task DeleteAsync(Guid overrideId, CancellationToken ct = default)
     {
-        var existing = await _context.OverrideCostAdjustments.FirstOrDefaultAsync(
-            a => a.OverrideId == overrideId && !a.IsDeleted,
-            ct
-        );
+        var existing = await _context
+            .OverrideCostAdjustments.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(a => a.OverrideId == overrideId && !a.IsDeleted, ct);
 
         if (existing != null)
         {

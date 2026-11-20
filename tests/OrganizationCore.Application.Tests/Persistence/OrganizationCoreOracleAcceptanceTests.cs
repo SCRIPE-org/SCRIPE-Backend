@@ -1,3 +1,4 @@
+﻿using System.Text.RegularExpressions;
 using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using OrganizationCore.Domain.Entities;
@@ -9,7 +10,7 @@ namespace OrganizationCore.Application.Tests.Persistence;
 /// <summary>
 /// Runtime acceptance for OrganizationCore migrations and fuzzy retrieval on an isolated Oracle schema.
 /// </summary>
-public sealed class OrganizationCoreOracleAcceptanceTests
+public sealed partial class OrganizationCoreOracleAcceptanceTests
 {
     private const string ConnectionVariable = "SCRIPE_ORGCORE_ORACLE_TEST";
     private const string ApprovedUser = "SCRIPE_SHARED_SF_ORGCORE_TEST";
@@ -107,24 +108,14 @@ public sealed class OrganizationCoreOracleAcceptanceTests
             );
         }
 
-        if (
-            !System.Text.RegularExpressions.Regex.IsMatch(
-                connectionString,
-                @"(?i)Data Source\s*=\s*(localhost|127\.0\.0\.1|\[::1\])[:/]"
-            )
-        )
+        if (!MyRegex().IsMatch(connectionString))
         {
             throw new InvalidOperationException(
                 $"{ConnectionVariable} must connect to loopback only."
             );
         }
 
-        if (
-            !System.Text.RegularExpressions.Regex.IsMatch(
-                connectionString,
-                $@"(?i)User Id\s*=\s*{ApprovedUser}(?:;|$)"
-            )
-        )
+        if (!MyRegex1().IsMatch(connectionString))
         {
             throw new InvalidOperationException(
                 $"{ConnectionVariable} must use the dedicated {ApprovedUser} schema."
@@ -133,6 +124,18 @@ public sealed class OrganizationCoreOracleAcceptanceTests
 
         return connectionString;
     }
+
+    [GeneratedRegex(
+        @"(?i)Data Source\s*=\s*(localhost|127\.0\.0\.1|\[::1\])[:/]",
+        RegexOptions.Compiled
+    )]
+    private static partial Regex MyRegex();
+
+    [GeneratedRegex(
+        @"(?i)User Id\s*=\s*SCRIPE_SHARED_SF_ORGCORE_TEST(?:;|$)",
+        RegexOptions.Compiled
+    )]
+    private static partial Regex MyRegex1();
 }
 
 public sealed class OrganizationCoreOracleFactAttribute : FactAttribute

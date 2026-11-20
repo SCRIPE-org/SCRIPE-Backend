@@ -78,9 +78,12 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
                 _ => Core.Domain.Enums.WebhookScope.TenantOnly,
             };
 
+            Guid? resolvedTenantId =
+                CreateWebhookSubscriptionCommandHandler.ResolveEffectiveTenantId(_currentUser);
+
             // Validate scope permissions
             if (
-                _currentUser.TenantId is null
+                resolvedTenantId is null
                 && scope != Core.Domain.Enums.WebhookScope.PlatformOnly
                 && scope != Core.Domain.Enums.WebhookScope.AllTenants
             )
@@ -92,7 +95,7 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
                 );
 
             if (
-                _currentUser.TenantId is not null
+                resolvedTenantId is not null
                 && scope != Core.Domain.Enums.WebhookScope.TenantOnly
                 && scope != Core.Domain.Enums.WebhookScope.TenantWithChildren
             )

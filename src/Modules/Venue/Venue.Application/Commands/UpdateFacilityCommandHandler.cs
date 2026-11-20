@@ -8,10 +8,7 @@ using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Commands;
 
-/// <summary>Handler for UpdateFacilityCommand.</summary>
-/// <summary>
-/// Represents the UpdateFacilityCommandHandler type.
-/// </summary>
+/// <summary>Handler for <see cref="UpdateFacilityCommand"/>.</summary>
 public sealed class UpdateFacilityCommandHandler : IRequestHandler<UpdateFacilityCommand, Result>
 {
     private readonly IFacilityRepository _repository;
@@ -20,6 +17,9 @@ public sealed class UpdateFacilityCommandHandler : IRequestHandler<UpdateFacilit
     private readonly ILocalizer _l;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UpdateFacilityCommandHandler"/>.
+    /// </summary>
     public UpdateFacilityCommandHandler(
         IFacilityRepository repository,
         IIdEncryptionService idEncryption,
@@ -35,6 +35,9 @@ public sealed class UpdateFacilityCommandHandler : IRequestHandler<UpdateFacilit
         _scopeGuard = scopeGuard;
     }
 
+    /// <summary>
+    /// Updates an existing facility after enforcing scope and concurrency checks.
+    /// </summary>
     public async Task<Result> Handle(UpdateFacilityCommand request, CancellationToken ct)
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);

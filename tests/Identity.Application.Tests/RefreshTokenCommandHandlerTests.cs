@@ -1,9 +1,11 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
+using Identity.Application.DTOs.Admin;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using NSubstitute;
@@ -28,6 +30,7 @@ public sealed class RefreshTokenCommandHandlerTests
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider =
         Substitute.For<ISubscriptionStatusProvider>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+    private readonly IMapper _mapper = Substitute.For<IMapper>();
 
     private readonly RefreshTokenCommandHandler _handler;
 
@@ -54,6 +57,34 @@ public sealed class RefreshTokenCommandHandlerTests
     public RefreshTokenCommandHandlerTests()
     {
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
+        _mapper
+            .Map<AdminResponse>(Arg.Any<Admin>())
+            .Returns(call =>
+            {
+                var admin = call.Arg<Admin>();
+                return new AdminResponse(
+                    admin.Id.ToString(),
+                    admin.Username,
+                    admin.FirstName,
+                    admin.LastName,
+                    admin.PhoneNumber,
+                    admin.Email,
+                    admin.ProfileImageUrl,
+                    admin.IsActive,
+                    admin.LastLoginAt,
+                    admin.CreatedAt,
+                    admin.ModifiedAt,
+                    admin.Notes,
+                    Array.Empty<AdminRoleResponse>(),
+                    Array.Empty<string>(),
+                    admin.TenantId?.ToString(),
+                    null,
+                    admin.IsSuperAdmin,
+                    admin.IsProtected,
+                    admin.IsAccountActivated,
+                    admin.MustChangePassword
+                );
+            });
         _handler = new RefreshTokenCommandHandler(
             _refreshTokenRepository,
             _adminRepository,
@@ -64,7 +95,8 @@ public sealed class RefreshTokenCommandHandlerTests
             _permissionCache,
             _accountRevocationCache,
             _subscriptionStatusProvider,
-            _localizer
+            _localizer,
+            _mapper
         );
     }
 

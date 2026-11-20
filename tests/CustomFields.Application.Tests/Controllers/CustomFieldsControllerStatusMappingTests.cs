@@ -73,7 +73,7 @@ public sealed class CustomFieldsControllerStatusMappingTests
 
         var actionResult = await _controller.CreateCustomField(request, CancellationToken.None);
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
     }
 
@@ -101,7 +101,7 @@ public sealed class CustomFieldsControllerStatusMappingTests
             CancellationToken.None
         );
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
     }
 
@@ -118,7 +118,7 @@ public sealed class CustomFieldsControllerStatusMappingTests
             CancellationToken.None
         );
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
     }
 
@@ -135,7 +135,7 @@ public sealed class CustomFieldsControllerStatusMappingTests
 
         var actionResult = await _controller.GetCustomField("encrypted-id", CancellationToken.None);
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status404NotFound);
     }
 
@@ -150,7 +150,7 @@ public sealed class CustomFieldsControllerStatusMappingTests
 
         var actionResult = await _controller.GetCustomField("encrypted-id", CancellationToken.None);
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
     }
 
@@ -163,7 +163,7 @@ public sealed class CustomFieldsControllerStatusMappingTests
 
         var actionResult = await _controller.GetCustomField("encrypted-id", CancellationToken.None);
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
     }
 
@@ -192,7 +192,7 @@ public sealed class CustomFieldsControllerStatusMappingTests
 
         var actionResult = await _controller.CreateCustomField(request, CancellationToken.None);
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
     }
 
@@ -220,7 +220,7 @@ public sealed class CustomFieldsControllerStatusMappingTests
             CancellationToken.None
         );
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
     }
 }

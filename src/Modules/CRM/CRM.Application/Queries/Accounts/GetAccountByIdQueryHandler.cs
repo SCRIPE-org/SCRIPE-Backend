@@ -1,9 +1,11 @@
+using System.Linq.Expressions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
 using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
+using CRM.Application.Common;
 using CRM.Application.DTOs.Accounts;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
@@ -70,6 +72,16 @@ public sealed class GetAccountByIdQueryHandler
             );
         }
 
+        if (
+            !_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.accounts.read")
+        )
+        {
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.accounts.read."
+            );
+        }
+
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
         if (!decryptedId.HasValue || decryptedId.Value == Guid.Empty)
         {
@@ -124,40 +136,109 @@ public sealed class GetAccountByIdQueryHandler
             // Graceful fallback
         }
 
-        // 2. Resolve Linked Contacts
+        // 2. Resolve Linked Contacts (with D4 visibility + FLS masking + batch PartyKernel lookups)
+        var contactGrants =
+            await _visibilityPolicy.ResolveActiveGrantsAsync(
+                tenantId.Value,
+                callerUserId.Value,
+                DateTime.UtcNow,
+                CrmGrantEntityType.Contact,
+                ct
+            ) ?? activeGrants;
+        var contactVisibilityPred = _visibilityPolicy.BuildVisibilityPredicate<CrmContactPartyRef>(
+            tenantId.Value,
+            callerUserId.Value,
+            callerTeamIds,
+            contactGrants
+        );
+        Expression<Func<CrmContactPartyRef, bool>> baseContactPred = c =>
+            c.PrimaryAccountId == account.Id && c.TenantId == tenantId.Value && !c.IsDeleted;
+        var combinedContactPred = CrmDisplayNameResolutionHelper.CombineAnd(
+            baseContactPred,
+            contactVisibilityPred
+        );
+
         var (contactItems, _) = await _contactRepository.GetPagedAsync(
             1,
             100,
-            c => c.PrimaryAccountId == account.Id,
+            combinedContactPred,
             ct: ct
         );
+
+        var contactRestrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.contacts",
+            ct
+        );
+        var isEmailRestricted = contactRestrictedFields.Contains(
+            "email",
+            StringComparer.OrdinalIgnoreCase
+        );
+        var isPhoneRestricted = contactRestrictedFields.Contains(
+            "phone",
+            StringComparer.OrdinalIgnoreCase
+        );
+        var isJobTitleRestricted =
+            contactRestrictedFields.Contains("jobTitleSnapshot", StringComparer.OrdinalIgnoreCase)
+            || contactRestrictedFields.Contains("jobTitle", StringComparer.OrdinalIgnoreCase);
+        var isDeptRestricted =
+            contactRestrictedFields.Contains("departmentName", StringComparer.OrdinalIgnoreCase)
+            || contactRestrictedFields.Contains("department", StringComparer.OrdinalIgnoreCase);
+
+        var personPartyIds = contactItems
+            .Where(c => c.PersonPartyId != Guid.Empty)
+            .Select(c => c.PersonPartyId)
+            .Distinct()
+            .ToList();
+
+        IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto> personSummaries =
+            new Dictionary<Guid, CrmPartyMaskedSummaryDto>();
+        IReadOnlyDictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>> contactPointsByParty =
+            new Dictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>();
+        try
+        {
+            if (personPartyIds.Count > 0)
+            {
+                personSummaries = await CrmDisplayNameResolutionHelper.BatchResolvePartiesAsync(
+                    _partyReadService,
+                    personPartyIds,
+                    ct
+                );
+                if (!(isEmailRestricted && isPhoneRestricted))
+                {
+                    contactPointsByParty =
+                        await CrmDisplayNameResolutionHelper.BatchResolveContactPointsAsync(
+                            _partyReadService,
+                            personPartyIds,
+                            ct
+                        );
+                }
+            }
+        }
+        catch
+        {
+            // Graceful fallback
+        }
+
         var contactsDtoList = new List<CrmAccountContactItemDto>(contactItems.Count);
         foreach (var c in contactItems)
         {
-            CrmPartyMaskedSummaryDto? personSummary = null;
+            personSummaries.TryGetValue(c.PersonPartyId, out var personSummary);
             string? email = null;
             string? phone = null;
-            try
+            if (contactPointsByParty.TryGetValue(c.PersonPartyId, out var cps))
             {
-                personSummary = await _partyReadService.GetPartySummaryAsync(c.PersonPartyId, ct);
-                var contactPoints = await _partyReadService.GetPartyContactPointsAsync(
-                    c.PersonPartyId,
-                    ct
-                );
-                email = contactPoints
-                    .FirstOrDefault(cp =>
+                if (!isEmailRestricted)
+                {
+                    email = cps.FirstOrDefault(cp =>
                         cp.Kind.Equals("Email", StringComparison.OrdinalIgnoreCase)
-                    )
-                    ?.Value;
-                phone = contactPoints
-                    .FirstOrDefault(cp =>
+                    )?.Value;
+                }
+                if (!isPhoneRestricted)
+                {
+                    phone = cps.FirstOrDefault(cp =>
                         cp.Kind.Equals("Phone", StringComparison.OrdinalIgnoreCase)
-                    )
-                    ?.Value;
-            }
-            catch
-            {
-                // Graceful fallback
+                    )?.Value;
+                }
             }
 
             contactsDtoList.Add(
@@ -166,15 +247,15 @@ public sealed class GetAccountByIdQueryHandler
                     PersonPartyId: _idEncryption.Encrypt(c.PersonPartyId),
                     FullNameEn: personSummary?.LegalNameEn ?? $"Contact #{c.Id.ToString()[..8]}",
                     FullNameAr: personSummary?.LegalNameAr,
-                    JobTitle: c.JobTitleSnapshot,
-                    Department: c.DepartmentName,
+                    JobTitle: isJobTitleRestricted ? null : c.JobTitleSnapshot,
+                    Department: isDeptRestricted ? null : c.DepartmentName,
                     Email: email,
                     Phone: phone
                 )
             );
         }
 
-        // 3. Resolve Linked Opportunities
+        // 3. Resolve Linked Opportunities (with D4 visibility + FLS masking)
         var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
             "crm.opportunities",
             ct
@@ -184,10 +265,31 @@ public sealed class GetAccountByIdQueryHandler
             StringComparer.OrdinalIgnoreCase
         );
 
+        var oppGrants =
+            await _visibilityPolicy.ResolveActiveGrantsAsync(
+                tenantId.Value,
+                callerUserId.Value,
+                DateTime.UtcNow,
+                CrmGrantEntityType.Opportunity,
+                ct
+            ) ?? activeGrants;
+        var oppVisibilityPred = _visibilityPolicy.BuildVisibilityPredicate<CrmOpportunity>(
+            tenantId.Value,
+            callerUserId.Value,
+            callerTeamIds,
+            oppGrants
+        );
+        Expression<Func<CrmOpportunity, bool>> baseOppPred = o =>
+            o.AccountId == account.Id && o.TenantId == tenantId.Value && !o.IsDeleted;
+        var combinedOppPred = CrmDisplayNameResolutionHelper.CombineAnd(
+            baseOppPred,
+            oppVisibilityPred
+        );
+
         var (oppItems, _) = await _opportunityRepository.GetPagedAsync(
             1,
             100,
-            o => o.AccountId == account.Id,
+            combinedOppPred,
             ct: ct
         );
         var oppsDtoList = new List<CrmAccountOpportunityItemDto>(oppItems.Count);
@@ -203,7 +305,10 @@ public sealed class GetAccountByIdQueryHandler
                     Status: o.Status.ToString(),
                     EstimatedAmount: isFinancialsRestricted ? null : o.EstimatedAmount,
                     CurrencyCode: o.CurrencyCode,
-                    TargetCloseDate: o.TargetCloseDate
+                    TargetCloseDate: o.TargetCloseDate.HasValue
+                    && o.TargetCloseDate.Value.Year > 1900
+                        ? o.TargetCloseDate
+                        : null
                 )
             );
         }

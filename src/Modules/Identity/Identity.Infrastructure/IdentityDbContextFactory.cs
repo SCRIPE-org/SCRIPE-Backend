@@ -12,8 +12,16 @@ namespace Identity.Infrastructure;
 public abstract class BaseIdentityDbContextFactory<TContext> : IDesignTimeDbContextFactory<TContext>
     where TContext : DbContext
 {
+    /// <summary>
+    /// Database provider name handled by this design-time factory.
+    /// </summary>
     protected abstract string ProviderName { get; }
 
+    /// <summary>
+    /// Creates a design-time <typeparamref name="TContext"/> instance configured from host settings and environment overrides.
+    /// </summary>
+    /// <param name="args">Command-line arguments passed by EF Core design-time tooling.</param>
+    /// <returns>Configured <typeparamref name="TContext"/> instance.</returns>
     public TContext CreateDbContext(string[] args)
     {
         var environment =
@@ -109,6 +117,11 @@ public abstract class BaseIdentityDbContextFactory<TContext> : IDesignTimeDbCont
             )!;
     }
 
+    /// <summary>
+    /// Configures the EF Core provider options for <typeparamref name="TContext"/>.
+    /// </summary>
+    /// <param name="optionsBuilder">The EF Core options builder.</param>
+    /// <param name="connectionString">Resolved database connection string.</param>
     protected abstract void ConfigureOptions(
         DbContextOptionsBuilder optionsBuilder,
         string connectionString
@@ -139,68 +152,5 @@ public abstract class BaseIdentityDbContextFactory<TContext> : IDesignTimeDbCont
         }
 
         return current;
-    }
-}
-
-/// <summary>
-/// Defines utility methods and parameters for the Sql Server Identity Db Context Factory component within the identity, billing, or system layers.
-/// </summary>
-public class SqlServerIdentityDbContextFactory
-    : BaseIdentityDbContextFactory<SqlServerIdentityDbContext>
-{
-    protected override string ProviderName => DatabaseProvider.SqlServer.ToString();
-
-    protected override void ConfigureOptions(
-        DbContextOptionsBuilder optionsBuilder,
-        string connectionString
-    )
-    {
-        optionsBuilder.UseSqlServer(
-            connectionString,
-            o => o.MigrationsAssembly(typeof(SqlServerIdentityDbContext).Assembly.GetName().Name)
-        );
-    }
-}
-
-/// <summary>
-/// Defines utility methods and parameters for the Oracle Identity Db Context Factory component within the identity, billing, or system layers.
-/// </summary>
-public class OracleIdentityDbContextFactory : BaseIdentityDbContextFactory<OracleIdentityDbContext>
-{
-    protected override string ProviderName => DatabaseProvider.Oracle.ToString();
-
-    protected override void ConfigureOptions(
-        DbContextOptionsBuilder optionsBuilder,
-        string connectionString
-    )
-    {
-        optionsBuilder.UseOracle(
-            connectionString,
-            o =>
-            {
-                o.MigrationsAssembly(typeof(OracleIdentityDbContext).Assembly.GetName().Name);
-                o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
-            }
-        );
-    }
-}
-
-/// <summary>
-/// Defines utility methods and parameters for the Postgre Sql Identity Db Context Factory component within the identity, billing, or system layers.
-/// </summary>
-public class PostgreSqlIdentityDbContextFactory
-    : BaseIdentityDbContextFactory<PostgreSqlIdentityDbContext>
-{
-    protected override string ProviderName => DatabaseProvider.PostgreSql.ToString();
-
-    protected override void ConfigureOptions(
-        DbContextOptionsBuilder optionsBuilder,
-        string connectionString
-    )
-    {
-        optionsBuilder.UseNpgsql(
-            connectionString,
-            o => o.MigrationsAssembly(typeof(PostgreSqlIdentityDbContext).Assembly.GetName().Name)
-        );
     }
 }

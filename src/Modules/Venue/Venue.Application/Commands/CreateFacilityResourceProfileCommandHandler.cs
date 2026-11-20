@@ -11,10 +11,7 @@ namespace Venue.Application.Commands;
 
 using Entity = Venue.Domain.Entities.FacilityResourceProfile;
 
-/// <summary>Handler for CreateFacilityResourceProfileCommand.</summary>
-/// <summary>
-/// Represents the CreateFacilityResourceProfileCommandHandler type.
-/// </summary>
+/// <summary>Handler for <see cref="CreateFacilityResourceProfileCommand"/>.</summary>
 public sealed class CreateFacilityResourceProfileCommandHandler
     : IRequestHandler<CreateFacilityResourceProfileCommand, Result<string>>
 {
@@ -27,6 +24,9 @@ public sealed class CreateFacilityResourceProfileCommandHandler
     private readonly IDistributedLock _distributedLock;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="CreateFacilityResourceProfileCommandHandler"/>.
+    /// </summary>
     public CreateFacilityResourceProfileCommandHandler(
         IFacilityResourceProfileRepository repository,
         IFacilityRepository facilityRepository,
@@ -48,6 +48,9 @@ public sealed class CreateFacilityResourceProfileCommandHandler
         _scopeGuard = scopeGuard;
     }
 
+    /// <summary>
+    /// Creates a facility resource profile under the specified facility and returns its encrypted identifier.
+    /// </summary>
     public async Task<Result<string>> Handle(
         CreateFacilityResourceProfileCommand request,
         CancellationToken ct

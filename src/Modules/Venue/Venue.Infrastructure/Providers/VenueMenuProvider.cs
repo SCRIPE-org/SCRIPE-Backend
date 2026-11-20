@@ -9,8 +9,10 @@ namespace Venue.Infrastructure.Providers;
 /// </summary>
 public sealed class VenueMenuProvider : IModuleMenuProvider
 {
+    /// <inheritdoc />
     public string ModuleName => "Venue";
 
+    /// <inheritdoc />
     public WorkspaceDefinition Workspace =>
         new(
             Key: "venue",
@@ -26,6 +28,7 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
             HomeRoute: "/venue"
         );
 
+    /// <inheritdoc />
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>
         {
@@ -133,7 +136,8 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                         "/venue/money",
                         "WalletCards",
                         1,
-                        Resource: "finance.receivables"
+                        Resource: "finance.receivables",
+                        FeatureFlag: "Finance.Enabled"
                     ),
                     new(
                         "venue-receivables",
@@ -142,7 +146,8 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                         "/venue/money/receivables",
                         "Receipt",
                         2,
-                        Resource: "finance.receivables"
+                        Resource: "finance.receivables",
+                        FeatureFlag: "Finance.Enabled"
                     ),
                     new(
                         "venue-payments",
@@ -151,7 +156,8 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                         "/venue/money/payments",
                         "CreditCard",
                         3,
-                        Resource: "finance.payments"
+                        Resource: "finance.payments",
+                        FeatureFlag: "Finance.Enabled"
                     ),
                     new(
                         "venue-pricing",
@@ -160,7 +166,8 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                         "/venue/pricing",
                         "Tag",
                         4,
-                        Resource: "catalog-pricing.view-commercials"
+                        Resource: "catalog-pricing.view-commercials",
+                        FeatureFlag: "CatalogPricing.Enabled"
                     ),
                 }
             ),

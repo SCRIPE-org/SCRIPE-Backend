@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Identity.Application.Commands.Auth;
@@ -115,6 +115,40 @@ public sealed class CompleteSamlLoginCommandHandlerTests
         result.Value.Type.Should().Be("user");
         result.Value.SubscriptionStatus.Should().Be("active");
         result.Value.EditionName.Should().Be("pro");
+        result.Value.Requires2FA.Should().BeFalse();
+        result.Value.TwoFactorPendingToken.Should().BeNull();
+        await _cache.Received(1).RemoveAsync(CacheKeyFor(code), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_PendingTwoFactorCode_ReturnsChallengeWithoutTokensAndEvictsCode()
+    {
+        const string code = "valid-2fa-code";
+        const string state = "matching-state";
+        var pending = new SamlPendingLoginData
+        {
+            State = state,
+            AccessToken = string.Empty,
+            RefreshToken = string.Empty,
+            Type = "admin",
+            Requires2FA = true,
+            TwoFactorPendingToken = "pending-2fa-ticket",
+            ExpiresAt = DateTime.MinValue,
+        };
+        _cache
+            .GetAsync<SamlPendingLoginData>(CacheKeyFor(code), Arg.Any<CancellationToken>())
+            .Returns(pending);
+
+        var result = await _handler.Handle(
+            new CompleteSamlLoginCommand(code, state),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Requires2FA.Should().BeTrue();
+        result.Value.TwoFactorPendingToken.Should().Be("pending-2fa-ticket");
+        result.Value.AccessToken.Should().BeEmpty();
+        result.Value.RefreshToken.Should().BeEmpty();
         await _cache.Received(1).RemoveAsync(CacheKeyFor(code), Arg.Any<CancellationToken>());
     }
 }

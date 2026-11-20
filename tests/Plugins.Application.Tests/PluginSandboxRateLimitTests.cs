@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
@@ -78,9 +78,7 @@ public sealed class PluginSandboxRateLimitTests
 
         var allowed = await sandbox.IsAllowedAsync(installationId, tenantId);
 
-        allowed
-            .Should()
-            .BeTrue("a positive limit must still allow the first call of a fresh window");
+        allowed.Should().BeTrue();
     }
 
     [Fact]

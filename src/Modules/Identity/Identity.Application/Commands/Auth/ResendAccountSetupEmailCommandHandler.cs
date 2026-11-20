@@ -11,7 +11,7 @@ namespace Identity.Application.Commands.Auth;
 
 /// <summary>
 /// Resends the account setup email to a tenant admin.
-/// Validates hierarchy permissions, enforces cooldowns & rate limits, and dispatches fresh credentials setup.
+/// Validates hierarchy permissions, enforces cooldowns &amp; rate limits, and dispatches fresh credentials setup.
 /// </summary>
 public sealed class ResendAccountSetupEmailCommandHandler
     : IRequestHandler<ResendAccountSetupEmailCommand, Result>
@@ -23,6 +23,9 @@ public sealed class ResendAccountSetupEmailCommandHandler
     private readonly IAccountSetupService _accountSetupService;
     private readonly ILogger<ResendAccountSetupEmailCommandHandler> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ResendAccountSetupEmailCommandHandler"/> class.
+    /// </summary>
     public ResendAccountSetupEmailCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
@@ -40,6 +43,9 @@ public sealed class ResendAccountSetupEmailCommandHandler
         _logger = logger;
     }
 
+    /// <summary>
+    /// Handles the resend account setup email operation.
+    /// </summary>
     public async Task<Result> Handle(ResendAccountSetupEmailCommand request, CancellationToken ct)
     {
         // === 1. DECRYPT AND VALIDATE ADMIN ID ===

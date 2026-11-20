@@ -1,0 +1,112 @@
+using Core.Application.Abstractions.Seeding;
+
+namespace Venue.Infrastructure.Providers;
+
+/// <summary>Modular permission group definitions for <see cref="VenuePermissionProvider"/>.</summary>
+public sealed partial class VenuePermissionProvider
+{
+    private static IEnumerable<PermissionDefinition> GetOperationalAndRequestPermissions() =>
+        [
+            new(
+                Resource: "blackouts",
+                Action: "view",
+                DescriptionEn: "View blackout periods and venue closures.",
+                DescriptionAr: "عرض فترات الإغلاق الشامل للمنشأة.",
+                NameEn: "View Blackouts",
+                NameAr: "عرض فترات الإغلاق",
+                Category: "Venue Management",
+                RequiredModule: "Venue"
+            ),
+            new(
+                Resource: "blackouts",
+                Action: "create",
+                DescriptionEn: "Create blackout periods.",
+                DescriptionAr: "إنشاء فترة إغلاق للمنشأة.",
+                NameEn: "Create Blackout",
+                NameAr: "إنشاء فترة إغلاق",
+                Category: "Venue Management",
+                RequiredModule: "Venue"
+            ),
+            new(
+                Resource: "blackouts",
+                Action: "update",
+                DescriptionEn: "Update blackout periods.",
+                DescriptionAr: "تعديل فترة إغلاق للمنشأة.",
+                NameEn: "Update Blackout",
+                NameAr: "تعديل فترة إغلاق",
+                Category: "Venue Management",
+                RequiredModule: "Venue"
+            ),
+            new(
+                Resource: "blackouts",
+                Action: "delete",
+                DescriptionEn: "Delete blackout periods.",
+                DescriptionAr: "حذف فترة إغلاق للمنشأة.",
+                NameEn: "Delete Blackout",
+                NameAr: "حذف فترة إغلاق",
+                Category: "Venue Management",
+                RequiredModule: "Venue"
+            ),
+            new(
+                Resource: "maintenance-blocks",
+                Action: "view",
+                DescriptionEn: "View court maintenance schedules.",
+                DescriptionAr: "عرض جداول صيانة الملاعب والمعدات.",
+                NameEn: "View Maintenance Blocks",
+                NameAr: "عرض فترات الصيانة",
+                Category: "Venue Management",
+                RequiredModule: "Venue"
+            ),
+            new(
+                Resource: "maintenance-blocks",
+                Action: "create",
+                DescriptionEn: "Schedule court maintenance windows.",
+                DescriptionAr: "جدولة فترات صيانة للملاعب والصالات.",
+                NameEn: "Create Maintenance Block",
+                NameAr: "إنشاء فترة صيانة",
+                Category: "Venue Management",
+                RequiredModule: "Venue"
+            ),
+            new(
+                Resource: "maintenance-blocks",
+                Action: "update",
+                DescriptionEn: "Update court maintenance windows.",
+                DescriptionAr: "تعديل فترات صيانة للملاعب والصالات.",
+                NameEn: "Update Maintenance Block",
+                NameAr: "تعديل فترة صيانة",
+                Category: "Venue Management",
+                RequiredModule: "Venue"
+            ),
+            new(
+                Resource: "maintenance-blocks",
+                Action: "delete",
+                DescriptionEn: "Delete court maintenance windows.",
+                DescriptionAr: "حذف فترات صيانة للملاعب والصالات.",
+                NameEn: "Delete Maintenance Block",
+                NameAr: "حذف فترة صيانة",
+                Category: "Venue Management",
+                RequiredModule: "Venue"
+            ),
+            // ── Booking Requests ──
+            new(
+                Resource: "booking-requests",
+                Action: "view",
+                DescriptionEn: "View booking requests and submission details.",
+                DescriptionAr: "عرض طلبات الحجز وتفاصيل التقديم.",
+                NameEn: "View Booking Requests",
+                NameAr: "عرض طلبات الحجز",
+                Category: "Venue Management",
+                RequiredModule: "Venue"
+            ),
+            new(
+                Resource: "booking-requests",
+                Action: "create",
+                DescriptionEn: "Submit new booking requests.",
+                DescriptionAr: "تقديم طلبات حجز جديدة.",
+                NameEn: "Create Booking Request",
+                NameAr: "إنشاء طلب حجز",
+                Category: "Venue Management",
+                RequiredModule: "Venue"
+            ),
+        ];
+}

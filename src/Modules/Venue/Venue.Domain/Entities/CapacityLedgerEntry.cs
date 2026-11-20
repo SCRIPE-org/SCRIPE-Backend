@@ -10,6 +10,7 @@ namespace Venue.Domain.Entities;
 /// </summary>
 public class CapacityLedgerEntry : AuditableEntity<Guid>, ITenantAwareEntity
 {
+    /// <summary>Owning tenant identifier.</summary>
     public Guid? TenantId { get; set; }
 
     /// <summary>Same-module reference to the affected resource (ordinary FK, no navigation back).</summary>
@@ -27,8 +28,10 @@ public class CapacityLedgerEntry : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>Signed change in consumed quantity this entry represents (positive on hold creation).</summary>
     public int DeltaQuantity { get; set; }
 
+    /// <summary>Lifecycle reason explaining why this capacity delta was appended.</summary>
     public CapacityLedgerEntryReason Reason { get; set; }
 
+    /// <summary>Optimistic concurrency row version token.</summary>
     [Timestamp]
     public byte[] RowVersion { get; set; } = [];
 }

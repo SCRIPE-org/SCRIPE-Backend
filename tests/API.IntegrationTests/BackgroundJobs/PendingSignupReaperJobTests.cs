@@ -1,5 +1,5 @@
 using System.Threading;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Domain.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -49,13 +49,11 @@ public class PendingSignupReaperJobTests
         // Arrange
 
         var tenantId = Guid.NewGuid();
-        var session = new SignupSession
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            Status = SignupSessionStatus.Failed,
-            CreatedAt = DateTime.UtcNow.AddHours(-50), // Older than 48 hours
-        };
+        var session = SignupSession.Create(
+            tenantId: tenantId,
+            status: SignupSessionStatus.Failed,
+            createdAt: DateTime.UtcNow.AddHours(-50) // Older than 48 hours
+        );
         var tenant = new Tenant { Id = tenantId, Name = "Stale Tenant" };
 
         _sessions

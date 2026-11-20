@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Caching;
 using Core.Application.Idempotency;
 using Identity.Application.DTOs.Auth;
 
@@ -13,8 +14,14 @@ public sealed record BiometricSudoVerifyCommand(
     string AuthenticatorDataBase64,
     string ClientDataJsonBase64,
     string SignatureBase64,
-    object? ClientExtensionResults = null
-) : ICommand<SudoVerifyResult>, IIdempotentCommand, IContainsSecretsInResponse
+    object? ClientExtensionResults = null,
+    string? ChallengeToken = null,
+    string? UserHandleBase64 = null
+) : ICommand<SudoVerifyResult>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse
 {
+    /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
+    /// <summary>Gets the cache key prefixes invalidated when biometric sudo verification succeeds.</summary>
+    public string[] CachePrefixesToInvalidate => ["Passkeys:", "Auth:", "Admin:"];
 }

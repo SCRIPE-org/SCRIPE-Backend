@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class AdminRoleConfiguration : IEntityTypeConfiguration<AdminRole>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<AdminRole> builder)
     {
         builder.HasKey(ar => ar.Id);

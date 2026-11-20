@@ -25,10 +25,14 @@ namespace API.Controllers;
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
-public class BookingRequestsController : ControllerBase
+public sealed class BookingRequestsController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BookingRequestsController"/> class.
+    /// </summary>
+    /// <param name="mediator">AstraFlow request sender used to dispatch booking request queries and commands.</param>
     public BookingRequestsController(ISender mediator)
     {
         _mediator = mediator;
@@ -91,11 +95,10 @@ public class BookingRequestsController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return Created($"/api/v1/booking-requests/{result.Value}", new { id = result.Value });
+        return this.ToIdempotentCreatedResult(
+            result,
+            result.IsSuccess ? $"/api/v1/booking-requests/{result.Value}" : string.Empty,
+            result.IsSuccess ? new { id = result.Value } : null
+        );
     }
 }

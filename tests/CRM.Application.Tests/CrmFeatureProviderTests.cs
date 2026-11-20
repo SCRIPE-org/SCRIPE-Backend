@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using CRM.Infrastructure.Providers;
 using Xunit;
 
@@ -20,7 +20,7 @@ public sealed class CrmFeatureProviderTests
         var features = _provider.GetFeatures();
 
         features.Should().NotBeNull();
-        features.Count.Should().Be(7);
+        features.Count.Should().Be(8);
 
         // Capability Gates
         features.Should().Contain(f => f.Key == "CRM.Enabled" && f.ValueType == "Boolean");
@@ -31,6 +31,7 @@ public sealed class CrmFeatureProviderTests
         features
             .Should()
             .Contain(f => f.Key == "CRM.Activities.Enabled" && f.ValueType == "Boolean");
+        features.Should().Contain(f => f.Key == "CRM.DataImport" && f.ValueType == "Boolean");
 
         // Quotas
         features.Should().Contain(f => f.Key == "CRM.MaxPipelines" && f.ValueType == "Numeric");

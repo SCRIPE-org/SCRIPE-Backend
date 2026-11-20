@@ -179,7 +179,11 @@ public static class SecretValidationExtensions
                     }
                 }
 
-                if (string.IsNullOrEmpty(resendKey))
+                if (
+                    Communication.Infrastructure.Services.ResendEmailSender.IsMissingOrPlaceholderApiKey(
+                        resendKey
+                    )
+                )
                 {
                     errors.Add(
                         "Email:Resend:ApiKey is not configured (Email:Provider is 'Resend'). "
