@@ -1061,8 +1061,18 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnName("SavedPresetsJson");
 
                     b.Property<int>("SchemaVersion")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("int")
+                        .HasDefaultValue(5)
                         .HasColumnName("SchemaVersion");
+
+                    b.Property<string>("StartupPreferencesJson")
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(4000)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(4000)")
+                        .HasDefaultValue("{}")
+                        .HasColumnName("StartupPreferencesJson");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uniqueidentifier")
@@ -3240,6 +3250,12 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("CreatedBy");
 
+                    b.Property<string>("DefaultLandingTarget")
+                        .HasMaxLength(128)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(128)")
+                        .HasColumnName("DefaultLandingTarget");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("DeletedAt");
@@ -3273,6 +3289,12 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit")
                         .HasColumnName("IsDeleted");
+
+                    b.Property<bool>("IsLandingEnforced")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("IsLandingEnforced");
 
                     b.Property<bool>("IsPermissionLocked")
                         .HasColumnType("bit")

@@ -142,6 +142,8 @@ public class TenantContextMiddleware
                         membershipSecurity.Roles;
                     context.Items[TenantContextRequestItemKeys.EffectivePermissions] =
                         membershipSecurity.Permissions;
+                    context.Items[TenantContextRequestItemKeys.EffectivePermissionScopes] =
+                        membershipSecurity.PermissionScopes;
                     await _next(context);
                     return;
                 }
@@ -168,6 +170,7 @@ public class TenantContextMiddleware
         context.Items.Remove(TenantContextRequestItemKeys.ValidatedContextMode);
         context.Items.Remove(TenantContextRequestItemKeys.EffectiveRoles);
         context.Items.Remove(TenantContextRequestItemKeys.EffectivePermissions);
+        context.Items.Remove(TenantContextRequestItemKeys.EffectivePermissionScopes);
     }
 
     private static async Task<bool> IsDrillDownPermittedAsync(

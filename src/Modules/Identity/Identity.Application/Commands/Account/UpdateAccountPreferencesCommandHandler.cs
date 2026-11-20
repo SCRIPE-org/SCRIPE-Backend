@@ -120,6 +120,7 @@ public sealed class UpdateAccountPreferencesCommandHandler
             );
         }
 
+        pref.SchemaVersion = 5;
         pref.AdvanceRowVersion();
 
         var conflict = await AccountConcurrencyHelper.SaveChangesOrConflictAsync(

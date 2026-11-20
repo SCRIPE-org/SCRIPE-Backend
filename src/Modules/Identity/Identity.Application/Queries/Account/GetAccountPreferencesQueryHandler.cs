@@ -50,7 +50,7 @@ public sealed class GetAccountPreferencesQueryHandler
         var presets = ParsePresets(pref?.SavedPresetsJson);
 
         return new AccountPreferencesDto(
-            pref?.SchemaVersion ?? 4,
+            pref?.SchemaVersion ?? 5,
             pref?.ThemeMode ?? "dark",
             pref?.AccentHue ?? "lime",
             pref?.InterfaceDensity ?? "comfortable",

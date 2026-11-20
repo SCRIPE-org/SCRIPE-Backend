@@ -80,6 +80,19 @@ public class CurrentUserService : ICurrentUser
         }
     }
 
+    public Guid? ImpersonatorAdminId
+    {
+        get
+        {
+            if (Ambient is not null)
+                return null;
+            var imp = User?.FindFirst("imp")?.Value;
+            return Guid.TryParse(imp, out var result) && result != Guid.Empty ? result : null;
+        }
+    }
+
+    public bool IsImpersonating => ImpersonatorAdminId.HasValue;
+
     public string? Username => Ambient?.Username ?? User?.FindFirst(ClaimTypes.Name)?.Value;
 
     public bool IsAuthenticated =>
@@ -190,6 +203,9 @@ public class CurrentUserService : ICurrentUser
     {
         get
         {
+            if (IsMembershipContext)
+                return false;
+
             if (Ambient is { } ambient)
                 return ambient.IsSystemProtectedAdmin;
 
@@ -574,15 +590,44 @@ public class CurrentUserService : ICurrentUser
     {
         get
         {
-            if (Ambient is { } ambient && ambient.PermissionScopes is not null)
+            if (Ambient is { } ambient)
             {
                 SyncAmbientCache(ambient);
-                _cachedPermissionScopes ??= ambient.PermissionScopes.ToDictionary(
-                    kv => kv.Key,
-                    kv => kv.Value,
-                    StringComparer.OrdinalIgnoreCase
-                );
+                _cachedPermissionScopes ??=
+                    ambient.PermissionScopes is not null
+                        ? ambient.PermissionScopes.ToDictionary(
+                            kv => kv.Key,
+                            kv => kv.Value,
+                            StringComparer.OrdinalIgnoreCase
+                        )
+                        : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 return _cachedPermissionScopes;
+            }
+
+            if (
+                _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                    TenantContextRequestItemKeys.ValidatedContextMode,
+                    out var modeObj
+                ) == true
+                && string.Equals(
+                    modeObj as string,
+                    TenantContextRequestItemKeys.MembershipMode,
+                    StringComparison.Ordinal
+                )
+            )
+            {
+                if (
+                    _httpContextAccessor.HttpContext.Items.TryGetValue(
+                        TenantContextRequestItemKeys.EffectivePermissionScopes,
+                        out var effectiveScopesObj
+                    )
+                    && effectiveScopesObj is IReadOnlyDictionary<string, string> effectiveScopes
+                )
+                {
+                    return effectiveScopes;
+                }
+
+                return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             }
 
             if (!Id.HasValue || Id.Value == Guid.Empty)

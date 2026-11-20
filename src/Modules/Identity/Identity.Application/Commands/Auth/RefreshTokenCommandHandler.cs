@@ -89,6 +89,18 @@ public sealed partial class RefreshTokenCommandHandler
             return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
         }
 
+        if (
+            token.ImpersonatorAdminId.HasValue
+            && await _accountRevocationCache.IsTokenRevokedAsync(
+                token.ImpersonatorAdminId.Value,
+                token.CreatedAt,
+                ct
+            )
+        )
+        {
+            return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
+        }
+
         if (token.RevokedAt.HasValue)
         {
             // A replaced token presented again is refresh-token reuse. Revoke all account
@@ -110,27 +122,36 @@ public sealed partial class RefreshTokenCommandHandler
         string? editionName = null;
         Identity.Application.DTOs.Admin.AdminResponse? userProfile = null;
 
+        var isImpersonatedSession = token.ImpersonatorAdminId.HasValue;
         var newRefreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
             AdminId = token.AdminId,
             UserId = token.UserId,
-            // Carry impersonation flag across token rotation.
+            // Carry impersonation flag across token rotation without extending its 8h ceiling.
             // Without this, stop-impersonation would fail after the first refresh.
             ImpersonatorAdminId = token.ImpersonatorAdminId,
             Token = newRefreshTokenValue,
             CreatedAt = DateTime.UtcNow,
-            ExpiresAt = token.StaySignedIn
-                ? DateTime.UtcNow.AddDays(7)
-                : DateTime.UtcNow.AddHours(24),
-            StaySignedIn = token.StaySignedIn,
+            ExpiresAt = isImpersonatedSession
+                ? token.ExpiresAt
+                : (
+                    token.StaySignedIn
+                        ? DateTime.UtcNow.AddDays(7)
+                        : DateTime.UtcNow.AddHours(24)
+                ),
+            StaySignedIn = !isImpersonatedSession && token.StaySignedIn,
             DeviceInfo = request.DeviceInfo,
             IpAddress = request.IpAddress,
         };
 
         if (token.AdminId.HasValue)
         {
-            var adminSession = await BuildAdminRefreshSessionAsync(token.AdminId.Value, ct);
+            var adminSession = await BuildAdminRefreshSessionAsync(
+                token.AdminId.Value,
+                token.ImpersonatorAdminId,
+                ct
+            );
             if (adminSession.IsFailure)
                 return adminSession.Error;
 

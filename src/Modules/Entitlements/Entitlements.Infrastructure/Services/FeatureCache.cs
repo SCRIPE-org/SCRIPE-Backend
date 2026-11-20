@@ -1,9 +1,17 @@
+using System.Collections.Concurrent;
 using Entitlements.Application.Abstractions;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Primitives;
 
 namespace Entitlements.Infrastructure.Services;
+
+/// <summary>
+/// Monotonic invalidation stamp captured before DB reads so stale loads never overwrite newer evictions.
+/// </summary>
+/// <param name="GlobalVersion">Global invalidation counter incremented by <c>InvalidateAll</c>.</param>
+/// <param name="TenantVersion">Per-tenant invalidation counter incremented by <c>InvalidateTenant</c>.</param>
+public readonly record struct FeatureCacheVersion(long GlobalVersion, long TenantVersion);
 
 /// <summary>
 /// In-memory cache for tenant feature resolutions.
@@ -24,6 +32,8 @@ public sealed class FeatureCache : IFeatureCache
     // Global eviction token — cancelling this evicts ALL cache entries
     private CancellationTokenSource _globalEvictionSource = new();
     private readonly object _evictionLock = new();
+    private long _globalVersion;
+    private readonly ConcurrentDictionary<Guid, long> _tenantVersions = new();
 
     // Cache key: stores resolved feature values per tenant
     private static string TenantFeaturesKey(Guid tenantId) => $"tenant:{tenantId}:features";
@@ -34,7 +44,7 @@ public sealed class FeatureCache : IFeatureCache
         _logger = logger;
     }
 
-    private MemoryCacheEntryOptions CreateCacheOptions()
+    private MemoryCacheEntryOptions CreateCacheOptionsUnsafe()
     {
         var options = new MemoryCacheEntryOptions
         {
@@ -42,13 +52,18 @@ public sealed class FeatureCache : IFeatureCache
             AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(30),
         };
 
-        lock (_evictionLock)
-        {
-            options.AddExpirationToken(new CancellationChangeToken(_globalEvictionSource.Token));
-        }
-
+        options.AddExpirationToken(new CancellationChangeToken(_globalEvictionSource.Token));
         return options;
     }
+
+    /// <summary>
+    /// Captures the current global and per-tenant invalidation generation before reading from the database.
+    /// </summary>
+    public FeatureCacheVersion CaptureVersion(Guid tenantId) =>
+        new(
+            Interlocked.Read(ref _globalVersion),
+            _tenantVersions.TryGetValue(tenantId, out var tenantVersion) ? tenantVersion : 0L
+        );
 
     /// <summary>
     /// Try to get cached resolved features for a tenant.
@@ -71,7 +86,11 @@ public sealed class FeatureCache : IFeatureCache
     /// </summary>
     public void Set(Guid tenantId, Dictionary<string, string> resolvedFeatures)
     {
-        _cache.Set(TenantFeaturesKey(tenantId), resolvedFeatures, CreateCacheOptions());
+        lock (_evictionLock)
+        {
+            _cache.Set(TenantFeaturesKey(tenantId), resolvedFeatures, CreateCacheOptionsUnsafe());
+        }
+
         _logger.LogDebug(
             "Cached {Count} resolved features for tenant {TenantId}",
             resolvedFeatures.Count,
@@ -79,10 +98,41 @@ public sealed class FeatureCache : IFeatureCache
         );
     }
 
+    /// <summary>
+    /// Atomically caches resolved features only if no global or per-tenant invalidation
+    /// happened after <paramref name="expectedVersion"/> was captured.
+    /// </summary>
+    public bool TrySetIfUnchanged(
+        Guid tenantId,
+        Dictionary<string, string> resolvedFeatures,
+        FeatureCacheVersion expectedVersion
+    )
+    {
+        lock (_evictionLock)
+        {
+            if (CaptureVersion(tenantId) != expectedVersion)
+                return false;
+
+            _cache.Set(TenantFeaturesKey(tenantId), resolvedFeatures, CreateCacheOptionsUnsafe());
+        }
+
+        _logger.LogDebug(
+            "Cached {Count} resolved features for tenant {TenantId}",
+            resolvedFeatures.Count,
+            tenantId
+        );
+        return true;
+    }
+
     /// <summary>Invalidate cache for a specific tenant.</summary>
     public void InvalidateTenant(Guid tenantId)
     {
-        _cache.Remove(TenantFeaturesKey(tenantId));
+        lock (_evictionLock)
+        {
+            _tenantVersions.AddOrUpdate(tenantId, 1L, static (_, v) => v + 1);
+            _cache.Remove(TenantFeaturesKey(tenantId));
+        }
+
         _logger.LogDebug("Invalidated feature cache for tenant {TenantId}", tenantId);
     }
 
@@ -91,6 +141,7 @@ public sealed class FeatureCache : IFeatureCache
     {
         lock (_evictionLock)
         {
+            Interlocked.Increment(ref _globalVersion);
             _globalEvictionSource.Cancel();
             _globalEvictionSource.Dispose();
             _globalEvictionSource = new CancellationTokenSource();

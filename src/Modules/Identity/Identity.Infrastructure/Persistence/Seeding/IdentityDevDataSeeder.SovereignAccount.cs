@@ -117,7 +117,7 @@ public partial class IdentityDevDataSeeder
                         Id = Guid.NewGuid(),
                         AdminId = target.AdminId,
                         TenantId = target.TenantId,
-                        SchemaVersion = 4,
+                        SchemaVersion = 5,
                         ThemeMode = "dark",
                         AccentHue = "lime",
                         InterfaceDensity = "comfortable",

@@ -9,7 +9,7 @@ namespace Identity.Infrastructure.Services;
 /// operating under a standing <c>TenantMembership</c> via <c>X-Tenant-Context</c>
 /// without mutating the caller's cached home-tenant permissions.
 /// </summary>
-public sealed class TenantMembershipContextResolver : ITenantMembershipContextResolver
+public sealed partial class TenantMembershipContextResolver : ITenantMembershipContextResolver
 {
     private static readonly HashSet<string> ExcludedPlatformSuperAdminCodes = new(
         StringComparer.OrdinalIgnoreCase
@@ -107,10 +107,7 @@ public sealed class TenantMembershipContextResolver : ITenantMembershipContextRe
     {
         if (ExcludedPlatformSuperAdminCodes.Contains(effectiveRoleCode))
         {
-            return new TenantMembershipSecurityContext(
-                Array.Empty<string>(),
-                new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            );
+            return EmptyContext();
         }
 
         var role = await _db
@@ -126,36 +123,29 @@ public sealed class TenantMembershipContextResolver : ITenantMembershipContextRe
             .Select(r => new
             {
                 r.Code,
-                PermissionIds = r
+                PermissionGrants = r
                     .RolePermissions.Where(rp =>
                         !rp.IsDeleted
                         && !rp.Permission.IsDeleted
                         && rp.Permission.IsActive
                         && !rp.Permission.PlatformOnly
                     )
-                    .Select(rp => rp.PermissionId)
+                    .Select(rp => new RolePermissionGrant(rp.PermissionId, rp.ScopeOverride))
                     .ToList(),
             })
             .FirstOrDefaultAsync(ct);
 
         if (role is null)
         {
-            return new TenantMembershipSecurityContext(
-                Array.Empty<string>(),
-                new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            );
+            return EmptyContext();
         }
 
-        var permissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var permId in role.PermissionIds)
-        {
-            if (allowedByPermissionId.TryGetValue(permId, out var code))
-            {
-                permissions.Add(code);
-            }
-        }
+        var (permissions, permissionScopes) = BuildAllowedPermissionsAndScopes(
+            role.PermissionGrants,
+            allowedByPermissionId
+        );
 
-        return new TenantMembershipSecurityContext([role.Code], permissions);
+        return new TenantMembershipSecurityContext([role.Code], permissions, permissionScopes);
     }
 
     private async Task<TenantMembershipSecurityContext> ResolveInheritedRolesAsync(
@@ -179,14 +169,14 @@ public sealed class TenantMembershipContextResolver : ITenantMembershipContextRe
             .Select(ar => new
             {
                 ar.Role.Code,
-                PermissionIds = ar
+                PermissionGrants = ar
                     .Role.RolePermissions.Where(rp =>
                         !rp.IsDeleted
                         && !rp.Permission.IsDeleted
                         && rp.Permission.IsActive
                         && !rp.Permission.PlatformOnly
                     )
-                    .Select(rp => rp.PermissionId)
+                    .Select(rp => new RolePermissionGrant(rp.PermissionId, rp.ScopeOverride))
                     .ToList(),
             })
             .ToListAsync(ct);
@@ -208,20 +198,20 @@ public sealed class TenantMembershipContextResolver : ITenantMembershipContextRe
             .Select(ugr => new
             {
                 ugr.Role.Code,
-                PermissionIds = ugr
+                PermissionGrants = ugr
                     .Role.RolePermissions.Where(rp =>
                         !rp.IsDeleted
                         && !rp.Permission.IsDeleted
                         && rp.Permission.IsActive
                         && !rp.Permission.PlatformOnly
                     )
-                    .Select(rp => rp.PermissionId)
+                    .Select(rp => new RolePermissionGrant(rp.PermissionId, rp.ScopeOverride))
                     .ToList(),
             })
             .ToListAsync(ct);
 
         var roleCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var permissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var grants = new List<RolePermissionGrant>();
 
         foreach (var role in directRoles.Concat(groupRoles))
         {
@@ -231,15 +221,14 @@ public sealed class TenantMembershipContextResolver : ITenantMembershipContextRe
             }
 
             roleCodes.Add(role.Code);
-            foreach (var permId in role.PermissionIds)
-            {
-                if (allowedByPermissionId.TryGetValue(permId, out var code))
-                {
-                    permissions.Add(code);
-                }
-            }
+            grants.AddRange(role.PermissionGrants);
         }
 
-        return new TenantMembershipSecurityContext(roleCodes.ToList(), permissions);
+        var (permissions, permissionScopes) = BuildAllowedPermissionsAndScopes(
+            grants,
+            allowedByPermissionId
+        );
+
+        return new TenantMembershipSecurityContext(roleCodes.ToList(), permissions, permissionScopes);
     }
 }

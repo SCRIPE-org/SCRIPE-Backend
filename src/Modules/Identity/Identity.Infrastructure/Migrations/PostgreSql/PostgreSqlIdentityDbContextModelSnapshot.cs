@@ -1060,8 +1060,18 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("saved_presets_json");
 
                     b.Property<int>("SchemaVersion")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
+                        .HasDefaultValue(5)
                         .HasColumnName("schema_version");
+
+                    b.Property<string>("StartupPreferencesJson")
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(4000)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(4000)")
+                        .HasDefaultValue("{}")
+                        .HasColumnName("startup_preferences_json");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
@@ -3236,6 +3246,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<string>("DefaultLandingTarget")
+                        .HasMaxLength(128)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("default_landing_target");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -3269,6 +3285,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
+
+                    b.Property<bool>("IsLandingEnforced")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_landing_enforced");
 
                     b.Property<bool>("IsPermissionLocked")
                         .HasColumnType("boolean")

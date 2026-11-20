@@ -139,7 +139,9 @@ public sealed class ImpersonateAdminCommandHandlerTests
                 Arg.Any<Guid>(),
                 Arg.Any<string>(),
                 Arg.Any<Guid?>(),
-                Arg.Any<string?>()
+                Arg.Any<string?>(),
+                Arg.Any<bool>(),
+                Arg.Any<Guid?>()
             )
             .Returns("access-token");
         _jwtService.GenerateRefreshToken().Returns("refresh-token");

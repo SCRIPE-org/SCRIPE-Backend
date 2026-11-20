@@ -19,7 +19,7 @@ public class AdminPreference : AuditableEntity<Guid>, IConcurrencyAwareEntity
     public Guid? TenantId { get; set; }
 
     /// <summary>Version number of the client preference schema.</summary>
-    public int SchemaVersion { get; set; } = 4;
+    public int SchemaVersion { get; set; } = 5;
 
     /// <summary>Theme mode: "dark", "light", or "system".</summary>
     [MaxLength(32)]
@@ -85,6 +85,10 @@ public class AdminPreference : AuditableEntity<Guid>, IConcurrencyAwareEntity
     /// <summary>JSON-serialized saved workstation view presets.</summary>
     [MaxLength(4000)]
     public string? SavedPresetsJson { get; set; }
+
+    /// <summary>JSON dictionary mapping tenant context key (TenantId GUID "D" or "platform") to StartupPreferenceEntryDto.</summary>
+    [MaxLength(4000)]
+    public string? StartupPreferencesJson { get; set; }
 
     /// <summary>
     /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.

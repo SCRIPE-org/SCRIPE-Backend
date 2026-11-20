@@ -1061,8 +1061,18 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnName("SAVED_PRESETS_JSON");
 
                     b.Property<int>("SchemaVersion")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("NUMBER(10)")
+                        .HasDefaultValue(5)
                         .HasColumnName("SCHEMA_VERSION");
+
+                    b.Property<string>("StartupPreferencesJson")
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(4000)
+                        .IsUnicode(false)
+                        .HasColumnType("VARCHAR2(4000)")
+                        .HasDefaultValue("{}")
+                        .HasColumnName("STARTUP_PREFERENCES_JSON");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
@@ -3240,6 +3250,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("CREATED_BY");
 
+                    b.Property<string>("DefaultLandingTarget")
+                        .HasMaxLength(128)
+                        .IsUnicode(false)
+                        .HasColumnType("VARCHAR2(128)")
+                        .HasColumnName("DEFAULT_LANDING_TARGET");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("DELETED_AT");
@@ -3273,6 +3289,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("IS_DELETED");
+
+                    b.Property<bool>("IsLandingEnforced")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(1)")
+                        .HasDefaultValue(false)
+                        .HasColumnName("IS_LANDING_ENFORCED");
 
                     b.Property<bool>("IsPermissionLocked")
                         .HasColumnType("NUMBER(1)")

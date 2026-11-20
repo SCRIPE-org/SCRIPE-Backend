@@ -36,12 +36,52 @@ public sealed partial class ForceChangePasswordCommandHandler
             }
         }
 
+        if (existingToken?.ImpersonatorAdminId is Guid impersonatorId)
+        {
+            if (
+                _accountRevocationCache is not null
+                && await _accountRevocationCache.IsTokenRevokedAsync(
+                    impersonatorId,
+                    existingToken.CreatedAt,
+                    ct
+                )
+            )
+            {
+                return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
+            }
+
+            var impersonator = await _adminRepository.GetWithRolesAsync(impersonatorId, ct);
+            if (
+                impersonator is null
+                || !impersonator.IsActive
+                || impersonator.IsDeleted
+                || !impersonator.IsAccountActivated
+                || (
+                    impersonator.TenantId.HasValue
+                    && impersonator.Tenant is { } impTenant
+                    && (!impTenant.IsActive || impTenant.IsDeleted || impTenant.IsSuspended)
+                )
+            )
+            {
+                return Error.Unauthorized(
+                    ErrorCodes.AccountDeactivated,
+                    _l["auth.accountDeactivated"]
+                );
+            }
+
+            if (impersonator.LockoutEnd.HasValue && impersonator.LockoutEnd > DateTime.UtcNow)
+            {
+                return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
+            }
+        }
+
         if (_accountRevocationCache is not null)
         {
             await _accountRevocationCache.MarkRevokedAsync(admin.Id, ct);
         }
 
-        var staySignedIn = existingToken?.StaySignedIn ?? false;
+        var isImpersonatedSession = existingToken?.ImpersonatorAdminId.HasValue == true;
+        var staySignedIn = !isImpersonatedSession && (existingToken?.StaySignedIn ?? false);
         var newRefreshTokenValue = _jwtService.GenerateRefreshToken();
         var issuedAt = DateTime.UtcNow.AddMilliseconds(2);
         var newRefreshToken = new RefreshToken
@@ -51,7 +91,9 @@ public sealed partial class ForceChangePasswordCommandHandler
             ImpersonatorAdminId = existingToken?.ImpersonatorAdminId,
             Token = newRefreshTokenValue,
             CreatedAt = issuedAt,
-            ExpiresAt = staySignedIn ? issuedAt.AddDays(7) : issuedAt.AddHours(24),
+            ExpiresAt = isImpersonatedSession
+                ? existingToken!.ExpiresAt
+                : (staySignedIn ? issuedAt.AddDays(7) : issuedAt.AddHours(24)),
             StaySignedIn = staySignedIn,
             DeviceInfo = request.DeviceInfo ?? existingToken?.DeviceInfo,
             IpAddress = request.IpAddress ?? existingToken?.IpAddress,
@@ -117,7 +159,8 @@ public sealed partial class ForceChangePasswordCommandHandler
             admin.Username,
             tokenData.TenantId,
             tokenData.HierarchyPath,
-            mustChangePassword: false
+            mustChangePassword: false,
+            impersonatorAdminId: existingToken?.ImpersonatorAdminId
         );
 
         string? subscriptionStatus = null;

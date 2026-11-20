@@ -5,7 +5,9 @@ namespace Core.Application.Abstractions;
 /// </summary>
 /// <param name="Roles">Effective role codes applicable in the target tenant without platform escalation.</param>
 /// <param name="Permissions">Permissions granted by the effective role intersected with the target tenant's active entitlements.</param>
+/// <param name="PermissionScopes">Target-tenant permission scope overrides resolved from active membership roles.</param>
 public sealed record TenantMembershipSecurityContext(
     IReadOnlyList<string> Roles,
-    HashSet<string> Permissions
+    HashSet<string> Permissions,
+    IReadOnlyDictionary<string, string>? PermissionScopes = null
 );

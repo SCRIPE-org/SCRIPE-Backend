@@ -158,4 +158,14 @@ public interface ICurrentUser
     /// Organizational Department ID resolved from the user's claims (when present).
     /// </summary>
     Guid? DepartmentId => Guid.TryParse(GetClaim("department_id"), out var deptId) ? deptId : null;
+
+    /// <summary>
+    /// Identifier of the administrator currently impersonating this session, parsed from the signed <c>imp</c> JWT claim.
+    /// </summary>
+    Guid? ImpersonatorAdminId => null;
+
+    /// <summary>
+    /// Whether the current session is an active administrator impersonation session.
+    /// </summary>
+    bool IsImpersonating => ImpersonatorAdminId.HasValue;
 }

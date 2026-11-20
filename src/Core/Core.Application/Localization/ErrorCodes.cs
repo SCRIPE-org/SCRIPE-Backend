@@ -40,6 +40,9 @@ public static class ErrorCodes
     /// <summary>Refresh token is invalid or expired</summary>
     public const string InvalidRefreshToken = "AUTH_INVALID_REFRESH_TOKEN";
 
+    /// <summary>Write operation is forbidden during an administrator impersonation session</summary>
+    public const string ImpersonationWriteForbidden = "AUTH_IMPERSONATION_WRITE_FORBIDDEN";
+
     // ──────────────────────────────────────────────
     //  Entity Operations
     // ──────────────────────────────────────────────
@@ -101,6 +104,12 @@ public static class ErrorCodes
 
     /// <summary>Assigning this parent would create a composition cycle (a resource cannot be its own ancestor)</summary>
     public const string CompositionCycle = "VALIDATION_COMPOSITION_CYCLE";
+
+    /// <summary>Structured startup landing target token is syntactically invalid or unauthorized</summary>
+    public const string InvalidLandingTarget = "VALIDATION_INVALID_LANDING_TARGET";
+
+    /// <summary>Cannot mutate the immutable slug of a built-in system menu item</summary>
+    public const string MenuSystemSlugImmutable = "MENU_SYSTEM_SLUG_IMMUTABLE";
 
     // ──────────────────────────────────────────────
     //  Password

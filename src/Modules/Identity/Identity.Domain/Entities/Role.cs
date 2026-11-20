@@ -65,6 +65,13 @@ public class Role : AuditableEntity<Guid>, IConcurrencyAwareEntity
     /// </summary>
     public int Priority { get; set; }
 
+    /// <summary>Structured startup landing token (e.g. "default", "overview", "hub", "workspace:crm", "menu:crm-leads").</summary>
+    [MaxLength(128)]
+    public string? DefaultLandingTarget { get; set; }
+
+    /// <summary>When true on non-Super-Admin roles, overrides personal startup preference while still allowing authorized explicit deep links.</summary>
+    public bool IsLandingEnforced { get; set; }
+
     // Navigation
     /// <summary>Navigation property to the owning tenant, if tenant-scoped.</summary>
     public virtual Tenant? Tenant { get; set; }

@@ -18,6 +18,8 @@ public class RoleConfiguration : IEntityTypeConfiguration<Role>
         builder.Property(r => r.NameAr).IsRequired().HasMaxLength(150);
         builder.Property(r => r.Code).IsRequired().HasMaxLength(150);
         builder.Property(r => r.DescriptionEn).HasMaxLength(500);
+        builder.Property(r => r.DefaultLandingTarget).HasMaxLength(128).IsUnicode(false);
+        builder.Property(r => r.IsLandingEnforced).HasDefaultValue(false).IsRequired();
 
         // Code must be unique per Tenant (or global if TenantId is null).
         // Note: SQL unique constraint treats multiple NULLs as unique in some DBs,

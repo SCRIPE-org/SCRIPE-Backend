@@ -42,7 +42,8 @@ public sealed class JwtService : IJwtService
         string username,
         Guid? tenantId,
         string? hierarchyPath = null,
-        bool mustChangePassword = false
+        bool mustChangePassword = false,
+        Guid? impersonatorAdminId = null
     )
     {
         var claims = new List<Claim>
@@ -52,6 +53,11 @@ public sealed class JwtService : IJwtService
             new(ClaimTypes.Name, username),
             new("admin", "true"),
         };
+
+        if (impersonatorAdminId.HasValue && impersonatorAdminId.Value != Guid.Empty)
+        {
+            claims.Add(new Claim("imp", impersonatorAdminId.Value.ToString("D")));
+        }
 
         if (tenantId.HasValue)
         {

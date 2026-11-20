@@ -679,7 +679,24 @@ public static class DependencyInjection
                                         context.HttpContext.RequestAborted
                                     )
                                 )
+                                {
                                     context.Fail("Token has been revoked.");
+                                    return;
+                                }
+
+                                var impClaim = context.Principal?.FindFirst("imp")?.Value;
+                                if (
+                                    Guid.TryParse(impClaim, out var impersonatorId)
+                                    && impersonatorId != Guid.Empty
+                                    && await revocationCache.IsTokenRevokedAsync(
+                                        impersonatorId,
+                                        issuedAtUtc,
+                                        context.HttpContext.RequestAborted
+                                    )
+                                )
+                                {
+                                    context.Fail("Impersonator session has been revoked.");
+                                }
                             }
                             catch
                             {

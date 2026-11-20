@@ -70,6 +70,14 @@ public sealed partial class ImpersonateAdminCommandHandler
         CancellationToken ct
     )
     {
+        if (_currentUser.IsImpersonating)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                "Nested impersonation is not permitted while an impersonation session is active."
+            );
+        }
+
         // 1. Validate Target Admin
         var decryptedIdOrNull = _idEncryption.TryDecrypt(request.AdminId);
         if (decryptedIdOrNull is null)
@@ -80,6 +88,14 @@ public sealed partial class ImpersonateAdminCommandHandler
             );
         }
         var decryptedId = decryptedIdOrNull.Value;
+
+        if (_currentUser.Id is { } callerId && decryptedId == callerId)
+        {
+            return Error.Validation(
+                ErrorCodes.AdminCannotImpersonate,
+                "Administrators cannot impersonate their own account."
+            );
+        }
 
         // Use GetWithRolesAsync to ensure permissions can be generated
         var admin = await _adminRepository.GetWithRolesAsync(decryptedId, ct);
@@ -159,16 +175,17 @@ public sealed partial class ImpersonateAdminCommandHandler
         );
 
         // 4. Generate lean JWT (identity claims only)
+        var impersonatorId = _currentUser.Id;
         var accessToken = _jwtService.GenerateAdminToken(
             admin.Id,
             admin.Username,
             tokenData.TenantId,
-            tokenData.HierarchyPath
+            tokenData.HierarchyPath,
+            impersonatorAdminId: impersonatorId != Guid.Empty ? impersonatorId : null
         );
 
         // 5. Generate refresh token and persist
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
-        var impersonatorId = _currentUser.Id;
 
         var refreshToken = new RefreshToken
         {
