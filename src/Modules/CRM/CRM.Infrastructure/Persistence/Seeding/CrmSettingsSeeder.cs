@@ -13,50 +13,79 @@ public static class CrmSettingsSeeder
     /// <summary>
     /// Idempotently seeds default <see cref="CrmTenantSettings"/> for a tenant.
     /// </summary>
-    public static async Task SeedDefaultTenantSettingsAsync(
+    public static Task SeedDefaultTenantSettingsAsync(
         CRMDbContext context,
         ILogger? logger,
         Guid tenantId,
         CancellationToken ct = default
+    ) => SeedDefaultTenantSettingsBatchAsync(context, logger, [tenantId], ct);
+
+    /// <summary>
+    /// Batch-idempotently seeds default <see cref="CrmTenantSettings"/> for a page of tenants.
+    /// </summary>
+    public static async Task SeedDefaultTenantSettingsBatchAsync(
+        CRMDbContext context,
+        ILogger? logger,
+        IReadOnlyList<Guid> tenantIds,
+        CancellationToken ct = default
     )
     {
-        var existing = await context
-            .TenantSettings.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(s => s.TenantId == tenantId && !s.IsDeleted, ct);
-
-        if (existing == null)
+        if (tenantIds.Count == 0)
         {
-            logger?.LogInformation(
-                "Seeding default CRM tenant settings for tenant {TenantId}...",
-                tenantId
-            );
-            await context.TenantSettings.AddAsync(
-                new CrmTenantSettings
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = tenantId,
-                    BaseCurrencyCode = "SAR",
-                    DefaultDealCurrencyCode = "SAR",
-                    AutoConvertAmountsToBase = true,
-                    ShowDualCurrencyBadges = true,
-                    StageGateStrictness = "strict",
-                    RequireVerifiedPartyOnProposal = true,
-                    RequireCloseNotesOnWin = true,
-                    DefaultLeadSource = "Inbound",
-                    SlaLeadResponseHours = 4,
-                    StalledDealThresholdDays = 14,
-                    CustomFieldsConfigJson =
-                        CrmPipelineSeedCatalog.BuildDefaultGovernanceConfigJson(),
-                },
-                ct
-            );
-            await context.SaveChangesAsync(ct);
+            return;
         }
-        else if (string.IsNullOrWhiteSpace(existing.CustomFieldsConfigJson))
+
+        foreach (var chunk in tenantIds.Chunk(200))
         {
-            existing.CustomFieldsConfigJson =
-                CrmPipelineSeedCatalog.BuildDefaultGovernanceConfigJson();
-            await context.SaveChangesAsync(ct);
+            var chunkIds = chunk.Distinct().ToArray();
+            var existingByTenant = await context
+                .TenantSettings.IgnoreQueryFilters()
+                .Where(s => s.TenantId.HasValue && chunkIds.Contains(s.TenantId.Value) && !s.IsDeleted)
+                .ToDictionaryAsync(s => s.TenantId!.Value, ct);
+
+            var changed = false;
+            foreach (var tenantId in chunkIds)
+            {
+                if (!existingByTenant.TryGetValue(tenantId, out var existing))
+                {
+                    logger?.LogInformation(
+                        "Seeding default CRM tenant settings for tenant {TenantId}...",
+                        tenantId
+                    );
+                    await context.TenantSettings.AddAsync(
+                        new CrmTenantSettings
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = tenantId,
+                            BaseCurrencyCode = "SAR",
+                            DefaultDealCurrencyCode = "SAR",
+                            AutoConvertAmountsToBase = true,
+                            ShowDualCurrencyBadges = true,
+                            StageGateStrictness = "strict",
+                            RequireVerifiedPartyOnProposal = true,
+                            RequireCloseNotesOnWin = true,
+                            DefaultLeadSource = "Inbound",
+                            SlaLeadResponseHours = 4,
+                            StalledDealThresholdDays = 14,
+                            CustomFieldsConfigJson =
+                                CrmPipelineSeedCatalog.BuildDefaultGovernanceConfigJson(),
+                        },
+                        ct
+                    );
+                    changed = true;
+                }
+                else if (string.IsNullOrWhiteSpace(existing.CustomFieldsConfigJson))
+                {
+                    existing.CustomFieldsConfigJson =
+                        CrmPipelineSeedCatalog.BuildDefaultGovernanceConfigJson();
+                    changed = true;
+                }
+            }
+
+            if (changed)
+            {
+                await context.SaveChangesAsync(ct);
+            }
         }
     }
 }

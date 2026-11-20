@@ -43,6 +43,16 @@ public interface ITenantInfoResolver
     /// Used by public-facing endpoints (e.g., plan browsing by tenant code).
     /// </summary>
     Task<TenantBasicInfo?> GetByCodeAsync(string code, CancellationToken ct = default);
+
+    /// <summary>
+    /// Retrieves a deterministic page of active, non-deleted tenants for batch processing
+    /// and cross-module backfill operations without arbitrary row caps.
+    /// </summary>
+    Task<(IReadOnlyList<TenantBasicInfo> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>

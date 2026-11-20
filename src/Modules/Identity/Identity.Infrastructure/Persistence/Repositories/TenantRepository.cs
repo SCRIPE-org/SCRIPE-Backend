@@ -145,6 +145,7 @@ public partial class TenantRepository : Repository<Tenant, Guid>, ITenantReposit
         var items = await query
             .OrderBy(t => t.HierarchyLevel)
             .ThenBy(t => t.Name)
+            .ThenBy(t => t.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);

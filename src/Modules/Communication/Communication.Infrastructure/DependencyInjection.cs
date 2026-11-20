@@ -222,14 +222,8 @@ public static class DependencyInjection
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new CommunicationModuleRegistration());
 
-        // Register module seeder for CLI seed command (scripe db seed)
-        services.AddSingleton<CommunicationModuleSeeder>();
-        services.AddSingleton<IModuleSeeder>(sp =>
-            sp.GetRequiredService<CommunicationModuleSeeder>()
-        );
-        services.AddSingleton<IHostedService>(sp =>
-            sp.GetRequiredService<CommunicationModuleSeeder>()
-        );
+        // Register module seeder (orchestrated via DatabaseSeeder / IModuleSeeder)
+        services.AddSingleton<IModuleSeeder, CommunicationModuleSeeder>();
         services.AddScoped<IModuleDevDataSeeder, Persistence.Seeding.CommunicationDevDataSeeder>();
 
         // Register permission, menu, and feature providers (auto-discovered by DatabaseSeeder/FeatureSeeder at startup)

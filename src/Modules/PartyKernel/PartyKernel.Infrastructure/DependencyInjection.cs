@@ -14,6 +14,7 @@ using PartyKernel.Domain.Interfaces;
 using PartyKernel.Infrastructure.BackgroundJobs;
 using PartyKernel.Infrastructure.Persistence;
 using PartyKernel.Infrastructure.Persistence.Repositories;
+using PartyKernel.Infrastructure.Persistence.Seeding;
 using PartyKernel.Infrastructure.Providers;
 using PartyKernel.Infrastructure.Services;
 
@@ -65,10 +66,7 @@ public static class DependencyInjection
 
         // Register module seeder for CLI seed command (scripe db seed)
         services.AddSingleton<IModuleSeeder, PartyKernelModuleSeeder>();
-        services.AddSingleton<
-            Core.Infrastructure.Architecture.IModuleDevDataSeeder,
-            PartyKernel.Infrastructure.Persistence.Seeding.PartyKernelDevDataSeeder
-        >();
+        services.AddScoped<IModuleDevDataSeeder, PartyKernelDevDataSeeder>();
 
         // Register permission + menu providers (auto-discovered by DatabaseSeeder at startup)
         // The DatabaseSeeder calls GetServices<IModulePermissionProvider>() and

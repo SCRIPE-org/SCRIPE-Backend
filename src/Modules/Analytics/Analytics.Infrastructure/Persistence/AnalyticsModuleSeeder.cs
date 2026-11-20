@@ -28,26 +28,15 @@ public class AnalyticsModuleSeeder : IModuleSeeder
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AnalyticsDbContext>();
 
-        logger.LogInformation("Applying pending Analytics migrations...");
-        await context.Database.MigrateAsync(ct);
+        if (context.Database.IsRelational())
+        {
+            logger.LogInformation("Applying pending Analytics migrations...");
+            await context.Database.MigrateAsync(ct);
+        }
 
         // Add custom seeding logic here:
         // await MyEntitySeeder.SeedIfEmptyAsync(context, logger, ct);
 
         logger.LogInformation("Analytics seeding complete ✅");
-    }
-
-    public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
-    {
-        await SeedAsync(serviceProvider, ct);
-        var devSeeder = serviceProvider
-            .GetServices<IModuleDevDataSeeder>()
-            .FirstOrDefault(s =>
-                s.ModuleName.Equals(ModuleName, StringComparison.OrdinalIgnoreCase)
-            );
-        if (devSeeder != null)
-        {
-            await devSeeder.SeedDevAsync(serviceProvider, ct);
-        }
     }
 }

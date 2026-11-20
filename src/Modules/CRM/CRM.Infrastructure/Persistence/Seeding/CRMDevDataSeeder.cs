@@ -19,7 +19,7 @@ namespace CRM.Infrastructure.Persistence.Seeding;
 public partial class CRMDevDataSeeder : IModuleDevDataSeeder
 {
     public string ModuleName => "CRM";
-    public int Order => 80;
+    public int Order => 85;
 
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {

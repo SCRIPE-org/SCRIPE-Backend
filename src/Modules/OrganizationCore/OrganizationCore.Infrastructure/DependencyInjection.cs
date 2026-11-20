@@ -14,6 +14,7 @@ using OrganizationCore.Domain.Interfaces;
 using OrganizationCore.Infrastructure.BackgroundJobs;
 using OrganizationCore.Infrastructure.Persistence;
 using OrganizationCore.Infrastructure.Persistence.Repositories;
+using OrganizationCore.Infrastructure.Persistence.Seeding;
 using OrganizationCore.Infrastructure.Providers;
 using OrganizationCore.Infrastructure.Services;
 
@@ -65,10 +66,7 @@ public static class DependencyInjection
 
         // Register module seeder for CLI seed command (scripe db seed)
         services.AddSingleton<IModuleSeeder, OrganizationCoreModuleSeeder>();
-        services.AddSingleton<
-            IModuleDevDataSeeder,
-            OrganizationCore.Infrastructure.Persistence.Seeding.OrganizationCoreDevDataSeeder
-        >();
+        services.AddScoped<IModuleDevDataSeeder, OrganizationCoreDevDataSeeder>();
 
         // Register permission + menu providers (auto-discovered by DatabaseSeeder at startup)
         // The DatabaseSeeder calls GetServices<IModulePermissionProvider>() and

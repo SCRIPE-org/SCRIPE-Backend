@@ -107,7 +107,7 @@ public static class DependencyInjection
 
         // Register module seeder for CLI seed command (scripe db seed)
         services.AddSingleton<IModuleSeeder, CRMModuleSeeder>();
-        services.AddSingleton<IModuleDevDataSeeder, CRMDevDataSeeder>();
+        services.AddScoped<IModuleDevDataSeeder, CRMDevDataSeeder>();
 
         // Register permission + menu providers (auto-discovered by DatabaseSeeder at startup)
         // Exactly 32 permission definitions (27 HTTP + 5 polymorphic bridge; zero read_all)

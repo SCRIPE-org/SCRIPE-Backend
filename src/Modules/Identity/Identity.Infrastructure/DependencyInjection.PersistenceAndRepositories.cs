@@ -122,7 +122,7 @@ public static partial class DependencyInjection
 
         services.AddSingleton<DatabaseSeeder>();
         services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<DatabaseSeeder>());
-        services.AddSingleton<IModuleDevDataSeeder, IdentityDevDataSeeder>();
+        services.AddScoped<IModuleDevDataSeeder, IdentityDevDataSeeder>();
 
         services.AddScoped<
             Core.Application.DataExchange.IEntityDataExchangeProvider,

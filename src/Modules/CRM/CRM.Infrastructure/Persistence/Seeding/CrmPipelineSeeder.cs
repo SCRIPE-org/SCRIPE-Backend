@@ -24,19 +24,81 @@ public static class CrmPipelineSeeder
     /// <summary>
     /// Idempotently ensures the default commercial pipeline with 5 canonical stages and the 8-workflow catalog exist for a tenant.
     /// </summary>
-    public static async Task SeedDefaultPipelinesAsync(
+    public static Task SeedDefaultPipelinesAsync(
         CRMDbContext context,
         ILogger? logger,
         Guid tenantId,
         CancellationToken ct = default
+    ) => SeedDefaultPipelinesBatchAsync(context, logger, [tenantId], ct);
+
+    /// <summary>
+    /// Batch-idempotently ensures the default commercial pipeline with 5 canonical stages and the 8-workflow catalog exist for a page of tenants.
+    /// </summary>
+    public static async Task SeedDefaultPipelinesBatchAsync(
+        CRMDbContext context,
+        ILogger? logger,
+        IReadOnlyList<Guid> tenantIds,
+        CancellationToken ct = default
     )
     {
-        var existingPipelines = await context
-            .Pipelines.IgnoreQueryFilters()
-            .Include(p => p.Stages)
-            .Where(p => p.TenantId == tenantId && !p.IsDeleted)
-            .ToListAsync(ct);
+        if (tenantIds.Count == 0)
+        {
+            return;
+        }
 
+        // Chunk at 200 to stay safely below Oracle's 1,000-element IN(...) limit.
+        foreach (var chunk in tenantIds.Chunk(200))
+        {
+            var chunkIds = chunk.Distinct().ToArray();
+            var existingPipelinesList = await context
+                .Pipelines.IgnoreQueryFilters()
+                .Where(p => p.TenantId.HasValue && chunkIds.Contains(p.TenantId.Value) && !p.IsDeleted)
+                .ToListAsync(ct);
+
+            if (existingPipelinesList.Count > 0)
+            {
+                var pipelineIds = existingPipelinesList.Select(p => p.Id).ToArray();
+                foreach (var idChunk in pipelineIds.Chunk(500))
+                {
+                    await context
+                        .PipelineStages.IgnoreQueryFilters()
+                        .Where(s => idChunk.Contains(s.PipelineId))
+                        .LoadAsync(ct);
+                }
+            }
+
+            var existingByTenant = existingPipelinesList
+                .GroupBy(p => p.TenantId!.Value)
+                .ToDictionary(g => g.Key, g => g.ToList());
+
+            var addedAny = false;
+            foreach (var tenantId in chunkIds)
+            {
+                var existingPipelines = existingByTenant.TryGetValue(tenantId, out var list)
+                    ? list
+                    : [];
+
+                if (await SyncTenantPipelinesAsync(context, logger, tenantId, existingPipelines, ct))
+                {
+                    addedAny = true;
+                }
+            }
+
+            if (addedAny)
+            {
+                await context.SaveChangesAsync(ct);
+            }
+        }
+    }
+
+    private static async Task<bool> SyncTenantPipelinesAsync(
+        CRMDbContext context,
+        ILogger? logger,
+        Guid tenantId,
+        List<CrmPipeline> existingPipelines,
+        CancellationToken ct
+    )
+    {
         var existingKeySet = existingPipelines
             .Select(p => p.Key)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -192,10 +254,7 @@ public static class CrmPipelineSeeder
             }
         }
 
-        if (addedAny)
-        {
-            await context.SaveChangesAsync(ct);
-        }
+        return addedAny;
     }
 
     /// <summary>

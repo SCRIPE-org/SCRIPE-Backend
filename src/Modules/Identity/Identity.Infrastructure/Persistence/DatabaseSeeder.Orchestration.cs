@@ -6,20 +6,38 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Persistence;
 
 /// <summary>
-/// Startup orchestration partial delegating module seeders and targeted development data seeding.
+/// Startup orchestration partial handling module seeders, target module filtering,
+/// and environment-guarded development data seeding.
 /// </summary>
 public partial class DatabaseSeeder
 {
     private async Task RunModuleSeedersAsync(
         IServiceProvider scopedServices,
+        string? targetModule,
         CancellationToken cancellationToken
     )
     {
-        // ── 9. Module Seeders — discover and run all registered IModuleSeeder instances ──────
+        // When targeting Identity specifically, only Identity core seeding runs (handled above).
+        if (
+            !string.IsNullOrWhiteSpace(targetModule)
+            && targetModule.Equals("Identity", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return;
+        }
+
         var moduleSeeders = scopedServices
             .GetServices<IModuleSeeder>()
             .OrderBy(s => s.Order)
+            .ThenBy(s => s.ModuleName, StringComparer.OrdinalIgnoreCase)
             .ToList();
+
+        if (!string.IsNullOrWhiteSpace(targetModule))
+        {
+            moduleSeeders = moduleSeeders
+                .Where(s => s.ModuleName.Equals(targetModule, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
 
         if (moduleSeeders.Count == 0)
         {
@@ -27,19 +45,20 @@ public partial class DatabaseSeeder
         }
 
         _logger.LogInformation(
-            "Executing {Count} registered module seeders...",
+            "Executing {Count} registered module seeder(s)...",
             moduleSeeders.Count
         );
+
         foreach (var moduleSeeder in moduleSeeders)
         {
-            if (cancellationToken.IsCancellationRequested)
-                break;
+            cancellationToken.ThrowIfCancellationRequested();
 
             _logger.LogInformation(
                 "Executing module seeder: {ModuleName} (Order: {Order})...",
                 moduleSeeder.ModuleName,
                 moduleSeeder.Order
             );
+
             try
             {
                 await moduleSeeder.SeedAsync(scopedServices, cancellationToken);
@@ -47,18 +66,21 @@ public partial class DatabaseSeeder
             catch (OperationCanceledException)
             {
                 _logger.LogWarning(
-                    "Module seeder {ModuleName} execution was canceled.",
-                    moduleSeeder.ModuleName
+                    "Module seeder {ModuleName} (Order: {Order}) execution was canceled.",
+                    moduleSeeder.ModuleName,
+                    moduleSeeder.Order
                 );
-                break;
+                throw;
             }
             catch (Exception ex)
             {
                 _logger.LogError(
                     ex,
-                    "Module seeder {ModuleName} failed during execution.",
-                    moduleSeeder.ModuleName
+                    "Module seeder {ModuleName} (Order: {Order}) failed during execution. Aborting remaining seeders.",
+                    moduleSeeder.ModuleName,
+                    moduleSeeder.Order
                 );
+                throw;
             }
         }
     }
@@ -66,13 +88,30 @@ public partial class DatabaseSeeder
     private async Task RunDevSeedersIfRequestedAsync(
         IServiceProvider scopedServices,
         string[] args,
+        string? targetModule,
         CancellationToken cancellationToken
     )
     {
-        // ── 10. Development Data Seeders (Opt-in only) ───────────────────────
-        // Dev seed data does NOT run by default.
-        // It requires an explicit flag (--seed-dev or --seed-dev=<Mod>)
-        // or configuration setting: SeedDatabase:SeedDevData = true (or SeedDatabase:IncludeDevData = true).
+        if (!IsDevSeedRequested(args))
+        {
+            return;
+        }
+
+        // Fail closed in Production and any non-allowlisted environment
+        SeedingEnvironmentGuard.EnsureDevSeedingAllowed(_environment, _configuration);
+
+        _logger.LogInformation(
+            "Opt-in dev seeding requested (Environment: {Env}, TargetModule: {Target})...",
+            _environment.EnvironmentName,
+            targetModule ?? "ALL"
+        );
+
+        var runner = scopedServices.GetRequiredService<DevDataSeederRunner>();
+        await runner.RunDevSeedersAsync(targetModule, cancellationToken);
+    }
+
+    private bool IsDevSeedRequested(string[] args)
+    {
         var isDevSeedCli = Array.Exists(
             args,
             arg =>
@@ -84,38 +123,10 @@ public partial class DatabaseSeeder
             _configuration.GetValue<bool>("SeedDatabase:SeedDevData", false)
             || _configuration.GetValue<bool>("SeedDatabase:IncludeDevData", false);
 
-        if (!isDevSeedCli && !isDevSeedConfig)
-        {
-            return;
-        }
-
-        var devSeedTargetModule = ResolveDevSeedTargetModule(args, isDevSeedCli, isDevSeedConfig);
-
-        _logger.LogInformation(
-            "Opt-in dev seeding requested (CLI: {IsCli}, Config: {IsConfig}, TargetModule: {Target})...",
-            isDevSeedCli,
-            isDevSeedConfig,
-            devSeedTargetModule ?? "ALL"
-        );
-
-        var runner = scopedServices.GetService<DevDataSeederRunner>();
-        if (runner != null)
-        {
-            await runner.RunDevSeedersAsync(devSeedTargetModule, cancellationToken);
-        }
-        else
-        {
-            _logger.LogWarning(
-                "DevDataSeederRunner is not registered in DI container. Skipping dev seed execution."
-            );
-        }
+        return isDevSeedCli || isDevSeedConfig;
     }
 
-    private string? ResolveDevSeedTargetModule(
-        string[] args,
-        bool isDevSeedCli,
-        bool isDevSeedConfig
-    )
+    private string? ResolveTargetModule(string[] args)
     {
         var devModuleArg = Array.Find(
             args,
@@ -129,24 +140,55 @@ public partial class DatabaseSeeder
                 return parts[1].Trim();
             }
         }
-        else if (isDevSeedCli)
+
+        var moduleArg = Array.Find(
+            args,
+            arg => arg.StartsWith("--seed-module=", StringComparison.OrdinalIgnoreCase)
+        );
+        if (!string.IsNullOrWhiteSpace(moduleArg))
         {
-            var moduleArg = Array.Find(
-                args,
-                arg => arg.StartsWith("--seed-module=", StringComparison.OrdinalIgnoreCase)
-            );
-            if (!string.IsNullOrWhiteSpace(moduleArg))
+            var parts = moduleArg.Split('=', 2);
+            if (parts.Length == 2 && !string.IsNullOrWhiteSpace(parts[1]))
             {
-                var parts = moduleArg.Split('=', 2);
-                if (parts.Length == 2 && !string.IsNullOrWhiteSpace(parts[1]))
-                {
-                    return parts[1].Trim();
-                }
+                return parts[1].Trim();
             }
         }
 
-        return isDevSeedConfig
-            ? _configuration.GetValue<string?>("SeedDatabase:TargetModule", null)
-            : null;
+        var configuredTarget = _configuration.GetValue<string?>("SeedDatabase:TargetModule", null);
+        return string.IsNullOrWhiteSpace(configuredTarget) ? null : configuredTarget.Trim();
+    }
+
+    private static void ValidateTargetModule(
+        IServiceProvider scopedServices,
+        string? targetModule,
+        bool isDevSeedRequested
+    )
+    {
+        if (string.IsNullOrWhiteSpace(targetModule))
+        {
+            return;
+        }
+
+        if (targetModule.Equals("Identity", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var hasModuleSeeder = scopedServices
+            .GetServices<IModuleSeeder>()
+            .Any(s => s.ModuleName.Equals(targetModule, StringComparison.OrdinalIgnoreCase));
+
+        var hasDevSeeder =
+            isDevSeedRequested
+            && scopedServices
+                .GetServices<IModuleDevDataSeeder>()
+                .Any(s => s.ModuleName.Equals(targetModule, StringComparison.OrdinalIgnoreCase));
+
+        if (!hasModuleSeeder && !hasDevSeeder)
+        {
+            throw new InvalidOperationException(
+                $"Unknown target module '{targetModule}' specified for seeding. No matching module seeder is registered."
+            );
+        }
     }
 }

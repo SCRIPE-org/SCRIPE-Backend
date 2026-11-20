@@ -401,17 +401,11 @@ public static class DependencyInjection
             }
         }
 
-        // Register startup seeder (FeatureSeeder)
-        services.AddSingleton<EntitlementsStartupSeeder>();
-        services.AddSingleton<IModuleSeeder>(sp =>
-            sp.GetRequiredService<EntitlementsStartupSeeder>()
-        );
-        services.AddSingleton<IHostedService>(sp =>
-            sp.GetRequiredService<EntitlementsStartupSeeder>()
-        );
+        // Register startup seeder (orchestrated via DatabaseSeeder / IModuleSeeder)
+        services.AddSingleton<IModuleSeeder, EntitlementsStartupSeeder>();
 
         // Register Entitlements Dev Data Seeder
-        services.AddSingleton<IModuleDevDataSeeder, EntitlementsDevDataSeeder>();
+        services.AddScoped<IModuleDevDataSeeder, EntitlementsDevDataSeeder>();
 
         // Register module-level permission, menu, and feature providers (discovered by DatabaseSeeder / FeatureSeeder)
         services.AddSingleton<IModulePermissionProvider, EntitlementsPermissionProvider>();
