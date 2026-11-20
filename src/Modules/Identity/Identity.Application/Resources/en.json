@@ -37,5 +37,12 @@
     "invalidState": "This QR login session can no longer be updated.",
     "approverUnavailable": "Approving administrator account is unavailable.",
     "tenantMismatch": "You cannot approve or reject a QR login session belonging to a different workspace."
+  },
+  "signup": {
+    "subdomainInvalidFormat": "Subdomain must be 3 to 30 lowercase letters, numbers, or hyphens, and cannot start, end, or repeat hyphens.",
+    "subdomainReserved": "The subdomain '{subdomain}' is reserved and cannot be used."
+  },
+  "tenant": {
+    "reservedCode": "The tenant code '{code}' is reserved and cannot be used."
   }
 }

@@ -213,7 +213,7 @@ public sealed partial class CreateTenantCommandHandler
 
     private static string ResolveAdminUsername(CreateTenantCommand request)
     {
-        var tenantCodeLower = request.Code.ToLowerInvariant();
+        var tenantCodeLower = request.Code.Trim().ToLowerInvariant();
         return string.IsNullOrWhiteSpace(request.AdminUsername)
             ? $"{tenantCodeLower}_admin"
             : $"{tenantCodeLower}_{request.AdminUsername}";

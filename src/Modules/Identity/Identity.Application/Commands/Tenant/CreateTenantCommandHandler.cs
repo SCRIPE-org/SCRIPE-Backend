@@ -4,7 +4,9 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Settings;
 using Identity.Application.Abstractions;
+using Identity.Application.Common;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -43,6 +45,7 @@ public sealed partial class CreateTenantCommandHandler
     private readonly ITenantCryptographicProvisioner? _cryptoProvisioner;
     private readonly ITenantSubscriptionManager? _subscriptionManager;
     private readonly ISender? _mediator;
+    private readonly IConfiguration? _configuration;
 
     /// <summary>
     /// Initializes a new instance of <see cref="CreateTenantCommandHandler"/>.
@@ -67,7 +70,8 @@ public sealed partial class CreateTenantCommandHandler
         ISetupAccountCustomFieldService? customFieldService = null,
         ITenantCryptographicProvisioner? cryptoProvisioner = null,
         ITenantSubscriptionManager? subscriptionManager = null,
-        ISender? mediator = null
+        ISender? mediator = null,
+        IConfiguration? configuration = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -90,6 +94,7 @@ public sealed partial class CreateTenantCommandHandler
         _cryptoProvisioner = cryptoProvisioner;
         _subscriptionManager = subscriptionManager;
         _mediator = mediator;
+        _configuration = configuration;
     }
 
     /// <summary>
@@ -106,16 +111,12 @@ public sealed partial class CreateTenantCommandHandler
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
         }
 
-        if (await _tenantRepository.CodeExistsAsync(request.Code, null, ct))
-        {
-            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("tenant"));
-        }
-
+        var normalizedCode = (request.Code ?? string.Empty).Trim().ToUpperInvariant();
         var tenant = new Identity.Domain.Entities.Tenant
         {
             Id = Guid.NewGuid(),
             Name = request.Name,
-            Code = request.Code.ToUpperInvariant(),
+            Code = normalizedCode,
             Description = request.Description,
             Address = request.Address,
             CountryCode = request.CountryCode?.ToUpperInvariant(),
@@ -129,6 +130,19 @@ public sealed partial class CreateTenantCommandHandler
         if (parentResolution.IsFailure)
         {
             return parentResolution.Error;
+        }
+
+        if (ReservedSubdomainPolicy.IsReserved(normalizedCode, _configuration))
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["tenant.reservedCode", new { code = normalizedCode }]
+            );
+        }
+
+        if (await _tenantRepository.CodeExistsAsync(normalizedCode, null, ct))
+        {
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("tenant"));
         }
 
         var resolvedParentId = parentResolution.Value;

@@ -1,6 +1,6 @@
-using System.Text.RegularExpressions;
 using AstraFlow.Mediator;
 using Core.Application.Settings;
+using Identity.Application.Common;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Configuration;
@@ -13,7 +13,7 @@ namespace Identity.Application.Queries.Signup;
 /// Handler for CheckSubdomainAvailabilityQuery.
 /// Validates subdomain format, checks against reserved words and existing tenants.
 /// </summary>
-public sealed partial class CheckSubdomainAvailabilityQueryHandler
+public sealed class CheckSubdomainAvailabilityQueryHandler
     : IRequestHandler<CheckSubdomainAvailabilityQuery, SubdomainCheckResult>
 {
     private readonly ITenantDomainRepository _tenantDomainRepository;
@@ -21,61 +21,6 @@ public sealed partial class CheckSubdomainAvailabilityQueryHandler
     private readonly IConfiguration _configuration;
     private readonly ILogger<CheckSubdomainAvailabilityQueryHandler> _logger;
     private readonly string _platformDomain;
-
-    // Default reserved subdomains (overridable via config)
-    private static readonly HashSet<string> DefaultReservedSubdomains = new(
-        StringComparer.OrdinalIgnoreCase
-    )
-    {
-        "www",
-        "api",
-        "admin",
-        "app",
-        "mail",
-        "support",
-        "help",
-        "docs",
-        "status",
-        "blog",
-        "cdn",
-        "ftp",
-        "staging",
-        "dev",
-        "test",
-        "demo",
-        "login",
-        "auth",
-        "dashboard",
-        "billing",
-        "payments",
-        "graphql",
-        "ws",
-        "socket",
-        "webhook",
-        "internal",
-        "system",
-        "platform",
-        "hub",
-        "portal",
-        "store",
-        "shop",
-        "checkout",
-        "account",
-        "security",
-        "oauth",
-        "sso",
-        "saml",
-        "oidc",
-        "connect",
-        "signup",
-        "register",
-        "onboarding",
-        "welcome",
-        "getting-started",
-        "scripe",
-        "scripeapp",
-        "scripe-app",
-    };
 
     /// <summary>
     /// Initializes a new instance of <see cref="CheckSubdomainAvailabilityQueryHandler"/>.
@@ -105,16 +50,16 @@ public sealed partial class CheckSubdomainAvailabilityQueryHandler
     /// </summary>
     /// <param name="request">The query request parameters.</param>
     /// <param name="ct">A token to cancel the asynchronous operation.</param>
-    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
+    /// <returns>A <see cref="SubdomainCheckResult"/> indicating availability or rejection reason.</returns>
     public async Task<SubdomainCheckResult> Handle(
         CheckSubdomainAvailabilityQuery request,
         CancellationToken ct
     )
     {
-        var subdomain = request.Subdomain.Trim().ToLowerInvariant();
+        var subdomain = ReservedSubdomainPolicy.Normalize(request.Subdomain);
 
         // 1. Validate format: 3-30 chars, [a-z0-9] + hyphens, no leading/trailing/consecutive hyphens
-        if (!SubdomainPattern().IsMatch(subdomain))
+        if (!ReservedSubdomainPolicy.IsValidFormat(subdomain))
         {
             return new SubdomainCheckResult(
                 Available: false,
@@ -123,11 +68,11 @@ public sealed partial class CheckSubdomainAvailabilityQueryHandler
             );
         }
 
-        // 2. Check reserved words
-        var reservedSubdomains = GetReservedSubdomains();
+        // 2. Check reserved words (union of built-in list and Signup:ReservedSubdomains config)
+        var reservedSubdomains = ReservedSubdomainPolicy.GetReservedSet(_configuration);
         if (reservedSubdomains.Contains(subdomain))
         {
-            var suggestion = await FindAvailableSuggestionAsync(subdomain, ct);
+            var suggestion = await FindAvailableSuggestionAsync(subdomain, reservedSubdomains, ct);
             return new SubdomainCheckResult(
                 Available: false,
                 Suggestion: suggestion,
@@ -143,7 +88,7 @@ public sealed partial class CheckSubdomainAvailabilityQueryHandler
 
         if (domainExists)
         {
-            var suggestion = await FindAvailableSuggestionAsync(subdomain, ct);
+            var suggestion = await FindAvailableSuggestionAsync(subdomain, reservedSubdomains, ct);
             return new SubdomainCheckResult(
                 Available: false,
                 Suggestion: suggestion,
@@ -155,7 +100,7 @@ public sealed partial class CheckSubdomainAvailabilityQueryHandler
         var tenantExists = await _tenantRepository.CodeExistsAsync(subdomain, ct: ct);
         if (tenantExists)
         {
-            var suggestion = await FindAvailableSuggestionAsync(subdomain, ct);
+            var suggestion = await FindAvailableSuggestionAsync(subdomain, reservedSubdomains, ct);
             return new SubdomainCheckResult(
                 Available: false,
                 Suggestion: suggestion,
@@ -166,23 +111,15 @@ public sealed partial class CheckSubdomainAvailabilityQueryHandler
         return new SubdomainCheckResult(Available: true, Suggestion: null, Reason: null);
     }
 
-    private HashSet<string> GetReservedSubdomains()
-    {
-        var configReserved = _configuration.GetSection("Signup:ReservedSubdomains").Get<string[]>();
-
-        if (configReserved is { Length: > 0 })
-        {
-            return new HashSet<string>(configReserved, StringComparer.OrdinalIgnoreCase);
-        }
-
-        return DefaultReservedSubdomains;
-    }
-
     /// <summary>
     /// Find an available alternative subdomain by appending suffixes.
-    /// Tries: {name}-1, {name}-2, {name}-team, {name}-app, {name}-hq
+    /// Tries: {name}-1, {name}-2, {name}-3, {name}-team, {name}-app, {name}-hq
     /// </summary>
-    private async Task<string?> FindAvailableSuggestionAsync(string subdomain, CancellationToken ct)
+    private async Task<string?> FindAvailableSuggestionAsync(
+        string subdomain,
+        IReadOnlySet<string> reservedSubdomains,
+        CancellationToken ct
+    )
     {
         var suffixes = new[] { "-1", "-2", "-3", "-team", "-app", "-hq" };
 
@@ -192,14 +129,16 @@ public sealed partial class CheckSubdomainAvailabilityQueryHandler
             if (candidate.Length > 30)
                 continue;
 
+            if (reservedSubdomains.Contains(candidate))
+                continue;
+
             var domainExists = await _tenantDomainRepository.DomainExistsAsync(
                 $"{candidate}.{_platformDomain}",
                 ct: ct
             );
             var tenantExists = await _tenantRepository.CodeExistsAsync(candidate, ct: ct);
-            var reserved = GetReservedSubdomains().Contains(candidate);
 
-            if (!domainExists && !tenantExists && !reserved)
+            if (!domainExists && !tenantExists)
             {
                 return candidate;
             }
@@ -207,8 +146,4 @@ public sealed partial class CheckSubdomainAvailabilityQueryHandler
 
         return null; // No suggestion found
     }
-
-    // Regex: 3-30 chars, lowercase alphanumeric + hyphens, no leading/trailing/consecutive hyphens
-    [GeneratedRegex(@"^[a-z0-9]([a-z0-9-]{1,28}[a-z0-9])?$")]
-    private static partial Regex SubdomainPattern();
 }

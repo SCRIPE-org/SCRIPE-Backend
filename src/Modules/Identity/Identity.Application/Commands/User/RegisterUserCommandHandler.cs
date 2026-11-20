@@ -76,8 +76,17 @@ public sealed class RegisterUserCommandHandler
             );
         }
 
-        var tenant = await _tenantRepository.GetByCodeAsync(request.TenantCode, ct);
-        if (tenant == null)
+        var tenantCode = request.TenantCode?.Trim() ?? string.Empty;
+        var tenant = string.IsNullOrEmpty(tenantCode)
+            ? null
+            : await _tenantRepository.GetByCodeAsync(tenantCode, ct);
+        if (
+            tenant == null
+            || tenant.IsDeleted
+            || !tenant.IsActive
+            || tenant.IsSuspended
+            || tenant.IsInternal
+        )
         {
             return Error.Validation(
                 ErrorCodes.InvalidId,

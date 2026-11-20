@@ -8,6 +8,7 @@ using Core.Application.Localization;
 using Core.Application.Settings;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Common;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
@@ -119,7 +120,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
     )
     {
         var email = request.Email.Trim().ToLowerInvariant();
-        var subdomain = request.Subdomain.Trim().ToLowerInvariant();
+        var subdomain = ReservedSubdomainPolicy.Normalize(request.Subdomain);
 
         // ═══════════════════════════════════════════════════════════════════
         // Step 1: Validate email verification token
@@ -173,6 +174,19 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         // ═══════════════════════════════════════════════════════════════════
         // Step 2: Validate subdomain (format + reserved + uniqueness)
         // ═══════════════════════════════════════════════════════════════════
+        if (!ReservedSubdomainPolicy.IsValidFormat(subdomain))
+        {
+            return Error.Validation(ErrorCodes.InvalidFormat, _l["signup.subdomainInvalidFormat"]);
+        }
+
+        if (ReservedSubdomainPolicy.IsReserved(subdomain, _configuration))
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["signup.subdomainReserved", new { subdomain }]
+            );
+        }
+
         if (await _tenantRepository.CodeExistsAsync(subdomain.ToUpperInvariant(), null, ct))
         {
             return Error.Conflict(
