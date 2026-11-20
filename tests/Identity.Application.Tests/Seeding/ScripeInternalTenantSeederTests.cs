@@ -1,0 +1,718 @@
+using AstraFlow.Assertions;
+using Core.Domain.ReferenceData;
+using Core.Infrastructure.Architecture;
+using Identity.Application.Abstractions;
+using Identity.Application.Tests.TestSupport;
+using Identity.Domain.Entities;
+using Identity.Domain.Enums;
+using Identity.Infrastructure.Persistence.Seeding;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
+
+namespace Identity.Application.Tests.Seeding;
+
+[Collection("SeedingEnvironment")]
+public sealed class ScripeInternalTenantSeederTests
+{
+    private sealed class SimpleTestPasswordHasher : IPasswordHasher
+    {
+        public string Hash(string password) => $"HASHED::{password}";
+
+        public bool Verify(string password, string hash) => hash == Hash(password);
+    }
+
+    [Theory]
+    [InlineData("Production")]
+    [InlineData("Staging")]
+    public async Task NonDevelopmentFirstBoot_WithoutPassword_FailsClosed(string environmentName)
+    {
+        var priorPass = Environment.GetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD");
+        var priorEmail = Environment.GetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL");
+        try
+        {
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL", null);
+
+            await using var ctx = IdentityTestDbContextFactory.Create(
+                null,
+                Guid.NewGuid().ToString("N")
+            );
+            var config = new ConfigurationBuilder()
+                .AddInMemoryCollection(
+                    new Dictionary<string, string?> { ["ASPNETCORE_ENVIRONMENT"] = environmentName }
+                )
+                .Build();
+
+            Func<Task> act = () =>
+                ScripeInternalTenantSeeder.SyncAsync(
+                    ctx,
+                    new SimpleTestPasswordHasher(),
+                    config,
+                    null,
+                    NullLogger.Instance
+                );
+
+            await act.Should().ThrowAsync<InvalidOperationException>();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD", priorPass);
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL", priorEmail);
+        }
+    }
+
+    [Fact]
+    public async Task ProductionFirstBoot_WhenEmailCollidesWithPlatformSuperAdminEmailCaseInsensitive_FailsClosed()
+    {
+        var priorPass = Environment.GetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD");
+        var priorEmail = Environment.GetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL");
+        try
+        {
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL", null);
+
+            await using var ctx = IdentityTestDbContextFactory.Create(
+                null,
+                Guid.NewGuid().ToString("N")
+            );
+            var config = new ConfigurationBuilder()
+                .AddInMemoryCollection(
+                    new Dictionary<string, string?>
+                    {
+                        ["ASPNETCORE_ENVIRONMENT"] = "Production",
+                        ["SeedDatabase:ScripeTenantAdminInitialPassword"] = "Complex!Pass2026#9",
+                        ["SeedDatabase:ScripeTenantAdminEmail"] =
+                            InternalTenantConstants.PlatformSuperAdminEmail.ToUpperInvariant(),
+                    }
+                )
+                .Build();
+
+            Func<Task> act = () =>
+                ScripeInternalTenantSeeder.SyncAsync(
+                    ctx,
+                    new SimpleTestPasswordHasher(),
+                    config,
+                    null,
+                    NullLogger.Instance
+                );
+
+            await act.Should().ThrowAsync<InvalidOperationException>();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD", priorPass);
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL", priorEmail);
+        }
+    }
+
+    [Fact]
+    public async Task ProductionFirstBoot_WhenEmailMatchesExistingPlatformAdminEmail_FailsClosed()
+    {
+        var priorPass = Environment.GetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD");
+        var priorEmail = Environment.GetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL");
+        try
+        {
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL", null);
+
+            await using var ctx = IdentityTestDbContextFactory.Create(
+                null,
+                Guid.NewGuid().ToString("N")
+            );
+            await ctx.Admins.AddAsync(
+                new Admin
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = null,
+                    Username = "opsadmin",
+                    Email = "ops@scripe.org",
+                    PasswordHash = "HASHED::OpsSecret!2026",
+                    IsSuperAdmin = false,
+                    IsActive = true,
+                    IsAccountActivated = true,
+                    CreatedAt = DateTime.UtcNow,
+                }
+            );
+            await ctx.SaveChangesAsync();
+            ctx.ChangeTracker.Clear();
+
+            var config = new ConfigurationBuilder()
+                .AddInMemoryCollection(
+                    new Dictionary<string, string?>
+                    {
+                        ["ASPNETCORE_ENVIRONMENT"] = "Production",
+                        ["SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD"] = "Complex!Pass2026#9",
+                        ["SCRIPE_TENANT_ADMIN_EMAIL"] = "OPS@scripe.org",
+                    }
+                )
+                .Build();
+
+            Func<Task> act = () =>
+                ScripeInternalTenantSeeder.SyncAsync(
+                    ctx,
+                    new SimpleTestPasswordHasher(),
+                    config,
+                    null,
+                    NullLogger.Instance
+                );
+
+            await act.Should().ThrowAsync<InvalidOperationException>();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD", priorPass);
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL", priorEmail);
+        }
+    }
+
+    [Theory]
+    [InlineData("not-an-email")]
+    [InlineData("missing-domain@")]
+    [InlineData("@scripe.org")]
+    [InlineData("bad domain@scripe.org")]
+    [InlineData("no-tld@scripe")]
+    public async Task ProductionFirstBoot_WhenEmailFormatInvalid_FailsClosed(string invalidEmail)
+    {
+        var priorPass = Environment.GetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD");
+        var priorEmail = Environment.GetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL");
+        try
+        {
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL", null);
+
+            await using var ctx = IdentityTestDbContextFactory.Create(
+                null,
+                Guid.NewGuid().ToString("N")
+            );
+            var config = new ConfigurationBuilder()
+                .AddInMemoryCollection(
+                    new Dictionary<string, string?>
+                    {
+                        ["ASPNETCORE_ENVIRONMENT"] = "Production",
+                        ["SeedDatabase:ScripeTenantAdminInitialPassword"] = "Complex!Pass2026#9",
+                        ["SeedDatabase:ScripeTenantAdminEmail"] = invalidEmail,
+                    }
+                )
+                .Build();
+
+            Func<Task> act = () =>
+                ScripeInternalTenantSeeder.SyncAsync(
+                    ctx,
+                    new SimpleTestPasswordHasher(),
+                    config,
+                    null,
+                    NullLogger.Instance
+                );
+
+            await act.Should().ThrowAsync<InvalidOperationException>();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD", priorPass);
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL", priorEmail);
+        }
+    }
+
+    [Theory]
+    [InlineData("weak123")]
+    [InlineData("Short1!Abcd")]
+    [InlineData("alllowercase123!@")]
+    [InlineData("ALLUPPERCASE123!@")]
+    [InlineData("NoDigitsHere!@#$")]
+    [InlineData("NoSpecialChar1234")]
+    public async Task ProductionFirstBoot_WeakPassword_FailsClosed(string weakPassword)
+    {
+        var priorPass = Environment.GetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD");
+        var priorEmail = Environment.GetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL");
+        try
+        {
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL", null);
+
+            await using var ctx = IdentityTestDbContextFactory.Create(
+                null,
+                Guid.NewGuid().ToString("N")
+            );
+            var config = new ConfigurationBuilder()
+                .AddInMemoryCollection(
+                    new Dictionary<string, string?>
+                    {
+                        ["ASPNETCORE_ENVIRONMENT"] = "Production",
+                        ["SeedDatabase:ScripeTenantAdminInitialPassword"] = weakPassword,
+                        ["SeedDatabase:ScripeTenantAdminEmail"] = "seif@scripe.org",
+                    }
+                )
+                .Build();
+
+            Func<Task> act = () =>
+                ScripeInternalTenantSeeder.SyncAsync(
+                    ctx,
+                    new SimpleTestPasswordHasher(),
+                    config,
+                    null,
+                    NullLogger.Instance
+                );
+
+            await act.Should().ThrowAsync<InvalidOperationException>();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD", priorPass);
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL", priorEmail);
+        }
+    }
+
+    [Fact]
+    public async Task ProductionInitialProvisioning_WithValidSecretAndDefaultEmail_SeedsTenantSettingsRoleAdminAndLinkage()
+    {
+        var priorPass = Environment.GetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD");
+        var priorEmail = Environment.GetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL");
+        try
+        {
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL", null);
+
+            await using var ctx = IdentityTestDbContextFactory.Create(
+                null,
+                Guid.NewGuid().ToString("N")
+            );
+            var config = new ConfigurationBuilder()
+                .AddInMemoryCollection(
+                    new Dictionary<string, string?>
+                    {
+                        ["ASPNETCORE_ENVIRONMENT"] = "Production",
+                        ["SeedDatabase:ScripeTenantAdminInitialPassword"] = "Complex!Pass2026#9",
+                    }
+                )
+                .Build();
+
+            await ScripeInternalTenantSeeder.SyncAsync(
+                ctx,
+                new SimpleTestPasswordHasher(),
+                config,
+                null,
+                NullLogger.Instance
+            );
+
+            var tenant = await ctx
+                .Tenants.IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(t => t.Id == InternalTenantConstants.ScripeTenantId);
+            tenant.Should().NotBeNull();
+            tenant!.Code.Should().Be(InternalTenantConstants.ScripeTenantCode);
+            tenant.Name.Should().Be(InternalTenantConstants.ScripeTenantName);
+            tenant.Kind.Should().Be(TenantKind.Internal);
+            tenant.CountryCode.Should().Be("EG");
+            tenant.TimeZone.Should().Be("Africa/Cairo");
+            tenant.EditionName.Should().Be("scripe-internal");
+            tenant.IsActive.Should().BeTrue();
+            tenant.IsDeleted.Should().BeFalse();
+            tenant.IsSuspended.Should().BeFalse();
+            tenant.HierarchyLevel.Should().Be(0);
+            tenant.HierarchyPath.Should().Be($"/{InternalTenantConstants.ScripeTenantId}/");
+
+            var settings = await ctx
+                .TenantSettings.IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s => s.TenantId == InternalTenantConstants.ScripeTenantId);
+            settings.Should().NotBeNull();
+            settings!.MaxAdmins.Should().Be(-1);
+            settings.MaxRoles.Should().Be(-1);
+            settings.MaxSubTenants.Should().Be(-1);
+
+            var role = await ctx
+                .Roles.IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(r =>
+                    r.TenantId == InternalTenantConstants.ScripeTenantId
+                    && r.Code == InternalTenantConstants.ScripeTenantSuperAdminRoleCode
+                );
+            role.Should().NotBeNull();
+            role!.IsTenantSuperAdmin.Should().BeTrue();
+            role.IsSystem.Should().BeTrue();
+            role.IsDeletable.Should().BeFalse();
+            role.Priority.Should().Be(0);
+
+            var admin = await ctx
+                .Admins.IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(a => a.Id == InternalTenantConstants.ScripeTenantAdminId);
+            admin.Should().NotBeNull();
+            admin!.Username.Should().Be(InternalTenantConstants.ScripeTenantAdminUsername);
+            admin.Email.Should().Be(InternalTenantConstants.DefaultScripeTenantAdminEmail);
+            admin.TenantId.Should().Be(InternalTenantConstants.ScripeTenantId);
+            admin.IsSuperAdmin.Should().BeFalse();
+            admin.IsProtected.Should().BeTrue();
+            admin.IsLastSuperAdminInTenant.Should().BeTrue();
+            admin.IsActive.Should().BeTrue();
+            admin.IsAccountActivated.Should().BeTrue();
+            admin.MustChangePassword.Should().BeTrue();
+            admin.PasswordHash.Should().Be("HASHED::Complex!Pass2026#9");
+
+            var adminRole = await ctx
+                .AdminRoles.IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(ar =>
+                    ar.AdminId == admin.Id && ar.RoleId == role.Id && !ar.IsDeleted
+                );
+            adminRole.Should().NotBeNull();
+            adminRole!.TenantId.Should().Be(InternalTenantConstants.ScripeTenantId);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD", priorPass);
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL", priorEmail);
+        }
+    }
+
+    [Fact]
+    public async Task ProductionInitialProvisioning_FromEnvironmentVariables_UsesCustomEmailAndSecret()
+    {
+        var priorPass = Environment.GetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD");
+        var priorEmail = Environment.GetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL");
+        try
+        {
+            Environment.SetEnvironmentVariable(
+                "SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD",
+                "EnvVar!Secret2026#"
+            );
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL", "Founder@Scripe.Org");
+
+            await using var ctx = IdentityTestDbContextFactory.Create(
+                null,
+                Guid.NewGuid().ToString("N")
+            );
+            var hostEnv = Substitute.For<IHostEnvironment>();
+            hostEnv.EnvironmentName.Returns(Environments.Production);
+
+            await ScripeInternalTenantSeeder.SyncAsync(
+                ctx,
+                new SimpleTestPasswordHasher(),
+                configuration: null,
+                hostEnvironment: hostEnv,
+                NullLogger.Instance
+            );
+
+            var admin = await ctx
+                .Admins.IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstAsync(a => a.Id == InternalTenantConstants.ScripeTenantAdminId);
+            admin.Email.Should().Be("founder@scripe.org");
+            admin.PasswordHash.Should().Be("HASHED::EnvVar!Secret2026#");
+            admin.MustChangePassword.Should().BeTrue();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD", priorPass);
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL", priorEmail);
+        }
+    }
+
+    [Fact]
+    public async Task ProductionRestart_AfterBootstrapSecretsCleared_SucceedsPreservesAdminAndCustomFieldsAndRepairsStructuralState()
+    {
+        var priorPass = Environment.GetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD");
+        var priorEmail = Environment.GetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL");
+        try
+        {
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL", null);
+
+            var dbName = Guid.NewGuid().ToString("N");
+            await using (var firstCtx = IdentityTestDbContextFactory.Create(null, dbName))
+            {
+                var firstCfg = new ConfigurationBuilder()
+                    .AddInMemoryCollection(
+                        new Dictionary<string, string?>
+                        {
+                            ["ASPNETCORE_ENVIRONMENT"] = "Production",
+                            ["SeedDatabase:ScripeTenantAdminInitialPassword"] =
+                                "Complex!Pass2026#9",
+                            ["SeedDatabase:ScripeTenantAdminEmail"] = "seif@scripe.org",
+                        }
+                    )
+                    .Build();
+
+                await ScripeInternalTenantSeeder.SyncAsync(
+                    firstCtx,
+                    new SimpleTestPasswordHasher(),
+                    firstCfg,
+                    null,
+                    NullLogger.Instance
+                );
+
+                // Simulate post-bootstrap operator rotation and custom tenant metadata, plus structural drift
+                var tenant = await firstCtx
+                    .Tenants.IgnoreQueryFilters()
+                    .FirstAsync(t => t.Id == InternalTenantConstants.ScripeTenantId);
+                tenant.Description = "SCRIPE Internal Sovereign HQ";
+                tenant.Address = "Cairo, Egypt";
+                tenant.Kind = TenantKind.Customer;
+                tenant.IsActive = false;
+                tenant.IsDeleted = true;
+                tenant.EditionName = null;
+
+                var settings = await firstCtx
+                    .TenantSettings.IgnoreQueryFilters()
+                    .FirstAsync(s => s.TenantId == InternalTenantConstants.ScripeTenantId);
+                settings.LogoUrl = "https://cdn.scripe.org/logo.svg";
+
+                var admin = await firstCtx
+                    .Admins.IgnoreQueryFilters()
+                    .FirstAsync(a => a.Id == InternalTenantConstants.ScripeTenantAdminId);
+                admin.PasswordHash = "HASHED::RotatedUserPassword!2026";
+                admin.Email = "seif.rotated@scripe.org";
+                admin.MustChangePassword = false;
+
+                await firstCtx.SaveChangesAsync();
+            }
+
+            await using var restartCtx = IdentityTestDbContextFactory.Create(null, dbName);
+            var restartCfg = new ConfigurationBuilder()
+                .AddInMemoryCollection(
+                    new Dictionary<string, string?> { ["ASPNETCORE_ENVIRONMENT"] = "Production" }
+                )
+                .Build();
+
+            await ScripeInternalTenantSeeder.SyncAsync(
+                restartCtx,
+                new SimpleTestPasswordHasher(),
+                restartCfg,
+                null,
+                NullLogger.Instance
+            );
+
+            var reloadedTenant = await restartCtx
+                .Tenants.IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstAsync(t => t.Id == InternalTenantConstants.ScripeTenantId);
+            reloadedTenant.Description.Should().Be("SCRIPE Internal Sovereign HQ");
+            reloadedTenant.Address.Should().Be("Cairo, Egypt");
+            reloadedTenant.Kind.Should().Be(TenantKind.Internal);
+            reloadedTenant.IsActive.Should().BeTrue();
+            reloadedTenant.IsDeleted.Should().BeFalse();
+            reloadedTenant
+                .EditionName.Should()
+                .Be(InternalTenantConstants.ScripeInternalEditionName);
+
+            var reloadedSettings = await restartCtx
+                .TenantSettings.IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstAsync(s => s.TenantId == InternalTenantConstants.ScripeTenantId);
+            reloadedSettings.LogoUrl.Should().Be("https://cdn.scripe.org/logo.svg");
+
+            var reloadedAdmin = await restartCtx
+                .Admins.IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstAsync(a => a.Id == InternalTenantConstants.ScripeTenantAdminId);
+            reloadedAdmin.PasswordHash.Should().Be("HASHED::RotatedUserPassword!2026");
+            reloadedAdmin.Email.Should().Be("seif.rotated@scripe.org");
+            reloadedAdmin.MustChangePassword.Should().BeFalse();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD", priorPass);
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL", priorEmail);
+        }
+    }
+
+    [Fact]
+    public async Task DevelopmentFirstBoot_WithoutSecret_FallsBackToDefaultPasswordWithMustChangePasswordTrue()
+    {
+        var priorPass = Environment.GetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD");
+        var priorEmail = Environment.GetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL");
+        try
+        {
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL", null);
+
+            await using var ctx = IdentityTestDbContextFactory.Create(
+                null,
+                Guid.NewGuid().ToString("N")
+            );
+            var devHost = Substitute.For<IHostEnvironment>();
+            devHost.EnvironmentName.Returns(Environments.Development);
+
+            await ScripeInternalTenantSeeder.SyncAsync(
+                ctx,
+                new SimpleTestPasswordHasher(),
+                configuration: null,
+                hostEnvironment: devHost,
+                NullLogger.Instance
+            );
+
+            var admin = await ctx
+                .Admins.IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstAsync(a => a.Id == InternalTenantConstants.ScripeTenantAdminId);
+            admin.PasswordHash.Should().Be($"HASHED::{DevSeedConstants.DefaultPassword}");
+            admin.MustChangePassword.Should().BeTrue();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD", priorPass);
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL", priorEmail);
+        }
+    }
+
+    [Fact]
+    public async Task DevelopmentFirstBoot_WithExplicitPassword_SetsMustChangePasswordFalse()
+    {
+        var priorPass = Environment.GetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD");
+        var priorEmail = Environment.GetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL");
+        try
+        {
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL", null);
+
+            await using var ctx = IdentityTestDbContextFactory.Create(
+                null,
+                Guid.NewGuid().ToString("N")
+            );
+            var config = new ConfigurationBuilder()
+                .AddInMemoryCollection(
+                    new Dictionary<string, string?>
+                    {
+                        ["ASPNETCORE_ENVIRONMENT"] = "Development",
+                        ["SeedDatabase:ScripeTenantAdminInitialPassword"] = "DevLocalSecret!1",
+                    }
+                )
+                .Build();
+
+            await ScripeInternalTenantSeeder.SyncAsync(
+                ctx,
+                new SimpleTestPasswordHasher(),
+                config,
+                null,
+                NullLogger.Instance
+            );
+
+            var admin = await ctx
+                .Admins.IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstAsync(a => a.Id == InternalTenantConstants.ScripeTenantAdminId);
+            admin.PasswordHash.Should().Be("HASHED::DevLocalSecret!1");
+            admin.MustChangePassword.Should().BeFalse();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD", priorPass);
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL", priorEmail);
+        }
+    }
+
+    [Fact]
+    public async Task FollowedByRoleAndAdminSeeder_SyncsNonPlatformPermissionsAndAutoSubdomainForScripe()
+    {
+        var priorTenantPass = Environment.GetEnvironmentVariable(
+            "SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD"
+        );
+        var priorSuperPass = Environment.GetEnvironmentVariable(
+            "SCRIPE_SUPERADMIN_INITIAL_PASSWORD"
+        );
+        try
+        {
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", null);
+
+            await using var ctx = IdentityTestDbContextFactory.Create(
+                null,
+                Guid.NewGuid().ToString("N")
+            );
+            var config = new ConfigurationBuilder()
+                .AddInMemoryCollection(
+                    new Dictionary<string, string?>
+                    {
+                        ["ASPNETCORE_ENVIRONMENT"] = "Production",
+                        ["SeedDatabase:ScripeTenantAdminInitialPassword"] = "Complex!Pass2026#9",
+                        ["SeedDatabase:SuperAdminInitialPassword"] = "SuperComplex!Pass2026#9",
+                    }
+                )
+                .Build();
+
+            var tenantPerm = new Permission
+            {
+                Id = Guid.NewGuid(),
+                Resource = "crm_leads",
+                Action = "view",
+                RequiredModule = "CRM",
+                PlatformOnly = false,
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            };
+            var platformPerm = new Permission
+            {
+                Id = Guid.NewGuid(),
+                Resource = "editions",
+                Action = "manage",
+                RequiredModule = "Entitlements",
+                PlatformOnly = true,
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            };
+            await ctx.Permissions.AddRangeAsync(tenantPerm, platformPerm);
+            await ctx.SaveChangesAsync();
+            ctx.ChangeTracker.Clear();
+
+            var hasher = new SimpleTestPasswordHasher();
+            await ScripeInternalTenantSeeder.SyncAsync(
+                ctx,
+                hasher,
+                config,
+                null,
+                NullLogger.Instance
+            );
+            await RoleAndAdminSeeder.SyncAsync(
+                ctx,
+                hasher,
+                [tenantPerm, platformPerm],
+                NullLogger.Instance,
+                CancellationToken.None,
+                permissionProviders: null,
+                configuration: config
+            );
+
+            var scripeRole = await ctx
+                .Roles.IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstAsync(r =>
+                    r.TenantId == InternalTenantConstants.ScripeTenantId
+                    && r.Code == InternalTenantConstants.ScripeTenantSuperAdminRoleCode
+                );
+
+            var rolePermIds = await ctx
+                .RolePermissions.IgnoreQueryFilters()
+                .Where(rp => rp.RoleId == scripeRole.Id && !rp.IsDeleted)
+                .Select(rp => rp.PermissionId)
+                .ToListAsync();
+
+            rolePermIds.Should().Contain(tenantPerm.Id);
+            rolePermIds.Should().NotContain(platformPerm.Id);
+
+            var primaryDomain = await ctx
+                .TenantDomains.IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(td =>
+                    td.TenantId == InternalTenantConstants.ScripeTenantId
+                    && td.Domain == InternalTenantConstants.ScripePrimarySubdomain
+                );
+            primaryDomain.Should().NotBeNull();
+            primaryDomain!.IsPrimary.Should().BeTrue();
+            primaryDomain.IsVerified.Should().BeTrue();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(
+                "SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD",
+                priorTenantPass
+            );
+            Environment.SetEnvironmentVariable(
+                "SCRIPE_SUPERADMIN_INITIAL_PASSWORD",
+                priorSuperPass
+            );
+        }
+    }
+}

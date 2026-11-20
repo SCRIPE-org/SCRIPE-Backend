@@ -366,6 +366,7 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
         });
 
         builder.UseSetting("SeedDatabase:SuperAdminInitialPassword", "IntegrationTest!2026");
+        builder.UseSetting("SeedDatabase:ScripeTenantAdminInitialPassword", "IntegrationTest!2026");
         builder.UseEnvironment("Testing");
     }
 
