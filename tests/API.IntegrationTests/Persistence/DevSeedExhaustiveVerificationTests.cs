@@ -1,9 +1,14 @@
 using System.Net.Http;
 using AstraFlow.Assertions;
+using Core.Domain.ReferenceData;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.Database;
+using CRM.Domain.Enums;
+using CRM.Infrastructure.Persistence;
+using Identity.Domain.Enums;
 using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using OrganizationCore.Infrastructure.Persistence;
 using PartyKernel.Infrastructure.Persistence;
 using Venue.Domain.Entities;
 using Venue.Infrastructure.Persistence;
@@ -55,6 +60,32 @@ public class DevSeedExhaustiveVerificationTests
             Schema = "venue",
         };
         return new PostgreSqlVenueDbContext(optionsBuilder.Options, dbOptions);
+    }
+
+    private OrganizationCoreDbContext CreateOrganizationCoreContext()
+    {
+        var optionsBuilder = new DbContextOptionsBuilder<PostgreSqlOrganizationCoreDbContext>();
+        optionsBuilder.UseNpgsql(ConnectionString);
+        var dbOptions = new DatabaseOptions
+        {
+            Provider = "PostgreSql",
+            ConnectionString = ConnectionString,
+            Schema = "organizationcore",
+        };
+        return new PostgreSqlOrganizationCoreDbContext(optionsBuilder.Options, dbOptions);
+    }
+
+    private CRMDbContext CreateCrmContext()
+    {
+        var optionsBuilder = new DbContextOptionsBuilder<PostgreSqlCRMDbContext>();
+        optionsBuilder.UseNpgsql(ConnectionString);
+        var dbOptions = new DatabaseOptions
+        {
+            Provider = "PostgreSql",
+            ConnectionString = ConnectionString,
+            Schema = "crm",
+        };
+        return new PostgreSqlCRMDbContext(optionsBuilder.Options, dbOptions);
     }
 
     [Fact]
@@ -278,5 +309,116 @@ public class DevSeedExhaustiveVerificationTests
 
         var blackouts = await venueCtx.Blackouts.IgnoreQueryFilters().ToListAsync();
         blackouts.Should().NotBeEmpty();
+    }
+
+    /// <summary>
+    /// Verifies SCRIPE internal tenant development dogfooding across Identity, OrganizationCore,
+    /// PartyKernel, Venue Demo Arena, and EGP-denominated CRM records while keeping the six
+    /// commercial clubs in <see cref="DevSeedConstants.AllTenantIds"/> untouched.
+    /// </summary>
+    [Fact]
+    public async Task Verify_Scripe_Internal_Dev_Dogfooding()
+    {
+        DevSeedConstants.AllTenantIds.Should().HaveCount(6);
+        DevSeedConstants.AllTenantIds.Should().NotContain(InternalTenantConstants.ScripeTenantId);
+
+        await using var identityCtx = CreateIdentityContext();
+        if (!await identityCtx.Database.CanConnectAsync())
+            return;
+
+        await using var orgCtx = CreateOrganizationCoreContext();
+        await using var partyCtx = CreatePartyKernelContext();
+        await using var venueCtx = CreateVenueContext();
+        await using var crmCtx = CreateCrmContext();
+
+        var scripeId = InternalTenantConstants.ScripeTenantId;
+
+        var scripeTenant = await identityCtx
+            .Tenants.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(t => t.Id == scripeId);
+        scripeTenant.Should().NotBeNull();
+        scripeTenant!.Kind.Should().Be(TenantKind.Internal);
+        scripeTenant.Code.Should().Be(InternalTenantConstants.ScripeTenantCode);
+
+        var scripeAdmin = await identityCtx
+            .Admins.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(a =>
+                a.TenantId == scripeId
+                && a.Username == InternalTenantConstants.ScripeTenantAdminUsername
+            );
+        scripeAdmin.Should().NotBeNull();
+        scripeAdmin!.MustChangePassword.Should().BeFalse();
+        scripeAdmin.IsProtected.Should().BeTrue();
+        BCrypt.Net.BCrypt.Verify(DevSeedConstants.DefaultPassword, scripeAdmin.PasswordHash)
+            .Should()
+            .BeTrue();
+
+        var scripeSite = await orgCtx
+            .Sites.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(s => s.Id == DevSeedConstants.ScripeDemoSiteId);
+        scripeSite.Should().NotBeNull();
+        scripeSite!.TenantId.Should().Be(scripeId);
+
+        var scripeParties = await partyCtx
+            .Parties.IgnoreQueryFilters()
+            .Where(p => p.TenantId == scripeId && !p.IsDeleted)
+            .Select(p => p.Id)
+            .ToListAsync();
+        scripeParties
+            .Should()
+            .Contain([
+                DevSeedConstants.ScripeDemoClubOrgPartyId,
+                DevSeedConstants.ScripeDemoFederationOrgPartyId,
+                DevSeedConstants.ScripeDemoDirectorPartyId,
+                DevSeedConstants.ScripeDemoOpsLeadPartyId,
+                DevSeedConstants.ScripeDemoCoachPartyId,
+            ]);
+
+        var scripeFacility = await venueCtx
+            .Facilities.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(f =>
+                f.TenantId == scripeId && f.Id == DevSeedConstants.ScripeDemoArenaFacilityId
+            );
+        scripeFacility.Should().NotBeNull();
+
+        var scripeReservations = await venueCtx
+            .Reservations.IgnoreQueryFilters()
+            .Where(r => r.TenantId == scripeId && !r.IsDeleted)
+            .ToListAsync();
+        scripeReservations.Should().HaveCountGreaterThanOrEqualTo(7);
+        scripeReservations
+            .Should()
+            .OnlyContain(r =>
+                scripeParties.Contains(r.CustomerPartyId)
+                && scripeParties.Contains(r.BookerPartyId)
+                && scripeParties.Contains(r.PayerPartyId)
+            );
+
+        var scripeCrmSettings = await crmCtx
+            .TenantSettings.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(s => s.TenantId == scripeId && !s.IsDeleted);
+        scripeCrmSettings.Should().NotBeNull();
+        scripeCrmSettings!.BaseCurrencyCode.Should().Be(InternalTenantConstants.ScripeCurrencyCode);
+        scripeCrmSettings
+            .DefaultDealCurrencyCode.Should()
+            .Be(InternalTenantConstants.ScripeCurrencyCode);
+
+        var scripeLeads = await crmCtx
+            .Leads.IgnoreQueryFilters()
+            .Where(l => l.TenantId == scripeId && !l.IsDeleted)
+            .ToListAsync();
+        scripeLeads.Should().HaveCountGreaterThanOrEqualTo(5);
+        scripeLeads.Should().OnlyContain(l => l.Currency == "EGP");
+
+        var scripeOpps = await crmCtx
+            .Opportunities.IgnoreQueryFilters()
+            .Where(o => o.TenantId == scripeId && !o.IsDeleted)
+            .ToListAsync();
+        scripeOpps.Should().HaveCountGreaterThanOrEqualTo(5);
+        scripeOpps.Should().OnlyContain(o => o.CurrencyCode == "EGP");
+        scripeOpps
+            .Select(o => o.Status)
+            .Should()
+            .Contain([OpportunityStatus.Open, OpportunityStatus.Won, OpportunityStatus.Lost]);
     }
 }

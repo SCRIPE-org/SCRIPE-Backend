@@ -35,6 +35,7 @@ public partial class VenueDevDataSeeder : IModuleDevDataSeeder
 
         await SeedReservationsAsync(context, resourceMap, logger, ct);
         await SeedExpandedReservationsAsync(context, resourceMap, logger, ct);
+        await SeedScripeDemoReservationsAsync(context, resourceMap, logger, ct);
         await SeedBlackoutsAndMaintenanceAsync(context, resourceMap, logger, ct);
 
         logger.LogInformation(

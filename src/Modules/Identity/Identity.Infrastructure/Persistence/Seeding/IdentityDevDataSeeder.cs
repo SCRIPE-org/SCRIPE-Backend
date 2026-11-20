@@ -50,6 +50,9 @@ public partial class IdentityDevDataSeeder : IModuleDevDataSeeder
         // ── 3. Tenant Content (Roles, Admins, Assignments, Groups) ───────────
         await SeedTenantContentAsync(context, hashedPassword, logger, ct);
 
+        // ── 3b. SCRIPE Internal Dogfooding Team, Roles & Permissions ──────────
+        await SeedScripeInternalDogfoodingAsync(context, hashedPassword, logger, ct);
+
         // ── 4. End Users (Portal Athletes, Coaches, Parents) ──────────────────
         await SeedEndUsersAsync(context, hashedPassword, logger, ct);
 

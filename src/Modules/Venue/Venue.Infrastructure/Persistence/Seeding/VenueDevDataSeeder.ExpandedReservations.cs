@@ -1,3 +1,4 @@
+using Core.Domain.ReferenceData;
 using Core.Infrastructure.Architecture;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -34,6 +35,9 @@ public partial class VenueDevDataSeeder
         int resourceIndex = 0;
         foreach (var (resCode, resource) in resources)
         {
+            if (resource.TenantId == InternalTenantConstants.ScripeTenantId)
+                continue; // SCRIPE Demo Arena uses real SCRIPE demo party IDs in VenueDevDataSeeder.ScripeDemo.cs
+
             resourceIndex++;
             var tenantId = resource.TenantId ?? DevSeedConstants.AhlyTenantId;
             bool isLiveInUse = (resourceIndex % 5) != 0;

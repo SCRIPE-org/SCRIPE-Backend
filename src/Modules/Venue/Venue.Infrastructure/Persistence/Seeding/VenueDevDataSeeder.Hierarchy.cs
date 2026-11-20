@@ -18,6 +18,7 @@ public partial class VenueDevDataSeeder
             .. GetApexAndCommunityResourceConfigs(),
             .. GetArabContractorsResourceConfigs(),
             .. GetExpandedSportsResourceConfigs(),
+            .. GetScripeDemoResourceConfigs(),
         ];
 
         var resourceMap = new Dictionary<string, SchedulableResource>();

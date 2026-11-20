@@ -1,3 +1,5 @@
+using Core.Domain.ReferenceData;
+
 namespace Core.Infrastructure.Architecture;
 
 /// <summary>
@@ -10,6 +12,86 @@ public static class DevSeedConstants
 {
     // ── Standard Default Password ──
     public const string DefaultPassword = "P@ssw0rd";
+
+    /// <summary>
+    /// Canonical identifier for the SCRIPE internal sovereign tenant, exposed separately from
+    /// <see cref="AllTenantIds"/> so six-club commercial development invariants remain untouched.
+    /// </summary>
+    public static Guid ScripeTenantId => InternalTenantConstants.ScripeTenantId;
+
+    // ── SCRIPE Internal Dogfooding Demo Identifiers (Outside AllTenantIds) ──
+    /// <summary>Deterministic OrganizationCore site identifier for SCRIPE Cairo HQ and Demo Arena.</summary>
+    public static readonly Guid ScripeDemoSiteId = new("10000000-0000-4000-a000-000000000011");
+
+    /// <summary>Deterministic Venue facility identifier for the SCRIPE Demo Arena showcase complex.</summary>
+    public static readonly Guid ScripeDemoArenaFacilityId = new(
+        "10000000-0000-4000-a000-000000000012"
+    );
+
+    /// <summary>Deterministic Venue schedulable resource identifier for the SCRIPE showcase football pitch.</summary>
+    public static readonly Guid ScripeDemoPitchResourceId = new(
+        "10000000-0000-4000-a000-000000000013"
+    );
+
+    /// <summary>Deterministic Venue schedulable resource identifier for the SCRIPE showcase panoramic padel court.</summary>
+    public static readonly Guid ScripeDemoPadelResourceId = new(
+        "10000000-0000-4000-a000-000000000014"
+    );
+
+    /// <summary>Deterministic Identity admin identifier for the SCRIPE internal CRM commercial manager.</summary>
+    public static readonly Guid ScripeCrmManagerAdminId = new(
+        "10000000-0000-4000-a000-000000000021"
+    );
+
+    /// <summary>Deterministic Identity role identifier for the SCRIPE internal CRM commercial manager role.</summary>
+    public static readonly Guid ScripeCrmManagerRoleId = new(
+        "10000000-0000-4000-a000-000000000022"
+    );
+
+    /// <summary>Deterministic Identity admin identifier for the SCRIPE internal enterprise account executive.</summary>
+    public static readonly Guid ScripeCrmSalesRepAdminId = new(
+        "10000000-0000-4000-a000-000000000023"
+    );
+
+    /// <summary>Deterministic Identity role identifier for the SCRIPE internal CRM sales representative role.</summary>
+    public static readonly Guid ScripeCrmSalesRepRoleId = new(
+        "10000000-0000-4000-a000-000000000024"
+    );
+
+    /// <summary>Deterministic Identity admin identifier for the SCRIPE internal demo arena coordinator.</summary>
+    public static readonly Guid ScripeVenueOpsAdminId = new(
+        "10000000-0000-4000-a000-000000000025"
+    );
+
+    /// <summary>Deterministic Identity role identifier for the SCRIPE internal demo arena coordinator role.</summary>
+    public static readonly Guid ScripeVenueOpsRoleId = new(
+        "10000000-0000-4000-a000-000000000026"
+    );
+
+    /// <summary>Deterministic PartyKernel organization party identifier for a flagship SCRIPE B2B club prospect.</summary>
+    public static readonly Guid ScripeDemoClubOrgPartyId = new(
+        "10000000-0000-4000-a000-000000000031"
+    );
+
+    /// <summary>Deterministic PartyKernel organization party identifier for a national federation prospect in SCRIPE CRM.</summary>
+    public static readonly Guid ScripeDemoFederationOrgPartyId = new(
+        "10000000-0000-4000-a000-000000000032"
+    );
+
+    /// <summary>Deterministic PartyKernel person party identifier for the primary SCRIPE B2B stakeholder contact.</summary>
+    public static readonly Guid ScripeDemoDirectorPartyId = new(
+        "10000000-0000-4000-a000-000000000033"
+    );
+
+    /// <summary>Deterministic PartyKernel person party identifier for the federation operations contact in SCRIPE CRM.</summary>
+    public static readonly Guid ScripeDemoOpsLeadPartyId = new(
+        "10000000-0000-4000-a000-000000000034"
+    );
+
+    /// <summary>Deterministic PartyKernel person party identifier for the showcase coach booking SCRIPE Demo Arena slots.</summary>
+    public static readonly Guid ScripeDemoCoachPartyId = new(
+        "10000000-0000-4000-a000-000000000035"
+    );
 
     // ── Well-Known Tenant IDs (Authentic UUID v4) ──
     public static readonly Guid AhlyTenantId = new("944caec0-f3fd-454c-878a-da833a3c7c6c");

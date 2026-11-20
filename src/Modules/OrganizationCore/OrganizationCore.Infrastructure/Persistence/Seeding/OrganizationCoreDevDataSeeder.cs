@@ -1,3 +1,4 @@
+using Core.Domain.ReferenceData;
 using Core.Infrastructure.Architecture;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,13 +10,22 @@ namespace OrganizationCore.Infrastructure.Persistence.Seeding;
 /// <summary>
 /// Development data seeder for OrganizationCore module.
 /// Seeds legal entities, business units, branches, sites, departments, and teams
-/// for each tenant in the system.
+/// for each commercial development tenant and the internal SCRIPE showcase site.
 /// </summary>
 public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
 {
+    /// <summary>Gets the owning module name for this development data seeder.</summary>
     public string ModuleName => "OrganizationCore";
+
+    /// <summary>Gets the deterministic execution order for this development data seeder.</summary>
     public int Order => 30;
 
+    /// <summary>
+    /// Seeds deterministic multi-tenant OrganizationCore hierarchy and SCRIPE HQ showcase site records.
+    /// </summary>
+    /// <param name="serviceProvider">The root application service provider.</param>
+    /// <param name="ct">A cancellation token.</param>
+    /// <returns>A task representing the asynchronous development seeding operation.</returns>
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
         var logger = serviceProvider
@@ -122,6 +132,22 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                     "Arab Contractors 5th Settlement Branch / فرع التجمع الخامس",
                 DeptName = "First Team & Youth Football Academy",
                 TeamName = "Arab Contractors U-21 Elite Squad",
+            },
+            new
+            {
+                TenantId = InternalTenantConstants.ScripeTenantId,
+                LegalName = "SCRIPE Sports Technology SAE",
+                Country = InternalTenantConstants.ScripeCountryCode,
+                RegNum = "EGY-SCRIPE-2025",
+                BuName = "Platform Commercial & Demo Operations",
+                BranchName = "Cairo HQ & Showcase Hub",
+                TimeZone = InternalTenantConstants.ScripeTimeZone,
+                MainSiteId = DevSeedConstants.ScripeDemoSiteId,
+                MainSiteName = "SCRIPE Cairo HQ & Demo Arena / مقر سكرايب وساحة العرض",
+                SecondSiteId = (Guid?)null,
+                SecondSiteName = (string?)null,
+                DeptName = "Enterprise Revenue & Solutions Ops",
+                TeamName = "MENA Commercial & Demo Engineering",
             },
         };
 

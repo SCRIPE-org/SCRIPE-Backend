@@ -1,3 +1,4 @@
+using Core.Domain.ReferenceData;
 using Core.Infrastructure.Architecture;
 using Identity.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -6,7 +7,8 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Platform-level development administrator account provisioning.
+/// Platform-level development administrator account provisioning and development password rotation
+/// unlocking for <c>superadmin</c> and <c>scripeadmin</c>.
 /// </summary>
 public partial class IdentityDevDataSeeder
 {
@@ -27,6 +29,7 @@ public partial class IdentityDevDataSeeder
             supportAdminId,
             ct
         );
+        await UnlockScripeBootstrapAdminInDevAsync(context, hashedPassword, logger, ct);
     }
 
     private static async Task<(
@@ -45,10 +48,13 @@ public partial class IdentityDevDataSeeder
             .Admins.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 a =>
-                    a.Id == DevSeedConstants.PlatformSuperAdminId
-                    || a.Username == "superadmin"
-                    || a.Email == "admin-seif@scripe.org"
-                    || a.Email == "superadmin@scripe-dev.local",
+                    a.TenantId == null
+                    && (
+                        a.Id == DevSeedConstants.PlatformSuperAdminId
+                        || a.Username == "superadmin"
+                        || a.Email == InternalTenantConstants.PlatformSuperAdminEmail
+                        || a.Email == "superadmin@scripe-dev.local"
+                    ),
                 ct
             );
         Guid superAdminId;
@@ -63,6 +69,7 @@ public partial class IdentityDevDataSeeder
                 LastName = "SuperAdmin",
                 PhoneNumber = "+201000000001",
                 PasswordHash = hashedPassword,
+                MustChangePassword = false,
                 TenantId = null,
                 IsSuperAdmin = true,
                 IsProtected = true,
@@ -77,9 +84,12 @@ public partial class IdentityDevDataSeeder
         else
         {
             existingSuper.PasswordHash = hashedPassword;
+            existingSuper.MustChangePassword = false;
             existingSuper.IsActive = true;
             existingSuper.IsAccountActivated = true;
             existingSuper.IsProtected = true;
+            existingSuper.FailedLoginAttempts = 0;
+            existingSuper.LockoutEnd = null;
             superAdminId = existingSuper.Id;
         }
 
@@ -87,9 +97,12 @@ public partial class IdentityDevDataSeeder
             .Admins.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 a =>
-                    a.Id == DevSeedConstants.PlatformOpsAdminId
-                    || a.Username == "opsadmin"
-                    || a.Email == "opsadmin@scripe-dev.local",
+                    a.TenantId == null
+                    && (
+                        a.Id == DevSeedConstants.PlatformOpsAdminId
+                        || a.Username == "opsadmin"
+                        || a.Email == "opsadmin@scripe-dev.local"
+                    ),
                 ct
             );
         Guid opsAdminId;
@@ -104,6 +117,7 @@ public partial class IdentityDevDataSeeder
                 LastName = "Operations",
                 PhoneNumber = "+201000000002",
                 PasswordHash = hashedPassword,
+                MustChangePassword = false,
                 TenantId = null,
                 IsSuperAdmin = true,
                 IsProtected = false,
@@ -118,16 +132,21 @@ public partial class IdentityDevDataSeeder
         else
         {
             existingOps.PasswordHash = hashedPassword;
+            existingOps.MustChangePassword = false;
             existingOps.IsActive = true;
             existingOps.IsAccountActivated = true;
             existingOps.IsProtected = false;
+            existingOps.FailedLoginAttempts = 0;
+            existingOps.LockoutEnd = null;
             opsAdminId = existingOps.Id;
         }
 
         var existingAuditor = await context
             .Admins.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
-                a => a.Id == DevSeedConstants.PlatformAuditorAdminId || a.Username == "auditor",
+                a =>
+                    a.TenantId == null
+                    && (a.Id == DevSeedConstants.PlatformAuditorAdminId || a.Username == "auditor"),
                 ct
             );
         Guid auditorAdminId;
@@ -142,6 +161,7 @@ public partial class IdentityDevDataSeeder
                 LastName = "Auditor",
                 PhoneNumber = "+201000000003",
                 PasswordHash = hashedPassword,
+                MustChangePassword = false,
                 TenantId = null,
                 IsSuperAdmin = false,
                 IsProtected = false,
@@ -156,9 +176,12 @@ public partial class IdentityDevDataSeeder
         else
         {
             existingAuditor.PasswordHash = hashedPassword;
+            existingAuditor.MustChangePassword = false;
             existingAuditor.IsActive = true;
             existingAuditor.IsAccountActivated = true;
             existingAuditor.IsProtected = false;
+            existingAuditor.FailedLoginAttempts = 0;
+            existingAuditor.LockoutEnd = null;
             auditorAdminId = existingAuditor.Id;
         }
 
@@ -166,8 +189,11 @@ public partial class IdentityDevDataSeeder
             .Admins.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 a =>
-                    a.Id == DevSeedConstants.PlatformSupportAdminId
-                    || a.Username == "platformsupport",
+                    a.TenantId == null
+                    && (
+                        a.Id == DevSeedConstants.PlatformSupportAdminId
+                        || a.Username == "platformsupport"
+                    ),
                 ct
             );
         Guid supportAdminId;
@@ -182,6 +208,7 @@ public partial class IdentityDevDataSeeder
                 LastName = "Tarek",
                 PhoneNumber = "+201000000004",
                 PasswordHash = hashedPassword,
+                MustChangePassword = false,
                 TenantId = null,
                 IsSuperAdmin = false,
                 IsProtected = false,
@@ -198,13 +225,57 @@ public partial class IdentityDevDataSeeder
         else
         {
             existingSupport.PasswordHash = hashedPassword;
+            existingSupport.MustChangePassword = false;
             existingSupport.IsActive = true;
             existingSupport.IsAccountActivated = true;
             existingSupport.IsProtected = false;
+            existingSupport.FailedLoginAttempts = 0;
+            existingSupport.LockoutEnd = null;
             supportAdminId = existingSupport.Id;
         }
 
         await context.SaveChangesAsync(ct);
         return (superAdminId, opsAdminId, auditorAdminId, supportAdminId);
+    }
+
+    private static async Task UnlockScripeBootstrapAdminInDevAsync(
+        IdentityDbContext context,
+        string hashedPassword,
+        ILogger logger,
+        CancellationToken ct
+    )
+    {
+        var existingScripeAdmin = await context
+            .Admins.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                a =>
+                    a.TenantId == InternalTenantConstants.ScripeTenantId
+                    && (
+                        a.Id == InternalTenantConstants.ScripeTenantAdminId
+                        || a.Username == InternalTenantConstants.ScripeTenantAdminUsername
+                        || a.Email == InternalTenantConstants.DefaultScripeTenantAdminEmail
+                    ),
+                ct
+            );
+
+        if (existingScripeAdmin is null)
+            return;
+
+        existingScripeAdmin.PasswordHash = hashedPassword;
+        existingScripeAdmin.MustChangePassword = false;
+        existingScripeAdmin.IsActive = true;
+        existingScripeAdmin.IsDeleted = false;
+        existingScripeAdmin.DeletedAt = null;
+        existingScripeAdmin.IsAccountActivated = true;
+        existingScripeAdmin.IsProtected = true;
+        existingScripeAdmin.IsLastSuperAdminInTenant = true;
+        existingScripeAdmin.FailedLoginAttempts = 0;
+        existingScripeAdmin.LockoutEnd = null;
+        await context.SaveChangesAsync(ct);
+
+        logger.LogInformation(
+            "Unlocked SCRIPE internal admin '{Username}' for local development UAT login",
+            existingScripeAdmin.Username
+        );
     }
 }

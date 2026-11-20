@@ -14,13 +14,22 @@ namespace CRM.Infrastructure.Persistence.Seeding;
 /// Seeds rich, realistic leads across all 5 statuses (New, Working, Qualified, Converted, Disqualified),
 /// linked PartyKernel projections (AccountPartyRef, ContactPartyRef, PartyCorrelations),
 /// and commercial opportunities across all 5 active stages plus terminal Won and Lost deals
-/// with complete audit-compliant stage transition history.
+/// with complete audit-compliant stage transition history, including internal SCRIPE dogfooding data in EGP.
 /// </summary>
 public partial class CRMDevDataSeeder : IModuleDevDataSeeder
 {
+    /// <summary>Gets the owning module name for this development data seeder.</summary>
     public string ModuleName => "CRM";
+
+    /// <summary>Gets the deterministic execution order for this development data seeder.</summary>
     public int Order => 85;
 
+    /// <summary>
+    /// Seeds deterministic multi-tenant CRM development data and SCRIPE internal B2B EGP sales dogfooding data.
+    /// </summary>
+    /// <param name="serviceProvider">The root application service provider.</param>
+    /// <param name="ct">A cancellation token.</param>
+    /// <returns>A task representing the asynchronous development seeding operation.</returns>
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
         var logger = serviceProvider
@@ -43,6 +52,7 @@ public partial class CRMDevDataSeeder : IModuleDevDataSeeder
         await SeedApexCrmDataAsync(context, logger, ct);
         await SeedCommunityCrmDataAsync(context, logger, ct);
         await SeedArabContractorsCrmDataAsync(context, logger, ct);
+        await SeedScripeCrmDataAsync(context, logger, ct);
 
         await context.SaveChangesAsync(ct);
         logger.LogInformation("CRM development seeding complete ✅");
