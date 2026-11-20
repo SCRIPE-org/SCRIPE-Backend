@@ -7,6 +7,7 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Subscriptions.GetSubscriptionDashboard;
 using Entitlements.Domain.Entities;
+using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Subscriptions.GetSubscriptionDashboard;
@@ -22,16 +23,19 @@ public sealed class GetSubscriptionDashboardQueryHandler
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly ICurrentUser _currentUser;
     private readonly IDataScopeService _dataScope;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public GetSubscriptionDashboardQueryHandler(
         ISubscriptionRepository subscriptionRepo,
         ICurrentUser currentUser,
-        IDataScopeService dataScope
+        IDataScopeService dataScope,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
         _currentUser = currentUser;
         _dataScope = dataScope;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result<SubscriptionDashboardResponse>> Handle(
@@ -82,6 +86,17 @@ public sealed class GetSubscriptionDashboardQueryHandler
         {
             allActive = await _subscriptionRepo.GetAllActiveAsync(ct);
         }
+
+        var internalIds =
+            _tenantInfoResolver != null
+                ? await _tenantInfoResolver.GetInternalTenantIdsAsync(ct)
+                : new HashSet<Guid>();
+        allActive = allActive
+            .Where(s =>
+                s.Edition?.Scope != EditionScope.Internal && !internalIds.Contains(s.TenantId)
+            )
+            .ToList();
+
         var allHistory = new List<TenantSubscription>(); // TODO: Add GetAllAsync for full history when needed
 
         var paidActive = allActive.Where(s => s.Status == SubscriptionStatus.Active).ToList();

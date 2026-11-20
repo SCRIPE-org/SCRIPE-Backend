@@ -115,4 +115,29 @@ public interface ITenantRepository : IRepository<Tenant, Guid>
     /// Retrieves identifiers of all non-deleted internal platform tenants.
     /// </summary>
     Task<IReadOnlyList<Guid>> GetInternalTenantIdsAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Counts customer tenants (<see cref="Identity.Domain.Enums.TenantKind.Customer"/>) within the accessible scope.
+    /// </summary>
+    Task<int> CountCustomerTenantsAsync(
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
+        bool activeOnly = false,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Searches active, non-suspended customer tenants (<see cref="Identity.Domain.Enums.TenantKind.Customer"/>)
+    /// for commercial onboarding and lookup consumers.
+    /// </summary>
+    Task<IReadOnlyList<Tenant>> SearchCustomerTenantsAsync(
+        string? search,
+        int maxResults = 50,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Resolves the default tenant ID for platform superadmin fallback, preferring an active
+    /// non-suspended customer tenant and falling back to another active tenant only when none exist.
+    /// </summary>
+    Task<Guid?> GetDefaultCatalogTenantIdAsync(CancellationToken ct = default);
 }

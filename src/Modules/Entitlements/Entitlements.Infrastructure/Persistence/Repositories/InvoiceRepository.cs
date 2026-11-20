@@ -1,4 +1,5 @@
-﻿using Entitlements.Domain.Entities;
+﻿using Core.Application.Abstractions;
+using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -32,10 +33,15 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 public class InvoiceRepository : IInvoiceRepository
 {
     private readonly EntitlementsDbContext _db;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
-    public InvoiceRepository(EntitlementsDbContext db)
+    public InvoiceRepository(
+        EntitlementsDbContext db,
+        ITenantInfoResolver? tenantInfoResolver = null
+    )
     {
         _db = db;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     /// <summary>
@@ -167,7 +173,15 @@ public class InvoiceRepository : IInvoiceRepository
         var query = _db.Invoices.AsNoTracking().Where(i => !i.IsDeleted);
 
         if (tenantId.HasValue)
+        {
             query = query.Where(i => i.TenantId == tenantId.Value);
+        }
+        else if (_tenantInfoResolver != null)
+        {
+            var internalIds = (await _tenantInfoResolver.GetInternalTenantIdsAsync(ct)).ToList();
+            if (internalIds.Count > 0)
+                query = query.Where(i => !internalIds.Contains(i.TenantId));
+        }
 
         if (
             !string.IsNullOrWhiteSpace(status)

@@ -35,6 +35,7 @@ public sealed class UpdateTenantCommissionRateFieldRestrictionTests
     private readonly IEntitlementsUnitOfWork _unitOfWork =
         Substitute.For<IEntitlementsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+    private readonly ITenantInfoResolver _tenantInfoResolver = Substitute.For<ITenantInfoResolver>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
@@ -65,12 +66,16 @@ public sealed class UpdateTenantCommissionRateFieldRestrictionTests
         };
         _accountRepo.GetByTenantIdAsync(TenantId, Arg.Any<CancellationToken>()).Returns(_account);
         _accountRepo.GetByIdAsync(_account.Id, Arg.Any<CancellationToken>()).Returns(_account);
+        _tenantInfoResolver
+            .GetByIdAsync(TenantId, Arg.Any<CancellationToken>())
+            .Returns(new TenantBasicInfo(TenantId, "Test Club", "TEST", IsInternal: false));
 
         _handler = new UpdateTenantCommissionRateCommandHandler(
             _accountRepo,
             _idEncryption,
             _unitOfWork,
             _localizer,
+            _tenantInfoResolver,
             Substitute.For<ILogger<UpdateTenantCommissionRateCommandHandler>>()
         );
 

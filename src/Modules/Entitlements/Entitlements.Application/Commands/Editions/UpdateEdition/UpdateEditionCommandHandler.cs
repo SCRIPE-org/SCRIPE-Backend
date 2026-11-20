@@ -6,6 +6,7 @@ using Core.Domain.Abstractions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Editions.UpdateEdition;
 using Entitlements.Domain.Entities;
+using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.Editions.UpdateEdition;
@@ -58,7 +59,11 @@ public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionC
         var willAllowLifetime = request.AllowLifetime ?? edition.AllowLifetime;
         var willAllowTrial = request.AllowTrial ?? edition.AllowTrial;
         var willBeFree =
-            !willAllowMonthly && !willAllowYearly && !willAllowLifetime && !willAllowTrial;
+            edition.Scope != EditionScope.Internal
+            && !willAllowMonthly
+            && !willAllowYearly
+            && !willAllowLifetime
+            && !willAllowTrial;
 
         // Resolve the final category ID (patch semantics).
         Guid? effectiveCategoryId = edition.EditionCategoryId;

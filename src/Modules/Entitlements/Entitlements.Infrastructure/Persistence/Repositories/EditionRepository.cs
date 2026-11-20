@@ -1,6 +1,7 @@
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Entities;
+using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -221,12 +222,13 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
         CancellationToken ct = default
     )
     {
-        // A "free" edition has all billing toggles disabled.
+        // A "free" edition has all billing toggles disabled. Internal plans are not counted against commercial category free-plan limits.
         return await AsNoTracking()
             .Where(e =>
                 e.EditionCategoryId == categoryId
                 && !e.IsDeleted
                 && !e.IsRetired
+                && e.Scope != EditionScope.Internal
                 && !e.AllowTrial
                 && !e.AllowMonthly
                 && !e.AllowYearly

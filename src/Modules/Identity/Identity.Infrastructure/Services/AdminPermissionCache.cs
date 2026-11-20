@@ -229,18 +229,10 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
             var tenantRepo = scope.ServiceProvider.GetService<ITenantRepository>();
             if (tenantRepo != null)
             {
-                var (tenants, total) = await tenantRepo.GetPagedAsync(
-                    page: 1,
-                    pageSize: 1,
-                    parentTenantId: null,
-                    search: null,
-                    accessibleTenantIds: null,
-                    ct: ct
-                );
-                if (total > 0 && tenants.Count > 0)
+                var id = await tenantRepo.GetDefaultCatalogTenantIdAsync(ct);
+                if (id.HasValue)
                 {
-                    var id = tenants[0].Id;
-                    _cache.Set(DefaultTenantKey, (Guid?)id, TimeSpan.FromMinutes(30));
+                    _cache.Set(DefaultTenantKey, (Guid?)id.Value, TimeSpan.FromMinutes(30));
                     return id;
                 }
             }

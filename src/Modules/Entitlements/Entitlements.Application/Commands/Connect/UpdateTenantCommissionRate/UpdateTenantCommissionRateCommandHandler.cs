@@ -20,6 +20,7 @@ public sealed class UpdateTenantCommissionRateCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly ILocalizer _localizer;
+    private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly ILogger<UpdateTenantCommissionRateCommandHandler> _logger;
 
     public UpdateTenantCommissionRateCommandHandler(
@@ -27,6 +28,7 @@ public sealed class UpdateTenantCommissionRateCommandHandler
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
         ILocalizer localizer,
+        ITenantInfoResolver tenantInfoResolver,
         ILogger<UpdateTenantCommissionRateCommandHandler> logger
     )
     {
@@ -34,6 +36,7 @@ public sealed class UpdateTenantCommissionRateCommandHandler
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _localizer = localizer;
+        _tenantInfoResolver = tenantInfoResolver;
         _logger = logger;
     }
 
@@ -49,6 +52,15 @@ public sealed class UpdateTenantCommissionRateCommandHandler
         if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return Error.Validation(_localizer["stripeConnect.invalidTenantId"]);
         var tenantId = decryptedTenantId.Value;
+
+        var tenantInfo = await _tenantInfoResolver.GetByIdAsync(tenantId, ct);
+        if (tenantInfo == null)
+            return Error.NotFound(ErrorCodes.NotFound, _localizer["stripeConnect.tenantNotFound"]);
+        if (tenantInfo.IsInternal)
+            return Error.Forbidden(
+                "connect.internalTenantNotEligible",
+                _localizer["stripeConnect.internalTenantNotEligible"]
+            );
 
         // Use tracked query for mutation (base GetByIdAsync does NOT use AsNoTracking)
         var existing = await _accountRepo.GetByTenantIdAsync(tenantId, ct);

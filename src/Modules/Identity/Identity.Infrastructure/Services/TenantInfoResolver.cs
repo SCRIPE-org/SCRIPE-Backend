@@ -50,19 +50,9 @@ public sealed class TenantInfoResolver : ITenantInfoResolver
         CancellationToken ct = default
     )
     {
-        // GetPagedAsync returns all non-deleted tenants.
-        // There is no seeded "System" tenant entity to exclude — the system super admin
-        // has TenantId = null (not its own tenant row). All tenants in the DB are legitimate
-        // user-created tenants eligible for Connect onboarding.
-        var (items, _) = await _tenantRepo.GetPagedAsync(
-            page: 1,
-            pageSize: maxResults,
-            parentTenantId: null,
-            search: search,
-            accessibleTenantIds: null,
-            ct: ct
-        );
-
+        // Commercial search / Connect onboarding excludes internal platform tenants and inactive/suspended tenants.
+        // Backfill seeders call GetPagedAsync instead, which intentionally includes all non-deleted tenants.
+        var items = await _tenantRepo.SearchCustomerTenantsAsync(search, maxResults, ct);
         return items.Select(MapToBasicInfo).ToList();
     }
 

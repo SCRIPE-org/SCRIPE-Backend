@@ -51,8 +51,9 @@ public sealed class GetTenantHealthScoresQueryHandler
         }
 
         var pageSize = Math.Min(request.PageSize, 100);
+        var internalIds = await _tenantInfo.GetInternalTenantIdsAsync(ct);
 
-        var (items, totalCount) = await _snapshotRepo.GetLatestSnapshotsPagedAsync(
+        var (rawItems, totalCount) = await _snapshotRepo.GetLatestSnapshotsPagedAsync(
             request.Page,
             pageSize,
             request.SortBy,
@@ -61,6 +62,8 @@ public sealed class GetTenantHealthScoresQueryHandler
             request.MaxHealthScore,
             ct
         );
+
+        var items = rawItems.Where(s => !internalIds.Contains(s.TenantId)).ToList();
 
         if (items.Count == 0)
         {
@@ -77,7 +80,9 @@ public sealed class GetTenantHealthScoresQueryHandler
 
         // Batch resolve tenant names
         var tenantIds = items.Select(s => s.TenantId).Distinct();
-        var tenantInfoMap = await _tenantInfo.GetByIdsAsync(tenantIds, ct);
+        var tenantInfoMap =
+            await _tenantInfo.GetByIdsAsync(tenantIds, ct)
+            ?? new Dictionary<Guid, TenantBasicInfo>();
 
         var responses = items
             .Select(s =>
@@ -116,15 +121,18 @@ public sealed class GetTenantHealthScoresQueryHandler
             null,
             ct
         );
-        var atRisk = allLatest.Items.Count(s => s.HealthScore < 40);
-        var moderate = allLatest.Items.Count(s => s.HealthScore >= 40 && s.HealthScore < 80);
-        var healthy = allLatest.Items.Count(s => s.HealthScore >= 80);
+        var allLatestCommercial = allLatest.Items
+            .Where(s => !internalIds.Contains(s.TenantId))
+            .ToList();
+        var atRisk = allLatestCommercial.Count(s => s.HealthScore < 40);
+        var moderate = allLatestCommercial.Count(s => s.HealthScore >= 40 && s.HealthScore < 80);
+        var healthy = allLatestCommercial.Count(s => s.HealthScore >= 80);
 
         return Result.Success<TenantHealthScoresPagedResponse>(
             new TenantHealthScoresPagedResponse
             {
                 Items = responses,
-                TotalCount = totalCount,
+                TotalCount = items.Count < rawItems.Count ? allLatestCommercial.Count : totalCount,
                 PageNumber = request.Page,
                 PageSize = pageSize,
                 AtRiskCount = atRisk,

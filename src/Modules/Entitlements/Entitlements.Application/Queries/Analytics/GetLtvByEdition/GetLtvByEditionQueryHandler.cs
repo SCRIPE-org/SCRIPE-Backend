@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Analytics.GetLtvByEdition;
+using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Analytics.GetLtvByEdition;
@@ -18,16 +19,19 @@ public sealed class GetLtvByEditionQueryHandler
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IEditionRepository _editionRepo;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ITenantInfoResolver _tenantInfoResolver;
 
     public GetLtvByEditionQueryHandler(
         ISubscriptionRepository subscriptionRepo,
         IEditionRepository editionRepo,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        ITenantInfoResolver tenantInfoResolver
     )
     {
         _subscriptionRepo = subscriptionRepo;
         _editionRepo = editionRepo;
         _idEncryption = idEncryption;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result<LtvAnalysisResponse>> Handle(
@@ -36,17 +40,27 @@ public sealed class GetLtvByEditionQueryHandler
     )
     {
         var now = DateTime.UtcNow;
-        var allSubs = await _subscriptionRepo.GetAllSubscriptionsAsync(ct);
+        var internalIds = await _tenantInfoResolver.GetInternalTenantIdsAsync(ct);
+        var allSubs = (await _subscriptionRepo.GetAllSubscriptionsAsync(ct))
+            .Where(s =>
+                s.Edition?.Scope != EditionScope.Internal && !internalIds.Contains(s.TenantId)
+            )
+            .ToList();
 
         // Filter to specific tenant if requested
         var subs = request.TenantId.HasValue
             ? allSubs.Where(s => s.TenantId == request.TenantId.Value).ToList()
-            : allSubs.ToList();
+            : allSubs;
 
-        // Group by edition
-        var editionGroups = subs.GroupBy(s => s.EditionId).ToList();
+        // Group by commercial editions only
         var (editions, _) = await _editionRepo.GetPagedAsync(1, 1000, ct: ct);
-        var editionMap = editions.ToDictionary(e => e.Id, e => e.Name);
+        var editionMap = editions
+            .Where(e => !e.IsInternal)
+            .ToDictionary(e => e.Id, e => e.Name);
+        var editionGroups = subs
+            .Where(s => editionMap.ContainsKey(s.EditionId))
+            .GroupBy(s => s.EditionId)
+            .ToList();
 
         var editionLtvs = new List<EditionLtv>();
 

@@ -65,7 +65,9 @@
     "notFullyOnboarded": "Connect account is not fully onboarded yet.",
     "commissionRateOutOfRange": "Commission rate must be between 0.00 and 1.00.",
     "globalCommissionRateOutOfRange": "Commission rate must be between 0% and 50%.",
-    "invalidWebhookSignature": "Invalid webhook signature."
+    "invalidWebhookSignature": "Invalid webhook signature.",
+    "tenantNotFound": "Tenant not found.",
+    "internalTenantNotEligible": "Internal platform tenants are not eligible for Stripe Connect onboarding."
   },
   "onboarding": {
     "recommendation": {

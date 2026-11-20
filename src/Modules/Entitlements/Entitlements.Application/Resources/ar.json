@@ -65,7 +65,9 @@
     "notFullyOnboarded": "حساب Connect لم يكتمل إعداده بعد.",
     "commissionRateOutOfRange": "نسبة العمولة يجب أن تكون بين 0.00 و 1.00.",
     "globalCommissionRateOutOfRange": "نسبة العمولة يجب أن تكون بين 0% و 50%.",
-    "invalidWebhookSignature": "توقيع webhook غير صالح."
+    "invalidWebhookSignature": "توقيع webhook غير صالح.",
+    "tenantNotFound": "المستأجر غير موجود.",
+    "internalTenantNotEligible": "المستأجرون الداخليون للمنصة غير مؤهلين للانضمام إلى Stripe Connect."
   },
   "onboarding": {
     "recommendation": {

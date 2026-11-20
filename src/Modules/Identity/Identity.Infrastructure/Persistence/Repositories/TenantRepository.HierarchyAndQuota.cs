@@ -132,6 +132,30 @@ public partial class TenantRepository
     }
 
     /// <summary>
+    /// Counts customer tenants (<see cref="TenantKind.Customer"/>) within the accessible scope without loading entities.
+    /// </summary>
+    public async Task<int> CountCustomerTenantsAsync(
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
+        bool activeOnly = false,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsNoTrackingIgnoreFilters().Where(t => t.Kind == TenantKind.Customer);
+
+        if (activeOnly)
+            query = query.Where(t => t.IsActive && !t.IsSuspended);
+
+        if (accessibleTenantIds != null)
+        {
+            if (accessibleTenantIds.Count == 0)
+                return 0;
+            query = query.Where(new TenantAccessibleSpec(accessibleTenantIds));
+        }
+
+        return await query.CountAsync(ct);
+    }
+
+    /// <summary>
     /// Checks whether the specified tenant exists, is not deleted, is active, and is not suspended.
     /// </summary>
     public async Task<bool> IsActiveTenantAsync(Guid id, CancellationToken ct = default)

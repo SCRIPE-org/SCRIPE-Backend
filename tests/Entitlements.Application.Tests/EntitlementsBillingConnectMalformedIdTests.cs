@@ -118,6 +118,7 @@ public sealed class EntitlementsBillingConnectMalformedIdTests
             _realIdEncryption,
             Substitute.For<IEntitlementsUnitOfWork>(),
             Localizer(),
+            Substitute.For<ITenantInfoResolver>(),
             Substitute.For<ILogger<CreateConnectAccountCommandHandler>>()
         );
         var command = new CreateConnectAccountCommand(badId);
@@ -138,6 +139,7 @@ public sealed class EntitlementsBillingConnectMalformedIdTests
             _realIdEncryption,
             Substitute.For<IEntitlementsUnitOfWork>(),
             Localizer(),
+            Substitute.For<ITenantInfoResolver>(),
             Substitute.For<ILogger<RefreshOnboardingLinkCommandHandler>>()
         );
         var command = new RefreshOnboardingLinkCommand(badId);
@@ -181,6 +183,7 @@ public sealed class EntitlementsBillingConnectMalformedIdTests
             _realIdEncryption,
             Substitute.For<IEntitlementsUnitOfWork>(),
             Localizer(),
+            Substitute.For<ITenantInfoResolver>(),
             Substitute.For<ILogger<UpdateTenantCommissionRateCommandHandler>>()
         );
         var command = new UpdateTenantCommissionRateCommand(badId, 0.1m);

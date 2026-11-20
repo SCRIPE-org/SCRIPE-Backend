@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Entities;
@@ -14,8 +15,25 @@ public class TenantStripeAccountRepository
     : Repository<TenantStripeAccount, Guid>,
         ITenantStripeAccountRepository
 {
-    public TenantStripeAccountRepository(EntitlementsDbContext context)
-        : base(context) { }
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
+
+    public TenantStripeAccountRepository(
+        EntitlementsDbContext context,
+        ITenantInfoResolver? tenantInfoResolver = null
+    )
+        : base(context)
+    {
+        _tenantInfoResolver = tenantInfoResolver;
+    }
+
+    private async Task<List<Guid>> GetInternalIdsListAsync(CancellationToken ct)
+    {
+        if (_tenantInfoResolver == null)
+            return [];
+
+        var ids = await _tenantInfoResolver.GetInternalTenantIdsAsync(ct);
+        return ids.Count == 0 ? [] : ids.ToList();
+    }
 
     public async Task<TenantStripeAccount?> GetByTenantIdAsync(
         Guid tenantId,
@@ -51,7 +69,10 @@ public class TenantStripeAccountRepository
         CancellationToken ct = default
     )
     {
+        var internalIds = await GetInternalIdsListAsync(ct);
         var query = AsNoTracking().Where(a => !a.IsDeleted);
+        if (internalIds.Count > 0)
+            query = query.Where(a => !internalIds.Contains(a.TenantId));
 
         if (status.HasValue)
             query = query.Where(a => a.OnboardingStatus == status.Value);
@@ -80,7 +101,10 @@ public class TenantStripeAccountRepository
         int Disabled
     )> GetAccountStatusCountsAsync(CancellationToken ct = default)
     {
+        var internalIds = await GetInternalIdsListAsync(ct);
         var query = AsNoTracking().Where(a => !a.IsDeleted);
+        if (internalIds.Count > 0)
+            query = query.Where(a => !internalIds.Contains(a.TenantId));
 
         var total = await query.CountAsync(ct);
         var active = await query.CountAsync(a => a.ChargesEnabled && a.PayoutsEnabled, ct);
