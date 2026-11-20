@@ -1110,6 +1110,14 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("recommendation_labels");
 
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Commercial")
+                        .HasColumnName("scope");
+
                     b.Property<string>("StripeProductId")
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)")
@@ -1150,6 +1158,8 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("Name")
                         .IsUnique();
+
+                    b.HasIndex("Scope");
 
                     b.ToTable("editions", "entitlements");
                 });

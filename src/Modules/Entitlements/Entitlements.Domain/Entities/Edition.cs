@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using Entitlements.Domain.Enums;
 
 namespace Entitlements.Domain.Entities;
 
@@ -40,6 +41,13 @@ public class Edition : AuditableEntity<Guid>
 
     /// <summary>True if created by the platform (not a reseller).</summary>
     public bool IsSystem { get; set; }
+
+    /// <summary>Classification distinguishing external commercial editions from internal company editions.</summary>
+    public EditionScope Scope { get; set; } = EditionScope.Commercial;
+
+    /// <summary>Computed property: true when this edition is scoped exclusively for internal company use.</summary>
+    [NotMapped]
+    public bool IsInternal => Scope == EditionScope.Internal;
 
     /// <summary>True if this edition is retired (no new assignments allowed).</summary>
     public bool IsRetired { get; set; }
@@ -97,14 +105,20 @@ public class Edition : AuditableEntity<Guid>
     public bool AllowTrial { get; set; } = true;
 
     /// <summary>
-    /// Computed property: true when this edition is a free-tier plan.
-    /// Free editions have NO billing types enabled (no Trial, Monthly, Yearly, or Lifetime).
+    /// Computed property: true when this edition is a commercial free-tier plan.
+    /// Free editions have NO billing types enabled (no Trial, Monthly, Yearly, or Lifetime)
+    /// and are never internal company editions.
     /// They are provisioned as permanent ($0) subscriptions with no end date.
     /// This property centralizes the free-edition detection logic that was previously
     /// scattered across AssignEdition, ChangeEdition, and RenewSubscription handlers.
     /// </summary>
     public bool IsFree =>
-        !AllowTrial && !AllowMonthly && !AllowYearly && !AllowLifetime && !IsContactSalesOnly;
+        Scope != EditionScope.Internal
+        && !AllowTrial
+        && !AllowMonthly
+        && !AllowYearly
+        && !AllowLifetime
+        && !IsContactSalesOnly;
 
     // ── Self-Service Controls ──
     // Controls how tenants can subscribe to this edition.

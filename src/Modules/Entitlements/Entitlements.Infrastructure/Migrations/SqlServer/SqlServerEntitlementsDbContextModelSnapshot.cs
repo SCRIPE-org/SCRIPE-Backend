@@ -1110,6 +1110,14 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(1000)")
                         .HasColumnName("RecommendationLabels");
 
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Commercial")
+                        .HasColumnName("Scope");
+
                     b.Property<string>("StripeProductId")
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)")
@@ -1150,6 +1158,8 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("Name")
                         .IsUnique();
+
+                    b.HasIndex("Scope");
 
                     b.ToTable("Editions", "entitlements");
                 });
