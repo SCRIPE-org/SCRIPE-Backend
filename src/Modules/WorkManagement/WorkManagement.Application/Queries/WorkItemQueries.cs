@@ -1,6 +1,5 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
-using Core.Application.Caching;
 using Core.Application.Common;
 using WorkManagement.Application.DTOs;
 
@@ -15,13 +14,20 @@ public sealed record GetWorkItemsQuery(
     int PageSize = 20,
     string? Search = null,
     string? OwnerEntityTypeKey = null
-) : IQuery<Result<PagedResult<WorkItemListResponse>>>;
+) : IQuery<Result<PagedResult<WorkItemListResponse>>>, IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "WorkManagement.Enabled";
+}
 
 /// <summary>
-/// Get work item by ID — cached for 10 minutes
+/// Get work item by ID (uncached so per-request <c>PermissionScopes</c> narrowing
+/// takes effect immediately without stale cache bypass or negative-cache lockouts).
 /// </summary>
-public sealed record GetWorkItemByIdQuery(string Id) : IQuery<Result<WorkItemResponse>>, ICacheable
+public sealed record GetWorkItemByIdQuery(string Id)
+    : IQuery<Result<WorkItemResponse>>,
+        IRequireFeature
 {
-    public string CacheKey => $"WorkItems:{Id}";
-    public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
+    /// <inheritdoc />
+    public string RequiredFeatureName => "WorkManagement.Enabled";
 }

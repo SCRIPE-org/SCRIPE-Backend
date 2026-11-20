@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using WorkManagement.Application.Abstractions;
+using WorkManagement.Application.Queries;
 using WorkManagement.Domain.Interfaces;
 
 namespace WorkManagement.Application.Commands;
@@ -51,19 +52,18 @@ public sealed class DeleteWorkItemCommandHandler : IRequestHandler<DeleteWorkIte
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("workItem"));
         }
 
-        // Ownership guard: the global tenant filter admits system-level (TenantId=null)
-        // rows to every tenant, so a tenant-scoped admin can resolve a shared/global
-        // task by id. A tenant principal must only mutate its OWN tenant's rows —
-        // never a shared global or another tenant's task. Treat as NotFound to avoid
-        // leaking existence.
-        if (_currentUser.TenantId.HasValue)
-        {
-            if (entity.TenantId != _currentUser.TenantId)
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("workItem"));
-            }
-        }
-        else if (!_currentUser.IsSuperAdmin)
+        // Ownership & "own" data-scope guard: the global tenant filter admits system-level
+        // (TenantId=null) rows to every tenant, so a tenant-scoped admin can resolve a
+        // shared/global task by id. A tenant principal must only mutate its OWN tenant's rows,
+        // and when work-items.delete is scoped to "own", must be creator or assignee.
+        // Treat as NotFound to avoid leaking existence.
+        if (
+            !WorkItemAccessGuard.CanAccessTenant(
+                _currentUser.TenantId,
+                _currentUser.IsSuperAdmin,
+                entity
+            ) || !WorkItemAccessGuard.CanAccessOwnScope(_currentUser, "work-items.delete", entity)
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("workItem"));
         }
