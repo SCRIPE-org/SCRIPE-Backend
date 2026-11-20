@@ -197,16 +197,22 @@ public sealed class InternalTenantProtectionTests
     private static CreateTenantCommandHandler CreateCreateTenantHandler(
         ITenantRepository tenantRepo,
         IIdentityUnitOfWork unitOfWork,
-        IConfiguration? configuration = null
+        IConfiguration? configuration = null,
+        ITenantDomainRepository? domainRepo = null,
+        IIdEncryptionService? idEncryptionOverride = null
     )
     {
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermission("tenants.create").Returns(true);
         currentUser.CanAccessTenant((Guid?)null).Returns(true);
+        currentUser.CanAccessTenant(Arg.Any<Guid>()).Returns(true);
         currentUser.Id.Returns(Guid.NewGuid());
 
-        var idEncryption = Substitute.For<IIdEncryptionService>();
-        idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
+        var idEncryption = idEncryptionOverride ?? Substitute.For<IIdEncryptionService>();
+        if (idEncryptionOverride is null)
+        {
+            idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
+        }
 
         var passwordHasher = Substitute.For<IPasswordHasher>();
         passwordHasher.Hash(Arg.Any<string>()).Returns("hashed-password");
@@ -240,7 +246,8 @@ public sealed class InternalTenantProtectionTests
             urlResolver,
             Substitute.For<IAuditService>(),
             NullLogger<CreateTenantCommandHandler>.Instance,
-            configuration: configuration
+            configuration: configuration,
+            tenantDomainRepository: domainRepo ?? Substitute.For<ITenantDomainRepository>()
         );
     }
 
@@ -958,5 +965,225 @@ public sealed class InternalTenantProtectionTests
                 Arg.Any<Func<CancellationToken, Task>>(),
                 Arg.Any<CancellationToken>()
             );
+    }
+
+    [Fact]
+    public async Task CreateTenant_DirectSignup39CharCode_Succeeds()
+    {
+        var directSignupCode = $"signup-{Guid.NewGuid():N}";
+        directSignupCode.Length.Should().Be(39);
+
+        var config = BuildConfiguration("vip-club");
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo
+            .CodeExistsAsync(directSignupCode.ToUpperInvariant(), null, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
+        unitOfWork
+            .ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.ArgAt<Func<CancellationToken, Task>>(0)(ci.ArgAt<CancellationToken>(1))
+            );
+
+        var handler = CreateCreateTenantHandler(tenantRepo, unitOfWork, config);
+
+        var result = await handler.Handle(
+            new CreateTenantCommand(
+                Name: "Direct Signup Club",
+                Code: directSignupCode,
+                ParentTenantId: null,
+                Description: null,
+                Address: null,
+                AdminEmail: "owner@directsignup.example.com",
+                AdminUsername: null,
+                EditionId: "enc-ed-1",
+                SubscriptionType: "Monthly",
+                Currency: "USD",
+                PromotionId: null,
+                PromoCode: null
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        await tenantRepo.Received(1).AddAsync(Arg.Any<Tenant>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateTenant_RejectsOver63Chars_WhileSelfServiceAndCheckSubdomainRejectOver30Chars()
+    {
+        var config = BuildConfiguration("vip-club");
+
+        var code31 = new string('a', 31);
+        var checkHandler = CreateCheckSubdomainHandler(config);
+        var checkResult = await checkHandler.Handle(
+            new CheckSubdomainAvailabilityQuery(code31),
+            CancellationToken.None
+        );
+        checkResult.Available.Should().BeFalse();
+        checkResult.Reason.Should().Be("invalid_format");
+
+        var email = "founder@example.com";
+        var token = await CreateEmailVerificationTokenAsync(email, config);
+        var signupTenantRepo = Substitute.For<ITenantRepository>();
+        var signupUow = Substitute.For<IIdentityUnitOfWork>();
+        var signupHandler = CreateSelfServiceHandler(config, signupTenantRepo, signupUow);
+
+        var signupResult = await signupHandler.Handle(
+            new RegisterTenantSelfServiceCommand(
+                EditionId: "enc-ed-1",
+                BillingCycle: "monthly",
+                Currency: "USD",
+                FullName: "Test Owner",
+                Email: email,
+                Password: "Password@1234",
+                AcceptTerms: true,
+                MarketingOptIn: false,
+                EmailVerificationToken: token,
+                WorkspaceName: "Over30 Workspace",
+                Subdomain: code31,
+                Username: "owner",
+                Region: "US",
+                DefaultLocale: "en",
+                Timezone: "UTC",
+                DeviceInfo: null,
+                IpAddress: "127.0.0.1",
+                CheckoutMode: "checkout"
+            ),
+            CancellationToken.None
+        );
+
+        signupResult.IsFailure.Should().BeTrue();
+        signupResult.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+
+        var code64 = new string('a', 64);
+        var createTenantRepo = Substitute.For<ITenantRepository>();
+        var createUow = Substitute.For<IIdentityUnitOfWork>();
+        var createHandler = CreateCreateTenantHandler(createTenantRepo, createUow, config);
+
+        var createResult = await createHandler.Handle(
+            new CreateTenantCommand(
+                Name: "Too Long Code",
+                Code: code64,
+                ParentTenantId: null,
+                Description: null,
+                Address: null,
+                AdminEmail: "admin@example.com",
+                AdminUsername: null,
+                EditionId: "enc-ed-1",
+                SubscriptionType: "Monthly",
+                Currency: "USD",
+                PromotionId: null,
+                PromoCode: null
+            ),
+            CancellationToken.None
+        );
+
+        createResult.IsFailure.Should().BeTrue();
+        createResult.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        await createTenantRepo
+            .DidNotReceive()
+            .CodeExistsAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+        await createTenantRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<Tenant>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateTenant_ExistingTenantDomain_RejectsBeforeTransaction()
+    {
+        var config = BuildConfiguration("vip-club");
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo.CodeExistsAsync("NEWCLUB", null, Arg.Any<CancellationToken>()).Returns(false);
+
+        var domainRepo = Substitute.For<ITenantDomainRepository>();
+        domainRepo
+            .DomainExistsAsync("newclub.scripe.org", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
+        var handler = CreateCreateTenantHandler(tenantRepo, unitOfWork, config, domainRepo);
+
+        var result = await handler.Handle(
+            new CreateTenantCommand(
+                Name: "New Club",
+                Code: "newclub",
+                ParentTenantId: null,
+                Description: null,
+                Address: null,
+                AdminEmail: "admin@newclub.example.com",
+                AdminUsername: null,
+                EditionId: "enc-ed-1",
+                SubscriptionType: "Monthly",
+                Currency: "USD",
+                PromotionId: null,
+                PromoCode: null
+            ),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
+        await tenantRepo.DidNotReceive().AddAsync(Arg.Any<Tenant>(), Arg.Any<CancellationToken>());
+        await unitOfWork
+            .DidNotReceive()
+            .ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task>>(),
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    [Theory]
+    [InlineData("ab", ErrorCodes.InvalidFormat)]
+    [InlineData("ｓｃｒｉｐｅ", ErrorCodes.ValidationFailed)]
+    public async Task CreateTenant_InvalidOrReservedCode_RejectsBeforeParentHierarchyDbQueries(
+        string code,
+        string expectedErrorCode
+    )
+    {
+        var config = BuildConfiguration("vip-club");
+        var parentId = Guid.NewGuid();
+        var idEncryption = Substitute.For<IIdEncryptionService>();
+        idEncryption.TryDecrypt("enc-parent").Returns(parentId);
+
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
+        var handler = CreateCreateTenantHandler(
+            tenantRepo,
+            unitOfWork,
+            config,
+            idEncryptionOverride: idEncryption
+        );
+
+        var result = await handler.Handle(
+            new CreateTenantCommand(
+                Name: "Early Reject Attempt",
+                Code: code,
+                ParentTenantId: "enc-parent",
+                Description: null,
+                Address: null,
+                AdminEmail: "admin@example.com",
+                AdminUsername: null,
+                EditionId: "enc-ed-1",
+                SubscriptionType: "Monthly",
+                Currency: "USD",
+                PromotionId: null,
+                PromoCode: null
+            ),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(expectedErrorCode);
+        await tenantRepo
+            .DidNotReceive()
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await tenantRepo
+            .DidNotReceive()
+            .CodeExistsAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
     }
 }

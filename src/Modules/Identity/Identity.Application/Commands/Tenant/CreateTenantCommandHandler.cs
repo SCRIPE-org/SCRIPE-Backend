@@ -46,6 +46,7 @@ public sealed partial class CreateTenantCommandHandler
     private readonly ITenantSubscriptionManager? _subscriptionManager;
     private readonly ISender? _mediator;
     private readonly IConfiguration? _configuration;
+    private readonly ITenantDomainRepository? _tenantDomainRepository;
 
     /// <summary>
     /// Initializes a new instance of <see cref="CreateTenantCommandHandler"/>.
@@ -71,7 +72,8 @@ public sealed partial class CreateTenantCommandHandler
         ITenantCryptographicProvisioner? cryptoProvisioner = null,
         ITenantSubscriptionManager? subscriptionManager = null,
         ISender? mediator = null,
-        IConfiguration? configuration = null
+        IConfiguration? configuration = null,
+        ITenantDomainRepository? tenantDomainRepository = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -95,6 +97,7 @@ public sealed partial class CreateTenantCommandHandler
         _subscriptionManager = subscriptionManager;
         _mediator = mediator;
         _configuration = configuration;
+        _tenantDomainRepository = tenantDomainRepository;
     }
 
     /// <summary>
@@ -113,6 +116,23 @@ public sealed partial class CreateTenantCommandHandler
 
         var normalizedSubdomain = ReservedSubdomainPolicy.Normalize(request.Code);
         var normalizedCode = normalizedSubdomain.ToUpperInvariant();
+
+        if (!ReservedSubdomainPolicy.IsValidFormat(normalizedSubdomain, maxLength: 63))
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["signup.subdomainInvalidFormat"]
+            );
+        }
+
+        if (ReservedSubdomainPolicy.IsReserved(normalizedSubdomain, _configuration))
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["tenant.reservedCode", new { code = normalizedCode }]
+            );
+        }
+
         var tenant = new Identity.Domain.Entities.Tenant
         {
             Id = Guid.NewGuid(),
@@ -133,23 +153,18 @@ public sealed partial class CreateTenantCommandHandler
             return parentResolution.Error;
         }
 
-        if (!ReservedSubdomainPolicy.IsValidFormat(normalizedSubdomain))
-        {
-            return Error.Validation(
-                ErrorCodes.InvalidFormat,
-                _l["signup.subdomainInvalidFormat"]
-            );
-        }
-
-        if (ReservedSubdomainPolicy.IsReserved(normalizedSubdomain, _configuration))
-        {
-            return Error.Validation(
-                ErrorCodes.ValidationFailed,
-                _l["tenant.reservedCode", new { code = normalizedCode }]
-            );
-        }
-
         if (await _tenantRepository.CodeExistsAsync(normalizedCode, null, ct))
+        {
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("tenant"));
+        }
+
+        if (
+            _tenantDomainRepository is not null
+            && await _tenantDomainRepository.DomainExistsAsync(
+                $"{normalizedSubdomain}.{_tenancySettings.PlatformDomain}",
+                ct: ct
+            )
+        )
         {
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("tenant"));
         }

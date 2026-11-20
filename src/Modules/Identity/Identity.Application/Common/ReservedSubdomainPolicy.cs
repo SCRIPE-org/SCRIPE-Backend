@@ -153,18 +153,22 @@ public static partial class ReservedSubdomainPolicy
             .ToLowerInvariant();
 
     /// <summary>
-    /// Validates whether a subdomain candidate matches 3-30 lowercase alphanumeric characters or single
-    /// hyphens, with no leading, trailing, or consecutive hyphens.
+    /// Validates whether a subdomain candidate matches 3-<paramref name="maxLength"/> lowercase
+    /// alphanumeric characters or single hyphens, with no leading, trailing, or consecutive hyphens.
     /// </summary>
-    public static bool IsValidFormat(string? candidate)
+    public static bool IsValidFormat(string? candidate, int maxLength = 30)
     {
-        if (string.IsNullOrWhiteSpace(candidate))
+        if (maxLength < 3 || string.IsNullOrWhiteSpace(candidate))
         {
             return false;
         }
 
         var normalized = Normalize(candidate);
-        if (normalized.Contains("--", StringComparison.Ordinal))
+        if (
+            normalized.Length < 3
+            || normalized.Length > maxLength
+            || normalized.Contains("--", StringComparison.Ordinal)
+        )
         {
             return false;
         }
@@ -235,6 +239,6 @@ public static partial class ReservedSubdomainPolicy
         return merged;
     }
 
-    [GeneratedRegex(@"^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$")]
+    [GeneratedRegex(@"^[a-z0-9][a-z0-9-]+[a-z0-9]$")]
     private static partial Regex SubdomainPattern();
 }
