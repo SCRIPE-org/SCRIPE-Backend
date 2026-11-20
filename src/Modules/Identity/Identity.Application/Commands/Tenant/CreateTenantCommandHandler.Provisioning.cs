@@ -211,12 +211,14 @@ public sealed partial class CreateTenantCommandHandler
         return superAdminUser;
     }
 
-    private static string ResolveAdminUsername(CreateTenantCommand request)
+    private static string ResolveAdminUsername(
+        CreateTenantCommand request,
+        string normalizedSubdomain
+    )
     {
-        var tenantCodeLower = request.Code.Trim().ToLowerInvariant();
         return string.IsNullOrWhiteSpace(request.AdminUsername)
-            ? $"{tenantCodeLower}_admin"
-            : $"{tenantCodeLower}_{request.AdminUsername}";
+            ? $"{normalizedSubdomain}_admin"
+            : $"{normalizedSubdomain}_{request.AdminUsername}";
     }
 
     private static bool IsUniqueConstraintViolation(Exception exception)

@@ -111,7 +111,8 @@ public sealed partial class CreateTenantCommandHandler
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
         }
 
-        var normalizedCode = (request.Code ?? string.Empty).Trim().ToUpperInvariant();
+        var normalizedSubdomain = ReservedSubdomainPolicy.Normalize(request.Code);
+        var normalizedCode = normalizedSubdomain.ToUpperInvariant();
         var tenant = new Identity.Domain.Entities.Tenant
         {
             Id = Guid.NewGuid(),
@@ -132,7 +133,15 @@ public sealed partial class CreateTenantCommandHandler
             return parentResolution.Error;
         }
 
-        if (ReservedSubdomainPolicy.IsReserved(normalizedCode, _configuration))
+        if (!ReservedSubdomainPolicy.IsValidFormat(normalizedSubdomain))
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["signup.subdomainInvalidFormat"]
+            );
+        }
+
+        if (ReservedSubdomainPolicy.IsReserved(normalizedSubdomain, _configuration))
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
@@ -149,7 +158,7 @@ public sealed partial class CreateTenantCommandHandler
         var rawToken = GenerateSecureToken();
         var tokenHash = HashToken(rawToken);
         var tokenExpiry = DateTime.UtcNow.AddHours(24);
-        var adminUsername = ResolveAdminUsername(request);
+        var adminUsername = ResolveAdminUsername(request, normalizedSubdomain);
 
         var persistResult = await PersistTenantGraphAsync(
             request,

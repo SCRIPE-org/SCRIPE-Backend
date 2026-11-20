@@ -64,6 +64,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
     private readonly ILogger<RegisterTenantSelfServiceCommandHandler> _logger;
     private readonly TenancySettings _tenancySettings;
     private readonly ICacheService? _cache;
+    private readonly ITenantDomainRepository? _tenantDomainRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RegisterTenantSelfServiceCommandHandler"/> class.
@@ -87,7 +88,8 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         IMapper mapper,
         ILogger<RegisterTenantSelfServiceCommandHandler> logger,
         IOptions<TenancySettings> tenancySettings,
-        ICacheService? cache = null
+        ICacheService? cache = null,
+        ITenantDomainRepository? tenantDomainRepository = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -109,6 +111,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         _logger = logger;
         _tenancySettings = tenancySettings.Value;
         _cache = cache;
+        _tenantDomainRepository = tenantDomainRepository;
     }
 
     /// <summary>
@@ -188,6 +191,20 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         }
 
         if (await _tenantRepository.CodeExistsAsync(subdomain.ToUpperInvariant(), null, ct))
+        {
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                "This subdomain is already taken. Please choose another."
+            );
+        }
+
+        if (
+            _tenantDomainRepository is not null
+            && await _tenantDomainRepository.DomainExistsAsync(
+                $"{subdomain}.{_tenancySettings.PlatformDomain}",
+                ct: ct
+            )
+        )
         {
             return Error.Conflict(
                 ErrorCodes.AlreadyExists,

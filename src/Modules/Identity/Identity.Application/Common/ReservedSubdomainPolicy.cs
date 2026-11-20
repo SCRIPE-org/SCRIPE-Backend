@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Configuration;
 
@@ -142,10 +143,14 @@ public static partial class ReservedSubdomainPolicy
         };
 
     /// <summary>
-    /// Normalizes a subdomain candidate by trimming whitespace and converting to lowercase invariant.
+    /// Normalizes a subdomain candidate using Unicode NFKC compatibility decomposition,
+    /// trimming whitespace, and converting to lowercase invariant.
     /// </summary>
     public static string Normalize(string? candidate) =>
-        (candidate ?? string.Empty).Trim().ToLowerInvariant();
+        (candidate ?? string.Empty)
+            .Normalize(NormalizationForm.FormKC)
+            .Trim()
+            .ToLowerInvariant();
 
     /// <summary>
     /// Validates whether a subdomain candidate matches 3-30 lowercase alphanumeric characters or single
@@ -173,13 +178,13 @@ public static partial class ReservedSubdomainPolicy
     /// </summary>
     public static bool IsReserved(string? candidate, IConfiguration? configuration = null)
     {
-        if (string.IsNullOrWhiteSpace(candidate))
+        var normalized = Normalize(candidate);
+        if (string.IsNullOrEmpty(normalized))
         {
             return true;
         }
 
-        var trimmed = candidate.Trim();
-        if (BuiltInReserved.Contains(trimmed))
+        if (BuiltInReserved.Contains(normalized))
         {
             return true;
         }
@@ -192,9 +197,10 @@ public static partial class ReservedSubdomainPolicy
 
         foreach (var entry in configured)
         {
+            var normalizedEntry = Normalize(entry);
             if (
-                !string.IsNullOrWhiteSpace(entry)
-                && string.Equals(entry.Trim(), trimmed, StringComparison.OrdinalIgnoreCase)
+                !string.IsNullOrEmpty(normalizedEntry)
+                && string.Equals(normalizedEntry, normalized, StringComparison.OrdinalIgnoreCase)
             )
             {
                 return true;
@@ -219,9 +225,10 @@ public static partial class ReservedSubdomainPolicy
         var merged = new HashSet<string>(BuiltInReserved, StringComparer.OrdinalIgnoreCase);
         foreach (var entry in configured)
         {
-            if (!string.IsNullOrWhiteSpace(entry))
+            var normalizedEntry = Normalize(entry);
+            if (!string.IsNullOrEmpty(normalizedEntry))
             {
-                merged.Add(entry.Trim());
+                merged.Add(normalizedEntry);
             }
         }
 
