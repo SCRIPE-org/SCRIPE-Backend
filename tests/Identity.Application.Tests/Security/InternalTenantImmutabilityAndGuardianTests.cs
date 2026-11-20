@@ -83,6 +83,9 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
 
     // ── 1. Identity Immutability Guards ────────────────────────────────────────
 
+    /// <summary>
+    /// Verifies that deleting an internal tenant is forbidden and performs no repository mutation.
+    /// </summary>
     [Fact]
     public async Task DeleteTenant_ForInternalTenant_ReturnsForbidden_AndDoesNotDelete()
     {
@@ -128,6 +131,9 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         await unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
     }
 
+    /// <summary>
+    /// Verifies that updating an internal tenant with <c>IsActive = false</c> is forbidden and leaves the workspace active.
+    /// </summary>
     [Fact]
     public async Task UpdateTenant_DeactivatingInternalTenant_ReturnsForbidden_AndKeepsActive()
     {
@@ -169,6 +175,9 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         await unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
     }
 
+    /// <summary>
+    /// Verifies that rolling back tenant creation for an internal tenant is forbidden and leaves the workspace intact.
+    /// </summary>
     [Fact]
     public async Task RollbackTenantCreation_ForInternalTenant_ReturnsForbidden_AndDoesNotDelete()
     {
@@ -205,6 +214,9 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         await unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
     }
 
+    /// <summary>
+    /// Verifies that directly overwriting the permission pool of an internal tenant returns forbidden without persistence writes.
+    /// </summary>
     [Fact]
     public async Task UpdateTenantPermissions_ForInternalTenant_ReturnsForbidden_AndDoesNotMutate()
     {
@@ -257,6 +269,11 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         await unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
     }
 
+    /// <summary>
+    /// Verifies that removing an <c>auto</c> or primary domain from an internal tenant returns forbidden.
+    /// </summary>
+    /// <param name="domainType">The domain classification under test (<c>auto</c> or <c>custom</c>).</param>
+    /// <param name="isPrimary">Whether the domain record is flagged as the primary tenant domain.</param>
     [Theory]
     [InlineData("auto", true)]
     [InlineData("custom", true)]
@@ -306,6 +323,9 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
 
     // ── 2. Subscription Lifecycle Event Immunity ───────────────────────────────
 
+    /// <summary>
+    /// Verifies that subscription suspension events targeting an internal tenant are ignored without suspension.
+    /// </summary>
     [Fact]
     public async Task SubscriptionSuspendedEvent_ForInternalTenant_IsIgnored()
     {
@@ -338,6 +358,9 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         await uow.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
     }
 
+    /// <summary>
+    /// Verifies that subscription cancellation events targeting an internal tenant are ignored without suspension.
+    /// </summary>
     [Fact]
     public async Task SubscriptionCanceledEvent_ForInternalTenant_IsIgnored()
     {
@@ -371,6 +394,9 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         await uow.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
     }
 
+    /// <summary>
+    /// Verifies that subscription expiration events targeting an internal tenant are ignored without suspension.
+    /// </summary>
     [Fact]
     public async Task SubscriptionExpiredEvent_ForInternalTenant_IsIgnored()
     {
@@ -410,6 +436,9 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         await uow.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
     }
 
+    /// <summary>
+    /// Verifies that subscription change events carrying revocations or commercial overwrites for an internal tenant are ignored.
+    /// </summary>
     [Fact]
     public async Task SubscriptionChangedEvent_RevocationOrCommercialOverwriteForInternalTenant_IsIgnored()
     {
@@ -457,6 +486,9 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
 
     // ── 3. Soft-Delete Cleanup Job Exclusions (Real SQLite Relational DB) ──────
 
+    /// <summary>
+    /// Verifies that the Identity soft-delete cleanup job preserves internal tenants and all child records while purging expired customer data.
+    /// </summary>
     [Fact]
     public async Task IdentitySoftDeleteCleanupJob_PreservesInternalTenantAndAllChildren_WhilePurgingExpiredCustomerRecords()
     {
@@ -817,6 +849,9 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
 
     // ── 4. Guardian Triggers (Live SQLite Execution) ───────────────────────────
 
+    /// <summary>
+    /// Verifies that seeded SQLite guardian triggers block DELETE, soft-delete, deactivation, suspension, and immutable column changes on internal tenants.
+    /// </summary>
     [Fact]
     public async Task GuardianTriggerSeeder_SqliteTriggers_BlockDeleteSoftDeleteDeactivateSuspendAndImmutableFields_OnInternalTenant()
     {
@@ -884,6 +919,9 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
 #pragma warning restore EF1002
     }
 
+    /// <summary>
+    /// Verifies that SQL Server, PostgreSQL, and Oracle guardian trigger DDL scripts use exact migration identifiers and valid Oracle casing.
+    /// </summary>
     [Fact]
     public void GuardianTriggerSeeder_ThreeDbStatements_UseExactSnapshotIdentifiers_AndFixOracleBugs()
     {
@@ -937,6 +975,9 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         oracle.Should().NotContain("ROLEID");
     }
 
+    /// <summary>
+    /// Verifies that <see cref="TenantGuardianService"/> enforces internal tenant immutability validations and records corresponding security audit events.
+    /// </summary>
     [Fact]
     public async Task TenantGuardianService_ValidatesInternalTenantImmutability_AndLogsSecurityEvents()
     {

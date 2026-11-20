@@ -161,6 +161,9 @@ public sealed class InternalEditionAndSubscriptionImmutabilityTests
 
     // ── 1. EntitlementsSoftDeleteCleanupJob Exclusions ─────────────────────────
 
+    /// <summary>
+    /// Verifies that the Entitlements soft-delete cleanup job preserves internal editions and internal tenant records while purging expired commercial records.
+    /// </summary>
     [Fact]
     public async Task EntitlementsSoftDeleteCleanupJob_PreservesInternalEditionAndScripeRecords_WhilePurgingExpiredCommercial()
     {
@@ -392,6 +395,9 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
 
     // ── 2. RevokeSubscription Null-Guid Fix & Internal Protection ──────────────
 
+    /// <summary>
+    /// Verifies that Platform Root callers with a <see langword="null"/> tenant ID can revoke a commercial subscription.
+    /// </summary>
     [Fact]
     public async Task RevokeSubscription_PlatformRootWithNullTenantId_CanRevokeCommercialSubscription()
     {
@@ -435,6 +441,9 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         sub.Status.Should().Be(SubscriptionStatus.Canceled);
     }
 
+    /// <summary>
+    /// Verifies that revoking another commercial tenant's subscription without authorization still returns forbidden.
+    /// </summary>
     [Fact]
     public async Task RevokeSubscription_ForOtherTenant_StillReturnsForbidden()
     {
@@ -475,6 +484,9 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         result.Error.Type.Should().Be(ErrorType.Forbidden);
     }
 
+    /// <summary>
+    /// Verifies that revoking an internal tenant's subscription is forbidden.
+    /// </summary>
     [Fact]
     public async Task RevokeSubscription_ForInternalTenant_ReturnsForbidden()
     {
@@ -520,6 +532,9 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
 
     // ── 3. Subscription Lifecycle & Billing Immunity ───────────────────────────
 
+    /// <summary>
+    /// Verifies that assigning editions to an internal tenant or assigning an internal edition is rejected.
+    /// </summary>
     [Fact]
     public async Task AssignEdition_RejectsInternalTenantAndInternalEdition()
     {
@@ -587,6 +602,9 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         await uow.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
     }
 
+    /// <summary>
+    /// Verifies that changing an internal tenant's edition or switching to an internal target edition is rejected.
+    /// </summary>
     [Fact]
     public async Task ChangeEdition_RejectsInternalTenantOrInternalTargetEdition()
     {
@@ -650,6 +668,9 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         await uow.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
     }
 
+    /// <summary>
+    /// Verifies that renew, convert trial, suspend, cancel, resume, change currency, and billing commands all block internal tenants.
+    /// </summary>
     [Fact]
     public async Task RenewConvertSuspendCancelResumeChangeCurrencyAndBillingCommands_BlockInternalTenant()
     {
@@ -825,6 +846,9 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         await uow.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
     }
 
+    /// <summary>
+    /// Verifies that self-service signup checkout and edition assignment reject internal editions.
+    /// </summary>
     [Fact]
     public async Task CreateSignupCheckoutSession_And_AssignEditionSelfService_RejectInternalEdition()
     {
@@ -860,6 +884,9 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         result.Error.Type.Should().Be(ErrorType.Forbidden);
     }
 
+    /// <summary>
+    /// Verifies that permission resync rejects revoked or commercial subscriptions on an internal tenant while allowing active internal resync.
+    /// </summary>
     [Fact]
     public async Task ResyncTenantPermissions_BlocksRevokedOrCommercialStateOnInternalTenant_AllowsActiveInternalResync()
     {
@@ -933,6 +960,9 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
 
     // ── 4. Secondary Edition Mutations & Stripe Catalog Sync ─────────────────
 
+    /// <summary>
+    /// Verifies that all secondary edition update, version, feature, pricing, and promotion handlers block mutating internal editions with forbidden.
+    /// </summary>
     [Fact]
     public async Task AllSecondaryEditionMutations_BlockInternalEdition_WithForbidden()
     {
@@ -1159,6 +1189,9 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         await uow.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
     }
 
+    /// <summary>
+    /// Verifies that Stripe catalog synchronization marks internal edition promotions as non-syncable and skips syncing internal editions.
+    /// </summary>
     [Fact]
     public async Task StripeCatalogSyncService_MarksInternalEditionPromotionsNotSyncable_AndSkipsStripe()
     {
@@ -1204,6 +1237,9 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
 
     // ── 5. Public Picker Exclusion vs Platform Root Catalog ──────────────────
 
+    /// <summary>
+    /// Verifies that public edition providers exclude internal editions from customer-facing lists and category price floors even when flagged self-service.
+    /// </summary>
     [Fact]
     public async Task PublicEditionProvider_ExcludesInternalEditionFromEditionsAndCategories_EvenWhenSelfServiceFlagged()
     {
@@ -1267,6 +1303,9 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         publicCats[0].FromPriceMonthly.Should().Be(99m);
     }
 
+    /// <summary>
+    /// Verifies that <c>GetEditions</c> and edition mappers expose <c>Scope</c>, project <c>IsFree = false</c> for internal editions, and hide internal editions from tenant callers.
+    /// </summary>
     [Fact]
     public async Task GetEditions_And_EditionMappers_ExposeScope_AndHideInternalFromTenantContext()
     {
@@ -1276,6 +1315,7 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         await db.Database.EnsureCreatedAsync();
 
         var internalEd = BuildInternalEdition();
+        internalEd.AllowLifetime = false;
         var commercialEd = BuildCommercialEdition();
         db.Editions.AddRange(internalEd, commercialEd);
         await db.SaveChangesAsync();
@@ -1299,6 +1339,7 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         var internalItem = rootCatalog.Value.Items.Single(e => e.Name == InternalTenantConstants.ScripeInternalEditionName);
         var commercialItem = rootCatalog.Value.Items.Single(e => e.Name == commercialEd.Name);
         internalItem.Scope.Should().Be("Internal");
+        internalItem.IsFree.Should().BeFalse();
         commercialItem.Scope.Should().Be("Commercial");
 
         // Customer / tenant admin context MUST NOT see internal editions even if passed VisibleToTenantId
@@ -1328,6 +1369,9 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         commercialEd.ToListResponse(ids).Scope.Should().Be("Commercial");
     }
 
+    /// <summary>
+    /// Verifies that fallback downgrade, pending signup checkout cancellation, and self-service assignment block internal tenants and internal editions.
+    /// </summary>
     [Fact]
     public async Task FallbackDowngrade_CancelPendingCheckout_And_AssignEditionSelfService_BlockInternalTenantAndEdition()
     {
