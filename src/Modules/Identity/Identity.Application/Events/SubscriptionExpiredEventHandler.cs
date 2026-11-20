@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Events;
 using Core.Domain.Events;
+using Core.Domain.ReferenceData;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -45,6 +46,19 @@ public sealed class SubscriptionExpiredEventHandler : IDomainEventHandler<Subscr
 
         try
         {
+            var tenant = await _tenantRepository.GetByIdAsync(@event.TenantId, cancellationToken);
+            if (
+                tenant?.IsInternal == true
+                || @event.TenantId == InternalTenantConstants.ScripeTenantId
+            )
+            {
+                _logger.LogWarning(
+                    "Ignoring SubscriptionExpiredEvent for internal tenant {TenantId}.",
+                    @event.TenantId
+                );
+                return;
+            }
+
             // 1. Deactivate all active admins for this tenant
             var (admins, _) = await _adminRepository.GetPagedAsync(
                 page: 1,
@@ -72,7 +86,6 @@ public sealed class SubscriptionExpiredEventHandler : IDomainEventHandler<Subscr
             }
 
             // 2. Suspend the tenant and clear stale edition info (H3)
-            var tenant = await _tenantRepository.GetByIdAsync(@event.TenantId, cancellationToken);
             if (tenant != null)
             {
                 tenant.EditionName = null; // H3: clear stale edition info

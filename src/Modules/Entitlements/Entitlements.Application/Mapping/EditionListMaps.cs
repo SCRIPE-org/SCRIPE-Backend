@@ -32,6 +32,7 @@ public sealed class EditionListMapModel
     public bool IsSelfServiceEnabled { get; set; }
     public bool IsContactSalesOnly { get; set; }
     public bool IsFree { get; set; }
+    public string Scope { get; set; } = "Commercial";
 }
 
 /// <summary>
@@ -67,6 +68,7 @@ public sealed class EditionListMapDto
     public bool IsSelfServiceEnabled { get; set; }
     public bool IsContactSalesOnly { get; set; }
     public bool IsFree { get; set; }
+    public string Scope { get; set; } = "Commercial";
 }
 
 /// <summary>
@@ -132,6 +134,7 @@ public static partial class EditionListMaps
             IsSelfServiceEnabled = entity.IsSelfServiceEnabled,
             IsContactSalesOnly = entity.IsContactSalesOnly,
             IsFree = entity.IsFree,
+            Scope = entity.Scope.ToString(),
         };
     }
 
@@ -164,7 +167,8 @@ public static partial class EditionListMaps
             dto.MaxActiveSubscriptions,
             dto.IsSelfServiceEnabled,
             dto.IsContactSalesOnly,
-            dto.IsFree
+            dto.IsFree,
+            dto.Scope
         );
     }
 }

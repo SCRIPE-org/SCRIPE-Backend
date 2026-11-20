@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
+using Core.Domain.ReferenceData;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -28,6 +29,7 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
+    private readonly ITenantGuardianService? _guardianService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateTenantPermissionsCommandHandler"/>.
@@ -44,7 +46,8 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
         IAuditService auditService,
         IAdminPermissionCache permissionCache,
         IPublisher publisher,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ITenantGuardianService? guardianService = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -59,6 +62,7 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
         _permissionCache = permissionCache;
         _publisher = publisher;
         _l = localizer;
+        _guardianService = guardianService;
     }
 
     /// <summary>
@@ -117,6 +121,24 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
                 _l["entity.accessDenied", new { entity = _l.Entity("tenant") }]
+            );
+        }
+
+        if (tenant.IsInternal || tenant.Id == InternalTenantConstants.ScripeTenantId)
+        {
+            if (_guardianService is not null)
+            {
+                var guardResult = await _guardianService.ValidateTenantPermissionMutation(
+                    tenant.Id,
+                    ct
+                );
+                if (guardResult.IsFailure)
+                    return guardResult;
+            }
+
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["tenant.internalPermissionsProtected"]
             );
         }
 

@@ -30,6 +30,7 @@ public sealed class ResyncTenantPermissionsCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly ILogger<ResyncTenantPermissionsCommandHandler> _logger;
     private readonly IFeatureOverrideRepository? _overrideRepo;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public ResyncTenantPermissionsCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -40,7 +41,8 @@ public sealed class ResyncTenantPermissionsCommandHandler
         ILocalizer localizer,
         ICurrentUser currentUser,
         ILogger<ResyncTenantPermissionsCommandHandler> logger,
-        IFeatureOverrideRepository? overrideRepo = null
+        IFeatureOverrideRepository? overrideRepo = null,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -52,6 +54,7 @@ public sealed class ResyncTenantPermissionsCommandHandler
         _currentUser = currentUser;
         _logger = logger;
         _overrideRepo = overrideRepo;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result> Handle(ResyncTenantPermissionsCommand request, CancellationToken ct)
@@ -70,6 +73,19 @@ public sealed class ResyncTenantPermissionsCommandHandler
         var edition = await _editionRepo.GetWithFeaturesAsync(subscription.EditionId, ct);
         if (edition == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
+
+        var isInternalTenant = await InternalProtectionGuard.IsInternalTenantAsync(
+            tenantId,
+            _tenantInfoResolver,
+            ct
+        );
+        if (
+            isInternalTenant
+            && (subscription.Status != SubscriptionStatus.Active || !edition.IsInternal)
+        )
+        {
+            return InternalProtectionGuard.ForbiddenInternalSubscription(_l);
+        }
 
         // Build effective features map (edition features merged with active non-deleted overrides)
         var overrides = _overrideRepo is not null

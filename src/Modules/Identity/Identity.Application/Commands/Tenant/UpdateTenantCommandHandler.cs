@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
+using Core.Domain.ReferenceData;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -20,6 +21,7 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly ITenantGuardianService? _guardianService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateTenantCommandHandler"/>.
@@ -31,7 +33,8 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         IDataScopeService dataScopeService,
         IAdminPermissionCache permissionCache,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ITenantGuardianService? guardianService = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -41,6 +44,7 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         _permissionCache = permissionCache;
         _currentUser = currentUser;
         _l = localizer;
+        _guardianService = guardianService;
     }
 
     /// <summary>
@@ -96,6 +100,22 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
             }
+        }
+
+        if ((tenant.IsInternal || tenant.Id == InternalTenantConstants.ScripeTenantId) && !request.IsActive)
+        {
+            if (_guardianService is not null)
+            {
+                var guardResult = await _guardianService.ValidateTenantDeactivation(
+                    tenant.Id,
+                    request.IsActive,
+                    ct
+                );
+                if (guardResult.IsFailure)
+                    return guardResult;
+            }
+
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["tenant.internalDeactivateForbidden"]);
         }
 
         // GAP-M5 FIX: Track whether IsActive is being turned OFF so we can invalidate the

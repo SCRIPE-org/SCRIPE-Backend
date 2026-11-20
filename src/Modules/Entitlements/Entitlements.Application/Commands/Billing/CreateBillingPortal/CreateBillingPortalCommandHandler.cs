@@ -5,6 +5,7 @@ using Core.Application.Common;
 using Core.Domain.Enums;
 using Entitlements.Application.Commands.Billing.CreateBillingPortal;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 
@@ -21,18 +22,21 @@ public sealed class CreateBillingPortalCommandHandler
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILogger<CreateBillingPortalCommandHandler> _logger;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public CreateBillingPortalCommandHandler(
         IPaymentGatewayResolver gatewayResolver,
         ISubscriptionRepository subscriptionRepo,
         IIdEncryptionService idEncryption,
-        ILogger<CreateBillingPortalCommandHandler> logger
+        ILogger<CreateBillingPortalCommandHandler> logger,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _gatewayResolver = gatewayResolver;
         _subscriptionRepo = subscriptionRepo;
         _idEncryption = idEncryption;
         _logger = logger;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result<BillingPortalResponse>> Handle(
@@ -45,6 +49,15 @@ public sealed class CreateBillingPortalCommandHandler
             return Result.Failure<BillingPortalResponse>(
                 Error.Validation("Billing.InvalidTenantId", "Invalid tenant ID")
             );
+
+        if (
+            await InternalProtectionGuard.IsInternalTenantAsync(
+                tenantId.Value,
+                _tenantInfoResolver,
+                ct
+            )
+        )
+            return InternalProtectionGuard.ForbiddenInternalSubscription();
 
         var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId.Value, ct);
         if (subscription == null)

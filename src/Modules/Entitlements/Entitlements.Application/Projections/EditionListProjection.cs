@@ -3,6 +3,7 @@ using AstraFlow.Mapper;
 using Core.Domain.Enums;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Entities;
+using Entitlements.Domain.Enums;
 
 namespace Entitlements.Application.Projections;
 
@@ -53,6 +54,9 @@ public sealed class EditionListProjection : IProjection<Edition, EditionListResp
             e.IsSelfServiceEnabled,
             e.IsContactSalesOnly,
             // IsFree = edition has no billing cycles (permanently free)
-            !e.AllowTrial && !e.AllowMonthly && !e.AllowYearly && !e.AllowLifetime
+            !e.AllowTrial && !e.AllowMonthly && !e.AllowYearly && !e.AllowLifetime,
+            e.Scope == EditionScope.Internal
+                ? nameof(EditionScope.Internal)
+                : nameof(EditionScope.Commercial)
         );
 }

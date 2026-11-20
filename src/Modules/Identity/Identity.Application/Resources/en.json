@@ -43,6 +43,11 @@
     "subdomainReserved": "The subdomain '{subdomain}' is reserved and cannot be used."
   },
   "tenant": {
-    "reservedCode": "The tenant code '{code}' is reserved and cannot be used."
+    "reservedCode": "The tenant code '{code}' is reserved and cannot be used.",
+    "internalDeleteForbidden": "Internal company workspaces cannot be deleted.",
+    "internalDeactivateForbidden": "Internal company workspaces cannot be deactivated.",
+    "internalRollbackForbidden": "Internal company workspaces cannot be rolled back.",
+    "internalPermissionsProtected": "Internal company workspace permissions are managed by the platform internal edition and cannot be overwritten directly.",
+    "internalDomainProtected": "Primary and auto-generated domains of an internal company workspace cannot be removed."
   }
 }

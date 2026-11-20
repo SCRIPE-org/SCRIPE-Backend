@@ -12,6 +12,7 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Subscriptions;
 using Entitlements.Application.Commands.Subscriptions.AssignEdition;
 using Entitlements.Application.Commands.Subscriptions.ChangeEdition;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -45,6 +46,7 @@ public sealed class AssignEditionCommandHandler
     private readonly ITenantAdminEmailResolver _contactResolver;
     private readonly ITenantUrlResolver _urlResolver;
     private readonly ILogger<AssignEditionCommandHandler> _logger;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public AssignEditionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -65,7 +67,8 @@ public sealed class AssignEditionCommandHandler
         IEmailQueue emailQueue,
         ITenantAdminEmailResolver contactResolver,
         ITenantUrlResolver urlResolver,
-        ILogger<AssignEditionCommandHandler> logger
+        ILogger<AssignEditionCommandHandler> logger,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -87,6 +90,7 @@ public sealed class AssignEditionCommandHandler
         _contactResolver = contactResolver;
         _urlResolver = urlResolver;
         _logger = logger;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result<string>> Handle(AssignEditionCommand request, CancellationToken ct)
@@ -103,6 +107,9 @@ public sealed class AssignEditionCommandHandler
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant or edition ID.");
         var tenantId = decryptedTenantId.Value;
         var editionId = decryptedEditionId.Value;
+
+        if (await InternalProtectionGuard.IsInternalTenantAsync(tenantId, _tenantInfoResolver, ct))
+            return InternalProtectionGuard.ForbiddenInternalSubscription(_l);
 
         Guid subscriptionId = Guid.NewGuid();
         if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
@@ -136,6 +143,9 @@ public sealed class AssignEditionCommandHandler
         var edition = await _editionRepo.GetByIdAsync(editionId, ct);
         if (edition == null || edition.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
+
+        if (edition.IsInternal)
+            return InternalProtectionGuard.ForbiddenEdition(_l);
 
         if (edition.IsRetired)
             return Error.Validation(

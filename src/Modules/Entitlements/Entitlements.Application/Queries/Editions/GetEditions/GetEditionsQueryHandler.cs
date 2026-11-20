@@ -6,6 +6,7 @@ using Core.Application.Localization;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Projections;
 using Entitlements.Application.Queries.Editions.GetEditions;
+using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -64,6 +65,7 @@ public sealed class GetEditionsQueryHandler
             .Where(e => !e.IsDeleted)
             .Where(e => request.IncludeRetired || !e.IsRetired)
             .Where(e => !excludeSystemEditions || !e.IsSystem)
+            .Where(e => visibleToTenantId == null || e.Scope != EditionScope.Internal)
             .Where(e => visibleToTenantId == null || e.CreatedByTenantId == visibleToTenantId);
 
         if (!string.IsNullOrWhiteSpace(request.Search))

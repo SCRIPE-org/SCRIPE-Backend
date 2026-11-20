@@ -6,9 +6,11 @@ using Core.Application.Emails;
 using Core.Application.Events;
 using Core.Domain.Abstractions;
 using Core.Domain.Events;
+using Core.Domain.ReferenceData;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
+using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -81,6 +83,15 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
             var urlResolver = scope.ServiceProvider.GetRequiredService<ITenantUrlResolver>();
             var dunningRepo =
                 scope.ServiceProvider.GetRequiredService<IDunningNotificationRepository>();
+            var tenantInfoResolver =
+                scope.ServiceProvider.GetService<ITenantInfoResolver>();
+
+            var internalTenantIds = new HashSet<Guid> { InternalTenantConstants.ScripeTenantId };
+            if (tenantInfoResolver is not null)
+            {
+                foreach (var internalId in await tenantInfoResolver.GetInternalTenantIdsAsync(ct))
+                    internalTenantIds.Add(internalId);
+            }
 
             // Find all trialing subscriptions that have passed their trial end date
             var trialingSubscriptions = await subscriptionRepo.GetExpiredSubscriptionsAsync(
@@ -90,6 +101,12 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
 
             foreach (var sub in trialingSubscriptions)
             {
+                if (
+                    internalTenantIds.Contains(sub.TenantId)
+                    || sub.Edition?.Scope == EditionScope.Internal
+                )
+                    continue;
+
                 try
                 {
                     if (sub.GracePeriodEndsAt.HasValue && sub.GracePeriodEndsAt.Value > now)
@@ -149,6 +166,12 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
             var graceExpired = await subscriptionRepo.GetExpiredGracePeriodsAsync(now, ct);
             foreach (var sub in graceExpired)
             {
+                if (
+                    internalTenantIds.Contains(sub.TenantId)
+                    || sub.Edition?.Scope == EditionScope.Internal
+                )
+                    continue;
+
                 try
                 {
                     var wasDowngraded = await TryFallbackOrExpireAsync(

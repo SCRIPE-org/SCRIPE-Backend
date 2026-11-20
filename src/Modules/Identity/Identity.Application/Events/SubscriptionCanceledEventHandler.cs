@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Events;
 using Core.Domain.Abstractions;
 using Core.Domain.Events;
+using Core.Domain.ReferenceData;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 
@@ -40,6 +41,16 @@ public sealed class SubscriptionCanceledEventHandler
     {
         var @event = notification.Event;
 
+        var tenant = await _tenantRepository.GetByIdAsync(@event.TenantId, ct);
+        if (tenant?.IsInternal == true || @event.TenantId == InternalTenantConstants.ScripeTenantId)
+        {
+            _logger.LogWarning(
+                "Ignoring SubscriptionCanceledEvent for internal tenant {TenantId}.",
+                @event.TenantId
+            );
+            return;
+        }
+
         _logger.LogWarning(
             "SubscriptionCanceledEvent received for Tenant {TenantId}. Deactivating all admins permanently. Reason: {Reason}",
             @event.TenantId,
@@ -71,7 +82,6 @@ public sealed class SubscriptionCanceledEventHandler
         }
 
         // 2. Set Tenant.IsSuspended = true with reason (type = Canceled)
-        var tenant = await _tenantRepository.GetByIdAsync(@event.TenantId, ct);
         if (tenant != null)
         {
             // H3: Clear stale edition info on cancellation

@@ -1,7 +1,9 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Domain.Abstractions;
+using Core.Domain.ReferenceData;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -71,6 +73,12 @@ public sealed class RollbackTenantCreationCommandHandler
         var tenant = await _tenantRepository.GetByIdAsync(id, ct);
         if (tenant == null || tenant.IsDeleted)
             return Result.Success(); // idempotent — already gone
+
+        if (tenant.IsInternal || tenant.Id == InternalTenantConstants.ScripeTenantId)
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Internal company workspaces cannot be rolled back."
+            );
 
         var parentTenantId = tenant.ParentTenantId;
 

@@ -9,6 +9,7 @@ using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Subscriptions;
 using Entitlements.Application.Commands.Subscriptions.CancelSubscription;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -32,6 +33,8 @@ public sealed class CancelSubscriptionCommandHandler
     private readonly IFallbackDowngradeService _fallbackService;
     private readonly IEditionPromotionRepository _promoRepo;
     private readonly IFeatureOverrideRepository _overrideRepo;
+    private readonly IEditionRepository? _editionRepo;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public CancelSubscriptionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -43,7 +46,9 @@ public sealed class CancelSubscriptionCommandHandler
         ILogger<CancelSubscriptionCommandHandler> logger,
         IFallbackDowngradeService fallbackService,
         IEditionPromotionRepository promoRepo,
-        IFeatureOverrideRepository overrideRepo
+        IFeatureOverrideRepository overrideRepo,
+        IEditionRepository? editionRepo = null,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -56,6 +61,8 @@ public sealed class CancelSubscriptionCommandHandler
         _fallbackService = fallbackService;
         _promoRepo = promoRepo;
         _overrideRepo = overrideRepo;
+        _editionRepo = editionRepo;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result> Handle(CancelSubscriptionCommand request, CancellationToken ct)
@@ -64,6 +71,9 @@ public sealed class CancelSubscriptionCommandHandler
         if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, _l["error.invalidTenantId"]);
         var tenantId = decryptedTenantId.Value;
+
+        if (await InternalProtectionGuard.IsInternalTenantAsync(tenantId, _tenantInfoResolver, ct))
+            return InternalProtectionGuard.ForbiddenInternalSubscription(_l);
 
         var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
         if (subscription == null)
@@ -91,6 +101,16 @@ public sealed class CancelSubscriptionCommandHandler
 
         if (subscription == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
+
+        if (
+            await InternalProtectionGuard.IsInternalSubscriptionAsync(
+                subscription,
+                _tenantInfoResolver,
+                _editionRepo,
+                ct
+            )
+        )
+            return InternalProtectionGuard.ForbiddenInternalSubscription(_l);
 
         if (subscription.Status == SubscriptionStatus.Canceled)
         {

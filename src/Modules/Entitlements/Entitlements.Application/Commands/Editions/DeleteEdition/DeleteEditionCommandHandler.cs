@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Editions.DeleteEdition;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -50,6 +51,9 @@ public sealed class DeleteEditionCommandHandler : IRequestHandler<DeleteEditionC
         var edition = await _editionRepo.GetByIdAsync(id, ct);
         if (edition == null || edition.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
+
+        if (edition.IsInternal)
+            return InternalProtectionGuard.ForbiddenEdition(_l);
 
         // B3: Block deletion if there are active subscriptions on this edition
         var activeSubs = await _subscriptionRepo.GetActiveSubscriptionsByEditionAsync(id, ct);

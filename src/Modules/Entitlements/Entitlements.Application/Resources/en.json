@@ -34,7 +34,11 @@
     "onlyCanResumeSuspended": "Only suspended or downgraded subscriptions can be resumed.",
     "expiredWhileSuspended": "Cannot resume — subscription expired while suspended. Please renew or change plan.",
     "noActiveToResync": "Tenant has no active subscription to resync from.",
-    "noAllowedTypes": "This edition has no allowed subscription types configured."
+    "noAllowedTypes": "This edition has no allowed subscription types configured.",
+    "internalTenantProtected": "Internal company tenant subscriptions cannot be modified or canceled via commercial billing workflows."
+  },
+  "edition": {
+    "internalProtected": "Internal company editions are platform-protected and cannot be modified or deleted."
   },
   "fields": {
     "tenantId": "Tenant ID",

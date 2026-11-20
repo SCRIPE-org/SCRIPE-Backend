@@ -17,7 +17,7 @@ using NSubstitute;
 namespace Identity.Application.Tests.Security;
 
 /// <summary>
-/// Task 6 security &amp; commercial-isolation tests proving that internal tenants (<c>SCRIPE</c>)
+/// Security &amp; commercial-isolation tests proving that internal tenants (<c>SCRIPE</c>)
 /// are excluded from Connect/CRM customer search, public platform stats, platform dashboard tenant
 /// counts, and default superadmin commercial catalog tenant resolution when customer tenants exist.
 /// </summary>

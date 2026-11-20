@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Promotions.DeleteEditionPromotion;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -21,18 +22,21 @@ public sealed class DeleteEditionPromotionCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly IEditionRepository? _editionRepo;
 
     public DeleteEditionPromotionCommandHandler(
         IEditionPromotionRepository promoRepo,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IEditionRepository? editionRepo = null
     )
     {
         _promoRepo = promoRepo;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _editionRepo = editionRepo;
     }
 
     public async Task<Result> Handle(DeleteEditionPromotionCommand request, CancellationToken ct)
@@ -41,6 +45,17 @@ public sealed class DeleteEditionPromotionCommandHandler
         if (decryptedPromoId is null || decryptedPromoId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid promotion ID.");
         var promoId = decryptedPromoId.Value;
+
+        if (_editionRepo is not null)
+        {
+            var promo = await _promoRepo.GetByIdAsync(promoId, ct);
+            if (promo is not null)
+            {
+                var edition = await _editionRepo.GetByIdAsync(promo.EditionId, ct);
+                if (edition is { IsInternal: true })
+                    return InternalProtectionGuard.ForbiddenEdition(_l);
+            }
+        }
 
         await _promoRepo.DeleteAsync(promoId, ct);
         await _unitOfWork.SaveChangesAsync(ct);

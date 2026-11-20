@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Editions.RemoveEditionFeature;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.Editions.RemoveEditionFeature;
@@ -72,6 +73,9 @@ public sealed class RemoveEditionFeatureCommandHandler
         var edition = await _editionRepo.GetWithFeaturesTrackedAsync(editionId, cancellationToken);
         if (edition is null)
             return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("edition"));
+
+        if (edition.IsInternal)
+            return InternalProtectionGuard.ForbiddenEdition(_localizer);
 
         var editionFeature = edition.Features.FirstOrDefault(ef =>
             ef.FeatureId == featureId && !ef.IsDeleted

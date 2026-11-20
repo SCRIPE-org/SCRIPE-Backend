@@ -44,7 +44,7 @@ using TestCommon.Authorization;
 namespace Entitlements.Application.Tests;
 
 /// <summary>
-/// Task 6 regression suite verifying that internal tenants (<c>SCRIPE</c>) and internal editions
+/// Regression suite verifying that internal tenants (<c>SCRIPE</c>) and internal editions
 /// (<c>scripe-internal</c>, <see cref="EditionScope.Internal"/>) are blocked from Stripe Connect
 /// onboarding/updates and excluded from all commercial KPIs, billing dashboards, LTV, exports,
 /// analytics snapshots, tenant health scores, edition rollouts, and free-edition counts.

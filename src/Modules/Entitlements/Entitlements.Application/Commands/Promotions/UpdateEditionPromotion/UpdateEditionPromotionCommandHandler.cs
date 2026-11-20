@@ -6,6 +6,7 @@ using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Promotions.CreateEditionPromotion;
 using Entitlements.Application.Commands.Promotions.UpdateEditionPromotion;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -60,6 +61,9 @@ public sealed class UpdateEditionPromotionCommandHandler
         var edition = await _editionRepo.GetByIdAsync(promo.EditionId, ct);
         if (edition == null || edition.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
+
+        if (edition.IsInternal)
+            return InternalProtectionGuard.ForbiddenEdition(_l);
 
         // ── Apply Updates ──
         if (request.Name != null)

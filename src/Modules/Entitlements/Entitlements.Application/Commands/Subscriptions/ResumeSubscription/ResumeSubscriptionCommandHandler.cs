@@ -9,6 +9,7 @@ using Core.Domain.Enums;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Subscriptions.ResumeSubscription;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -32,6 +33,7 @@ public sealed class ResumeSubscriptionCommandHandler
     private readonly ILogger<ResumeSubscriptionCommandHandler> _logger;
     private readonly ISubscriptionPricingService _pricingService;
     private readonly IFeatureOverrideRepository _overrideRepo;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public ResumeSubscriptionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -43,7 +45,8 @@ public sealed class ResumeSubscriptionCommandHandler
         ILocalizer localizer,
         ILogger<ResumeSubscriptionCommandHandler> logger,
         ISubscriptionPricingService pricingService,
-        IFeatureOverrideRepository overrideRepo
+        IFeatureOverrideRepository overrideRepo,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -56,6 +59,7 @@ public sealed class ResumeSubscriptionCommandHandler
         _logger = logger;
         _pricingService = pricingService;
         _overrideRepo = overrideRepo;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result> Handle(ResumeSubscriptionCommand request, CancellationToken ct)
@@ -64,6 +68,9 @@ public sealed class ResumeSubscriptionCommandHandler
         if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, _l["error.invalidTenantId"]);
         var tenantId = decryptedTenantId.Value;
+
+        if (await InternalProtectionGuard.IsInternalTenantAsync(tenantId, _tenantInfoResolver, ct))
+            return InternalProtectionGuard.ForbiddenInternalSubscription(_l);
 
         // â”€â”€ PATH 1: RESTORE FROM DOWNGRADE â”€â”€
         // Check if the active subscription is a downgraded fallback (Active + DowngradedFromEditionId)

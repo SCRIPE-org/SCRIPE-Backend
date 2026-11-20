@@ -9,6 +9,7 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Billing.CreateCheckoutSession;
 using Entitlements.Application.Constants;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -41,6 +42,8 @@ public sealed class CreateCheckoutSessionCommandHandler
     private readonly IEmailSender _emailSender;
     private readonly BrandingSettings _branding;
     private readonly ILogger<CreateCheckoutSessionCommandHandler> _logger;
+    private readonly IEditionRepository? _editionRepo;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public CreateCheckoutSessionCommandHandler(
         IPaymentGatewayResolver gatewayResolver,
@@ -51,7 +54,9 @@ public sealed class CreateCheckoutSessionCommandHandler
         IQrCodeService qrCodeService,
         IEmailSender emailSender,
         IOptions<BrandingSettings> branding,
-        ILogger<CreateCheckoutSessionCommandHandler> logger
+        ILogger<CreateCheckoutSessionCommandHandler> logger,
+        IEditionRepository? editionRepo = null,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _gatewayResolver = gatewayResolver;
@@ -63,6 +68,8 @@ public sealed class CreateCheckoutSessionCommandHandler
         _emailSender = emailSender;
         _branding = branding.Value;
         _logger = logger;
+        _editionRepo = editionRepo;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result<CheckoutSessionResponse>> Handle(
@@ -82,6 +89,25 @@ public sealed class CreateCheckoutSessionCommandHandler
             return Result.Failure<CheckoutSessionResponse>(
                 Error.Validation("Billing.InvalidEditionId", "Invalid edition ID")
             );
+
+        if (
+            await InternalProtectionGuard.IsInternalTenantAsync(
+                tenantId.Value,
+                _tenantInfoResolver,
+                ct
+            )
+        )
+            return InternalProtectionGuard.ForbiddenInternalSubscription();
+
+        if (_editionRepo is not null)
+        {
+            var edition = await _editionRepo.GetByIdAsync(editionId.Value, ct);
+            if (edition is { IsInternal: true })
+                return Error.Forbidden(
+                    Core.Application.Localization.ErrorCodes.Forbidden,
+                    "Internal company editions cannot be used for checkout sessions."
+                );
+        }
 
         // ── Step 2: Find the subscription ───────────────────────────────────
         var subscriptions = await _subscriptionRepo.GetAllForTenantAsync(tenantId.Value, ct);

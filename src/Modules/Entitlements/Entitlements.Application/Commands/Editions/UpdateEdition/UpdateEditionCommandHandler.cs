@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Editions.UpdateEdition;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
@@ -48,6 +49,9 @@ public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionC
         var edition = await _editionRepo.GetByIdAsync(id, ct);
         if (edition == null || edition.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
+
+        if (edition.IsInternal)
+            return InternalProtectionGuard.ForbiddenEdition(_l);
 
         if (await _editionRepo.NameExistsAsync(request.Name, id, ct))
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("edition"));

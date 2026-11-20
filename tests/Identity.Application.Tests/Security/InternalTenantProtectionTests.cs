@@ -25,7 +25,7 @@ using NSubstitute;
 namespace Identity.Application.Tests.Security;
 
 /// <summary>
-/// Task 5 security tests proving that public user registration cannot target internal/inactive/suspended
+/// Security tests proving that public user registration cannot target internal/inactive/suspended
 /// tenants and that reserved subdomains/tenant codes are enforced uniformly across signup and admin creation.
 /// </summary>
 public sealed class InternalTenantProtectionTests

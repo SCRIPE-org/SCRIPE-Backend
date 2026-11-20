@@ -43,7 +43,9 @@ public sealed record EditionResponse(
     bool IsSelfServiceEnabled,
     bool IsContactSalesOnly,
     /// <summary>True when the edition has no billing cycles enabled — it is permanently free.</summary>
-    bool IsFree
+    bool IsFree,
+    /// <summary>Scope of the edition: "Commercial" or "Internal".</summary>
+    string Scope = "Commercial"
 );
 
 /// <summary>Response DTO for edition list items.</summary>
@@ -77,7 +79,9 @@ public sealed record EditionListResponse(
     bool IsSelfServiceEnabled,
     bool IsContactSalesOnly,
     /// <summary>True when the edition has no billing cycles enabled — it is permanently free.</summary>
-    bool IsFree
+    bool IsFree,
+    /// <summary>Scope of the edition: "Commercial" or "Internal".</summary>
+    string Scope = "Commercial"
 );
 
 /// <summary>DTO for a single feature value within an edition.</summary>

@@ -836,8 +836,6 @@ public sealed class AuthorizationRefusalCoverageTests
             "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized role permission removal. Covered by tests/Identity.Application.Tests/RoleTenantAuthorizationTests.cs::RemovePermission_DeniesSystemRoleBeforeMutation.",
         [typeof(Identity.Application.Commands.Role.UpdateRoleCommandHandler)] =
             "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized tenant role update. Covered by tests/Identity.Application.Tests/RoleTenantAuthorizationTests.cs::UpdateRole_DeniesSystemRoleToNonProtectedCaller.",
-        [typeof(Identity.Application.Commands.Tenant.UpdateTenantCommandHandler)] =
-            "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant update. Covered by tests/Identity.Application.Tests/Queries/Tenant/TenantDrilldownTenantAccessTests.cs::UpdateTenant_RejectsTenantlessCallerBeforeReadingTenant.",
         [typeof(Identity.Application.Commands.Tenant.UploadTenantLogoCommandHandler)] =
             "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant logo upload.",
         [typeof(Identity.Application.Commands.UserGroup.AddMembersToGroupCommandHandler)] =

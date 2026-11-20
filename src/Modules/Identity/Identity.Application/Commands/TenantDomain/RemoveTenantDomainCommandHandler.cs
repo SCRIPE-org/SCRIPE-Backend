@@ -4,6 +4,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Settings;
+using Core.Domain.ReferenceData;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Application.Services;
@@ -29,6 +30,7 @@ public sealed class RemoveTenantDomainCommandHandler
     private readonly ILocalizer _l;
     private readonly ICurrentUser? _currentUser;
     private readonly IDataScopeService? _dataScopeService;
+    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RemoveTenantDomainCommandHandler"/> class.
@@ -39,7 +41,8 @@ public sealed class RemoveTenantDomainCommandHandler
         IIdEncryptionService idEncryption,
         ILocalizer l,
         ICurrentUser? currentUser = null,
-        IDataScopeService? dataScopeService = null
+        IDataScopeService? dataScopeService = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _domainRepo = domainRepo;
@@ -48,6 +51,7 @@ public sealed class RemoveTenantDomainCommandHandler
         _l = l;
         _currentUser = currentUser;
         _dataScopeService = dataScopeService;
+        _tenantRepository = tenantRepository;
     }
 
     /// <summary>
@@ -98,6 +102,16 @@ public sealed class RemoveTenantDomainCommandHandler
         var domain = await _domainRepo.GetByIdAsync(domainId, ct: ct);
         if (domain == null || domain.TenantId != tenantId)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("domain"));
+
+        var isInternalTenant = tenantId == InternalTenantConstants.ScripeTenantId;
+        if (!isInternalTenant && _tenantRepository is not null)
+        {
+            var owningTenant = await _tenantRepository.GetByIdAsync(tenantId, ct);
+            isInternalTenant = owningTenant?.IsInternal == true;
+        }
+
+        if (isInternalTenant && (domain.Type == "auto" || domain.IsPrimary))
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["tenant.internalDomainProtected"]);
 
         // Prevent removing auto-generated domains
         if (domain.Type == "auto")

@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Domain.Enums;
 using Entitlements.Domain.Entities;
+using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -53,6 +54,7 @@ public sealed class PublicEditionProvider : IPublicEditionProvider
             .AsNoTracking()
             .Where(e => !e.IsDeleted)
             .Where(e => !e.IsRetired)
+            .Where(e => e.Scope != EditionScope.Internal)
             .Where(e => e.IsSelfServiceEnabled || e.IsContactSalesOnly)
             .Include(e => e.EditionCategory)
             .Include(e => e.Prices)
@@ -96,7 +98,10 @@ public sealed class PublicEditionProvider : IPublicEditionProvider
             .Where(c => c.IsSystem)
             .Include(c =>
                 c.Editions.Where(e =>
-                    !e.IsDeleted && !e.IsRetired && (e.IsSelfServiceEnabled || e.IsContactSalesOnly)
+                    !e.IsDeleted
+                    && !e.IsRetired
+                    && e.Scope != EditionScope.Internal
+                    && (e.IsSelfServiceEnabled || e.IsContactSalesOnly)
                 )
             )
                 .ThenInclude(e => e.Prices)

@@ -86,7 +86,12 @@ public sealed class StripeCatalogSyncService : IStripeCatalogSyncService
         );
 
         var eligibleEditions = editions
-            .Where(e => e.IsSelfServiceEnabled && !e.IsContactSalesOnly && !e.IsRetired)
+            .Where(e =>
+                e.IsSelfServiceEnabled
+                && !e.IsContactSalesOnly
+                && !e.IsRetired
+                && !e.IsInternal
+            )
             .ToList();
 
         int synced = 0;
@@ -174,6 +179,16 @@ public sealed class StripeCatalogSyncService : IStripeCatalogSyncService
             _logger.LogDebug(
                 "[StripeCatalogSync] Skipping NotSyncable promotion {PromoId}",
                 promotion.Id
+            );
+            return;
+        }
+
+        var parentEdition = await _editionRepo.GetByIdAsync(promotion.EditionId, ct);
+        if (parentEdition is { IsInternal: true })
+        {
+            MarkNotSyncable(
+                promotion,
+                "Internal company editions are not eligible for Stripe catalog synchronization"
             );
             return;
         }
