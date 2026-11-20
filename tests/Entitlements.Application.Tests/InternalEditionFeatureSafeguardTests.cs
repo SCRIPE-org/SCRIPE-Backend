@@ -7,7 +7,9 @@ using Core.Infrastructure.Database;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Enums;
+using Entitlements.Domain.Interfaces;
 using Entitlements.Infrastructure.Persistence;
+using Entitlements.Infrastructure.Persistence.Repositories;
 using Entitlements.Infrastructure.Persistence.Seeding;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -126,6 +128,7 @@ public sealed partial class InternalEditionFeatureSafeguardTests
             "Identity.DashboardBuilder.Presets.MaxSaved",
             "Tenancy.MaxDirectChildren",
             "Tenancy.MaxCustomDomains",
+            "Tenancy.MaxRetailEditions",
             "Communication.EmailTemplates.MaxPerTenant",
             "Communication.ManualEmails.MaxPerDay",
             "Integrations.Webhooks.MaxPerTenant",
@@ -386,6 +389,7 @@ public sealed partial class InternalEditionFeatureSafeguardTests
             sub.TotalAmount.Should().Be(0m);
             sub.TotalAmountUsd.Should().Be(0m);
             sub.ExpiryBehavior.Should().Be(ExpiryBehavior.Fallback);
+            sub.PaymentGateway.Should().Be(PaymentGatewayType.Manual);
 
             originalId = sub.Id;
             originalStartDate = sub.StartDate;
@@ -462,6 +466,292 @@ public sealed partial class InternalEditionFeatureSafeguardTests
             .DidNotReceiveWithAnyArgs()
             .ProvisionAsync(default, default!, default, default);
         featureCache.DidNotReceiveWithAnyArgs().InvalidateTenant(default);
+    }
+
+    [Fact]
+    public async Task ScripeInternalSubscriptionSeeder_ReconcilesDriftedFieldsIncludingPaymentGateway_AndSoftDeletesDuplicateNonAddOnRows()
+    {
+        var connStr = $"Data Source=file:sub-drift-{Guid.NewGuid():N}?mode=memory&cache=shared";
+        await using var keepAlive = new SqliteConnection(connStr);
+        await keepAlive.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<PostgreSqlEntitlementsDbContext>()
+            .UseSqlite(connStr)
+            .Options;
+
+        Guid internalEditionId;
+        Guid primarySubId;
+        Guid duplicateSubId;
+
+        await using (var setupDb = CreateDb(options))
+        {
+            await setupDb.Database.EnsureCreatedAsync();
+
+            var features = BuildAllProviderFeatureCatalog();
+            await setupDb.Features.AddRangeAsync(features.Values);
+
+            internalEditionId = Guid.NewGuid();
+            var editionFeatures = EditionSeeder.GetInternalSovereignFeatureValues(features);
+            foreach (var ef in editionFeatures)
+            {
+                ef.EditionId = internalEditionId;
+            }
+
+            await setupDb.Editions.AddAsync(
+                new Edition
+                {
+                    Id = internalEditionId,
+                    Name = InternalTenantConstants.ScripeInternalEditionName,
+                    DisplayNameEn = "SCRIPE Internal",
+                    DisplayNameAr = "اشتراك سكرايب الداخلي",
+                    IsSystem = true,
+                    Scope = EditionScope.Internal,
+                    TierLevel = 99,
+                    MaxActiveSubscriptions = 1,
+                    AllowMonthly = false,
+                    AllowYearly = false,
+                    AllowLifetime = false,
+                    AllowTrial = false,
+                    IsSelfServiceEnabled = false,
+                    IsContactSalesOnly = false,
+                    FallbackEditionId = null,
+                    Features = editionFeatures,
+                }
+            );
+
+            // Seed a primary row whose ONLY drift is PaymentGateway == Stripe, plus an older duplicate row.
+            primarySubId = Guid.NewGuid();
+            duplicateSubId = Guid.NewGuid();
+
+            await setupDb.TenantSubscriptions.AddRangeAsync(
+                new TenantSubscription
+                {
+                    Id = primarySubId,
+                    TenantId = InternalTenantConstants.ScripeTenantId,
+                    EditionId = internalEditionId,
+                    Type = SubscriptionType.Lifetime,
+                    Status = SubscriptionStatus.Active,
+                    IsActive = true,
+                    StartDate = DateTime.UtcNow.AddDays(-1),
+                    EndDate = null,
+                    ExpiryBehavior = ExpiryBehavior.Fallback,
+                    Currency = Currency.EGP,
+                    BaseAmount = 0m,
+                    TotalAmount = 0m,
+                    TotalAmountUsd = 0m,
+                    PaymentGateway = PaymentGatewayType.Stripe,
+                    CreatedAt = DateTime.UtcNow.AddDays(-1),
+                },
+                new TenantSubscription
+                {
+                    Id = duplicateSubId,
+                    TenantId = InternalTenantConstants.ScripeTenantId,
+                    EditionId = internalEditionId,
+                    Type = SubscriptionType.Monthly,
+                    Status = SubscriptionStatus.Suspended,
+                    IsActive = false,
+                    StartDate = DateTime.UtcNow.AddDays(-10),
+                    EndDate = DateTime.UtcNow.AddDays(-2),
+                    ExpiryBehavior = ExpiryBehavior.Suspend,
+                    Currency = Currency.USD,
+                    BaseAmount = 99m,
+                    TotalAmount = 99m,
+                    TotalAmountUsd = 99m,
+                    PaymentGateway = PaymentGatewayType.Stripe,
+                    CreatedAt = DateTime.UtcNow.AddDays(-10),
+                }
+            );
+
+            await setupDb.SaveChangesAsync();
+        }
+
+        var quotaProvisioner = Substitute.For<IQuotaCounterProvisioner>();
+        var featureCache = Substitute.For<IFeatureCache>();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddScoped<EntitlementsDbContext>(_ => CreateDb(options));
+        services.AddSingleton(quotaProvisioner);
+        services.AddSingleton(featureCache);
+        await using var sp = services.BuildServiceProvider();
+
+        await ScripeInternalSubscriptionSeeder.SeedAsync(sp);
+
+        await using (var verifyDb = CreateDb(options))
+        {
+            var activeSubs = await verifyDb
+                .TenantSubscriptions.IgnoreQueryFilters()
+                .Where(s => s.TenantId == InternalTenantConstants.ScripeTenantId && !s.IsDeleted)
+                .ToListAsync();
+
+            activeSubs.Should().ContainSingle();
+            var reconciled = activeSubs[0];
+            reconciled.Id.Should().Be(primarySubId);
+            reconciled.PaymentGateway.Should().Be(PaymentGatewayType.Manual);
+            reconciled.Type.Should().Be(SubscriptionType.Lifetime);
+            reconciled.Status.Should().Be(SubscriptionStatus.Active);
+            reconciled.IsActive.Should().BeTrue();
+            reconciled.EndDate.Should().BeNull();
+            reconciled.Currency.Should().Be(Currency.EGP);
+            reconciled.BaseAmount.Should().Be(0m);
+            reconciled.TotalAmount.Should().Be(0m);
+            reconciled.TotalAmountUsd.Should().Be(0m);
+            reconciled.ExpiryBehavior.Should().Be(ExpiryBehavior.Fallback);
+
+            var duplicate = await verifyDb
+                .TenantSubscriptions.IgnoreQueryFilters()
+                .FirstAsync(s => s.Id == duplicateSubId);
+            duplicate.IsDeleted.Should().BeTrue();
+            duplicate.IsActive.Should().BeFalse();
+            duplicate.DeletedAt.Should().NotBeNull();
+        }
+
+        // Now mutate all reconcilable fields on the surviving primary row and verify full repair.
+        await using (var mutateDb = CreateDb(options))
+        {
+            var sub = await mutateDb
+                .TenantSubscriptions.IgnoreQueryFilters()
+                .FirstAsync(s => s.Id == primarySubId);
+            sub.Type = SubscriptionType.Monthly;
+            sub.Status = SubscriptionStatus.Suspended;
+            sub.IsActive = false;
+            sub.EndDate = DateTime.UtcNow.AddDays(5);
+            sub.ExpiryBehavior = ExpiryBehavior.Suspend;
+            sub.Currency = Currency.USD;
+            sub.BaseAmount = 149m;
+            sub.TotalAmount = 149m;
+            sub.TotalAmountUsd = 149m;
+            sub.PaymentGateway = PaymentGatewayType.Stripe;
+            await mutateDb.SaveChangesAsync();
+        }
+
+        await ScripeInternalSubscriptionSeeder.SeedAsync(sp);
+
+        await using (var verifyRepairedSubDb = CreateDb(options))
+        {
+            var repaired = await verifyRepairedSubDb
+                .TenantSubscriptions.IgnoreQueryFilters()
+                .FirstAsync(s => s.Id == primarySubId);
+
+            repaired.Type.Should().Be(SubscriptionType.Lifetime);
+            repaired.Status.Should().Be(SubscriptionStatus.Active);
+            repaired.IsActive.Should().BeTrue();
+            repaired.EndDate.Should().BeNull();
+            repaired.ExpiryBehavior.Should().Be(ExpiryBehavior.Fallback);
+            repaired.Currency.Should().Be(Currency.EGP);
+            repaired.BaseAmount.Should().Be(0m);
+            repaired.TotalAmount.Should().Be(0m);
+            repaired.TotalAmountUsd.Should().Be(0m);
+            repaired.PaymentGateway.Should().Be(PaymentGatewayType.Manual);
+        }
+    }
+
+    [Fact]
+    public async Task EditionSeeder_SeedAsync_CreatesScripeInternalEditionWithMetadata_AndRepairsDriftedFieldsOnRefresh()
+    {
+        var connStr = $"Data Source=file:ed-seed-{Guid.NewGuid():N}?mode=memory&cache=shared";
+        await using var keepAlive = new SqliteConnection(connStr);
+        await keepAlive.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<PostgreSqlEntitlementsDbContext>()
+            .UseSqlite(connStr)
+            .Options;
+
+        await using (var setupDb = CreateDb(options))
+        {
+            await setupDb.Database.EnsureCreatedAsync();
+            var features = BuildAllProviderFeatureCatalog();
+            await setupDb.Features.AddRangeAsync(features.Values);
+            await setupDb.SaveChangesAsync();
+        }
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddScoped<EntitlementsDbContext>(_ => CreateDb(options));
+        services.AddScoped<IEntitlementsUnitOfWork, EntitlementsUnitOfWork>();
+        services.AddScoped<IEditionRepository, EditionRepository>();
+        services.AddScoped<IFeatureRepository, FeatureRepository>();
+        services.AddScoped<IEditionPriceRepository, EditionPriceRepository>();
+        services.AddScoped<IEditionCategoryRepository, EditionCategoryRepository>();
+        await using var sp = services.BuildServiceProvider();
+
+        // 1. Initial seed creation
+        await EditionSeeder.SeedAsync(sp);
+
+        await using (var verifyDb = CreateDb(options))
+        {
+            var internalEdition = await verifyDb
+                .Editions.AsNoTracking()
+                .FirstOrDefaultAsync(e =>
+                    e.Name == InternalTenantConstants.ScripeInternalEditionName && !e.IsDeleted
+                );
+
+            internalEdition.Should().NotBeNull();
+            internalEdition!.Scope.Should().Be(EditionScope.Internal);
+            internalEdition.IsSystem.Should().BeTrue();
+            internalEdition.EditionCategoryId.Should().BeNull();
+            internalEdition.FallbackEditionId.Should().BeNull();
+            internalEdition.TierLevel.Should().Be(99);
+            internalEdition.MaxActiveSubscriptions.Should().Be(1);
+            internalEdition.AllowMonthly.Should().BeFalse();
+            internalEdition.AllowYearly.Should().BeFalse();
+            internalEdition.AllowLifetime.Should().BeFalse();
+            internalEdition.AllowTrial.Should().BeFalse();
+            internalEdition.IsSelfServiceEnabled.Should().BeFalse();
+            internalEdition.IsContactSalesOnly.Should().BeFalse();
+            internalEdition.IsRetired.Should().BeFalse();
+        }
+
+        // 2. Mutate billing, category, fallback, scope, and tier fields directly in DB
+        await using (var corruptDb = CreateDb(options))
+        {
+            var sportsCategory = await corruptDb.EditionCategories.FirstAsync(c =>
+                c.Name == "sports"
+            );
+            var starter = await corruptDb.Editions.FirstAsync(e => e.Name == "sports-starter");
+            var internalEdition = await corruptDb.Editions.FirstAsync(e =>
+                e.Name == InternalTenantConstants.ScripeInternalEditionName
+            );
+
+            internalEdition.Scope = EditionScope.Commercial;
+            internalEdition.EditionCategoryId = sportsCategory.Id;
+            internalEdition.FallbackEditionId = starter.Id;
+            internalEdition.TierLevel = 2;
+            internalEdition.MaxActiveSubscriptions = -1;
+            internalEdition.AllowMonthly = true;
+            internalEdition.AllowYearly = true;
+            internalEdition.AllowLifetime = true;
+            internalEdition.AllowTrial = true;
+            internalEdition.IsSelfServiceEnabled = true;
+            internalEdition.IsContactSalesOnly = true;
+
+            await corruptDb.SaveChangesAsync();
+        }
+
+        // 3. Re-seed refresh path must repair all drifted fields
+        await EditionSeeder.SeedAsync(sp);
+
+        await using (var verifyRepairedDb = CreateDb(options))
+        {
+            var internalEdition = await verifyRepairedDb
+                .Editions.AsNoTracking()
+                .FirstAsync(e =>
+                    e.Name == InternalTenantConstants.ScripeInternalEditionName && !e.IsDeleted
+                );
+
+            internalEdition.Scope.Should().Be(EditionScope.Internal);
+            internalEdition.IsSystem.Should().BeTrue();
+            internalEdition.EditionCategoryId.Should().BeNull();
+            internalEdition.FallbackEditionId.Should().BeNull();
+            internalEdition.TierLevel.Should().Be(99);
+            internalEdition.MaxActiveSubscriptions.Should().Be(1);
+            internalEdition.AllowMonthly.Should().BeFalse();
+            internalEdition.AllowYearly.Should().BeFalse();
+            internalEdition.AllowLifetime.Should().BeFalse();
+            internalEdition.AllowTrial.Should().BeFalse();
+            internalEdition.IsSelfServiceEnabled.Should().BeFalse();
+            internalEdition.IsContactSalesOnly.Should().BeFalse();
+            internalEdition.IsRetired.Should().BeFalse();
+        }
     }
 
     private static PostgreSqlEntitlementsDbContext CreateDb(

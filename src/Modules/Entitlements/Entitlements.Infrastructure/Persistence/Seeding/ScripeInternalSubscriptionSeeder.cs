@@ -74,15 +74,22 @@ public static class ScripeInternalSubscriptionSeeder
             }
         }
 
-        var existingSubs = await db
-            .TenantSubscriptions.IgnoreQueryFilters()
-            .Where(s =>
-                s.TenantId == InternalTenantConstants.ScripeTenantId
-                && !s.IsDeleted
-                && s.Type != SubscriptionType.AddOn
-            )
-            .OrderByDescending(s => s.CreatedAt)
-            .ToListAsync(ct);
+        var existingSubs = (
+            await db
+                .TenantSubscriptions.IgnoreQueryFilters()
+                .Where(s =>
+                    s.TenantId == InternalTenantConstants.ScripeTenantId
+                    && !s.IsDeleted
+                    && s.Type != SubscriptionType.AddOn
+                )
+                .ToListAsync(ct)
+        )
+            .OrderByDescending(s => s.EditionId == internalEdition.Id)
+            .ThenByDescending(s => s.Status == SubscriptionStatus.Active)
+            .ThenByDescending(s => s.Type == SubscriptionType.Lifetime)
+            .ThenByDescending(s => s.CreatedAt)
+            .ThenBy(s => s.Id)
+            .ToList();
 
         var hasChanges = false;
         if (existingSubs.Count == 0)
@@ -133,6 +140,7 @@ public static class ScripeInternalSubscriptionSeeder
                 || primary.BaseAmount != 0m
                 || primary.TotalAmount != 0m
                 || primary.TotalAmountUsd != 0m
+                || primary.PaymentGateway != PaymentGatewayType.Manual
             )
             {
                 primary.EditionId = internalEdition.Id;

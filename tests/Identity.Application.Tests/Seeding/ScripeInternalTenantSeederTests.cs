@@ -715,4 +715,50 @@ public sealed class ScripeInternalTenantSeederTests
             );
         }
     }
+
+    [Fact]
+    public async Task Restart_WhenEditionNameDrifted_RepairsEditionNameWhilePreservingCustomDisplayName()
+    {
+        var dbName = Guid.NewGuid().ToString("N");
+        var devConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?> { ["ASPNETCORE_ENVIRONMENT"] = "Development" }
+            )
+            .Build();
+
+        await using (var initialCtx = IdentityTestDbContextFactory.Create(null, dbName))
+        {
+            await ScripeInternalTenantSeeder.SyncAsync(
+                initialCtx,
+                new SimpleTestPasswordHasher(),
+                devConfig,
+                null,
+                NullLogger.Instance
+            );
+
+            var tenant = await initialCtx
+                .Tenants.IgnoreQueryFilters()
+                .FirstAsync(t => t.Id == InternalTenantConstants.ScripeTenantId);
+            tenant.Name = "SCRIPE HQ";
+            tenant.EditionName = "sports-enterprise";
+            await initialCtx.SaveChangesAsync();
+        }
+
+        await using var restartCtx = IdentityTestDbContextFactory.Create(null, dbName);
+        await ScripeInternalTenantSeeder.SyncAsync(
+            restartCtx,
+            new SimpleTestPasswordHasher(),
+            devConfig,
+            null,
+            NullLogger.Instance
+        );
+
+        var repaired = await restartCtx
+            .Tenants.IgnoreQueryFilters()
+            .AsNoTracking()
+            .FirstAsync(t => t.Id == InternalTenantConstants.ScripeTenantId);
+
+        repaired.EditionName.Should().Be(InternalTenantConstants.ScripeInternalEditionName);
+        repaired.Name.Should().Be("SCRIPE HQ");
+    }
 }

@@ -828,6 +828,7 @@ public static class EditionSeeder
         values["Identity.Require2FA"] = "false";
         values["Identity.TotalAdminPool"] = "-1";
         values["Identity.TotalTenantPool"] = "-1";
+        values["Tenancy.MaxRetailEditions"] = "-1";
         values["Venue.GuestExperience.Enabled"] = "true";
 
         // Platform-only Entitlements flags remain disabled on the internal workspace.

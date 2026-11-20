@@ -110,8 +110,16 @@ public static partial class ScripeInternalTenantSeeder
         }
         if (tenant.IsSuspended)
             tenant.Reactivate();
-        if (string.IsNullOrWhiteSpace(tenant.EditionName))
+        if (
+            !string.Equals(
+                tenant.EditionName,
+                InternalTenantConstants.ScripeInternalEditionName,
+                StringComparison.Ordinal
+            )
+        )
+        {
             tenant.EditionName = InternalTenantConstants.ScripeInternalEditionName;
+        }
 
         await SaveAndClearAsync(context, ct);
     }
