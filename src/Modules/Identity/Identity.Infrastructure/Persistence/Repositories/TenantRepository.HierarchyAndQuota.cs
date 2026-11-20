@@ -119,7 +119,7 @@ public partial class TenantRepository
         CancellationToken ct = default
     )
     {
-        var query = AsNoTrackingIgnoreFilters();
+        var query = AsNoTrackingIgnoreFilters().Where(t => !t.IsDeleted);
 
         if (accessibleTenantIds != null)
         {
@@ -140,7 +140,8 @@ public partial class TenantRepository
         CancellationToken ct = default
     )
     {
-        var query = AsNoTrackingIgnoreFilters().Where(t => t.Kind == TenantKind.Customer);
+        var query = AsNoTrackingIgnoreFilters()
+            .Where(t => !t.IsDeleted && t.Kind == TenantKind.Customer);
 
         if (activeOnly)
             query = query.Where(t => t.IsActive && !t.IsSuspended);

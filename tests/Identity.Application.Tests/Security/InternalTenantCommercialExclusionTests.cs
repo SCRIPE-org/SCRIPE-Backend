@@ -30,7 +30,8 @@ public sealed class InternalTenantCommercialExclusionTests
         TenantKind kind,
         bool isActive = true,
         bool isSuspended = false,
-        int hierarchyLevel = 0
+        int hierarchyLevel = 0,
+        bool isDeleted = false
     ) =>
         new()
         {
@@ -40,6 +41,7 @@ public sealed class InternalTenantCommercialExclusionTests
             Kind = kind,
             IsActive = isActive,
             IsSuspended = isSuspended,
+            IsDeleted = isDeleted,
             HierarchyLevel = hierarchyLevel,
             HierarchyPath = $"/{id}/",
         };
@@ -126,6 +128,14 @@ public sealed class InternalTenantCommercialExclusionTests
                 TenantKind.Customer,
                 isActive: true,
                 isSuspended: true
+            ),
+            CreateTenant(
+                Guid.NewGuid(),
+                "Deleted Club",
+                "DEL",
+                TenantKind.Customer,
+                isActive: true,
+                isDeleted: true
             )
         );
         await ctx.SaveChangesAsync();
@@ -158,6 +168,14 @@ public sealed class InternalTenantCommercialExclusionTests
                 "ZAMALEK",
                 TenantKind.Customer,
                 isActive: false
+            ),
+            CreateTenant(
+                Guid.NewGuid(),
+                "Deleted Club",
+                "DEL",
+                TenantKind.Customer,
+                isActive: true,
+                isDeleted: true
             )
         );
         await ctx.SaveChangesAsync();
@@ -176,10 +194,13 @@ public sealed class InternalTenantCommercialExclusionTests
             .GetKpisAsync(Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
             .Returns(new SubscriptionKpiDto(250m, 2, 1));
 
+        var tenantRepo = new TenantRepository(ctx);
+        (await tenantRepo.CountAsync(null, CancellationToken.None)).Should().Be(3);
+
         var handler = new GetDashboardSummaryQueryHandler(
             adminRepo,
             userRepo,
-            new TenantRepository(ctx),
+            tenantRepo,
             roleRepo,
             auditRepo,
             dataScope,
