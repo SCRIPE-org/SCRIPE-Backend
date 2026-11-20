@@ -111,6 +111,9 @@ public sealed class ProviderSeederParityTests
             ["SportsEnterprise"] = EditionSeeder.GetSportsEnterpriseFeatureValues(
                 dummyFeatureLookup
             ),
+            ["InternalSovereign"] = EditionSeeder.GetInternalSovereignFeatureValues(
+                dummyFeatureLookup
+            ),
         };
 
         // Populate Feature navigation property on all EditionFeatures since BuildFeatures only sets FeatureId

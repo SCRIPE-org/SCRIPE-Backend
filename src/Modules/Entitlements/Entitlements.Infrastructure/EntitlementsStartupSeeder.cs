@@ -44,6 +44,11 @@ public class EntitlementsStartupSeeder : IModuleSeeder
         _logger.LogInformation("Entitlements module startup: Seeding default editions...");
         await EditionSeeder.SeedAsync(serviceProvider);
 
+        _logger.LogInformation(
+            "Entitlements module startup: Seeding SCRIPE internal subscription..."
+        );
+        await ScripeInternalSubscriptionSeeder.SeedAsync(serviceProvider, ct);
+
         _logger.LogInformation("Entitlements module startup: Seeding onboarding questions...");
         await OnboardingQuestionSeeder.SeedAsync(serviceProvider);
 
@@ -52,9 +57,7 @@ public class EntitlementsStartupSeeder : IModuleSeeder
         );
         await OnboardingRecommendationRuleSeeder.SeedAsync(serviceProvider);
 
-        _logger.LogInformation(
-            "Entitlements module startup: Seeding Connect platform settings..."
-        );
+        _logger.LogInformation("Entitlements module startup: Seeding Connect platform settings...");
         await ConnectSettingsSeeder.SeedAsync(serviceProvider);
 
         _logger.LogInformation(
