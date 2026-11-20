@@ -4011,6 +4011,14 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bit")
                         .HasColumnName("IsSuspended");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Customer")
+                        .HasColumnName("Kind");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("ModifiedAt");
@@ -4063,6 +4071,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasIndex("HierarchyPath");
 
                     b.HasIndex("IsDeleted");
+
+                    b.HasIndex("Kind");
 
                     b.HasIndex("ParentTenantId");
 

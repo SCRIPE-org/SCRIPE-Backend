@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 using Core.Domain.Abstractions;
+using Identity.Domain.Enums;
 
 namespace Identity.Domain.Entities;
 
@@ -18,6 +20,13 @@ public class Tenant : AuditableEntity<Guid>, IConcurrencyAwareEntity
     [Required]
     [MaxLength(100)]
     public string Code { get; set; } = null!;
+
+    /// <summary>Classification distinguishing customer tenants from internal company workspaces.</summary>
+    public TenantKind Kind { get; set; } = TenantKind.Customer;
+
+    /// <summary>Indicates whether this tenant is an internal company workspace.</summary>
+    [NotMapped]
+    public bool IsInternal => Kind == TenantKind.Internal;
 
     /// <summary>Optional parent tenant ID in an organizational hierarchy.</summary>
     public Guid? ParentTenantId { get; set; }

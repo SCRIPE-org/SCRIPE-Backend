@@ -72,6 +72,11 @@ public sealed class CrmTenantBackfillPaginationTests
             }
             return Task.FromResult<(IReadOnlyList<TenantBasicInfo>, int)>((slice, _tenants.Count));
         }
+
+        public Task<IReadOnlySet<Guid>> GetInternalTenantIdsAsync(CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlySet<Guid>>(
+                _tenants.Where(t => t.IsInternal).Select(t => t.Id).ToHashSet()
+            );
     }
 
     [Fact]

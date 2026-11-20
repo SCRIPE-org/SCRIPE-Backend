@@ -110,4 +110,9 @@ public interface ITenantRepository : IRepository<Tenant, Guid>
     /// This serializes concurrent creates for the same tenant without Serializable isolation.
     /// </summary>
     Task LockTenantForQuotaAsync(Guid tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Retrieves identifiers of all non-deleted internal platform tenants.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetInternalTenantIdsAsync(CancellationToken ct = default);
 }

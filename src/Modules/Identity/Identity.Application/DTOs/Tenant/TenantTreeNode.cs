@@ -45,6 +45,9 @@ public sealed record TenantTreeNode
     /// <summary>Gets or sets the tenant subscription status at login time.</summary>
     public string? SubscriptionStatus { get; init; }
 
+    /// <summary>Gets the workspace classification (<c>Customer</c> or <c>Internal</c>).</summary>
+    public string? TenantKind { get; init; }
+
     /// <summary>Gets the list of direct child tenant nodes in the hierarchy.</summary>
     public IReadOnlyList<TenantTreeNode> Children { get; init; } = [];
 }

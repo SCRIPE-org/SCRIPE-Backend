@@ -4010,6 +4010,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("IS_SUSPENDED");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasDefaultValue("Customer")
+                        .HasColumnName("KIND");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("MODIFIED_AT");
@@ -4062,6 +4070,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("HierarchyPath");
 
                     b.HasIndex("IsDeleted");
+
+                    b.HasIndex("Kind");
 
                     b.HasIndex("ParentTenantId");
 

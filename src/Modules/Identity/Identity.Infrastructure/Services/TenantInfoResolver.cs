@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Infrastructure.Services;
@@ -24,18 +25,7 @@ public sealed class TenantInfoResolver : ITenantInfoResolver
     {
         // Load with settings to populate branding fields for emails/PDFs
         var tenant = await _tenantRepo.GetByIdWithSettingsAsync(tenantId, ct);
-        if (tenant == null)
-            return null;
-
-        return new TenantBasicInfo(
-            tenant.Id,
-            tenant.Name,
-            tenant.Code ?? "",
-            LogoUrl: tenant.Settings?.LogoUrl,
-            PrimaryColor: tenant.Settings?.PrimaryColor,
-            SecondaryColor: tenant.Settings?.SecondaryColor,
-            CompanyName: tenant.Settings?.CompanyName
-        );
+        return tenant == null ? null : MapToBasicInfo(tenant);
     }
 
     /// <inheritdoc />
@@ -50,10 +40,7 @@ public sealed class TenantInfoResolver : ITenantInfoResolver
 
         var tenants = await _tenantRepo.FindAsync(t => ids.Contains(t.Id), ct);
 
-        return tenants.ToDictionary(
-            t => t.Id,
-            t => new TenantBasicInfo(t.Id, t.Name, t.Code ?? "")
-        );
+        return tenants.ToDictionary(t => t.Id, MapToBasicInfo);
     }
 
     /// <inheritdoc />
@@ -76,17 +63,14 @@ public sealed class TenantInfoResolver : ITenantInfoResolver
             ct: ct
         );
 
-        return items.Select(t => new TenantBasicInfo(t.Id, t.Name, t.Code ?? "")).ToList();
+        return items.Select(MapToBasicInfo).ToList();
     }
 
     /// <inheritdoc />
     public async Task<TenantBasicInfo?> GetByCodeAsync(string code, CancellationToken ct = default)
     {
         var tenant = await _tenantRepo.GetByCodeAsync(code, ct);
-        if (tenant == null)
-            return null;
-
-        return new TenantBasicInfo(tenant.Id, tenant.Name, tenant.Code ?? "");
+        return tenant == null ? null : MapToBasicInfo(tenant);
     }
 
     /// <inheritdoc />
@@ -108,7 +92,27 @@ public sealed class TenantInfoResolver : ITenantInfoResolver
             ct: ct
         );
 
-        var mapped = items.Select(t => new TenantBasicInfo(t.Id, t.Name, t.Code ?? "")).ToList();
+        var mapped = items.Select(MapToBasicInfo).ToList();
         return (mapped, totalCount);
     }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlySet<Guid>> GetInternalTenantIdsAsync(CancellationToken ct = default)
+    {
+        var ids = await _tenantRepo.GetInternalTenantIdsAsync(ct);
+        return ids.ToHashSet();
+    }
+
+    private static TenantBasicInfo MapToBasicInfo(Tenant tenant) =>
+        new(
+            tenant.Id,
+            tenant.Name,
+            tenant.Code ?? "",
+            LogoUrl: tenant.Settings?.LogoUrl,
+            PrimaryColor: tenant.Settings?.PrimaryColor,
+            SecondaryColor: tenant.Settings?.SecondaryColor,
+            CompanyName: tenant.Settings?.CompanyName,
+            IsInternal: tenant.IsInternal,
+            CountryCode: tenant.CountryCode
+        );
 }

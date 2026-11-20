@@ -1,4 +1,5 @@
 using Identity.Domain.Entities;
+using Identity.Domain.Enums;
 using Identity.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -224,5 +225,16 @@ public partial class TenantRepository
                 $"SELECT [{idColumn}] FROM {qualifiedTable} WITH (UPDLOCK, ROWLOCK) WHERE [{idColumn}] = {{0}}";
             await Context.Database.ExecuteSqlRawAsync(sql, [tenantId], ct);
         }
+    }
+
+    /// <summary>
+    /// Retrieves identifiers of all non-deleted internal platform tenants.
+    /// </summary>
+    public async Task<IReadOnlyList<Guid>> GetInternalTenantIdsAsync(CancellationToken ct = default)
+    {
+        return await AsNoTrackingIgnoreFilters()
+            .Where(t => !t.IsDeleted && t.Kind == TenantKind.Internal)
+            .Select(t => t.Id)
+            .ToListAsync(ct);
     }
 }
