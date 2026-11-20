@@ -31,6 +31,15 @@ public sealed class BeginPasskeyAuthenticationHandler
     /// <summary>
     /// Initializes a new instance of the <see cref="BeginPasskeyAuthenticationHandler"/> class.
     /// </summary>
+    /// <param name="adminRepository">Repository for admin lookups.</param>
+    /// <param name="passkeyRepository">Repository for admin passkey lookups.</param>
+    /// <param name="challengeRepository">Repository for WebAuthn challenge persistence.</param>
+    /// <param name="unitOfWork">Identity unit of work.</param>
+    /// <param name="webAuthnService">FIDO2/WebAuthn ceremony service.</param>
+    /// <param name="logger">Structured logger.</param>
+    /// <param name="cache">Optional memory cache fallback for challenge storage.</param>
+    /// <param name="distributedCache">Optional distributed cache for challenge storage.</param>
+    /// <param name="idEncryption">Optional ID encryption service for passkey hints.</param>
     public BeginPasskeyAuthenticationHandler(
         IAdminRepository adminRepository,
         IAdminPasskeyRepository passkeyRepository,
@@ -57,6 +66,9 @@ public sealed class BeginPasskeyAuthenticationHandler
     /// <summary>
     /// Handles the begin passkey authentication operation.
     /// </summary>
+    /// <param name="request">Command carrying optional admin identifier and tenant hint.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Result containing serialized assertion options or a validation error if origin checks fail.</returns>
     public async Task<Result<PasskeyAuthenticationOptions>> Handle(
         BeginPasskeyAuthenticationCommand request,
         CancellationToken ct
@@ -195,10 +207,18 @@ public sealed class BeginPasskeyAuthenticationHandler
             }
         }
 
-        var beginResult = await _webAuthnService.BeginAuthenticationWithOptionsAsync(
-            allowedCredentials,
-            ct: ct
-        );
+        PasskeyAuthenticationBeginResult beginResult;
+        try
+        {
+            beginResult = await _webAuthnService.BeginAuthenticationWithOptionsAsync(
+                allowedCredentials,
+                ct: ct
+            );
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Error.Validation(ErrorCodes.ValidationFailed, ex.Message);
+        }
 
         var challengeToken = await PasskeyChallengeStore.StoreAsync(
             _challengeRepository,

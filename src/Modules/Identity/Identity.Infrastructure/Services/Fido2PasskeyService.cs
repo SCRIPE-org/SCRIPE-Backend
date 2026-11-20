@@ -1,10 +1,9 @@
 ﻿using Fido2NetLib;
 using Fido2NetLib.Objects;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Passkey;
-using Identity.Application.DTOs.Auth;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -12,23 +11,30 @@ namespace Identity.Infrastructure.Services;
 
 /// <summary>
 /// Official <c>Fido2NetLib</c> WebAuthn/FIDO2 passkey service enforcing configurable RP ID,
-/// strict origin allowlist validation, 3 attachment modes, UV verification, AAGUID inspection,
-/// and signature-counter clone protection.
+/// strict single-label wildcard origin allowlist validation, 3 attachment modes, UV verification,
+/// AAGUID inspection, and signature-counter clone protection.
 /// </summary>
 public sealed partial class Fido2PasskeyService : IWebAuthnService
 {
     private readonly WebAuthnOptions _options;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly ILogger<Fido2PasskeyService> _logger;
+    private readonly bool _allowHttpLocalhost;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Fido2PasskeyService"/> class.
     /// </summary>
+    /// <param name="configuration">Application configuration used to bind <c>WebAuthn</c> options when not supplied via options.</param>
+    /// <param name="httpContextAccessor">Accessor providing the current HTTP request for Origin header validation.</param>
+    /// <param name="logger">Structured logger for ceremony diagnostics.</param>
+    /// <param name="optionsAccessor">Optional strongly typed <see cref="WebAuthnOptions"/> accessor.</param>
+    /// <param name="hostEnvironment">Optional host environment used to permit HTTP localhost development origins exclusively in Development.</param>
     public Fido2PasskeyService(
         IConfiguration configuration,
         IHttpContextAccessor httpContextAccessor,
         ILogger<Fido2PasskeyService> logger,
-        IOptions<WebAuthnOptions>? optionsAccessor = null
+        IOptions<WebAuthnOptions>? optionsAccessor = null,
+        IHostEnvironment? hostEnvironment = null
     )
     {
         if (optionsAccessor?.Value is not null)
@@ -43,16 +49,95 @@ public sealed partial class Fido2PasskeyService : IWebAuthnService
 
         _httpContextAccessor = httpContextAccessor;
         _logger = logger;
+        _allowHttpLocalhost = hostEnvironment?.IsDevelopment() ?? IsDevelopmentEnvironment();
+    }
+
+    /// <summary>
+    /// Evaluates whether <paramref name="origin"/> satisfies at least one configured WebAuthn origin pattern.
+    /// </summary>
+    /// <param name="origin">Candidate WebAuthn origin (scheme, host, and optional port with no UserInfo, path, query, or fragment).</param>
+    /// <param name="allowedOrigins">Configured exact or single-label wildcard origin patterns (for example <c>https://*.admin.scripe.org</c>).</param>
+    /// <param name="allowHttpLocalhost">
+    /// When <see langword="true"/>, permits explicit <c>http://localhost[:port]</c> and single-label
+    /// <c>http://*.localhost[:port]</c> development origins; otherwise non-HTTPS origins are always rejected.
+    /// </param>
+    /// <returns><see langword="true"/> if <paramref name="origin"/> strictly satisfies the policy; otherwise <see langword="false"/>.</returns>
+    public static bool IsOriginAllowed(
+        string? origin,
+        IEnumerable<string?>? allowedOrigins,
+        bool allowHttpLocalhost = false
+    )
+    {
+        if (
+            allowedOrigins is null
+            || !TryParseStrictOrigin(
+                origin,
+                allowHttpLocalhost,
+                rejectTrailingSlash: true,
+                out var normalizedCandidate,
+                out var candidateScheme,
+                out var candidateHost,
+                out var candidatePort
+            )
+        )
+        {
+            return false;
+        }
+
+        foreach (var rawPattern in allowedOrigins)
+        {
+            if (string.IsNullOrWhiteSpace(rawPattern))
+                continue;
+
+            var trimmedPattern = rawPattern.Trim();
+            if (trimmedPattern.Contains('*', StringComparison.Ordinal))
+            {
+                if (
+                    TryMatchWildcardOrigin(
+                        candidateScheme,
+                        candidateHost,
+                        candidatePort,
+                        trimmedPattern,
+                        allowHttpLocalhost
+                    )
+                )
+                {
+                    return true;
+                }
+            }
+            else if (
+                TryParseStrictOrigin(
+                    trimmedPattern,
+                    allowHttpLocalhost,
+                    rejectTrailingSlash: false,
+                    out var normalizedPattern,
+                    out _,
+                    out _,
+                    out _
+                )
+                && string.Equals(normalizedCandidate, normalizedPattern, StringComparison.Ordinal)
+            )
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private Fido2 CreateFido2Client(
         string? originOverride,
         out string resolvedOrigin,
-        out string resolvedRpId
+        out string resolvedRpId,
+        bool allowRefererFallback = false
     )
     {
-        var allowedOrigins = ResolveAllowedOrigins();
-        resolvedOrigin = ResolveAndValidateOrigin(originOverride, allowedOrigins);
+        var allowedPatterns = ResolveAllowedOriginPatterns();
+        resolvedOrigin = ResolveAndValidateOrigin(
+            originOverride,
+            allowedPatterns,
+            allowRefererFallback
+        );
         resolvedRpId = ResolveAndValidateRpId(resolvedOrigin);
 
         // Bind Origins strictly to the resolved ceremony origin when verified/selected,
@@ -76,72 +161,14 @@ public sealed partial class Fido2PasskeyService : IWebAuthnService
         return new Fido2(config);
     }
 
-    private HashSet<string> ResolveAllowedOrigins()
-    {
-        var origins = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        void TryAdd(string? raw)
-        {
-            if (TryNormalizeOrigin(raw, out var normalized))
-                origins.Add(normalized);
-        }
-
-        TryAdd(_options.Origin);
-        foreach (var item in _options.AllowedOrigins)
-            TryAdd(item);
-        foreach (var item in _options.Origins)
-            TryAdd(item);
-
-        if (origins.Count == 0)
-            origins.Add("https://localhost:3000");
-
-        return origins;
-    }
-
-    private string ResolveAndValidateOrigin(string? originOverride, HashSet<string> allowedOrigins)
-    {
-        var candidate = originOverride;
-        if (string.IsNullOrWhiteSpace(candidate))
-        {
-            var request = _httpContextAccessor.HttpContext?.Request;
-            if (request is not null)
-            {
-                candidate = request.Headers.Origin.FirstOrDefault();
-                if (string.IsNullOrWhiteSpace(candidate))
-                    candidate = request.Headers.Referer.FirstOrDefault();
-            }
-        }
-
-        if (!string.IsNullOrWhiteSpace(candidate))
-        {
-            if (!TryNormalizeOrigin(candidate, out var normalizedCandidate))
-            {
-                throw new InvalidOperationException(
-                    $"Invalid WebAuthn origin supplied: '{candidate}'."
-                );
-            }
-
-            if (!allowedOrigins.Contains(normalizedCandidate))
-            {
-                throw new InvalidOperationException(
-                    $"WebAuthn origin '{normalizedCandidate}' is not permitted by the configured origin allowlist."
-                );
-            }
-
-            return normalizedCandidate;
-        }
-
-        return TryNormalizeOrigin(_options.Origin, out var defaultOrigin)
-            ? defaultOrigin
-            : allowedOrigins.First();
-    }
-
     private string ResolveAndValidateRpId(string resolvedOrigin)
     {
         if (!Uri.TryCreate(resolvedOrigin, UriKind.Absolute, out var originUri))
+        {
             throw new InvalidOperationException(
                 $"Invalid resolved WebAuthn origin '{resolvedOrigin}'."
             );
+        }
 
         var originHost = originUri.Host.Trim().ToLowerInvariant();
         var allowedRpIds = new List<string>();
@@ -160,15 +187,24 @@ public sealed partial class Fido2PasskeyService : IWebAuthnService
 
         foreach (var candidateRpId in allowedRpIds.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            if (string.Equals(originHost, candidateRpId, StringComparison.Ordinal))
-                return candidateRpId;
-
-            if (originHost.EndsWith("." + candidateRpId, StringComparison.Ordinal))
-                return candidateRpId;
+            if (
+                candidateRpId.Contains('*', StringComparison.Ordinal)
+                || (
+                    !string.Equals(candidateRpId, "localhost", StringComparison.Ordinal)
+                    && !candidateRpId.Contains('.', StringComparison.Ordinal)
+                )
+            )
+            {
+                continue;
+            }
 
             if (
-                string.Equals(candidateRpId, "localhost", StringComparison.Ordinal)
-                && (originHost == "127.0.0.1" || originHost == "::1" || originHost == "[::1]")
+                string.Equals(originHost, candidateRpId, StringComparison.Ordinal)
+                || originHost.EndsWith("." + candidateRpId, StringComparison.Ordinal)
+                || (
+                    string.Equals(candidateRpId, "localhost", StringComparison.Ordinal)
+                    && IsLoopbackHost(originHost)
+                )
             )
             {
                 return candidateRpId;
@@ -178,29 +214,5 @@ public sealed partial class Fido2PasskeyService : IWebAuthnService
         throw new InvalidOperationException(
             $"WebAuthn origin host '{originHost}' is not compatible with any configured RP ID."
         );
-    }
-
-    private static bool TryNormalizeOrigin(string? raw, out string normalized)
-    {
-        normalized = string.Empty;
-        if (string.IsNullOrWhiteSpace(raw))
-            return false;
-
-        if (!Uri.TryCreate(raw.Trim(), UriKind.Absolute, out var uri))
-            return false;
-
-        if (
-            !string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
-        )
-        {
-            return false;
-        }
-
-        normalized = uri.IsDefaultPort
-            ? $"{uri.Scheme.ToLowerInvariant()}://{uri.Host.ToLowerInvariant()}"
-            : $"{uri.Scheme.ToLowerInvariant()}://{uri.Host.ToLowerInvariant()}:{uri.Port}";
-
-        return true;
     }
 }

@@ -40,6 +40,8 @@ public static class SecretValidationExtensions
     ///   SignupSecurity__HmacKey   → SignupSecurity:HmacKey
     ///   Verification__VerifierKey → Verification:VerifierKey
     /// </summary>
+    /// <param name="builder">The web application builder whose configuration is validated at startup.</param>
+    /// <returns>The validated <see cref="WebApplicationBuilder"/> for fluent chaining.</returns>
     public static WebApplicationBuilder ValidateProductionSecrets(
         this WebApplicationBuilder builder
     )
@@ -93,6 +95,12 @@ public static class SecretValidationExtensions
                     + "Set the 'IdEncryption__Key' environment variable to a real key (min 32 chars)."
             );
         }
+        else if (IsConfiguredInProductionAppSettings(builder.Configuration, "IdEncryption:Key"))
+        {
+            errors.Add(
+                "IdEncryption:Key is present in appsettings.Production.json. Move it to an external secret provider and rotate it if it was shared."
+            );
+        }
 
         // ─── Database Connection String ──────────────────────────────
         var dbConn = config["Database:ConnectionString"];
@@ -101,6 +109,14 @@ public static class SecretValidationExtensions
             errors.Add(
                 "Database:ConnectionString is not configured. "
                     + "Set the 'Database__ConnectionString' environment variable."
+            );
+        }
+        else if (
+            IsConfiguredInProductionAppSettings(builder.Configuration, "Database:ConnectionString")
+        )
+        {
+            errors.Add(
+                "Database:ConnectionString is present in appsettings.Production.json. Move it to an external secret provider and rotate credentials if shared."
             );
         }
 
@@ -117,6 +133,12 @@ public static class SecretValidationExtensions
             errors.Add(
                 "Csrf:Secret contains a placeholder value. "
                     + "Set the 'Csrf__Secret' environment variable to a real secret (min 32 chars)."
+            );
+        }
+        else if (IsConfiguredInProductionAppSettings(builder.Configuration, "Csrf:Secret"))
+        {
+            errors.Add(
+                "Csrf:Secret is present in appsettings.Production.json. Move it to an external secret provider and rotate it if it was shared."
             );
         }
 
@@ -156,6 +178,48 @@ public static class SecretValidationExtensions
             errors.Add(
                 "SignupSecurity:HmacKey is not configured. "
                     + "Set the 'SignupSecurity__HmacKey' environment variable."
+            );
+        }
+        else if (
+            IsConfiguredInProductionAppSettings(builder.Configuration, "SignupSecurity:HmacKey")
+        )
+        {
+            errors.Add(
+                "SignupSecurity:HmacKey is present in appsettings.Production.json. Move it to an external secret provider and rotate it if it was shared."
+            );
+        }
+
+        // ─── Infrastructure & Feature Secrets Must Never Live In Committed JSON ──
+        if (
+            IsConfiguredInProductionAppSettings(
+                builder.Configuration,
+                "GeoIp:OriginVerificationSecret"
+            )
+        )
+        {
+            errors.Add(
+                "GeoIp:OriginVerificationSecret is present in appsettings.Production.json. Move it to an external secret provider and rotate it if it was shared."
+            );
+        }
+
+        if (IsConfiguredInProductionAppSettings(builder.Configuration, "BlobStorage:AwsAccessKey"))
+        {
+            errors.Add(
+                "BlobStorage:AwsAccessKey is present in appsettings.Production.json. Move it to an external secret provider and rotate it if it was shared."
+            );
+        }
+
+        if (IsConfiguredInProductionAppSettings(builder.Configuration, "BlobStorage:AwsSecretKey"))
+        {
+            errors.Add(
+                "BlobStorage:AwsSecretKey is present in appsettings.Production.json. Move it to an external secret provider and rotate it if it was shared."
+            );
+        }
+
+        if (IsConfiguredInProductionAppSettings(builder.Configuration, "CustomFields:EncryptionKey"))
+        {
+            errors.Add(
+                "CustomFields:EncryptionKey is present in appsettings.Production.json. Move it to an external secret provider and rotate it if it was shared."
             );
         }
 
