@@ -1,3 +1,4 @@
+using Core.Domain.ReferenceData;
 using CRM.Domain.Entities;
 using CRM.Domain.Interfaces;
 using CRM.Infrastructure.Persistence;
@@ -16,6 +17,7 @@ public class CrmSettingsRepository : ICrmSettingsRepository
     /// <summary>
     /// Initializes a new instance of <see cref="CrmSettingsRepository"/>.
     /// </summary>
+    /// <param name="context">The CRM database context.</param>
     public CrmSettingsRepository(CRMDbContext context)
     {
         _context = context;
@@ -24,6 +26,9 @@ public class CrmSettingsRepository : ICrmSettingsRepository
     /// <summary>
     /// Retrieves the tenant's CRM settings record from the database, or returns a clean in-memory default if none exists yet.
     /// </summary>
+    /// <param name="tenantId">The tenant identifier whose settings should be resolved.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The persisted or default <see cref="CrmTenantSettings"/> entity.</returns>
     public async Task<CrmTenantSettings> GetOrCreateTenantSettingsAsync(
         Guid tenantId,
         CancellationToken ct = default
@@ -38,12 +43,17 @@ public class CrmSettingsRepository : ICrmSettingsRepository
             return existing;
         }
 
+        var defaultCurrency =
+            tenantId == InternalTenantConstants.ScripeTenantId
+                ? InternalTenantConstants.ScripeCurrencyCode
+                : "SAR";
+
         return new CrmTenantSettings
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            BaseCurrencyCode = "SAR",
-            DefaultDealCurrencyCode = "SAR",
+            BaseCurrencyCode = defaultCurrency,
+            DefaultDealCurrencyCode = defaultCurrency,
             AutoConvertAmountsToBase = true,
             ShowDualCurrencyBadges = true,
             StageGateStrictness = "strict",

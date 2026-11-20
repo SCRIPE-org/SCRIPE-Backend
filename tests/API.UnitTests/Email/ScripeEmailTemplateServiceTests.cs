@@ -69,4 +69,22 @@ public sealed class ScripeEmailTemplateServiceTests
         // Assert
         plain.Should().Be("Hello & welcome to SCRIPE!\n\nCode: 123456");
     }
+
+    [Fact]
+    public void Render_SignupContactSales_SanitizesCrLfInRenderedSubject()
+    {
+        var data = new Dictionary<string, string>
+        {
+            ["AdminName"] = "Tariq",
+            ["TenantName"] = "Nile\r\nClub",
+            ["EditionName"] = "Enterprise\r\nBcc: evil@attacker.example",
+            ["Email"] = "tariq@nile.example",
+        };
+
+        var (subject, _, _) = _service.Render("SignupContactSales", data);
+
+        subject.Should().NotContain("\r");
+        subject.Should().NotContain("\n");
+        subject.Should().Be("We received your Enterprise Bcc: evil@attacker.example request — SCRIPE");
+    }
 }

@@ -148,6 +148,14 @@ public sealed class ResendEmailSender : IEmailSender
         );
     }
 
+    /// <summary>
+    /// Sends an HTML email to a single recipient via the Resend HTTPS API.
+    /// </summary>
+    /// <param name="recipient">Primary recipient email address.</param>
+    /// <param name="subject">Email subject header (CR/LF sanitized).</param>
+    /// <param name="body">HTML email body content.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task representing the asynchronous send operation.</returns>
     public async Task SendEmailAsync(
         string recipient,
         string subject,
@@ -158,6 +166,18 @@ public sealed class ResendEmailSender : IEmailSender
         await SendEmailAsync(recipient, subject, body, null, null, null, cancellationToken);
     }
 
+    /// <summary>
+    /// Sends an HTML email via the Resend HTTPS API with optional CC, BCC, and attachments,
+    /// sanitizing all header, subject, display-name, and recipient fields against CR/LF injection.
+    /// </summary>
+    /// <param name="recipient">Primary recipient email address.</param>
+    /// <param name="subject">Email subject header.</param>
+    /// <param name="body">HTML email body content.</param>
+    /// <param name="cc">Optional CC recipient addresses.</param>
+    /// <param name="bcc">Optional BCC recipient addresses.</param>
+    /// <param name="attachments">Optional binary file attachments.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task representing the asynchronous send operation.</returns>
     public async Task SendEmailAsync(
         string recipient,
         string subject,
@@ -168,6 +188,9 @@ public sealed class ResendEmailSender : IEmailSender
         CancellationToken cancellationToken = default
     )
     {
+        var safeRecipient = EmailHeaderSanitizer.SanitizeAddress(recipient);
+        var safeSubject = EmailHeaderSanitizer.Sanitize(subject);
+
         if (IsMissingOrPlaceholderApiKey(_apiKey))
         {
             RecordEmailTelemetry("unconfigured", HttpStatusCode.Unauthorized, isTransient: false);
@@ -176,8 +199,8 @@ public sealed class ResendEmailSender : IEmailSender
                 _logger.LogWarning(
                     "[DEV EMAIL FALLBACK] Resend API key is missing or placeholder in Development. "
                         + "Logging email locally without calling Resend API -> To: {Recipient} | Subject: {Subject} | Role: {Role}",
-                    recipient,
-                    subject,
+                    safeRecipient,
+                    safeSubject,
                     _role
                 );
                 return;
@@ -185,7 +208,7 @@ public sealed class ResendEmailSender : IEmailSender
 
             _logger.LogError(
                 "Resend API key is missing or uses a placeholder value; email to {Recipient} (Role: {Role}) cannot be dispatched.",
-                recipient,
+                safeRecipient,
                 _role
             );
             throw new PermanentEmailDeliveryException(
@@ -196,7 +219,9 @@ public sealed class ResendEmailSender : IEmailSender
             );
         }
 
-        var (fromEmail, fromName) = _fromOverride ?? (_settings.FromEmail, _settings.FromName);
+        var (rawFromEmail, rawFromName) = _fromOverride ?? (_settings.FromEmail, _settings.FromName);
+        var fromEmail = EmailHeaderSanitizer.SanitizeAddress(rawFromEmail);
+        var fromName = EmailHeaderSanitizer.Sanitize(rawFromName);
         var formattedFrom = string.IsNullOrWhiteSpace(fromName)
             ? fromEmail
             : $"{fromName} <{fromEmail}>";
@@ -204,16 +229,16 @@ public sealed class ResendEmailSender : IEmailSender
         var payload = new ResendSendRequestDto
         {
             From = formattedFrom,
-            To = [recipient],
-            Subject = subject,
+            To = [safeRecipient],
+            Subject = safeSubject,
             Html = body,
             Text = _templateService.BuildPlainTextAlternative(body),
         };
 
         if (cc != null)
         {
-            var validCc = cc.Where(c => !string.IsNullOrWhiteSpace(c))
-                .Select(c => c.Trim())
+            var validCc = cc.Select(EmailHeaderSanitizer.SanitizeAddress)
+                .Where(c => !string.IsNullOrWhiteSpace(c))
                 .ToList();
             if (validCc.Count > 0)
                 payload.Cc = validCc;
@@ -221,8 +246,8 @@ public sealed class ResendEmailSender : IEmailSender
 
         if (bcc != null)
         {
-            var validBcc = bcc.Where(b => !string.IsNullOrWhiteSpace(b))
-                .Select(b => b.Trim())
+            var validBcc = bcc.Select(EmailHeaderSanitizer.SanitizeAddress)
+                .Where(b => !string.IsNullOrWhiteSpace(b))
                 .ToList();
             if (validBcc.Count > 0)
                 payload.Bcc = validBcc;

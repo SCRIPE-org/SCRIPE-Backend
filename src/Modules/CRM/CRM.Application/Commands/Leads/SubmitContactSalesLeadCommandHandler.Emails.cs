@@ -1,5 +1,4 @@
 ﻿using System.Net;
-using System.Text.RegularExpressions;
 using Core.Application.Emails;
 using Core.Domain.Enums;
 using CRM.Domain.Entities;
@@ -9,7 +8,8 @@ using static Core.Application.Emails.ScripeEmailTheme;
 namespace CRM.Application.Commands.Leads;
 
 /// <summary>
-/// Email composition, dispatch, and subdomain normalization helpers for <see cref="SubmitContactSalesLeadCommandHandler"/>.
+/// Email composition, dispatch, and CR/LF header sanitization helpers
+/// for <see cref="SubmitContactSalesLeadCommandHandler"/>.
 /// </summary>
 public sealed partial class SubmitContactSalesLeadCommandHandler
 {
@@ -33,7 +33,10 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
         try
         {
             var logoUrl = ScripeEmailTheme.LogoUrl(_urlResolver.GetPlatformUrl(""));
-            var subject = $"We received your request - {lead.CompanyName}";
+            var safeCompanyHeader = EmailHeaderSanitizer.Sanitize(lead.CompanyName);
+            var subject = string.IsNullOrEmpty(safeCompanyHeader)
+                ? "We received your request"
+                : $"We received your request - {safeCompanyHeader}";
             var body = BuildProspectConfirmationEmail(
                 lead.ContactName ?? lead.CompanyName ?? "Valued Partner",
                 lead.CompanyName ?? "your organization",
@@ -41,9 +44,10 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
                 logoUrl
             );
 
+            var recipient = EmailHeaderSanitizer.SanitizeAddress(lead.Email);
             await _emailSender
                 .ForRole(EmailSenderRole.Sales)
-                .SendEmailAsync(lead.Email!, subject, body, ct);
+                .SendEmailAsync(recipient, subject, body, ct);
             _logger.LogInformation(
                 "Sent prospect confirmation email for CRM lead {LeadId}",
                 lead.Id
@@ -68,7 +72,9 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
     {
         try
         {
-            var salesEmail = _configuration["Leads:SalesNotificationEmail"];
+            var salesEmail = EmailHeaderSanitizer.SanitizeAddress(
+                _configuration["Leads:SalesNotificationEmail"]
+            );
             if (string.IsNullOrWhiteSpace(salesEmail))
             {
                 _logger.LogDebug(
@@ -79,7 +85,9 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
 
             var logoUrl = ScripeEmailTheme.LogoUrl(_urlResolver.GetPlatformUrl(""));
             var leadsUrl = _urlResolver.GetPlatformUrl("crm/leads");
-            var subject = $"New CRM Lead: {lead.CompanyName} ({lead.ContactName})";
+            var safeCompanyHeader = EmailHeaderSanitizer.Sanitize(lead.CompanyName);
+            var safeContactHeader = EmailHeaderSanitizer.Sanitize(lead.ContactName);
+            var subject = $"New CRM Lead: {safeCompanyHeader} ({safeContactHeader})";
             var body = BuildSalesTeamAlertEmail(
                 lead,
                 displayEditionName,
@@ -216,32 +224,4 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
 
     private static string Html(string? value) =>
         WebUtility.HtmlEncode(value ?? string.Empty) ?? string.Empty;
-
-    private static string NormalizeSubdomain(string companyName)
-    {
-        if (string.IsNullOrWhiteSpace(companyName))
-            return string.Empty;
-
-        var text = companyName.Trim().ToLowerInvariant();
-        text = MyRegex().Replace(text, "-");
-        text = MyRegex1().Replace(text, "");
-        text = MyRegex2().Replace(text, "-");
-        text = text.Trim('-');
-
-        if (text.Length > 63)
-        {
-            text = text[..63];
-        }
-
-        return text.ToUpperInvariant();
-    }
-
-    [GeneratedRegex(@"\s+")]
-    private static partial Regex MyRegex();
-
-    [GeneratedRegex(@"[^a-z0-9-]")]
-    private static partial Regex MyRegex1();
-
-    [GeneratedRegex(@"-+")]
-    private static partial Regex MyRegex2();
 }

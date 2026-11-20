@@ -21,6 +21,13 @@ public static partial class ScripeInternalTenantSeeder
     /// and initial <c>scripeadmin</c> account exist without overwriting operator customizations
     /// or requiring bootstrap secrets after initial provisioning.
     /// </summary>
+    /// <param name="context">The Identity database context.</param>
+    /// <param name="passwordHasher">Password hashing service for initial bootstrap credential creation.</param>
+    /// <param name="configuration">Optional configuration source for initial bootstrap overrides.</param>
+    /// <param name="hostEnvironment">Optional host environment metadata.</param>
+    /// <param name="logger">Structured logger.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task representing the asynchronous synchronization operation.</returns>
     public static async Task SyncAsync(
         IdentityDbContext context,
         IPasswordHasher passwordHasher,
@@ -110,6 +117,10 @@ public static partial class ScripeInternalTenantSeeder
         }
         if (tenant.IsSuspended)
             tenant.Reactivate();
+        if (string.IsNullOrWhiteSpace(tenant.CountryCode))
+            tenant.CountryCode = InternalTenantConstants.ScripeCountryCode;
+        if (string.IsNullOrWhiteSpace(tenant.TimeZone))
+            tenant.TimeZone = InternalTenantConstants.ScripeTimeZone;
         if (
             !string.Equals(
                 tenant.EditionName,

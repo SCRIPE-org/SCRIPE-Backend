@@ -76,6 +76,14 @@ public sealed class SmtpEmailSender : IEmailSender
         return new SmtpEmailSender(_settings, _templateService, _logoUrl, _logger, resolved, role);
     }
 
+    /// <summary>
+    /// Sends an HTML email to a single recipient via SMTP.
+    /// </summary>
+    /// <param name="recipient">Primary recipient email address.</param>
+    /// <param name="subject">Email subject header.</param>
+    /// <param name="body">HTML email body content.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task representing the asynchronous send operation.</returns>
     public async Task SendEmailAsync(
         string recipient,
         string subject,
@@ -86,6 +94,18 @@ public sealed class SmtpEmailSender : IEmailSender
         await SendEmailAsync(recipient, subject, body, null, null, null, cancellationToken);
     }
 
+    /// <summary>
+    /// Sends an HTML email via SMTP with optional CC, BCC, and attachments,
+    /// sanitizing all header, subject, display-name, and recipient fields against CR/LF injection.
+    /// </summary>
+    /// <param name="recipient">Primary recipient email address.</param>
+    /// <param name="subject">Email subject header.</param>
+    /// <param name="body">HTML email body content.</param>
+    /// <param name="cc">Optional CC recipient addresses.</param>
+    /// <param name="bcc">Optional BCC recipient addresses.</param>
+    /// <param name="attachments">Optional binary file attachments.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task representing the asynchronous send operation.</returns>
     public async Task SendEmailAsync(
         string recipient,
         string subject,
@@ -104,22 +124,27 @@ public sealed class SmtpEmailSender : IEmailSender
             Timeout = 10000,
         };
 
-        var (fromEmail, fromName) = _fromOverride ?? (_settings.FromEmail, _settings.FromName);
+        var (rawFromEmail, rawFromName) = _fromOverride ?? (_settings.FromEmail, _settings.FromName);
+        var fromEmail = EmailHeaderSanitizer.SanitizeAddress(rawFromEmail);
+        var fromName = EmailHeaderSanitizer.Sanitize(rawFromName);
+        var safeSubject = EmailHeaderSanitizer.Sanitize(subject);
+        var safeRecipient = EmailHeaderSanitizer.SanitizeAddress(recipient);
 
         var message = new MailMessage
         {
             From = new MailAddress(fromEmail, fromName),
             Sender = new MailAddress(fromEmail),
-            Subject = subject,
+            Subject = safeSubject,
         };
-        message.To.Add(recipient);
+        message.To.Add(safeRecipient);
 
         if (cc != null)
         {
             foreach (var addr in cc)
             {
-                if (!string.IsNullOrWhiteSpace(addr))
-                    message.CC.Add(addr.Trim());
+                var safeCc = EmailHeaderSanitizer.SanitizeAddress(addr);
+                if (!string.IsNullOrWhiteSpace(safeCc))
+                    message.CC.Add(safeCc);
             }
         }
 
@@ -127,8 +152,9 @@ public sealed class SmtpEmailSender : IEmailSender
         {
             foreach (var addr in bcc)
             {
-                if (!string.IsNullOrWhiteSpace(addr))
-                    message.Bcc.Add(addr.Trim());
+                var safeBcc = EmailHeaderSanitizer.SanitizeAddress(addr);
+                if (!string.IsNullOrWhiteSpace(safeBcc))
+                    message.Bcc.Add(safeBcc);
             }
         }
 

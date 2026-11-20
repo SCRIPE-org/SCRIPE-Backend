@@ -259,4 +259,53 @@ public sealed class ResendEmailSenderTests
         Assert.False(ex.IsTransient);
         Assert.True(ex.IsConfigurationError);
     }
+
+    [Fact]
+    public async Task SendEmailAsync_SanitizesCrLfInSubjectFromNameAndRecipients()
+    {
+        var settings = new EmailSettings
+        {
+            Provider = "Resend",
+            Mode = "Prod",
+            FromEmail = "support@mail.scripe.org\r\n",
+            FromName = "SCRIPE\r\nBcc: spoof@evil.example",
+            Resend = new ResendSettings
+            {
+                ApiKey = "re_test_key_12345",
+                ApiUrl = "https://api.resend.com",
+            },
+        };
+
+        var (sender, handler) = CreateSender(settings);
+
+        await sender.SendEmailAsync(
+            "prospect@example.com\r\n",
+            "Request - Evil\r\nBcc: injected@evil.example",
+            "<p>Hello</p>",
+            cc: ["cc@example.com\r\n"],
+            bcc: ["bcc@example.com\n"]
+        );
+
+        handler.Captured.Should().HaveCount(1);
+        var (_, body) = handler.Captured[0];
+        body.Should().NotBeNull();
+        using var doc = JsonDocument.Parse(body!);
+        var root = doc.RootElement;
+
+        var fromValue = root.GetProperty("from").GetString()!;
+        fromValue.Should().NotContain("\r");
+        fromValue.Should().NotContain("\n");
+        fromValue.Should().Be("SCRIPE Bcc: spoof@evil.example <support@mail.scripe.org>");
+
+        var toValue = root.GetProperty("to")[0].GetString()!;
+        toValue.Should().Be("prospect@example.com");
+
+        var subjectValue = root.GetProperty("subject").GetString()!;
+        subjectValue.Should().NotContain("\r");
+        subjectValue.Should().NotContain("\n");
+        subjectValue.Should().Be("Request - Evil Bcc: injected@evil.example");
+
+        root.GetProperty("cc")[0].GetString().Should().Be("cc@example.com");
+        root.GetProperty("bcc")[0].GetString().Should().Be("bcc@example.com");
+    }
 }

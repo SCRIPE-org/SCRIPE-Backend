@@ -30,6 +30,13 @@ public sealed partial class ScripeEmailTemplateService : IScripeEmailTemplateSer
         return BlankRunRx.Replace(decoded, "\n\n").Trim();
     }
 
+    /// <summary>
+    /// Renders a named transactional email template, sanitizing the resulting subject line against CR/LF injection.
+    /// </summary>
+    /// <param name="templateName">Template identifier.</param>
+    /// <param name="templateData">Key-value substitution data for the template.</param>
+    /// <param name="logoUrl">Optional platform or tenant logo URL.</param>
+    /// <returns>A tuple containing the sanitized subject, rendered HTML body, and plain-text alternative.</returns>
     public (string Subject, string HtmlBody, string PlainTextBody) Render(
         string templateName,
         IDictionary<string, string> templateData,
@@ -37,8 +44,9 @@ public sealed partial class ScripeEmailTemplateService : IScripeEmailTemplateSer
     )
     {
         var (subject, htmlBody) = GetTemplate(templateName, templateData, logoUrl);
+        var safeSubject = EmailHeaderSanitizer.Sanitize(subject);
         var plainText = BuildPlainTextAlternative(htmlBody);
-        return (subject, htmlBody, plainText);
+        return (safeSubject, htmlBody, plainText);
     }
 
     private (string Subject, string Body) GetTemplate(
