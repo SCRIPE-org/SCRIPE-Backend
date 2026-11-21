@@ -34,7 +34,7 @@ services:
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
       - Architecture__Mode=Monolith
-      - Database__ConnectionString=Server=database;Database=SCRIPE;User Id=sa;Password=${DB_PASSWORD:-YourStrong!Passw0rd};TrustServerCertificate=true
+      - Database__ConnectionString=Server=database;Database=SCRIPE;User Id=sa;Password=${DB_PASSWORD:?Set DB_PASSWORD in .env};TrustServerCertificate=true
       - Database__Provider=SqlServer
       - Cache__Mode=Redis
       - Cache__RedisConnectionString=redis:6379
@@ -64,7 +64,7 @@ services:
     image: mcr.microsoft.com/mssql/server:2022-latest
     environment:
       - ACCEPT_EULA=Y
-      - SA_PASSWORD=${DB_PASSWORD:-YourStrong!Passw0rd}
+      - SA_PASSWORD=${DB_PASSWORD:?Set DB_PASSWORD in .env}
       - MSSQL_PID=Developer
     ports:
       - "127.0.0.1:1433:1433"

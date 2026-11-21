@@ -48,7 +48,7 @@ services:
       - EventBus__RabbitMqHost=rabbitmq
       # Oracle: localhost → host.docker.internal
       # ⚠️ Override via .env file for production
-      - Database__ConnectionString=${GATEWAY_DB_CONN:-Data Source=//host.docker.internal:1521/XEPDB1;User Id=SCRIPE;Password=SCRIPE;}
+      - Database__ConnectionString=${GATEWAY_DB_CONN:?Set GATEWAY_DB_CONN in .env}
       
       - ServiceDiscovery__Services__Entitlements=http://entitlements:8080
       - ServiceDiscovery__Services__Compliance=http://compliance:8080
@@ -99,7 +99,7 @@ services:
       - SCRIPE_TENANT_ADMIN_EMAIL=${SCRIPE_TENANT_ADMIN_EMAIL:-seif@scripe.org}
       # Oracle: localhost → host.docker.internal
       # ⚠️ Override via .env file for production
-      - Database__ConnectionString=${IDENTITY_DB_CONN:-Data Source=//host.docker.internal:1521/XEPDB1;User Id=SCRIPE;Password=SCRIPE;}
+      - Database__ConnectionString=${IDENTITY_DB_CONN:?Set IDENTITY_DB_CONN in .env}
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
@@ -127,7 +127,7 @@ services:
       - EventBus__RabbitMqHost=rabbitmq
       # Oracle: localhost → host.docker.internal
       # ⚠️ Override via .env file for production
-      - Database__ConnectionString=${ENTITLEMENTS_DB_CONN:-Data Source=//host.docker.internal:1521/XEPDB1;User Id=CYSADMIN;Password=15987412;}
+      - Database__ConnectionString=${ENTITLEMENTS_DB_CONN:?Set ENTITLEMENTS_DB_CONN in .env}
     depends_on:
       redis:
         condition: service_started
@@ -149,7 +149,7 @@ services:
       - MODULE_NAME=Compliance
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Compliance__ConnectionString=Server=host.docker.internal\SEIF;Database=Compliance;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__Compliance__ConnectionString=Server=host.docker.internal\SEIF;Database=Compliance;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -171,7 +171,7 @@ services:
       - MODULE_NAME=Plugins
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Plugins__ConnectionString=Server=host.docker.internal\SEIF;Database=SCRIPE_PLUGINS;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__Plugins__ConnectionString=Server=host.docker.internal\SEIF;Database=SCRIPE_PLUGINS;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
@@ -196,7 +196,7 @@ services:
       - MODULE_NAME=Marketplace
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Marketplace__ConnectionString=Server=host.docker.internal\SEIF;Database=Marketplace;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__Marketplace__ConnectionString=Server=host.docker.internal\SEIF;Database=Marketplace;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
@@ -222,7 +222,7 @@ services:
       - MODULE_NAME=Communication
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Communication__ConnectionString=Server=host.docker.internal\SEIF;Database=Communication;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__Communication__ConnectionString=Server=host.docker.internal\SEIF;Database=Communication;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -244,7 +244,7 @@ services:
       - MODULE_NAME=Integrations
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Integrations__ConnectionString=Server=host.docker.internal\SEIF;Database=Integrations;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__Integrations__ConnectionString=Server=host.docker.internal\SEIF;Database=Integrations;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -266,7 +266,7 @@ services:
       - MODULE_NAME=Media
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Media__ConnectionString=Server=host.docker.internal\SEIF;Database=Media;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__Media__ConnectionString=Server=host.docker.internal\SEIF;Database=Media;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -288,7 +288,7 @@ services:
       - MODULE_NAME=OrganizationCore
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__OrganizationCore__ConnectionString=Server=host.docker.internal\SEIF;Database=OrganizationCore;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__OrganizationCore__ConnectionString=Server=host.docker.internal\SEIF;Database=OrganizationCore;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -310,7 +310,7 @@ services:
       - MODULE_NAME=PartyKernel
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__PartyKernel__ConnectionString=Server=host.docker.internal\SEIF;Database=PartyKernel;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__PartyKernel__ConnectionString=Server=host.docker.internal\SEIF;Database=PartyKernel;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -332,7 +332,7 @@ services:
       - MODULE_NAME=Hrms
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Hrms__ConnectionString=Server=host.docker.internal\SEIF;Database=Hrms;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__Hrms__ConnectionString=Server=host.docker.internal\SEIF;Database=Hrms;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -354,7 +354,7 @@ services:
       - MODULE_NAME=CustomFields
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__CustomFields__ConnectionString=Server=host.docker.internal\SEIF;Database=CustomFields;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__CustomFields__ConnectionString=Server=host.docker.internal\SEIF;Database=CustomFields;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -376,7 +376,7 @@ services:
       - MODULE_NAME=WorkManagement
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__WorkManagement__ConnectionString=Server=host.docker.internal\SEIF;Database=WorkManagement;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__WorkManagement__ConnectionString=Server=host.docker.internal\SEIF;Database=WorkManagement;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -398,7 +398,7 @@ services:
       - MODULE_NAME=Analytics
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Analytics__ConnectionString=Server=host.docker.internal\SEIF;Database=Analytics;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__Analytics__ConnectionString=Server=host.docker.internal\SEIF;Database=Analytics;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -420,7 +420,7 @@ services:
       - MODULE_NAME=FacilityOperations
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__FacilityOperations__ConnectionString=Server=host.docker.internal\SEIF;Database=FacilityOperations;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__FacilityOperations__ConnectionString=Server=host.docker.internal\SEIF;Database=FacilityOperations;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -442,7 +442,7 @@ services:
       - MODULE_NAME=ResourceSchedulingBooking
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__ResourceSchedulingBooking__ConnectionString=Server=host.docker.internal\SEIF;Database=ResourceSchedulingBooking;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__ResourceSchedulingBooking__ConnectionString=Server=host.docker.internal\SEIF;Database=ResourceSchedulingBooking;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -464,7 +464,7 @@ services:
       - MODULE_NAME=CatalogPricing
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__CatalogPricing__ConnectionString=Server=host.docker.internal\SEIF;Database=CatalogPricing;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__CatalogPricing__ConnectionString=Server=host.docker.internal\SEIF;Database=CatalogPricing;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -486,7 +486,7 @@ services:
       - MODULE_NAME=Finance
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Finance__ConnectionString=Server=host.docker.internal\SEIF;Database=Finance;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__Finance__ConnectionString=Server=host.docker.internal\SEIF;Database=Finance;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -508,7 +508,7 @@ services:
       - MODULE_NAME=CRM
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__CRM__ConnectionString=Server=host.docker.internal\SEIF;Database=CRM;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__CRM__ConnectionString=Server=host.docker.internal\SEIF;Database=CRM;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -530,7 +530,7 @@ services:
       - MODULE_NAME=DataTransfer
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__DataTransfer__ConnectionString=Server=host.docker.internal\SEIF;Database=DataTransfer;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__DataTransfer__ConnectionString=Server=host.docker.internal\SEIF;Database=DataTransfer;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started

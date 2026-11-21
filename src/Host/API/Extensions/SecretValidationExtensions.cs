@@ -25,6 +25,23 @@ public static class SecretValidationExtensions
 {
     private const string PlaceholderPrefix = "change-this";
 
+    private static readonly string[] ForbiddenProductionSettingsKeys =
+    [
+        "GeoIp:OriginVerificationSecret",
+        "BlobStorage:AwsAccessKey",
+        "BlobStorage:AwsSecretKey",
+        "CustomFields:EncryptionKey",
+        "Email:Resend:ApiKey",
+        "Email:Pass",
+        "Email:Smtp:Pass",
+        "Stripe:SecretKey",
+        "Stripe:WebhookSecret",
+        "Stripe:ConnectWebhookSecret",
+        "PayPal:ClientSecret",
+        "Paymob:ApiKey",
+        "Paymob:HmacSecret",
+    ];
+
     /// <summary>
     /// Validate that production environments have real secrets configured.
     /// Call this during application startup.
@@ -95,6 +112,13 @@ public static class SecretValidationExtensions
                     + "Set the 'IdEncryption__Key' environment variable to a real key (min 32 chars)."
             );
         }
+        else if (idKey.Length < 32)
+        {
+            errors.Add(
+                $"IdEncryption:Key is too short ({idKey.Length} chars). "
+                    + "Must be at least 32 characters."
+            );
+        }
         else if (IsConfiguredInProductionAppSettings(builder.Configuration, "IdEncryption:Key"))
         {
             errors.Add(
@@ -133,6 +157,13 @@ public static class SecretValidationExtensions
             errors.Add(
                 "Csrf:Secret contains a placeholder value. "
                     + "Set the 'Csrf__Secret' environment variable to a real secret (min 32 chars)."
+            );
+        }
+        else if (csrfSecret.Length < 32)
+        {
+            errors.Add(
+                $"Csrf:Secret is too short ({csrfSecret.Length} chars). "
+                    + "Must be at least 32 characters."
             );
         }
         else if (IsConfiguredInProductionAppSettings(builder.Configuration, "Csrf:Secret"))
@@ -180,6 +211,20 @@ public static class SecretValidationExtensions
                     + "Set the 'SignupSecurity__HmacKey' environment variable."
             );
         }
+        else if (signupHmacKey.StartsWith(PlaceholderPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            errors.Add(
+                "SignupSecurity:HmacKey contains a placeholder value. "
+                    + "Set the 'SignupSecurity__HmacKey' environment variable to a real key (min 32 chars)."
+            );
+        }
+        else if (signupHmacKey.Length < 32)
+        {
+            errors.Add(
+                $"SignupSecurity:HmacKey is too short ({signupHmacKey.Length} chars). "
+                    + "Must be at least 32 characters."
+            );
+        }
         else if (
             IsConfiguredInProductionAppSettings(builder.Configuration, "SignupSecurity:HmacKey")
         )
@@ -189,37 +234,23 @@ public static class SecretValidationExtensions
             );
         }
 
-        // ─── Infrastructure & Feature Secrets Must Never Live In Committed JSON ──
-        if (
-            IsConfiguredInProductionAppSettings(
-                builder.Configuration,
-                "GeoIp:OriginVerificationSecret"
-            )
+        // ─── Infrastructure, Email, Payment & Module DB Secrets Must Never Live In Production JSON ──
+        foreach (var forbiddenKey in ForbiddenProductionSettingsKeys)
+        {
+            if (IsConfiguredInProductionAppSettings(builder.Configuration, forbiddenKey))
+            {
+                errors.Add(
+                    $"{forbiddenKey} is present in appsettings.Production.json. Move it to an external secret provider and rotate it if it was shared."
+                );
+            }
+        }
+
+        foreach (
+            var moduleConnKey in GetConfiguredProductionModuleConnectionKeys(builder.Configuration)
         )
         {
             errors.Add(
-                "GeoIp:OriginVerificationSecret is present in appsettings.Production.json. Move it to an external secret provider and rotate it if it was shared."
-            );
-        }
-
-        if (IsConfiguredInProductionAppSettings(builder.Configuration, "BlobStorage:AwsAccessKey"))
-        {
-            errors.Add(
-                "BlobStorage:AwsAccessKey is present in appsettings.Production.json. Move it to an external secret provider and rotate it if it was shared."
-            );
-        }
-
-        if (IsConfiguredInProductionAppSettings(builder.Configuration, "BlobStorage:AwsSecretKey"))
-        {
-            errors.Add(
-                "BlobStorage:AwsSecretKey is present in appsettings.Production.json. Move it to an external secret provider and rotate it if it was shared."
-            );
-        }
-
-        if (IsConfiguredInProductionAppSettings(builder.Configuration, "CustomFields:EncryptionKey"))
-        {
-            errors.Add(
-                "CustomFields:EncryptionKey is present in appsettings.Production.json. Move it to an external secret provider and rotate it if it was shared."
+                $"{moduleConnKey} is present in appsettings.Production.json. Move it to an external secret provider and rotate credentials if shared."
             );
         }
 
@@ -326,5 +357,46 @@ public static class SecretValidationExtensions
         }
 
         return false;
+    }
+
+    private static IEnumerable<string> GetConfiguredProductionModuleConnectionKeys(
+        IConfiguration configuration
+    )
+    {
+        if (configuration is not IConfigurationRoot root)
+            yield break;
+
+        var reported = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var provider in root.Providers)
+        {
+            if (
+                provider is not JsonConfigurationProvider json
+                || !string.Equals(
+                    System.IO.Path.GetFileName(json.Source.Path),
+                    "appsettings.Production.json",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+            {
+                continue;
+            }
+
+            foreach (
+                var moduleKey in provider
+                    .GetChildKeys([], "Database:Modules")
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+            )
+            {
+                var fullKey = $"Database:Modules:{moduleKey}:ConnectionString";
+                if (
+                    provider.TryGet(fullKey, out var value)
+                    && !string.IsNullOrWhiteSpace(value)
+                    && reported.Add(fullKey)
+                )
+                {
+                    yield return fullKey;
+                }
+            }
+        }
     }
 }

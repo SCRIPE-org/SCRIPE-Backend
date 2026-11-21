@@ -7,6 +7,10 @@ using Microsoft.Extensions.Hosting;
 
 namespace API.UnitTests.Extensions;
 
+/// <summary>
+/// Unit tests verifying fail-closed production secret validation and rejection of plaintext secrets
+/// inside committed production configuration files.
+/// </summary>
 public sealed class SecretValidationExtensionsTests
 {
     private static WebApplicationBuilder CreateProductionBuilder(string? verifierKey)
@@ -30,6 +34,9 @@ public sealed class SecretValidationExtensionsTests
         return builder;
     }
 
+    /// <summary>
+    /// Verifies that missing OTP verifier keys fail production secret validation.
+    /// </summary>
     [Fact]
     public void ValidateProductionSecrets_RejectsMissingOtpVerifierKey()
     {
@@ -40,6 +47,9 @@ public sealed class SecretValidationExtensionsTests
         act.Should().Throw<InvalidOperationException>().WithMessage("*Verification__VerifierKey*");
     }
 
+    /// <summary>
+    /// Verifies that placeholder OTP verifier keys fail production secret validation.
+    /// </summary>
     [Fact]
     public void ValidateProductionSecrets_RejectsPlaceholderOtpVerifierKey()
     {
@@ -54,6 +64,9 @@ public sealed class SecretValidationExtensionsTests
             .WithMessage("*Verification:VerifierKey contains a placeholder*");
     }
 
+    /// <summary>
+    /// Verifies that OTP verifier keys shorter than 32 characters fail production secret validation.
+    /// </summary>
     [Fact]
     public void ValidateProductionSecrets_RejectsShortOtpVerifierKey()
     {
@@ -66,6 +79,9 @@ public sealed class SecretValidationExtensionsTests
             .WithMessage("*Verification:VerifierKey is too short*");
     }
 
+    /// <summary>
+    /// Verifies that whitespace-only OTP verifier keys fail production secret validation.
+    /// </summary>
     [Fact]
     public void ValidateProductionSecrets_RejectsWhitespaceOtpVerifierKey()
     {
@@ -78,6 +94,9 @@ public sealed class SecretValidationExtensionsTests
             .WithMessage("*Verification:VerifierKey is not configured*");
     }
 
+    /// <summary>
+    /// Verifies that valid 32+ character OTP verifier keys pass production secret validation.
+    /// </summary>
     [Fact]
     public void ValidateProductionSecrets_AcceptsDedicatedOtpVerifierKey()
     {
@@ -88,6 +107,9 @@ public sealed class SecretValidationExtensionsTests
         result.Should().BeSameAs(builder);
     }
 
+    /// <summary>
+    /// Verifies that JWT and OTP secrets present inside appsettings.Production.json fail validation.
+    /// </summary>
     [Fact]
     public void ValidateProductionSecrets_RejectsJwtAndOtpKeysFromProductionSettingsFile()
     {
@@ -131,6 +153,9 @@ public sealed class SecretValidationExtensionsTests
         }
     }
 
+    /// <summary>
+    /// Verifies that secrets in appsettings.Production.json fail validation even when environment overrides exist.
+    /// </summary>
     [Fact]
     public void ValidateProductionSecrets_RejectsKeysInProductionSettingsEvenWhenEnvironmentOverridesThem()
     {
@@ -293,6 +318,129 @@ public sealed class SecretValidationExtensionsTests
         {
             var result = builder.ValidateProductionSecrets();
             result.Should().BeSameAs(builder);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Verifies that short (<c>&lt; 32</c> chars) or placeholder values for
+    /// <c>IdEncryption:Key</c>, <c>Csrf:Secret</c>, and <c>SignupSecurity:HmacKey</c> fail validation.
+    /// </summary>
+    [Fact]
+    public void ValidateProductionSecrets_RejectsShortOrPlaceholderSignupCsrfAndIdEncryptionSecrets()
+    {
+        var builder = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        builder.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["IdEncryption:Key"] = "short-id-key",
+                ["Csrf:Secret"] = "short-csrf-secret",
+                ["SignupSecurity:HmacKey"] = "change-this-signup-hmac-placeholder-min-32-chars",
+            }
+        );
+
+        var act = () => builder.ValidateProductionSecrets();
+
+        var exception = act.Should().Throw<InvalidOperationException>().Which;
+        exception.Message.Should().Contain("IdEncryption:Key is too short");
+        exception.Message.Should().Contain("Csrf:Secret is too short");
+        exception.Message.Should().Contain("SignupSecurity:HmacKey contains a placeholder");
+
+        var shortSignupBuilder = CreateProductionBuilder(
+            "unit-test-dedicated-otp-verifier-key-32-characters"
+        );
+        shortSignupBuilder.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?> { ["SignupSecurity:HmacKey"] = "too-short-signup" }
+        );
+
+        var shortAct = () => shortSignupBuilder.ValidateProductionSecrets();
+        shortAct
+            .Should()
+            .Throw<InvalidOperationException>()
+            .Which.Message.Should()
+            .Contain("SignupSecurity:HmacKey is too short");
+    }
+
+    /// <summary>
+    /// Verifies that email, payment provider secrets, and non-empty module connection strings
+    /// inside <c>appsettings.Production.json</c> fail production startup validation.
+    /// </summary>
+    [Fact]
+    public void ValidateProductionSecrets_RejectsEmailPaymentAndModuleConnectionSecretsInProductionSettingsFile()
+    {
+        var builder = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        var directory = Path.Combine(
+            Path.GetTempPath(),
+            $"scripe-secret-validation-{Guid.NewGuid():N}"
+        );
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, "appsettings.Production.json");
+        File.WriteAllText(
+            path,
+            JsonSerializer.Serialize(
+                new
+                {
+                    Email = new
+                    {
+                        Resend = new { ApiKey = "re_plain_test_key" },
+                        Pass = "plain-email-pass",
+                        Smtp = new { Pass = "plain-smtp-pass" },
+                    },
+                    Stripe = new
+                    {
+                        SecretKey = "sk_live_plain",
+                        WebhookSecret = "whsec_plain",
+                        ConnectWebhookSecret = "whsec_connect_plain",
+                    },
+                    PayPal = new { ClientSecret = "paypal-plain-secret" },
+                    Paymob = new { ApiKey = "paymob-plain-key", HmacSecret = "paymob-plain-hmac" },
+                    Database = new
+                    {
+                        Modules = new
+                        {
+                            CRM = new
+                            {
+                                ConnectionString = "Host=prod.db;Database=crm;Password=plain;",
+                            },
+                        },
+                    },
+                }
+            )
+        );
+        builder.Configuration.AddJsonFile(path, optional: false, reloadOnChange: false);
+        builder.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["Email:Resend:ApiKey"] = "re_env_override",
+                ["Email:Pass"] = "env-pass",
+                ["Email:Smtp:Pass"] = "env-smtp-pass",
+                ["Stripe:SecretKey"] = "sk_env_override",
+                ["Stripe:WebhookSecret"] = "whsec_env_override",
+                ["Stripe:ConnectWebhookSecret"] = "whsec_connect_env_override",
+                ["PayPal:ClientSecret"] = "env-paypal-secret",
+                ["Paymob:ApiKey"] = "env-paymob-key",
+                ["Paymob:HmacSecret"] = "env-paymob-hmac",
+            }
+        );
+
+        try
+        {
+            var act = () => builder.ValidateProductionSecrets();
+
+            var exception = act.Should().Throw<InvalidOperationException>().Which;
+            exception.Message.Should().Contain("Email:Resend:ApiKey");
+            exception.Message.Should().Contain("Email:Pass");
+            exception.Message.Should().Contain("Email:Smtp:Pass");
+            exception.Message.Should().Contain("Stripe:SecretKey");
+            exception.Message.Should().Contain("Stripe:WebhookSecret");
+            exception.Message.Should().Contain("Stripe:ConnectWebhookSecret");
+            exception.Message.Should().Contain("PayPal:ClientSecret");
+            exception.Message.Should().Contain("Paymob:ApiKey");
+            exception.Message.Should().Contain("Paymob:HmacSecret");
+            exception.Message.Should().Contain("Database:Modules:CRM:ConnectionString");
         }
         finally
         {
