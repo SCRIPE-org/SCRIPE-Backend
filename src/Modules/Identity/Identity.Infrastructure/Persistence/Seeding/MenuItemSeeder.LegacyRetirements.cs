@@ -193,4 +193,51 @@ public static partial class MenuItemSeeder
             Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
             cancellationToken
         );
+
+    /// <summary>
+    /// Safely retires retired personal-account subscription/plan menu items in the admin workspace
+    /// and clears any persisted role landing targets referencing their slugs.
+    /// </summary>
+    /// <param name="context">The Identity database context.</param>
+    /// <param name="logger">The logger instance.</param>
+    /// <param name="ct">A cancellation token.</param>
+    /// <returns>A task representing the asynchronous retirement operation.</returns>
+    public static async Task RetireLegacyMyAccountMenuItemsAsync(
+        IdentityDbContext context,
+        ILogger logger,
+        CancellationToken ct = default
+    )
+    {
+        var retiredSlugs = new[] { "my-subscription", "my-plan" };
+
+        var legacyItems = await context
+            .MenuItems.IgnoreQueryFilters()
+            .Where(m =>
+                m.IsSystem
+                && !m.IsDeleted
+                && (retiredSlugs.Contains(m.Slug) || retiredSlugs.Contains(m.Slug.ToLower()))
+            )
+            .ToListAsync(ct);
+
+        if (legacyItems.Count > 0)
+        {
+            var now = DateTime.UtcNow;
+            foreach (var item in legacyItems)
+            {
+                item.IsDeleted = true;
+                item.IsActive = false;
+                item.DeletedAt = now;
+                item.ModifiedAt = now;
+            }
+
+            await context.SaveChangesAsync(ct);
+            logger.LogInformation(
+                "MyAccount menu reconciliation complete: retired {Count} legacy menu items.",
+                legacyItems.Count
+            );
+        }
+
+        await MigrateRetiredLandingTargetsAsync(context, "my-subscription", null, logger, ct);
+        await MigrateRetiredLandingTargetsAsync(context, "my-plan", null, logger, ct);
+    }
 }

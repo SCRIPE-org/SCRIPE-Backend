@@ -35,5 +35,11 @@ public sealed record AccountPreferencesDto(
     string ToastPosition,
     IReadOnlyList<AccountHotkeyItemDto> Hotkeys,
     IReadOnlyList<AccountSavedPresetDto> SavedPresets,
-    byte[]? RowVersion = null
+    byte[]? RowVersion = null,
+    string? ActiveStartupTarget = null,
+    string? ActiveContextKey = null,
+    bool IsStartupTargetEnforcedByRole = false,
+    string? EnforcingRoleName = null,
+    bool StartupTargetFallbackActive = false,
+    string? StartupTargetFallbackReason = null
 );

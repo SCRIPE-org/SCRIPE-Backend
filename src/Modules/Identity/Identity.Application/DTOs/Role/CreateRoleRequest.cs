@@ -12,5 +12,7 @@ public sealed record CreateRoleRequest(
     [MaxLength(500)] string? DescriptionEn,
     [MaxLength(500)] string? DescriptionAr,
     string? TenantId,
-    int Priority = 0
+    int Priority = 0,
+    [MaxLength(128)] string? DefaultLandingTarget = null,
+    bool IsLandingEnforced = false
 );

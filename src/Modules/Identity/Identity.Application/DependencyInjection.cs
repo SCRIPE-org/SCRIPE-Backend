@@ -17,9 +17,14 @@ public static class DependencyInjection
     {
         // Register role audit service
         services.AddScoped<IRoleAuditService, RoleAuditService>();
+        services.AddScoped<LandingTargetValidator>();
         services.AddScoped<
             Identity.Application.Queries.Menu.IMenuAccessEvaluator,
             Identity.Application.Queries.Menu.MenuAccessEvaluator
+        >();
+        services.AddScoped<
+            Identity.Application.Queries.Menu.IMenuAccessEvaluationService,
+            Identity.Application.Queries.Menu.MenuAccessEvaluationService
         >();
         services.AddScoped<
             Identity.Application.Behaviors.ISovereignAccountSecurityEvaluator,

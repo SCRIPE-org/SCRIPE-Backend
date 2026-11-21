@@ -144,4 +144,14 @@ public interface IRoleRepository : IRepository<Role, Guid>
     /// Bulk soft delete roles by their IDs, skipping system and undeletable roles.
     /// </summary>
     Task<int> BulkDeleteAsync(IEnumerable<Guid> roleIds, CancellationToken ct = default);
+
+    /// <summary>
+    /// Updates <see cref="Role.DefaultLandingTarget"/> and advances concurrency tokens for all non-deleted roles
+    /// matching <paramref name="oldMenuTarget"/> before unit-of-work persistence.
+    /// </summary>
+    Task<int> UpdateLandingTargetByMenuSlugAsync(
+        string oldMenuTarget,
+        string newMenuTarget,
+        CancellationToken ct = default
+    );
 }

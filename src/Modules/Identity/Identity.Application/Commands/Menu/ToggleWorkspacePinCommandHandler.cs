@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Menu;
 using Identity.Domain.Entities;
@@ -21,6 +22,7 @@ public sealed class ToggleWorkspacePinCommandHandler
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IFeatureChecker _featureChecker;
+    private readonly ILocalizer? _l;
 
     /// <summary>
     /// Initializes a new instance of <see cref="ToggleWorkspacePinCommandHandler"/>.
@@ -31,7 +33,8 @@ public sealed class ToggleWorkspacePinCommandHandler
         IAdminWorkspacePinRepository pinRepository,
         IMenuItemRepository menuItemRepository,
         IIdentityUnitOfWork unitOfWork,
-        IFeatureChecker featureChecker
+        IFeatureChecker featureChecker,
+        ILocalizer? localizer = null
     )
     {
         _currentUser = currentUser;
@@ -40,6 +43,7 @@ public sealed class ToggleWorkspacePinCommandHandler
         _menuItemRepository = menuItemRepository;
         _unitOfWork = unitOfWork;
         _featureChecker = featureChecker;
+        _l = localizer;
     }
 
     /// <summary>
@@ -55,6 +59,15 @@ public sealed class ToggleWorkspacePinCommandHandler
             return Error.Forbidden(
                 "auth.notAuthenticated",
                 "You must be authenticated to pin workspaces."
+            );
+
+        if (_currentUser.IsImpersonating)
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                ResolveText(
+                    "auth.impersonationWriteForbidden",
+                    "Pinned workspaces cannot be modified while impersonating another admin."
+                )
             );
 
         // 1. Validate the workspace exists
@@ -195,5 +208,16 @@ public sealed class ToggleWorkspacePinCommandHandler
             current = current.InnerException;
         }
         return false;
+    }
+
+    private string ResolveText(string key, string fallback)
+    {
+        if (_l is null)
+            return fallback;
+
+        var localized = _l[key];
+        return string.IsNullOrWhiteSpace(localized) || string.Equals(localized, key, StringComparison.Ordinal)
+            ? fallback
+            : localized;
     }
 }

@@ -79,6 +79,8 @@ public static partial class RoleListMaps
                 .UserGroupRoles.Where(ugr => !ugr.IsDeleted && ugr.UserGroup != null)
                 .Select(ugr => ugr.UserGroup!.NameAr)
                 .ToList(),
+            DefaultLandingTarget = entity.DefaultLandingTarget,
+            IsLandingEnforced = entity.IsLandingEnforced,
         };
     }
 
@@ -123,7 +125,9 @@ public static partial class RoleListMaps
             dto.IsActive,
             dto.CreatedAt,
             dto.GroupNamesEn,
-            dto.GroupNamesAr
+            dto.GroupNamesAr,
+            dto.DefaultLandingTarget,
+            dto.IsLandingEnforced
         );
     }
 }

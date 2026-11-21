@@ -21,6 +21,7 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly LandingTargetValidator? _landingTargetValidator;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateRoleCommandHandler"/>.
@@ -32,7 +33,8 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
         IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        LandingTargetValidator? landingTargetValidator = null
     )
     {
         _roleRepository = roleRepository;
@@ -42,6 +44,7 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
         _dataScopeService = dataScopeService;
         _currentUser = currentUser;
         _l = localizer;
+        _landingTargetValidator = landingTargetValidator;
     }
 
     /// <summary>
@@ -60,7 +63,8 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
         var id = idDecrypted.Value;
 
         var role =
-            await _roleRepository.GetByIdAsync(id, ct)
+            await _roleRepository.GetWithPermissionsAsync(id, ct)
+            ?? await _roleRepository.GetByIdAsync(id, ct)
             ?? await _roleRepository.GetByIdIgnoringFiltersAsync(id, ct);
         if (role == null)
         {
@@ -158,11 +162,40 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
             }
         }
 
+        var existingPermissionCodes = role
+            .RolePermissions.Where(rp =>
+                !rp.IsDeleted && rp.Permission is not null && !rp.Permission.IsDeleted
+            )
+            .Select(rp => $"{rp.Permission!.Resource}.{rp.Permission!.Action}")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        IReadOnlySet<string>? rolePermissionCodes =
+            existingPermissionCodes.Count > 0 ? existingPermissionCodes : null;
+
+        var landingResult =
+            _landingTargetValidator is not null
+                ? await _landingTargetValidator.ValidateForRoleAsync(
+                    request.DefaultLandingTarget,
+                    request.IsLandingEnforced,
+                    role.TenantId,
+                    rolePermissionCodes: rolePermissionCodes,
+                    isSystemRole: role.IsSystem,
+                    ct
+                )
+                : LandingTargetValidator.ValidateSyntaxAndEnforcementOnly(
+                    request.DefaultLandingTarget,
+                    request.IsLandingEnforced,
+                    _l
+                );
+        if (landingResult.IsFailure)
+            return landingResult.Error;
+
         role.NameEn = request.NameEn;
         role.NameAr = request.NameAr;
         role.DescriptionEn = request.DescriptionEn;
         role.DescriptionAr = request.DescriptionAr;
         role.Priority = request.Priority;
+        role.DefaultLandingTarget = landingResult.Value;
+        role.IsLandingEnforced = request.IsLandingEnforced;
         role.AdvanceRowVersion();
 
         try

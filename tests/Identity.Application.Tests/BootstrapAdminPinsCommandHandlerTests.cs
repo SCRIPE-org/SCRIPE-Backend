@@ -96,4 +96,24 @@ public sealed class BootstrapAdminPinsCommandHandlerTests
         captured.Should().NotBeNull();
         captured!.WorkspaceId.Should().Be(adminWorkspace.Id);
     }
+
+    [Fact]
+    public async Task Handle_DoesNotPersistPins_WhenAdminIsImpersonating()
+    {
+        _currentUser.Id.Returns((Guid?)Guid.NewGuid());
+        _currentUser.IsImpersonating.Returns(true);
+        _currentUser.ImpersonatorAdminId.Returns((Guid?)Guid.NewGuid());
+
+        var result = await _handler.Handle(new BootstrapAdminPinsCommand(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().BeFalse();
+        await _pinRepository
+            .DidNotReceive()
+            .HasAnyPinsAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+        await _pinRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<AdminWorkspacePin>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
 }

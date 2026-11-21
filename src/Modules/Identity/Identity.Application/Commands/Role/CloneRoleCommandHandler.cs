@@ -22,9 +22,10 @@ public sealed class CloneRoleCommandHandler : IRequestHandler<CloneRoleCommand, 
     private readonly IAdminRepository? _adminRepository;
     private readonly ITenantQuotaService? _quotaService;
     private readonly IDataScopeService? _dataScopeService;
+    private readonly LandingTargetValidator? _landingTargetValidator;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="CloneRoleCommandHandler"/> class.
+    /// Initializes a new instance of <see cref="CloneRoleCommandHandler"/> class.
     /// </summary>
     public CloneRoleCommandHandler(
         IRoleRepository roleRepository,
@@ -32,7 +33,8 @@ public sealed class CloneRoleCommandHandler : IRequestHandler<CloneRoleCommand, 
         ILocalizer localizer,
         IAdminRepository? adminRepository = null,
         ITenantQuotaService? quotaService = null,
-        IDataScopeService? dataScopeService = null
+        IDataScopeService? dataScopeService = null,
+        LandingTargetValidator? landingTargetValidator = null
     )
     {
         _roleRepository = roleRepository;
@@ -41,6 +43,7 @@ public sealed class CloneRoleCommandHandler : IRequestHandler<CloneRoleCommand, 
         _adminRepository = adminRepository;
         _quotaService = quotaService;
         _dataScopeService = dataScopeService;
+        _landingTargetValidator = landingTargetValidator;
     }
 
     /// <summary>
@@ -144,6 +147,36 @@ public sealed class CloneRoleCommandHandler : IRequestHandler<CloneRoleCommand, 
             )
             .ToList();
 
+        var clonedPermissionCodes = sourceRolePermissions
+            .Select(rp => $"{rp.Permission!.Resource}.{rp.Permission!.Action}")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        string? clonedLandingTarget = null;
+        var clonedLandingEnforced = false;
+        if (!sourceRole.IsTenantSuperAdmin && !string.IsNullOrWhiteSpace(sourceRole.DefaultLandingTarget))
+        {
+            var landingValidation =
+                _landingTargetValidator is not null
+                    ? await _landingTargetValidator.ValidateForRoleAsync(
+                        sourceRole.DefaultLandingTarget,
+                        sourceRole.IsLandingEnforced,
+                        sourceRole.TenantId,
+                        clonedPermissionCodes,
+                        isSystemRole: false,
+                        ct
+                    )
+                    : LandingTargetValidator.ValidateSyntaxAndEnforcementOnly(
+                        sourceRole.DefaultLandingTarget,
+                        sourceRole.IsLandingEnforced,
+                        _l
+                    );
+            if (landingValidation.IsSuccess)
+            {
+                clonedLandingTarget = landingValidation.Value;
+                clonedLandingEnforced = sourceRole.IsLandingEnforced;
+            }
+        }
+
         // 4. Create new role
         var newRole = new Identity.Domain.Entities.Role
         {
@@ -160,6 +193,8 @@ public sealed class CloneRoleCommandHandler : IRequestHandler<CloneRoleCommand, 
             IsTenantSuperAdmin = false,
             IsDefaultRole = false,
             Priority = targetPriority,
+            DefaultLandingTarget = clonedLandingTarget,
+            IsLandingEnforced = clonedLandingEnforced,
             IsActive = true,
             CreatedAt = DateTime.UtcNow,
         };

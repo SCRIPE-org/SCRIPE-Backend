@@ -27,6 +27,7 @@
   "auth": {
     "invalidTenantId": "Invalid tenant identifier.",
     "invalidOtp": "Invalid or expired verification code.",
+    "impersonationWriteForbidden": "Personal preferences and pinned workspaces cannot be modified while impersonating another administrator.",
     "magicLink": {
       "invalidOrExpired": "This sign-in link is invalid or has expired."
     }
@@ -49,5 +50,18 @@
     "internalRollbackForbidden": "Internal company workspaces cannot be rolled back.",
     "internalPermissionsProtected": "Internal company workspace permissions are managed by the platform internal edition and cannot be overwritten directly.",
     "internalDomainProtected": "Primary and auto-generated domains of an internal company workspace cannot be removed."
+  },
+  "menu": {
+    "systemSlugImmutable": "The slug of a built-in system menu item cannot be modified.",
+    "invalidSlugFormat": "Custom menu item slug must contain 1 to 100 lowercase ASCII letters, digits, hyphens, or underscores."
+  },
+  "role": {
+    "invalidLandingTarget": "Invalid or inaccessible startup landing target.",
+    "landingEnforcedRequiresTarget": "Enforced landing requires a specific overview, workspace, or menu target.",
+    "landingTargetContextMismatch": "The selected startup landing target is not available in this role's context."
+  },
+  "account": {
+    "invalidStartupTarget": "The selected startup destination is invalid or unavailable in your current context.",
+    "startupPreferencesTooLarge": "Startup preferences exceed the maximum 4000-byte storage limit."
   }
 }

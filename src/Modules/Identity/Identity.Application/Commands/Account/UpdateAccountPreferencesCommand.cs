@@ -23,5 +23,5 @@ public sealed record UpdateAccountPreferencesCommand(UpdateAccountPreferencesReq
 
     /// <summary>Gets the cache key prefixes invalidated when account preferences are updated.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["AccountPreferences:", "AccountContext:", "AccountDossier:"];
+        ["AccountPreferences:", "AccountContext:", "AccountDossier:", "AuthorizedNavigation:"];
 }

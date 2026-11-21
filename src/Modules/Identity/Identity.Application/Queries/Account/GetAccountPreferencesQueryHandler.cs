@@ -48,6 +48,14 @@ public sealed class GetAccountPreferencesQueryHandler
 
         var hotkeys = ParseHotkeys(pref?.LaunchpadHotkeysJson);
         var presets = ParsePresets(pref?.SavedPresetsJson);
+        var contextKey = Identity.Application.Services.StartupPreferencesHelper.ResolveContextKey(
+            _currentUser
+        );
+        var activeStartupTarget =
+            Identity.Application.Services.StartupPreferencesHelper.GetActiveStartupTarget(
+                pref?.StartupPreferencesJson,
+                contextKey
+            );
 
         return new AccountPreferencesDto(
             pref?.SchemaVersion ?? 5,
@@ -65,7 +73,9 @@ public sealed class GetAccountPreferencesQueryHandler
             pref?.ToastPosition ?? "top-right",
             hotkeys,
             presets,
-            pref?.RowVersion
+            pref?.RowVersion,
+            ActiveStartupTarget: activeStartupTarget,
+            ActiveContextKey: contextKey
         );
     }
 

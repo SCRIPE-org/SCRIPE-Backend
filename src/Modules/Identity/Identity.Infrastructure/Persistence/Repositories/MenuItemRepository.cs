@@ -40,7 +40,12 @@ public class MenuItemRepository : Repository<MenuItem, Guid>, IMenuItemRepositor
     /// <inheritdoc />
     public async Task<MenuItem?> GetBySlugAsync(string slug, CancellationToken ct = default)
     {
-        return await AsNoTracking().FirstOrDefaultAsync(m => m.Slug == slug && !m.IsDeleted, ct);
+        if (string.IsNullOrWhiteSpace(slug))
+            return null;
+
+        var normalized = slug.Trim().ToLowerInvariant();
+        return await AsNoTracking()
+            .FirstOrDefaultAsync(m => !m.IsDeleted && m.Slug.ToLower() == normalized, ct);
     }
 
     /// <inheritdoc />
@@ -50,11 +55,15 @@ public class MenuItemRepository : Repository<MenuItem, Guid>, IMenuItemRepositor
         CancellationToken ct = default
     )
     {
+        if (string.IsNullOrWhiteSpace(slug))
+            return false;
+
+        var normalized = slug.Trim().ToLowerInvariant();
         return await AsNoTracking()
             .AnyAsync(
                 m =>
-                    m.Slug == slug
-                    && !m.IsDeleted
+                    !m.IsDeleted
+                    && m.Slug.ToLower() == normalized
                     && (!excludeId.HasValue || m.Id != excludeId.Value),
                 ct
             );

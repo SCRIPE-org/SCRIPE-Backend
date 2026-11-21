@@ -16,7 +16,9 @@ public sealed record CreateRoleCommand(
     string? DescriptionEn,
     string? DescriptionAr,
     string? TenantId,
-    int Priority = 0
+    int Priority = 0,
+    string? DefaultLandingTarget = null,
+    bool IsLandingEnforced = false
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter, IIdempotentCommand
 {
     /// <summary>

@@ -21,6 +21,8 @@ public sealed class UpdateAccountPreferencesCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ISender _sender;
     private readonly ILocalizer _l;
+    private readonly Identity.Application.Services.LandingTargetValidator? _landingTargetValidator;
+    private readonly Identity.Application.Queries.Menu.IMenuAccessEvaluationService? _menuEvaluationService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateAccountPreferencesCommandHandler"/>.
@@ -30,7 +32,9 @@ public sealed class UpdateAccountPreferencesCommandHandler
         ISovereignAccountRepository sovereignRepository,
         IIdentityUnitOfWork unitOfWork,
         ISender sender,
-        ILocalizer localizer
+        ILocalizer localizer,
+        Identity.Application.Services.LandingTargetValidator? landingTargetValidator = null,
+        Identity.Application.Queries.Menu.IMenuAccessEvaluationService? menuEvaluationService = null
     )
     {
         _currentUser = currentUser;
@@ -38,6 +42,8 @@ public sealed class UpdateAccountPreferencesCommandHandler
         _unitOfWork = unitOfWork;
         _sender = sender;
         _l = localizer;
+        _landingTargetValidator = landingTargetValidator;
+        _menuEvaluationService = menuEvaluationService;
     }
 
     /// <summary>
@@ -50,6 +56,15 @@ public sealed class UpdateAccountPreferencesCommandHandler
     {
         if (_currentUser.Id is not Guid adminId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
+
+        if (_currentUser.IsImpersonating)
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                ResolveText(
+                    "auth.impersonationWriteForbidden",
+                    "Account preferences cannot be modified while impersonating another admin."
+                )
+            );
 
         var pref = await _sovereignRepository.GetOrCreatePreferenceAsync(
             adminId,
@@ -68,6 +83,89 @@ public sealed class UpdateAccountPreferencesCommandHandler
                 ErrorCodes.ConcurrencyConflict,
                 "CONFLICT: Your workstation preferences were modified by another session. Please refresh and retry."
             );
+        }
+
+        if (p.ClearStartupTarget || p.StartupTarget is not null)
+        {
+            var contextKey = Identity.Application.Services.StartupPreferencesHelper.ResolveContextKey(
+                _currentUser
+            );
+            string? normalizedStartupTarget = null;
+
+            if (!p.ClearStartupTarget)
+            {
+                if (
+                    !Identity.Application.Services.LandingTargetParser.TryParse(
+                        p.StartupTarget,
+                        out var parsed
+                    )
+                )
+                {
+                    return Error.Validation(
+                        ErrorCodes.InvalidLandingTarget,
+                        ResolveText(
+                            "account.invalidStartupTarget",
+                            "The selected startup destination is invalid or unavailable in your current context."
+                        )
+                    );
+                }
+
+                if (
+                    parsed.Kind
+                    is Identity.Application.Services.LandingTargetKind.Default
+                        or Identity.Application.Services.LandingTargetKind.Hub
+                )
+                {
+                    normalizedStartupTarget = parsed.NormalizedToken;
+                }
+                else
+                {
+                    if (_landingTargetValidator is null || _menuEvaluationService is null)
+                    {
+                        return Error.Validation(
+                            ErrorCodes.InvalidLandingTarget,
+                            ResolveText(
+                                "account.invalidStartupTarget",
+                                "The selected startup destination is invalid or unavailable in your current context."
+                            )
+                        );
+                    }
+
+                    var evaluation = await _menuEvaluationService.EvaluateForCurrentUserAsync(ct);
+                    var validationResult =
+                        await _landingTargetValidator.ValidateForAdminPreferenceAsync(
+                            p.StartupTarget,
+                            evaluation,
+                            _l
+                        );
+                    if (validationResult.IsFailure)
+                        return validationResult.Error;
+
+                    normalizedStartupTarget = validationResult.Value;
+                }
+            }
+
+            var serializedStartupJson =
+                Identity.Application.Services.StartupPreferencesHelper.ApplyAndSerialize(
+                    pref.StartupPreferencesJson,
+                    contextKey,
+                    normalizedStartupTarget,
+                    p.ClearStartupTarget,
+                    out var exceedsByteLimit
+                );
+
+            if (exceedsByteLimit)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    ResolveText(
+                        "account.startupPreferencesTooLarge",
+                        "Startup preferences exceed the maximum 4000-byte storage limit."
+                    )
+                );
+            }
+
+            pref.StartupPreferencesJson = serializedStartupJson;
         }
 
         if (!string.IsNullOrWhiteSpace(p.ThemeMode))
@@ -132,5 +230,13 @@ public sealed class UpdateAccountPreferencesCommandHandler
             return conflict;
 
         return await _sender.Send(new GetAccountPreferencesQuery(), ct);
+    }
+
+    private string ResolveText(string key, string fallback)
+    {
+        var localized = _l[key];
+        return string.IsNullOrWhiteSpace(localized) || string.Equals(localized, key, StringComparison.Ordinal)
+            ? fallback
+            : localized;
     }
 }

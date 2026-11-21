@@ -19,8 +19,8 @@ public sealed partial class IdentityMenuProvider
             SortOrder: 8,
             // No RequiresTenantContext here (deliberately, not an oversight): every
             // admin -- tenant or platform, no tenant context or drilled-in -- has their
-            // own profile/sessions/notifications to manage. The 9 genuinely tenant-only
-            // billing self-service children below (my-subscription, tenant-plans, etc.)
+            // own profile/sessions/notifications to manage. The 8 genuinely tenant-only
+            // billing self-service children below (my-stripe-account, tenant-plans, etc.)
             // are each individually flagged RequiresTenantContext, so removing it from
             // this group header only changes visibility for profile/my-sessions/
             // notifications, which had no flag of their own and relied entirely on the
@@ -29,15 +29,6 @@ public sealed partial class IdentityMenuProvider
             // since the flat route handler doesn't cascade a parent's flag to children).
             Children: new List<MenuItemDefinition>
             {
-                new(
-                    Slug: "my-subscription",
-                    NameEn: "My Subscription",
-                    NameAr: "اشتراكي",
-                    Route: "/my-subscription",
-                    Icon: "CreditCard",
-                    SortOrder: 4,
-                    RequiresTenantContext: true
-                ),
                 new(
                     Slug: "my-stripe-account",
                     NameEn: "My Payment Account",
@@ -116,15 +107,6 @@ public sealed partial class IdentityMenuProvider
                     Icon: "Globe",
                     SortOrder: 12,
                     Resource: "tenants",
-                    RequiresTenantContext: true
-                ),
-                new(
-                    Slug: "my-plan",
-                    NameEn: "My Plan",
-                    NameAr: "خطتي",
-                    Route: "/my-plan",
-                    Icon: "BadgeCheck",
-                    SortOrder: 13,
                     RequiresTenantContext: true
                 ),
             }.AsReadOnly()

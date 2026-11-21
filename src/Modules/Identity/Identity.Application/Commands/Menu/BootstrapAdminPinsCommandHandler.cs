@@ -59,6 +59,10 @@ public sealed class BootstrapAdminPinsCommandHandler
         if (_currentUser.Id is not Guid adminId)
             return false; // Anonymous — nothing to bootstrap
 
+        // Impersonation sessions are strictly read-only for persisted admin workspace pins
+        if (_currentUser.IsImpersonating)
+            return false;
+
         // Fast-path: admin already has pins for this context → no-op
         var tenantContext = _currentUser.TenantId;
         var hasExisting = await _pinRepository.HasAnyPinsAsync(adminId, tenantContext, ct);

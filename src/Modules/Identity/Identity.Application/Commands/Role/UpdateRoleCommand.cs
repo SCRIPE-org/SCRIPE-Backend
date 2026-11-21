@@ -15,7 +15,9 @@ public sealed record UpdateRoleCommand(
     string NameAr,
     string? DescriptionEn,
     string? DescriptionAr,
-    int Priority
+    int Priority,
+    string? DefaultLandingTarget = null,
+    bool IsLandingEnforced = false
 ) : ICommand, IInvalidatesCache, IWebhookEmitter, IIdempotentCommand
 {
     /// <summary>Gets the idempotency key for this request.</summary>
