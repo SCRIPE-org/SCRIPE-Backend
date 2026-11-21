@@ -24,7 +24,7 @@ public sealed record DeleteMenuOverrideCommand(Guid Id)
     /// <summary>
     /// Gets the cache key prefixes invalidated when this command completes.
     /// </summary>
-    public string[] CachePrefixesToInvalidate => ["MenuItems:"];
+    public string[] CachePrefixesToInvalidate => ["MenuItems:", "AuthorizedNavigation:"];
 
     /// <summary>
     /// Gets the feature flag required to execute this command.

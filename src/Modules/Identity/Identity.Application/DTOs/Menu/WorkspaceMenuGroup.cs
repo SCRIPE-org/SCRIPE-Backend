@@ -43,5 +43,6 @@ public sealed record WorkspaceMenuGroup(
     string? PlatformHomeRoute = null,
     bool IsPinned = false,
     int? PinSortOrder = null,
-    int AccessibleItemCount = 0
+    int AccessibleItemCount = 0,
+    string? EffectiveHomeRoute = null
 );

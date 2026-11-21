@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Core.Application.Abstractions;
 using Entitlements.Application.Abstractions;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
@@ -34,9 +35,18 @@ public sealed class FeatureCache : IFeatureCache
     private readonly object _evictionLock = new();
     private long _globalVersion;
     private readonly ConcurrentDictionary<Guid, long> _tenantVersions = new();
+    private readonly SemaphoreSlim[] _subscriptionLocks = Enumerable
+        .Range(0, 64)
+        .Select(_ => new SemaphoreSlim(1, 1))
+        .ToArray();
+
+    private sealed record CachedSubscriptionStatus(TenantSubscriptionInfo? Info);
 
     // Cache key: stores resolved feature values per tenant
     private static string TenantFeaturesKey(Guid tenantId) => $"tenant:{tenantId}:features";
+
+    private static string TenantSubscriptionStatusKey(Guid tenantId) =>
+        $"tenant:{tenantId}:subscription-status";
 
     public FeatureCache(IMemoryCache cache, ILogger<FeatureCache> logger)
     {
@@ -124,6 +134,59 @@ public sealed class FeatureCache : IFeatureCache
         return true;
     }
 
+    /// <summary>
+    /// Returns the striped single-flight lock protecting subscription status resolution for a tenant.
+    /// </summary>
+    public SemaphoreSlim GetSubscriptionLock(Guid tenantId) =>
+        _subscriptionLocks[(tenantId.GetHashCode() & 0x7FFF_FFFF) % _subscriptionLocks.Length];
+
+    /// <summary>
+    /// Attempts to retrieve the cached subscription status for <paramref name="tenantId"/>.
+    /// Returns <see langword="true"/> even when the tenant has a cached null (no subscription).
+    /// </summary>
+    public bool TryGetSubscriptionStatus(Guid tenantId, out TenantSubscriptionInfo? info)
+    {
+        if (
+            _cache.TryGetValue(
+                TenantSubscriptionStatusKey(tenantId),
+                out CachedSubscriptionStatus? entry
+            )
+            && entry is not null
+        )
+        {
+            info = entry.Info;
+            return true;
+        }
+
+        info = null;
+        return false;
+    }
+
+    /// <summary>
+    /// Atomically caches subscription status only if no invalidation occurred after
+    /// <paramref name="expectedVersion"/> was captured.
+    /// </summary>
+    public bool TrySetSubscriptionStatusIfUnchanged(
+        Guid tenantId,
+        TenantSubscriptionInfo? info,
+        FeatureCacheVersion expectedVersion
+    )
+    {
+        lock (_evictionLock)
+        {
+            if (CaptureVersion(tenantId) != expectedVersion)
+                return false;
+
+            _cache.Set(
+                TenantSubscriptionStatusKey(tenantId),
+                new CachedSubscriptionStatus(info),
+                CreateCacheOptionsUnsafe()
+            );
+        }
+
+        return true;
+    }
+
     /// <summary>Invalidate cache for a specific tenant.</summary>
     public void InvalidateTenant(Guid tenantId)
     {
@@ -131,6 +194,7 @@ public sealed class FeatureCache : IFeatureCache
         {
             _tenantVersions.AddOrUpdate(tenantId, 1L, static (_, v) => v + 1);
             _cache.Remove(TenantFeaturesKey(tenantId));
+            _cache.Remove(TenantSubscriptionStatusKey(tenantId));
         }
 
         _logger.LogDebug("Invalidated feature cache for tenant {TenantId}", tenantId);

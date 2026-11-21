@@ -146,8 +146,8 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
             );
         }
 
-        // Subscription status
-        if (admin.TenantId.HasValue)
+        // Subscription status fallback only if not already populated by PasswordlessSessionIssuer
+        if (admin.TenantId.HasValue && string.IsNullOrEmpty(response.SubscriptionStatus))
         {
             var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
                 admin.TenantId.Value,

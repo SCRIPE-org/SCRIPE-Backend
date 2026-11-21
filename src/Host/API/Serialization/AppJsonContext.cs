@@ -1,11 +1,14 @@
 using System.Text.Json.Serialization;
 using Core.Application.Common;
+using global::Identity.Application.DTOs.Account;
 using global::Identity.Application.DTOs.Admin;
 using global::Identity.Application.DTOs.Auth;
+using global::Identity.Application.DTOs.Menu;
 using global::Identity.Application.DTOs.Permission;
 using global::Identity.Application.DTOs.Role;
 using global::Identity.Application.DTOs.Tenant;
 using global::Identity.Application.DTOs.User;
+using global::Identity.Application.Queries.Menu;
 
 namespace API.Serialization;
 
@@ -29,7 +32,20 @@ namespace API.Serialization;
 [JsonSerializable(typeof(AdminResponse))]
 [JsonSerializable(typeof(AdminListResponse))]
 [JsonSerializable(typeof(AdminRoleResponse))]
+[JsonSerializable(typeof(EffectiveLandingDiagnosticResponse))]
+[JsonSerializable(typeof(LandingResolutionCandidateTraceDto))]
 [JsonSerializable(typeof(List<AdminListResponse>))]
+// Account
+[JsonSerializable(typeof(AccountPreferencesDto))]
+[JsonSerializable(typeof(StartupPreferenceEntryDto))]
+// Navigation & Menu
+[JsonSerializable(typeof(AuthorizedNavigationResponse))]
+[JsonSerializable(typeof(WorkspaceMenuGroup))]
+[JsonSerializable(typeof(MenuItemResponse))]
+[JsonSerializable(typeof(LandingResolutionDto))]
+[JsonSerializable(typeof(AuthorizedRouteDescriptor))]
+[JsonSerializable(typeof(AuthorizedRoutesResponse))]
+[JsonSerializable(typeof(WorkspaceStub))]
 // Role
 [JsonSerializable(typeof(RoleResponse))]
 [JsonSerializable(typeof(RoleListItemResponse))]

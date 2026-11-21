@@ -13,19 +13,51 @@ public sealed class SubscriptionStatusProvider : ISubscriptionStatusProvider
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IEditionRepository _editionRepo;
+    private readonly FeatureCache? _featureCache;
 
     public SubscriptionStatusProvider(
         ISubscriptionRepository subscriptionRepo,
-        IEditionRepository editionRepo
+        IEditionRepository editionRepo,
+        FeatureCache? featureCache = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
         _editionRepo = editionRepo;
+        _featureCache = featureCache;
     }
 
     public async Task<TenantSubscriptionInfo?> GetTenantSubscriptionInfoAsync(
         Guid tenantId,
         CancellationToken ct = default
+    )
+    {
+        if (_featureCache is null)
+            return await LoadTenantSubscriptionInfoAsync(tenantId, ct);
+
+        if (_featureCache.TryGetSubscriptionStatus(tenantId, out var cached))
+            return cached;
+
+        var gate = _featureCache.GetSubscriptionLock(tenantId);
+        await gate.WaitAsync(ct);
+        try
+        {
+            if (_featureCache.TryGetSubscriptionStatus(tenantId, out cached))
+                return cached;
+
+            var version = _featureCache.CaptureVersion(tenantId);
+            var resolved = await LoadTenantSubscriptionInfoAsync(tenantId, ct);
+            _featureCache.TrySetSubscriptionStatusIfUnchanged(tenantId, resolved, version);
+            return resolved;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<TenantSubscriptionInfo?> LoadTenantSubscriptionInfoAsync(
+        Guid tenantId,
+        CancellationToken ct
     )
     {
         // Get the most relevant subscription (active/trialing/pending/past-due first)
@@ -38,7 +70,8 @@ public sealed class SubscriptionStatusProvider : ISubscriptionStatusProvider
         if (subscription == null)
             return null;
 
-        var edition = await _editionRepo.GetByIdAsync(subscription.EditionId, ct);
+        var edition =
+            subscription.Edition ?? await _editionRepo.GetByIdAsync(subscription.EditionId, ct);
         var gracePeriodDays = edition?.GracePeriodDays ?? 0;
 
         string? gracePhase = null;

@@ -167,6 +167,7 @@ public sealed class CachingBehavior<TRequest, TResponse> : IPipelineBehavior<TRe
                     // Runs after IdempotencyBehavior commits so FeatureChecker never re-caches
                     // pre-commit rows from concurrent or post-handler READ COMMITTED scopes.
                     featureCacheInvalidator.InvalidateAll();
+                    await _cache.RemoveByPrefixAsync("AuthorizedNavigation:", cancellationToken);
                 }
 
                 _logger.LogDebug("Invalidated cache prefix: {Prefix}*", prefix);
@@ -191,8 +192,9 @@ public sealed class CachingBehavior<TRequest, TResponse> : IPipelineBehavior<TRe
             : _currentUser.IsAdmin ? "admin"
             : "user";
         var hierarchyScope = _currentUser.IncludeChildTenants ? "hierarchy" : "own";
+        var membershipScope = _currentUser.IsMembershipContext ? "1" : "0";
 
-        return $"{cacheKey}::scope:t={tenantScope};u={userScope};a={actorScope};h={hierarchyScope}";
+        return $"{cacheKey}::scope:t={tenantScope};u={userScope};a={actorScope};h={hierarchyScope};m={membershipScope}";
     }
 }
 

@@ -55,9 +55,6 @@ public sealed partial class AdminLoginCommandHandler
     private readonly IAuditService _auditService;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ITenantPasswordValidator _tenantPasswordValidator;
-    private readonly IWorkspaceRepository _workspaceRepository;
-    private readonly IMenuItemRepository _menuItemRepository;
-    private readonly IRoleMenuItemRepository _roleMenuItemRepository;
     private readonly ILocalizer _l;
     private readonly IMapper _mapper;
     private readonly ILogger<AdminLoginCommandHandler> _logger;
@@ -102,9 +99,9 @@ public sealed partial class AdminLoginCommandHandler
         _auditService = auditService;
         _subscriptionStatusProvider = subscriptionStatusProvider;
         _tenantPasswordValidator = tenantPasswordValidator;
-        _workspaceRepository = workspaceRepository;
-        _menuItemRepository = menuItemRepository;
-        _roleMenuItemRepository = roleMenuItemRepository;
+        _ = workspaceRepository;
+        _ = menuItemRepository;
+        _ = roleMenuItemRepository;
         _l = localizer;
         _mapper = mapper;
         _logger = logger;

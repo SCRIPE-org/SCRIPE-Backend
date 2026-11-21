@@ -17,6 +17,9 @@ public sealed class MenuAccessEvaluationService : IMenuAccessEvaluationService
     private readonly IAdminRepository? _adminRepository;
     private readonly IAdminPermissionCache? _permissionCache;
     private readonly IMenuAccessEvaluator? _evaluator;
+    private readonly ITenantMembershipRepository? _membershipRepository;
+    private readonly IRoleRepository? _roleRepository;
+    private readonly ITenantHierarchyService? _tenantHierarchyService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="MenuAccessEvaluationService"/>.
@@ -30,7 +33,10 @@ public sealed class MenuAccessEvaluationService : IMenuAccessEvaluationService
         ITenantMenuOverrideRepository? overrideRepository = null,
         IAdminRepository? adminRepository = null,
         IAdminPermissionCache? permissionCache = null,
-        IMenuAccessEvaluator? evaluator = null
+        IMenuAccessEvaluator? evaluator = null,
+        ITenantMembershipRepository? membershipRepository = null,
+        IRoleRepository? roleRepository = null,
+        ITenantHierarchyService? tenantHierarchyService = null
     )
     {
         _currentUser = currentUser;
@@ -42,6 +48,9 @@ public sealed class MenuAccessEvaluationService : IMenuAccessEvaluationService
         _adminRepository = adminRepository;
         _permissionCache = permissionCache;
         _evaluator = evaluator;
+        _membershipRepository = membershipRepository;
+        _roleRepository = roleRepository;
+        _tenantHierarchyService = tenantHierarchyService;
     }
 
     /// <inheritdoc />
@@ -67,7 +76,11 @@ public sealed class MenuAccessEvaluationService : IMenuAccessEvaluationService
             adminRepository: _adminRepository,
             permissionCache: _permissionCache,
             evaluator: _evaluator,
-            ct: ct
+            ct: ct,
+            isMembershipContext: _currentUser.IsMembershipContext,
+            membershipRepository: _membershipRepository,
+            roleRepository: _roleRepository,
+            tenantHierarchyService: _tenantHierarchyService
         );
     }
 }

@@ -18,6 +18,7 @@ public static class DependencyInjection
         // Register role audit service
         services.AddScoped<IRoleAuditService, RoleAuditService>();
         services.AddScoped<LandingTargetValidator>();
+        services.AddScoped<AdminLandingResolutionService>();
         services.AddScoped<
             Identity.Application.Queries.Menu.IMenuAccessEvaluator,
             Identity.Application.Queries.Menu.MenuAccessEvaluator

@@ -22,5 +22,9 @@ public sealed record QrSessionStatusResponse(
     Identity.Application.DTOs.Admin.AdminResponse? UserProfile,
     string? DefaultRedirectPath,
     [property: JsonIgnore] string? RefreshToken = null,
-    [property: JsonIgnore] bool StaySignedIn = false
+    [property: JsonIgnore] bool StaySignedIn = false,
+    string? SubscriptionStatus = null,
+    string? GracePhase = null,
+    string? EditionName = null,
+    bool MustChangePassword = false
 );

@@ -4,6 +4,8 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.DTOs.Account;
+using Identity.Application.Queries.Menu;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Account;
@@ -18,6 +20,8 @@ public sealed class GetAccountPreferencesQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly ILocalizer _l;
+    private readonly AdminLandingResolutionService? _landingResolutionService;
+    private readonly IMenuAccessEvaluationService? _menuEvaluationService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetAccountPreferencesQueryHandler"/>.
@@ -25,12 +29,16 @@ public sealed class GetAccountPreferencesQueryHandler
     public GetAccountPreferencesQueryHandler(
         ICurrentUser currentUser,
         ISovereignAccountRepository sovereignRepository,
-        ILocalizer localizer
+        ILocalizer localizer,
+        AdminLandingResolutionService? landingResolutionService = null,
+        IMenuAccessEvaluationService? menuEvaluationService = null
     )
     {
         _currentUser = currentUser;
         _sovereignRepository = sovereignRepository;
         _l = localizer;
+        _landingResolutionService = landingResolutionService;
+        _menuEvaluationService = menuEvaluationService;
     }
 
     /// <summary>
@@ -57,6 +65,52 @@ public sealed class GetAccountPreferencesQueryHandler
                 contextKey
             );
 
+        var isStartupTargetEnforcedByRole = false;
+        string? enforcingRoleName = null;
+        var startupTargetFallbackActive = false;
+        string? startupTargetFallbackReason = null;
+
+        if (_landingResolutionService is not null && _menuEvaluationService is not null)
+        {
+            var evaluation = await _menuEvaluationService.EvaluateForCurrentUserAsync(ct);
+            var effectiveTenantId =
+                _currentUser.ContextTenantId
+                ?? _currentUser.ClaimTenantId
+                ?? _currentUser.TenantId;
+            var landing = await _landingResolutionService.ResolveAsync(
+                evaluation,
+                pref,
+                _currentUser,
+                effectiveTenantId,
+                includeCandidateTrace: false
+            );
+
+            isStartupTargetEnforcedByRole = landing.IsEnforced;
+            enforcingRoleName = landing.IsEnforced ? landing.EnforcingRoleName : null;
+
+            var hasSavedPreference =
+                !string.IsNullOrWhiteSpace(activeStartupTarget)
+                && !string.Equals(
+                    activeStartupTarget,
+                    "default",
+                    StringComparison.OrdinalIgnoreCase
+                );
+            if (
+                !landing.IsEnforced
+                && hasSavedPreference
+                && !string.Equals(
+                    landing.SourceReason,
+                    "AdminPreference",
+                    StringComparison.OrdinalIgnoreCase
+                )
+                && landing.WasFallbackApplied
+            )
+            {
+                startupTargetFallbackActive = true;
+                startupTargetFallbackReason = landing.FallbackReason;
+            }
+        }
+
         return new AccountPreferencesDto(
             pref?.SchemaVersion ?? 5,
             pref?.ThemeMode ?? "dark",
@@ -75,7 +129,11 @@ public sealed class GetAccountPreferencesQueryHandler
             presets,
             pref?.RowVersion,
             ActiveStartupTarget: activeStartupTarget,
-            ActiveContextKey: contextKey
+            ActiveContextKey: contextKey,
+            IsStartupTargetEnforcedByRole: isStartupTargetEnforcedByRole,
+            EnforcingRoleName: enforcingRoleName,
+            StartupTargetFallbackActive: startupTargetFallbackActive,
+            StartupTargetFallbackReason: startupTargetFallbackReason
         );
     }
 

@@ -355,4 +355,74 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
         loginResult.Value.RequiresWorkspaceSelection.Should().BeFalse();
         loginResult.Value.AccessToken.Should().Be("plat-access");
     }
+
+    [Fact]
+    public async Task Handle_ReturnsPendingPaymentSubscriptionStatus_WhenTenantSubscriptionIsPendingPayment()
+    {
+        const string rawToken = "pending-payment-token";
+        var tokenHash = HashToken(rawToken);
+        var tenantId = Guid.NewGuid();
+        var subscriptionProvider = Substitute.For<ISubscriptionStatusProvider>();
+        subscriptionProvider
+            .GetTenantSubscriptionInfoAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(new TenantSubscriptionInfo("PendingPayment", "sports-pro", null, null, 0));
+
+        var handler = new VerifyMagicLinkLoginCommandHandler(
+            _adminRepository,
+            _refreshTokenRepository,
+            _jwtService,
+            _unitOfWork,
+            _adminSecurityService,
+            _permissionCache,
+            _idEncryption,
+            _localizer,
+            _mapper,
+            _twoFactorTickets,
+            subscriptionProvider
+        );
+
+        var admin = new Admin
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Username = "pending-admin",
+            Email = "pending@example.test",
+            IsActive = true,
+            IsAccountActivated = true,
+            Tenant = new Tenant
+            {
+                Id = tenantId,
+                Code = "PEND",
+                Name = "Pending Co",
+                IsActive = true,
+            },
+            MagicLinkTokenHash = tokenHash,
+            MagicLinkTokenExpiry = DateTime.UtcNow.AddMinutes(5),
+        };
+
+        _adminRepository
+            .GetAllByMagicLinkTokenHashAsync(tokenHash, Arg.Any<CancellationToken>())
+            .Returns([admin]);
+        _adminRepository
+            .TryConsumeMagicLinkTokenAsync(tokenHash, Arg.Any<CancellationToken>())
+            .Returns(1);
+        _adminRepository
+            .GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>())
+            .Returns(admin);
+        _adminSecurityService.ExtractTokenData(admin).Returns(EmptyTokenData(tenantId));
+        _jwtService
+            .GenerateAdminToken(admin.Id, admin.Username, tenantId, "", false)
+            .Returns("pending-access");
+        _jwtService.GenerateRefreshToken().Returns("pending-refresh");
+
+        var result = await handler.Handle(
+            new VerifyMagicLinkLoginCommand(rawToken),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.SubscriptionStatus.Should().Be("PendingPayment");
+        result.Value.EditionName.Should().Be("sports-pro");
+        result.Value.DefaultRedirectPath.Should().Be("/");
+    }
 }

@@ -140,6 +140,7 @@ public static class ObservabilityConfiguration
                     metrics
                         .SetResourceBuilder(resourceBuilder)
                         .AddMeter(ScripeDiagnostics.ServiceName)
+                        .AddMeter("SCRIPE.Identity.Navigation")
                         .AddMeter(AstraFlowTelemetryNames.MeterName) // "AstraFlow" Meter
                         .AddAspNetCoreInstrumentation()
                         .AddHttpClientInstrumentation()

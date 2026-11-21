@@ -154,4 +154,14 @@ public interface IRoleRepository : IRepository<Role, Guid>
         string newMenuTarget,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Retrieves an active non-deleted role matching <paramref name="code"/> for a specific tenant or
+    /// system-wide platform role (preferring the tenant-scoped role), ignoring ambient query filters.
+    /// </summary>
+    Task<Role?> GetByCodeForTenantOrSystemAsync(
+        string code,
+        Guid tenantId,
+        CancellationToken ct = default
+    );
 }

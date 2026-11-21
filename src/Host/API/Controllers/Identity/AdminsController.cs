@@ -142,6 +142,29 @@ public sealed partial class AdminsController : ControllerBase
     }
 
     /// <summary>
+    /// Diagnostic endpoint returning an administrator's resolved post-login landing decision
+    /// and candidate role trace for a target context.
+    /// </summary>
+    /// <param name="id">The encrypted administrator identifier.</param>
+    /// <param name="tenantContextId">Optional encrypted tenant identifier to simulate context switching.</param>
+    /// <returns>Explainability diagnostics containing landing resolution and candidate traces.</returns>
+    [HttpGet("{id}/effective-landing")]
+    [PermissionRequired("admins.view")]
+    [ProducesResponseType(typeof(EffectiveLandingDiagnosticResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetEffectiveLanding(
+        string id,
+        [FromQuery] string? tenantContextId = null
+    )
+    {
+        var result = await _mediator.Send(
+            new GetAdminEffectiveLandingQuery(id, tenantContextId)
+        );
+
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
     /// Stream all admins matching the filter as Server-Sent Events (NDJSON).
     /// Uses AstraFlow.Mediator IStreamQuery for zero-buffer, cancellation-aware streaming.
     /// Each SSE event is one AdminListResponse JSON object.

@@ -49,6 +49,18 @@ public sealed partial class MenuAccessEvaluator
         }
 
         var tenantId = context.EffectiveTenantId.Value;
+        var enabledFlags = await context.FeatureChecker.GetEnabledFlagsAsync(
+            tenantId,
+            allFlags,
+            ct
+        );
+        if (enabledFlags is ISet<string>)
+        {
+            unlocked.UnionWith(enabledFlags);
+            return unlocked;
+        }
+
+        // Preserve compatibility with test mocks that only stubbed IsEnabledAsync.
         foreach (var flag in allFlags)
         {
             if (await context.FeatureChecker.IsEnabledAsync(tenantId, flag, ct))

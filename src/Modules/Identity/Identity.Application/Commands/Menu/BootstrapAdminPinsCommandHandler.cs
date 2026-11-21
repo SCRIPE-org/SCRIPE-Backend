@@ -29,6 +29,7 @@ public sealed class BootstrapAdminPinsCommandHandler
     private readonly IAdminWorkspacePinRepository _pinRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IFeatureChecker _featureChecker;
+    private readonly ICacheService? _cacheService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="BootstrapAdminPinsCommandHandler"/> class.
@@ -39,7 +40,8 @@ public sealed class BootstrapAdminPinsCommandHandler
         IMenuItemRepository menuItemRepository,
         IAdminWorkspacePinRepository pinRepository,
         IIdentityUnitOfWork unitOfWork,
-        IFeatureChecker featureChecker
+        IFeatureChecker featureChecker,
+        ICacheService? cacheService = null
     )
     {
         _currentUser = currentUser;
@@ -48,6 +50,7 @@ public sealed class BootstrapAdminPinsCommandHandler
         _pinRepository = pinRepository;
         _unitOfWork = unitOfWork;
         _featureChecker = featureChecker;
+        _cacheService = cacheService;
     }
 
     /// <summary>
@@ -163,6 +166,14 @@ public sealed class BootstrapAdminPinsCommandHandler
         {
             await _pinRepository.AddAsync(newPin, ct);
             await _unitOfWork.SaveChangesAsync(ct);
+
+            if (_cacheService is not null)
+            {
+                await _cacheService.RemoveByPrefixAsync("Workspaces:", ct);
+                await _cacheService.RemoveByPrefixAsync("AuthorizedNavigation:", ct);
+                await _cacheService.RemoveByPrefixAsync("MenuItems:", ct);
+            }
+
             return true;
         }
         catch (Exception ex) when (IsDuplicateKeyException(ex))

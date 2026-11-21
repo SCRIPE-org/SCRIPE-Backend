@@ -56,6 +56,17 @@ public sealed class NavigationTestWebApplicationFactory : WebApplicationFactory<
             "SCRIPE_SeedDatabase__ScripeTenantAdminInitialPassword",
             "IntegrationTest!2026"
         );
+        if (
+            string.IsNullOrWhiteSpace(
+                Environment.GetEnvironmentVariable("SCRIPE_Security__InternalApiKey")
+            )
+        )
+        {
+            Environment.SetEnvironmentVariable(
+                "SCRIPE_Security__InternalApiKey",
+                "navigation-integration-test-internal-key-min-32chars"
+            );
+        }
 
         _dbContainer = string.IsNullOrWhiteSpace(_externalConnectionString)
             ? new PostgreSqlBuilder("postgres:16-alpine").WithDatabase("scripe_test").Build()

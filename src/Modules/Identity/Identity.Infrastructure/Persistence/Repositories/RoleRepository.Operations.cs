@@ -252,4 +252,28 @@ public partial class RoleRepository
 
         return roles.Count;
     }
+
+    /// <inheritdoc />
+    public async Task<Role?> GetByCodeForTenantOrSystemAsync(
+        string code,
+        Guid tenantId,
+        CancellationToken ct = default
+    )
+    {
+        if (string.IsNullOrWhiteSpace(code))
+            return null;
+
+        var trimmed = code.Trim();
+        return await DbSet
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(r =>
+                !r.IsDeleted
+                && r.IsActive
+                && r.Code == trimmed
+                && (r.TenantId == tenantId || (r.TenantId == null && r.IsSystem))
+            )
+            .OrderBy(r => r.TenantId == tenantId ? 0 : 1)
+            .FirstOrDefaultAsync(ct);
+    }
 }

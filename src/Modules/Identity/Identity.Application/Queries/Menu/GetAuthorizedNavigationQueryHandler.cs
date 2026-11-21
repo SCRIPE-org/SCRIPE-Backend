@@ -2,12 +2,15 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Identity.Application.DTOs.Menu;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Identity.Application.Queries.Menu;
 
 /// <summary>
-/// Handles <see cref="GetAuthorizedNavigationQuery"/> via the shared <see cref="IMenuAccessEvaluator"/>.
+/// Handles <see cref="GetAuthorizedNavigationQuery"/> via the shared <see cref="IMenuAccessEvaluator"/>
+/// and <see cref="AdminLandingResolutionService"/>.
 /// </summary>
 public sealed partial class GetAuthorizedNavigationQueryHandler
     : IRequestHandler<GetAuthorizedNavigationQuery, Result<AuthorizedNavigationResponse>>
@@ -23,6 +26,12 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
     private readonly IAdminWorkspacePinRepository _pinRepository;
     private readonly IAdminPermissionCache? _permissionCache;
     private readonly IMenuAccessEvaluator? _evaluator;
+    private readonly AdminLandingResolutionService? _landingResolutionService;
+    private readonly ISovereignAccountRepository? _sovereignRepository;
+    private readonly ITenantMembershipRepository? _membershipRepository;
+    private readonly IRoleRepository? _roleRepository;
+    private readonly ITenantHierarchyService? _tenantHierarchyService;
+    private readonly ISubscriptionStatusProvider? _subscriptionStatusProvider;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetAuthorizedNavigationQueryHandler"/>.
@@ -38,7 +47,13 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
         IIdEncryptionService idEncryption,
         IAdminWorkspacePinRepository pinRepository,
         IAdminPermissionCache? permissionCache = null,
-        IMenuAccessEvaluator? evaluator = null
+        IMenuAccessEvaluator? evaluator = null,
+        AdminLandingResolutionService? landingResolutionService = null,
+        ISovereignAccountRepository? sovereignRepository = null,
+        ITenantMembershipRepository? membershipRepository = null,
+        IRoleRepository? roleRepository = null,
+        ITenantHierarchyService? tenantHierarchyService = null,
+        ISubscriptionStatusProvider? subscriptionStatusProvider = null
     )
     {
         _menuItemRepository = menuItemRepository;
@@ -52,10 +67,16 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
         _pinRepository = pinRepository;
         _permissionCache = permissionCache;
         _evaluator = evaluator;
+        _landingResolutionService = landingResolutionService;
+        _sovereignRepository = sovereignRepository;
+        _membershipRepository = membershipRepository;
+        _roleRepository = roleRepository;
+        _tenantHierarchyService = tenantHierarchyService;
+        _subscriptionStatusProvider = subscriptionStatusProvider;
     }
 
     /// <summary>
-    /// Builds authorized sidebar navigation groups and trees for the active admin and context.
+    /// Builds authorized sidebar navigation groups, trees, routes, and resolved landing metadata.
     /// </summary>
     public async Task<Result<AuthorizedNavigationResponse>> Handle(
         GetAuthorizedNavigationQuery request,
@@ -81,7 +102,11 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
             adminRepository: _adminRepository,
             permissionCache: _permissionCache,
             evaluator: _evaluator,
-            ct: ct
+            ct: ct,
+            isMembershipContext: _currentUser.IsMembershipContext,
+            membershipRepository: _membershipRepository,
+            roleRepository: _roleRepository,
+            tenantHierarchyService: _tenantHierarchyService
         );
 
         var pins =
@@ -99,10 +124,61 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
                 request.WorkspaceKey,
                 pinDict,
                 adminPermissions,
-                bypassesPbac
+                bypassesPbac,
+                adminTenantId.HasValue
             );
         }
 
-        return BuildBootstrapResponse(evaluation, pinDict, adminPermissions, bypassesPbac);
+        var preference =
+            _currentUser.Id is Guid prefAdminId && _sovereignRepository is not null
+                ? await _sovereignRepository.GetPreferenceReadOnlyAsync(prefAdminId, ct)
+                : null;
+
+        var mustChangePassword =
+            string.Equals(
+                _currentUser.GetClaim("mcp"),
+                "true",
+                StringComparison.OrdinalIgnoreCase
+            )
+            || evaluation.LoadedAdmin?.MustChangePassword == true;
+
+        string? subscriptionStatus = null;
+        if (
+            adminTenantId.HasValue
+            && (_currentUser.IsMembershipContext || !bypassesPbac)
+            && _subscriptionStatusProvider is not null
+        )
+        {
+            var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
+                adminTenantId.Value,
+                ct
+            );
+            subscriptionStatus = subInfo?.Status;
+        }
+
+        var resolver =
+            _landingResolutionService
+            ?? new AdminLandingResolutionService(
+                NullLogger<AdminLandingResolutionService>.Instance
+            );
+        var landing = await resolver.ResolveAsync(
+            evaluation,
+            preference,
+            _currentUser,
+            adminTenantId,
+            includeCandidateTrace: false,
+            redirectPath: request.Redirect,
+            mustChangePassword: mustChangePassword,
+            subscriptionStatus: subscriptionStatus
+        );
+
+        return BuildBootstrapResponse(
+            evaluation,
+            pinDict,
+            adminPermissions,
+            bypassesPbac,
+            adminTenantId.HasValue,
+            landing
+        );
     }
 }

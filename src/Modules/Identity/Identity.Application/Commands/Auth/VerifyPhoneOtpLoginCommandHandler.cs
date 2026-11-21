@@ -87,7 +87,8 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
             permissionCache,
             mapper,
             twoFactorTickets,
-            localizer
+            localizer,
+            subscriptionStatusProvider
         );
     }
 
