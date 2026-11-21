@@ -1,9 +1,6 @@
 ﻿namespace Entitlements.Application.DTOs;
 
 /// <summary>Response DTO for edition details (includes full prices array).</summary>
-/// <summary>
-/// Represents the EditionResponse type.
-/// </summary>
 public sealed record EditionResponse(
     string Id,
     string Name,
@@ -49,9 +46,6 @@ public sealed record EditionResponse(
 );
 
 /// <summary>Response DTO for edition list items.</summary>
-/// <summary>
-/// Represents the EditionListResponse type.
-/// </summary>
 public sealed record EditionListResponse(
     string Id,
     string Name,
@@ -85,9 +79,6 @@ public sealed record EditionListResponse(
 );
 
 /// <summary>DTO for a single feature value within an edition.</summary>
-/// <summary>
-/// Represents the EditionFeatureDto type.
-/// </summary>
 public sealed record EditionFeatureDto(
     string FeatureId,
     string FeatureName,

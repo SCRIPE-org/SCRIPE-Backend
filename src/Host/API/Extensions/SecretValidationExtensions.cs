@@ -1,21 +1,23 @@
+using Core.Infrastructure.Security;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Json;
 
 namespace API.Extensions;
 
 /// <summary>
-/// S0.16: Startup secret validation.
+/// Startup secret validation.
 ///
 /// .NET IConfiguration automatically overlays environment variables:
-///   • Jwt__Secret       → overrides Jwt:Secret
-///   • IdEncryption__Key  → overrides IdEncryption:Key
-///   • Database__ConnectionString → overrides Database:ConnectionString
-///   • Email__Pass        → overrides Email:Pass
-///   • Csrf__Secret        → overrides Csrf:Secret
-///   • SignupSecurity__HmacKey → overrides SignupSecurity:HmacKey
-///   • Verification__VerifierKey → overrides Verification:VerifierKey
+///   • Jwt__Secret                  → overrides Jwt:Secret
+///   • IdEncryption__Key            → overrides IdEncryption:Key
+///   • Database__ConnectionString   → overrides Database:ConnectionString
+///   • Email__Pass                  → overrides Email:Pass
+///   • Csrf__Secret                 → overrides Csrf:Secret
+///   • SignupSecurity__HmacKey      → overrides SignupSecurity:HmacKey
+///   • Verification__VerifierKey    → overrides Verification:VerifierKey
+///   • Security__InternalApiKey     → overrides Security:InternalApiKey
 ///
-/// In development: appsettings.json values are used directly.
+/// In development: appsettings.json / appsettings.Development.json values are used directly.
 /// In production (Render): set env vars in Render dashboard → they auto-override.
 ///
 /// This class validates that production environments don't use placeholder secrets.
@@ -231,6 +233,36 @@ public static class SecretValidationExtensions
         {
             errors.Add(
                 "SignupSecurity:HmacKey is present in appsettings.Production.json. Move it to an external secret provider and rotate it if it was shared."
+            );
+        }
+
+        // ─── Internal Service API Key ────────────────────────────────
+        var internalApiKey = config[InternalServiceOnlyFilter.InternalApiKeyConfigPath];
+        if (string.IsNullOrWhiteSpace(internalApiKey))
+        {
+            errors.Add(
+                "Security:InternalApiKey is not configured. "
+                    + "Set the 'Security__InternalApiKey' environment variable."
+            );
+        }
+        else if (InternalApiKeyProvider.IsKnownDevelopmentOrPlaceholderKey(internalApiKey))
+        {
+            errors.Add(
+                "Security:InternalApiKey contains a development or placeholder value. "
+                    + "Set the 'Security__InternalApiKey' environment variable to a real secret (min 32 chars)."
+            );
+        }
+        else if (internalApiKey.Length < 32)
+        {
+            errors.Add(
+                $"Security:InternalApiKey is too short ({internalApiKey.Length} chars). "
+                    + "Must be at least 32 characters for HMAC-SHA256."
+            );
+        }
+        else if (InternalApiKeyProvider.IsConfiguredInProductionAppSettings(builder.Configuration))
+        {
+            errors.Add(
+                "Security:InternalApiKey is present in appsettings.Production.json. Move it to an external secret provider and rotate it if it was shared."
             );
         }
 

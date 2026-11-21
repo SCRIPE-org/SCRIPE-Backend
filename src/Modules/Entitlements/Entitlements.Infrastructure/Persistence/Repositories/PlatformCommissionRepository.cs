@@ -17,6 +17,11 @@ public class PlatformCommissionRepository
 {
     private readonly ITenantInfoResolver? _tenantInfoResolver;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="PlatformCommissionRepository"/>.
+    /// </summary>
+    /// <param name="context">Entitlements database context.</param>
+    /// <param name="tenantInfoResolver">Optional cross-module resolver used to exclude internal tenants from commission totals and payouts.</param>
     public PlatformCommissionRepository(
         EntitlementsDbContext context,
         ITenantInfoResolver? tenantInfoResolver = null

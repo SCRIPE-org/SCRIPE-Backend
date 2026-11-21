@@ -23,6 +23,9 @@ public static class ScripeInternalSubscriptionSeeder
     /// Ensures the internal <c>SCRIPE</c> tenant holds exactly one active <c>Lifetime</c>
     /// subscription on <c>scripe-internal</c>, provisions quota counters, and invalidates feature cache.
     /// </summary>
+    /// <param name="serviceProvider">Root service provider used to create a seeding scope.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task representing the asynchronous seeding operation.</returns>
     public static async Task SeedAsync(
         IServiceProvider serviceProvider,
         CancellationToken ct = default

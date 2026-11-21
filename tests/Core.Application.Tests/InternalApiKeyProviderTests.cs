@@ -52,20 +52,90 @@ public sealed class InternalApiKeyProviderTests
             .Should()
             .Throw<InvalidOperationException>();
 
-    [Fact]
-    public void NonDevelopmentRejectsPublicDefaultKey() =>
+    [Theory]
+    [InlineData("Production", "")]
+    [InlineData("Production", "   ")]
+    [InlineData("Production", InternalApiKeyProvider.DevelopmentDefault)]
+    [InlineData("Production", "SCRIPE_DEV_INTERNAL_KEY_change_me_in_every_deployed_environment")]
+    [InlineData("Production", "change-this-internal-api-key-placeholder-min-32-chars")]
+    [InlineData("Production", "REPLACE_WITH_YOUR_LONG_RANDOM_SECRET_32_CHARS_MINIMUM")]
+    [InlineData("Staging", "SCRIPE_DEV_INTERNAL_KEY_change_me_in_every_deployed_environment")]
+    [InlineData(null, InternalApiKeyProvider.DevelopmentDefault)]
+    public void NonDevelopmentRejectsBlankDevAndPlaceholderKeys(string? env, string key) =>
         FluentActions
-            .Invoking(() =>
-                WithEnv(
-                    "Production",
-                    () =>
-                        InternalApiKeyProvider.Resolve(
-                            Config(InternalApiKeyProvider.DevelopmentDefault)
-                        )
-                )
-            )
+            .Invoking(() => WithEnv(env, () => InternalApiKeyProvider.Resolve(Config(key))))
             .Should()
             .Throw<InvalidOperationException>();
+
+    [Fact]
+    public void NonDevelopmentRejectsKeyConfiguredInProductionAppSettingsFileEvenWhenOverridden()
+    {
+        var directory = Path.Combine(
+            Path.GetTempPath(),
+            $"scripe-internal-key-{Guid.NewGuid():N}"
+        );
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, "appsettings.Production.json");
+        File.WriteAllText(
+            path,
+            """{"Security":{"InternalApiKey":"SCRIPE_DEV_INTERNAL_KEY_change_me_in_every_deployed_environment"}}"""
+        );
+
+        try
+        {
+            var config = new ConfigurationBuilder()
+                .AddJsonFile(path, optional: false, reloadOnChange: false)
+                .AddInMemoryCollection(
+                    new Dictionary<string, string?>
+                    {
+                        ["Security:InternalApiKey"] = "env-override-unique-secret-key-at-least-32-chars",
+                    }
+                )
+                .Build();
+
+            FluentActions
+                .Invoking(() => WithEnv("Production", () => InternalApiKeyProvider.Resolve(config)))
+                .Should()
+                .Throw<InvalidOperationException>();
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void NonDevelopmentAcceptsEmptyKeyInProductionAppSettingsFileWhenOverridden()
+    {
+        var directory = Path.Combine(
+            Path.GetTempPath(),
+            $"scripe-internal-key-{Guid.NewGuid():N}"
+        );
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, "appsettings.Production.json");
+        File.WriteAllText(path, """{"Security":{"InternalApiKey":""}}""");
+
+        try
+        {
+            var config = new ConfigurationBuilder()
+                .AddJsonFile(path, optional: false, reloadOnChange: false)
+                .AddInMemoryCollection(
+                    new Dictionary<string, string?>
+                    {
+                        ["Security:InternalApiKey"] = "env-override-unique-secret-key-at-least-32-chars",
+                    }
+                )
+                .Build();
+
+            WithEnv("Production", () => InternalApiKeyProvider.Resolve(config))
+                .Should()
+                .Be("env-override-unique-secret-key-at-least-32-chars");
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
 
     [Fact]
     public void ConfiguredUniqueKeyIsReturnedEverywhere()

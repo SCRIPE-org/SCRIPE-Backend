@@ -17,6 +17,11 @@ public class TenantStripeAccountRepository
 {
     private readonly ITenantInfoResolver? _tenantInfoResolver;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="TenantStripeAccountRepository"/>.
+    /// </summary>
+    /// <param name="context">Entitlements database context.</param>
+    /// <param name="tenantInfoResolver">Optional cross-module resolver used to exclude internal tenants from Stripe Connect account listings.</param>
     public TenantStripeAccountRepository(
         EntitlementsDbContext context,
         ITenantInfoResolver? tenantInfoResolver = null

@@ -27,14 +27,16 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 /// <c>GET /api/v1/Invoices</c> return every tenant's invoices.
 /// </para>
 /// </remarks>
-/// <summary>
-/// Represents the InvoiceRepository type.
-/// </summary>
 public class InvoiceRepository : IInvoiceRepository
 {
     private readonly EntitlementsDbContext _db;
     private readonly ITenantInfoResolver? _tenantInfoResolver;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="InvoiceRepository"/>.
+    /// </summary>
+    /// <param name="db">Entitlements database context.</param>
+    /// <param name="tenantInfoResolver">Optional cross-module resolver used to exclude internal tenants from commercial invoice queries.</param>
     public InvoiceRepository(
         EntitlementsDbContext db,
         ITenantInfoResolver? tenantInfoResolver = null

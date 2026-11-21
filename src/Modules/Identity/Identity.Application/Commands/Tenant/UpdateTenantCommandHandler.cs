@@ -26,6 +26,14 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateTenantCommandHandler"/>.
     /// </summary>
+    /// <param name="tenantRepository">Tenant repository.</param>
+    /// <param name="idEncryption">Identifier encryption service.</param>
+    /// <param name="unitOfWork">Identity unit of work.</param>
+    /// <param name="dataScopeService">Tenant data-scope resolver.</param>
+    /// <param name="permissionCache">Admin permission cache invalidated on deactivation.</param>
+    /// <param name="currentUser">Authenticated caller context.</param>
+    /// <param name="localizer">Localized message provider.</param>
+    /// <param name="guardianService">Optional guardian policy service protecting internal tenants.</param>
     public UpdateTenantCommandHandler(
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
@@ -48,8 +56,12 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
     }
 
     /// <summary>
-    /// Updates profile metadata, region, timezone, and activation status of an existing tenant.
+    /// Updates profile metadata, region, timezone, and activation status of an existing tenant,
+    /// while preserving immutability of deactivation, country code, and time zone on internal workspaces.
     /// </summary>
+    /// <param name="request">The tenant update command payload.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A <see cref="Result"/> indicating success or the authorization/validation error.</returns>
     public async Task<Result> Handle(UpdateTenantCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);
@@ -102,7 +114,10 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
             }
         }
 
-        if ((tenant.IsInternal || tenant.Id == InternalTenantConstants.ScripeTenantId) && !request.IsActive)
+        var isInternalTenant =
+            tenant.IsInternal || tenant.Id == InternalTenantConstants.ScripeTenantId;
+
+        if (isInternalTenant && !request.IsActive)
         {
             if (_guardianService is not null)
             {
@@ -118,6 +133,34 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
             return Error.Forbidden(ErrorCodes.Forbidden, _l["tenant.internalDeactivateForbidden"]);
         }
 
+        var normalizedCountryCode = request.CountryCode?.Trim().ToUpperInvariant();
+        var normalizedTimeZone = request.TimeZone?.Trim();
+
+        if (isInternalTenant)
+        {
+            var currentCountryCode = tenant.CountryCode?.Trim().ToUpperInvariant();
+            var countryChanged =
+                normalizedCountryCode is not null
+                && !string.Equals(
+                    normalizedCountryCode,
+                    currentCountryCode,
+                    StringComparison.Ordinal
+                );
+
+            var currentTimeZone = tenant.TimeZone?.Trim();
+            var timeZoneChanged =
+                normalizedTimeZone is not null
+                && !string.Equals(normalizedTimeZone, currentTimeZone, StringComparison.Ordinal);
+
+            if (countryChanged || timeZoneChanged)
+            {
+                return Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    _l["tenant.internalLocaleImmutable"]
+                );
+            }
+        }
+
         // GAP-M5 FIX: Track whether IsActive is being turned OFF so we can invalidate the
         // permission cache immediately after saving. Without this, deactivated-tenant admins
         // can keep making API requests until their current permission cache entries expire
@@ -127,10 +170,10 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         tenant.Name = request.Name;
         tenant.Description = request.Description;
         tenant.Address = request.Address;
-        if (request.CountryCode is not null)
-            tenant.CountryCode = request.CountryCode.ToUpperInvariant();
-        if (request.TimeZone is not null)
-            tenant.TimeZone = request.TimeZone;
+        if (normalizedCountryCode is not null)
+            tenant.CountryCode = normalizedCountryCode;
+        if (normalizedTimeZone is not null)
+            tenant.TimeZone = normalizedTimeZone;
         tenant.IsActive = request.IsActive;
         tenant.AdvanceRowVersion();
 

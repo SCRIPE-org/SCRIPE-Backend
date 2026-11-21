@@ -27,6 +27,7 @@ public sealed class SecretValidationExtensionsTests
                 ["Database:ConnectionString"] = "Host=localhost;Database=test",
                 ["Csrf:Secret"] = "unit-test-csrf-secret-with-at-least-32-chars",
                 ["SignupSecurity:HmacKey"] = "unit-test-signup-secret-with-at-least-32-chars",
+                ["Security:InternalApiKey"] = "unit-test-internal-api-key-with-at-least-32-chars",
                 ["Verification:VerifierKey"] = verifierKey,
                 ["Email:Mode"] = "Dev",
             }
@@ -298,6 +299,7 @@ public sealed class SecretValidationExtensionsTests
                     CustomFields = new { EncryptionKey = "" },
                     Jwt = new { Secret = "" },
                     Verification = new { VerifierKey = "" },
+                    Security = new { InternalApiKey = "" },
                 }
             )
         );
@@ -310,6 +312,7 @@ public sealed class SecretValidationExtensionsTests
                 ["Database:ConnectionString"] = "Host=env-db;Database=scripe;Username=u;Password=p",
                 ["Csrf:Secret"] = "unit-test-environment-csrf-secret-32-chars",
                 ["SignupSecurity:HmacKey"] = "unit-test-environment-signup-key-32-chars",
+                ["Security:InternalApiKey"] = "unit-test-environment-internal-api-key-32-chars",
                 ["Verification:VerifierKey"] = "unit-test-environment-otp-verifier-key-32-chars",
             }
         );
@@ -441,6 +444,117 @@ public sealed class SecretValidationExtensionsTests
             exception.Message.Should().Contain("Paymob:ApiKey");
             exception.Message.Should().Contain("Paymob:HmacSecret");
             exception.Message.Should().Contain("Database:Modules:CRM:ConnectionString");
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Verifies that missing, empty, or whitespace-only <c>Security:InternalApiKey</c> values fail production validation.
+    /// </summary>
+    /// <param name="internalApiKey">The missing or blank key value under test.</param>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("                                ")]
+    public void ValidateProductionSecrets_RejectsMissingOrBlankInternalApiKey(string? internalApiKey)
+    {
+        var builder = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        builder.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?> { ["Security:InternalApiKey"] = internalApiKey }
+        );
+
+        var act = () => builder.ValidateProductionSecrets();
+
+        act.Should()
+            .Throw<InvalidOperationException>()
+            .WithMessage("*Security__InternalApiKey*");
+    }
+
+    /// <summary>
+    /// Verifies that known development and placeholder <c>Security:InternalApiKey</c> values fail production validation.
+    /// </summary>
+    /// <param name="internalApiKey">The disallowed development or placeholder key value under test.</param>
+    [Theory]
+    [InlineData("SCRIPE_DEV_INTERNAL_KEY_not_for_production")]
+    [InlineData("SCRIPE_DEV_INTERNAL_KEY_change_me_in_every_deployed_environment")]
+    [InlineData("change-this-internal-api-key-placeholder-min-32-chars")]
+    [InlineData("REPLACE_WITH_YOUR_LONG_RANDOM_SECRET_32_CHARS_MINIMUM")]
+    public void ValidateProductionSecrets_RejectsKnownDevAndPlaceholderInternalApiKeys(
+        string internalApiKey
+    )
+    {
+        var builder = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        builder.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?> { ["Security:InternalApiKey"] = internalApiKey }
+        );
+
+        var act = () => builder.ValidateProductionSecrets();
+
+        act.Should()
+            .Throw<InvalidOperationException>()
+            .WithMessage("*Security:InternalApiKey contains a development or placeholder value*");
+    }
+
+    /// <summary>
+    /// Verifies that <c>Security:InternalApiKey</c> values shorter than 32 characters fail production validation.
+    /// </summary>
+    [Fact]
+    public void ValidateProductionSecrets_RejectsShortInternalApiKey()
+    {
+        var builder = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        builder.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?> { ["Security:InternalApiKey"] = "too-short-internal-key" }
+        );
+
+        var act = () => builder.ValidateProductionSecrets();
+
+        act.Should()
+            .Throw<InvalidOperationException>()
+            .WithMessage("*Security:InternalApiKey is too short*");
+    }
+
+    /// <summary>
+    /// Verifies that any non-empty <c>Security:InternalApiKey</c> in <c>appsettings.Production.json</c>
+    /// fails production validation even when overridden by environment configuration.
+    /// </summary>
+    /// <param name="fileValue">The non-empty value placed in <c>appsettings.Production.json</c>.</param>
+    [Theory]
+    [InlineData("unit-test-plaintext-internal-api-key-32-characters")]
+    [InlineData("SCRIPE_DEV_INTERNAL_KEY_change_me_in_every_deployed_environment")]
+    [InlineData("change-this-internal-api-key-placeholder-min-32-chars")]
+    public void ValidateProductionSecrets_RejectsInternalApiKeyInProductionSettingsFileEvenWhenOverridden(
+        string fileValue
+    )
+    {
+        var builder = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        var directory = Path.Combine(
+            Path.GetTempPath(),
+            $"scripe-secret-validation-{Guid.NewGuid():N}"
+        );
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, "appsettings.Production.json");
+        File.WriteAllText(
+            path,
+            JsonSerializer.Serialize(new { Security = new { InternalApiKey = fileValue } })
+        );
+        builder.Configuration.AddJsonFile(path, optional: false, reloadOnChange: false);
+        builder.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["Security:InternalApiKey"] = "unit-test-environment-internal-api-key-32-chars",
+            }
+        );
+
+        try
+        {
+            var act = () => builder.ValidateProductionSecrets();
+
+            act.Should()
+                .Throw<InvalidOperationException>()
+                .WithMessage("*Security:InternalApiKey is present in appsettings.Production.json*");
         }
         finally
         {

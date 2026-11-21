@@ -49,7 +49,8 @@
     "internalDeactivateForbidden": "Internal company workspaces cannot be deactivated.",
     "internalRollbackForbidden": "Internal company workspaces cannot be rolled back.",
     "internalPermissionsProtected": "Internal company workspace permissions are managed by the platform internal edition and cannot be overwritten directly.",
-    "internalDomainProtected": "Primary and auto-generated domains of an internal company workspace cannot be removed."
+    "internalDomainProtected": "Primary and auto-generated domains of an internal company workspace cannot be removed.",
+    "internalLocaleImmutable": "Country code and time zone of an internal company workspace are fixed and cannot be modified."
   },
   "menu": {
     "systemSlugImmutable": "The slug of a built-in system menu item cannot be modified.",

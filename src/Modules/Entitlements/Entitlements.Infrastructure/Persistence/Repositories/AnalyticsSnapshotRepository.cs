@@ -15,6 +15,11 @@ public class AnalyticsSnapshotRepository : IAnalyticsSnapshotRepository
     private readonly EntitlementsDbContext _db;
     private readonly ITenantInfoResolver? _tenantInfoResolver;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="AnalyticsSnapshotRepository"/>.
+    /// </summary>
+    /// <param name="db">Entitlements database context.</param>
+    /// <param name="tenantInfoResolver">Optional cross-module resolver used to exclude internal tenants from platform aggregates.</param>
     public AnalyticsSnapshotRepository(
         EntitlementsDbContext db,
         ITenantInfoResolver? tenantInfoResolver = null

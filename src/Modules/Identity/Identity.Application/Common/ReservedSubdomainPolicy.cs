@@ -146,6 +146,8 @@ public static partial class ReservedSubdomainPolicy
     /// Normalizes a subdomain candidate using Unicode NFKC compatibility decomposition,
     /// trimming whitespace, and converting to lowercase invariant.
     /// </summary>
+    /// <param name="candidate">Raw subdomain or tenant code candidate, or <c>null</c>.</param>
+    /// <returns>The NFKC-normalized, trimmed, lowercase invariant string (or empty string if <c>null</c>).</returns>
     public static string Normalize(string? candidate) =>
         (candidate ?? string.Empty)
             .Normalize(NormalizationForm.FormKC)
@@ -156,6 +158,9 @@ public static partial class ReservedSubdomainPolicy
     /// Validates whether a subdomain candidate matches 3-<paramref name="maxLength"/> lowercase
     /// alphanumeric characters or single hyphens, with no leading, trailing, or consecutive hyphens.
     /// </summary>
+    /// <param name="candidate">Subdomain or tenant code candidate to validate.</param>
+    /// <param name="maxLength">Maximum permitted normalized character length (must be at least 3; defaults to 30).</param>
+    /// <returns><c>true</c> if the normalized candidate satisfies format rules; otherwise, <c>false</c>.</returns>
     public static bool IsValidFormat(string? candidate, int maxLength = 30)
     {
         if (maxLength < 3 || string.IsNullOrWhiteSpace(candidate))
@@ -180,6 +185,9 @@ public static partial class ReservedSubdomainPolicy
     /// Returns <c>true</c> when <paramref name="candidate"/> is blank, matches any built-in reserved word,
     /// or matches any entry configured under <c>Signup:ReservedSubdomains</c>.
     /// </summary>
+    /// <param name="candidate">Subdomain or tenant code candidate to check.</param>
+    /// <param name="configuration">Optional configuration source supplying additional <c>Signup:ReservedSubdomains</c> entries.</param>
+    /// <returns><c>true</c> if the candidate is blank or reserved; otherwise, <c>false</c>.</returns>
     public static bool IsReserved(string? candidate, IConfiguration? configuration = null)
     {
         var normalized = Normalize(candidate);
@@ -218,6 +226,8 @@ public static partial class ReservedSubdomainPolicy
     /// Builds the effective case-insensitive reserved set by unioning <see cref="BuiltInReserved"/>
     /// with any non-empty entries configured under <c>Signup:ReservedSubdomains</c>.
     /// </summary>
+    /// <param name="configuration">Optional configuration source supplying additional <c>Signup:ReservedSubdomains</c> entries.</param>
+    /// <returns>A case-insensitive read-only set of all reserved subdomains and tenant codes.</returns>
     public static IReadOnlySet<string> GetReservedSet(IConfiguration? configuration = null)
     {
         var configured = configuration?.GetSection(ConfigSectionPath).Get<string[]>();

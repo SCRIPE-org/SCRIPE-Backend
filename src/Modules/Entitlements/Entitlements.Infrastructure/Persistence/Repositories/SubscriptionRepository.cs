@@ -17,6 +17,11 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
 {
     private readonly ITenantInfoResolver? _tenantInfoResolver;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="SubscriptionRepository"/>.
+    /// </summary>
+    /// <param name="context">Entitlements database context.</param>
+    /// <param name="tenantInfoResolver">Optional cross-module resolver used to exclude internal tenants from commercial subscription metrics.</param>
     public SubscriptionRepository(
         EntitlementsDbContext context,
         ITenantInfoResolver? tenantInfoResolver = null

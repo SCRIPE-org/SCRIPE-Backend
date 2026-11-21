@@ -176,6 +176,194 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
     }
 
     /// <summary>
+    /// Verifies that changing <c>CountryCode</c> or <c>TimeZone</c> on an internal tenant returns
+    /// <see cref="ErrorType.Forbidden"/> and preserves existing locale settings without saving.
+    /// </summary>
+    /// <param name="countryCode">The candidate <c>CountryCode</c> update payload.</param>
+    /// <param name="timeZone">The candidate <c>TimeZone</c> update payload.</param>
+    /// <param name="useScripeIdWithCustomerKind">
+    /// When <c>true</c>, verifies protection by <see cref="InternalTenantConstants.ScripeTenantId"/> even if
+    /// <see cref="Tenant.Kind"/> were not <see cref="TenantKind.Internal"/>.
+    /// </param>
+    [Theory]
+    [InlineData("SA", null, false)]
+    [InlineData("us", null, false)]
+    [InlineData("", null, false)]
+    [InlineData(null, "Asia/Riyadh", false)]
+    [InlineData(null, "UTC", false)]
+    [InlineData(null, "", false)]
+    [InlineData("AE", "Asia/Dubai", true)]
+    public async Task UpdateTenant_ChangingCountryCodeOrTimeZoneOnInternalTenant_ReturnsForbidden(
+        string? countryCode,
+        string? timeZone,
+        bool useScripeIdWithCustomerKind
+    )
+    {
+        var internalTenant = BuildInternalTenant();
+        if (useScripeIdWithCustomerKind)
+        {
+            internalTenant.Kind = TenantKind.Customer;
+        }
+        else
+        {
+            internalTenant.Id = Guid.NewGuid();
+        }
+
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo.GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>()).Returns(internalTenant);
+
+        var dataScope = Substitute.For<IDataScopeService>();
+        dataScope
+            .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)null);
+
+        var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
+
+        var handler = new UpdateTenantCommandHandler(
+            tenantRepo,
+            _enc,
+            unitOfWork,
+            dataScope,
+            Substitute.For<IAdminPermissionCache>(),
+            PlatformRootUser(),
+            CreateLocalizer()
+        );
+
+        var result = await handler.Handle(
+            new UpdateTenantCommand(
+                _enc.Encrypt(internalTenant.Id),
+                "SCRIPE",
+                "desc",
+                "addr",
+                IsActive: true,
+                CountryCode: countryCode,
+                TimeZone: timeZone
+            ),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Type.Should().Be(ErrorType.Forbidden);
+        result.Error.Message.Should().Be("tenant.internalLocaleImmutable");
+        internalTenant.CountryCode.Should().Be(InternalTenantConstants.ScripeCountryCode);
+        internalTenant.TimeZone.Should().Be(InternalTenantConstants.ScripeTimeZone);
+        await unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
+    }
+
+    /// <summary>
+    /// Verifies that updating profile metadata on an internal tenant with <c>IsActive = true</c> succeeds
+    /// when <c>CountryCode</c> and <c>TimeZone</c> are omitted or match the existing normalized values.
+    /// </summary>
+    /// <param name="countryCode">The omitted or matching <c>CountryCode</c> value.</param>
+    /// <param name="timeZone">The omitted or matching <c>TimeZone</c> value.</param>
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("EG", "Africa/Cairo")]
+    [InlineData(" eg ", " Africa/Cairo ")]
+    public async Task UpdateTenant_MatchingOrNullLocaleOnInternalTenant_AllowsProfileUpdate(
+        string? countryCode,
+        string? timeZone
+    )
+    {
+        var internalTenant = BuildInternalTenant();
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo.GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>()).Returns(internalTenant);
+
+        var dataScope = Substitute.For<IDataScopeService>();
+        dataScope
+            .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)null);
+
+        var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
+
+        var handler = new UpdateTenantCommandHandler(
+            tenantRepo,
+            _enc,
+            unitOfWork,
+            dataScope,
+            Substitute.For<IAdminPermissionCache>(),
+            PlatformRootUser(),
+            CreateLocalizer()
+        );
+
+        var result = await handler.Handle(
+            new UpdateTenantCommand(
+                _enc.Encrypt(internalTenant.Id),
+                "SCRIPE HQ",
+                "Updated description",
+                "Cairo HQ",
+                IsActive: true,
+                CountryCode: countryCode,
+                TimeZone: timeZone
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        internalTenant.Name.Should().Be("SCRIPE HQ");
+        internalTenant.Description.Should().Be("Updated description");
+        internalTenant.Address.Should().Be("Cairo HQ");
+        internalTenant.CountryCode.Should().Be(InternalTenantConstants.ScripeCountryCode);
+        internalTenant.TimeZone.Should().Be(InternalTenantConstants.ScripeTimeZone);
+        await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// Verifies that commercial tenants can still update <c>CountryCode</c> and <c>TimeZone</c> normally.
+    /// </summary>
+    [Fact]
+    public async Task UpdateTenant_ChangingLocaleOnCommercialTenant_Succeeds()
+    {
+        var commercialTenant = new Tenant
+        {
+            Id = Guid.NewGuid(),
+            Name = "Al Ahly",
+            Code = "AHLY",
+            Kind = TenantKind.Customer,
+            CountryCode = "EG",
+            TimeZone = "Africa/Cairo",
+            IsActive = true,
+        };
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo.GetByIdAsync(commercialTenant.Id, Arg.Any<CancellationToken>()).Returns(commercialTenant);
+
+        var dataScope = Substitute.For<IDataScopeService>();
+        dataScope
+            .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)null);
+
+        var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
+
+        var handler = new UpdateTenantCommandHandler(
+            tenantRepo,
+            _enc,
+            unitOfWork,
+            dataScope,
+            Substitute.For<IAdminPermissionCache>(),
+            PlatformRootUser(),
+            CreateLocalizer()
+        );
+
+        var result = await handler.Handle(
+            new UpdateTenantCommand(
+                _enc.Encrypt(commercialTenant.Id),
+                "Al Ahly Global",
+                null,
+                null,
+                IsActive: true,
+                CountryCode: " ae ",
+                TimeZone: " Asia/Dubai "
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        commercialTenant.CountryCode.Should().Be("AE");
+        commercialTenant.TimeZone.Should().Be("Asia/Dubai");
+        await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
     /// Verifies that rolling back tenant creation for an internal tenant is forbidden and leaves the workspace intact.
     /// </summary>
     [Fact]

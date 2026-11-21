@@ -46,6 +46,10 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
         Environment.SetEnvironmentVariable("SCRIPE_Email__Mode", "Dev");
         Environment.SetEnvironmentVariable("SCRIPE_Email__Provider", "Dev");
         Environment.SetEnvironmentVariable("SCRIPE_BackgroundJobs__Enabled", "false");
+        Environment.SetEnvironmentVariable(
+            "SCRIPE_Security__InternalApiKey",
+            "integration-test-internal-api-key-0123456789abcdef"
+        );
     }
 
     public string ConnectionString =>
