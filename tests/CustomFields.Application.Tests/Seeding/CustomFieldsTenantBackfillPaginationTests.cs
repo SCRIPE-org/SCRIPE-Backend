@@ -112,9 +112,10 @@ public sealed class CustomFieldsTenantBackfillPaginationTests
         services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
         services.AddSingleton<ITenantInfoResolver>(resolver);
         services.AddSingleton(provisioner);
-        services.AddScoped<CustomFieldsDbContext>(_ =>
-            new SqlServerCustomFieldsDbContext(options, new DatabaseOptions())
-        );
+        services.AddScoped<CustomFieldsDbContext>(_ => new SqlServerCustomFieldsDbContext(
+            options,
+            new DatabaseOptions()
+        ));
 
         await using var sp = services.BuildServiceProvider();
         var seeder = new CustomFieldsModuleSeeder();
@@ -158,9 +159,10 @@ public sealed class CustomFieldsTenantBackfillPaginationTests
         services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
         services.AddSingleton<ITenantInfoResolver>(resolver);
         services.AddSingleton(provisioner);
-        services.AddScoped<CustomFieldsDbContext>(_ =>
-            new SqlServerCustomFieldsDbContext(options, new DatabaseOptions())
-        );
+        services.AddScoped<CustomFieldsDbContext>(_ => new SqlServerCustomFieldsDbContext(
+            options,
+            new DatabaseOptions()
+        ));
 
         await using var sp = services.BuildServiceProvider();
         var seeder = new CustomFieldsModuleSeeder();

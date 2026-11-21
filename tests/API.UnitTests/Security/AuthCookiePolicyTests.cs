@@ -333,10 +333,7 @@ public sealed class AuthCookiePolicyTests
         services.AddSingleton(env);
         services.AddSingleton<IHostEnvironment>(env);
 
-        var context = new DefaultHttpContext
-        {
-            RequestServices = services.BuildServiceProvider(),
-        };
+        var context = new DefaultHttpContext { RequestServices = services.BuildServiceProvider() };
         context.Request.Method = method;
         context.Request.Path = path;
         context.Response.Body = new MemoryStream();

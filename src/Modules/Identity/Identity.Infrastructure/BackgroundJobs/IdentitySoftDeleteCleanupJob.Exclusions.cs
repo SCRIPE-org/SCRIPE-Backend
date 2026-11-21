@@ -44,9 +44,7 @@ public partial class IdentitySoftDeleteCleanupJob
         if (query is IQueryable<Tenant> tenantQ)
         {
             return (IQueryable<TEntity>)
-                tenantQ.Where(t =>
-                    t.Kind != TenantKind.Internal && !internalIds.Contains(t.Id)
-                );
+                tenantQ.Where(t => t.Kind != TenantKind.Internal && !internalIds.Contains(t.Id));
         }
 
         if (query is IQueryable<Admin> adminQ)
@@ -78,14 +76,12 @@ public partial class IdentitySoftDeleteCleanupJob
 
         if (query is IQueryable<TenantSettings> settingsQ)
         {
-            return (IQueryable<TEntity>)
-                settingsQ.Where(ts => !internalIds.Contains(ts.TenantId));
+            return (IQueryable<TEntity>)settingsQ.Where(ts => !internalIds.Contains(ts.TenantId));
         }
 
         if (query is IQueryable<TenantPermission> tenantPermQ)
         {
-            return (IQueryable<TEntity>)
-                tenantPermQ.Where(tp => !internalIds.Contains(tp.TenantId));
+            return (IQueryable<TEntity>)tenantPermQ.Where(tp => !internalIds.Contains(tp.TenantId));
         }
 
         if (query is IQueryable<TenantMenuOverride> menuOverrideQ)

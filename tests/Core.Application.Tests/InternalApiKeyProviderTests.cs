@@ -70,10 +70,7 @@ public sealed class InternalApiKeyProviderTests
     [Fact]
     public void NonDevelopmentRejectsKeyConfiguredInProductionAppSettingsFileEvenWhenOverridden()
     {
-        var directory = Path.Combine(
-            Path.GetTempPath(),
-            $"scripe-internal-key-{Guid.NewGuid():N}"
-        );
+        var directory = Path.Combine(Path.GetTempPath(), $"scripe-internal-key-{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, "appsettings.Production.json");
         File.WriteAllText(
@@ -88,7 +85,8 @@ public sealed class InternalApiKeyProviderTests
                 .AddInMemoryCollection(
                     new Dictionary<string, string?>
                     {
-                        ["Security:InternalApiKey"] = "env-override-unique-secret-key-at-least-32-chars",
+                        ["Security:InternalApiKey"] =
+                            "env-override-unique-secret-key-at-least-32-chars",
                     }
                 )
                 .Build();
@@ -107,10 +105,7 @@ public sealed class InternalApiKeyProviderTests
     [Fact]
     public void NonDevelopmentAcceptsEmptyKeyInProductionAppSettingsFileWhenOverridden()
     {
-        var directory = Path.Combine(
-            Path.GetTempPath(),
-            $"scripe-internal-key-{Guid.NewGuid():N}"
-        );
+        var directory = Path.Combine(Path.GetTempPath(), $"scripe-internal-key-{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, "appsettings.Production.json");
         File.WriteAllText(path, """{"Security":{"InternalApiKey":""}}""");
@@ -122,7 +117,8 @@ public sealed class InternalApiKeyProviderTests
                 .AddInMemoryCollection(
                     new Dictionary<string, string?>
                     {
-                        ["Security:InternalApiKey"] = "env-override-unique-secret-key-at-least-32-chars",
+                        ["Security:InternalApiKey"] =
+                            "env-override-unique-secret-key-at-least-32-chars",
                     }
                 )
                 .Build();

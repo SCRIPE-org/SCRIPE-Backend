@@ -46,7 +46,9 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
     {
         var internalIds = await GetInternalIdsListAsync(ct);
         var query = AsNoTrackingIgnoreFilters()
-            .Where(s => !s.IsDeleted && (s.Edition == null || s.Edition.Scope != EditionScope.Internal));
+            .Where(s =>
+                !s.IsDeleted && (s.Edition == null || s.Edition.Scope != EditionScope.Internal)
+            );
 
         if (internalIds.Count > 0)
             query = query.Where(s => !internalIds.Contains(s.TenantId));

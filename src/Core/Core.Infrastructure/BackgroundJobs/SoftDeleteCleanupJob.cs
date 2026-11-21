@@ -188,10 +188,7 @@ public abstract partial class SoftDeleteCleanupJob<TContext> : RecurringJobBase
 
         query = await ApplyPurgeExclusionsAsync(query, ct);
 
-        return await query
-            .OrderBy(e => e.DeletedAt)
-            .Take(Options.BatchSize)
-            .ExecuteDeleteAsync(ct);
+        return await query.OrderBy(e => e.DeletedAt).Take(Options.BatchSize).ExecuteDeleteAsync(ct);
     }
 
     /// <summary>

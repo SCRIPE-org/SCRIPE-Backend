@@ -350,7 +350,8 @@ public class DevSeedExhaustiveVerificationTests
         scripeAdmin.Should().NotBeNull();
         scripeAdmin!.MustChangePassword.Should().BeFalse();
         scripeAdmin.IsProtected.Should().BeTrue();
-        BCrypt.Net.BCrypt.Verify(DevSeedConstants.DefaultPassword, scripeAdmin.PasswordHash)
+        BCrypt
+            .Net.BCrypt.Verify(DevSeedConstants.DefaultPassword, scripeAdmin.PasswordHash)
             .Should()
             .BeTrue();
 

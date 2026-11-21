@@ -37,19 +37,14 @@ public sealed class CrmTenantBackfillPaginationTests
         )
         {
             var set = tenantIds.ToHashSet();
-            return Task.FromResult(
-                _tenants.Where(t => set.Contains(t.Id)).ToDictionary(t => t.Id)
-            );
+            return Task.FromResult(_tenants.Where(t => set.Contains(t.Id)).ToDictionary(t => t.Id));
         }
 
         public Task<IReadOnlyList<TenantBasicInfo>> SearchAsync(
             string? search,
             int maxResults = 50,
             CancellationToken ct = default
-        ) =>
-            Task.FromResult<IReadOnlyList<TenantBasicInfo>>(
-                _tenants.Take(maxResults).ToList()
-            );
+        ) => Task.FromResult<IReadOnlyList<TenantBasicInfo>>(_tenants.Take(maxResults).ToList());
 
         public Task<TenantBasicInfo?> GetByCodeAsync(string code, CancellationToken ct = default) =>
             Task.FromResult(
@@ -97,9 +92,10 @@ public sealed class CrmTenantBackfillPaginationTests
         var services = new ServiceCollection();
         services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
         services.AddSingleton<ITenantInfoResolver>(resolver);
-        services.AddScoped<CRMDbContext>(_ =>
-            new SqlServerCRMDbContext(options, new DatabaseOptions())
-        );
+        services.AddScoped<CRMDbContext>(_ => new SqlServerCRMDbContext(
+            options,
+            new DatabaseOptions()
+        ));
 
         await using var sp = services.BuildServiceProvider();
         var seeder = new CRMModuleSeeder();
@@ -119,9 +115,7 @@ public sealed class CrmTenantBackfillPaginationTests
             firstRunPipelineCount.Should().BeGreaterThanOrEqualTo(totalTenants);
 
             // Customize one tenant's settings to prove re-seeding preserves admin customizations
-            var firstSettings = await verifyCtx
-                .TenantSettings.IgnoreQueryFilters()
-                .FirstAsync();
+            var firstSettings = await verifyCtx.TenantSettings.IgnoreQueryFilters().FirstAsync();
             firstSettings.BaseCurrencyCode = "EUR";
             await verifyCtx.SaveChangesAsync();
         }
@@ -137,7 +131,11 @@ public sealed class CrmTenantBackfillPaginationTests
             (await verifyCtx.TenantSettings.IgnoreQueryFilters().CountAsync())
                 .Should()
                 .Be(totalTenants);
-            (await verifyCtx.TenantSettings.IgnoreQueryFilters().CountAsync(s => s.BaseCurrencyCode == "EUR"))
+            (
+                await verifyCtx
+                    .TenantSettings.IgnoreQueryFilters()
+                    .CountAsync(s => s.BaseCurrencyCode == "EUR")
+            )
                 .Should()
                 .Be(1);
         }
@@ -160,15 +158,18 @@ public sealed class CrmTenantBackfillPaginationTests
         var services = new ServiceCollection();
         services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
         services.AddSingleton<ITenantInfoResolver>(resolver);
-        services.AddScoped<CRMDbContext>(_ =>
-            new SqlServerCRMDbContext(options, new DatabaseOptions())
-        );
+        services.AddScoped<CRMDbContext>(_ => new SqlServerCRMDbContext(
+            options,
+            new DatabaseOptions()
+        ));
 
         await using var sp = services.BuildServiceProvider();
         var seeder = new CRMModuleSeeder();
 
         var act = async () => await seeder.SeedAsync(sp);
 
-        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Simulated tenant resolver failure*");
+        await act.Should()
+            .ThrowAsync<InvalidOperationException>()
+            .WithMessage("*Simulated tenant resolver failure*");
     }
 }

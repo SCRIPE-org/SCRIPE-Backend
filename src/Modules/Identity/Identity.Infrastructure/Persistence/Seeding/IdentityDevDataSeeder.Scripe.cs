@@ -25,7 +25,12 @@ public partial class IdentityDevDataSeeder
 
         await EnsureScripeInternalTenantAndSettingsAsync(context, scripeTenantId, utcNow, ct);
         await EnsureScripePrimaryDomainAsync(context, scripeTenantId, utcNow, ct);
-        var superRoleId = await EnsureScripeSuperAdminRoleAsync(context, scripeTenantId, utcNow, ct);
+        var superRoleId = await EnsureScripeSuperAdminRoleAsync(
+            context,
+            scripeTenantId,
+            utcNow,
+            ct
+        );
         var scripeAdminId = await EnsureScripeBootstrapAdminUnlockedAsync(
             context,
             scripeTenantId,
@@ -124,8 +129,7 @@ public partial class IdentityDevDataSeeder
             if (string.IsNullOrWhiteSpace(tenant.TimeZone))
                 tenant.TimeZone = InternalTenantConstants.ScripeTimeZone;
             if (string.IsNullOrWhiteSpace(tenant.Description))
-                tenant.Description =
-                    "SCRIPE Internal Sovereign Workspace & Product Dogfooding HQ";
+                tenant.Description = "SCRIPE Internal Sovereign Workspace & Product Dogfooding HQ";
             if (string.IsNullOrWhiteSpace(tenant.Address))
                 tenant.Address = "Cairo Technology & Sports Innovation Hub, Egypt";
             tenant.EditionName = InternalTenantConstants.ScripeInternalEditionName;

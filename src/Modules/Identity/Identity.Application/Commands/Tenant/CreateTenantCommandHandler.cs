@@ -119,10 +119,7 @@ public sealed partial class CreateTenantCommandHandler
 
         if (!ReservedSubdomainPolicy.IsValidFormat(normalizedSubdomain, maxLength: 63))
         {
-            return Error.Validation(
-                ErrorCodes.InvalidFormat,
-                _l["signup.subdomainInvalidFormat"]
-            );
+            return Error.Validation(ErrorCodes.InvalidFormat, _l["signup.subdomainInvalidFormat"]);
         }
 
         if (ReservedSubdomainPolicy.IsReserved(normalizedSubdomain, _configuration))

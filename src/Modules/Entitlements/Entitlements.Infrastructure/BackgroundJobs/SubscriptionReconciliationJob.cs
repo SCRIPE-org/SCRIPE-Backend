@@ -83,8 +83,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
             var urlResolver = scope.ServiceProvider.GetRequiredService<ITenantUrlResolver>();
             var dunningRepo =
                 scope.ServiceProvider.GetRequiredService<IDunningNotificationRepository>();
-            var tenantInfoResolver =
-                scope.ServiceProvider.GetService<ITenantInfoResolver>();
+            var tenantInfoResolver = scope.ServiceProvider.GetService<ITenantInfoResolver>();
 
             var internalTenantIds = new HashSet<Guid> { InternalTenantConstants.ScripeTenantId };
             if (tenantInfoResolver is not null)

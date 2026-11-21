@@ -85,7 +85,10 @@ public sealed partial class Fido2PasskeyService
         if (authority.EndsWith('/'))
             authority = authority[..^1];
 
-        if (authority.Contains('/', StringComparison.Ordinal) || !authority.StartsWith("*.", StringComparison.Ordinal))
+        if (
+            authority.Contains('/', StringComparison.Ordinal)
+            || !authority.StartsWith("*.", StringComparison.Ordinal)
+        )
             return false;
 
         var hostAndPort = authority[2..];
@@ -98,7 +101,12 @@ public sealed partial class Fido2PasskeyService
             var portPart = hostAndPort[(colonIdx + 1)..];
             if (
                 string.IsNullOrEmpty(portPart)
-                || !int.TryParse(portPart, NumberStyles.None, CultureInfo.InvariantCulture, out port)
+                || !int.TryParse(
+                    portPart,
+                    NumberStyles.None,
+                    CultureInfo.InvariantCulture,
+                    out port
+                )
                 || port < 1
                 || port > 65535
             )
@@ -115,14 +123,24 @@ public sealed partial class Fido2PasskeyService
         if (!IsValidHostName(baseHost))
             return false;
 
-        if (!string.Equals(baseHost, "localhost", StringComparison.Ordinal) && !baseHost.Contains('.', StringComparison.Ordinal))
+        if (
+            !string.Equals(baseHost, "localhost", StringComparison.Ordinal)
+            && !baseHost.Contains('.', StringComparison.Ordinal)
+        )
             return false;
 
-        if (scheme == Uri.UriSchemeHttp && (!allowHttpLocalhost || !string.Equals(baseHost, "localhost", StringComparison.Ordinal)))
+        if (
+            scheme == Uri.UriSchemeHttp
+            && (
+                !allowHttpLocalhost
+                || !string.Equals(baseHost, "localhost", StringComparison.Ordinal)
+            )
+        )
             return false;
 
         var defaultPort = scheme == Uri.UriSchemeHttps ? 443 : 80;
-        normalizedPattern = port == defaultPort ? $"{scheme}://*.{baseHost}" : $"{scheme}://*.{baseHost}:{port}";
+        normalizedPattern =
+            port == defaultPort ? $"{scheme}://*.{baseHost}" : $"{scheme}://*.{baseHost}:{port}";
         return true;
     }
 
@@ -164,7 +182,11 @@ public sealed partial class Fido2PasskeyService
         if (authority.EndsWith(':') || !Uri.TryCreate(candidate, UriKind.Absolute, out var uri))
             return false;
 
-        if (!string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
+        if (
+            !string.IsNullOrEmpty(uri.UserInfo)
+            || !string.IsNullOrEmpty(uri.Query)
+            || !string.IsNullOrEmpty(uri.Fragment)
+        )
             return false;
 
         if (!string.Equals(uri.AbsolutePath, "/", StringComparison.Ordinal))
@@ -178,7 +200,10 @@ public sealed partial class Fido2PasskeyService
         if (!IsLoopbackHost(host) && !IsValidHostName(host))
             return false;
 
-        if (scheme == Uri.UriSchemeHttp && (!allowHttpLocalhost || !IsPermittedHttpLocalhostHost(host)))
+        if (
+            scheme == Uri.UriSchemeHttp
+            && (!allowHttpLocalhost || !IsPermittedHttpLocalhostHost(host))
+        )
             return false;
 
         port = uri.Port;
@@ -196,7 +221,10 @@ public sealed partial class Fido2PasskeyService
         )
             return false;
 
-        if (!Uri.TryCreate(referer, UriKind.Absolute, out var uri) || !string.IsNullOrEmpty(uri.UserInfo))
+        if (
+            !Uri.TryCreate(referer, UriKind.Absolute, out var uri)
+            || !string.IsNullOrEmpty(uri.UserInfo)
+        )
             return false;
 
         var scheme = uri.Scheme.ToLowerInvariant();
@@ -225,7 +253,10 @@ public sealed partial class Fido2PasskeyService
             return true;
 
         const string localhostSuffix = ".localhost";
-        if (!host.EndsWith(localhostSuffix, StringComparison.Ordinal) || host.Length <= localhostSuffix.Length)
+        if (
+            !host.EndsWith(localhostSuffix, StringComparison.Ordinal)
+            || host.Length <= localhostSuffix.Length
+        )
             return false;
 
         var label = host[..^localhostSuffix.Length];

@@ -109,7 +109,9 @@ public static class CrmSettingsSeeder
             var chunkIds = chunk.Distinct().ToArray();
             var existingByTenant = await context
                 .TenantSettings.IgnoreQueryFilters()
-                .Where(s => s.TenantId.HasValue && chunkIds.Contains(s.TenantId.Value) && !s.IsDeleted)
+                .Where(s =>
+                    s.TenantId.HasValue && chunkIds.Contains(s.TenantId.Value) && !s.IsDeleted
+                )
                 .ToDictionaryAsync(s => s.TenantId!.Value, ct);
 
             var changed = false;

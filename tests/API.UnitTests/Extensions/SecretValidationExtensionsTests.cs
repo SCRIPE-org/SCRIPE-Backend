@@ -228,10 +228,17 @@ public sealed class SecretValidationExtensionsTests
                 {
                     GeoIp = new { OriginVerificationSecret = "cf_sec_plain_test_value" },
                     Csrf = new { Secret = "plain-csrf-secret-value-at-least-32-characters" },
-                    SignupSecurity = new { HmacKey = "plain-signup-hmac-key-value-at-least-32-chars" },
+                    SignupSecurity = new
+                    {
+                        HmacKey = "plain-signup-hmac-key-value-at-least-32-chars",
+                    },
                     Database = new { ConnectionString = "Host=prod.db;Password=plain-pass;" },
                     IdEncryption = new { Key = "plain-id-encryption-key-at-least-32-chars" },
-                    BlobStorage = new { AwsAccessKey = "AKIATESTACCESSKEY", AwsSecretKey = "plain-aws-secret" },
+                    BlobStorage = new
+                    {
+                        AwsAccessKey = "AKIATESTACCESSKEY",
+                        AwsSecretKey = "plain-aws-secret",
+                    },
                     CustomFields = new { EncryptionKey = "plain-custom-fields-key-32-characters" },
                 }
             )
@@ -459,7 +466,9 @@ public sealed class SecretValidationExtensionsTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("                                ")]
-    public void ValidateProductionSecrets_RejectsMissingOrBlankInternalApiKey(string? internalApiKey)
+    public void ValidateProductionSecrets_RejectsMissingOrBlankInternalApiKey(
+        string? internalApiKey
+    )
     {
         var builder = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
         builder.Configuration.AddInMemoryCollection(
@@ -468,9 +477,7 @@ public sealed class SecretValidationExtensionsTests
 
         var act = () => builder.ValidateProductionSecrets();
 
-        act.Should()
-            .Throw<InvalidOperationException>()
-            .WithMessage("*Security__InternalApiKey*");
+        act.Should().Throw<InvalidOperationException>().WithMessage("*Security__InternalApiKey*");
     }
 
     /// <summary>
@@ -506,7 +513,10 @@ public sealed class SecretValidationExtensionsTests
     {
         var builder = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
         builder.Configuration.AddInMemoryCollection(
-            new Dictionary<string, string?> { ["Security:InternalApiKey"] = "too-short-internal-key" }
+            new Dictionary<string, string?>
+            {
+                ["Security:InternalApiKey"] = "too-short-internal-key",
+            }
         );
 
         var act = () => builder.ValidateProductionSecrets();

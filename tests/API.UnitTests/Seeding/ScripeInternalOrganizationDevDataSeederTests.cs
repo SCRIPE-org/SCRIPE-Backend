@@ -34,9 +34,10 @@ public sealed class ScripeInternalOrganizationDevDataSeederTests
 
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddScoped<OrganizationCoreDbContext>(_ =>
-            new SqlServerOrganizationCoreDbContext(options, new DatabaseOptions())
-        );
+        services.AddScoped<OrganizationCoreDbContext>(_ => new SqlServerOrganizationCoreDbContext(
+            options,
+            new DatabaseOptions()
+        ));
 
         await using var sp = services.BuildServiceProvider();
         var seeder = new OrganizationCoreDevDataSeeder();

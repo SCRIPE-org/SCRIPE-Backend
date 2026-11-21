@@ -121,8 +121,8 @@ public sealed class GetTenantHealthScoresQueryHandler
             null,
             ct
         );
-        var allLatestCommercial = allLatest.Items
-            .Where(s => !internalIds.Contains(s.TenantId))
+        var allLatestCommercial = allLatest
+            .Items.Where(s => !internalIds.Contains(s.TenantId))
             .ToList();
         var atRisk = allLatestCommercial.Count(s => s.HealthScore < 40);
         var moderate = allLatestCommercial.Count(s => s.HealthScore >= 40 && s.HealthScore < 80);

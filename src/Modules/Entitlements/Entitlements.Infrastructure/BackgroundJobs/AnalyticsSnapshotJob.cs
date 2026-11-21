@@ -73,17 +73,13 @@ public sealed class AnalyticsSnapshotJob : IAutoRegisteredJob
                 .TenantSubscriptions.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(s =>
-                    !s.IsDeleted
-                    && (s.Edition == null || s.Edition.Scope != EditionScope.Internal)
+                    !s.IsDeleted && (s.Edition == null || s.Edition.Scope != EditionScope.Internal)
                 );
 
             if (internalIds.Count > 0)
                 subQuery = subQuery.Where(s => !internalIds.Contains(s.TenantId));
 
-            var tenantIds = await subQuery
-                .Select(s => s.TenantId)
-                .Distinct()
-                .ToListAsync(ct);
+            var tenantIds = await subQuery.Select(s => s.TenantId).Distinct().ToListAsync(ct);
 
             _logger.LogInformation(
                 "[{JobId}] Found {Count} tenants to process.",

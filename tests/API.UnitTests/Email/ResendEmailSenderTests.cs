@@ -42,6 +42,7 @@ public sealed class ResendEmailSenderTests
             Entries.Add((logLevel, formatter(state, exception)));
         }
     }
+
     private sealed class MockHttpMessageHandler(
         Func<HttpRequestMessage, HttpResponseMessage> handler
     ) : HttpMessageHandler
@@ -384,13 +385,19 @@ public sealed class ResendEmailSenderTests
             }
         );
 
-        var fallbackEntry = devLogger.Entries.Should().ContainSingle(e =>
-            e.Level == LogLevel.Warning && e.Message.Contains("[DEV EMAIL FALLBACK]", StringComparison.Ordinal)
-        ).Subject;
+        var fallbackEntry = devLogger
+            .Entries.Should()
+            .ContainSingle(e =>
+                e.Level == LogLevel.Warning
+                && e.Message.Contains("[DEV EMAIL FALLBACK]", StringComparison.Ordinal)
+            )
+            .Subject;
         fallbackEntry.Message.Should().Contain("Verification Code: 482913 InjectedHeader: evil");
         fallbackEntry.Message.Should().NotContain("\r");
         fallbackEntry.Message.Should().NotContain("\n");
-        devLogger.Entries.Should().OnlyContain(e => !e.Message.Contains('\r') && !e.Message.Contains('\n'));
+        devLogger
+            .Entries.Should()
+            .OnlyContain(e => !e.Message.Contains('\r') && !e.Message.Contains('\n'));
 
         var prodLogger = new CapturingLogger<ResendEmailSender>();
         var prodEnv = Substitute.For<IHostEnvironment>();
@@ -423,10 +430,12 @@ public sealed class ResendEmailSenderTests
             )
         );
         ex.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        prodLogger.Entries.Should().NotContain(e =>
-            e.Message.Contains("[DEV EMAIL FALLBACK]", StringComparison.Ordinal)
-            || e.Message.Contains("Verification Code", StringComparison.Ordinal)
-            || e.Message.Contains("482913", StringComparison.Ordinal)
-        );
+        prodLogger
+            .Entries.Should()
+            .NotContain(e =>
+                e.Message.Contains("[DEV EMAIL FALLBACK]", StringComparison.Ordinal)
+                || e.Message.Contains("Verification Code", StringComparison.Ordinal)
+                || e.Message.Contains("482913", StringComparison.Ordinal)
+            );
     }
 }

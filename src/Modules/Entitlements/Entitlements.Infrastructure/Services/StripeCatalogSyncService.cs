@@ -87,10 +87,7 @@ public sealed class StripeCatalogSyncService : IStripeCatalogSyncService
 
         var eligibleEditions = editions
             .Where(e =>
-                e.IsSelfServiceEnabled
-                && !e.IsContactSalesOnly
-                && !e.IsRetired
-                && !e.IsInternal
+                e.IsSelfServiceEnabled && !e.IsContactSalesOnly && !e.IsRetired && !e.IsInternal
             )
             .ToList();
 

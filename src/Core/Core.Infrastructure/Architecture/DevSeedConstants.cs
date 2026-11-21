@@ -59,14 +59,10 @@ public static class DevSeedConstants
     );
 
     /// <summary>Deterministic Identity admin identifier for the SCRIPE internal demo arena coordinator.</summary>
-    public static readonly Guid ScripeVenueOpsAdminId = new(
-        "10000000-0000-4000-a000-000000000025"
-    );
+    public static readonly Guid ScripeVenueOpsAdminId = new("10000000-0000-4000-a000-000000000025");
 
     /// <summary>Deterministic Identity role identifier for the SCRIPE internal demo arena coordinator role.</summary>
-    public static readonly Guid ScripeVenueOpsRoleId = new(
-        "10000000-0000-4000-a000-000000000026"
-    );
+    public static readonly Guid ScripeVenueOpsRoleId = new("10000000-0000-4000-a000-000000000026");
 
     /// <summary>Deterministic PartyKernel organization party identifier for a flagship SCRIPE B2B club prospect.</summary>
     public static readonly Guid ScripeDemoClubOrgPartyId = new(

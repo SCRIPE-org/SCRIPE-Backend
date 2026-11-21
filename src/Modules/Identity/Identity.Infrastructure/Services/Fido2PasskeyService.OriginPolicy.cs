@@ -29,8 +29,7 @@ public sealed partial class Fido2PasskeyService
                         out _,
                         out _,
                         out _
-                    )
-                    && seen.Add(normalizedWildcard)
+                    ) && seen.Add(normalizedWildcard)
                 )
                 {
                     patterns.Add(normalizedWildcard);
@@ -48,8 +47,7 @@ public sealed partial class Fido2PasskeyService
                     out _,
                     out _,
                     out _
-                )
-                && seen.Add(normalizedExact)
+                ) && seen.Add(normalizedExact)
             )
             {
                 patterns.Add(normalizedExact);
@@ -172,7 +170,11 @@ public sealed partial class Fido2PasskeyService
             var normalizedRequestOrigin = ValidateCandidateOrigin(headerOrigin, allowedPatterns);
             if (
                 normalizedOverride is not null
-                && !string.Equals(normalizedRequestOrigin, normalizedOverride, StringComparison.Ordinal)
+                && !string.Equals(
+                    normalizedRequestOrigin,
+                    normalizedOverride,
+                    StringComparison.Ordinal
+                )
             )
             {
                 throw new InvalidOperationException(
@@ -208,7 +210,9 @@ public sealed partial class Fido2PasskeyService
             )
         )
         {
-            throw new InvalidOperationException($"Invalid WebAuthn origin supplied: '{candidate}'.");
+            throw new InvalidOperationException(
+                $"Invalid WebAuthn origin supplied: '{candidate}'."
+            );
         }
 
         if (!IsOriginAllowed(candidate, allowedPatterns, _allowHttpLocalhost))

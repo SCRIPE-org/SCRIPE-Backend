@@ -35,7 +35,8 @@ public sealed class UpdateTenantCommissionRateFieldRestrictionTests
     private readonly IEntitlementsUnitOfWork _unitOfWork =
         Substitute.For<IEntitlementsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
-    private readonly ITenantInfoResolver _tenantInfoResolver = Substitute.For<ITenantInfoResolver>();
+    private readonly ITenantInfoResolver _tenantInfoResolver =
+        Substitute.For<ITenantInfoResolver>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 

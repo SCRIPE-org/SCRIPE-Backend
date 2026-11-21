@@ -62,7 +62,9 @@ public sealed class ScripeInternalCrmDevDataSeederTests
                 .FirstOrDefaultAsync(s => s.TenantId == scripeId && !s.IsDeleted);
             settings.Should().NotBeNull();
             settings!.BaseCurrencyCode.Should().Be(InternalTenantConstants.ScripeCurrencyCode);
-            settings.DefaultDealCurrencyCode.Should().Be(InternalTenantConstants.ScripeCurrencyCode);
+            settings
+                .DefaultDealCurrencyCode.Should()
+                .Be(InternalTenantConstants.ScripeCurrencyCode);
 
             var pipeline = await firstVerify
                 .Pipelines.IgnoreQueryFilters()
@@ -124,14 +126,15 @@ public sealed class ScripeInternalCrmDevDataSeederTests
                 accountsById.Should().ContainKey(opp.AccountId!.Value);
                 accountsById[opp.AccountId!.Value].PartyId.Should().Be(opp.PartyId!.Value);
             }
-            opps
-                .Select(o => o.Status)
+            opps.Select(o => o.Status)
                 .Should()
                 .Contain([OpportunityStatus.Open, OpportunityStatus.Won, OpportunityStatus.Lost]);
             history.Should().NotBeEmpty();
             activities.Should().NotBeEmpty();
 
-            var redSeaOpp = opps.Single(o => o.Title.StartsWith("Red Sea Resorts", StringComparison.Ordinal));
+            var redSeaOpp = opps.Single(o =>
+                o.Title.StartsWith("Red Sea Resorts", StringComparison.Ordinal)
+            );
             var redSeaActivity = activities.Single(a => a.OpportunityId == redSeaOpp.Id);
             redSeaActivity.AccountId.Should().Be(redSeaOpp.AccountId);
             redSeaActivity.PartyId.Should().Be(redSeaOpp.PartyId);
@@ -232,7 +235,11 @@ public sealed class ScripeInternalCrmDevDataSeederTests
                 }
             }
 
-            var redSeaOppId = DevSeedConstants.CreateDeterministicGuid(scripeId, "CrmOpportunity", 4);
+            var redSeaOppId = DevSeedConstants.CreateDeterministicGuid(
+                scripeId,
+                "CrmOpportunity",
+                4
+            );
             var redSeaActivity = await staleCtx
                 .SalesActivities.IgnoreQueryFilters()
                 .FirstAsync(a => a.TenantId == scripeId && a.OpportunityId == redSeaOppId);

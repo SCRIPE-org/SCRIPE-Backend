@@ -67,48 +67,42 @@ public partial class CRMDevDataSeeder
                 PartyId: DevSeedConstants.ScripeDemoClubOrgPartyId,
                 Tier: "Enterprise",
                 OwnerId: adminUserId,
-                Notes:
-                    "Flagship Cairo multi-sport club evaluating SCRIPE Venue, CRM, and Member Portal."
+                Notes: "Flagship Cairo multi-sport club evaluating SCRIPE Venue, CRM, and Member Portal."
             ),
             (
                 Id: fedAccountId,
                 PartyId: DevSeedConstants.ScripeDemoFederationOrgPartyId,
                 Tier: "Ultra",
                 OwnerId: DevSeedConstants.ScripeCrmManagerAdminId,
-                Notes:
-                    "National padel & academy federation governing 18 regional partner venues in Egypt."
+                Notes: "National padel & academy federation governing 18 regional partner venues in Egypt."
             ),
             (
                 Id: academyAccountId,
                 PartyId: DevSeedConstants.ScripeDemoAcademyOrgPartyId,
                 Tier: "Enterprise",
                 OwnerId: DevSeedConstants.ScripeCrmManagerAdminId,
-                Notes:
-                    "Multi-branch youth football and coaching academy deploying full-stack SCRIPE Academy & Venue OS."
+                Notes: "Multi-branch youth football and coaching academy deploying full-stack SCRIPE Academy & Venue OS."
             ),
             (
                 Id: resortAccountId,
                 PartyId: DevSeedConstants.ScripeDemoResortOrgPartyId,
                 Tier: "Enterprise",
                 OwnerId: adminUserId,
-                Notes:
-                    "Red Sea luxury hospitality group operating racquet courts, aquatics centers, and member clubs."
+                Notes: "Red Sea luxury hospitality group operating racquet courts, aquatics centers, and member clubs."
             ),
             (
                 Id: heritageClubAccountId,
                 PartyId: DevSeedConstants.ScripeDemoHeritageClubOrgPartyId,
                 Tier: "Enterprise",
                 OwnerId: adminUserId,
-                Notes:
-                    "Historic Cairo sporting club operating SCRIPE Venue scheduling and bilingual member portal."
+                Notes: "Historic Cairo sporting club operating SCRIPE Venue scheduling and bilingual member portal."
             ),
             (
                 Id: deltaGymAccountId,
                 PartyId: DevSeedConstants.ScripeDemoDeltaGymOrgPartyId,
                 Tier: "MidMarket",
                 OwnerId: DevSeedConstants.ScripeCrmManagerAdminId,
-                Notes:
-                    "Regional multi-city fitness franchise evaluating migration off legacy ERP infrastructure."
+                Notes: "Regional multi-city fitness franchise evaluating migration off legacy ERP infrastructure."
             ),
         };
 

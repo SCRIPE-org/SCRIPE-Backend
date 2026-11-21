@@ -203,10 +203,7 @@ public class AnalyticsSnapshotRepository : IAnalyticsSnapshotRepository
         if (internalIds.Count > 0)
             query = query.Where(s => !internalIds.Contains(s.TenantId));
 
-        return await query
-            .OrderBy(s => s.TenantId)
-            .ThenBy(s => s.Month)
-            .ToListAsync(ct);
+        return await query.OrderBy(s => s.TenantId).ThenBy(s => s.Month).ToListAsync(ct);
     }
 
     public async Task<(
@@ -283,10 +280,7 @@ public class AnalyticsSnapshotRepository : IAnalyticsSnapshotRepository
         if (internalIds.Count > 0)
             query = query.Where(s => !internalIds.Contains(s.TenantId));
 
-        return await query
-            .Select(s => s.TenantId)
-            .Distinct()
-            .ToListAsync(ct);
+        return await query.Select(s => s.TenantId).Distinct().ToListAsync(ct);
     }
 
     public async Task<int> DeleteOlderThanAsync(DateTime cutoff, CancellationToken ct = default)

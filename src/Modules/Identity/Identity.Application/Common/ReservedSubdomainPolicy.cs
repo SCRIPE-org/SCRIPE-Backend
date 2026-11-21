@@ -149,10 +149,7 @@ public static partial class ReservedSubdomainPolicy
     /// <param name="candidate">Raw subdomain or tenant code candidate, or <c>null</c>.</param>
     /// <returns>The NFKC-normalized, trimmed, lowercase invariant string (or empty string if <c>null</c>).</returns>
     public static string Normalize(string? candidate) =>
-        (candidate ?? string.Empty)
-            .Normalize(NormalizationForm.FormKC)
-            .Trim()
-            .ToLowerInvariant();
+        (candidate ?? string.Empty).Normalize(NormalizationForm.FormKC).Trim().ToLowerInvariant();
 
     /// <summary>
     /// Validates whether a subdomain candidate matches 3-<paramref name="maxLength"/> lowercase

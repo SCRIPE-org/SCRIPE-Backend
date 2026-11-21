@@ -60,7 +60,10 @@ public static class InternalApiKeyProvider
                     "appsettings.Production.json",
                     StringComparison.OrdinalIgnoreCase
                 )
-                || !provider.TryGet(InternalServiceOnlyFilter.InternalApiKeyConfigPath, out var value)
+                || !provider.TryGet(
+                    InternalServiceOnlyFilter.InternalApiKeyConfigPath,
+                    out var value
+                )
                 || string.IsNullOrWhiteSpace(value)
             )
             {

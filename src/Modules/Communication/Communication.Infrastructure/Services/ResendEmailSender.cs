@@ -253,7 +253,8 @@ public sealed class ResendEmailSender : IEmailSender
             );
         }
 
-        var (rawFromEmail, rawFromName) = _fromOverride ?? (_settings.FromEmail, _settings.FromName);
+        var (rawFromEmail, rawFromName) =
+            _fromOverride ?? (_settings.FromEmail, _settings.FromName);
         var fromEmail = EmailHeaderSanitizer.SanitizeAddress(rawFromEmail);
         var fromName = EmailHeaderSanitizer.Sanitize(rawFromName);
         var formattedFrom = string.IsNullOrWhiteSpace(fromName)

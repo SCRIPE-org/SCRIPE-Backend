@@ -976,7 +976,11 @@ public sealed class InternalTenantProtectionTests
         var config = BuildConfiguration("vip-club");
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo
-            .CodeExistsAsync(directSignupCode.ToUpperInvariant(), null, Arg.Any<CancellationToken>())
+            .CodeExistsAsync(
+                directSignupCode.ToUpperInvariant(),
+                null,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(false);
 
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();

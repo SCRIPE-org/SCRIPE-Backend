@@ -63,7 +63,9 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         user.IsAuthenticated.Returns(true);
         user.HasPermission(Arg.Any<string>()).Returns(true);
         user.CanAccessTenant(Arg.Any<Guid>()).Returns(true);
-        user.Permissions.Returns(new[] { "tenants.delete", "tenants.update", "tenants.cascade_delete" });
+        user.Permissions.Returns(
+            new[] { "tenants.delete", "tenants.update", "tenants.cascade_delete" }
+        );
         return user;
     }
 
@@ -139,7 +141,9 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
     {
         var internalTenant = BuildInternalTenant();
         var tenantRepo = Substitute.For<ITenantRepository>();
-        tenantRepo.GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>()).Returns(internalTenant);
+        tenantRepo
+            .GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>())
+            .Returns(internalTenant);
 
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
@@ -210,7 +214,9 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         }
 
         var tenantRepo = Substitute.For<ITenantRepository>();
-        tenantRepo.GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>()).Returns(internalTenant);
+        tenantRepo
+            .GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>())
+            .Returns(internalTenant);
 
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
@@ -267,7 +273,9 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
     {
         var internalTenant = BuildInternalTenant();
         var tenantRepo = Substitute.For<ITenantRepository>();
-        tenantRepo.GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>()).Returns(internalTenant);
+        tenantRepo
+            .GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>())
+            .Returns(internalTenant);
 
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
@@ -325,7 +333,9 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             IsActive = true,
         };
         var tenantRepo = Substitute.For<ITenantRepository>();
-        tenantRepo.GetByIdAsync(commercialTenant.Id, Arg.Any<CancellationToken>()).Returns(commercialTenant);
+        tenantRepo
+            .GetByIdAsync(commercialTenant.Id, Arg.Any<CancellationToken>())
+            .Returns(commercialTenant);
 
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
@@ -371,7 +381,9 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
     {
         var internalTenant = BuildInternalTenant();
         var tenantRepo = Substitute.For<ITenantRepository>();
-        tenantRepo.GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>()).Returns(internalTenant);
+        tenantRepo
+            .GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>())
+            .Returns(internalTenant);
         var adminRepo = Substitute.For<IAdminRepository>();
         var roleRepo = Substitute.For<IRoleRepository>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
@@ -397,8 +409,12 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Forbidden);
         tenantRepo.DidNotReceiveWithAnyArgs().Delete(default!);
-        await adminRepo.DidNotReceiveWithAnyArgs().BulkSoftDeleteByTenantIdsAsync(default!, default, default);
-        await roleRepo.DidNotReceiveWithAnyArgs().BulkSoftDeleteByTenantIdsAsync(default!, default, default);
+        await adminRepo
+            .DidNotReceiveWithAnyArgs()
+            .BulkSoftDeleteByTenantIdsAsync(default!, default, default);
+        await roleRepo
+            .DidNotReceiveWithAnyArgs()
+            .BulkSoftDeleteByTenantIdsAsync(default!, default, default);
         await unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
     }
 
@@ -410,7 +426,9 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
     {
         var internalTenant = BuildInternalTenant();
         var tenantRepo = Substitute.For<ITenantRepository>();
-        tenantRepo.GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>()).Returns(internalTenant);
+        tenantRepo
+            .GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>())
+            .Returns(internalTenant);
 
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
@@ -448,9 +466,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Forbidden);
-        await tenantPermRepo
-            .DidNotReceiveWithAnyArgs()
-            .DeleteAsync(default, default, default);
+        await tenantPermRepo.DidNotReceiveWithAnyArgs().DeleteAsync(default, default, default);
         await tenantPermRepo
             .DidNotReceiveWithAnyArgs()
             .HardDeletePermissionsFromTenantsAsync(default!, default!, default);
@@ -482,9 +498,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         };
 
         var domainRepo = Substitute.For<ITenantDomainRepository>();
-        domainRepo
-            .GetByIdAsync(domain.Id, Arg.Any<CancellationToken>())
-            .Returns(domain);
+        domainRepo.GetByIdAsync(domain.Id, Arg.Any<CancellationToken>()).Returns(domain);
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
 
         var handler = new RemoveTenantDomainCommandHandler(
@@ -496,10 +510,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         );
 
         var result = await handler.Handle(
-            new RemoveTenantDomainCommand(
-                _enc.Encrypt(internalTenant.Id),
-                _enc.Encrypt(domain.Id)
-            ),
+            new RemoveTenantDomainCommand(_enc.Encrypt(internalTenant.Id), _enc.Encrypt(domain.Id)),
             CancellationToken.None
         );
 
@@ -519,7 +530,9 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
     {
         var internalTenant = BuildInternalTenant();
         var tenantRepo = Substitute.For<ITenantRepository>();
-        tenantRepo.GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>()).Returns(internalTenant);
+        tenantRepo
+            .GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>())
+            .Returns(internalTenant);
 
         var adminRepo = Substitute.For<IAdminRepository>();
         var uow = Substitute.For<IUnitOfWork>();
@@ -554,7 +567,9 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
     {
         var internalTenant = BuildInternalTenant();
         var tenantRepo = Substitute.For<ITenantRepository>();
-        tenantRepo.GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>()).Returns(internalTenant);
+        tenantRepo
+            .GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>())
+            .Returns(internalTenant);
 
         var adminRepo = Substitute.For<IAdminRepository>();
         var uow = Substitute.For<IUnitOfWork>();
@@ -590,7 +605,9 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
     {
         var internalTenant = BuildInternalTenant();
         var tenantRepo = Substitute.For<ITenantRepository>();
-        tenantRepo.GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>()).Returns(internalTenant);
+        tenantRepo
+            .GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>())
+            .Returns(internalTenant);
 
         var adminRepo = Substitute.For<IAdminRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
@@ -632,7 +649,9 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
     {
         var internalTenant = BuildInternalTenant();
         var tenantRepo = Substitute.For<ITenantRepository>();
-        tenantRepo.GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>()).Returns(internalTenant);
+        tenantRepo
+            .GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>())
+            .Returns(internalTenant);
 
         var permManager = Substitute.For<ITenantPermissionManager>();
         var tenantPermRepo = Substitute.For<ITenantPermissionRepository>();
@@ -1004,35 +1023,95 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         db.ChangeTracker.Clear();
 
         // Internal tenant & ALL its children MUST remain intact (and guardian flags NOT unlocked!)
-        (await db.Tenants.IgnoreQueryFilters().AnyAsync(t => t.Id == scripeTenant.Id)).Should().BeTrue();
-        var persistedAdmin = await db.Admins.IgnoreQueryFilters().SingleAsync(a => a.Id == scripeAdminId);
+        (await db.Tenants.IgnoreQueryFilters().AnyAsync(t => t.Id == scripeTenant.Id))
+            .Should()
+            .BeTrue();
+        var persistedAdmin = await db
+            .Admins.IgnoreQueryFilters()
+            .SingleAsync(a => a.Id == scripeAdminId);
         persistedAdmin.IsProtected.Should().BeTrue();
         persistedAdmin.IsLastSuperAdminInTenant.Should().BeTrue();
 
-        var persistedRole = await db.Roles.IgnoreQueryFilters().SingleAsync(r => r.Id == scripeRoleId);
+        var persistedRole = await db
+            .Roles.IgnoreQueryFilters()
+            .SingleAsync(r => r.Id == scripeRoleId);
         persistedRole.IsDeletable.Should().BeFalse();
         persistedRole.IsTenantSuperAdmin.Should().BeTrue();
         persistedRole.IsPermissionLocked.Should().BeTrue();
 
-        (await db.AdminRoles.IgnoreQueryFilters().CountAsync(ar => ar.TenantId == scripeTenant.Id)).Should().Be(1);
-        (await db.TenantPermissions.IgnoreQueryFilters().CountAsync(tp => tp.TenantId == scripeTenant.Id)).Should().Be(1);
-        (await db.RolePermissions.IgnoreQueryFilters().CountAsync(rp => rp.RoleId == scripeRoleId)).Should().Be(1);
-        (await db.RoleMenuItems.IgnoreQueryFilters().CountAsync(rm => rm.RoleId == scripeRoleId)).Should().Be(1);
-        (await db.TenantSettings.IgnoreQueryFilters().CountAsync(ts => ts.TenantId == scripeTenant.Id)).Should().Be(1);
-        (await db.Users.IgnoreQueryFilters().CountAsync(u => u.TenantId == scripeTenant.Id)).Should().Be(1);
-        (await db.RefreshTokens.IgnoreQueryFilters().CountAsync(rt => rt.AdminId == scripeAdminId)).Should().Be(1);
-        (await db.OtpCodes.IgnoreQueryFilters().CountAsync(o => o.AdminId == scripeAdminId)).Should().Be(1);
-        (await db.TenantMenuOverrides.IgnoreQueryFilters().CountAsync(o => o.TenantId == scripeTenant.Id)).Should().Be(1);
+        (await db.AdminRoles.IgnoreQueryFilters().CountAsync(ar => ar.TenantId == scripeTenant.Id))
+            .Should()
+            .Be(1);
+        (
+            await db
+                .TenantPermissions.IgnoreQueryFilters()
+                .CountAsync(tp => tp.TenantId == scripeTenant.Id)
+        )
+            .Should()
+            .Be(1);
+        (await db.RolePermissions.IgnoreQueryFilters().CountAsync(rp => rp.RoleId == scripeRoleId))
+            .Should()
+            .Be(1);
+        (await db.RoleMenuItems.IgnoreQueryFilters().CountAsync(rm => rm.RoleId == scripeRoleId))
+            .Should()
+            .Be(1);
+        (
+            await db
+                .TenantSettings.IgnoreQueryFilters()
+                .CountAsync(ts => ts.TenantId == scripeTenant.Id)
+        )
+            .Should()
+            .Be(1);
+        (await db.Users.IgnoreQueryFilters().CountAsync(u => u.TenantId == scripeTenant.Id))
+            .Should()
+            .Be(1);
+        (await db.RefreshTokens.IgnoreQueryFilters().CountAsync(rt => rt.AdminId == scripeAdminId))
+            .Should()
+            .Be(1);
+        (await db.OtpCodes.IgnoreQueryFilters().CountAsync(o => o.AdminId == scripeAdminId))
+            .Should()
+            .Be(1);
+        (
+            await db
+                .TenantMenuOverrides.IgnoreQueryFilters()
+                .CountAsync(o => o.TenantId == scripeTenant.Id)
+        )
+            .Should()
+            .Be(1);
 
         // Customer expired soft-deleted tenant & children MUST be hard-deleted
-        (await db.Tenants.IgnoreQueryFilters().AnyAsync(t => t.Id == customerTenantId)).Should().BeFalse();
-        (await db.Admins.IgnoreQueryFilters().AnyAsync(a => a.Id == customerAdminId)).Should().BeFalse();
-        (await db.Roles.IgnoreQueryFilters().AnyAsync(r => r.Id == customerRoleId)).Should().BeFalse();
-        (await db.TenantPermissions.IgnoreQueryFilters().AnyAsync(tp => tp.TenantId == customerTenantId)).Should().BeFalse();
-        (await db.TenantSettings.IgnoreQueryFilters().AnyAsync(ts => ts.TenantId == customerTenantId)).Should().BeFalse();
-        (await db.Users.IgnoreQueryFilters().AnyAsync(u => u.Id == customerUserId)).Should().BeFalse();
-        (await db.RefreshTokens.IgnoreQueryFilters().AnyAsync(rt => rt.AdminId == customerAdminId)).Should().BeFalse();
-        (await db.OtpCodes.IgnoreQueryFilters().AnyAsync(o => o.AdminId == customerAdminId)).Should().BeFalse();
+        (await db.Tenants.IgnoreQueryFilters().AnyAsync(t => t.Id == customerTenantId))
+            .Should()
+            .BeFalse();
+        (await db.Admins.IgnoreQueryFilters().AnyAsync(a => a.Id == customerAdminId))
+            .Should()
+            .BeFalse();
+        (await db.Roles.IgnoreQueryFilters().AnyAsync(r => r.Id == customerRoleId))
+            .Should()
+            .BeFalse();
+        (
+            await db
+                .TenantPermissions.IgnoreQueryFilters()
+                .AnyAsync(tp => tp.TenantId == customerTenantId)
+        )
+            .Should()
+            .BeFalse();
+        (
+            await db
+                .TenantSettings.IgnoreQueryFilters()
+                .AnyAsync(ts => ts.TenantId == customerTenantId)
+        )
+            .Should()
+            .BeFalse();
+        (await db.Users.IgnoreQueryFilters().AnyAsync(u => u.Id == customerUserId))
+            .Should()
+            .BeFalse();
+        (await db.RefreshTokens.IgnoreQueryFilters().AnyAsync(rt => rt.AdminId == customerAdminId))
+            .Should()
+            .BeFalse();
+        (await db.OtpCodes.IgnoreQueryFilters().AnyAsync(o => o.AdminId == customerAdminId))
+            .Should()
+            .BeFalse();
     }
 
     // ── 4. Guardian Triggers (Live SQLite Execution) ───────────────────────────
@@ -1113,13 +1192,19 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
     [Fact]
     public void GuardianTriggerSeeder_ThreeDbStatements_UseExactSnapshotIdentifiers_AndFixOracleBugs()
     {
-        var sqlServer = string.Join("\n", GuardianTriggerSeeder.GetSqlServerTriggerStatements("identity"));
+        var sqlServer = string.Join(
+            "\n",
+            GuardianTriggerSeeder.GetSqlServerTriggerStatements("identity")
+        );
         sqlServer.Should().Contain("[identity].TR_GUARDIAN_TENANT_DELETE");
         sqlServer.Should().Contain("[identity].TR_GUARDIAN_TENANT_UPDATE");
         sqlServer.Should().Contain("ON [identity].Tenants");
         sqlServer.Should().Contain("Kind = N'Internal'");
 
-        var postgres = string.Join("\n", GuardianTriggerSeeder.GetPostgreSqlTriggerStatements("identity"));
+        var postgres = string.Join(
+            "\n",
+            GuardianTriggerSeeder.GetPostgreSqlTriggerStatements("identity")
+        );
         postgres.Should().Contain("tr_guardian_tenant_delete ON \"identity\".tenants");
         postgres.Should().Contain("tr_guardian_tenant_update ON \"identity\".tenants");
         postgres.Should().Contain("OLD.kind = 'Internal'");
@@ -1128,7 +1213,10 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         postgres.Should().Contain("NEW.is_suspended");
         postgres.Should().Contain("NEW.parent_tenant_id");
 
-        var oracle = string.Join("\n", GuardianTriggerSeeder.GetOracleTriggerStatements("IDENTITY"));
+        var oracle = string.Join(
+            "\n",
+            GuardianTriggerSeeder.GetOracleTriggerStatements("IDENTITY")
+        );
         oracle.Should().Contain("\"IDENTITY\".\"TR_GUARDIAN_ADMIN_DELETE\"");
         oracle.Should().Contain("\"IDENTITY\".\"ADMINS\"");
         oracle.Should().Contain("\"IS_PROTECTED\"");
@@ -1213,9 +1301,15 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         permInternal.Error.Type.Should().Be(ErrorType.Forbidden);
 
         // Commercial tenant checks pass
-        (await guardian.ValidateTenantDeletion(commercialTenant.Id)).IsSuccess.Should().BeTrue();
-        (await guardian.ValidateTenantDeactivation(commercialTenant.Id, false)).IsSuccess.Should().BeTrue();
-        (await guardian.ValidateTenantPermissionMutation(commercialTenant.Id)).IsSuccess.Should().BeTrue();
+        (await guardian.ValidateTenantDeletion(commercialTenant.Id))
+            .IsSuccess.Should()
+            .BeTrue();
+        (await guardian.ValidateTenantDeactivation(commercialTenant.Id, false))
+            .IsSuccess.Should()
+            .BeTrue();
+        (await guardian.ValidateTenantPermissionMutation(commercialTenant.Id))
+            .IsSuccess.Should()
+            .BeTrue();
 
         await audit
             .Received(1)

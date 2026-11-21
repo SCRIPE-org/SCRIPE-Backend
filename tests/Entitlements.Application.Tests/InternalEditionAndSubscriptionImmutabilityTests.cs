@@ -371,26 +371,106 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         db.ChangeTracker.Clear();
 
         // Internal edition + children + SCRIPE tenant records MUST be preserved
-        (await db.Editions.IgnoreQueryFilters().AnyAsync(e => e.Id == internalEdition.Id)).Should().BeTrue();
-        (await db.EditionFeatures.IgnoreQueryFilters().AnyAsync(ef => ef.EditionId == internalEdition.Id)).Should().BeTrue();
-        (await db.EditionPrices.IgnoreQueryFilters().AnyAsync(ep => ep.EditionId == internalEdition.Id)).Should().BeTrue();
-        (await db.EditionVersions.IgnoreQueryFilters().AnyAsync(ev => ev.EditionId == internalEdition.Id)).Should().BeTrue();
-        (await db.EditionPromotions.IgnoreQueryFilters().AnyAsync(ep => ep.EditionId == internalEdition.Id)).Should().BeTrue();
-        (await db.TenantSubscriptions.IgnoreQueryFilters().AnyAsync(s => s.Id == internalSubId)).Should().BeTrue();
-        (await db.TenantFeatureOverrides.IgnoreQueryFilters().AnyAsync(o => o.TenantId == InternalTenantConstants.ScripeTenantId)).Should().BeTrue();
-        (await db.Invoices.IgnoreQueryFilters().AnyAsync(i => i.Id == scripeInvoiceId)).Should().BeTrue();
-        (await db.QuotaCounters.IgnoreQueryFilters().AnyAsync(q => q.TenantId == InternalTenantConstants.ScripeTenantId)).Should().BeTrue();
+        (await db.Editions.IgnoreQueryFilters().AnyAsync(e => e.Id == internalEdition.Id))
+            .Should()
+            .BeTrue();
+        (
+            await db
+                .EditionFeatures.IgnoreQueryFilters()
+                .AnyAsync(ef => ef.EditionId == internalEdition.Id)
+        )
+            .Should()
+            .BeTrue();
+        (
+            await db
+                .EditionPrices.IgnoreQueryFilters()
+                .AnyAsync(ep => ep.EditionId == internalEdition.Id)
+        )
+            .Should()
+            .BeTrue();
+        (
+            await db
+                .EditionVersions.IgnoreQueryFilters()
+                .AnyAsync(ev => ev.EditionId == internalEdition.Id)
+        )
+            .Should()
+            .BeTrue();
+        (
+            await db
+                .EditionPromotions.IgnoreQueryFilters()
+                .AnyAsync(ep => ep.EditionId == internalEdition.Id)
+        )
+            .Should()
+            .BeTrue();
+        (await db.TenantSubscriptions.IgnoreQueryFilters().AnyAsync(s => s.Id == internalSubId))
+            .Should()
+            .BeTrue();
+        (
+            await db
+                .TenantFeatureOverrides.IgnoreQueryFilters()
+                .AnyAsync(o => o.TenantId == InternalTenantConstants.ScripeTenantId)
+        )
+            .Should()
+            .BeTrue();
+        (await db.Invoices.IgnoreQueryFilters().AnyAsync(i => i.Id == scripeInvoiceId))
+            .Should()
+            .BeTrue();
+        (
+            await db
+                .QuotaCounters.IgnoreQueryFilters()
+                .AnyAsync(q => q.TenantId == InternalTenantConstants.ScripeTenantId)
+        )
+            .Should()
+            .BeTrue();
 
         // Commercial soft-deleted entities MUST be purged
-        (await db.Editions.IgnoreQueryFilters().AnyAsync(e => e.Id == commercialEdition.Id)).Should().BeFalse();
-        (await db.EditionFeatures.IgnoreQueryFilters().AnyAsync(ef => ef.EditionId == commercialEdition.Id)).Should().BeFalse();
-        (await db.EditionPrices.IgnoreQueryFilters().AnyAsync(ep => ep.EditionId == commercialEdition.Id)).Should().BeFalse();
-        (await db.EditionVersions.IgnoreQueryFilters().AnyAsync(ev => ev.EditionId == commercialEdition.Id)).Should().BeFalse();
-        (await db.EditionPromotions.IgnoreQueryFilters().AnyAsync(ep => ep.EditionId == commercialEdition.Id)).Should().BeFalse();
-        (await db.TenantSubscriptions.IgnoreQueryFilters().AnyAsync(s => s.Id == commercialSubId)).Should().BeFalse();
-        (await db.TenantFeatureOverrides.IgnoreQueryFilters().AnyAsync(o => o.TenantId == customerTenantId)).Should().BeFalse();
-        (await db.Invoices.IgnoreQueryFilters().AnyAsync(i => i.Id == customerInvoiceId)).Should().BeFalse();
-        (await db.QuotaCounters.IgnoreQueryFilters().AnyAsync(q => q.TenantId == customerTenantId)).Should().BeFalse();
+        (await db.Editions.IgnoreQueryFilters().AnyAsync(e => e.Id == commercialEdition.Id))
+            .Should()
+            .BeFalse();
+        (
+            await db
+                .EditionFeatures.IgnoreQueryFilters()
+                .AnyAsync(ef => ef.EditionId == commercialEdition.Id)
+        )
+            .Should()
+            .BeFalse();
+        (
+            await db
+                .EditionPrices.IgnoreQueryFilters()
+                .AnyAsync(ep => ep.EditionId == commercialEdition.Id)
+        )
+            .Should()
+            .BeFalse();
+        (
+            await db
+                .EditionVersions.IgnoreQueryFilters()
+                .AnyAsync(ev => ev.EditionId == commercialEdition.Id)
+        )
+            .Should()
+            .BeFalse();
+        (
+            await db
+                .EditionPromotions.IgnoreQueryFilters()
+                .AnyAsync(ep => ep.EditionId == commercialEdition.Id)
+        )
+            .Should()
+            .BeFalse();
+        (await db.TenantSubscriptions.IgnoreQueryFilters().AnyAsync(s => s.Id == commercialSubId))
+            .Should()
+            .BeFalse();
+        (
+            await db
+                .TenantFeatureOverrides.IgnoreQueryFilters()
+                .AnyAsync(o => o.TenantId == customerTenantId)
+        )
+            .Should()
+            .BeFalse();
+        (await db.Invoices.IgnoreQueryFilters().AnyAsync(i => i.Id == customerInvoiceId))
+            .Should()
+            .BeFalse();
+        (await db.QuotaCounters.IgnoreQueryFilters().AnyAsync(q => q.TenantId == customerTenantId))
+            .Should()
+            .BeFalse();
     }
 
     // ── 2. RevokeSubscription Null-Guid Fix & Internal Protection ──────────────
@@ -541,10 +621,18 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         var internalEdition = BuildInternalEdition();
         var commercialEdition = BuildCommercialEdition();
         var editionRepo = Substitute.For<IEditionRepository>();
-        editionRepo.GetByIdAsync(internalEdition.Id, Arg.Any<CancellationToken>()).Returns(internalEdition);
-        editionRepo.GetByIdAsync(commercialEdition.Id, Arg.Any<CancellationToken>()).Returns(commercialEdition);
-        editionRepo.GetWithFeaturesAsync(internalEdition.Id, Arg.Any<CancellationToken>()).Returns(internalEdition);
-        editionRepo.GetWithFeaturesAsync(commercialEdition.Id, Arg.Any<CancellationToken>()).Returns(commercialEdition);
+        editionRepo
+            .GetByIdAsync(internalEdition.Id, Arg.Any<CancellationToken>())
+            .Returns(internalEdition);
+        editionRepo
+            .GetByIdAsync(commercialEdition.Id, Arg.Any<CancellationToken>())
+            .Returns(commercialEdition);
+        editionRepo
+            .GetWithFeaturesAsync(internalEdition.Id, Arg.Any<CancellationToken>())
+            .Returns(internalEdition);
+        editionRepo
+            .GetWithFeaturesAsync(commercialEdition.Id, Arg.Any<CancellationToken>())
+            .Returns(commercialEdition);
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(Guid.NewGuid());
@@ -611,10 +699,18 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         var internalEdition = BuildInternalEdition();
         var commercialEdition = BuildCommercialEdition();
         var editionRepo = Substitute.For<IEditionRepository>();
-        editionRepo.GetByIdAsync(internalEdition.Id, Arg.Any<CancellationToken>()).Returns(internalEdition);
-        editionRepo.GetByIdAsync(commercialEdition.Id, Arg.Any<CancellationToken>()).Returns(commercialEdition);
-        editionRepo.GetWithFeaturesAsync(internalEdition.Id, Arg.Any<CancellationToken>()).Returns(internalEdition);
-        editionRepo.GetWithFeaturesAsync(commercialEdition.Id, Arg.Any<CancellationToken>()).Returns(commercialEdition);
+        editionRepo
+            .GetByIdAsync(internalEdition.Id, Arg.Any<CancellationToken>())
+            .Returns(internalEdition);
+        editionRepo
+            .GetByIdAsync(commercialEdition.Id, Arg.Any<CancellationToken>())
+            .Returns(commercialEdition);
+        editionRepo
+            .GetWithFeaturesAsync(internalEdition.Id, Arg.Any<CancellationToken>())
+            .Returns(internalEdition);
+        editionRepo
+            .GetWithFeaturesAsync(commercialEdition.Id, Arg.Any<CancellationToken>())
+            .Returns(commercialEdition);
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(Guid.NewGuid());
@@ -697,7 +793,9 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         subRepo.GetAllForTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns([sub]);
 
         var editionRepo = Substitute.For<IEditionRepository>();
-        editionRepo.GetByIdAsync(internalEdition.Id, Arg.Any<CancellationToken>()).Returns(internalEdition);
+        editionRepo
+            .GetByIdAsync(internalEdition.Id, Arg.Any<CancellationToken>())
+            .Returns(internalEdition);
 
         var uow = Substitute.For<IEntitlementsUnitOfWork>();
         var pricing = Substitute.For<ISubscriptionPricingService>();
@@ -712,7 +810,10 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             Substitute.For<IFeatureCache>(),
             CreateLocalizer(),
             pricing
-        ).Handle(new RenewSubscriptionCommand(encTenantId, SubscriptionType.Monthly), CancellationToken.None);
+        ).Handle(
+            new RenewSubscriptionCommand(encTenantId, SubscriptionType.Monthly),
+            CancellationToken.None
+        );
         renewRes.IsFailure.Should().BeTrue();
         renewRes.Error.Type.Should().Be(ErrorType.Forbidden);
 
@@ -724,7 +825,10 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             Substitute.For<IFeatureCache>(),
             CreateLocalizer(),
             pricing
-        ).Handle(new ConvertTrialCommand(encTenantId, SubscriptionType.Monthly), CancellationToken.None);
+        ).Handle(
+            new ConvertTrialCommand(encTenantId, SubscriptionType.Monthly),
+            CancellationToken.None
+        );
         convertRes.IsFailure.Should().BeTrue();
         convertRes.Error.Type.Should().Be(ErrorType.Forbidden);
 
@@ -790,7 +894,12 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             _enc,
             CreateLocalizer()
         ).Handle(
-            new CreatePaymentLinkCommand(encTenantId, _enc.Encrypt(internalEdition.Id), "Monthly", "USD"),
+            new CreatePaymentLinkCommand(
+                encTenantId,
+                _enc.Encrypt(internalEdition.Id),
+                "Monthly",
+                "USD"
+            ),
             CancellationToken.None
         );
         payLinkRes.IsFailure.Should().BeTrue();
@@ -839,7 +948,10 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             subRepo,
             _enc,
             NullLogger<CreateBillingPortalCommandHandler>.Instance
-        ).Handle(new CreateBillingPortalCommand(encTenantId, "https://return"), CancellationToken.None);
+        ).Handle(
+            new CreateBillingPortalCommand(encTenantId, "https://return"),
+            CancellationToken.None
+        );
         portalRes.IsFailure.Should().BeTrue();
         portalRes.Error.Type.Should().Be(ErrorType.Forbidden);
 
@@ -855,7 +967,9 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         var internalEdition = BuildInternalEdition();
         internalEdition.IsSelfServiceEnabled = true; // even if misconfigured!
         var editionRepo = Substitute.For<IEditionRepository>();
-        editionRepo.GetByIdAsync(internalEdition.Id, Arg.Any<CancellationToken>()).Returns(internalEdition);
+        editionRepo
+            .GetByIdAsync(internalEdition.Id, Arg.Any<CancellationToken>())
+            .Returns(internalEdition);
 
         var handler = new CreateSignupCheckoutSessionCommandHandler(
             Substitute.For<IPendingSignupSessionRepository>(),
@@ -926,7 +1040,9 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
                     StartDate = DateTime.UtcNow,
                 }
             );
-        editionRepo.GetWithFeaturesAsync(commercialEdition.Id, Arg.Any<CancellationToken>()).Returns(commercialEdition);
+        editionRepo
+            .GetWithFeaturesAsync(commercialEdition.Id, Arg.Any<CancellationToken>())
+            .Returns(commercialEdition);
 
         var badResync = await handler.Handle(
             new ResyncTenantPermissionsCommand(encTenantId),
@@ -949,7 +1065,9 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
                     StartDate = DateTime.UtcNow,
                 }
             );
-        editionRepo.GetWithFeaturesAsync(internalEdition.Id, Arg.Any<CancellationToken>()).Returns(internalEdition);
+        editionRepo
+            .GetWithFeaturesAsync(internalEdition.Id, Arg.Any<CancellationToken>())
+            .Returns(internalEdition);
 
         var okResync = await handler.Handle(
             new ResyncTenantPermissionsCommand(encTenantId),
@@ -986,10 +1104,21 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         var encPromoId = _enc.Encrypt(promoId);
 
         var editionRepo = Substitute.For<IEditionRepository>();
-        editionRepo.GetByIdAsync(internalEdition.Id, Arg.Any<CancellationToken>()).Returns(internalEdition);
-        editionRepo.GetWithFeaturesAsync(internalEdition.Id, Arg.Any<CancellationToken>()).Returns(internalEdition);
-        editionRepo.GetWithFeaturesTrackedAsync(internalEdition.Id, Arg.Any<CancellationToken>()).Returns(internalEdition);
-        editionRepo.GetWithFeaturesAndVersionsTrackedAsync(internalEdition.Id, Arg.Any<CancellationToken>()).Returns(internalEdition);
+        editionRepo
+            .GetByIdAsync(internalEdition.Id, Arg.Any<CancellationToken>())
+            .Returns(internalEdition);
+        editionRepo
+            .GetWithFeaturesAsync(internalEdition.Id, Arg.Any<CancellationToken>())
+            .Returns(internalEdition);
+        editionRepo
+            .GetWithFeaturesTrackedAsync(internalEdition.Id, Arg.Any<CancellationToken>())
+            .Returns(internalEdition);
+        editionRepo
+            .GetWithFeaturesAndVersionsTrackedAsync(
+                internalEdition.Id,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(internalEdition);
         editionRepo
             .ExistsAsync(
                 Arg.Any<System.Linq.Expressions.Expression<Func<Edition, bool>>>(),
@@ -1027,7 +1156,17 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             uow,
             CreateLocalizer()
         ).Handle(
-            new UpdateEditionCommand(encEditionId, "hijack", "Hijack", null, null, null, null, null, null),
+            new UpdateEditionCommand(
+                encEditionId,
+                "hijack",
+                "Hijack",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+            ),
             CancellationToken.None
         );
         rUpdate.IsFailure.Should().BeTrue();
@@ -1051,7 +1190,10 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             CreateLocalizer(),
             NullLogger<SetEditionPricesCommandHandler>.Instance
         ).Handle(
-            new SetEditionPricesCommand(encEditionId, [new EditionPriceEntry(Currency.USD, BillingCycle.Monthly, 10m)]),
+            new SetEditionPricesCommand(
+                encEditionId,
+                [new EditionPriceEntry(Currency.USD, BillingCycle.Monthly, 10m)]
+            ),
             CancellationToken.None
         );
         rPrices.IsFailure.Should().BeTrue();
@@ -1064,7 +1206,10 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             uow,
             Substitute.For<IFeatureCache>(),
             CreateLocalizer()
-        ).Handle(new SetEditionFeatureCommand(encEditionId, encFeatureId, "10"), CancellationToken.None);
+        ).Handle(
+            new SetEditionFeatureCommand(encEditionId, encFeatureId, "10"),
+            CancellationToken.None
+        );
         rSetFeat.IsFailure.Should().BeTrue();
         rSetFeat.Error.Type.Should().Be(ErrorType.Forbidden);
 
@@ -1075,7 +1220,10 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             uow,
             Substitute.For<IFeatureCache>(),
             CreateLocalizer()
-        ).Handle(new RemoveEditionFeatureCommand(encEditionId, encFeatureId), CancellationToken.None);
+        ).Handle(
+            new RemoveEditionFeatureCommand(encEditionId, encFeatureId),
+            CancellationToken.None
+        );
         rRemoveFeat.IsFailure.Should().BeTrue();
         rRemoveFeat.Error.Type.Should().Be(ErrorType.Forbidden);
 
@@ -1092,7 +1240,10 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             Substitute.For<ITenantHierarchyService>(),
             NullLogger<DirectApplyEditionFeaturesCommandHandler>.Instance
         ).Handle(
-            new DirectApplyEditionFeaturesCommand(encEditionId, new Dictionary<string, string> { ["Venue.MaxResources"] = "1" }),
+            new DirectApplyEditionFeaturesCommand(
+                encEditionId,
+                new Dictionary<string, string> { ["Venue.MaxResources"] = "1" }
+            ),
             CancellationToken.None
         );
         rDirectApply.IsFailure.Should().BeTrue();
@@ -1132,7 +1283,10 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             _enc,
             uow,
             CreateLocalizer()
-        ).Handle(new CancelEditionVersionCommand(encEditionId, encVersionId), CancellationToken.None);
+        ).Handle(
+            new CancelEditionVersionCommand(encEditionId, encVersionId),
+            CancellationToken.None
+        );
         rCancelVer.IsFailure.Should().BeTrue();
         rCancelVer.Error.Type.Should().Be(ErrorType.Forbidden);
 
@@ -1172,7 +1326,10 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             _enc,
             uow,
             CreateLocalizer()
-        ).Handle(new UpdateEditionPromotionCommand(encPromoId, "P2", null, true, null, null), CancellationToken.None);
+        ).Handle(
+            new UpdateEditionPromotionCommand(encPromoId, "P2", null, true, null, null),
+            CancellationToken.None
+        );
         rUpdatePromo.IsFailure.Should().BeTrue();
         rUpdatePromo.Error.Type.Should().Be(ErrorType.Forbidden);
 
@@ -1211,10 +1368,14 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
 
         var promoRepo = Substitute.For<IEditionPromotionRepository>();
         promoRepo.GetByIdAsync(promo.Id, Arg.Any<CancellationToken>()).Returns(promo);
-        promoRepo.GetByEditionAsync(internalEdition.Id, Arg.Any<CancellationToken>()).Returns([promo]);
+        promoRepo
+            .GetByEditionAsync(internalEdition.Id, Arg.Any<CancellationToken>())
+            .Returns([promo]);
 
         var editionRepo = Substitute.For<IEditionRepository>();
-        editionRepo.GetByIdAsync(internalEdition.Id, Arg.Any<CancellationToken>()).Returns(internalEdition);
+        editionRepo
+            .GetByIdAsync(internalEdition.Id, Arg.Any<CancellationToken>())
+            .Returns(internalEdition);
         editionRepo
             .GetPagedAsync(1, 500, null, false, null, false, Arg.Any<CancellationToken>())
             .Returns((new List<Edition> { internalEdition }, 1));
@@ -1336,7 +1497,9 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             CancellationToken.None
         );
         rootCatalog.IsSuccess.Should().BeTrue();
-        var internalItem = rootCatalog.Value.Items.Single(e => e.Name == InternalTenantConstants.ScripeInternalEditionName);
+        var internalItem = rootCatalog.Value.Items.Single(e =>
+            e.Name == InternalTenantConstants.ScripeInternalEditionName
+        );
         var commercialItem = rootCatalog.Value.Items.Single(e => e.Name == commercialEd.Name);
         internalItem.Scope.Should().Be("Internal");
         internalItem.IsFree.Should().BeFalse();
@@ -1353,9 +1516,14 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             new EditionListProjection(),
             tenantUser,
             _enc
-        ).Handle(new GetEditionsQuery(Page: 1, PageSize: 20, VisibleToTenantId: customerTenantId), CancellationToken.None);
+        ).Handle(
+            new GetEditionsQuery(Page: 1, PageSize: 20, VisibleToTenantId: customerTenantId),
+            CancellationToken.None
+        );
         tenantCatalog.IsSuccess.Should().BeTrue();
-        tenantCatalog.Value.Items.Should().NotContain(e => e.Name == InternalTenantConstants.ScripeInternalEditionName);
+        tenantCatalog
+            .Value.Items.Should()
+            .NotContain(e => e.Name == InternalTenantConstants.ScripeInternalEditionName);
 
         // Compile-time response mappers also preserve Scope
         var codec = Substitute.For<ISecureIdCodec>();
@@ -1391,8 +1559,12 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         };
 
         var editionRepo = Substitute.For<IEditionRepository>();
-        editionRepo.GetByIdAsync(internalEdition.Id, Arg.Any<CancellationToken>()).Returns(internalEdition);
-        editionRepo.GetByIdAsync(commercialEdition.Id, Arg.Any<CancellationToken>()).Returns(commercialEdition);
+        editionRepo
+            .GetByIdAsync(internalEdition.Id, Arg.Any<CancellationToken>())
+            .Returns(internalEdition);
+        editionRepo
+            .GetByIdAsync(commercialEdition.Id, Arg.Any<CancellationToken>())
+            .Returns(commercialEdition);
 
         var subRepo = Substitute.For<ISubscriptionRepository>();
         subRepo.GetByIdAsync(internalSubId, Arg.Any<CancellationToken>()).Returns(internalSub);

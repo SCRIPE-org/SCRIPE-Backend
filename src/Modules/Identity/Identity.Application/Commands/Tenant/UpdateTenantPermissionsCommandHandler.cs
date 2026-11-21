@@ -136,10 +136,7 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
                     return guardResult;
             }
 
-            return Error.Forbidden(
-                ErrorCodes.Forbidden,
-                _l["tenant.internalPermissionsProtected"]
-            );
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["tenant.internalPermissionsProtected"]);
         }
 
         // Preserve caller order while collapsing duplicates; ignore malformed encrypted IDs.

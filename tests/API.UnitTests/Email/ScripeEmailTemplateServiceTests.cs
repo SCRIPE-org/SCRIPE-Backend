@@ -85,6 +85,8 @@ public sealed class ScripeEmailTemplateServiceTests
 
         subject.Should().NotContain("\r");
         subject.Should().NotContain("\n");
-        subject.Should().Be("We received your Enterprise Bcc: evil@attacker.example request — SCRIPE");
+        subject
+            .Should()
+            .Be("We received your Enterprise Bcc: evil@attacker.example request — SCRIPE");
     }
 }

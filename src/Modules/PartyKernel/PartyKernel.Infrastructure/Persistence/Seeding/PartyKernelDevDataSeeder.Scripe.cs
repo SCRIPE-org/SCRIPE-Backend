@@ -28,10 +28,7 @@ public partial class PartyKernelDevDataSeeder
             "EG-TAX-77889900",
             "procurement@nilesports-ventures.example",
             "+20227350100",
-            [
-                (scripeTenantId, PartyRoleType.Customer),
-                (scripeTenantId, PartyRoleType.Partner),
-            ],
+            [(scripeTenantId, PartyRoleType.Customer), (scripeTenantId, PartyRoleType.Partner)],
             ct
         );
 
@@ -44,10 +41,7 @@ public partial class PartyKernelDevDataSeeder
             "EG-FED-11223344",
             "operations@egpadel-fed.example",
             "+20224010200",
-            [
-                (scripeTenantId, PartyRoleType.Customer),
-                (scripeTenantId, PartyRoleType.Booker),
-            ],
+            [(scripeTenantId, PartyRoleType.Customer), (scripeTenantId, PartyRoleType.Booker)],
             ct
         );
 
@@ -60,10 +54,7 @@ public partial class PartyKernelDevDataSeeder
             "EG-TAX-55667788",
             "enterprise@pyramidsacademy.example",
             "+20238200300",
-            [
-                (scripeTenantId, PartyRoleType.Customer),
-                (scripeTenantId, PartyRoleType.Partner),
-            ],
+            [(scripeTenantId, PartyRoleType.Customer), (scripeTenantId, PartyRoleType.Partner)],
             ct
         );
 
@@ -76,10 +67,7 @@ public partial class PartyKernelDevDataSeeder
             "EG-TAX-66778899",
             "sports@redsearesorts.example",
             "+20653540400",
-            [
-                (scripeTenantId, PartyRoleType.Customer),
-                (scripeTenantId, PartyRoleType.Booker),
-            ],
+            [(scripeTenantId, PartyRoleType.Customer), (scripeTenantId, PartyRoleType.Booker)],
             ct
         );
 
@@ -92,10 +80,7 @@ public partial class PartyKernelDevDataSeeder
             "EG-TAX-88990011",
             "it@geziraheritage.example",
             "+20227360500",
-            [
-                (scripeTenantId, PartyRoleType.Customer),
-                (scripeTenantId, PartyRoleType.Partner),
-            ],
+            [(scripeTenantId, PartyRoleType.Customer), (scripeTenantId, PartyRoleType.Partner)],
             ct
         );
 

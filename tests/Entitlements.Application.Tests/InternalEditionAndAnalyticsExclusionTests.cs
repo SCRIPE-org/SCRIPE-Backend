@@ -115,7 +115,12 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
                 .Returns(customerInfo);
             resolver
                 .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
-                .Returns(new Dictionary<Guid, TenantBasicInfo> { [customerTenantId.Value] = customerInfo });
+                .Returns(
+                    new Dictionary<Guid, TenantBasicInfo>
+                    {
+                        [customerTenantId.Value] = customerInfo,
+                    }
+                );
         }
         else
         {
@@ -171,9 +176,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
         await connectService
             .DidNotReceiveWithAnyArgs()
             .CreateExpressAccountAsync(default, default, default);
-        await accountRepo
-            .DidNotReceiveWithAnyArgs()
-            .AddAsync(default!, default);
+        await accountRepo.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
         await uow.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
     }
 
@@ -470,7 +473,12 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
         var repo = new SubscriptionRepository(db, resolver);
 
         (await repo.CountActiveAsync(null, CancellationToken.None)).Should().Be(1);
-        (await repo.CountActiveAsync(InternalTenantConstants.ScripeTenantId, CancellationToken.None))
+        (
+            await repo.CountActiveAsync(
+                InternalTenantConstants.ScripeTenantId,
+                CancellationToken.None
+            )
+        )
             .Should()
             .Be(0);
         (await repo.CountTrialingAsync(null, CancellationToken.None)).Should().Be(1);
@@ -503,10 +511,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
 
         var allSubs = await repo.GetAllSubscriptionsAsync(CancellationToken.None);
         allSubs.Should().HaveCount(3);
-        allSubs
-            .Select(s => s.TenantId)
-            .Should()
-            .NotContain(InternalTenantConstants.ScripeTenantId);
+        allSubs.Select(s => s.TenantId).Should().NotContain(InternalTenantConstants.ScripeTenantId);
 
         // Runtime lookup for SCRIPE itself must still resolve its Lifetime internal subscription
         var scripeBase = await repo.GetActiveBaseAsync(
@@ -549,13 +554,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
 
         var invoiceRepo = Substitute.For<IInvoiceRepository>();
         invoiceRepo
-            .GetPagedByTenantAsync(
-                null,
-                "Paid",
-                1,
-                int.MaxValue,
-                Arg.Any<CancellationToken>()
-            )
+            .GetPagedByTenantAsync(null, "Paid", 1, int.MaxValue, Arg.Any<CancellationToken>())
             .Returns(
                 (
                     new List<Invoice>
@@ -786,7 +785,10 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
         SubscriptionExportData? capturedExport = null;
         var exportService = Substitute.For<ISubscriptionExportService>();
         exportService
-            .GenerateCsvAsync(Arg.Do<SubscriptionExportData>(d => capturedExport = d), Arg.Any<CancellationToken>())
+            .GenerateCsvAsync(
+                Arg.Do<SubscriptionExportData>(d => capturedExport = d),
+                Arg.Any<CancellationToken>()
+            )
             .Returns([1, 2, 3]);
 
         var exportHandler = new ExportSubscriptionsQueryHandler(
@@ -917,10 +919,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new Dictionary<Guid, TenantActivityInfo>
-                {
-                    [customerId] = new(3, 5, 4, 5, 25),
-                }
+                new Dictionary<Guid, TenantActivityInfo> { [customerId] = new(3, 5, 4, 5, 25) }
             );
 
         var tenantResolver = ResolverWithScripeInternal(customerId);
@@ -945,7 +944,10 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
                 .AnalyticsSnapshots.IgnoreQueryFilters()
                 .AsNoTracking()
                 .ToListAsync();
-            snapshots.Select(s => s.TenantId).Should().NotContain(InternalTenantConstants.ScripeTenantId);
+            snapshots
+                .Select(s => s.TenantId)
+                .Should()
+                .NotContain(InternalTenantConstants.ScripeTenantId);
 
             var aggregate = snapshots.FirstOrDefault(s => s.TenantId == Guid.Empty);
             aggregate.Should().NotBeNull();
@@ -1010,7 +1012,11 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
             tenantResolver
         );
         var cohortResult = await cohortHandler.Handle(
-            new GetCohortAnalysisQuery(currentMonthStart.AddMonths(-1), currentMonthStart.AddDays(1), null),
+            new GetCohortAnalysisQuery(
+                currentMonthStart.AddMonths(-1),
+                currentMonthStart.AddDays(1),
+                null
+            ),
             CancellationToken.None
         );
         cohortResult.IsSuccess.Should().BeTrue();
@@ -1151,7 +1157,9 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
         var internalEdition = await verifyDb.Editions.FirstAsync(e => e.Id == internalEditionId);
         internalEdition.CurrentVersion.Should().Be(1);
 
-        var commercialVer = await verifyDb.EditionVersions.FirstAsync(v => v.Id == commercialVersionId);
+        var commercialVer = await verifyDb.EditionVersions.FirstAsync(v =>
+            v.Id == commercialVersionId
+        );
         commercialVer.Status.Should().Be(RolloutStatus.Completed);
 
         featureCache.DidNotReceive().InvalidateTenant(InternalTenantConstants.ScripeTenantId);

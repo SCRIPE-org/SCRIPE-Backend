@@ -18,10 +18,7 @@ public sealed class CorsProductionConfigurationTests
     [Fact]
     public void ProductionArrayOverlay_ReplacesAllBaseIndices_WithoutInheritingLocalhost()
     {
-        var directory = Path.Combine(
-            Path.GetTempPath(),
-            $"scripe-cors-overlay-{Guid.NewGuid():N}"
-        );
+        var directory = Path.Combine(Path.GetTempPath(), $"scripe-cors-overlay-{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
         var basePath = Path.Combine(directory, "appsettings.json");
         var prodPath = Path.Combine(directory, "appsettings.Production.json");
@@ -90,7 +87,10 @@ public sealed class CorsProductionConfigurationTests
             prodOrigins.Should().HaveCount(6);
             CorsOriginValidator.IsAllowed("https://localhost:3000", prodOrigins).Should().BeFalse();
             CorsOriginValidator.IsAllowed("http://localhost:3000", prodOrigins).Should().BeFalse();
-            CorsOriginValidator.IsAllowed("https://admin.scripe.org", prodOrigins).Should().BeTrue();
+            CorsOriginValidator
+                .IsAllowed("https://admin.scripe.org", prodOrigins)
+                .Should()
+                .BeTrue();
 
             var devConfig = new ConfigurationBuilder()
                 .AddJsonFile(basePath, optional: false, reloadOnChange: false)
@@ -152,11 +152,26 @@ public sealed class CorsProductionConfigurationTests
                 || origin.Contains("192.168.", StringComparison.OrdinalIgnoreCase)
             );
 
-        CorsOriginValidator.IsAllowed("https://localhost:3000", prodCors.AllowedOrigins).Should().BeFalse();
-        CorsOriginValidator.IsAllowed("http://localhost:3000", prodCors.AllowedOrigins).Should().BeFalse();
-        CorsOriginValidator.IsAllowed("http://192.168.1.33:3000", prodCors.AllowedOrigins).Should().BeFalse();
-        CorsOriginValidator.IsAllowed("https://admin.scripe.org", prodCors.AllowedOrigins).Should().BeTrue();
-        CorsOriginValidator.IsAllowed("https://scripe.admin.scripe.org", prodCors.AllowedOrigins).Should().BeTrue();
+        CorsOriginValidator
+            .IsAllowed("https://localhost:3000", prodCors.AllowedOrigins)
+            .Should()
+            .BeFalse();
+        CorsOriginValidator
+            .IsAllowed("http://localhost:3000", prodCors.AllowedOrigins)
+            .Should()
+            .BeFalse();
+        CorsOriginValidator
+            .IsAllowed("http://192.168.1.33:3000", prodCors.AllowedOrigins)
+            .Should()
+            .BeFalse();
+        CorsOriginValidator
+            .IsAllowed("https://admin.scripe.org", prodCors.AllowedOrigins)
+            .Should()
+            .BeTrue();
+        CorsOriginValidator
+            .IsAllowed("https://scripe.admin.scripe.org", prodCors.AllowedOrigins)
+            .Should()
+            .BeTrue();
 
         string.IsNullOrWhiteSpace(prodConfig["Security:InternalApiKey"]).Should().BeTrue();
 

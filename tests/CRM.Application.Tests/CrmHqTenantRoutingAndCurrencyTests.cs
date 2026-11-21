@@ -129,9 +129,7 @@ public sealed class CrmHqTenantRoutingAndCurrencyTests
         await activityRepo
             .Received(1)
             .AddAsync(
-                Arg.Is<CrmSalesActivity>(a =>
-                    a.TenantId == InternalTenantConstants.ScripeTenantId
-                ),
+                Arg.Is<CrmSalesActivity>(a => a.TenantId == InternalTenantConstants.ScripeTenantId),
                 Arg.Any<CancellationToken>()
             );
     }
@@ -314,7 +312,9 @@ public sealed class CrmHqTenantRoutingAndCurrencyTests
         result.IsSuccess.Should().BeTrue();
         capturedSubjects.Should().HaveCount(2);
         capturedSubjects.Should().OnlyContain(s => !s.Contains('\r') && !s.Contains('\n'));
-        capturedSubjects[0].Should().StartWith("We received your request - Acme Bcc: attacker@evil.example");
+        capturedSubjects[0]
+            .Should()
+            .StartWith("We received your request - Acme Bcc: attacker@evil.example");
         capturedSubjects[1]
             .Should()
             .Be("New CRM Lead: Acme Bcc: attacker@evil.example (Jane Subject: Hijacked Doe)");
@@ -432,33 +432,35 @@ public sealed class CrmHqTenantRoutingAndCurrencyTests
         var resolver = Substitute.For<ITenantInfoResolver>();
         resolver
             .GetPagedAsync(1, Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns((
-                (IReadOnlyList<TenantBasicInfo>)
-                [
-                    new TenantBasicInfo(
-                        scripeId,
-                        "SCRIPE",
-                        "SCRIPE",
-                        IsInternal: true,
-                        CountryCode: "EG"
-                    ),
-                    new TenantBasicInfo(
-                        uaeCustomerId,
-                        "Desert Falcons",
-                        "FALCON",
-                        IsInternal: false,
-                        CountryCode: "AE"
-                    ),
-                    new TenantBasicInfo(
-                        customCustomerId,
-                        "Customized Club",
-                        "CUSTOM",
-                        IsInternal: false,
-                        CountryCode: "EG"
-                    ),
-                ],
-                3
-            ));
+            .Returns(
+                (
+                    (IReadOnlyList<TenantBasicInfo>)
+                        [
+                            new TenantBasicInfo(
+                                scripeId,
+                                "SCRIPE",
+                                "SCRIPE",
+                                IsInternal: true,
+                                CountryCode: "EG"
+                            ),
+                            new TenantBasicInfo(
+                                uaeCustomerId,
+                                "Desert Falcons",
+                                "FALCON",
+                                IsInternal: false,
+                                CountryCode: "AE"
+                            ),
+                            new TenantBasicInfo(
+                                customCustomerId,
+                                "Customized Club",
+                                "CUSTOM",
+                                IsInternal: false,
+                                CountryCode: "EG"
+                            ),
+                        ],
+                    3
+                )
+            );
 
         var dbName = Guid.NewGuid().ToString("N");
         var options = new DbContextOptionsBuilder<SqlServerCRMDbContext>()
@@ -483,9 +485,10 @@ public sealed class CrmHqTenantRoutingAndCurrencyTests
         var services = new ServiceCollection();
         services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
         services.AddSingleton(resolver);
-        services.AddScoped<CRMDbContext>(_ =>
-            new SqlServerCRMDbContext(options, new DatabaseOptions())
-        );
+        services.AddScoped<CRMDbContext>(_ => new SqlServerCRMDbContext(
+            options,
+            new DatabaseOptions()
+        ));
 
         await using var sp = services.BuildServiceProvider();
         var seeder = new CRMModuleSeeder();

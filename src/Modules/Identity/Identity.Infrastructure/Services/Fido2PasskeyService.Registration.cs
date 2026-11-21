@@ -198,12 +198,7 @@ public sealed partial class Fido2PasskeyService
             ? expectedOrigin
             : WebAuthnChallengeHelper.GetOriginFromClientDataJson(clientDataJsonBase64, _logger);
 
-        var fido2 = CreateFido2Client(
-            originToValidate,
-            out _,
-            out _,
-            allowRefererFallback: false
-        );
+        var fido2 = CreateFido2Client(originToValidate, out _, out _, allowRefererFallback: false);
 
         var rawResponse = new AuthenticatorAttestationRawResponse
         {

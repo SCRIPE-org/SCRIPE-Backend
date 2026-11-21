@@ -136,10 +136,7 @@ public partial class VenueDevDataSeeder
             if (
                 !await context
                     .MaintenanceBlocks.IgnoreQueryFilters()
-                    .AnyAsync(
-                        m => m.TenantId == scripeTenantId && m.ResourceId == demoPitch.Id,
-                        ct
-                    )
+                    .AnyAsync(m => m.TenantId == scripeTenantId && m.ResourceId == demoPitch.Id, ct)
             )
             {
                 await context.MaintenanceBlocks.AddAsync(

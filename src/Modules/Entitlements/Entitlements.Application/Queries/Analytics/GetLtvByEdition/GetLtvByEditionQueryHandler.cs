@@ -54,11 +54,8 @@ public sealed class GetLtvByEditionQueryHandler
 
         // Group by commercial editions only
         var (editions, _) = await _editionRepo.GetPagedAsync(1, 1000, ct: ct);
-        var editionMap = editions
-            .Where(e => !e.IsInternal)
-            .ToDictionary(e => e.Id, e => e.Name);
-        var editionGroups = subs
-            .Where(s => editionMap.ContainsKey(s.EditionId))
+        var editionMap = editions.Where(e => !e.IsInternal).ToDictionary(e => e.Id, e => e.Name);
+        var editionGroups = subs.Where(s => editionMap.ContainsKey(s.EditionId))
             .GroupBy(s => s.EditionId)
             .ToList();
 

@@ -40,10 +40,7 @@ public partial class IdentityDevDataSeeder
         {
             var group = await context
                 .UserGroups.IgnoreQueryFilters()
-                .FirstOrDefaultAsync(
-                    g => g.TenantId == scripeTenantId && g.Code == gd.Code,
-                    ct
-                );
+                .FirstOrDefaultAsync(g => g.TenantId == scripeTenantId && g.Code == gd.Code, ct);
 
             if (group is null)
             {
@@ -67,10 +64,7 @@ public partial class IdentityDevDataSeeder
             {
                 var exists = await context
                     .AdminUserGroups.IgnoreQueryFilters()
-                    .AnyAsync(
-                        aug => aug.AdminId == adminId && aug.UserGroupId == group.Id,
-                        ct
-                    );
+                    .AnyAsync(aug => aug.AdminId == adminId && aug.UserGroupId == group.Id, ct);
 
                 if (!exists)
                 {
@@ -109,7 +103,10 @@ public partial class IdentityDevDataSeeder
                 PermissionSelector: p =>
                     p.Resource.StartsWith("crm.", StringComparison.OrdinalIgnoreCase)
                     || p.Resource == "workspaces.crm.access"
-                    || ((p.Resource == "parties" || p.Resource == "party-people") && p.Action == "view")
+                    || (
+                        (p.Resource == "parties" || p.Resource == "party-people")
+                        && p.Action == "view"
+                    )
             ),
             new ScripeInternalStaffSpec(
                 AdminId: DevSeedConstants.ScripeCrmSalesRepAdminId,

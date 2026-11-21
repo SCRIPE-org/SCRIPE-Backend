@@ -397,9 +397,9 @@ public sealed class Fido2WildcardOriginPolicyTests
         var authBeginRefererService = CreateService(req =>
             req.Headers.Referer = $"{InternalOrigin}/login"
         );
-        var authBegin = await authBeginRefererService.BeginAuthenticationWithOptionsAsync(
-            [(credId, "internal")]
-        );
+        var authBegin = await authBeginRefererService.BeginAuthenticationWithOptionsAsync([
+            (credId, "internal"),
+        ]);
         authBegin.ResolvedOrigin.Should().Be(InternalOrigin);
         authBegin.Options.RpId.Should().Be(RpId);
 
@@ -450,7 +450,9 @@ public sealed class Fido2WildcardOriginPolicyTests
         var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
         var challengeRepo = Substitute.For<IWebAuthnChallengeRepository>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
-        var service = CreateService(req => req.Headers.Origin = "https://evil.sub.admin.scripe.org");
+        var service = CreateService(req =>
+            req.Headers.Origin = "https://evil.sub.admin.scripe.org"
+        );
 
         var handler = new BeginPasskeyAuthenticationHandler(
             adminRepo,

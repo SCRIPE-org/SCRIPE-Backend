@@ -44,7 +44,10 @@ public sealed class EmailHeaderSanitizerTests
     [InlineData("  sales@scripe.org\r\n ", "sales@scripe.org")]
     [InlineData("user@example.com\r\nBcc:evil@x.com", "user@example.comBcc:evil@x.com")]
     [InlineData(null, "")]
-    public void SanitizeAddress_RemovesWhitespaceAndControlCharacters(string? input, string expected)
+    public void SanitizeAddress_RemovesWhitespaceAndControlCharacters(
+        string? input,
+        string expected
+    )
     {
         EmailHeaderSanitizer.SanitizeAddress(input).Should().Be(expected);
     }

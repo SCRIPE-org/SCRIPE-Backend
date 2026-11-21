@@ -114,8 +114,7 @@ public sealed partial class Fido2PasskeyService : IWebAuthnService
                     out _,
                     out _,
                     out _
-                )
-                && string.Equals(normalizedCandidate, normalizedPattern, StringComparison.Ordinal)
+                ) && string.Equals(normalizedCandidate, normalizedPattern, StringComparison.Ordinal)
             )
             {
                 return true;

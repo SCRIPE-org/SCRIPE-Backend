@@ -170,9 +170,7 @@ public sealed class ScripeInternalDevDataSeederTests
                 .Build();
 
             var hasher = new SimpleTestPasswordHasher();
-            await using (
-                var prodCtx = IdentityTestDbContextFactory.Create(tenantId: null, dbName)
-            )
+            await using (var prodCtx = IdentityTestDbContextFactory.Create(tenantId: null, dbName))
             {
                 await ScripeInternalTenantSeeder.SyncAsync(
                     prodCtx,
@@ -325,15 +323,15 @@ public sealed class ScripeInternalDevDataSeederTests
         scripeAdmins
             .Select(a => a.Username)
             .Should()
-            .BeEquivalentTo(
-                [
-                    InternalTenantConstants.ScripeTenantAdminUsername,
-                    "scripe_crm_manager",
-                    "scripe_crm_rep",
-                    "scripe_venue_ops",
-                ]
-            );
-        scripeAdmins.Should().OnlyContain(a => !a.MustChangePassword && a.IsActive && a.IsAccountActivated);
+            .BeEquivalentTo([
+                InternalTenantConstants.ScripeTenantAdminUsername,
+                "scripe_crm_manager",
+                "scripe_crm_rep",
+                "scripe_venue_ops",
+            ]);
+        scripeAdmins
+            .Should()
+            .OnlyContain(a => !a.MustChangePassword && a.IsActive && a.IsAccountActivated);
 
         var scripeRoles = await verifyCtx
             .Roles.IgnoreQueryFilters()
@@ -343,14 +341,12 @@ public sealed class ScripeInternalDevDataSeederTests
         scripeRoles
             .Select(r => r.Code)
             .Should()
-            .BeEquivalentTo(
-                [
-                    InternalTenantConstants.ScripeTenantSuperAdminRoleCode,
-                    "T_SCRIPE_CRM_MANAGER",
-                    "T_SCRIPE_CRM_SALES_REP",
-                    "T_SCRIPE_VENUE_OPS",
-                ]
-            );
+            .BeEquivalentTo([
+                InternalTenantConstants.ScripeTenantSuperAdminRoleCode,
+                "T_SCRIPE_CRM_MANAGER",
+                "T_SCRIPE_CRM_SALES_REP",
+                "T_SCRIPE_VENUE_OPS",
+            ]);
 
         var scripeTenantPermIds = await verifyCtx
             .TenantPermissions.IgnoreQueryFilters()

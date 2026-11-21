@@ -154,10 +154,7 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
 
             if (countryChanged || timeZoneChanged)
             {
-                return Error.Forbidden(
-                    ErrorCodes.Forbidden,
-                    _l["tenant.internalLocaleImmutable"]
-                );
+                return Error.Forbidden(ErrorCodes.Forbidden, _l["tenant.internalLocaleImmutable"]);
             }
         }
 

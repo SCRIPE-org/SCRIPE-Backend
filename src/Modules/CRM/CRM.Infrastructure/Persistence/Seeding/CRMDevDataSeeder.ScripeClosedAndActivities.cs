@@ -186,7 +186,14 @@ public partial class CRMDevDataSeeder
         DateTime utcNow,
         ScripeSeededAccountIds accounts,
         Guid leadNewId,
-        (Guid Opp1Id, Guid Opp2Id, Guid Opp3Id, Guid Opp4Id, Guid Opp5WonId, Guid Opp6LostId) oppIds,
+        (
+            Guid Opp1Id,
+            Guid Opp2Id,
+            Guid Opp3Id,
+            Guid Opp4Id,
+            Guid Opp5WonId,
+            Guid Opp6LostId
+        ) oppIds,
         CancellationToken ct
     )
     {

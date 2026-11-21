@@ -113,7 +113,13 @@ public sealed class InternalTenantCommercialExclusionTests
                 TenantKind.Internal,
                 isActive: true
             ),
-            CreateTenant(Guid.NewGuid(), "Al Ahly SC", "ALAHLY", TenantKind.Customer, isActive: true),
+            CreateTenant(
+                Guid.NewGuid(),
+                "Al Ahly SC",
+                "ALAHLY",
+                TenantKind.Customer,
+                isActive: true
+            ),
             CreateTenant(
                 Guid.NewGuid(),
                 "Inactive Club",
@@ -141,7 +147,10 @@ public sealed class InternalTenantCommercialExclusionTests
         await ctx.SaveChangesAsync();
 
         var handler = new GetPublicPlatformStatsQueryHandler(new TenantRepository(ctx));
-        var result = await handler.Handle(new GetPublicPlatformStatsQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetPublicPlatformStatsQuery(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.ActiveTenants.Should().Be(1);
@@ -161,7 +170,13 @@ public sealed class InternalTenantCommercialExclusionTests
                 TenantKind.Internal,
                 isActive: true
             ),
-            CreateTenant(Guid.NewGuid(), "Al Ahly SC", "ALAHLY", TenantKind.Customer, isActive: true),
+            CreateTenant(
+                Guid.NewGuid(),
+                "Al Ahly SC",
+                "ALAHLY",
+                TenantKind.Customer,
+                isActive: true
+            ),
             CreateTenant(
                 Guid.NewGuid(),
                 "Zamalek SC",
