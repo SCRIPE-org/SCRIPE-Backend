@@ -1,5 +1,7 @@
 using System.Security.Claims;
+using Core.Infrastructure.Security;
 using Identity.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -66,21 +68,7 @@ public static partial class DependencyInjection
             .AddAuthentication()
             .AddCookie(
                 "OidcSession",
-                options =>
-                {
-                    options.LoginPath = "/oidc/login";
-                    options.Cookie.Name = configuration["Branding:CookiePrefix"] is string prefix
-                        ? $"{prefix}.oidc.session"
-                        : "scr.oidc.session";
-                    options.Cookie.HttpOnly = true;
-                    options.Cookie.SameSite = environment.IsDevelopment()
-                        ? SameSiteMode.Lax
-                        : SameSiteMode.None;
-                    options.Cookie.SecurePolicy = environment.IsDevelopment()
-                        ? CookieSecurePolicy.SameAsRequest
-                        : CookieSecurePolicy.Always;
-                    options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
-                }
+                options => ConfigureOidcSessionCookie(options, configuration, environment)
             );
 
         services.AddAuthorization();
@@ -168,6 +156,57 @@ public static partial class DependencyInjection
                 options.UseLocalServer();
                 options.UseAspNetCore();
             });
+    }
+
+    /// <summary>
+    /// Configures the <c>OidcSession</c> authentication cookie options and per-request sign-in /
+    /// sign-out cookie security hooks so <c>*.localhost</c> development subdomains retain session
+    /// cookies consistently across issuance and eviction.
+    /// </summary>
+    /// <param name="options">The cookie authentication options instance to configure.</param>
+    /// <param name="configuration">Application configuration root.</param>
+    /// <param name="environment">Current host environment.</param>
+    internal static void ConfigureOidcSessionCookie(
+        CookieAuthenticationOptions options,
+        IConfiguration configuration,
+        IHostEnvironment environment
+    )
+    {
+        options.LoginPath = "/oidc/login";
+        options.Cookie.Name = configuration["Branding:CookiePrefix"] is string prefix
+            ? $"{prefix}.oidc.session"
+            : "scr.oidc.session";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = environment.IsDevelopment()
+            ? SameSiteMode.Lax
+            : SameSiteMode.None;
+        options.Cookie.SecurePolicy = environment.IsDevelopment()
+            ? CookieSecurePolicy.SameAsRequest
+            : CookieSecurePolicy.Always;
+        options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
+        options.Events = new CookieAuthenticationEvents
+        {
+            OnSigningIn = context =>
+            {
+                AuthCookiePolicy.ApplyCookieSecurity(
+                    context.CookieOptions,
+                    context.HttpContext,
+                    environment.IsDevelopment(),
+                    preserveHttpsSecureInDev: true
+                );
+                return Task.CompletedTask;
+            },
+            OnSigningOut = context =>
+            {
+                AuthCookiePolicy.ApplyCookieSecurity(
+                    context.CookieOptions,
+                    context.HttpContext,
+                    environment.IsDevelopment(),
+                    preserveHttpsSecureInDev: true
+                );
+                return Task.CompletedTask;
+            },
+        };
     }
 
     private static async Task ValidateAccountStatusAsync(TokenValidatedContext context)

@@ -51,6 +51,67 @@ public partial class PartyKernelDevDataSeeder
             ct
         );
 
+        await SeedPartyOrganizationAsync(
+            context,
+            DevSeedConstants.ScripeDemoAcademyOrgPartyId,
+            scripeTenantId,
+            "Pyramids Sports Academy / أكاديمية الأهرام الرياضية",
+            "Pyramids Sports Academy LLC",
+            "EG-TAX-55667788",
+            "enterprise@pyramidsacademy.example",
+            "+20238200300",
+            [
+                (scripeTenantId, PartyRoleType.Customer),
+                (scripeTenantId, PartyRoleType.Partner),
+            ],
+            ct
+        );
+
+        await SeedPartyOrganizationAsync(
+            context,
+            DevSeedConstants.ScripeDemoResortOrgPartyId,
+            scripeTenantId,
+            "Red Sea Resorts & Hospitality / منتجعات البحر الأحمر والضيافة",
+            "Red Sea Resorts and Hospitality SAE",
+            "EG-TAX-66778899",
+            "sports@redsearesorts.example",
+            "+20653540400",
+            [
+                (scripeTenantId, PartyRoleType.Customer),
+                (scripeTenantId, PartyRoleType.Booker),
+            ],
+            ct
+        );
+
+        await SeedPartyOrganizationAsync(
+            context,
+            DevSeedConstants.ScripeDemoHeritageClubOrgPartyId,
+            scripeTenantId,
+            "Gezira Heritage Club / نادي الجزيرة التراثي",
+            "Gezira Heritage Sporting Club",
+            "EG-TAX-88990011",
+            "it@geziraheritage.example",
+            "+20227360500",
+            [
+                (scripeTenantId, PartyRoleType.Customer),
+                (scripeTenantId, PartyRoleType.Partner),
+            ],
+            ct
+        );
+
+        await SeedPartyOrganizationAsync(
+            context,
+            DevSeedConstants.ScripeDemoDeltaGymOrgPartyId,
+            scripeTenantId,
+            "Delta Regional Gym Franchise / سلسلة أندية الدلتا الرياضية",
+            "Delta Regional Fitness Franchise LLC",
+            "EG-TAX-99001122",
+            "procurement@deltagym.example",
+            "+20502210600",
+            [(scripeTenantId, PartyRoleType.Customer)],
+            ct
+        );
+
         await SeedPartyPersonAsync(
             context,
             DevSeedConstants.ScripeDemoDirectorPartyId,

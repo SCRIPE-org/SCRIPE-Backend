@@ -1,4 +1,5 @@
 using API.Extensions;
+using Core.Infrastructure.Security;
 using global::Identity.Application.Commands.Account;
 using global::Identity.Application.Commands.Auth;
 using global::Identity.Application.DTOs.Account;
@@ -49,13 +50,11 @@ public sealed partial class AccountController
             return;
 
         var isDevelopment = _hostEnvironment?.IsDevelopment() ?? false;
-        var cookieOptions = new CookieOptions
-        {
-            HttpOnly = true,
-            Secure = !isDevelopment,
-            SameSite = isDevelopment ? SameSiteMode.Lax : SameSiteMode.None,
-            Path = "/",
-        };
+        var cookieOptions = AuthCookiePolicy.CreateHttpOnlyCookieOptions(
+            HttpContext,
+            isDevelopment,
+            path: "/"
+        );
 
         var refreshCookieName = _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
         foreach (

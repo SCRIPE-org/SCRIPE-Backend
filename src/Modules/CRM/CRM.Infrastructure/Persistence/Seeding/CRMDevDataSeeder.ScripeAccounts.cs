@@ -11,7 +11,16 @@ namespace CRM.Infrastructure.Persistence.Seeding;
 /// </summary>
 public partial class CRMDevDataSeeder
 {
-    private static async Task<(Guid ClubAccountId, Guid FederationAccountId)> SeedScripeAccountsAsync(
+    private readonly record struct ScripeSeededAccountIds(
+        Guid ClubAccountId,
+        Guid FederationAccountId,
+        Guid AcademyAccountId,
+        Guid ResortAccountId,
+        Guid HeritageClubAccountId,
+        Guid DeltaGymAccountId
+    );
+
+    private static async Task<ScripeSeededAccountIds> SeedScripeAccountsAsync(
         CRMDbContext context,
         Guid tenantId,
         Guid adminUserId,
@@ -29,6 +38,26 @@ public partial class CRMDevDataSeeder
             tenantId,
             "CrmAccountPartyRef",
             2
+        );
+        var academyAccountId = DevSeedConstants.CreateDeterministicGuid(
+            tenantId,
+            "CrmAccountPartyRef",
+            3
+        );
+        var resortAccountId = DevSeedConstants.CreateDeterministicGuid(
+            tenantId,
+            "CrmAccountPartyRef",
+            4
+        );
+        var heritageClubAccountId = DevSeedConstants.CreateDeterministicGuid(
+            tenantId,
+            "CrmAccountPartyRef",
+            5
+        );
+        var deltaGymAccountId = DevSeedConstants.CreateDeterministicGuid(
+            tenantId,
+            "CrmAccountPartyRef",
+            6
         );
 
         var accountSpecs = new[]
@@ -48,6 +77,38 @@ public partial class CRMDevDataSeeder
                 OwnerId: DevSeedConstants.ScripeCrmManagerAdminId,
                 Notes:
                     "National padel & academy federation governing 18 regional partner venues in Egypt."
+            ),
+            (
+                Id: academyAccountId,
+                PartyId: DevSeedConstants.ScripeDemoAcademyOrgPartyId,
+                Tier: "Enterprise",
+                OwnerId: DevSeedConstants.ScripeCrmManagerAdminId,
+                Notes:
+                    "Multi-branch youth football and coaching academy deploying full-stack SCRIPE Academy & Venue OS."
+            ),
+            (
+                Id: resortAccountId,
+                PartyId: DevSeedConstants.ScripeDemoResortOrgPartyId,
+                Tier: "Enterprise",
+                OwnerId: adminUserId,
+                Notes:
+                    "Red Sea luxury hospitality group operating racquet courts, aquatics centers, and member clubs."
+            ),
+            (
+                Id: heritageClubAccountId,
+                PartyId: DevSeedConstants.ScripeDemoHeritageClubOrgPartyId,
+                Tier: "Enterprise",
+                OwnerId: adminUserId,
+                Notes:
+                    "Historic Cairo sporting club operating SCRIPE Venue scheduling and bilingual member portal."
+            ),
+            (
+                Id: deltaGymAccountId,
+                PartyId: DevSeedConstants.ScripeDemoDeltaGymOrgPartyId,
+                Tier: "MidMarket",
+                OwnerId: DevSeedConstants.ScripeCrmManagerAdminId,
+                Notes:
+                    "Regional multi-city fitness franchise evaluating migration off legacy ERP infrastructure."
             ),
         };
 
@@ -96,7 +157,14 @@ public partial class CRMDevDataSeeder
             );
         }
 
-        return (clubAccountId, fedAccountId);
+        return new ScripeSeededAccountIds(
+            clubAccountId,
+            fedAccountId,
+            academyAccountId,
+            resortAccountId,
+            heritageClubAccountId,
+            deltaGymAccountId
+        );
     }
 
     private static async Task<(

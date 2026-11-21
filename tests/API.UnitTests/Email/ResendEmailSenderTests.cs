@@ -8,6 +8,7 @@ using Core.Application.Emails;
 using Core.Application.Settings;
 using Core.Domain.Enums;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -15,8 +16,32 @@ using Xunit;
 
 namespace API.UnitTests.Email;
 
+/// <summary>
+/// Unit and regression tests for <see cref="ResendEmailSender"/> covering payload formatting,
+/// CR/LF sanitization, and environment-gated Development email fallback OTP logging.
+/// </summary>
 public sealed class ResendEmailSenderTests
 {
+    private sealed class CapturingLogger<T> : ILogger<T>
+    {
+        public List<(LogLevel Level, string Message)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter
+        )
+        {
+            Entries.Add((logLevel, formatter(state, exception)));
+        }
+    }
     private sealed class MockHttpMessageHandler(
         Func<HttpRequestMessage, HttpResponseMessage> handler
     ) : HttpMessageHandler
@@ -307,5 +332,101 @@ public sealed class ResendEmailSenderTests
 
         root.GetProperty("cc")[0].GetString().Should().Be("cc@example.com");
         root.GetProperty("bcc")[0].GetString().Should().Be("bcc@example.com");
+    }
+
+    /// <summary>
+    /// Ensures <see cref="ResendEmailSender.SendTemplatedEmailAsync"/> logs the sanitized template
+    /// verification code on HTTP 401 fallback in Development while throwing cleanly and never
+    /// logging verification codes outside Development.
+    /// </summary>
+    /// <returns>A task representing the asynchronous regression verification.</returns>
+    [Fact]
+    public async Task SendTemplatedEmailAsync_On401Unauthorized_LogsSanitizedVerificationCodeInDevelopment_AndNeverInProduction()
+    {
+        static HttpResponseMessage BuildUnauthorizedResponse() =>
+            new(HttpStatusCode.Unauthorized)
+            {
+                Content = new StringContent(
+                    "{\"message\":\"API key is invalid\",\"statusCode\":401}"
+                ),
+            };
+
+        var devLogger = new CapturingLogger<ResendEmailSender>();
+        var devEnv = Substitute.For<IHostEnvironment>();
+        devEnv.EnvironmentName.Returns(Environments.Development);
+
+        var devHandler = new MockHttpMessageHandler(_ => BuildUnauthorizedResponse());
+        var devSender = new ResendEmailSender(
+            new HttpClient(devHandler) { BaseAddress = new Uri("https://api.resend.com") },
+            Options.Create(
+                new EmailSettings
+                {
+                    Provider = "Resend",
+                    Mode = "Prod",
+                    FromEmail = "support@mail.scripe.org",
+                    FromName = "SCRIPE",
+                    Resend = new ResendSettings { ApiKey = "re_test_key_12345" },
+                }
+            ),
+            Options.Create(new TenancySettings { FrontendBaseUrl = "https://admin.scripe.org" }),
+            new ScripeEmailTemplateService(),
+            devLogger,
+            devEnv
+        );
+
+        await devSender.SendTemplatedEmailAsync(
+            "admin-seif@scripe.org\r\n",
+            "EmailVerification",
+            new Dictionary<string, string>
+            {
+                ["UserName"] = "Seif",
+                ["Code"] = "482913\r\nInjectedHeader: evil",
+            }
+        );
+
+        var fallbackEntry = devLogger.Entries.Should().ContainSingle(e =>
+            e.Level == LogLevel.Warning && e.Message.Contains("[DEV EMAIL FALLBACK]", StringComparison.Ordinal)
+        ).Subject;
+        fallbackEntry.Message.Should().Contain("Verification Code: 482913 InjectedHeader: evil");
+        fallbackEntry.Message.Should().NotContain("\r");
+        fallbackEntry.Message.Should().NotContain("\n");
+        devLogger.Entries.Should().OnlyContain(e => !e.Message.Contains('\r') && !e.Message.Contains('\n'));
+
+        var prodLogger = new CapturingLogger<ResendEmailSender>();
+        var prodEnv = Substitute.For<IHostEnvironment>();
+        prodEnv.EnvironmentName.Returns(Environments.Production);
+
+        var prodHandler = new MockHttpMessageHandler(_ => BuildUnauthorizedResponse());
+        var prodSender = new ResendEmailSender(
+            new HttpClient(prodHandler) { BaseAddress = new Uri("https://api.resend.com") },
+            Options.Create(
+                new EmailSettings
+                {
+                    Provider = "Resend",
+                    Mode = "Prod",
+                    FromEmail = "support@mail.scripe.org",
+                    FromName = "SCRIPE",
+                    Resend = new ResendSettings { ApiKey = "re_test_key_12345" },
+                }
+            ),
+            Options.Create(new TenancySettings { FrontendBaseUrl = "https://admin.scripe.org" }),
+            new ScripeEmailTemplateService(),
+            prodLogger,
+            prodEnv
+        );
+
+        var ex = await Assert.ThrowsAsync<PermanentEmailDeliveryException>(() =>
+            prodSender.SendTemplatedEmailAsync(
+                "admin-seif@scripe.org",
+                "EmailVerification",
+                new Dictionary<string, string> { ["UserName"] = "Seif", ["Code"] = "482913" }
+            )
+        );
+        ex.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        prodLogger.Entries.Should().NotContain(e =>
+            e.Message.Contains("[DEV EMAIL FALLBACK]", StringComparison.Ordinal)
+            || e.Message.Contains("Verification Code", StringComparison.Ordinal)
+            || e.Message.Contains("482913", StringComparison.Ordinal)
+        );
     }
 }

@@ -70,7 +70,7 @@ public partial class CRMDevDataSeeder
 
         var stagesByKey = pipeline.Stages.ToDictionary(s => s.StageKey);
 
-        var (clubAccountId, fedAccountId) = await SeedScripeAccountsAsync(
+        var accounts = await SeedScripeAccountsAsync(
             context,
             tenantId,
             adminUserId,
@@ -82,8 +82,8 @@ public partial class CRMDevDataSeeder
             context,
             tenantId,
             adminUserId,
-            clubAccountId,
-            fedAccountId,
+            accounts.ClubAccountId,
+            accounts.FederationAccountId,
             utcNow,
             ct
         );
@@ -98,7 +98,7 @@ public partial class CRMDevDataSeeder
             adminUserId,
             currency,
             utcNow,
-            clubAccountId,
+            accounts.ClubAccountId,
             directorContactId,
             leadNewId,
             leadConvertedId,
@@ -114,8 +114,7 @@ public partial class CRMDevDataSeeder
             utcNow,
             pipeline,
             stagesByKey,
-            clubAccountId,
-            fedAccountId,
+            accounts,
             leadConvertedId,
             opp1Id,
             ct
@@ -126,7 +125,7 @@ public partial class CRMDevDataSeeder
             tenantId,
             adminUserId,
             utcNow,
-            clubAccountId,
+            accounts,
             leadNewId,
             oppIds,
             ct

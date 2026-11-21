@@ -97,7 +97,8 @@ public sealed class ScripeInternalCrmDevDataSeederTests
                 .Where(a => a.TenantId == scripeId && !a.IsDeleted)
                 .ToListAsync();
 
-            accounts.Should().NotBeEmpty();
+            accounts.Should().HaveCountGreaterThanOrEqualTo(6);
+            accounts.Select(a => a.PartyId).Distinct().Should().HaveCountGreaterThanOrEqualTo(6);
             contacts.Should().NotBeEmpty();
             leads.Should().HaveCountGreaterThanOrEqualTo(5);
             leads.Should().OnlyContain(l => l.Currency == "EGP");
@@ -112,14 +113,28 @@ public sealed class ScripeInternalCrmDevDataSeederTests
                     LeadStatus.Disqualified,
                 ]);
 
-            opps.Should().HaveCountGreaterThanOrEqualTo(5);
+            opps.Should().HaveCount(6);
             opps.Should().OnlyContain(o => o.CurrencyCode == "EGP");
+            opps.Should().OnlyContain(o => o.AccountId.HasValue && o.PartyId.HasValue);
+            opps.Select(o => o.AccountId!.Value).Distinct().Should().HaveCount(opps.Count);
+            opps.Select(o => o.PartyId!.Value).Distinct().Should().HaveCount(opps.Count);
+            var accountsById = accounts.ToDictionary(a => a.Id);
+            foreach (var opp in opps)
+            {
+                accountsById.Should().ContainKey(opp.AccountId!.Value);
+                accountsById[opp.AccountId!.Value].PartyId.Should().Be(opp.PartyId!.Value);
+            }
             opps
                 .Select(o => o.Status)
                 .Should()
                 .Contain([OpportunityStatus.Open, OpportunityStatus.Won, OpportunityStatus.Lost]);
             history.Should().NotBeEmpty();
             activities.Should().NotBeEmpty();
+
+            var redSeaOpp = opps.Single(o => o.Title.StartsWith("Red Sea Resorts", StringComparison.Ordinal));
+            var redSeaActivity = activities.Single(a => a.OpportunityId == redSeaOpp.Id);
+            redSeaActivity.AccountId.Should().Be(redSeaOpp.AccountId);
+            redSeaActivity.PartyId.Should().Be(redSeaOpp.PartyId);
 
             firstAccounts = accounts.Count;
             firstContacts = contacts.Count;
@@ -156,5 +171,99 @@ public sealed class ScripeInternalCrmDevDataSeederTests
         (await secondVerify.SalesActivities.IgnoreQueryFilters().CountAsync(a => a.TenantId == id))
             .Should()
             .Be(firstActivities);
+    }
+
+    /// <summary>
+    /// Ensures pre-existing SCRIPE opportunities and activities that still point to the shared
+    /// club or federation account are healed idempotently onto their distinct accounts when
+    /// <see cref="CRMDevDataSeeder.SeedDevAsync"/> reruns.
+    /// </summary>
+    /// <returns>A task representing the asynchronous healing and idempotency verification.</returns>
+    [Fact]
+    public async Task SeedDevAsync_HealsLegacyScripeOpportunitiesPointingToSharedClubAccount_Idempotently()
+    {
+        var dbName = $"ScripeCrmHeal_{Guid.NewGuid():N}";
+        var options = new DbContextOptionsBuilder<SqlServerCRMDbContext>()
+            .UseInMemoryDatabase(dbName)
+            .Options;
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddScoped<CRMDbContext>(_ => new SqlServerCRMDbContext(
+            options,
+            new DatabaseOptions()
+        ));
+
+        await using var sp = services.BuildServiceProvider();
+        var seeder = new CRMDevDataSeeder();
+
+        await seeder.SeedDevAsync(sp);
+
+        var scripeId = InternalTenantConstants.ScripeTenantId;
+        var legacyClubAccountId = DevSeedConstants.CreateDeterministicGuid(
+            scripeId,
+            "CrmAccountPartyRef",
+            1
+        );
+        var legacyFedAccountId = DevSeedConstants.CreateDeterministicGuid(
+            scripeId,
+            "CrmAccountPartyRef",
+            2
+        );
+
+        await using (var staleCtx = new SqlServerCRMDbContext(options, new DatabaseOptions()))
+        {
+            var staleOpps = await staleCtx
+                .Opportunities.IgnoreQueryFilters()
+                .Where(o => o.TenantId == scripeId && !o.IsDeleted)
+                .ToListAsync();
+
+            foreach (var opp in staleOpps)
+            {
+                if (opp.Title.StartsWith("Delta Regional", StringComparison.Ordinal))
+                {
+                    opp.AccountId = legacyFedAccountId;
+                    opp.PartyId = DevSeedConstants.ScripeDemoFederationOrgPartyId;
+                }
+                else if (!opp.Title.StartsWith("Egyptian Padel", StringComparison.Ordinal))
+                {
+                    opp.AccountId = legacyClubAccountId;
+                    opp.PartyId = DevSeedConstants.ScripeDemoClubOrgPartyId;
+                }
+            }
+
+            var redSeaOppId = DevSeedConstants.CreateDeterministicGuid(scripeId, "CrmOpportunity", 4);
+            var redSeaActivity = await staleCtx
+                .SalesActivities.IgnoreQueryFilters()
+                .FirstAsync(a => a.TenantId == scripeId && a.OpportunityId == redSeaOppId);
+            redSeaActivity.AccountId = legacyClubAccountId;
+            redSeaActivity.PartyId = DevSeedConstants.ScripeDemoClubOrgPartyId;
+
+            await staleCtx.SaveChangesAsync();
+        }
+
+        await seeder.SeedDevAsync(sp);
+        await seeder.SeedDevAsync(sp);
+
+        await using var verifyCtx = new SqlServerCRMDbContext(options, new DatabaseOptions());
+        var healedOpps = await verifyCtx
+            .Opportunities.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(o => o.TenantId == scripeId && !o.IsDeleted)
+            .ToListAsync();
+
+        healedOpps.Should().HaveCount(6);
+        healedOpps.Select(o => o.AccountId!.Value).Distinct().Should().HaveCount(6);
+        healedOpps.Select(o => o.PartyId!.Value).Distinct().Should().HaveCount(6);
+
+        var healedRedSeaOpp = healedOpps.Single(o =>
+            o.Title.StartsWith("Red Sea Resorts", StringComparison.Ordinal)
+        );
+        var healedRedSeaActivity = await verifyCtx
+            .SalesActivities.IgnoreQueryFilters()
+            .AsNoTracking()
+            .FirstAsync(a => a.TenantId == scripeId && a.OpportunityId == healedRedSeaOpp.Id);
+        healedRedSeaActivity.AccountId.Should().Be(healedRedSeaOpp.AccountId);
+        healedRedSeaActivity.PartyId.Should().Be(healedRedSeaOpp.PartyId);
     }
 }

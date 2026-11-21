@@ -20,14 +20,16 @@ public partial class CRMDevDataSeeder
         CrmPipeline pipeline,
         CrmPipelineStage proposal,
         CrmPipelineStage negotiation,
-        Guid clubAccountId,
-        Guid fedAccountId,
+        ScripeSeededAccountIds accounts,
         Guid opp5WonId,
         Guid opp6LostId,
         CancellationToken ct
     )
     {
-        if (!await context.Opportunities.IgnoreQueryFilters().AnyAsync(o => o.Id == opp5WonId, ct))
+        var existingOpp5 = await context
+            .Opportunities.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(o => o.Id == opp5WonId, ct);
+        if (existingOpp5 is null)
         {
             await context.Opportunities.AddAsync(
                 new CrmOpportunity
@@ -37,8 +39,8 @@ public partial class CRMDevDataSeeder
                     Title = "Gezira Heritage Club Venue & Member Portal License",
                     DealKind = DealKind.NewBusiness,
                     HqOutcomeKind = HqOutcomeKind.NewSaaS,
-                    AccountId = clubAccountId,
-                    PartyId = DevSeedConstants.ScripeDemoClubOrgPartyId,
+                    AccountId = accounts.HeritageClubAccountId,
+                    PartyId = DevSeedConstants.ScripeDemoHeritageClubOrgPartyId,
                     PipelineId = pipeline.Id,
                     StageId = negotiation.Id,
                     StageKey = negotiation.StageKey,
@@ -86,8 +88,21 @@ public partial class CRMDevDataSeeder
                 ct
             );
         }
+        else
+        {
+            HealSeededOpportunityAccountIfNeeded(
+                existingOpp5,
+                accounts.ClubAccountId,
+                DevSeedConstants.ScripeDemoClubOrgPartyId,
+                accounts.HeritageClubAccountId,
+                DevSeedConstants.ScripeDemoHeritageClubOrgPartyId
+            );
+        }
 
-        if (!await context.Opportunities.IgnoreQueryFilters().AnyAsync(o => o.Id == opp6LostId, ct))
+        var existingOpp6 = await context
+            .Opportunities.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(o => o.Id == opp6LostId, ct);
+        if (existingOpp6 is null)
         {
             await context.Opportunities.AddAsync(
                 new CrmOpportunity
@@ -96,8 +111,8 @@ public partial class CRMDevDataSeeder
                     TenantId = tenantId,
                     Title = "Delta Regional Gym Franchise Legacy Migration",
                     DealKind = DealKind.NewBusiness,
-                    AccountId = fedAccountId,
-                    PartyId = DevSeedConstants.ScripeDemoFederationOrgPartyId,
+                    AccountId = accounts.DeltaGymAccountId,
+                    PartyId = DevSeedConstants.ScripeDemoDeltaGymOrgPartyId,
                     PipelineId = pipeline.Id,
                     StageId = proposal.Id,
                     StageKey = proposal.StageKey,
@@ -145,6 +160,23 @@ public partial class CRMDevDataSeeder
                 ct
             );
         }
+        else
+        {
+            HealSeededOpportunityAccountIfNeeded(
+                existingOpp6,
+                accounts.FederationAccountId,
+                DevSeedConstants.ScripeDemoFederationOrgPartyId,
+                accounts.DeltaGymAccountId,
+                DevSeedConstants.ScripeDemoDeltaGymOrgPartyId
+            );
+            HealSeededOpportunityAccountIfNeeded(
+                existingOpp6,
+                accounts.ClubAccountId,
+                DevSeedConstants.ScripeDemoClubOrgPartyId,
+                accounts.DeltaGymAccountId,
+                DevSeedConstants.ScripeDemoDeltaGymOrgPartyId
+            );
+        }
     }
 
     private static async Task SeedScripeSalesActivitiesAsync(
@@ -152,19 +184,22 @@ public partial class CRMDevDataSeeder
         Guid tenantId,
         Guid adminUserId,
         DateTime utcNow,
-        Guid clubAccountId,
+        ScripeSeededAccountIds accounts,
         Guid leadNewId,
         (Guid Opp1Id, Guid Opp2Id, Guid Opp3Id, Guid Opp4Id, Guid Opp5WonId, Guid Opp6LostId) oppIds,
         CancellationToken ct
     )
     {
+        var activity2Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "CrmSalesActivity", 2);
+        var activity4Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "CrmSalesActivity", 4);
+
         var activities = new CrmSalesActivity[]
         {
             new()
             {
                 Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "CrmSalesActivity", 1),
                 TenantId = tenantId,
-                AccountId = clubAccountId,
+                AccountId = accounts.ClubAccountId,
                 OpportunityId = oppIds.Opp1Id,
                 PartyId = DevSeedConstants.ScripeDemoClubOrgPartyId,
                 ActivityKind = SalesActivityKind.Note,
@@ -179,11 +214,11 @@ public partial class CRMDevDataSeeder
             },
             new()
             {
-                Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "CrmSalesActivity", 2),
+                Id = activity2Id,
                 TenantId = tenantId,
-                AccountId = clubAccountId,
+                AccountId = accounts.ResortAccountId,
                 OpportunityId = oppIds.Opp4Id,
-                PartyId = DevSeedConstants.ScripeDemoClubOrgPartyId,
+                PartyId = DevSeedConstants.ScripeDemoResortOrgPartyId,
                 ActivityKind = SalesActivityKind.MeetingLog,
                 Summary = "Live SCRIPE Demo Arena showcase and redline walkthrough",
                 BodyText =
@@ -211,8 +246,9 @@ public partial class CRMDevDataSeeder
             },
             new()
             {
-                Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "CrmSalesActivity", 4),
+                Id = activity4Id,
                 TenantId = tenantId,
+                AccountId = accounts.FederationAccountId,
                 OpportunityId = oppIds.Opp2Id,
                 PartyId = DevSeedConstants.ScripeDemoFederationOrgPartyId,
                 ActivityKind = SalesActivityKind.FollowUpLinked,
@@ -234,12 +270,35 @@ public partial class CRMDevDataSeeder
 
         foreach (var act in activities)
         {
-            if (await context.SalesActivities.IgnoreQueryFilters().AnyAsync(a => a.Id == act.Id, ct))
+            var existing = await context
+                .SalesActivities.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(a => a.Id == act.Id, ct);
+            if (existing is null)
             {
+                await context.SalesActivities.AddAsync(act, ct);
                 continue;
             }
 
-            await context.SalesActivities.AddAsync(act, ct);
+            if (existing.Id == activity2Id)
+            {
+                if (existing.AccountId == accounts.ClubAccountId)
+                {
+                    existing.AccountId = accounts.ResortAccountId;
+                }
+
+                if (existing.PartyId == DevSeedConstants.ScripeDemoClubOrgPartyId)
+                {
+                    existing.PartyId = DevSeedConstants.ScripeDemoResortOrgPartyId;
+                }
+            }
+            else if (
+                existing.Id == activity4Id
+                && existing.AccountId is null
+                && existing.PartyId == DevSeedConstants.ScripeDemoFederationOrgPartyId
+            )
+            {
+                existing.AccountId = accounts.FederationAccountId;
+            }
         }
     }
 }

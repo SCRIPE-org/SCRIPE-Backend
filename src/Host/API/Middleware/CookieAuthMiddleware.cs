@@ -1,5 +1,6 @@
 using System.Text.Json;
 using API.Extensions;
+using Core.Infrastructure.Security;
 using Microsoft.Extensions.Options;
 
 namespace API.Middleware;
@@ -297,18 +298,13 @@ public class CookieAuthMiddleware
         bool clearSudoCookie = true
     )
     {
-        context.Response.Cookies.Append(
-            _cookieName,
-            refreshToken,
-            new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = !_env.IsDevelopment(),
-                SameSite = _env.IsDevelopment() ? SameSiteMode.Lax : SameSiteMode.None,
-                Path = "/", // Must be "/" so Next.js middleware can read it for server-side route guard
-                MaxAge = staySignedIn ? _options.CookieMaxAge : null,
-            }
+        var cookieOptions = AuthCookiePolicy.CreateHttpOnlyCookieOptions(
+            context,
+            _env.IsDevelopment(),
+            path: "/", // Must be "/" so Next.js middleware can read it for server-side route guard
+            maxAge: staySignedIn ? _options.CookieMaxAge : null
         );
+        context.Response.Cookies.Append(_cookieName, refreshToken, cookieOptions);
 
         // Invalidate any stale OIDC SSO cookie whenever a new SPA session is established so account
         // switches cannot keep serving the previous user from the browser OidcSession cookie.
@@ -329,13 +325,11 @@ public class CookieAuthMiddleware
 
         context.Response.Cookies.Delete(
             _cookieName,
-            new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = !_env.IsDevelopment(),
-                SameSite = _env.IsDevelopment() ? SameSiteMode.Lax : SameSiteMode.None,
-                Path = "/", // Must match the Set path exactly
-            }
+            AuthCookiePolicy.CreateHttpOnlyCookieOptions(
+                context,
+                _env.IsDevelopment(),
+                path: "/" // Must match the Set path exactly
+            )
         );
 
         DeleteOidcSessionCookie(context);
@@ -349,13 +343,12 @@ public class CookieAuthMiddleware
 
         context.Response.Cookies.Delete(
             _oidcSessionCookieName,
-            new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = !_env.IsDevelopment(),
-                SameSite = SameSiteMode.Lax,
-                Path = "/",
-            }
+            AuthCookiePolicy.CreateHttpOnlyCookieOptions(
+                context,
+                _env.IsDevelopment(),
+                path: "/",
+                preserveHttpsSecureInDev: true
+            )
         );
     }
 

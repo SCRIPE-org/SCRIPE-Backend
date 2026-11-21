@@ -93,6 +93,26 @@ public static class DevSeedConstants
         "10000000-0000-4000-a000-000000000035"
     );
 
+    /// <summary>Deterministic PartyKernel organization party identifier for Pyramids Sports Academy in SCRIPE CRM.</summary>
+    public static readonly Guid ScripeDemoAcademyOrgPartyId = new(
+        "10000000-0000-4000-a000-000000000036"
+    );
+
+    /// <summary>Deterministic PartyKernel organization party identifier for Red Sea Resorts &amp; Hospitality in SCRIPE CRM.</summary>
+    public static readonly Guid ScripeDemoResortOrgPartyId = new(
+        "10000000-0000-4000-a000-000000000037"
+    );
+
+    /// <summary>Deterministic PartyKernel organization party identifier for Gezira Heritage Club in SCRIPE CRM.</summary>
+    public static readonly Guid ScripeDemoHeritageClubOrgPartyId = new(
+        "10000000-0000-4000-a000-000000000038"
+    );
+
+    /// <summary>Deterministic PartyKernel organization party identifier for Delta Regional Gym Franchise in SCRIPE CRM.</summary>
+    public static readonly Guid ScripeDemoDeltaGymOrgPartyId = new(
+        "10000000-0000-4000-a000-000000000039"
+    );
+
     // ── Well-Known Tenant IDs (Authentic UUID v4) ──
     public static readonly Guid AhlyTenantId = new("944caec0-f3fd-454c-878a-da833a3c7c6c");
     public static readonly Guid CityTenantId = new("2b59128b-1205-4381-95a6-345bf3453e0b");

@@ -26,8 +26,7 @@ public partial class CRMDevDataSeeder
         DateTime utcNow,
         CrmPipeline pipeline,
         Dictionary<string, CrmPipelineStage> stagesByKey,
-        Guid clubAccountId,
-        Guid fedAccountId,
+        ScripeSeededAccountIds accounts,
         Guid leadConvertedId,
         Guid opp1Id,
         CancellationToken ct
@@ -56,7 +55,7 @@ public partial class CRMDevDataSeeder
                     DealKind = DealKind.NewBusiness,
                     HqOutcomeKind = HqOutcomeKind.NewSaaS,
                     LeadId = leadConvertedId,
-                    AccountId = clubAccountId,
+                    AccountId = accounts.ClubAccountId,
                     PartyId = DevSeedConstants.ScripeDemoClubOrgPartyId,
                     PipelineId = pipeline.Id,
                     StageId = discovery.Id,
@@ -103,7 +102,7 @@ public partial class CRMDevDataSeeder
                     Title = "Egyptian Padel Federation National Court Network",
                     DealKind = DealKind.NewBusiness,
                     HqOutcomeKind = HqOutcomeKind.NewSaaS,
-                    AccountId = fedAccountId,
+                    AccountId = accounts.FederationAccountId,
                     PartyId = DevSeedConstants.ScripeDemoFederationOrgPartyId,
                     PipelineId = pipeline.Id,
                     StageId = qualification.Id,
@@ -152,7 +151,10 @@ public partial class CRMDevDataSeeder
             );
         }
 
-        if (!await context.Opportunities.IgnoreQueryFilters().AnyAsync(o => o.Id == opp3Id, ct))
+        var existingOpp3 = await context
+            .Opportunities.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(o => o.Id == opp3Id, ct);
+        if (existingOpp3 is null)
         {
             await context.Opportunities.AddAsync(
                 new CrmOpportunity
@@ -162,8 +164,8 @@ public partial class CRMDevDataSeeder
                     Title = "Pyramids Sports Academy Full-Stack Enterprise License",
                     DealKind = DealKind.NewBusiness,
                     HqOutcomeKind = HqOutcomeKind.NewSaaS,
-                    AccountId = clubAccountId,
-                    PartyId = DevSeedConstants.ScripeDemoClubOrgPartyId,
+                    AccountId = accounts.AcademyAccountId,
+                    PartyId = DevSeedConstants.ScripeDemoAcademyOrgPartyId,
                     PipelineId = pipeline.Id,
                     StageId = proposal.Id,
                     StageKey = proposal.StageKey,
@@ -225,8 +227,21 @@ public partial class CRMDevDataSeeder
                 )
             );
         }
+        else
+        {
+            HealSeededOpportunityAccountIfNeeded(
+                existingOpp3,
+                accounts.ClubAccountId,
+                DevSeedConstants.ScripeDemoClubOrgPartyId,
+                accounts.AcademyAccountId,
+                DevSeedConstants.ScripeDemoAcademyOrgPartyId
+            );
+        }
 
-        if (!await context.Opportunities.IgnoreQueryFilters().AnyAsync(o => o.Id == opp4Id, ct))
+        var existingOpp4 = await context
+            .Opportunities.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(o => o.Id == opp4Id, ct);
+        if (existingOpp4 is null)
         {
             await context.Opportunities.AddAsync(
                 new CrmOpportunity
@@ -235,8 +250,8 @@ public partial class CRMDevDataSeeder
                     TenantId = tenantId,
                     Title = "Red Sea Resorts Racquet & Aquatics OS Annual Contract",
                     DealKind = DealKind.Expansion,
-                    AccountId = clubAccountId,
-                    PartyId = DevSeedConstants.ScripeDemoClubOrgPartyId,
+                    AccountId = accounts.ResortAccountId,
+                    PartyId = DevSeedConstants.ScripeDemoResortOrgPartyId,
                     PipelineId = pipeline.Id,
                     StageId = negotiation.Id,
                     StageKey = negotiation.StageKey,
@@ -272,6 +287,16 @@ public partial class CRMDevDataSeeder
                 ct
             );
         }
+        else
+        {
+            HealSeededOpportunityAccountIfNeeded(
+                existingOpp4,
+                accounts.ClubAccountId,
+                DevSeedConstants.ScripeDemoClubOrgPartyId,
+                accounts.ResortAccountId,
+                DevSeedConstants.ScripeDemoResortOrgPartyId
+            );
+        }
 
         await SeedScripeClosedOpportunitiesAsync(
             context,
@@ -282,13 +307,39 @@ public partial class CRMDevDataSeeder
             pipeline,
             proposal,
             negotiation,
-            clubAccountId,
-            fedAccountId,
+            accounts,
             opp5WonId,
             opp6LostId,
             ct
         );
 
         return (opp1Id, opp2Id, opp3Id, opp4Id, opp5WonId, opp6LostId);
+    }
+
+    private static void HealSeededOpportunityAccountIfNeeded(
+        CrmOpportunity existing,
+        Guid legacyAccountId,
+        Guid legacyPartyId,
+        Guid targetAccountId,
+        Guid targetPartyId
+    )
+    {
+        var updated = false;
+        if (existing.AccountId == legacyAccountId)
+        {
+            existing.AccountId = targetAccountId;
+            updated = true;
+        }
+
+        if (existing.PartyId == legacyPartyId)
+        {
+            existing.PartyId = targetPartyId;
+            updated = true;
+        }
+
+        if (updated)
+        {
+            existing.AdvanceRowVersion();
+        }
     }
 }

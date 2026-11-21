@@ -52,16 +52,25 @@ public sealed class ScripeInternalPartyDevDataSeederTests
             .Where(p => p.TenantId == scripeId && !p.IsDeleted)
             .ToListAsync();
 
+        Guid[] expectedIds =
+        [
+            DevSeedConstants.ScripeDemoClubOrgPartyId,
+            DevSeedConstants.ScripeDemoFederationOrgPartyId,
+            DevSeedConstants.ScripeDemoAcademyOrgPartyId,
+            DevSeedConstants.ScripeDemoResortOrgPartyId,
+            DevSeedConstants.ScripeDemoHeritageClubOrgPartyId,
+            DevSeedConstants.ScripeDemoDeltaGymOrgPartyId,
+            DevSeedConstants.ScripeDemoDirectorPartyId,
+            DevSeedConstants.ScripeDemoOpsLeadPartyId,
+            DevSeedConstants.ScripeDemoCoachPartyId,
+        ];
+        parties.Should().HaveCount(expectedIds.Length);
+        parties.Select(p => p.DisplayName).Distinct().Should().HaveCount(expectedIds.Length);
         parties
             .Select(p => p.Id)
+            .OrderBy(id => id)
             .Should()
-            .BeEquivalentTo([
-                DevSeedConstants.ScripeDemoClubOrgPartyId,
-                DevSeedConstants.ScripeDemoFederationOrgPartyId,
-                DevSeedConstants.ScripeDemoDirectorPartyId,
-                DevSeedConstants.ScripeDemoOpsLeadPartyId,
-                DevSeedConstants.ScripeDemoCoachPartyId,
-            ]);
+            .BeEquivalentTo(expectedIds.OrderBy(id => id).ToArray());
 
         var usage = await verifyCtx
             .PartyTenantUsages.IgnoreQueryFilters()

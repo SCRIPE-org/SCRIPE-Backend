@@ -4,6 +4,7 @@ using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Settings;
 using Core.Infrastructure.Architecture;
+using Core.Infrastructure.Security;
 using Identity.Application.Commands.QrLogin;
 using Identity.Application.DTOs.Auth;
 using Microsoft.AspNetCore.Authorization;
@@ -111,14 +112,12 @@ public sealed class QrLoginController : ControllerBase
             Response.Cookies.Append(
                 cookieName,
                 status.RefreshToken,
-                new CookieOptions
-                {
-                    HttpOnly = true,
-                    Secure = !_env.IsDevelopment(),
-                    SameSite = _env.IsDevelopment() ? SameSiteMode.Lax : SameSiteMode.None,
-                    Path = "/",
-                    MaxAge = status.StaySignedIn ? TimeSpan.FromDays(7) : null,
-                }
+                AuthCookiePolicy.CreateHttpOnlyCookieOptions(
+                    HttpContext,
+                    _env.IsDevelopment(),
+                    path: "/",
+                    maxAge: status.StaySignedIn ? TimeSpan.FromDays(7) : null
+                )
             );
         }
 
