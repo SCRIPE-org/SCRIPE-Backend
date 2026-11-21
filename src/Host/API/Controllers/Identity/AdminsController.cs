@@ -157,9 +157,7 @@ public sealed partial class AdminsController : ControllerBase
         [FromQuery] string? tenantContextId = null
     )
     {
-        var result = await _mediator.Send(
-            new GetAdminEffectiveLandingQuery(id, tenantContextId)
-        );
+        var result = await _mediator.Send(new GetAdminEffectiveLandingQuery(id, tenantContextId));
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }

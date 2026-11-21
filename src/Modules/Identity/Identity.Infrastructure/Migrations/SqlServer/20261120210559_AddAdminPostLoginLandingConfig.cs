@@ -17,7 +17,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 type: "varchar(128)",
                 unicode: false,
                 maxLength: 128,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<bool>(
                 name: "IsLandingEnforced",
@@ -25,7 +26,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "Roles",
                 type: "bit",
                 nullable: false,
-                defaultValue: false);
+                defaultValue: false
+            );
 
             migrationBuilder.AlterColumn<int>(
                 name: "SchemaVersion",
@@ -35,7 +37,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 nullable: false,
                 defaultValue: 5,
                 oldClrType: typeof(int),
-                oldType: "int");
+                oldType: "int"
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "StartupPreferencesJson",
@@ -45,7 +48,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 unicode: false,
                 maxLength: 4000,
                 nullable: true,
-                defaultValue: "{}");
+                defaultValue: "{}"
+            );
         }
 
         /// <inheritdoc />
@@ -54,17 +58,20 @@ namespace Identity.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropColumn(
                 name: "DefaultLandingTarget",
                 schema: "identity",
-                table: "Roles");
+                table: "Roles"
+            );
 
             migrationBuilder.DropColumn(
                 name: "IsLandingEnforced",
                 schema: "identity",
-                table: "Roles");
+                table: "Roles"
+            );
 
             migrationBuilder.DropColumn(
                 name: "StartupPreferencesJson",
                 schema: "identity",
-                table: "AdminPreferences");
+                table: "AdminPreferences"
+            );
 
             migrationBuilder.AlterColumn<int>(
                 name: "SchemaVersion",
@@ -74,7 +81,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 nullable: false,
                 oldClrType: typeof(int),
                 oldType: "int",
-                oldDefaultValue: 5);
+                oldDefaultValue: 5
+            );
         }
     }
 }

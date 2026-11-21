@@ -127,7 +127,9 @@ public sealed class GetWorkItemByIdQueryHandlerTests
         var query = new GetWorkItemByIdQuery("encrypted-id");
 
         typeof(GetWorkItemByIdQuery).GetInterfaces().Should().Contain(typeof(IRequireFeature));
-        ((object)query as IRequireFeature)?.RequiredFeatureName.Should().Be("WorkManagement.Enabled");
+        ((object)query as IRequireFeature)
+            ?.RequiredFeatureName.Should()
+            .Be("WorkManagement.Enabled");
     }
 
     [Fact]
@@ -145,12 +147,11 @@ public sealed class GetWorkItemByIdQueryHandlerTests
         var localizer = Substitute.For<ILocalizer>();
         localizer["feature.notAvailable"].Returns("Feature not available");
 
-        var behavior =
-            new FeatureCheckBehavior<GetWorkItemByIdQuery, Result<WorkItemResponse>>(
-                featureChecker,
-                currentUser,
-                localizer
-            );
+        var behavior = new FeatureCheckBehavior<GetWorkItemByIdQuery, Result<WorkItemResponse>>(
+            featureChecker,
+            currentUser,
+            localizer
+        );
 
         var nextCalled = false;
         var result = await behavior.Handle(

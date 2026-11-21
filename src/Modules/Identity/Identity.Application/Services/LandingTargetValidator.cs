@@ -72,10 +72,9 @@ public sealed partial class LandingTargetValidator
             );
         }
 
-        var permissionSet =
-            rolePermissionCodes is not null
-                ? new HashSet<string>(rolePermissionCodes, StringComparer.OrdinalIgnoreCase)
-                : null;
+        var permissionSet = rolePermissionCodes is not null
+            ? new HashSet<string>(rolePermissionCodes, StringComparer.OrdinalIgnoreCase)
+            : null;
 
         switch (parsed.Kind)
         {

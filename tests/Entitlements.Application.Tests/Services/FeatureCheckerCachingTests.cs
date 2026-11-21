@@ -29,9 +29,7 @@ public sealed class FeatureCheckerCachingTests
         var overrideRepo = Substitute.For<IFeatureOverrideRepository>();
         var subscriptionRepo = Substitute.For<ISubscriptionRepository>();
 
-        overrideRepo
-            .GetByTenantAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns([]);
+        overrideRepo.GetByTenantAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns([]);
         subscriptionRepo
             .GetActiveForTenantAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns([]);
@@ -72,7 +70,9 @@ public sealed class FeatureCheckerCachingTests
     {
         var (sut, _, featureRepo, _, _) = CreateSut();
         var tenantId = Guid.NewGuid();
-        var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         var loadCalls = 0;
 
         featureRepo
@@ -82,16 +82,16 @@ public sealed class FeatureCheckerCachingTests
                 Interlocked.Increment(ref loadCalls);
                 await gate.Task;
                 return (IReadOnlyList<Feature>)
-                [
-                    new Feature
-                    {
-                        Id = Guid.NewGuid(),
-                        Name = "CRM.Access",
-                        ValueType = FeatureValueType.Boolean,
-                        DefaultValue = "true",
-                        Module = "CRM",
-                    },
-                ];
+                    [
+                        new Feature
+                        {
+                            Id = Guid.NewGuid(),
+                            Name = "CRM.Access",
+                            ValueType = FeatureValueType.Boolean,
+                            DefaultValue = "true",
+                            Module = "CRM",
+                        },
+                    ];
             });
 
         var tasks = Enumerable
@@ -147,10 +147,7 @@ public sealed class FeatureCheckerCachingTests
             tenantId,
             ["CRM.Access", "CRM.Pipelines", "Academy.Disabled", "Unknown.Missing"]
         );
-        var second = await sut.GetEnabledFlagsAsync(
-            tenantId,
-            ["crm.pipelines", "Unknown.Missing"]
-        );
+        var second = await sut.GetEnabledFlagsAsync(tenantId, ["crm.pipelines", "Unknown.Missing"]);
         var empty = await sut.GetEnabledFlagsAsync(tenantId, []);
 
         first.Should().Contain("CRM.Access");
@@ -213,29 +210,29 @@ public sealed class FeatureCheckerCachingTests
                     loadStarted.TrySetResult(true);
                     await releaseFirstLoad.Task;
                     return (IReadOnlyList<Feature>)
+                        [
+                            new Feature
+                            {
+                                Id = Guid.NewGuid(),
+                                Name = "CRM.Access",
+                                ValueType = FeatureValueType.Boolean,
+                                DefaultValue = "false",
+                                Module = "CRM",
+                            },
+                        ];
+                }
+
+                return (IReadOnlyList<Feature>)
                     [
                         new Feature
                         {
                             Id = Guid.NewGuid(),
                             Name = "CRM.Access",
                             ValueType = FeatureValueType.Boolean,
-                            DefaultValue = "false",
+                            DefaultValue = "true",
                             Module = "CRM",
                         },
                     ];
-                }
-
-                return (IReadOnlyList<Feature>)
-                [
-                    new Feature
-                    {
-                        Id = Guid.NewGuid(),
-                        Name = "CRM.Access",
-                        ValueType = FeatureValueType.Boolean,
-                        DefaultValue = "true",
-                        Module = "CRM",
-                    },
-                ];
             });
 
         var inFlight = sut.IsEnabledAsync(tenantId, "CRM.Access");

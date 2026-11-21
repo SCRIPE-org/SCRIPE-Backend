@@ -32,6 +32,8 @@ public sealed class UpdateRoleCommandValidator : AbstractValidator<UpdateRoleCom
                         && parsed.Kind is not (LandingTargetKind.Default or LandingTargetKind.Hub)
                     )
             )
-            .WithMessage("Enforced landing requires a specific overview, workspace, or menu target.");
+            .WithMessage(
+                "Enforced landing requires a specific overview, workspace, or menu target."
+            );
     }
 }

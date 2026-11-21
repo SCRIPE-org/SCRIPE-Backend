@@ -85,7 +85,10 @@ public sealed partial class LandingTargetValidator
                 var hasPermittedLeaf = wsItems.Any(item =>
                     IsValidInternalLeafHref(item.Href)
                     && IsMenuItemScopeCompatible(item, roleTenantId)
-                    && MenuPermissionEvaluator.HasResourceViewPermission(item.Resource, permissionSet)
+                    && MenuPermissionEvaluator.HasResourceViewPermission(
+                        item.Resource,
+                        permissionSet
+                    )
                 );
                 if (!hasPermittedLeaf)
                     return InvalidRoleTargetError();
@@ -104,12 +107,7 @@ public sealed partial class LandingTargetValidator
     )
     {
         var item = await _menuItemRepository.GetBySlugAsync(parsed.Key!, ct);
-        if (
-            item is null
-            || !item.IsActive
-            || item.IsDeleted
-            || !IsValidInternalLeafHref(item.Href)
-        )
+        if (item is null || !item.IsActive || item.IsDeleted || !IsValidInternalLeafHref(item.Href))
         {
             return InvalidRoleTargetError();
         }

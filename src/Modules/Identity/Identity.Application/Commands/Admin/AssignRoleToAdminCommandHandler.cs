@@ -176,7 +176,7 @@ public sealed class AssignRoleToAdminCommandHandler
             IsActive = true,
         };
 
-        admin.AdminRoles.Add(adminRole);
+        _adminRepository.AddAdminRole(adminRole);
         await _unitOfWork.SaveChangesAsync(ct);
 
         // Audit log the role assignment

@@ -98,6 +98,13 @@ public partial class AdminRepository
             );
     }
 
+    /// <inheritdoc />
+    public void AddAdminRole(AdminRole adminRole)
+    {
+        var context = (IdentityDbContext)Context;
+        context.AdminRoles.Add(adminRole);
+    }
+
     /// <summary>
     /// Directly inserts a single active role assignment for an administrator without loading the admin entity.
     /// </summary>

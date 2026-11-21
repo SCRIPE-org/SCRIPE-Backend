@@ -150,8 +150,7 @@ public sealed class FeatureCache : IFeatureCache
             _cache.TryGetValue(
                 TenantSubscriptionStatusKey(tenantId),
                 out CachedSubscriptionStatus? entry
-            )
-            && entry is not null
+            ) && entry is not null
         )
         {
             info = entry.Info;

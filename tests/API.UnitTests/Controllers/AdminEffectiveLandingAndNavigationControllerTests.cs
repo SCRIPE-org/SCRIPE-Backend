@@ -160,10 +160,7 @@ public sealed class AdminEffectiveLandingAndNavigationControllerTests
         ok.Should().NotBeNull();
         ok!.StatusCode.Should().Be(StatusCodes.Status200OK);
 
-        var notFoundResult = await controller.GetEffectiveLanding(
-            "enc-admin",
-            "enc-out-of-scope"
-        );
+        var notFoundResult = await controller.GetEffectiveLanding("enc-admin", "enc-out-of-scope");
         var errorObj = notFoundResult as ObjectResult;
         errorObj.Should().NotBeNull();
         errorObj!.StatusCode.Should().Be(StatusCodes.Status404NotFound);

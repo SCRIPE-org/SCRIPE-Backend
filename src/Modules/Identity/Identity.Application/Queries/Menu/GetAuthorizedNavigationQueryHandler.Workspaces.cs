@@ -56,7 +56,8 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
         foreach (var wsEval in included)
         {
             var w = wsEval.Workspace;
-            var isHydrated = hydratedWorkspace is not null && w.Id == hydratedWorkspace.Workspace.Id;
+            var isHydrated =
+                hydratedWorkspace is not null && w.Id == hydratedWorkspace.Workspace.Id;
             var isPinned = pinDict.TryGetValue(w.Id, out var order);
             var effectiveHome = AdminLandingResolutionService.ComputeEffectiveHomeRoute(
                 wsEval,

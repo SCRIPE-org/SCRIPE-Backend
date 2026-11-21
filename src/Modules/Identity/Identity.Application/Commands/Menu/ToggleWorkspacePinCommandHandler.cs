@@ -216,7 +216,9 @@ public sealed class ToggleWorkspacePinCommandHandler
             return fallback;
 
         var localized = _l[key];
-        return string.IsNullOrWhiteSpace(localized) || string.Equals(localized, key, StringComparison.Ordinal)
+        return
+            string.IsNullOrWhiteSpace(localized)
+            || string.Equals(localized, key, StringComparison.Ordinal)
             ? fallback
             : localized;
     }

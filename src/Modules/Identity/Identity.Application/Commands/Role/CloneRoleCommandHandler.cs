@@ -153,23 +153,25 @@ public sealed class CloneRoleCommandHandler : IRequestHandler<CloneRoleCommand, 
 
         string? clonedLandingTarget = null;
         var clonedLandingEnforced = false;
-        if (!sourceRole.IsTenantSuperAdmin && !string.IsNullOrWhiteSpace(sourceRole.DefaultLandingTarget))
+        if (
+            !sourceRole.IsTenantSuperAdmin
+            && !string.IsNullOrWhiteSpace(sourceRole.DefaultLandingTarget)
+        )
         {
-            var landingValidation =
-                _landingTargetValidator is not null
-                    ? await _landingTargetValidator.ValidateForRoleAsync(
-                        sourceRole.DefaultLandingTarget,
-                        sourceRole.IsLandingEnforced,
-                        sourceRole.TenantId,
-                        clonedPermissionCodes,
-                        isSystemRole: false,
-                        ct
-                    )
-                    : LandingTargetValidator.ValidateSyntaxAndEnforcementOnly(
-                        sourceRole.DefaultLandingTarget,
-                        sourceRole.IsLandingEnforced,
-                        _l
-                    );
+            var landingValidation = _landingTargetValidator is not null
+                ? await _landingTargetValidator.ValidateForRoleAsync(
+                    sourceRole.DefaultLandingTarget,
+                    sourceRole.IsLandingEnforced,
+                    sourceRole.TenantId,
+                    clonedPermissionCodes,
+                    isSystemRole: false,
+                    ct
+                )
+                : LandingTargetValidator.ValidateSyntaxAndEnforcementOnly(
+                    sourceRole.DefaultLandingTarget,
+                    sourceRole.IsLandingEnforced,
+                    _l
+                );
             if (landingValidation.IsSuccess)
             {
                 clonedLandingTarget = landingValidation.Value;

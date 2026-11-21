@@ -28,11 +28,7 @@ public sealed partial class RefreshTokenCommandHandler
             string? EditionName,
             Identity.Application.DTOs.Admin.AdminResponse UserProfile
         )>
-    > BuildAdminRefreshSessionAsync(
-        Guid adminId,
-        Guid? impersonatorAdminId,
-        CancellationToken ct
-    )
+    > BuildAdminRefreshSessionAsync(Guid adminId, Guid? impersonatorAdminId, CancellationToken ct)
     {
         var mustChangePassword = false;
         string? subscriptionStatus = null;

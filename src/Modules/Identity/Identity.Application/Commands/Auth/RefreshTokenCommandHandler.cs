@@ -135,11 +135,7 @@ public sealed partial class RefreshTokenCommandHandler
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = isImpersonatedSession
                 ? token.ExpiresAt
-                : (
-                    token.StaySignedIn
-                        ? DateTime.UtcNow.AddDays(7)
-                        : DateTime.UtcNow.AddHours(24)
-                ),
+                : (token.StaySignedIn ? DateTime.UtcNow.AddDays(7) : DateTime.UtcNow.AddHours(24)),
             StaySignedIn = !isImpersonatedSession && token.StaySignedIn,
             DeviceInfo = request.DeviceInfo,
             IpAddress = request.IpAddress,

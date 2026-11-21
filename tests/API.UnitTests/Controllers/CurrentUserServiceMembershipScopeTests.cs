@@ -16,9 +16,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using WorkItemEntity = WorkManagement.Domain.Entities.WorkItem;
-using IWorkItemRepo = WorkManagement.Domain.Interfaces.IWorkItemRepository;
 using Xunit;
+using IWorkItemRepo = WorkManagement.Domain.Interfaces.IWorkItemRepository;
+using WorkItemEntity = WorkManagement.Domain.Entities.WorkItem;
 
 namespace API.UnitTests.Controllers;
 
@@ -226,7 +226,9 @@ public sealed class CurrentUserServiceMembershipScopeTests
         );
 
         currentUser.PermissionScopes.Should().NotContainKey("work-items.view");
-        permissionCache.DidNotReceive().GetPermissionScopesAsync(adminId, Arg.Any<CancellationToken>());
+        permissionCache
+            .DidNotReceive()
+            .GetPermissionScopesAsync(adminId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -247,9 +249,7 @@ public sealed class CurrentUserServiceMembershipScopeTests
         var grantVerifier = Substitute.For<ITenantContextGrantVerifier>();
 
         var tenantRepo = Substitute.For<ITenantRepository>();
-        tenantRepo
-            .IsActiveTenantAsync(_memberTenantId, Arg.Any<CancellationToken>())
-            .Returns(true);
+        tenantRepo.IsActiveTenantAsync(_memberTenantId, Arg.Any<CancellationToken>()).Returns(true);
 
         var membershipResolver = Substitute.For<ITenantMembershipContextResolver>();
         membershipResolver
@@ -257,10 +257,7 @@ public sealed class CurrentUserServiceMembershipScopeTests
             .Returns(
                 new TenantMembershipSecurityContext(
                     ["SUPPORT_OWN"],
-                    new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-                    {
-                        "work-items.view",
-                    },
+                    new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "work-items.view" },
                     new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                     {
                         ["work-items.view"] = "own",
@@ -349,31 +346,32 @@ public sealed class CurrentUserServiceMembershipScopeTests
 
                 observedScopesInsideNext = scopedCurrentUser.PermissionScopes;
 
-                var handler = new global::WorkManagement.Application.Queries.GetWorkItemByIdQueryHandler(
-                    workItemRepo,
-                    idEncryption,
-                    new SecureIdMapper(new ScripeSecureIdCodec(idEncryption)),
-                    localizer,
-                    scopedCurrentUser
-                );
+                var handler =
+                    new global::WorkManagement.Application.Queries.GetWorkItemByIdQueryHandler(
+                        workItemRepo,
+                        idEncryption,
+                        new SecureIdMapper(new ScripeSecureIdCodec(idEncryption)),
+                        localizer,
+                        scopedCurrentUser
+                    );
 
                 ownResult = await handler.Handle(
-                    new global::WorkManagement.Application.Queries.GetWorkItemByIdQuery("enc-own-item"),
+                    new global::WorkManagement.Application.Queries.GetWorkItemByIdQuery(
+                        "enc-own-item"
+                    ),
                     CancellationToken.None
                 );
                 otherResult = await handler.Handle(
-                    new global::WorkManagement.Application.Queries.GetWorkItemByIdQuery("enc-other-item"),
+                    new global::WorkManagement.Application.Queries.GetWorkItemByIdQuery(
+                        "enc-other-item"
+                    ),
                     CancellationToken.None
                 );
             },
             NullLogger<TenantContextMiddleware>.Instance
         );
 
-        var context = new DefaultHttpContext
-        {
-            User = callerPrincipal,
-            RequestServices = provider,
-        };
+        var context = new DefaultHttpContext { User = callerPrincipal, RequestServices = provider };
         context.Request.Headers["X-Tenant-Context"] = "enc-member";
 
         await middleware.InvokeAsync(
@@ -459,7 +457,10 @@ public sealed class CurrentUserServiceMembershipScopeTests
             IpAddress: null,
             UserAgent: null,
             Roles: ["MANAGER"],
-            Permissions: new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "work-items.view" },
+            Permissions: new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "work-items.view",
+            },
             IsMembershipContext: isMembershipContext,
             PermissionScopes: null
         );
@@ -467,7 +468,9 @@ public sealed class CurrentUserServiceMembershipScopeTests
         using var _ = DataExchangeAmbientContext.Begin(snapshot);
 
         currentUser.PermissionScopes.Should().BeEmpty();
-        permissionCache.DidNotReceive().GetPermissionScopesAsync(adminId, Arg.Any<CancellationToken>());
+        permissionCache
+            .DidNotReceive()
+            .GetPermissionScopesAsync(adminId, Arg.Any<CancellationToken>());
         if (isMembershipContext)
         {
             currentUser.IsSystemProtectedAdmin.Should().BeFalse();

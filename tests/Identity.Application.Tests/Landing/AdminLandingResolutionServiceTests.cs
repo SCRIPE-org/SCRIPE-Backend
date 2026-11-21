@@ -46,8 +46,7 @@ public sealed class AdminLandingResolutionServiceTests
     private readonly IDataScopeService _dataScope = Substitute.For<IDataScopeService>();
     private readonly IAdminSecurityService _security = Substitute.For<IAdminSecurityService>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
-    private readonly ITenantHierarchyService _hierarchy =
-        Substitute.For<ITenantHierarchyService>();
+    private readonly ITenantHierarchyService _hierarchy = Substitute.For<ITenantHierarchyService>();
     private readonly ITenantMembershipContextResolver _membershipResolver =
         Substitute.For<ITenantMembershipContextResolver>();
     private readonly ISubscriptionStatusProvider _subStatus =
@@ -121,7 +120,12 @@ public sealed class AdminLandingResolutionServiceTests
                 Arg.Any<IReadOnlyCollection<string>>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(new HashSet<string>(["Venue.Enabled", "CRM.Enabled"], StringComparer.OrdinalIgnoreCase));
+            .Returns(
+                new HashSet<string>(
+                    ["Venue.Enabled", "CRM.Enabled"],
+                    StringComparer.OrdinalIgnoreCase
+                )
+            );
     }
 
     private static AdminLandingResolutionService CreateService() =>
@@ -150,12 +154,7 @@ public sealed class AdminLandingResolutionServiceTests
         return currentUser;
     }
 
-    private static MenuItem Leaf(
-        string slug,
-        string href,
-        Workspace ws,
-        string? resource = null
-    ) =>
+    private static MenuItem Leaf(string slug, string href, Workspace ws, string? resource = null) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -185,7 +184,10 @@ public sealed class AdminLandingResolutionServiceTests
     {
         var flags =
             unlockedFlags
-            ?? new HashSet<string>(["Venue.Enabled", "CRM.Enabled"], StringComparer.OrdinalIgnoreCase);
+            ?? new HashSet<string>(
+                ["Venue.Enabled", "CRM.Enabled"],
+                StringComparer.OrdinalIgnoreCase
+            );
 
         var evaluator = new MenuAccessEvaluator();
         var ctx = new MenuAccessEvaluationContext(
@@ -562,21 +564,21 @@ public sealed class AdminLandingResolutionServiceTests
         };
 
         _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([VenueWs, CrmWs]);
-        _menuItems.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([leadsItem, bookingsItem]);
+        _menuItems
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns([leadsItem, bookingsItem]);
         _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _memberships
             .GetActiveForAdminAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(
-                [
-                    new TenantMembership
-                    {
-                        Id = Guid.NewGuid(),
-                        AdminId = adminId,
-                        MemberTenantId = memberTenantB,
-                        EffectiveRoleCode = "TENANT_COACH",
-                    },
-                ]
-            );
+            .Returns([
+                new TenantMembership
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = adminId,
+                    MemberTenantId = memberTenantB,
+                    EffectiveRoleCode = "TENANT_COACH",
+                },
+            ]);
         _roles
             .GetByCodeForTenantOrSystemAsync(
                 "TENANT_COACH",
@@ -617,7 +619,10 @@ public sealed class AdminLandingResolutionServiceTests
             _roles
         );
 
-        var result = await handler.Handle(new GetAuthorizedNavigationQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAuthorizedNavigationQuery(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Landing.Should().NotBeNull();
@@ -804,10 +809,14 @@ public sealed class AdminLandingResolutionServiceTests
             ),
         };
 
-        _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([VenueWs, customWsNoHome]);
+        _workspaces
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns([VenueWs, customWsNoHome]);
         _menuItems.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([bookingsItem, opsLeaf]);
         _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _sovereignRepo.GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>()).Returns(pref);
+        _sovereignRepo
+            .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(pref);
 
         var currentUser = CreateCurrentUser(
             tenantId,
@@ -910,8 +919,12 @@ public sealed class AdminLandingResolutionServiceTests
             );
         _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([CrmWs]);
         _menuItems.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([leadsItem]);
-        _sovereignRepo.GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>()).Returns((AdminPreference?)null);
-        _dataScope.GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>()).Returns([tenantA]);
+        _sovereignRepo
+            .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns((AdminPreference?)null);
+        _dataScope
+            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .Returns([tenantA]);
 
         var queryHandler = new GetAdminEffectiveLandingQueryHandler(
             _admins,
@@ -940,7 +953,9 @@ public sealed class AdminLandingResolutionServiceTests
         okRes.IsSuccess.Should().BeTrue();
         okRes.Value.Landing.Route.Should().Be("/crm/leads");
         okRes.Value.Landing.SourceReason.Should().Be("RoleEnforced");
-        okRes.Value.RoleCandidates.Should().ContainSingle(c => c.RoleCode == "CRM_REP" && c.Outcome == "Selected");
+        okRes
+            .Value.RoleCandidates.Should()
+            .ContainSingle(c => c.RoleCode == "CRM_REP" && c.Outcome == "Selected");
 
         // Out-of-scope tenantContextId override -> returns NotFound
         var outOfScopeRes = await queryHandler.Handle(
@@ -1052,10 +1067,15 @@ public sealed class AdminLandingResolutionServiceTests
 
         _ids.TryDecrypt("enc-multi").Returns(adminId);
         _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _dataScope.GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>()).Returns([tenantA]);
+        _dataScope
+            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .Returns([tenantA]);
 
         var handler = CreateEffectiveLandingHandler(_hierarchy, _membershipResolver, _subStatus);
-        var res = await handler.Handle(new GetAdminEffectiveLandingQuery("enc-multi"), CancellationToken.None);
+        var res = await handler.Handle(
+            new GetAdminEffectiveLandingQuery("enc-multi"),
+            CancellationToken.None
+        );
 
         res.IsFailure.Should().BeTrue();
         res.Error.Type.Should().Be(ErrorType.NotFound);
@@ -1071,10 +1091,15 @@ public sealed class AdminLandingResolutionServiceTests
 
         _ids.TryDecrypt("enc-multi").Returns(adminId);
         _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _dataScope.GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>()).Returns([tenantA]);
+        _dataScope
+            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .Returns([tenantA]);
 
         var handler = CreateEffectiveLandingHandler(_hierarchy, _membershipResolver, _subStatus);
-        var res = await handler.Handle(new GetAdminEffectiveLandingQuery("enc-multi"), CancellationToken.None);
+        var res = await handler.Handle(
+            new GetAdminEffectiveLandingQuery("enc-multi"),
+            CancellationToken.None
+        );
 
         res.IsFailure.Should().BeTrue();
         res.Error.Type.Should().Be(ErrorType.NotFound);
@@ -1091,7 +1116,9 @@ public sealed class AdminLandingResolutionServiceTests
         _ids.TryDecrypt("enc-multi").Returns(adminId);
         _ids.TryDecrypt("enc-tenant-a").Returns(tenantA);
         _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _dataScope.GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>()).Returns([tenantA]);
+        _dataScope
+            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .Returns([tenantA]);
         _security
             .ExtractTokenData(admin)
             .Returns(
@@ -1105,7 +1132,9 @@ public sealed class AdminLandingResolutionServiceTests
                     false
                 )
             );
-        _hierarchy.IsDescendantOrSameAsync(tenantB, tenantA, Arg.Any<CancellationToken>()).Returns(false);
+        _hierarchy
+            .IsDescendantOrSameAsync(tenantB, tenantA, Arg.Any<CancellationToken>())
+            .Returns(false);
         _membershipResolver
             .ResolveAsync(adminId, tenantA, Arg.Any<CancellationToken>())
             .Returns(
@@ -1117,7 +1146,15 @@ public sealed class AdminLandingResolutionServiceTests
             );
         _memberships
             .GetActiveForAdminAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns([new TenantMembership { AdminId = adminId, MemberTenantId = tenantA, EffectiveRoleCode = "CRM_REP_A", IsActive = true }]);
+            .Returns([
+                new TenantMembership
+                {
+                    AdminId = adminId,
+                    MemberTenantId = tenantA,
+                    EffectiveRoleCode = "CRM_REP_A",
+                    IsActive = true,
+                },
+            ]);
         _roles
             .GetByCodeForTenantOrSystemAsync("CRM_REP_A", tenantA, Arg.Any<CancellationToken>())
             .Returns(admin.AdminRoles.First(ar => ar.TenantId == tenantA).Role);
@@ -1125,8 +1162,12 @@ public sealed class AdminLandingResolutionServiceTests
         var leadsItem = Leaf("crm-leads", "/crm/leads", CrmWs, "crm.leads");
         var bookingsItem = Leaf("venue-bookings", "/venue/bookings", VenueWs, "venue.bookings");
         _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([VenueWs, CrmWs]);
-        _menuItems.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([bookingsItem, leadsItem]);
-        _sovereignRepo.GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>()).Returns((AdminPreference?)null);
+        _menuItems
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns([bookingsItem, leadsItem]);
+        _sovereignRepo
+            .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns((AdminPreference?)null);
 
         var handler = CreateEffectiveLandingHandler(_hierarchy, _membershipResolver, _subStatus);
         var res = await handler.Handle(
@@ -1195,7 +1236,9 @@ public sealed class AdminLandingResolutionServiceTests
         _ids.TryDecrypt("enc-member").Returns(adminId);
         _ids.TryDecrypt("enc-member-tenant").Returns(memberTenant);
         _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _dataScope.GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>()).Returns((IReadOnlyList<Guid>?)null);
+        _dataScope
+            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)null);
         // Home token has CRM ONLY; does NOT have venue.bookings.view!
         _security
             .ExtractTokenData(admin)
@@ -1210,12 +1253,26 @@ public sealed class AdminLandingResolutionServiceTests
                     false
                 )
             );
-        _hierarchy.IsDescendantOrSameAsync(homeTenant, memberTenant, Arg.Any<CancellationToken>()).Returns(false);
+        _hierarchy
+            .IsDescendantOrSameAsync(homeTenant, memberTenant, Arg.Any<CancellationToken>())
+            .Returns(false);
         _memberships
             .GetActiveForAdminAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns([new TenantMembership { AdminId = adminId, MemberTenantId = memberTenant, EffectiveRoleCode = "MEMBER_VENUE", IsActive = true }]);
+            .Returns([
+                new TenantMembership
+                {
+                    AdminId = adminId,
+                    MemberTenantId = memberTenant,
+                    EffectiveRoleCode = "MEMBER_VENUE",
+                    IsActive = true,
+                },
+            ]);
         _roles
-            .GetByCodeForTenantOrSystemAsync("MEMBER_VENUE", memberTenant, Arg.Any<CancellationToken>())
+            .GetByCodeForTenantOrSystemAsync(
+                "MEMBER_VENUE",
+                memberTenant,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(targetRole);
         // Target membership grants venue.bookings.view (NOT crm.leads.view)
         _membershipResolver
@@ -1231,8 +1288,12 @@ public sealed class AdminLandingResolutionServiceTests
         var leadsItem = Leaf("crm-leads", "/crm/leads", CrmWs, "crm.leads");
         var bookingsItem = Leaf("venue-bookings", "/venue/bookings", VenueWs, "venue.bookings");
         _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([VenueWs, CrmWs]);
-        _menuItems.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([leadsItem, bookingsItem]);
-        _sovereignRepo.GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>()).Returns((AdminPreference?)null);
+        _menuItems
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns([leadsItem, bookingsItem]);
+        _sovereignRepo
+            .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns((AdminPreference?)null);
 
         var handler = CreateEffectiveLandingHandler(_hierarchy, _membershipResolver, _subStatus);
         var res = await handler.Handle(
@@ -1278,7 +1339,9 @@ public sealed class AdminLandingResolutionServiceTests
         _ids.TryDecrypt("enc-sa").Returns(adminId);
         _ids.TryDecrypt("enc-sibling").Returns(siblingTenant);
         _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _dataScope.GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>()).Returns((IReadOnlyList<Guid>?)null);
+        _dataScope
+            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)null);
         _security
             .ExtractTokenData(admin)
             .Returns(
@@ -1292,12 +1355,26 @@ public sealed class AdminLandingResolutionServiceTests
                     false
                 )
             );
-        _hierarchy.IsDescendantOrSameAsync(homeTenant, siblingTenant, Arg.Any<CancellationToken>()).Returns(false);
+        _hierarchy
+            .IsDescendantOrSameAsync(homeTenant, siblingTenant, Arg.Any<CancellationToken>())
+            .Returns(false);
         _memberships
             .GetActiveForAdminAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns([new TenantMembership { AdminId = adminId, MemberTenantId = siblingTenant, EffectiveRoleCode = "TENANT_STAFF", IsActive = true }]);
+            .Returns([
+                new TenantMembership
+                {
+                    AdminId = adminId,
+                    MemberTenantId = siblingTenant,
+                    EffectiveRoleCode = "TENANT_STAFF",
+                    IsActive = true,
+                },
+            ]);
         _roles
-            .GetByCodeForTenantOrSystemAsync("TENANT_STAFF", siblingTenant, Arg.Any<CancellationToken>())
+            .GetByCodeForTenantOrSystemAsync(
+                "TENANT_STAFF",
+                siblingTenant,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(staffRole);
         _membershipResolver
             .ResolveAsync(adminId, siblingTenant, Arg.Any<CancellationToken>())
@@ -1312,8 +1389,12 @@ public sealed class AdminLandingResolutionServiceTests
         var leadsItem = Leaf("crm-leads", "/crm/leads", CrmWs, "crm.leads");
         var bookingsItem = Leaf("venue-bookings", "/venue/bookings", VenueWs, "venue.bookings");
         _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([VenueWs, CrmWs]);
-        _menuItems.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([leadsItem, bookingsItem]);
-        _sovereignRepo.GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>()).Returns((AdminPreference?)null);
+        _menuItems
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns([leadsItem, bookingsItem]);
+        _sovereignRepo
+            .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns((AdminPreference?)null);
 
         var handler = CreateEffectiveLandingHandler(_hierarchy, _membershipResolver, _subStatus);
         var res = await handler.Handle(
@@ -1347,7 +1428,9 @@ public sealed class AdminLandingResolutionServiceTests
         _ids.TryDecrypt("enc-exp").Returns(adminId);
         _ids.TryDecrypt("enc-other").Returns(otherTenant);
         _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _dataScope.GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>()).Returns((IReadOnlyList<Guid>?)null);
+        _dataScope
+            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)null);
         _security
             .ExtractTokenData(admin)
             .Returns(
@@ -1361,7 +1444,9 @@ public sealed class AdminLandingResolutionServiceTests
                     false
                 )
             );
-        _hierarchy.IsDescendantOrSameAsync(homeTenant, otherTenant, Arg.Any<CancellationToken>()).Returns(false);
+        _hierarchy
+            .IsDescendantOrSameAsync(homeTenant, otherTenant, Arg.Any<CancellationToken>())
+            .Returns(false);
         _membershipResolver
             .ResolveAsync(adminId, otherTenant, Arg.Any<CancellationToken>())
             .Returns((TenantMembershipSecurityContext?)null);
@@ -1369,7 +1454,9 @@ public sealed class AdminLandingResolutionServiceTests
         var leadsItem = Leaf("crm-leads", "/crm/leads", CrmWs, "crm.leads");
         _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([CrmWs]);
         _menuItems.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([leadsItem]);
-        _sovereignRepo.GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>()).Returns((AdminPreference?)null);
+        _sovereignRepo
+            .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns((AdminPreference?)null);
 
         var handler = CreateEffectiveLandingHandler(_hierarchy, _membershipResolver, _subStatus);
         var res = await handler.Handle(
@@ -1452,12 +1539,16 @@ public sealed class AdminLandingResolutionServiceTests
         );
         currentUser.Id.Returns(adminId);
         _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _hierarchy.IsDescendantOrSameAsync(siblingTenantA, targetTenantB, Arg.Any<CancellationToken>()).Returns(false);
+        _hierarchy
+            .IsDescendantOrSameAsync(siblingTenantA, targetTenantB, Arg.Any<CancellationToken>())
+            .Returns(false);
 
         var leadsItem = Leaf("crm-leads", "/crm/leads", CrmWs, "crm.leads");
         var bookingsItem = Leaf("venue-bookings", "/venue/bookings", VenueWs, "venue.bookings");
         _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([VenueWs, CrmWs]);
-        _menuItems.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([leadsItem, bookingsItem]);
+        _menuItems
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns([leadsItem, bookingsItem]);
 
         var service = new MenuAccessEvaluationService(
             currentUser,
@@ -1529,7 +1620,9 @@ public sealed class AdminLandingResolutionServiceTests
         currentUser.Id.Returns(adminId);
         currentUser.ContextTenantId.Returns(childTenant);
         _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _hierarchy.IsDescendantOrSameAsync(parentTenant, childTenant, Arg.Any<CancellationToken>()).Returns(true);
+        _hierarchy
+            .IsDescendantOrSameAsync(parentTenant, childTenant, Arg.Any<CancellationToken>())
+            .Returns(true);
 
         var leadsItem = Leaf("crm-leads", "/crm/leads", CrmWs, "crm.leads");
         _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([CrmWs]);

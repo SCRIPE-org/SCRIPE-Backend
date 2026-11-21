@@ -171,21 +171,20 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
         IReadOnlySet<string>? rolePermissionCodes =
             existingPermissionCodes.Count > 0 ? existingPermissionCodes : null;
 
-        var landingResult =
-            _landingTargetValidator is not null
-                ? await _landingTargetValidator.ValidateForRoleAsync(
-                    request.DefaultLandingTarget,
-                    request.IsLandingEnforced,
-                    role.TenantId,
-                    rolePermissionCodes: rolePermissionCodes,
-                    isSystemRole: role.IsSystem,
-                    ct
-                )
-                : LandingTargetValidator.ValidateSyntaxAndEnforcementOnly(
-                    request.DefaultLandingTarget,
-                    request.IsLandingEnforced,
-                    _l
-                );
+        var landingResult = _landingTargetValidator is not null
+            ? await _landingTargetValidator.ValidateForRoleAsync(
+                request.DefaultLandingTarget,
+                request.IsLandingEnforced,
+                role.TenantId,
+                rolePermissionCodes: rolePermissionCodes,
+                isSystemRole: role.IsSystem,
+                ct
+            )
+            : LandingTargetValidator.ValidateSyntaxAndEnforcementOnly(
+                request.DefaultLandingTarget,
+                request.IsLandingEnforced,
+                _l
+            );
         if (landingResult.IsFailure)
             return landingResult.Error;
 

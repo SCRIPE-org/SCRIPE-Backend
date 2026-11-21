@@ -229,6 +229,10 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
             allowedByPermissionId
         );
 
-        return new TenantMembershipSecurityContext(roleCodes.ToList(), permissions, permissionScopes);
+        return new TenantMembershipSecurityContext(
+            roleCodes.ToList(),
+            permissions,
+            permissionScopes
+        );
     }
 }

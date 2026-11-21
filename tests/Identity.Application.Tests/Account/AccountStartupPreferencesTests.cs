@@ -317,7 +317,9 @@ public sealed class AccountStartupPreferencesTests
             _ctx.Localizer
         );
         _ctx.Sender.Send(Arg.Any<GetAccountPreferencesQuery>(), Arg.Any<CancellationToken>())
-            .Returns(ci => getHandler.Handle(ci.Arg<GetAccountPreferencesQuery>(), CancellationToken.None));
+            .Returns(ci =>
+                getHandler.Handle(ci.Arg<GetAccountPreferencesQuery>(), CancellationToken.None)
+            );
 
         var updateHandler = new UpdateAccountPreferencesCommandHandler(
             _ctx.CurrentUser,
@@ -368,7 +370,10 @@ public sealed class AccountStartupPreferencesTests
 
         // Switch back to Tenant A -> Tenant A's target preserved
         _ctx.CurrentUser.TenantId.Returns(tenantA);
-        var readA = await getHandler.Handle(new GetAccountPreferencesQuery(), CancellationToken.None);
+        var readA = await getHandler.Handle(
+            new GetAccountPreferencesQuery(),
+            CancellationToken.None
+        );
         readA.Value.ActiveStartupTarget.Should().Be("workspace:crm");
 
         // Clear Tenant A -> Tenant B remains intact
@@ -426,7 +431,9 @@ public sealed class AccountStartupPreferencesTests
             _ctx.Localizer
         );
         _ctx.Sender.Send(Arg.Any<GetAccountPreferencesQuery>(), Arg.Any<CancellationToken>())
-            .Returns(ci => getHandler.Handle(ci.Arg<GetAccountPreferencesQuery>(), CancellationToken.None));
+            .Returns(ci =>
+                getHandler.Handle(ci.Arg<GetAccountPreferencesQuery>(), CancellationToken.None)
+            );
 
         var updateHandler = new UpdateAccountPreferencesCommandHandler(
             _ctx.CurrentUser,

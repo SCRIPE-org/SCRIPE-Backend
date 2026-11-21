@@ -48,7 +48,11 @@ internal static class StartupPreferencesHelper
 
             foreach (var (key, entry) in raw)
             {
-                if (!string.IsNullOrWhiteSpace(key) && entry is not null && !string.IsNullOrWhiteSpace(entry.Target))
+                if (
+                    !string.IsNullOrWhiteSpace(key)
+                    && entry is not null
+                    && !string.IsNullOrWhiteSpace(entry.Target)
+                )
                 {
                     result[key.Trim()] = entry;
                 }
@@ -70,7 +74,9 @@ internal static class StartupPreferencesHelper
     public static string? GetActiveStartupTarget(string? json, string contextKey)
     {
         var entries = ParseEntries(json);
-        return entries.TryGetValue(contextKey, out var entry) && !string.IsNullOrWhiteSpace(entry.Target)
+        return
+            entries.TryGetValue(contextKey, out var entry)
+            && !string.IsNullOrWhiteSpace(entry.Target)
             ? entry.Target
             : null;
     }
@@ -99,10 +105,7 @@ internal static class StartupPreferencesHelper
         }
         else
         {
-            entries[contextKey] = new StartupPreferenceEntryDto(
-                normalizedTarget,
-                DateTime.UtcNow
-            );
+            entries[contextKey] = new StartupPreferenceEntryDto(normalizedTarget, DateTime.UtcNow);
         }
 
         while (entries.Count > MaxContextEntries)

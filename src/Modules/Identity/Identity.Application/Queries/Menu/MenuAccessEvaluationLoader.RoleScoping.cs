@@ -52,10 +52,9 @@ internal static partial class MenuAccessEvaluationLoader
 
         if (isMembershipContext && effectiveTenantId.HasValue)
         {
-            var memberships =
-                membershipRepository is not null
-                    ? await membershipRepository.GetActiveForAdminAsync(adminId.Value, ct)
-                    : [];
+            var memberships = membershipRepository is not null
+                ? await membershipRepository.GetActiveForAdminAsync(adminId.Value, ct)
+                : [];
             var membership = memberships?.FirstOrDefault(m =>
                 m.MemberTenantId == effectiveTenantId.Value
             );
@@ -139,8 +138,12 @@ internal static partial class MenuAccessEvaluationLoader
         )
         {
             var roleMenuItems =
-                (await roleMenuItemRepository.GetByRoleIdsAsync(roleIdsForMenuVisibility.ToList(), ct))
-                ?? [];
+                (
+                    await roleMenuItemRepository.GetByRoleIdsAsync(
+                        roleIdsForMenuVisibility.ToList(),
+                        ct
+                    )
+                ) ?? [];
             foreach (var rmi in roleMenuItems)
             {
                 if (!rmi.IsVisible)

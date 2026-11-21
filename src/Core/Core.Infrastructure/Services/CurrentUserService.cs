@@ -593,14 +593,13 @@ public class CurrentUserService : ICurrentUser
             if (Ambient is { } ambient)
             {
                 SyncAmbientCache(ambient);
-                _cachedPermissionScopes ??=
-                    ambient.PermissionScopes is not null
-                        ? ambient.PermissionScopes.ToDictionary(
-                            kv => kv.Key,
-                            kv => kv.Value,
-                            StringComparer.OrdinalIgnoreCase
-                        )
-                        : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                _cachedPermissionScopes ??= ambient.PermissionScopes is not null
+                    ? ambient.PermissionScopes.ToDictionary(
+                        kv => kv.Key,
+                        kv => kv.Value,
+                        StringComparer.OrdinalIgnoreCase
+                    )
+                    : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 return _cachedPermissionScopes;
             }
 
@@ -620,8 +619,7 @@ public class CurrentUserService : ICurrentUser
                     _httpContextAccessor.HttpContext.Items.TryGetValue(
                         TenantContextRequestItemKeys.EffectivePermissionScopes,
                         out var effectiveScopesObj
-                    )
-                    && effectiveScopesObj is IReadOnlyDictionary<string, string> effectiveScopes
+                    ) && effectiveScopesObj is IReadOnlyDictionary<string, string> effectiveScopes
                 )
                 {
                     return effectiveScopes;

@@ -113,11 +113,15 @@ public sealed partial class AdminLandingResolutionService
             .ToList();
 
         var winner = ordered[0];
-        traces?.Add(BuildTrace(winner.Role, "Selected", enforcedOnly ? "RoleEnforced" : "RoleDefault"));
+        traces?.Add(
+            BuildTrace(winner.Role, "Selected", enforcedOnly ? "RoleEnforced" : "RoleDefault")
+        );
 
         for (var i = 1; i < ordered.Count; i++)
         {
-            traces?.Add(BuildTrace(ordered[i].Role, "Superseded", $"SupersededBy:{winner.Role.Code}"));
+            traces?.Add(
+                BuildTrace(ordered[i].Role, "Superseded", $"SupersededBy:{winner.Role.Code}")
+            );
         }
 
         var higherInvalid = skippedReasons.FirstOrDefault(s =>

@@ -111,15 +111,7 @@ public sealed class RolesControllerLandingTests
 
         var controller = CreateController(sender);
         var rowVersion = new byte[] { 1, 2, 3, 4 };
-        var request = new UpdateRoleRequest(
-            "Updated",
-            "محدث",
-            null,
-            null,
-            20,
-            "overview",
-            false
-        )
+        var request = new UpdateRoleRequest("Updated", "محدث", null, null, 20, "overview", false)
         {
             RowVersion = rowVersion,
         };

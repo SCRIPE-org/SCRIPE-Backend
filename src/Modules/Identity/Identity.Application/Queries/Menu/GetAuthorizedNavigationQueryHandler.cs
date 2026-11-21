@@ -135,11 +135,7 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
                 : null;
 
         var mustChangePassword =
-            string.Equals(
-                _currentUser.GetClaim("mcp"),
-                "true",
-                StringComparison.OrdinalIgnoreCase
-            )
+            string.Equals(_currentUser.GetClaim("mcp"), "true", StringComparison.OrdinalIgnoreCase)
             || evaluation.LoadedAdmin?.MustChangePassword == true;
 
         string? subscriptionStatus = null;

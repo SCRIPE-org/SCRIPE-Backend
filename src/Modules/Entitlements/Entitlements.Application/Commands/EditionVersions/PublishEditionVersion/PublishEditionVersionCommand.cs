@@ -21,6 +21,7 @@ public sealed record PublishEditionVersionCommand(
 ) : ICommand, IInvalidatesCache, IWebhookEmitter, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
-    public string[] CachePrefixesToInvalidate => ["Editions:", "EditionVersions:", "AuthorizedNavigation:"];
+    public string[] CachePrefixesToInvalidate =>
+        ["Editions:", "EditionVersions:", "AuthorizedNavigation:"];
     public string WebhookEventType => "edition_version.published";
 }

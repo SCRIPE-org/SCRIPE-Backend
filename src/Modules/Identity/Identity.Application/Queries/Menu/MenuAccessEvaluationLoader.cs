@@ -45,21 +45,22 @@ internal static partial class MenuAccessEvaluationLoader
         var enabledWorkspaces = (await workspaceRepository.GetAllEnabledAsync(ct)) ?? [];
         var activeMenuItems = (await menuItemRepository.GetAllActiveAsync(ct)) ?? [];
 
-        var (loadedAdmin, scopedRoles, explicitlyHiddenByRole) = await LoadScopedRolesAndHiddenAsync(
-            adminId,
-            effectiveTenantId,
-            claimTenantId,
-            isSuperAdmin,
-            isSystemProtectedAdmin,
-            isMembershipContext,
-            includeScopedRoles,
-            adminRepository,
-            roleMenuItemRepository,
-            membershipRepository,
-            roleRepository,
-            tenantHierarchyService,
-            ct
-        );
+        var (loadedAdmin, scopedRoles, explicitlyHiddenByRole) =
+            await LoadScopedRolesAndHiddenAsync(
+                adminId,
+                effectiveTenantId,
+                claimTenantId,
+                isSuperAdmin,
+                isSystemProtectedAdmin,
+                isMembershipContext,
+                includeScopedRoles,
+                adminRepository,
+                roleMenuItemRepository,
+                membershipRepository,
+                roleRepository,
+                tenantHierarchyService,
+                ct
+            );
 
         var overridesByMenuItemId = new Dictionary<Guid, TenantMenuOverride>();
         if (adminId.HasValue && overrideRepository is not null)

@@ -26,22 +26,46 @@ public sealed partial class AdminLandingResolutionService
 
         // Tier 0: Mandatory Auth & Billing Gates
         if (mustChangePassword)
-            return new LandingResolutionDto("gate", "/change-password", null, "MustChangePassword", true, null);
+            return new LandingResolutionDto(
+                "gate",
+                "/change-password",
+                null,
+                "MustChangePassword",
+                true,
+                null
+            );
 
         if (string.Equals(subscriptionStatus, "PendingPayment", StringComparison.OrdinalIgnoreCase))
-            return new LandingResolutionDto("gate", "/activate-workspace", null, "PendingPayment", true, null);
+            return new LandingResolutionDto(
+                "gate",
+                "/activate-workspace",
+                null,
+                "PendingPayment",
+                true,
+                null
+            );
 
         // Tier 1: Authorized Explicit Deep Link (?redirect=) — beats Tier 2 IsLandingEnforced
         if (!string.IsNullOrWhiteSpace(redirectPath))
         {
             if (TryResolveDeepLink(redirectPath, evaluation, out var deepRoute, out var deepWs))
             {
-                return new LandingResolutionDto("deep_link", deepRoute, deepWs, "ExplicitDeepLink", false, null);
+                return new LandingResolutionDto(
+                    "deep_link",
+                    deepRoute,
+                    deepWs,
+                    "ExplicitDeepLink",
+                    false,
+                    null
+                );
             }
 
             DeepLinksRejectedCounter.Add(
                 1,
-                new KeyValuePair<string, object?>("context_type", isTenantContext ? "tenant" : "platform")
+                new KeyValuePair<string, object?>(
+                    "context_type",
+                    isTenantContext ? "tenant" : "platform"
+                )
             );
         }
 
@@ -106,7 +130,16 @@ public sealed partial class AdminLandingResolutionService
         // Tier 4: Super Admin Overview OR Deterministic Winning Role Default
         if (isPlatformSuperAdmin || isTenantSuperAdminInContext)
         {
-            if (TryResolveTarget("overview", evaluation, isTenantContext, false, out var overviewResolved, out _))
+            if (
+                TryResolveTarget(
+                    "overview",
+                    evaluation,
+                    isTenantContext,
+                    false,
+                    out var overviewResolved,
+                    out _
+                )
+            )
             {
                 return new LandingResolutionDto(
                     overviewResolved.TargetKind,
@@ -133,7 +166,8 @@ public sealed partial class AdminLandingResolutionService
 
             if (defaultWinner is not null)
             {
-                var fallbackApplied = prefFallbackActive || skippedRoleFallback || defaultRoleFallback;
+                var fallbackApplied =
+                    prefFallbackActive || skippedRoleFallback || defaultRoleFallback;
                 var reason = prefFallbackReason ?? skippedRoleReason ?? defaultRoleReason;
                 return new LandingResolutionDto(
                     defaultWinner.TargetKind,

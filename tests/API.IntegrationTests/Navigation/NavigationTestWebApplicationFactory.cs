@@ -35,7 +35,9 @@ namespace API.IntegrationTests.Navigation;
 ///    <c>builder.UseSetting("SeedDatabase:...", ...)</c> so <c>SeedingExtensions</c>'s
 ///    <c>--seed*</c> CLI check does not misclassify host settings as CLI seed mode.
 /// </summary>
-public sealed class NavigationTestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
+public sealed class NavigationTestWebApplicationFactory
+    : WebApplicationFactory<Program>,
+        IAsyncLifetime
 {
     private const string ApprovedDatabasePrefix = "SCRIPE_SHARED_SF_API_";
     private readonly string? _externalConnectionString = Environment.GetEnvironmentVariable(
@@ -234,25 +236,85 @@ public sealed class NavigationTestWebApplicationFactory : WebApplicationFactory<
                 services.AddKeyedSingleton<DatabaseOptions>(module, testDbOptions);
             }
 
-            RegisterModule<IdentityDbContext, PostgreSqlIdentityDbContext>(services, connStr, "Identity");
-            RegisterModule<EntitlementsDbContext, PostgreSqlEntitlementsDbContext>(services, connStr, "Entitlements");
-            RegisterModule<ComplianceDbContext, PostgreSqlComplianceDbContext>(services, connStr, "Compliance");
-            RegisterModule<MarketplaceDbContext, PostgreSqlMarketplaceDbContext>(services, connStr, "Marketplace");
-            RegisterModule<PluginsDbContext, PostgreSqlPluginsDbContext>(services, connStr, "Plugins");
-            RegisterModule<CustomFieldsDbContext, PostgreSqlCustomFieldsDbContext>(services, connStr, "CustomFields");
+            RegisterModule<IdentityDbContext, PostgreSqlIdentityDbContext>(
+                services,
+                connStr,
+                "Identity"
+            );
+            RegisterModule<EntitlementsDbContext, PostgreSqlEntitlementsDbContext>(
+                services,
+                connStr,
+                "Entitlements"
+            );
+            RegisterModule<ComplianceDbContext, PostgreSqlComplianceDbContext>(
+                services,
+                connStr,
+                "Compliance"
+            );
+            RegisterModule<MarketplaceDbContext, PostgreSqlMarketplaceDbContext>(
+                services,
+                connStr,
+                "Marketplace"
+            );
+            RegisterModule<PluginsDbContext, PostgreSqlPluginsDbContext>(
+                services,
+                connStr,
+                "Plugins"
+            );
+            RegisterModule<CustomFieldsDbContext, PostgreSqlCustomFieldsDbContext>(
+                services,
+                connStr,
+                "CustomFields"
+            );
             RegisterModule<HrmsDbContext, PostgreSqlHrmsDbContext>(services, connStr, "Hrms");
-            RegisterModule<WorkManagementDbContext, PostgreSqlWorkManagementDbContext>(services, connStr, "WorkManagement");
-            RegisterModule<CommunicationDbContext, PostgreSqlCommunicationDbContext>(services, connStr, "Communication");
-            RegisterModule<IntegrationsDbContext, PostgreSqlIntegrationsDbContext>(services, connStr, "Integrations");
+            RegisterModule<WorkManagementDbContext, PostgreSqlWorkManagementDbContext>(
+                services,
+                connStr,
+                "WorkManagement"
+            );
+            RegisterModule<CommunicationDbContext, PostgreSqlCommunicationDbContext>(
+                services,
+                connStr,
+                "Communication"
+            );
+            RegisterModule<IntegrationsDbContext, PostgreSqlIntegrationsDbContext>(
+                services,
+                connStr,
+                "Integrations"
+            );
             RegisterModule<MediaDbContext, PostgreSqlMediaDbContext>(services, connStr, "Media");
-            RegisterModule<PartyKernelDbContext, PostgreSqlPartyKernelDbContext>(services, connStr, "PartyKernel");
-            RegisterModule<AnalyticsDbContext, PostgreSqlAnalyticsDbContext>(services, connStr, "Analytics");
+            RegisterModule<PartyKernelDbContext, PostgreSqlPartyKernelDbContext>(
+                services,
+                connStr,
+                "PartyKernel"
+            );
+            RegisterModule<AnalyticsDbContext, PostgreSqlAnalyticsDbContext>(
+                services,
+                connStr,
+                "Analytics"
+            );
             RegisterModule<VenueDbContext, PostgreSqlVenueDbContext>(services, connStr, "Venue");
-            RegisterModule<CatalogPricingDbContext, PostgreSqlCatalogPricingDbContext>(services, connStr, "CatalogPricing");
-            RegisterModule<FinanceDbContext, PostgreSqlFinanceDbContext>(services, connStr, "Finance");
-            RegisterModule<OrganizationCoreDbContext, PostgreSqlOrganizationCoreDbContext>(services, connStr, "OrganizationCore");
+            RegisterModule<CatalogPricingDbContext, PostgreSqlCatalogPricingDbContext>(
+                services,
+                connStr,
+                "CatalogPricing"
+            );
+            RegisterModule<FinanceDbContext, PostgreSqlFinanceDbContext>(
+                services,
+                connStr,
+                "Finance"
+            );
+            RegisterModule<OrganizationCoreDbContext, PostgreSqlOrganizationCoreDbContext>(
+                services,
+                connStr,
+                "OrganizationCore"
+            );
             RegisterModule<CRMDbContext, PostgreSqlCRMDbContext>(services, connStr, "CRM");
-            RegisterModule<DataTransferDbContext, PostgreSqlDataTransferDbContext>(services, connStr, "DataTransfer");
+            RegisterModule<DataTransferDbContext, PostgreSqlDataTransferDbContext>(
+                services,
+                connStr,
+                "DataTransfer"
+            );
 
             var sp = services.BuildServiceProvider();
             using var scope = sp.CreateScope();

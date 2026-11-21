@@ -171,7 +171,9 @@ public sealed class GetWorkItemsQueryHandlerTests
         var query = new GetWorkItemsQuery();
 
         typeof(GetWorkItemsQuery).GetInterfaces().Should().Contain(typeof(IRequireFeature));
-        ((object)query as IRequireFeature)?.RequiredFeatureName.Should().Be("WorkManagement.Enabled");
+        ((object)query as IRequireFeature)
+            ?.RequiredFeatureName.Should()
+            .Be("WorkManagement.Enabled");
     }
 
     [Fact]
@@ -189,12 +191,10 @@ public sealed class GetWorkItemsQueryHandlerTests
         var localizer = Substitute.For<ILocalizer>();
         localizer["feature.notAvailable"].Returns("Feature not available");
 
-        var behavior =
-            new FeatureCheckBehavior<GetWorkItemsQuery, Result<PagedResult<WorkItemListResponse>>>(
-                featureChecker,
-                currentUser,
-                localizer
-            );
+        var behavior = new FeatureCheckBehavior<
+            GetWorkItemsQuery,
+            Result<PagedResult<WorkItemListResponse>>
+        >(featureChecker, currentUser, localizer);
 
         var nextCalled = false;
         var result = await behavior.Handle(

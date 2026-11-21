@@ -18,7 +18,8 @@ public sealed class SqlCommandCounterInterceptor : DbCommandInterceptor
 
     public long FeatureFlagCommandCount => Interlocked.Read(ref _featureFlagCommandCount);
 
-    public long NavigationMetadataCommandCount => Interlocked.Read(ref _navigationMetadataCommandCount);
+    public long NavigationMetadataCommandCount =>
+        Interlocked.Read(ref _navigationMetadataCommandCount);
 
     public IReadOnlyCollection<string> CapturedCommands => _capturedCommands;
 

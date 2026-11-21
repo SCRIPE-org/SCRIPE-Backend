@@ -406,9 +406,7 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
         _adminRepository
             .TryConsumeMagicLinkTokenAsync(tokenHash, Arg.Any<CancellationToken>())
             .Returns(1);
-        _adminRepository
-            .GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>())
-            .Returns(admin);
+        _adminRepository.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
         _adminSecurityService.ExtractTokenData(admin).Returns(EmptyTokenData(tenantId));
         _jwtService
             .GenerateAdminToken(admin.Id, admin.Username, tenantId, "", false)

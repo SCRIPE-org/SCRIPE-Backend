@@ -87,9 +87,10 @@ public sealed class UpdateAccountPreferencesCommandHandler
 
         if (p.ClearStartupTarget || p.StartupTarget is not null)
         {
-            var contextKey = Identity.Application.Services.StartupPreferencesHelper.ResolveContextKey(
-                _currentUser
-            );
+            var contextKey =
+                Identity.Application.Services.StartupPreferencesHelper.ResolveContextKey(
+                    _currentUser
+                );
             string? normalizedStartupTarget = null;
 
             if (!p.ClearStartupTarget)
@@ -235,7 +236,9 @@ public sealed class UpdateAccountPreferencesCommandHandler
     private string ResolveText(string key, string fallback)
     {
         var localized = _l[key];
-        return string.IsNullOrWhiteSpace(localized) || string.Equals(localized, key, StringComparison.Ordinal)
+        return
+            string.IsNullOrWhiteSpace(localized)
+            || string.Equals(localized, key, StringComparison.Ordinal)
             ? fallback
             : localized;
     }

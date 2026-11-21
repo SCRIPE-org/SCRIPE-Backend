@@ -17,7 +17,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 type: "VARCHAR2(128)",
                 unicode: false,
                 maxLength: 128,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<bool>(
                 name: "IS_LANDING_ENFORCED",
@@ -25,7 +26,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 table: "ROLES",
                 type: "NUMBER(1)",
                 nullable: false,
-                defaultValue: false);
+                defaultValue: false
+            );
 
             migrationBuilder.AlterColumn<int>(
                 name: "SCHEMA_VERSION",
@@ -35,7 +37,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 nullable: false,
                 defaultValue: 5,
                 oldClrType: typeof(int),
-                oldType: "NUMBER(10)");
+                oldType: "NUMBER(10)"
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "STARTUP_PREFERENCES_JSON",
@@ -45,7 +48,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 unicode: false,
                 maxLength: 4000,
                 nullable: true,
-                defaultValue: "{}");
+                defaultValue: "{}"
+            );
         }
 
         /// <inheritdoc />
@@ -54,17 +58,20 @@ namespace Identity.Infrastructure.Migrations.Oracle
             migrationBuilder.DropColumn(
                 name: "DEFAULT_LANDING_TARGET",
                 schema: "IDENTITY",
-                table: "ROLES");
+                table: "ROLES"
+            );
 
             migrationBuilder.DropColumn(
                 name: "IS_LANDING_ENFORCED",
                 schema: "IDENTITY",
-                table: "ROLES");
+                table: "ROLES"
+            );
 
             migrationBuilder.DropColumn(
                 name: "STARTUP_PREFERENCES_JSON",
                 schema: "identity",
-                table: "ADMIN_PREFERENCES");
+                table: "ADMIN_PREFERENCES"
+            );
 
             migrationBuilder.AlterColumn<int>(
                 name: "SCHEMA_VERSION",
@@ -74,7 +81,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 nullable: false,
                 oldClrType: typeof(int),
                 oldType: "NUMBER(10)",
-                oldDefaultValue: 5);
+                oldDefaultValue: 5
+            );
         }
     }
 }

@@ -64,9 +64,7 @@ public sealed partial class AdminLandingResolutionService
 
                 var overviewWsKey = evaluation
                     .Workspaces.FirstOrDefault(w =>
-                        w.Workspace.Type == WorkspaceType.Admin
-                        && w.IsIncludedInRail
-                        && !w.IsLocked
+                        w.Workspace.Type == WorkspaceType.Admin && w.IsIncludedInRail && !w.IsLocked
                     )
                     ?.Workspace.Key;
                 resolved = new ResolvedTargetInfo("overview", "/overview", overviewWsKey);
@@ -126,8 +124,14 @@ public sealed partial class AdminLandingResolutionService
         {
             var contextOk =
                 wsEval.Workspace.ContextScope == WorkspaceContextScope.Both
-                || (isTenantContext && wsEval.Workspace.ContextScope == WorkspaceContextScope.TenantOnly)
-                || (!isTenantContext && wsEval.Workspace.ContextScope == WorkspaceContextScope.PlatformOnly);
+                || (
+                    isTenantContext
+                    && wsEval.Workspace.ContextScope == WorkspaceContextScope.TenantOnly
+                )
+                || (
+                    !isTenantContext
+                    && wsEval.Workspace.ContextScope == WorkspaceContextScope.PlatformOnly
+                );
             failureReason = contextOk ? "target_unauthorized" : "target_wrong_context";
             return false;
         }
@@ -158,8 +162,7 @@ public sealed partial class AdminLandingResolutionService
         if (evaluated is null)
         {
             var slugIsActive =
-                evaluation.ActiveMenuSlugs is not null
-                && evaluation.ActiveMenuSlugs.Contains(slug);
+                evaluation.ActiveMenuSlugs is not null && evaluation.ActiveMenuSlugs.Contains(slug);
             failureReason = slugIsActive ? "target_unauthorized" : "target_unavailable";
             return false;
         }
@@ -183,10 +186,7 @@ public sealed partial class AdminLandingResolutionService
         if (
             evaluated.OwningWorkspace is not null
             && (
-                !evaluation.WorkspaceById.TryGetValue(
-                    evaluated.OwningWorkspace.Id,
-                    out var ows
-                )
+                !evaluation.WorkspaceById.TryGetValue(evaluated.OwningWorkspace.Id, out var ows)
                 || !ows.IsIncludedInRail
                 || ows.IsLocked
             )

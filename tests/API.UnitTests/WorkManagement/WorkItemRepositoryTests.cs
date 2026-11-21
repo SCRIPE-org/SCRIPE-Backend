@@ -36,7 +36,13 @@ public sealed class WorkItemRepositoryTests
         otherTenantActor.TenantId.Returns(otherTenantId);
         otherTenantActor.Id.Returns(actorId);
 
-        await using (var seedActorDb = new SqlServerWorkManagementDbContext(options, new DatabaseOptions(), actorUser))
+        await using (
+            var seedActorDb = new SqlServerWorkManagementDbContext(
+                options,
+                new DatabaseOptions(),
+                actorUser
+            )
+        )
         {
             seedActorDb.WorkItems.Add(
                 new WorkItem
@@ -52,7 +58,13 @@ public sealed class WorkItemRepositoryTests
             await seedActorDb.SaveChangesAsync();
         }
 
-        await using (var seedColleagueDb = new SqlServerWorkManagementDbContext(options, new DatabaseOptions(), colleagueUser))
+        await using (
+            var seedColleagueDb = new SqlServerWorkManagementDbContext(
+                options,
+                new DatabaseOptions(),
+                colleagueUser
+            )
+        )
         {
             seedColleagueDb.WorkItems.AddRange(
                 new WorkItem
@@ -77,7 +89,13 @@ public sealed class WorkItemRepositoryTests
             await seedColleagueDb.SaveChangesAsync();
         }
 
-        await using (var seedOtherTenantDb = new SqlServerWorkManagementDbContext(options, new DatabaseOptions(), otherTenantActor))
+        await using (
+            var seedOtherTenantDb = new SqlServerWorkManagementDbContext(
+                options,
+                new DatabaseOptions(),
+                otherTenantActor
+            )
+        )
         {
             seedOtherTenantDb.WorkItems.Add(
                 new WorkItem
@@ -93,7 +111,11 @@ public sealed class WorkItemRepositoryTests
             await seedOtherTenantDb.SaveChangesAsync();
         }
 
-        await using var readDb = new SqlServerWorkManagementDbContext(options, new DatabaseOptions(), actorUser);
+        await using var readDb = new SqlServerWorkManagementDbContext(
+            options,
+            new DatabaseOptions(),
+            actorUser
+        );
         var repository = new WorkItemRepository(readDb);
 
         var (ownItems, ownTotal) = await repository.GetPagedAsync(
@@ -103,7 +125,10 @@ public sealed class WorkItemRepositoryTests
         );
 
         ownTotal.Should().Be(2);
-        ownItems.Select(x => x.Title).Should().BeEquivalentTo(["Assigned to actor", "Created by actor"]);
+        ownItems
+            .Select(x => x.Title)
+            .Should()
+            .BeEquivalentTo(["Assigned to actor", "Created by actor"]);
 
         var (allItems, allTotal) = await repository.GetPagedAsync(page: 1, pageSize: 20);
         allTotal.Should().Be(3);
@@ -123,7 +148,13 @@ public sealed class WorkItemRepositoryTests
         tenantUser.TenantId.Returns(tenantId);
         tenantUser.Id.Returns((Guid?)null);
 
-        await using (var seedDb = new SqlServerWorkManagementDbContext(options, new DatabaseOptions(), tenantUser))
+        await using (
+            var seedDb = new SqlServerWorkManagementDbContext(
+                options,
+                new DatabaseOptions(),
+                tenantUser
+            )
+        )
         {
             seedDb.WorkItems.Add(
                 new WorkItem
@@ -138,7 +169,11 @@ public sealed class WorkItemRepositoryTests
             await seedDb.SaveChangesAsync();
         }
 
-        await using var readDb = new SqlServerWorkManagementDbContext(options, new DatabaseOptions(), tenantUser);
+        await using var readDb = new SqlServerWorkManagementDbContext(
+            options,
+            new DatabaseOptions(),
+            tenantUser
+        );
         var repository = new WorkItemRepository(readDb);
 
         var (items, total) = await repository.GetPagedAsync(

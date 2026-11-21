@@ -28,7 +28,9 @@ internal static class WorkItemAccessGuard
     /// <c>ICurrentUser.IsSuperAdmin</c> visible at the handler boundary share the exact same check.
     /// </summary>
     internal static bool CanAccessTenant(Guid? tenantId, bool isSuperAdmin, WorkItem entity) =>
-        tenantId.HasValue ? entity.TenantId == tenantId : (isSuperAdmin && !entity.TenantId.HasValue);
+        tenantId.HasValue
+            ? entity.TenantId == tenantId
+            : (isSuperAdmin && !entity.TenantId.HasValue);
 
     /// <summary>
     /// Resolves the actor ID filter when <paramref name="permissionCode"/> is scoped to "own".
@@ -48,9 +50,7 @@ internal static class WorkItemAccessGuard
             && string.Equals(scope?.Trim(), "own", StringComparison.OrdinalIgnoreCase)
         )
         {
-            return currentUser.Id is { } actorId && actorId != Guid.Empty
-                ? actorId
-                : Guid.Empty;
+            return currentUser.Id is { } actorId && actorId != Guid.Empty ? actorId : Guid.Empty;
         }
 
         return null;

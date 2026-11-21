@@ -40,17 +40,26 @@ public sealed class NavigationCacheInvalidationTests
         currentUser.IsSuperAdmin.Returns(false);
         currentUser.IsAdmin.Returns(true);
 
-        var behavior =
-            new CachingBehavior<GetAuthorizedNavigationQuery, Result<AuthorizedNavigationResponse>>(
-                cache,
-                currentUser,
-                NullLogger<
-                    CachingBehavior<GetAuthorizedNavigationQuery, Result<AuthorizedNavigationResponse>>
-                >.Instance
-            );
+        var behavior = new CachingBehavior<
+            GetAuthorizedNavigationQuery,
+            Result<AuthorizedNavigationResponse>
+        >(
+            cache,
+            currentUser,
+            NullLogger<
+                CachingBehavior<GetAuthorizedNavigationQuery, Result<AuthorizedNavigationResponse>>
+            >.Instance
+        );
 
         var expected = Result<AuthorizedNavigationResponse>.Success(
-            new AuthorizedNavigationResponse([], [], [], [], new Dictionary<string, IReadOnlyList<string>>(), [])
+            new AuthorizedNavigationResponse(
+                [],
+                [],
+                [],
+                [],
+                new Dictionary<string, IReadOnlyList<string>>(),
+                []
+            )
         );
 
         currentUser.IsMembershipContext.Returns(false);
@@ -82,7 +91,10 @@ public sealed class NavigationCacheInvalidationTests
     [Fact]
     public void IdentityNavigationAffectingCommands_InvalidateAuthorizedNavigationPrefix()
     {
-        IInvalidatesCache assignPerms = new AssignPermissionsToRoleCommand("r-1", Array.Empty<PermissionAssignment>());
+        IInvalidatesCache assignPerms = new AssignPermissionsToRoleCommand(
+            "r-1",
+            Array.Empty<PermissionAssignment>()
+        );
         IInvalidatesCache saveOverride = new SaveMenuOverrideCommand(
             Guid.NewGuid(),
             MenuOverrideScope.Tenant,
@@ -104,7 +116,10 @@ public sealed class NavigationCacheInvalidationTests
     [Fact]
     public async Task BootstrapAdminPinsCommand_DoesNotFlushCacheOnNoOps_AndInvalidatesOnlyWhenPinInserted()
     {
-        typeof(BootstrapAdminPinsCommand).IsAssignableTo(typeof(IInvalidatesCache)).Should().BeFalse();
+        typeof(BootstrapAdminPinsCommand)
+            .IsAssignableTo(typeof(IInvalidatesCache))
+            .Should()
+            .BeFalse();
 
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
@@ -135,7 +150,10 @@ public sealed class NavigationCacheInvalidationTests
 
         // 1. Impersonation no-op -> returns false, zero cache flush
         currentUser.IsImpersonating.Returns(true);
-        var impResult = await handler.Handle(new BootstrapAdminPinsCommand(), CancellationToken.None);
+        var impResult = await handler.Handle(
+            new BootstrapAdminPinsCommand(),
+            CancellationToken.None
+        );
         impResult.IsSuccess.Should().BeTrue();
         impResult.Value.Should().BeFalse();
         await cache
@@ -159,21 +177,19 @@ public sealed class NavigationCacheInvalidationTests
         pinRepo.HasAnyPinsAsync(adminId, tenantId, Arg.Any<CancellationToken>()).Returns(false);
         workspaceRepo
             .GetAllEnabledAsync(Arg.Any<CancellationToken>())
-            .Returns(
-                [
-                    new Workspace
-                    {
-                        Id = wsId,
-                        Key = "admin",
-                        NameEn = "Admin",
-                        NameAr = "الإدارة",
-                        Type = WorkspaceType.Admin,
-                        ContextScope = WorkspaceContextScope.Both,
-                        SortOrder = 1,
-                        IsEnabled = true,
-                    },
-                ]
-            );
+            .Returns([
+                new Workspace
+                {
+                    Id = wsId,
+                    Key = "admin",
+                    NameEn = "Admin",
+                    NameAr = "الإدارة",
+                    Type = WorkspaceType.Admin,
+                    ContextScope = WorkspaceContextScope.Both,
+                    SortOrder = 1,
+                    IsEnabled = true,
+                },
+            ]);
 
         var insertedResult = await handler.Handle(
             new BootstrapAdminPinsCommand(),

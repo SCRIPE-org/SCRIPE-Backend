@@ -142,11 +142,11 @@ public sealed partial class AdminLandingResolutionService
         {
             var single = unlockedOperational[0];
             var homeRoute = ComputeEffectiveHomeRoute(single, isTenantContext) ?? "/hub";
-            var targetKind = string.Equals(homeRoute, "/overview", StringComparison.OrdinalIgnoreCase)
-                ? "overview"
-                : string.Equals(homeRoute, "/hub", StringComparison.OrdinalIgnoreCase)
-                    ? "hub"
-                    : "workspace";
+            var targetKind =
+                string.Equals(homeRoute, "/overview", StringComparison.OrdinalIgnoreCase)
+                    ? "overview"
+                : string.Equals(homeRoute, "/hub", StringComparison.OrdinalIgnoreCase) ? "hub"
+                : "workspace";
             return new LandingResolutionDto(
                 targetKind,
                 homeRoute,

@@ -154,21 +154,20 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("role"));
         }
 
-        var landingResult =
-            _landingTargetValidator is not null
-                ? await _landingTargetValidator.ValidateForRoleAsync(
-                    request.DefaultLandingTarget,
-                    request.IsLandingEnforced,
-                    tenantId,
-                    rolePermissionCodes: null,
-                    isSystemRole: false,
-                    ct
-                )
-                : LandingTargetValidator.ValidateSyntaxAndEnforcementOnly(
-                    request.DefaultLandingTarget,
-                    request.IsLandingEnforced,
-                    _l
-                );
+        var landingResult = _landingTargetValidator is not null
+            ? await _landingTargetValidator.ValidateForRoleAsync(
+                request.DefaultLandingTarget,
+                request.IsLandingEnforced,
+                tenantId,
+                rolePermissionCodes: null,
+                isSystemRole: false,
+                ct
+            )
+            : LandingTargetValidator.ValidateSyntaxAndEnforcementOnly(
+                request.DefaultLandingTarget,
+                request.IsLandingEnforced,
+                _l
+            );
         if (landingResult.IsFailure)
             return landingResult.Error;
         var normalizedLandingTarget = landingResult.Value;

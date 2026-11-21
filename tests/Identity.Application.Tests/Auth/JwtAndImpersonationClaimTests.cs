@@ -30,7 +30,8 @@ namespace Identity.Application.Tests.Auth;
 /// </summary>
 public sealed class JwtAndImpersonationClaimTests
 {
-    private const string SigningSecret = "scripe-test-signing-key-at-least-64-chars-long-0123456789abcdef";
+    private const string SigningSecret =
+        "scripe-test-signing-key-at-least-64-chars-long-0123456789abcdef";
 
     private static JwtService CreateJwtService() =>
         new(
@@ -321,7 +322,9 @@ public sealed class JwtAndImpersonationClaimTests
         refreshRepo
             .GetByTokenAsync("imp-refresh-token", Arg.Any<CancellationToken>())
             .Returns(currentRefresh);
-        adminRepo.GetWithRolesAsync(originalId, Arg.Any<CancellationToken>()).Returns(originalAdmin);
+        adminRepo
+            .GetWithRolesAsync(originalId, Arg.Any<CancellationToken>())
+            .Returns(originalAdmin);
         securityService
             .ExtractTokenData(originalAdmin)
             .Returns(
@@ -446,7 +449,9 @@ public sealed class JwtAndImpersonationClaimTests
         var mapper = Substitute.For<IMapper>();
 
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
-        mapper.Map<AdminResponse>(Arg.Any<Admin>()).Returns(ci => CreateAdminResponse(ci.Arg<Admin>()));
+        mapper
+            .Map<AdminResponse>(Arg.Any<Admin>())
+            .Returns(ci => CreateAdminResponse(ci.Arg<Admin>()));
         refreshRepo
             .GetByTokenAsync("old-refresh-token", Arg.Any<CancellationToken>())
             .Returns(refreshToken);
@@ -530,10 +535,7 @@ public sealed class JwtAndImpersonationClaimTests
             .AddAsync(
                 Arg.Is<RefreshToken>(rt =>
                     rt.ImpersonatorAdminId == impersonatorId
-                    && (
-                        !isImpersonated
-                        || (rt.ExpiresAt == expiresAt && !rt.StaySignedIn)
-                    )
+                    && (!isImpersonated || (rt.ExpiresAt == expiresAt && !rt.StaySignedIn))
                 ),
                 Arg.Any<CancellationToken>()
             );
@@ -583,7 +585,9 @@ public sealed class JwtAndImpersonationClaimTests
 
         localizer[Arg.Any<string>(), Arg.Any<object[]>()].Returns(ci => (string)ci[0]);
         localizer[Arg.Any<string>()].Returns(ci => (string)ci[0]);
-        mapper.Map<AdminResponse>(Arg.Any<Admin>()).Returns(ci => CreateAdminResponse(ci.Arg<Admin>()));
+        mapper
+            .Map<AdminResponse>(Arg.Any<Admin>())
+            .Returns(ci => CreateAdminResponse(ci.Arg<Admin>()));
         currentUser.Id.Returns(adminId);
         adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
@@ -983,7 +987,9 @@ public sealed class JwtAndImpersonationClaimTests
         refreshRepo
             .GetByTokenAsync("imp-refresh-token", Arg.Any<CancellationToken>())
             .Returns(currentRefresh);
-        adminRepo.GetWithRolesAsync(originalId, Arg.Any<CancellationToken>()).Returns(originalAdmin);
+        adminRepo
+            .GetWithRolesAsync(originalId, Arg.Any<CancellationToken>())
+            .Returns(originalAdmin);
 
         var handler = new StopImpersonationCommandHandler(
             adminRepo,
@@ -1003,9 +1009,9 @@ public sealed class JwtAndImpersonationClaimTests
         );
 
         result.IsFailure.Should().BeTrue();
-        result.Error.Code.Should().Be(
-            failureKind == "locked" ? ErrorCodes.AccountLocked : ErrorCodes.AccountDeactivated
-        );
+        result
+            .Error.Code.Should()
+            .Be(failureKind == "locked" ? ErrorCodes.AccountLocked : ErrorCodes.AccountDeactivated);
         await refreshRepo.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
     }
 

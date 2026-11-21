@@ -74,9 +74,7 @@ public sealed class GetAccountPreferencesQueryHandler
         {
             var evaluation = await _menuEvaluationService.EvaluateForCurrentUserAsync(ct);
             var effectiveTenantId =
-                _currentUser.ContextTenantId
-                ?? _currentUser.ClaimTenantId
-                ?? _currentUser.TenantId;
+                _currentUser.ContextTenantId ?? _currentUser.ClaimTenantId ?? _currentUser.TenantId;
             var landing = await _landingResolutionService.ResolveAsync(
                 evaluation,
                 pref,

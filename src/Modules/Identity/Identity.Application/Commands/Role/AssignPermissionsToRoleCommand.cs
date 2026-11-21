@@ -22,5 +22,6 @@ public sealed record AssignPermissionsToRoleCommand(
     /// <summary>
     /// Gets the cache key prefixes invalidated when this command completes.
     /// </summary>
-    public string[] CachePrefixesToInvalidate => ["Roles:", "Permissions:", "AuthorizedNavigation:"];
+    public string[] CachePrefixesToInvalidate =>
+        ["Roles:", "Permissions:", "AuthorizedNavigation:"];
 }

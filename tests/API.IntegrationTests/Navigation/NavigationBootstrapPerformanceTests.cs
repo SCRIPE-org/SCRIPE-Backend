@@ -234,8 +234,18 @@ public sealed class NavigationBootstrapPerformanceTests
             landingProp.GetProperty("route").GetString().Should().NotBeNullOrWhiteSpace();
 
             var groups = data.GetProperty("workspaceGroups").EnumerateArray().ToList();
-            groups.Should().Contain(g => g.GetProperty("workspaceKey").GetString() == "venue" && !g.GetProperty("isLocked").GetBoolean());
-            groups.Should().Contain(g => g.GetProperty("workspaceKey").GetString() == "crm" && !g.GetProperty("isLocked").GetBoolean());
+            groups
+                .Should()
+                .Contain(g =>
+                    g.GetProperty("workspaceKey").GetString() == "venue"
+                    && !g.GetProperty("isLocked").GetBoolean()
+                );
+            groups
+                .Should()
+                .Contain(g =>
+                    g.GetProperty("workspaceKey").GetString() == "crm"
+                    && !g.GetProperty("isLocked").GetBoolean()
+                );
         }
 
         // Warm-cache second call should trigger <= 1 SQL round-trip
@@ -352,17 +362,12 @@ public sealed class NavigationBootstrapPerformanceTests
 
         interceptor.Reset();
 
-        var barrier = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously
-        );
+        var barrier = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var tasks = Enumerable
             .Range(0, 20)
             .Select(async _ =>
             {
-                using var req = new HttpRequestMessage(
-                    HttpMethod.Get,
-                    "/api/v1/menus/navigation"
-                );
+                using var req = new HttpRequestMessage(HttpMethod.Get, "/api/v1/menus/navigation");
                 req.Headers.Authorization = new AuthenticationHeaderValue(
                     "Bearer",
                     token.AccessToken
@@ -420,7 +425,11 @@ public sealed class NavigationBootstrapPerformanceTests
             });
         });
 
-    private static async Task<(TokenResponse Token, long SqlCount, long ElapsedMs)> LoginAndMeasureAsync(
+    private static async Task<(
+        TokenResponse Token,
+        long SqlCount,
+        long ElapsedMs
+    )> LoginAndMeasureAsync(
         HttpClient client,
         SqlCommandCounterInterceptor interceptor,
         string adminEmail,
@@ -452,9 +461,11 @@ public sealed class NavigationBootstrapPerformanceTests
         return (tokenResponse, interceptor.CommandCount, sw.ElapsedMilliseconds);
     }
 
-    private static async Task<(string Email, string Password, string EncryptedTenantId)> SeedTenantAdminWithVenueAndCrmAsync(
-        IServiceProvider services
-    )
+    private static async Task<(
+        string Email,
+        string Password,
+        string EncryptedTenantId
+    )> SeedTenantAdminWithVenueAndCrmAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();
         var sp = scope.ServiceProvider;
@@ -607,9 +618,10 @@ public sealed class NavigationBootstrapPerformanceTests
             SearchPath = $"{schema},public",
         }.ConnectionString;
 
-        services.AddDbContext<TContext>((sp, opt) =>
-            opt.UseNpgsql(moduleConnStr)
-                .AddInterceptors(sp.GetRequiredService<SqlCommandCounterInterceptor>())
+        services.AddDbContext<TContext>(
+            (sp, opt) =>
+                opt.UseNpgsql(moduleConnStr)
+                    .AddInterceptors(sp.GetRequiredService<SqlCommandCounterInterceptor>())
         );
     }
 }

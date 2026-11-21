@@ -48,7 +48,12 @@ public sealed class LandingTargetAndSlugTests
     [InlineData("hub", LandingTargetKind.Hub, null, "hub")]
     [InlineData("workspace:crm", LandingTargetKind.Workspace, "crm", "workspace:crm")]
     [InlineData("menu:crm-leads", LandingTargetKind.MenuItem, "crm-leads", "menu:crm-leads")]
-    [InlineData("menu:user_groups_1", LandingTargetKind.MenuItem, "user_groups_1", "menu:user_groups_1")]
+    [InlineData(
+        "menu:user_groups_1",
+        LandingTargetKind.MenuItem,
+        "user_groups_1",
+        "menu:user_groups_1"
+    )]
     [InlineData("  Workspace:CRM  ", LandingTargetKind.Workspace, "crm", "workspace:crm")]
     public void LandingTargetParser_AcceptsValidStructuredTokens(
         string raw,
@@ -444,7 +449,9 @@ public sealed class LandingTargetAndSlugTests
         };
 
         var roleRepo = Substitute.For<IRoleRepository>();
-        roleRepo.GetWithPermissionsAsync(sourceRoleId, Arg.Any<CancellationToken>()).Returns(sourceRole);
+        roleRepo
+            .GetWithPermissionsAsync(sourceRoleId, Arg.Any<CancellationToken>())
+            .Returns(sourceRole);
 
         var menuRepo = Substitute.For<IMenuItemRepository>();
         menuRepo
@@ -710,13 +717,22 @@ public sealed class LandingTargetAndSlugTests
         encryption.Encrypt(Arg.Any<Guid>()).Returns("enc-new-role");
         tenantRepo
             .GetByIdAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(new Tenant { Id = tenantId, Code = "SCR", Name = "SCRIPE" });
+            .Returns(
+                new Tenant
+                {
+                    Id = tenantId,
+                    Code = "SCR",
+                    Name = "SCRIPE",
+                }
+            );
         quota.CanCreateRoleAsync(tenantId, Arg.Any<CancellationToken>()).Returns(Result.Success());
         uow.ExecuteInTransactionAsync(
                 Arg.Any<Func<CancellationToken, Task<Result<string>>>>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(ci => ci.Arg<Func<CancellationToken, Task<Result<string>>>>()(CancellationToken.None));
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result<string>>>>()(CancellationToken.None)
+            );
         dataScope
             .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns([tenantId]);
@@ -737,10 +753,7 @@ public sealed class LandingTargetAndSlugTests
         var validator = new LandingTargetValidator(menuRepo, wsRepo, CreateLocalizer());
 
         Role? createdRole = null;
-        await roleRepo.AddAsync(
-            Arg.Do<Role>(r => createdRole = r),
-            Arg.Any<CancellationToken>()
-        );
+        await roleRepo.AddAsync(Arg.Do<Role>(r => createdRole = r), Arg.Any<CancellationToken>());
 
         var caller = FakeCurrentUser
             .Authenticated()
@@ -905,7 +918,10 @@ public sealed class LandingTargetAndSlugTests
         var savedRole = await db.Roles.AsNoTracking().SingleAsync(r => r.Id == role.Id);
         savedRole.DefaultLandingTarget.Should().Be("menu:custom-ops");
 
-        var caseInsensitiveLookup = await menuRepo.GetBySlugAsync("  CUSTOM-OPS ", CancellationToken.None);
+        var caseInsensitiveLookup = await menuRepo.GetBySlugAsync(
+            "  CUSTOM-OPS ",
+            CancellationToken.None
+        );
         caseInsensitiveLookup.Should().NotBeNull();
         caseInsensitiveLookup!.Id.Should().Be(menuItem.Id);
 
@@ -1013,7 +1029,9 @@ public sealed class LandingTargetAndSlugTests
                 },
             ],
         };
-        roleRepo.GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>()).Returns(existingRole);
+        roleRepo
+            .GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>())
+            .Returns(existingRole);
         menuRepo
             .GetBySlugAsync("analytics-reports", Arg.Any<CancellationToken>())
             .Returns(
@@ -1056,7 +1074,16 @@ public sealed class LandingTargetAndSlugTests
         );
 
         var deniedRes = await handler.Handle(
-            new UpdateRoleCommand("enc-role", "CRM Role", "دور", null, null, 10, "menu:analytics-reports", true),
+            new UpdateRoleCommand(
+                "enc-role",
+                "CRM Role",
+                "دور",
+                null,
+                null,
+                10,
+                "menu:analytics-reports",
+                true
+            ),
             CancellationToken.None
         );
         deniedRes.IsFailure.Should().BeTrue();
@@ -1064,7 +1091,16 @@ public sealed class LandingTargetAndSlugTests
         await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
 
         var allowedRes = await handler.Handle(
-            new UpdateRoleCommand("enc-role", "CRM Role", "دور", null, null, 10, "menu:crm-leads", true),
+            new UpdateRoleCommand(
+                "enc-role",
+                "CRM Role",
+                "دور",
+                null,
+                null,
+                10,
+                "menu:crm-leads",
+                true
+            ),
             CancellationToken.None
         );
         allowedRes.IsSuccess.Should().BeTrue();
@@ -1111,7 +1147,9 @@ public sealed class LandingTargetAndSlugTests
             ParentMenuItemId = inactiveParentId,
             IsActive = true,
         };
-        menuRepo.GetBySlugAsync("child-inactive-parent", Arg.Any<CancellationToken>()).Returns(childUnderInactive);
+        menuRepo
+            .GetBySlugAsync("child-inactive-parent", Arg.Any<CancellationToken>())
+            .Returns(childUnderInactive);
         menuRepo
             .GetByIdAsync(inactiveParentId, Arg.Any<CancellationToken>())
             .Returns(
@@ -1143,7 +1181,9 @@ public sealed class LandingTargetAndSlugTests
             ParentMenuItemId = deletedParentId,
             IsActive = true,
         };
-        menuRepo.GetBySlugAsync("child-deleted-parent", Arg.Any<CancellationToken>()).Returns(childUnderDeleted);
+        menuRepo
+            .GetBySlugAsync("child-deleted-parent", Arg.Any<CancellationToken>())
+            .Returns(childUnderDeleted);
         menuRepo
             .GetByIdAsync(deletedParentId, Arg.Any<CancellationToken>())
             .Returns(

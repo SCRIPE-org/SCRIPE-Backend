@@ -71,7 +71,10 @@ public sealed partial class GetAdminEffectiveLandingQueryHandler
         }
         else if (
             accessibleTenantIds is not null
-            && (!effectiveTenantId.HasValue || !accessibleTenantIds.Contains(effectiveTenantId.Value))
+            && (
+                !effectiveTenantId.HasValue
+                || !accessibleTenantIds.Contains(effectiveTenantId.Value)
+            )
         )
         {
             // Never expose another tenant's or platform-level diagnostic data when a tenant-scoped

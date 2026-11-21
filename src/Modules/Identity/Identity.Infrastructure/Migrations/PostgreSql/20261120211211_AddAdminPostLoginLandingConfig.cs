@@ -17,7 +17,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 type: "character varying(128)",
                 unicode: false,
                 maxLength: 128,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<bool>(
                 name: "is_landing_enforced",
@@ -25,7 +26,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 table: "roles",
                 type: "boolean",
                 nullable: false,
-                defaultValue: false);
+                defaultValue: false
+            );
 
             migrationBuilder.AlterColumn<int>(
                 name: "schema_version",
@@ -35,7 +37,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 nullable: false,
                 defaultValue: 5,
                 oldClrType: typeof(int),
-                oldType: "integer");
+                oldType: "integer"
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "startup_preferences_json",
@@ -45,7 +48,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 unicode: false,
                 maxLength: 4000,
                 nullable: true,
-                defaultValue: "{}");
+                defaultValue: "{}"
+            );
         }
 
         /// <inheritdoc />
@@ -54,17 +58,20 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
             migrationBuilder.DropColumn(
                 name: "default_landing_target",
                 schema: "identity",
-                table: "roles");
+                table: "roles"
+            );
 
             migrationBuilder.DropColumn(
                 name: "is_landing_enforced",
                 schema: "identity",
-                table: "roles");
+                table: "roles"
+            );
 
             migrationBuilder.DropColumn(
                 name: "startup_preferences_json",
                 schema: "identity",
-                table: "admin_preferences");
+                table: "admin_preferences"
+            );
 
             migrationBuilder.AlterColumn<int>(
                 name: "schema_version",
@@ -74,7 +81,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                 nullable: false,
                 oldClrType: typeof(int),
                 oldType: "integer",
-                oldDefaultValue: 5);
+                oldDefaultValue: 5
+            );
         }
     }
 }
