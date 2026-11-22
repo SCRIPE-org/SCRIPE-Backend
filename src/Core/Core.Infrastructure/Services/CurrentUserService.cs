@@ -57,8 +57,38 @@ public class CurrentUserService : ICurrentUser
 
     private ClaimsPrincipal? User => _httpContextAccessor.HttpContext?.User;
 
-    private bool IsPersonalAccessToken =>
+    /// <inheritdoc />
+    public bool IsPersonalAccessToken =>
         string.Equals(User?.FindFirst("auth_method")?.Value, "pat", StringComparison.Ordinal);
+
+    /// <inheritdoc />
+    public bool MustChangePassword =>
+        string.Equals(User?.FindFirst("mcp")?.Value, "true", StringComparison.OrdinalIgnoreCase);
+
+    /// <inheritdoc />
+    public string? PatScopeKey
+    {
+        get
+        {
+            if (!IsPersonalAccessToken)
+                return null;
+
+            var scopes = GetPatScopes();
+            if (scopes.Count == 0)
+                return "empty";
+
+            var canonical = string.Join(
+                '\n',
+                scopes
+                    .Select(s => s.Trim().ToLowerInvariant())
+                    .OrderBy(s => s, StringComparer.Ordinal)
+            );
+            var hash = System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(canonical)
+            );
+            return Convert.ToHexString(hash, 0, 8).ToLowerInvariant();
+        }
+    }
 
     private HashSet<string> GetPatScopes() =>
         User?.Claims.Where(c => c.Type == "pat_scope" && !string.IsNullOrWhiteSpace(c.Value))

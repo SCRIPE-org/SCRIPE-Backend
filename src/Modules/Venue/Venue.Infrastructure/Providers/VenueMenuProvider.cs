@@ -67,7 +67,7 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                         "/venue/bookings/new",
                         "CalendarPlus",
                         3,
-                        Resource: "reservations"
+                        Resource: "reservations.create"
                     ),
                     new(
                         "venue-customers",

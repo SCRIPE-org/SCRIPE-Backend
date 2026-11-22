@@ -30,7 +30,9 @@ internal static partial class MenuAccessEvaluationLoader
         ITenantMembershipRepository? membershipRepository = null,
         IRoleRepository? roleRepository = null,
         bool includeScopedRoles = false,
-        ITenantHierarchyService? tenantHierarchyService = null
+        ITenantHierarchyService? tenantHierarchyService = null,
+        IRoleWorkspaceEntryPolicyRepository? roleWorkspaceEntryPolicyRepository = null,
+        IAdminWorkspaceEntryPreferenceRepository? adminWorkspaceEntryPreferenceRepository = null
     )
     {
         var adminPermissions = (permissions ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -104,11 +106,22 @@ internal static partial class MenuAccessEvaluationLoader
             .Select(m => m.Slug)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+        var (rolePolicies, adminEntryPrefs) = await LoadWorkspaceEntryRulesAsync(
+            adminId,
+            effectiveTenantId,
+            scopedRoles,
+            roleWorkspaceEntryPolicyRepository,
+            adminWorkspaceEntryPreferenceRepository,
+            ct
+        );
+
         return result with
         {
             LoadedAdmin = loadedAdmin,
             ScopedRoles = scopedRoles,
             ActiveMenuSlugs = activeMenuSlugs,
+            RoleWorkspaceEntryPolicies = rolePolicies,
+            AdminWorkspaceEntryPreferences = adminEntryPrefs,
         };
     }
 }

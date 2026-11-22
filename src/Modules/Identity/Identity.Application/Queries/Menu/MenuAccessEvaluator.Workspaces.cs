@@ -94,9 +94,13 @@ public sealed partial class MenuAccessEvaluator
             itemsByWorkspace.TryGetValue(ws.Id, out var wsAllItems);
             wsAllItems ??= [];
 
-            var sidebarVisible = wsAllItems
-                .Where(e => e.AccessState == MenuAccessState.Authorized && !e.IsHiddenInSidebar)
-                .ToList();
+            var sidebarVisible = OrderItemsInCanonicalTreeOrder(
+                wsAllItems
+                    .Where(e => e.AccessState == MenuAccessState.Authorized && !e.IsHiddenInSidebar)
+                    .ToList(),
+                context.OverridesByMenuItemId,
+                wsAllItems
+            );
 
             var accessibleVisibleCount = sidebarVisible.Count(e =>
                 !string.IsNullOrEmpty(e.NormalizedRoute)

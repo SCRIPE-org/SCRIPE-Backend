@@ -38,6 +38,20 @@ public sealed partial class AdminLandingResolutionService
             "Total deep-link redirects rejected during Tier 1 landing resolution."
         );
 
+    private static readonly Counter<long> WorkspaceEntryResolutionsCounter =
+        NavigationMeter.CreateCounter<long>(
+            "scripe.nav.workspace_entry.resolutions.total",
+            "resolutions",
+            "Total per-workspace entry start-page resolutions across the 6-tier hierarchy."
+        );
+
+    private static readonly Counter<long> WorkspaceEntryFallbacksCounter =
+        NavigationMeter.CreateCounter<long>(
+            "scripe.nav.workspace_entry.fallbacks.total",
+            "fallbacks",
+            "Total per-workspace entry start-page fallbacks triggered by stale, locked, hidden, or unauthorized destinations."
+        );
+
     private readonly ILogger<AdminLandingResolutionService> _logger;
 
     /// <summary>
@@ -77,7 +91,9 @@ public sealed partial class AdminLandingResolutionService
             redirectPath: redirectPath,
             mustChangePassword: mustChangePassword
                 || evaluation.LoadedAdmin?.MustChangePassword == true,
-            subscriptionStatus: subscriptionStatus
+            subscriptionStatus: subscriptionStatus,
+            adminId: currentUser.Id,
+            isImpersonating: currentUser.IsImpersonating
         );
 
         return Task.FromResult(outcome.Landing);
@@ -97,7 +113,9 @@ public sealed partial class AdminLandingResolutionService
         bool includeCandidateTrace = false,
         string? redirectPath = null,
         bool mustChangePassword = false,
-        string? subscriptionStatus = null
+        string? subscriptionStatus = null,
+        Guid? adminId = null,
+        bool isImpersonating = false
     )
     {
         ArgumentNullException.ThrowIfNull(evaluation);
@@ -110,12 +128,17 @@ public sealed partial class AdminLandingResolutionService
         var isPlatformSuperAdmin =
             !isMembershipContext
             && (isSystemProtectedAdmin || (isSuperAdmin && !claimTenantId.HasValue));
+        // Preserve Tenant Super Admin immunity across verified child-tenant drill-downs
+        // (when !isMembershipContext, TenantContextMiddleware / ResolveTargetContext already
+        // ensured effectiveTenantId is the home tenant or a verified descendant).
         var isTenantSuperAdminInContext =
             !isPlatformSuperAdmin
             && !isMembershipContext
             && effectiveTenantId.HasValue
-            && claimTenantId == effectiveTenantId
-            && (isSuperAdmin || scopedRoles.Any(r => r.IsTenantSuperAdmin));
+            && (
+                (claimTenantId.HasValue && isSuperAdmin)
+                || scopedRoles.Any(r => r.IsTenantSuperAdmin)
+            );
 
         var activePreferenceTarget = StartupPreferencesHelper.GetActiveStartupTarget(
             preference?.StartupPreferencesJson,
@@ -134,7 +157,9 @@ public sealed partial class AdminLandingResolutionService
             redirectPath,
             mustChangePassword,
             subscriptionStatus,
-            traces
+            traces,
+            adminId ?? evaluation.LoadedAdmin?.Id,
+            isImpersonating
         );
 
         RecordTelemetry(activity, resolved, contextType);
@@ -177,5 +202,59 @@ public sealed partial class AdminLandingResolutionService
                 contextType
             );
         }
+    }
+
+    /// <summary>
+    /// Evaluates Tier 1 explicit <c>?redirect=</c> deep links post-cache against the cached
+    /// route authorization surface without polluting shared navigation cache entries.
+    /// </summary>
+    internal static LandingResolutionDto? ApplyPostCacheDeepLink(
+        string? redirectPath,
+        IReadOnlyList<AuthorizedRouteDescriptor>? routeDescriptors,
+        IReadOnlyList<string>? authorizedRoutes,
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? workspaceRouteMap,
+        LandingResolutionDto? baseLanding,
+        bool isTenantContext
+    )
+    {
+        if (string.IsNullOrWhiteSpace(redirectPath))
+            return baseLanding;
+
+        // Tier 0 gates (MustChangePassword / PendingPayment) strictly beat Tier 1 deep links.
+        if (string.Equals(baseLanding?.TargetKind, "gate", StringComparison.OrdinalIgnoreCase))
+            return baseLanding;
+
+        var evalView = new MenuAccessEvaluationResult(
+            Workspaces: [],
+            WorkspaceById: new Dictionary<Guid, EvaluatedWorkspace>(),
+            AllEvaluatedItems: [],
+            AuthorizedRoutes: authorizedRoutes ?? [],
+            WorkspaceRouteMap: workspaceRouteMap
+                ?? new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase),
+            RouteDescriptors: routeDescriptors ?? [],
+            UnlockedFeatureFlags: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            OverridesByMenuItemId: new Dictionary<Guid, TenantMenuOverride>()
+        );
+
+        if (TryResolveDeepLink(redirectPath, evalView, out var deepRoute, out var deepWorkspace))
+        {
+            return new LandingResolutionDto(
+                "deep_link",
+                deepRoute,
+                deepWorkspace,
+                "ExplicitDeepLink",
+                false,
+                null
+            );
+        }
+
+        DeepLinksRejectedCounter.Add(
+            1,
+            new KeyValuePair<string, object?>(
+                "context_type",
+                isTenantContext ? "tenant" : "platform"
+            )
+        );
+        return baseLanding;
     }
 }

@@ -14,5 +14,6 @@ public sealed record EffectiveLandingDiagnosticResponse(
     bool IsMembershipContext,
     string? ActivePreferenceTarget,
     LandingResolutionDto Landing,
-    IReadOnlyList<LandingResolutionCandidateTraceDto> RoleCandidates
+    IReadOnlyList<LandingResolutionCandidateTraceDto> RoleCandidates,
+    IReadOnlyList<WorkspaceEntryDiagnosticDto>? WorkspaceEntries = null
 );

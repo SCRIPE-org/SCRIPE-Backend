@@ -823,6 +823,30 @@ public sealed class LandingTargetAndSlugTests
         badUpdate.IsFailure.Should().BeTrue();
         badUpdate.Error.Code.Should().Be(ErrorCodes.InvalidLandingTarget);
 
+        // Zero-permission role must NOT bypass PBAC to set overview (requires dashboard.view)
+        var zeroPermOverview = await updateHandler.Handle(
+            new UpdateRoleCommand("enc-role", "New", "New", null, null, 10, "overview", true),
+            CancellationToken.None
+        );
+        zeroPermOverview.IsFailure.Should().BeTrue();
+        zeroPermOverview.Error.Code.Should().Be(ErrorCodes.InvalidLandingTarget);
+
+        existingRole.RolePermissions.Add(
+            new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = roleId,
+                PermissionId = Guid.NewGuid(),
+                Permission = new Permission
+                {
+                    Resource = "dashboard",
+                    Action = "view",
+                    NameEn = "Dashboard View",
+                    NameAr = "عرض لوحة المعلومات",
+                },
+            }
+        );
+
         var okUpdate = await updateHandler.Handle(
             new UpdateRoleCommand("enc-role", "New", "New", null, null, 10, "overview", true),
             CancellationToken.None

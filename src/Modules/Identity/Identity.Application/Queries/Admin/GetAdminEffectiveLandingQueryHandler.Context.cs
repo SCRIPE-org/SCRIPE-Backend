@@ -1,7 +1,10 @@
 using Core.Application.Common;
 using Core.Application.Localization;
+using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.DTOs.Menu;
 using AdminEntity = Identity.Domain.Entities.Admin;
+using RoleEntity = Identity.Domain.Entities.Role;
 
 namespace Identity.Application.Queries.Admin;
 
@@ -20,7 +23,9 @@ public sealed partial class GetAdminEffectiveLandingQueryHandler
         bool IsSystemProtectedAdmin
     );
 
-    private async Task<Result<Guid?>> ResolveEffectiveTenantForCallerAsync(
+    private async Task<
+        Result<(Guid? EffectiveTenantId, IReadOnlyList<Guid>? AccessibleTenantIds)>
+    > ResolveEffectiveTenantForCallerAsync(
         AdminEntity admin,
         GetAdminEffectiveLandingQuery request,
         CancellationToken ct
@@ -82,7 +87,49 @@ public sealed partial class GetAdminEffectiveLandingQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
-        return effectiveTenantId;
+        return (effectiveTenantId, accessibleTenantIds);
+    }
+
+    private static (
+        LandingResolutionDto Landing,
+        IReadOnlyList<LandingResolutionCandidateTraceDto> RoleCandidates
+    ) FilterDiagnosticsForCallerScope(
+        LandingResolutionDto landing,
+        IReadOnlyList<LandingResolutionCandidateTraceDto> roleCandidates,
+        IReadOnlyList<RoleEntity>? scopedRoles,
+        IReadOnlyList<Guid>? accessibleTenantIds
+    )
+    {
+        if (accessibleTenantIds is null)
+            return (landing, roleCandidates);
+
+        var accessibleSet = accessibleTenantIds.ToHashSet();
+        var visibleRoleCodes = (scopedRoles ?? [])
+            .Where(r => r.TenantId.HasValue && accessibleSet.Contains(r.TenantId.Value))
+            .Select(r => r.Code)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var filteredCandidates = roleCandidates
+            .Where(c => c.IsTenantScoped && visibleRoleCodes.Contains(c.RoleCode))
+            .ToList();
+
+        var filteredLanding = landing;
+        if (landing.IsEnforced && !string.IsNullOrWhiteSpace(landing.EnforcingRoleName))
+        {
+            var selectedCandidate = roleCandidates.FirstOrDefault(c =>
+                string.Equals(c.Outcome, "Selected", StringComparison.OrdinalIgnoreCase)
+            );
+            if (
+                selectedCandidate is null
+                || !selectedCandidate.IsTenantScoped
+                || !visibleRoleCodes.Contains(selectedCandidate.RoleCode)
+            )
+            {
+                filteredLanding = landing with { EnforcingRoleName = null };
+            }
+        }
+
+        return (filteredLanding, filteredCandidates);
     }
 
     private async Task<TargetContextEvaluation> ResolveTargetContextAsync(

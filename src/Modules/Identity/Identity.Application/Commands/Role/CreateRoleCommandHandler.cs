@@ -159,7 +159,7 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
                 request.DefaultLandingTarget,
                 request.IsLandingEnforced,
                 tenantId,
-                rolePermissionCodes: null,
+                rolePermissionCodes: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
                 isSystemRole: false,
                 ct
             )

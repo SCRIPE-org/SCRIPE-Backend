@@ -13,6 +13,7 @@ public sealed partial class LandingTargetValidator
         MenuItem item,
         Guid? roleTenantId,
         HashSet<string>? permissionSet,
+        IReadOnlySet<string> platformOnlyPermissions,
         bool isSystemRole,
         CancellationToken ct
     )
@@ -31,6 +32,7 @@ public sealed partial class LandingTargetValidator
                 leafWorkspace,
                 roleTenantId,
                 permissionSet,
+                platformOnlyPermissions,
                 isSystemRole
             );
             if (leafWsCheck is not null)
@@ -50,10 +52,22 @@ public sealed partial class LandingTargetValidator
                 return InvalidRoleTargetError();
 
             if (!IsMenuItemScopeCompatible(parent, roleTenantId))
-                return ContextMismatchRoleTargetError();
+                return ContextMismatchOrOpaqueError(roleTenantId);
 
             if (!IsTenantAllowedByScopeJson(parent.TenantScopeJson, roleTenantId))
-                return ContextMismatchRoleTargetError();
+                return ContextMismatchOrOpaqueError(roleTenantId);
+
+            if (
+                roleTenantId.HasValue
+                && RequiresPlatformOnlyPermission(
+                    parent.Resource,
+                    permissionSet,
+                    platformOnlyPermissions
+                )
+            )
+            {
+                return InvalidRoleTargetError();
+            }
 
             if (
                 permissionSet is not null
@@ -81,6 +95,7 @@ public sealed partial class LandingTargetValidator
                         parentWorkspace,
                         roleTenantId,
                         permissionSet,
+                        platformOnlyPermissions,
                         isSystemRole
                     );
                     if (parentWsCheck is not null)
@@ -115,6 +130,7 @@ public sealed partial class LandingTargetValidator
         Workspace workspace,
         Guid? roleTenantId,
         HashSet<string>? permissionSet,
+        IReadOnlySet<string> platformOnlyPermissions,
         bool isSystemRole
     )
     {
@@ -122,7 +138,19 @@ public sealed partial class LandingTargetValidator
             return InvalidRoleTargetError();
 
         if (!IsWorkspaceScopeCompatible(workspace, roleTenantId))
-            return ContextMismatchRoleTargetError();
+            return ContextMismatchOrOpaqueError(roleTenantId);
+
+        if (
+            roleTenantId.HasValue
+            && RequiresPlatformOnlyPermission(
+                workspace.RequiredPermission,
+                permissionSet,
+                platformOnlyPermissions
+            )
+        )
+        {
+            return InvalidRoleTargetError();
+        }
 
         if (
             permissionSet is not null

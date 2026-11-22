@@ -500,7 +500,7 @@ public sealed class AdminLandingResolutionServiceTests
         );
 
         var res = await CreateService().ResolveAsync(eval, null, currentUser, tenantId);
-        res.Route.Should().Be("/venue");
+        res.Route.Should().Be("/venue/bookings");
         res.WorkspaceKey.Should().Be("venue");
         res.SourceReason.Should().Be("RoleDefault");
         res.WasFallbackApplied.Should().BeTrue();
@@ -652,7 +652,7 @@ public sealed class AdminLandingResolutionServiceTests
             permissions: ["crm.leads.view"]
         );
         var singleRes = await svc.ResolveAsync(singleEval, null, singleUser, tenantId);
-        singleRes.Route.Should().Be("/crm");
+        singleRes.Route.Should().Be("/crm/leads");
         singleRes.WorkspaceKey.Should().Be("crm");
         singleRes.SourceReason.Should().Be("SingleWorkspaceAutoLaunch");
 
@@ -853,7 +853,7 @@ public sealed class AdminLandingResolutionServiceTests
         var opsGroup = res.Value.WorkspaceGroups.Single(g => g.WorkspaceKey == "ops");
         opsGroup.EffectiveHomeRoute.Should().Be("/ops/board");
         var venueGroup = res.Value.WorkspaceGroups.Single(g => g.WorkspaceKey == "venue");
-        venueGroup.EffectiveHomeRoute.Should().Be("/venue");
+        venueGroup.EffectiveHomeRoute.Should().Be("/venue/bookings");
 
         res.Value.Landing.Should().NotBeNull();
         res.Value.Landing!.Route.Should().Be("/hub");
@@ -1744,5 +1744,1039 @@ public sealed class AdminLandingResolutionServiceTests
         res.Value.Landing!.TargetKind.Should().Be("gate");
         res.Value.Landing.Route.Should().Be("/activate-workspace");
         res.Value.Landing.SourceReason.Should().Be("PendingPayment");
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    //  Authorization-aware ComputeEffectiveHomeRoute, Stubs, Catalog, Seeder
+    // ═════════════════════════════════════════════════════════════════════════
+
+    private static global::Identity.Domain.Entities.MenuItem OrderedLeaf(
+        string slug,
+        string href,
+        global::Identity.Domain.Entities.Workspace ws,
+        string? resource = null,
+        int order = 1
+    )
+    {
+        var item = Leaf(slug, href, ws, resource);
+        item.Order = order;
+        return item;
+    }
+
+    [Fact]
+    public async Task ComputeEffectiveHomeRoute_UnauthorizedHomeRoute_FallsBackToCanonicalTreeSortOrderLeafNotArrivalOrder()
+    {
+        var tenantId = Guid.NewGuid();
+        var crmWs = new global::Identity.Domain.Entities.Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "crm",
+            NameEn = "CRM",
+            NameAr = "إدارة العملاء",
+            Type = global::Identity.Domain.Entities.WorkspaceType.Module,
+            ContextScope = global::Identity.Domain.Entities.WorkspaceContextScope.Both,
+            HomeRoute = "/crm",
+            SortOrder = 20,
+            IsEnabled = true,
+        };
+
+        // Group A (SortOrder 10) -> Child Leads (SortOrder 20, /crm/leads)
+        // Group B (SortOrder 50) -> Child Reports (SortOrder 1, /crm/reports)
+        // Arrival order intentionally puts /crm/reports FIRST to catch flat-order bugs.
+        var groupA = new global::Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "crm-sales-group",
+            NameEn = "Sales",
+            NameAr = "المبيعات",
+            Href = null,
+            Order = 10,
+            WorkspaceId = crmWs.Id,
+            IsActive = true,
+        };
+        var groupB = new global::Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "crm-analytics-group",
+            NameEn = "Reports",
+            NameAr = "التقارير",
+            Href = null,
+            Order = 50,
+            WorkspaceId = crmWs.Id,
+            IsActive = true,
+        };
+        var leadsLeaf = new global::Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "crm-leads",
+            NameEn = "Leads",
+            NameAr = "العملاء المحتملون",
+            Href = "/crm/leads",
+            Resource = "crm.leads",
+            Order = 20,
+            WorkspaceId = crmWs.Id,
+            ParentMenuItemId = groupA.Id,
+            ParentMenuItem = groupA,
+            IsActive = true,
+        };
+        var reportsLeaf = new global::Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "crm-reports",
+            NameEn = "Forecast",
+            NameAr = "التوقعات",
+            Href = "/crm/reports",
+            Resource = "crm.reports",
+            Order = 1,
+            WorkspaceId = crmWs.Id,
+            ParentMenuItemId = groupB.Id,
+            ParentMenuItem = groupB,
+            IsActive = true,
+        };
+        var overviewDenied = new global::Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "crm-overview",
+            NameEn = "CRM Overview",
+            NameAr = "نظرة عامة",
+            Href = "/crm",
+            Resource = "crm.overview",
+            Order = 0,
+            WorkspaceId = crmWs.Id,
+            IsActive = true,
+        };
+
+        var currentUser = CreateCurrentUser(
+            tenantId: tenantId,
+            isSuperAdmin: false,
+            isSystemProtectedAdmin: false,
+            "crm.leads.view",
+            "crm.reports.view"
+        );
+        var admin = new global::Identity.Domain.Entities.Admin
+        {
+            Id = currentUser.Id!.Value,
+            TenantId = tenantId,
+            Username = "crm-rep",
+            Email = "crmrep@scripe.test",
+            AdminRoles = [],
+        };
+        _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([crmWs]);
+        _menuItems
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns([reportsLeaf, overviewDenied, leadsLeaf, groupB, groupA]);
+
+        var evalService = new MenuAccessEvaluationService(
+            currentUser,
+            _menuItems,
+            _workspaces,
+            _features,
+            _roleMenuItems,
+            _overrides,
+            _admins,
+            _permissionCache,
+            new MenuAccessEvaluator(),
+            _memberships,
+            _roles,
+            _hierarchy
+        );
+        var eval = await evalService.EvaluateForCurrentUserAsync(CancellationToken.None);
+
+        var crmEval = eval.Workspaces.Single(w => w.Workspace.Key == "crm");
+        var effectiveHome = AdminLandingResolutionService.ComputeEffectiveHomeRoute(
+            crmEval,
+            hasTenantContext: true
+        );
+
+        effectiveHome.Should().Be("/crm/leads");
+        eval.WorkspaceRouteMap["crm"].First().Should().Be("/crm/leads");
+        eval.WorkspaceRouteMap["crm"].Should().NotContain("/crm");
+    }
+
+    [Fact]
+    public async Task ComputeEffectiveHomeRoute_HiddenOverviewOverride_FallsBackToFirstVisibleLeaf()
+    {
+        var tenantId = Guid.NewGuid();
+        var crmWs = new global::Identity.Domain.Entities.Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "crm",
+            NameEn = "CRM",
+            NameAr = "إدارة العملاء",
+            Type = global::Identity.Domain.Entities.WorkspaceType.Module,
+            ContextScope = global::Identity.Domain.Entities.WorkspaceContextScope.Both,
+            HomeRoute = "/crm",
+            SortOrder = 20,
+            IsEnabled = true,
+        };
+        var overviewItem = OrderedLeaf("crm-overview", "/crm", crmWs, "crm.overview", order: 1);
+        var dealsItem = OrderedLeaf("crm-deals", "/crm/deals", crmWs, "crm.deals", order: 2);
+        var hideOverview = new global::Identity.Domain.Entities.TenantMenuOverride
+        {
+            Id = Guid.NewGuid(),
+            MenuItemId = overviewItem.Id,
+            TenantId = tenantId,
+            Scope = global::Identity.Domain.Entities.MenuOverrideScope.Tenant,
+            IsHidden = true,
+        };
+
+        var currentUser = CreateCurrentUser(
+            tenantId: tenantId,
+            isSuperAdmin: false,
+            isSystemProtectedAdmin: false,
+            "crm.overview.view",
+            "crm.deals.view"
+        );
+        var admin = new global::Identity.Domain.Entities.Admin
+        {
+            Id = currentUser.Id!.Value,
+            TenantId = tenantId,
+            Username = "crm-admin",
+            Email = "crmadmin@scripe.test",
+            AdminRoles = [],
+        };
+        _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([crmWs]);
+        _menuItems
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns([overviewItem, dealsItem]);
+        _overrides
+            .GetResolvedOverridesAsync(
+                currentUser.Id!.Value,
+                tenantId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([hideOverview]);
+
+        var evalService = new MenuAccessEvaluationService(
+            currentUser,
+            _menuItems,
+            _workspaces,
+            _features,
+            _roleMenuItems,
+            _overrides,
+            _admins,
+            _permissionCache,
+            new MenuAccessEvaluator(),
+            _memberships,
+            _roles,
+            _hierarchy
+        );
+        var eval = await evalService.EvaluateForCurrentUserAsync(CancellationToken.None);
+
+        var crmEval = eval.Workspaces.Single(w => w.Workspace.Key == "crm");
+        var effectiveHome = AdminLandingResolutionService.ComputeEffectiveHomeRoute(
+            crmEval,
+            hasTenantContext: true
+        );
+
+        effectiveHome.Should().Be("/crm/deals");
+    }
+
+    [Fact]
+    public void ComputeEffectiveHomeRoute_ZeroAuthorizedLeavesOrLockedWorkspace_ReturnsNull()
+    {
+        var tenantId = Guid.NewGuid();
+        var lockedWs = new global::Identity.Domain.Entities.Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "crm",
+            NameEn = "CRM",
+            NameAr = "إدارة العملاء",
+            Type = global::Identity.Domain.Entities.WorkspaceType.Module,
+            ContextScope = global::Identity.Domain.Entities.WorkspaceContextScope.Both,
+            HomeRoute = "/crm",
+            FeatureFlag = "CRM.Enabled",
+            SortOrder = 20,
+            IsEnabled = true,
+        };
+        var emptyGroupWs = new global::Identity.Domain.Entities.Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "ops",
+            NameEn = "Ops",
+            NameAr = "العمليات",
+            Type = global::Identity.Domain.Entities.WorkspaceType.Module,
+            ContextScope = global::Identity.Domain.Entities.WorkspaceContextScope.Both,
+            HomeRoute = "/ops",
+            SortOrder = 30,
+            IsEnabled = true,
+        };
+        var overviewCrm = Leaf("crm-overview", "/crm", lockedWs, "crm.overview");
+        var groupOnlyOps = new global::Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "ops-group",
+            NameEn = "Group Only",
+            NameAr = "مجموعة",
+            Href = null,
+            Order = 1,
+            WorkspaceId = emptyGroupWs.Id,
+            IsActive = true,
+        };
+
+        var eval = BuildEvaluation(
+            [lockedWs, emptyGroupWs],
+            [overviewCrm, groupOnlyOps],
+            [],
+            unlockedFlags: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            effectiveTenantId: tenantId,
+            claimTenantId: tenantId,
+            permissions: ["crm.overview.view"]
+        );
+
+        var lockedEval = eval.Workspaces.Single(w => w.Workspace.Key == "crm");
+        var emptyEval = eval.Workspaces.Single(w => w.Workspace.Key == "ops");
+
+        AdminLandingResolutionService
+            .ComputeEffectiveHomeRoute(lockedEval, hasTenantContext: true)
+            .Should()
+            .BeNull();
+        AdminLandingResolutionService
+            .ComputeEffectiveHomeRoute(emptyEval, hasTenantContext: true)
+            .Should()
+            .BeNull();
+    }
+
+    [Fact]
+    public void ComputeEffectiveHomeRoute_PlatformContext_PrefersAuthorizedPlatformHomeRouteOrFallsBackToTreeLeaf()
+    {
+        var pluginsWs = new global::Identity.Domain.Entities.Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "plugins",
+            NameEn = "Plugins",
+            NameAr = "الإضافات",
+            Type = global::Identity.Domain.Entities.WorkspaceType.Admin,
+            ContextScope = global::Identity.Domain.Entities.WorkspaceContextScope.Both,
+            HomeRoute = "/plugins/catalog",
+            PlatformHomeRoute = "/plugins/definitions",
+            SortOrder = 40,
+            IsEnabled = true,
+        };
+
+        var definitionsItem = OrderedLeaf(
+            "plugins-defs",
+            "/plugins/definitions",
+            pluginsWs,
+            "plugins.defs",
+            order: 2
+        );
+        var auditItem = OrderedLeaf(
+            "plugins-audit",
+            "/plugins/audit",
+            pluginsWs,
+            "plugins.audit",
+            order: 1
+        );
+
+        var authorizedEval = BuildEvaluation(
+            [pluginsWs],
+            [auditItem, definitionsItem],
+            [],
+            effectiveTenantId: null,
+            claimTenantId: null,
+            permissions: ["plugins.defs.view", "plugins.audit.view"]
+        );
+
+        AdminLandingResolutionService
+            .ComputeEffectiveHomeRoute(authorizedEval.Workspaces.Single(), hasTenantContext: false)
+            .Should()
+            .Be("/plugins/definitions");
+
+        var restrictedEval = BuildEvaluation(
+            [pluginsWs],
+            [auditItem, definitionsItem],
+            [],
+            effectiveTenantId: null,
+            claimTenantId: null,
+            permissions: ["plugins.audit.view"]
+        );
+
+        AdminLandingResolutionService
+            .ComputeEffectiveHomeRoute(restrictedEval.Workspaces.Single(), hasTenantContext: false)
+            .Should()
+            .Be("/plugins/audit");
+    }
+
+    [Fact]
+    public async Task GetAuthorizedWorkspacesQueryHandler_EmitsAuthorizationAwareEffectiveHomeRouteOnEveryStub()
+    {
+        var tenantId = Guid.NewGuid();
+        var currentUser = CreateCurrentUser(
+            tenantId: tenantId,
+            isSuperAdmin: false,
+            isSystemProtectedAdmin: false,
+            "crm.leads.view"
+        );
+        var admin = new global::Identity.Domain.Entities.Admin
+        {
+            Id = currentUser.Id!.Value,
+            TenantId = tenantId,
+            Username = "crm-rep",
+            Email = "rep@scripe.test",
+            AdminRoles = [],
+        };
+        _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+
+        var crmOverview = OrderedLeaf("crm-overview", "/crm", CrmWs, "crm.overview", order: 0);
+        var crmLeads = OrderedLeaf("crm-leads", "/crm/leads", CrmWs, "crm.leads", order: 1);
+        var crmLeadsCreate = OrderedLeaf(
+            "crm-leads-new",
+            "/crm/leads/new",
+            CrmWs,
+            "crm.leads",
+            order: 2
+        );
+
+        _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([AdminWs, CrmWs]);
+        _menuItems
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns([crmOverview, crmLeads, crmLeadsCreate]);
+
+        var handler = new GetAuthorizedWorkspacesQueryHandler(
+            _workspaces,
+            _menuItems,
+            currentUser,
+            _features,
+            _ids,
+            _pins,
+            _roleMenuItems,
+            _overrides,
+            _admins,
+            _permissionCache,
+            new MenuAccessEvaluator(),
+            _memberships,
+            _roles,
+            _hierarchy
+        );
+
+        var result = await handler.Handle(
+            new GetAuthorizedWorkspacesQuery(),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        var crmStub = result.Value.Single(w => w.WorkspaceKey == "crm");
+        crmStub.HomeRoute.Should().Be("/crm");
+        crmStub.EffectiveHomeRoute.Should().Be("/crm/leads");
+    }
+
+    [Fact]
+    public async Task GetLandingTargetsQueryHandler_TenantBoundCallerAskingForPlatformRole_FailsClosedEmpty()
+    {
+        var tenantId = Guid.NewGuid();
+        var currentUser = CreateCurrentUser(
+            tenantId: tenantId,
+            isSuperAdmin: true,
+            isSystemProtectedAdmin: false,
+            "dashboard.view",
+            "tenants.view"
+        );
+        var evalService = NSubstitute.Substitute.For<IMenuAccessEvaluationService>();
+        var handler = new GetLandingTargetsQueryHandler(evalService, currentUser);
+
+        var result = await handler.Handle(
+            new GetLandingTargetsQuery("platform_role"),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.ScopeMode.Should().Be("platform_role");
+        result.Value.ContextKey.Should().Be(tenantId.ToString("D"));
+        result.Value.OverviewAuthorized.Should().BeFalse();
+        result.Value.Workspaces.Should().BeEmpty();
+        result.Value.Items.Should().BeEmpty();
+        await evalService.DidNotReceive().EvaluateForCurrentUserAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GetLandingTargetsQueryHandler_TenantRole_FiltersPlatformOnlyAndBuildsOverrideBreadcrumbsInTreeOrder()
+    {
+        var tenantId = Guid.NewGuid();
+        var currentUser = CreateCurrentUser(
+            tenantId: tenantId,
+            isSuperAdmin: false,
+            isSystemProtectedAdmin: false,
+            "dashboard.view",
+            "users.view",
+            "tenants.view",
+            "crm.leads.view",
+            "crm.reports.view"
+        );
+        var admin = new global::Identity.Domain.Entities.Admin
+        {
+            Id = currentUser.Id!.Value,
+            TenantId = tenantId,
+            Username = "tenant-admin",
+            Email = "tadmin@scripe.test",
+            AdminRoles = [],
+        };
+        _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+
+        var platformOnlyWs = new global::Identity.Domain.Entities.Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "platform-ops",
+            NameEn = "Platform Ops",
+            NameAr = "عمليات المنصة",
+            Type = global::Identity.Domain.Entities.WorkspaceType.Admin,
+            ContextScope = global::Identity.Domain.Entities.WorkspaceContextScope.PlatformOnly,
+            HomeRoute = "/platform/health",
+            SortOrder = 5,
+            IsEnabled = true,
+        };
+
+        var platformHealth = OrderedLeaf(
+            "platform-health",
+            "/platform/health",
+            platformOnlyWs,
+            "tenants"
+        );
+        var overviewItem = OrderedLeaf("overview", "/overview", AdminWs, "dashboard", order: 0);
+        var usersItem = OrderedLeaf("admin-users", "/users", AdminWs, "users", order: 2);
+        var tenantsPlatformItem = new global::Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "admin-tenants",
+            NameEn = "Tenants",
+            NameAr = "المستأجرون",
+            Href = "/tenants",
+            Resource = "tenants",
+            RequiresPlatformContext = true,
+            Order = 1,
+            WorkspaceId = AdminWs.Id,
+            IsActive = true,
+        };
+
+        var salesGroup = new global::Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "crm-sales-group",
+            NameEn = "Sales Group",
+            NameAr = "مجموعة المبيعات",
+            Href = null,
+            Order = 10,
+            WorkspaceId = CrmWs.Id,
+            IsActive = true,
+        };
+        var analyticsGroup = new global::Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "crm-analytics-group",
+            NameEn = "Analytics Group",
+            NameAr = "التحليلات",
+            Href = null,
+            Order = 50,
+            WorkspaceId = CrmWs.Id,
+            IsActive = true,
+        };
+        var leadsLeaf = new global::Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "crm-leads",
+            NameEn = "Leads",
+            NameAr = "العملاء",
+            Href = "/crm/leads",
+            Resource = "crm.leads",
+            Order = 20,
+            WorkspaceId = CrmWs.Id,
+            ParentMenuItemId = salesGroup.Id,
+            ParentMenuItem = salesGroup,
+            IsActive = true,
+        };
+        var leadDetailDynamic = new global::Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "crm-lead-detail",
+            NameEn = "Lead Detail",
+            NameAr = "تفاصيل العميل",
+            Href = "/crm/leads/[id]",
+            Resource = "crm.leads",
+            Order = 21,
+            WorkspaceId = CrmWs.Id,
+            ParentMenuItemId = salesGroup.Id,
+            ParentMenuItem = salesGroup,
+            IsActive = true,
+        };
+        var reportsLeaf = new global::Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "crm-reports",
+            NameEn = "Reports",
+            NameAr = "التقارير",
+            Href = "/crm/reports",
+            Resource = "crm.reports",
+            Order = 1,
+            WorkspaceId = CrmWs.Id,
+            ParentMenuItemId = analyticsGroup.Id,
+            ParentMenuItem = analyticsGroup,
+            IsActive = true,
+        };
+
+        var groupRenameOverride = new global::Identity.Domain.Entities.TenantMenuOverride
+        {
+            Id = Guid.NewGuid(),
+            MenuItemId = salesGroup.Id,
+            TenantId = tenantId,
+            Scope = global::Identity.Domain.Entities.MenuOverrideScope.Tenant,
+            NameEnOverride = "Revenue Pipeline",
+            NameArOverride = "خط الإيرادات",
+        };
+        var leadRenameOverride = new global::Identity.Domain.Entities.TenantMenuOverride
+        {
+            Id = Guid.NewGuid(),
+            MenuItemId = leadsLeaf.Id,
+            TenantId = tenantId,
+            Scope = global::Identity.Domain.Entities.MenuOverrideScope.Tenant,
+            NameEnOverride = "Prospects",
+            NameArOverride = "الفرص",
+        };
+
+        _overrides
+            .GetResolvedOverridesAsync(
+                currentUser.Id!.Value,
+                tenantId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([groupRenameOverride, leadRenameOverride]);
+
+        _workspaces
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns([platformOnlyWs, AdminWs, CrmWs]);
+        _menuItems
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns([
+                platformHealth,
+                overviewItem,
+                usersItem,
+                tenantsPlatformItem,
+                reportsLeaf,
+                leadDetailDynamic,
+                leadsLeaf,
+                analyticsGroup,
+                salesGroup,
+            ]);
+
+        var evalService = new MenuAccessEvaluationService(
+            currentUser,
+            _menuItems,
+            _workspaces,
+            _features,
+            _roleMenuItems,
+            _overrides,
+            _admins,
+            _permissionCache,
+            new MenuAccessEvaluator(),
+            _memberships,
+            _roles,
+            _hierarchy
+        );
+        var handler = new GetLandingTargetsQueryHandler(evalService, currentUser);
+
+        var result = await handler.Handle(
+            new GetLandingTargetsQuery("tenant_role"),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.ScopeMode.Should().Be("tenant_role");
+        result.Value.OverviewAuthorized.Should().BeTrue();
+        result.Value.Workspaces.Select(w => w.WorkspaceKey).Should().NotContain("platform-ops");
+        result
+            .Value.Workspaces.Single(w => w.WorkspaceKey == "crm")
+            .EffectiveHomeRoute.Should()
+            .Be("/crm/leads");
+
+        var routes = result.Value.Items.Select(i => i.Route).ToList();
+        routes.Should().Contain("/overview");
+        routes.Should().NotContain("/tenants");
+        routes.Should().NotContain("/platform/health");
+        routes.Should().NotContain("/crm/leads/[id]");
+        routes.Should().ContainInOrder("/overview", "/users", "/crm/leads", "/crm/reports");
+
+        var overviewTarget = result.Value.Items.Single(i => i.Route == "/overview");
+        overviewTarget.Slug.Should().Be("overview");
+        overviewTarget.WorkspaceKey.Should().Be("admin");
+
+        var leadsTarget = result.Value.Items.Single(i => i.Route == "/crm/leads");
+        leadsTarget.NameEn.Should().Be("Prospects");
+        leadsTarget.NameAr.Should().Be("الفرص");
+        leadsTarget.BreadcrumbEn.Should().BeEquivalentTo(["Revenue Pipeline"]);
+        leadsTarget.BreadcrumbAr.Should().BeEquivalentTo(["خط الإيرادات"]);
+    }
+
+    [Fact]
+    public async Task GetLandingTargetsQueryHandler_InvalidScopeMode_ReturnsValidationError()
+    {
+        var currentUser = CreateCurrentUser(null, isSuperAdmin: true);
+        var evalService = NSubstitute.Substitute.For<IMenuAccessEvaluationService>();
+        var handler = new GetLandingTargetsQueryHandler(evalService, currentUser);
+
+        var result = await handler.Handle(
+            new GetLandingTargetsQuery("invalid_scope"),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result
+            .Error.Code.Should()
+            .Be(global::Core.Application.Localization.ErrorCodes.InvalidLandingTarget);
+    }
+
+    [Fact]
+    public void WorkspaceSeeder_ResolveCanonicalDefinitions_SelectsDeterministicPrimaryOwnerRegardlessOfRegistrationOrder()
+    {
+        var providers = new global::Core.Application.Abstractions.Seeding.IModuleMenuProvider[]
+        {
+            new StubWorkspaceMenuProvider(
+                "CatalogPricing",
+                new global::Core.Application.Abstractions.Seeding.WorkspaceDefinition(
+                    Key: "venue",
+                    NameEn: "Venue",
+                    NameAr: "المنشآت",
+                    SortOrder: 25,
+                    Type: global::Core.Application.Abstractions.Seeding.WorkspaceType.Module,
+                    FeatureFlag: "CatalogPricing.Enabled",
+                    HomeRoute: "/venue"
+                )
+            ),
+            new StubWorkspaceMenuProvider(
+                "Finance",
+                new global::Core.Application.Abstractions.Seeding.WorkspaceDefinition(
+                    Key: "venue",
+                    NameEn: "Venue",
+                    NameAr: "المنشآت",
+                    SortOrder: 25,
+                    Type: global::Core.Application.Abstractions.Seeding.WorkspaceType.Module,
+                    FeatureFlag: "Finance.Enabled",
+                    HomeRoute: "/venue"
+                )
+            ),
+            new StubWorkspaceMenuProvider(
+                "Venue",
+                new global::Core.Application.Abstractions.Seeding.WorkspaceDefinition(
+                    Key: "venue",
+                    NameEn: "Venue",
+                    NameAr: "الملاعب والمرافق",
+                    SortOrder: 25,
+                    Type: global::Core.Application.Abstractions.Seeding.WorkspaceType.Module,
+                    FeatureFlag: "Venue.Enabled",
+                    HomeRoute: "/venue"
+                )
+            ),
+            new StubWorkspaceMenuProvider(
+                "WorkManagement",
+                new global::Core.Application.Abstractions.Seeding.WorkspaceDefinition(
+                    Key: "hrms",
+                    NameEn: "HRMS",
+                    NameAr: "الموارد البشرية",
+                    SortOrder: 20,
+                    Type: global::Core.Application.Abstractions.Seeding.WorkspaceType.Module,
+                    FeatureFlag: "Hrms.Enabled",
+                    HomeRoute: null
+                )
+            ),
+            new StubWorkspaceMenuProvider(
+                "Hrms",
+                new global::Core.Application.Abstractions.Seeding.WorkspaceDefinition(
+                    Key: "hrms",
+                    NameEn: "HRMS",
+                    NameAr: "الموارد البشرية",
+                    SortOrder: 20,
+                    Type: global::Core.Application.Abstractions.Seeding.WorkspaceType.Module,
+                    FeatureFlag: "Hrms.Enabled",
+                    HomeRoute: null
+                )
+            ),
+        };
+
+        var forward =
+            global::Identity.Infrastructure.Persistence.Seeding.WorkspaceSeeder.ResolveCanonicalDefinitions(
+                providers
+            );
+        var reversed =
+            global::Identity.Infrastructure.Persistence.Seeding.WorkspaceSeeder.ResolveCanonicalDefinitions(
+                providers.Reverse()
+            );
+
+        forward.Select(w => w.Key).Should().BeEquivalentTo(["hrms", "venue"]);
+        reversed.Should().BeEquivalentTo(forward);
+
+        var venue = forward.Single(w => w.Key == "venue");
+        venue.FeatureFlag.Should().Be("Venue.Enabled");
+        venue.NameAr.Should().Be("الملاعب والمرافق");
+
+        var hrms = forward.Single(w => w.Key == "hrms");
+        hrms.HomeRoute.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ComputeEffectiveHomeRoute_WithTenantMenuOrderAndParentOverrides_FollowsOverriddenSidebarTreeOrder()
+    {
+        var tenantId = Guid.NewGuid();
+        var crmWs = new global::Identity.Domain.Entities.Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "crm",
+            NameEn = "CRM",
+            NameAr = "إدارة العملاء",
+            Type = global::Identity.Domain.Entities.WorkspaceType.Module,
+            ContextScope = global::Identity.Domain.Entities.WorkspaceContextScope.Both,
+            HomeRoute = "/crm",
+            SortOrder = 20,
+            IsEnabled = true,
+        };
+
+        var salesGroup = new global::Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "crm-sales-group",
+            NameEn = "Sales",
+            NameAr = "المبيعات",
+            Href = null,
+            Order = 10,
+            WorkspaceId = crmWs.Id,
+            IsActive = true,
+        };
+        var opsGroup = new global::Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "crm-ops-group",
+            NameEn = "Operations",
+            NameAr = "العمليات",
+            Href = null,
+            Order = 50,
+            WorkspaceId = crmWs.Id,
+            IsActive = true,
+        };
+        var leadsLeaf = new global::Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "crm-leads",
+            NameEn = "Leads",
+            NameAr = "العملاء",
+            Href = "/crm/leads",
+            Resource = "crm.leads",
+            Order = 5,
+            WorkspaceId = crmWs.Id,
+            ParentMenuItemId = salesGroup.Id,
+            ParentMenuItem = salesGroup,
+            IsActive = true,
+        };
+        var dealsLeaf = new global::Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "crm-deals",
+            NameEn = "Deals",
+            NameAr = "الصفقات",
+            Href = "/crm/deals",
+            Resource = "crm.deals",
+            Order = 20,
+            WorkspaceId = crmWs.Id,
+            ParentMenuItemId = opsGroup.Id,
+            ParentMenuItem = opsGroup,
+            IsActive = true,
+        };
+        var placeholderHashItem = new global::Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "crm-placeholder-hash",
+            NameEn = "Placeholder",
+            NameAr = "عنصر نائب",
+            Href = " # ",
+            Resource = "crm.leads",
+            Order = 0,
+            WorkspaceId = crmWs.Id,
+            IsActive = true,
+        };
+
+        var currentUser = CreateCurrentUser(
+            tenantId: tenantId,
+            isSuperAdmin: false,
+            isSystemProtectedAdmin: false,
+            "crm.leads.view",
+            "crm.deals.view"
+        );
+        var admin = new global::Identity.Domain.Entities.Admin
+        {
+            Id = currentUser.Id!.Value,
+            TenantId = tenantId,
+            Username = "crm-manager",
+            Email = "crmmgr@scripe.test",
+            AdminRoles = [],
+        };
+        _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([crmWs]);
+        _menuItems
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns([leadsLeaf, dealsLeaf, placeholderHashItem, salesGroup, opsGroup]);
+
+        // Promote opsGroup above salesGroup AND reparent leadsLeaf under opsGroup after dealsLeaf.
+        _overrides
+            .GetResolvedOverridesAsync(
+                currentUser.Id!.Value,
+                tenantId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([
+                new global::Identity.Domain.Entities.TenantMenuOverride
+                {
+                    Id = Guid.NewGuid(),
+                    MenuItemId = opsGroup.Id,
+                    TenantId = tenantId,
+                    Scope = global::Identity.Domain.Entities.MenuOverrideScope.Tenant,
+                    OrderOverride = 1,
+                },
+                new global::Identity.Domain.Entities.TenantMenuOverride
+                {
+                    Id = Guid.NewGuid(),
+                    MenuItemId = leadsLeaf.Id,
+                    TenantId = tenantId,
+                    Scope = global::Identity.Domain.Entities.MenuOverrideScope.Tenant,
+                    ParentMenuItemIdOverride = opsGroup.Id,
+                    OrderOverride = 99,
+                },
+            ]);
+
+        var evalService = new MenuAccessEvaluationService(
+            currentUser,
+            _menuItems,
+            _workspaces,
+            _features,
+            _roleMenuItems,
+            _overrides,
+            _admins,
+            _permissionCache,
+            new MenuAccessEvaluator(),
+            _memberships,
+            _roles,
+            _hierarchy
+        );
+        var eval = await evalService.EvaluateForCurrentUserAsync(CancellationToken.None);
+
+        var crmEval = eval.Workspaces.Single(w => w.Workspace.Key == "crm");
+        crmEval.AccessibleVisibleItemCount.Should().Be(2);
+        eval.WorkspaceRouteMap["crm"].Should().NotContain("#");
+        eval.WorkspaceRouteMap["crm"].Should().ContainInOrder("/crm/deals", "/crm/leads");
+
+        var effectiveHome = AdminLandingResolutionService.ComputeEffectiveHomeRoute(
+            crmEval,
+            hasTenantContext: true,
+            overrides: eval.OverridesByMenuItemId
+        );
+        effectiveHome.Should().Be("/crm/deals");
+
+        var catalogHandler = new GetLandingTargetsQueryHandler(evalService, currentUser);
+        var catalog = await catalogHandler.Handle(
+            new GetLandingTargetsQuery("tenant_role"),
+            CancellationToken.None
+        );
+        catalog.IsSuccess.Should().BeTrue();
+        catalog
+            .Value.Workspaces.Single(w => w.WorkspaceKey == "crm")
+            .EffectiveHomeRoute.Should()
+            .Be("/crm/deals");
+        catalog
+            .Value.Items.Select(i => i.Route)
+            .Should()
+            .ContainInOrder("/crm/deals", "/crm/leads");
+    }
+
+    [Fact]
+    public async Task GetLandingTargetsQueryHandler_WorkspaceExcludedFromRail_IsExcludedAcrossAllScopeModes()
+    {
+        var currentUser = CreateCurrentUser(
+            tenantId: null,
+            isSuperAdmin: true,
+            isSystemProtectedAdmin: false,
+            "dashboard.view",
+            "users.view"
+        );
+        var admin = new global::Identity.Domain.Entities.Admin
+        {
+            Id = currentUser.Id!.Value,
+            TenantId = null,
+            Username = "platform-admin",
+            Email = "padmin@scripe.test",
+            AdminRoles = [],
+        };
+        _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+
+        // TenantOnly Admin workspace has ContextScope = TenantOnly -> excluded from rail in platform context (!IsIncludedInRail)
+        // Even though in tenant_role mode ContextScope != PlatformOnly, IsIncludedInRail guard must block it cleanly.
+        var tenantOnlyAdminWs = new global::Identity.Domain.Entities.Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "tenant-only-admin",
+            NameEn = "Tenant Admin Only",
+            NameAr = "إدارة المستأجر فقط",
+            Type = global::Identity.Domain.Entities.WorkspaceType.Admin,
+            ContextScope = global::Identity.Domain.Entities.WorkspaceContextScope.TenantOnly,
+            HomeRoute = "/tenant-settings",
+            SortOrder = 15,
+            IsEnabled = true,
+        };
+        var overviewItem = OrderedLeaf("overview", "/overview", AdminWs, "dashboard", order: 0);
+        var usersItem = OrderedLeaf("admin-users", "/users", AdminWs, "users", order: 1);
+        var tenantOnlyItem = OrderedLeaf(
+            "tenant-settings",
+            "/tenant-settings",
+            tenantOnlyAdminWs,
+            "users",
+            order: 1
+        );
+
+        _workspaces
+            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns([AdminWs, tenantOnlyAdminWs]);
+        _menuItems
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns([overviewItem, usersItem, tenantOnlyItem]);
+
+        var evalService = new MenuAccessEvaluationService(
+            currentUser,
+            _menuItems,
+            _workspaces,
+            _features,
+            _roleMenuItems,
+            _overrides,
+            _admins,
+            _permissionCache,
+            new MenuAccessEvaluator(),
+            _memberships,
+            _roles,
+            _hierarchy
+        );
+        var handler = new GetLandingTargetsQueryHandler(evalService, currentUser);
+
+        foreach (var scopeMode in new[] { "current_context", "platform_role", "tenant_role" })
+        {
+            var result = await handler.Handle(
+                new GetLandingTargetsQuery(scopeMode),
+                CancellationToken.None
+            );
+            result.IsSuccess.Should().BeTrue();
+            result
+                .Value.Workspaces.Select(w => w.WorkspaceKey)
+                .Should()
+                .NotContain("tenant-only-admin");
+            result.Value.Items.Select(i => i.Route).Should().NotContain("/tenant-settings");
+        }
+    }
+
+    private sealed class StubWorkspaceMenuProvider(
+        string moduleName,
+        global::Core.Application.Abstractions.Seeding.WorkspaceDefinition workspace
+    ) : global::Core.Application.Abstractions.Seeding.IModuleMenuProvider
+    {
+        public string ModuleName => moduleName;
+
+        public global::Core.Application.Abstractions.Seeding.WorkspaceDefinition Workspace =>
+            workspace;
+
+        public IReadOnlyList<global::Core.Application.Abstractions.Seeding.MenuItemDefinition> GetMenuItems() =>
+            [];
     }
 }

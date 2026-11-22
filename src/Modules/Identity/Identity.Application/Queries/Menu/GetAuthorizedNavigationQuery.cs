@@ -18,7 +18,7 @@ public sealed record GetAuthorizedNavigationQuery(
 {
     /// <inheritdoc />
     public string CacheKey =>
-        $"AuthorizedNavigation:{(string.IsNullOrWhiteSpace(WorkspaceKey) ? "__bootstrap__" : WorkspaceKey.Trim().ToLowerInvariant())}:{(string.IsNullOrWhiteSpace(Redirect) ? string.Empty : Redirect.Trim())}";
+        $"AuthorizedNavigation:{(string.IsNullOrWhiteSpace(WorkspaceKey) ? "__bootstrap__" : WorkspaceKey.Trim().ToLowerInvariant())}";
 
     /// <inheritdoc />
     public TimeSpan? Expiration => TimeSpan.FromMinutes(2);

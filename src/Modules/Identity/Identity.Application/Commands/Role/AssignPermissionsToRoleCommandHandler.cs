@@ -8,6 +8,7 @@ using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Events;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Role;
 
@@ -31,6 +32,11 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
     private readonly ILocalizer _l;
     private readonly ICustomFieldRequiredFieldsQuery _requiredFields;
     private readonly IAdminRepository? _adminRepository;
+    private readonly LandingTargetValidator? _landingTargetValidator;
+    private readonly ILogger<AssignPermissionsToRoleCommandHandler>? _logger;
+    private readonly IAuditService? _auditService;
+    private readonly IRoleWorkspaceEntryPolicyRepository? _roleWorkspaceEntryPolicyRepository;
+    private readonly INavigationCacheStampService? _navCacheStampService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AssignPermissionsToRoleCommandHandler"/> class.
@@ -49,7 +55,12 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
         ICacheService cacheService,
         ILocalizer localizer,
         ICustomFieldRequiredFieldsQuery requiredFields,
-        IAdminRepository? adminRepository = null
+        IAdminRepository? adminRepository = null,
+        LandingTargetValidator? landingTargetValidator = null,
+        ILogger<AssignPermissionsToRoleCommandHandler>? logger = null,
+        IAuditService? auditService = null,
+        IRoleWorkspaceEntryPolicyRepository? roleWorkspaceEntryPolicyRepository = null,
+        INavigationCacheStampService? navCacheStampService = null
     )
     {
         _roleRepository = roleRepository;
@@ -66,6 +77,11 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
         _l = localizer;
         _requiredFields = requiredFields;
         _adminRepository = adminRepository;
+        _landingTargetValidator = landingTargetValidator;
+        _logger = logger;
+        _auditService = auditService;
+        _roleWorkspaceEntryPolicyRepository = roleWorkspaceEntryPolicyRepository;
+        _navCacheStampService = navCacheStampService;
     }
 
     /// <summary>
@@ -142,7 +158,49 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
         if (validationResult.IsFailure)
             return validationResult.Error;
 
-        var validAssignments = validationResult.Value;
+        var (validAssignments, newPermissionCodes) = validationResult.Value;
+
+        // Detect and flag stale role landing target policies when permission stripping removes
+        // a view permission required by the role's configured DefaultLandingTarget.
+        // Pass newPermissionCodes (empty HashSet when 0 permissions, never null) so PBAC is enforced strictly.
+        if (
+            !role.IsSystem
+            && !string.IsNullOrWhiteSpace(role.DefaultLandingTarget)
+            && _landingTargetValidator is not null
+        )
+        {
+            var landingValidation = await _landingTargetValidator.ValidateForRoleAsync(
+                role.DefaultLandingTarget,
+                role.IsLandingEnforced,
+                role.TenantId,
+                rolePermissionCodes: newPermissionCodes,
+                isSystemRole: role.IsSystem,
+                ct
+            );
+
+            if (landingValidation.IsFailure)
+            {
+                _logger?.LogWarning(
+                    "Role {RoleId} ({RoleCode}) has stale landing target '{DefaultLandingTarget}' (Enforced={IsLandingEnforced}) after permission assignment update: {Reason}",
+                    role.Id,
+                    role.Code,
+                    role.DefaultLandingTarget,
+                    role.IsLandingEnforced,
+                    landingValidation.Error.Message
+                );
+
+                if (_auditService is not null)
+                {
+                    await _auditService.LogSecurityEventAsync(
+                        "role.stale_landing_policy",
+                        $"Role={role.Code};RoleId={role.Id};Target={role.DefaultLandingTarget};Enforced={role.IsLandingEnforced};Reason={landingValidation.Error.Code}",
+                        ct
+                    );
+                }
+            }
+        }
+
+        await AuditStaleWorkspaceEntryPoliciesAsync(role, newPermissionCodes, ct);
 
         // 3. Fetch existing permissions for Audit (AsNoTracking - purely for diffing)
         var oldPermissionIds = (await _rolePermissionRepository.GetByRoleIdAsync(role.Id, ct))
@@ -210,6 +268,7 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
         // This ensures the next GET request returns fresh data
         await _cacheService.RemoveByPrefixAsync("Roles:");
         await _cacheService.RemoveByPrefixAsync("Permissions:");
+        await BumpRoleNavigationCacheAfterPermissionChangeAsync(role.TenantId, ct);
 
         return true;
     }

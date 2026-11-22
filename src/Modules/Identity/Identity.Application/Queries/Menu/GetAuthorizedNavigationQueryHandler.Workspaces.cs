@@ -14,10 +14,13 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
         IReadOnlyDictionary<Guid, int> pinDict,
         HashSet<string> adminPermissions,
         bool bypassesPbac,
-        bool hasTenantContext,
+        Guid? effectiveTenantId,
+        bool isSuperAdminImmune,
+        AdminLandingResolutionService resolver,
         LandingResolutionDto? landing
     )
     {
+        var hasTenantContext = effectiveTenantId.HasValue;
         var included = evaluation.Workspaces.Where(w => w.IsIncludedInRail).ToList();
 
         var defaultWorkspace =
@@ -59,9 +62,16 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
             var isHydrated =
                 hydratedWorkspace is not null && w.Id == hydratedWorkspace.Workspace.Id;
             var isPinned = pinDict.TryGetValue(w.Id, out var order);
-            var effectiveHome = AdminLandingResolutionService.ComputeEffectiveHomeRoute(
+            var entry = resolver.ResolveWorkspaceEntry(
                 wsEval,
-                hasTenantContext
+                evaluation,
+                hasTenantContext,
+                isSuperAdminImmune,
+                includeCandidateTrace: false,
+                adminId: _currentUser.Id,
+                effectiveTenantId: effectiveTenantId,
+                isImpersonating: _currentUser.IsImpersonating,
+                recordTelemetry: true
             );
 
             workspaceGroups.Add(
@@ -84,7 +94,13 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
                     IsPinned: isPinned,
                     PinSortOrder: isPinned ? order : null,
                     AccessibleItemCount: wsEval.AccessibleVisibleItemCount,
-                    EffectiveHomeRoute: effectiveHome
+                    EffectiveHomeRoute: entry.EffectiveHomeRoute,
+                    EffectiveHomeSource: entry.EffectiveHomeSource,
+                    EffectiveHomeMenuSlug: entry.EffectiveHomeMenuSlug,
+                    EffectiveHomeLabelEn: entry.EffectiveHomeLabelEn,
+                    EffectiveHomeLabelAr: entry.EffectiveHomeLabelAr,
+                    IsEffectiveHomeEnforced: entry.IsEnforced,
+                    EnforcingRoleName: entry.EnforcingRoleName
                 )
             );
         }

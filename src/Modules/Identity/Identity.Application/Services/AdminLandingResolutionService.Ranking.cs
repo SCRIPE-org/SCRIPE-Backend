@@ -15,7 +15,9 @@ public sealed partial class AdminLandingResolutionService
         int SpecificityRank,
         string TargetKind,
         string Route,
-        string? WorkspaceKey
+        string? WorkspaceKey,
+        bool WasEntryFallbackApplied = false,
+        string? EntryFallbackReason = null
     );
 
     private static (
@@ -28,7 +30,11 @@ public sealed partial class AdminLandingResolutionService
         bool isTenantContext,
         bool enforcedOnly,
         bool isSuperAdminImmune,
-        List<LandingResolutionCandidateTraceDto>? traces
+        List<LandingResolutionCandidateTraceDto>? traces,
+        Guid? effectiveTenantId = null,
+        Guid? adminId = null,
+        bool isImpersonating = false,
+        AdminLandingResolutionService? telemetryService = null
     )
     {
         if (scopedRoles.Count == 0)
@@ -71,7 +77,12 @@ public sealed partial class AdminLandingResolutionService
                     isTenantContext,
                     allowHubAndDefault: !enforcedOnly,
                     out var targetResolved,
-                    out var failureReason
+                    out var failureReason,
+                    isSuperAdminImmune,
+                    effectiveTenantId,
+                    adminId,
+                    isImpersonating,
+                    telemetryService
                 )
             )
             {
@@ -88,7 +99,9 @@ public sealed partial class AdminLandingResolutionService
                     GetSpecificityRank(role.DefaultLandingTarget),
                     targetResolved.TargetKind,
                     targetResolved.Route,
-                    targetResolved.WorkspaceKey
+                    targetResolved.WorkspaceKey,
+                    targetResolved.WasFallbackApplied,
+                    targetResolved.FallbackReason
                 )
             );
         }

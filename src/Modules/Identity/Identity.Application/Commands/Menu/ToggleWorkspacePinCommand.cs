@@ -28,7 +28,6 @@ public sealed record ToggleWorkspacePinCommand(string WorkspaceKey)
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets the cache key prefixes invalidated when a workspace pin is toggled.</summary>
-    public string[] CachePrefixesToInvalidate =>
-        ["Workspaces:", "AuthorizedNavigation:", "MenuItems:"];
+    /// <summary>Gets the cache key prefixes invalidated when a workspace pin is toggled (per-user stamped in handler).</summary>
+    public string[] CachePrefixesToInvalidate => [];
 }

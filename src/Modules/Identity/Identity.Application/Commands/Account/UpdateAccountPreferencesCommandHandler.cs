@@ -23,6 +23,7 @@ public sealed class UpdateAccountPreferencesCommandHandler
     private readonly ILocalizer _l;
     private readonly Identity.Application.Services.LandingTargetValidator? _landingTargetValidator;
     private readonly Identity.Application.Queries.Menu.IMenuAccessEvaluationService? _menuEvaluationService;
+    private readonly INavigationCacheStampService? _navCacheStampService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateAccountPreferencesCommandHandler"/>.
@@ -34,7 +35,9 @@ public sealed class UpdateAccountPreferencesCommandHandler
         ISender sender,
         ILocalizer localizer,
         Identity.Application.Services.LandingTargetValidator? landingTargetValidator = null,
-        Identity.Application.Queries.Menu.IMenuAccessEvaluationService? menuEvaluationService = null
+        Identity.Application.Queries.Menu.IMenuAccessEvaluationService? menuEvaluationService =
+            null,
+        INavigationCacheStampService? navCacheStampService = null
     )
     {
         _currentUser = currentUser;
@@ -44,6 +47,7 @@ public sealed class UpdateAccountPreferencesCommandHandler
         _l = localizer;
         _landingTargetValidator = landingTargetValidator;
         _menuEvaluationService = menuEvaluationService;
+        _navCacheStampService = navCacheStampService;
     }
 
     /// <summary>
@@ -229,6 +233,9 @@ public sealed class UpdateAccountPreferencesCommandHandler
         );
         if (conflict is not null)
             return conflict;
+
+        if (_navCacheStampService is not null)
+            await _navCacheStampService.BumpUserAsync(adminId, ct);
 
         return await _sender.Send(new GetAccountPreferencesQuery(), ct);
     }

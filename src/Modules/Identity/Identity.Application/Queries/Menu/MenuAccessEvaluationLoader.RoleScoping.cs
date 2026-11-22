@@ -84,7 +84,7 @@ internal static partial class MenuAccessEvaluationLoader
                 && adminRepository is not null
             )
             {
-                loadedAdmin = await adminRepository.GetWithRolesAsync(adminId.Value, ct);
+                loadedAdmin = await LoadAdminRoleSummariesAsync(adminRepository, adminId.Value, ct);
                 if (loadedAdmin is not null)
                 {
                     var matchingAdminRoles = await FilterActiveAdminRolesAsync(
@@ -108,7 +108,7 @@ internal static partial class MenuAccessEvaluationLoader
         }
         else if ((includeScopedRoles || !isPlatformSuperAdmin) && adminRepository is not null)
         {
-            loadedAdmin = await adminRepository.GetWithRolesAsync(adminId.Value, ct);
+            loadedAdmin = await LoadAdminRoleSummariesAsync(adminRepository, adminId.Value, ct);
             if (loadedAdmin is not null)
             {
                 var matchingAdminRoles = await FilterActiveAdminRolesAsync(
@@ -249,5 +249,15 @@ internal static partial class MenuAccessEvaluationLoader
         );
         ancestorCache[candidateAncestorTenantId] = isAncestor;
         return isAncestor;
+    }
+
+    private static async Task<AdminEntity?> LoadAdminRoleSummariesAsync(
+        IAdminRepository adminRepository,
+        Guid adminId,
+        CancellationToken ct
+    )
+    {
+        var lookup = await adminRepository.GetActiveRoleSummariesAsync(adminId, ct);
+        return lookup.Handled ? lookup.Admin : await adminRepository.GetWithRolesAsync(adminId, ct);
     }
 }

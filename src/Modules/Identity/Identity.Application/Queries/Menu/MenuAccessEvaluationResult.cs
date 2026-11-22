@@ -16,5 +16,9 @@ public sealed record MenuAccessEvaluationResult(
     IReadOnlyDictionary<Guid, TenantMenuOverride> OverridesByMenuItemId,
     Identity.Domain.Entities.Admin? LoadedAdmin = null,
     IReadOnlyList<Identity.Domain.Entities.Role>? ScopedRoles = null,
-    IReadOnlySet<string>? ActiveMenuSlugs = null
+    IReadOnlySet<string>? ActiveMenuSlugs = null,
+    IReadOnlyList<Identity.Domain.Entities.RoleWorkspaceEntryPolicy>? RoleWorkspaceEntryPolicies =
+        null,
+    IReadOnlyList<Identity.Domain.Entities.AdminWorkspaceEntryPreference>? AdminWorkspaceEntryPreferences =
+        null
 );

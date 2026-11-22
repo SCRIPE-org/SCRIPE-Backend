@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Queries.Menu;
@@ -13,6 +14,8 @@ public sealed partial class LandingTargetValidator
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly ILocalizer _l;
+    private readonly IAdminPermissionCache? _permissionCache;
+    private readonly IPermissionRepository? _permissionRepository;
 
     /// <summary>
     /// Initializes a new instance of <see cref="LandingTargetValidator"/>.
@@ -20,12 +23,16 @@ public sealed partial class LandingTargetValidator
     public LandingTargetValidator(
         IMenuItemRepository menuItemRepository,
         IWorkspaceRepository workspaceRepository,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IAdminPermissionCache? permissionCache = null,
+        IPermissionRepository? permissionRepository = null
     )
     {
         _menuItemRepository = menuItemRepository;
         _workspaceRepository = workspaceRepository;
         _l = localizer;
+        _permissionCache = permissionCache;
+        _permissionRepository = permissionRepository;
     }
 
     /// <summary>
@@ -75,6 +82,9 @@ public sealed partial class LandingTargetValidator
         var permissionSet = rolePermissionCodes is not null
             ? new HashSet<string>(rolePermissionCodes, StringComparer.OrdinalIgnoreCase)
             : null;
+        var platformOnlyPermissions = roleTenantId.HasValue
+            ? await GetPlatformOnlyPermissionsAsync(ct)
+            : EmptyPermissions;
 
         switch (parsed.Kind)
         {
@@ -102,6 +112,7 @@ public sealed partial class LandingTargetValidator
                     parsed,
                     roleTenantId,
                     permissionSet,
+                    platformOnlyPermissions,
                     isSystemRole,
                     ct
                 );
@@ -111,6 +122,7 @@ public sealed partial class LandingTargetValidator
                     parsed,
                     roleTenantId,
                     permissionSet,
+                    platformOnlyPermissions,
                     isSystemRole,
                     ct
                 );
@@ -206,6 +218,28 @@ public sealed partial class LandingTargetValidator
                 "Invalid or inaccessible startup landing target."
             )
         );
+
+    private Error ContextMismatchOrOpaqueError(Guid? roleTenantId) =>
+        roleTenantId.HasValue ? InvalidRoleTargetError() : ContextMismatchRoleTargetError();
+
+    private async Task<IReadOnlySet<string>> GetPlatformOnlyPermissionsAsync(CancellationToken ct)
+    {
+        if (_permissionCache is not null)
+        {
+            var cached = await _permissionCache.GetPlatformOnlyPermissionCodesAsync(ct);
+            if (cached is { Count: > 0 })
+                return cached;
+        }
+
+        if (_permissionRepository is not null)
+        {
+            var codes = await _permissionRepository.GetPlatformOnlyCodesAsync(ct);
+            if (codes is { Count: > 0 })
+                return new HashSet<string>(codes, StringComparer.OrdinalIgnoreCase);
+        }
+
+        return EmptyPermissions;
+    }
 
     private Error ContextMismatchRoleTargetError() =>
         Error.Validation(

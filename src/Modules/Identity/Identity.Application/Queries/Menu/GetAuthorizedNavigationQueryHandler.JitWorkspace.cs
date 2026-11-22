@@ -14,9 +14,12 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
         IReadOnlyDictionary<Guid, int> pinDict,
         HashSet<string> adminPermissions,
         bool bypassesPbac,
-        bool hasTenantContext
+        Guid? effectiveTenantId,
+        bool isSuperAdminImmune,
+        AdminLandingResolutionService resolver
     )
     {
+        var hasTenantContext = effectiveTenantId.HasValue;
         var targetEval = evaluation.Workspaces.FirstOrDefault(w =>
             string.Equals(w.Workspace.Key, workspaceKey, StringComparison.OrdinalIgnoreCase)
         );
@@ -34,9 +37,16 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
         var singleRoutes = ExtractRoutes(singlePruned);
 
         var isPinned = pinDict.TryGetValue(w.Id, out var jitOrder);
-        var effectiveHome = AdminLandingResolutionService.ComputeEffectiveHomeRoute(
+        var entry = resolver.ResolveWorkspaceEntry(
             targetEval,
-            hasTenantContext
+            evaluation,
+            hasTenantContext,
+            isSuperAdminImmune,
+            includeCandidateTrace: false,
+            adminId: _currentUser.Id,
+            effectiveTenantId: effectiveTenantId,
+            isImpersonating: _currentUser.IsImpersonating,
+            recordTelemetry: true
         );
         var singleGroup = new WorkspaceMenuGroup(
             _idEncryption.Encrypt(w.Id),
@@ -57,7 +67,13 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
             IsPinned: isPinned,
             PinSortOrder: isPinned ? jitOrder : null,
             AccessibleItemCount: targetEval.AccessibleVisibleItemCount,
-            EffectiveHomeRoute: effectiveHome
+            EffectiveHomeRoute: entry.EffectiveHomeRoute,
+            EffectiveHomeSource: entry.EffectiveHomeSource,
+            EffectiveHomeMenuSlug: entry.EffectiveHomeMenuSlug,
+            EffectiveHomeLabelEn: entry.EffectiveHomeLabelEn,
+            EffectiveHomeLabelAr: entry.EffectiveHomeLabelAr,
+            IsEffectiveHomeEnforced: entry.IsEnforced,
+            EnforcingRoleName: entry.EnforcingRoleName
         );
 
         return new AuthorizedNavigationResponse(singlePruned, singleRoutes, [singleGroup]);

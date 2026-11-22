@@ -147,6 +147,7 @@ public sealed partial class AdminsController : ControllerBase
     /// </summary>
     /// <param name="id">The encrypted administrator identifier.</param>
     /// <param name="tenantContextId">Optional encrypted tenant identifier to simulate context switching.</param>
+    /// <param name="workspaceKey">Optional workspace key to filter per-workspace entry start-page diagnostics.</param>
     /// <returns>Explainability diagnostics containing landing resolution and candidate traces.</returns>
     [HttpGet("{id}/effective-landing")]
     [PermissionRequired("admins.view")]
@@ -154,10 +155,13 @@ public sealed partial class AdminsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetEffectiveLanding(
         string id,
-        [FromQuery] string? tenantContextId = null
+        [FromQuery] string? tenantContextId = null,
+        [FromQuery] string? workspaceKey = null
     )
     {
-        var result = await _mediator.Send(new GetAdminEffectiveLandingQuery(id, tenantContextId));
+        var result = await _mediator.Send(
+            new GetAdminEffectiveLandingQuery(id, tenantContextId, workspaceKey)
+        );
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }

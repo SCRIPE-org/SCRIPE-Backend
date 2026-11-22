@@ -21,7 +21,7 @@ public sealed record UpdateAccountPreferencesCommand(UpdateAccountPreferencesReq
     /// <summary>Gets or sets the optimistic concurrency token for the preference record.</summary>
     public byte[]? RowVersion { get; set; }
 
-    /// <summary>Gets the cache key prefixes invalidated when account preferences are updated.</summary>
+    /// <summary>Gets the cache key prefixes invalidated when account preferences are updated (navigation is user-stamped in handler).</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["AccountPreferences:", "AccountContext:", "AccountDossier:", "AuthorizedNavigation:"];
+        ["AccountPreferences:", "AccountContext:", "AccountDossier:"];
 }

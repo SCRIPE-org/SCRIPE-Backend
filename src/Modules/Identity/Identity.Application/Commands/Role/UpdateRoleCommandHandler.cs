@@ -71,24 +71,24 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
         }
 
-        if (
-            request.RowVersion is { Length: > 0 }
-            && role.RowVersion is { Length: > 0 }
-            && !role.RowVersion.SequenceEqual(request.RowVersion)
-        )
-        {
-            var conflictMsg = _l["entity.concurrencyConflict"];
-            return Error.Conflict(
-                ErrorCodes.ConcurrencyConflict,
-                string.IsNullOrWhiteSpace(conflictMsg)
-                || conflictMsg == "entity.concurrencyConflict"
-                    ? "The role record was modified by another operation. Please refresh and retry."
-                    : conflictMsg
-            );
-        }
-
+        // Security-first ordering: enforce tenant ownership, data scope, system-role protection,
+        // and priority hierarchy BEFORE RowVersion concurrency so cross-tenant callers cannot
+        // distinguish foreign/platform roles via 409 Conflict vs 404 NotFound.
         if (!_currentUser.HasPermissionForTenant("roles.update", role.TenantId))
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
+
+        // Validate Data Scope
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "roles.update",
+            ct
+        );
+        if (accessibleTenantIds != null)
+        {
+            if (!role.TenantId.HasValue || !accessibleTenantIds.Contains(role.TenantId.Value))
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
+            }
+        }
 
         if (role.IsSystem)
         {
@@ -140,26 +140,20 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
             }
         }
 
-        // Validate Data Scope
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "roles.update",
-            ct
-        );
-        if (accessibleTenantIds != null)
+        if (
+            request.RowVersion is { Length: > 0 }
+            && role.RowVersion is { Length: > 0 }
+            && !role.RowVersion.SequenceEqual(request.RowVersion)
+        )
         {
-            // If role is global (TenantId is null), typically only super admins (accessibleTenantIds == null) can edit.
-            // Or if I have access to "all", but accessibleTenantIds != null means I am restricted.
-            if (!role.TenantId.HasValue)
-            {
-                // I am restricted, but role is global. Can I edit global roles?
-                // Usually NO, unless I am Super Admin.
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
-            }
-
-            if (!accessibleTenantIds.Contains(role.TenantId.Value))
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
-            }
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
+                    ? "The role record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
         }
 
         var existingPermissionCodes = role
@@ -168,15 +162,13 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
             )
             .Select(rp => $"{rp.Permission!.Resource}.{rp.Permission!.Action}")
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        IReadOnlySet<string>? rolePermissionCodes =
-            existingPermissionCodes.Count > 0 ? existingPermissionCodes : null;
 
         var landingResult = _landingTargetValidator is not null
             ? await _landingTargetValidator.ValidateForRoleAsync(
                 request.DefaultLandingTarget,
                 request.IsLandingEnforced,
                 role.TenantId,
-                rolePermissionCodes: rolePermissionCodes,
+                rolePermissionCodes: existingPermissionCodes,
                 isSystemRole: role.IsSystem,
                 ct
             )

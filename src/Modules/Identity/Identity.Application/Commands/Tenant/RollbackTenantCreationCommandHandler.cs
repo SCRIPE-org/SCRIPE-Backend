@@ -29,6 +29,7 @@ public sealed class RollbackTenantCreationCommandHandler
     private readonly ITenantQuotaService _quotaService;
     private readonly ITenantPermissionRepository _tenantPermissionRepository;
     private readonly ITenantDomainRepository _tenantDomainRepository;
+    private readonly IStaticNavigationCatalogInvalidator? _catalogInvalidator;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RollbackTenantCreationCommandHandler"/> class.
@@ -43,7 +44,8 @@ public sealed class RollbackTenantCreationCommandHandler
         IAdminPermissionCache permissionCache,
         ITenantQuotaService quotaService,
         ITenantPermissionRepository tenantPermissionRepository,
-        ITenantDomainRepository tenantDomainRepository
+        ITenantDomainRepository tenantDomainRepository,
+        IStaticNavigationCatalogInvalidator? catalogInvalidator = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -56,6 +58,7 @@ public sealed class RollbackTenantCreationCommandHandler
         _quotaService = quotaService;
         _tenantPermissionRepository = tenantPermissionRepository;
         _tenantDomainRepository = tenantDomainRepository;
+        _catalogInvalidator = catalogInvalidator;
     }
 
     /// <summary>
@@ -91,6 +94,7 @@ public sealed class RollbackTenantCreationCommandHandler
         await _unitOfWork.SaveChangesAsync(ct);
 
         _permissionCache.InvalidateAll();
+        _catalogInvalidator?.InvalidateTenantActivity();
 
         // Reverse the quota counters CreateTenantCommandHandler incremented for this tenant.
         await _quotaService.OnResourceDeletedAsync(id, "admin", ct);

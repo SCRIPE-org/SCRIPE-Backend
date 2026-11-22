@@ -152,10 +152,11 @@ public sealed class AdminEffectiveLandingAndNavigationControllerTests
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
 
-        var okResult = await controller.GetEffectiveLanding("enc-admin", "enc-tenant");
+        var okResult = await controller.GetEffectiveLanding("enc-admin", "enc-tenant", "crm");
         captured.Should().NotBeNull();
         captured!.AdminId.Should().Be("enc-admin");
         captured.TenantContextId.Should().Be("enc-tenant");
+        captured.WorkspaceKey.Should().Be("crm");
         var ok = okResult as OkObjectResult;
         ok.Should().NotBeNull();
         ok!.StatusCode.Should().Be(StatusCodes.Status200OK);
@@ -183,5 +184,83 @@ public sealed class AdminEffectiveLandingAndNavigationControllerTests
 
         publishCmd.CachePrefixesToInvalidate.Should().Contain("AuthorizedNavigation:");
         applyCmd.CachePrefixesToInvalidate.Should().Contain("AuthorizedNavigation:");
+    }
+
+    [Fact]
+    public async Task MenusController_GetLandingTargets_DispatchesScopeModeAndReturnsUnprocessableEntityOnValidationFailure()
+    {
+        var sender = Substitute.For<ISender>();
+        var idEncryption = Substitute.For<IIdEncryptionService>();
+        GetLandingTargetsQuery? captured = null;
+
+        var expected = new LandingTargetsCatalogResponse(
+            ScopeMode: "tenant_role",
+            ContextKey: "platform",
+            OverviewAuthorized: true,
+            Workspaces:
+            [
+                new LandingTargetWorkspaceDto(
+                    WorkspaceKey: "crm",
+                    WorkspaceNameEn: "CRM",
+                    WorkspaceNameAr: "إدارة العملاء",
+                    WorkspaceIcon: "Briefcase",
+                    WorkspaceSortOrder: 20,
+                    WorkspaceType: "Module",
+                    ContextScope: "Both",
+                    EffectiveHomeRoute: "/crm/leads"
+                ),
+            ],
+            Items:
+            [
+                new LandingTargetMenuItemDto(
+                    WorkspaceKey: "crm",
+                    WorkspaceNameEn: "CRM",
+                    WorkspaceNameAr: "إدارة العملاء",
+                    ContextScope: "Both",
+                    Slug: "crm-leads",
+                    NameEn: "Leads",
+                    NameAr: "العملاء",
+                    Route: "/crm/leads",
+                    BreadcrumbEn: ["Sales"],
+                    BreadcrumbAr: ["المبيعات"]
+                ),
+            ]
+        );
+
+        sender
+            .Send(Arg.Any<GetLandingTargetsQuery>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                captured = ci.Arg<GetLandingTargetsQuery>();
+                return string.Equals(
+                    captured.ScopeMode,
+                    "bad_mode",
+                    StringComparison.OrdinalIgnoreCase
+                )
+                    ? Result.Failure<LandingTargetsCatalogResponse>(
+                        Error.Validation(
+                            global::Core.Application.Localization.ErrorCodes.InvalidLandingTarget,
+                            "Invalid scopeMode."
+                        )
+                    )
+                    : Result<LandingTargetsCatalogResponse>.Success(expected);
+            });
+
+        var controller = new MenusController(sender, idEncryption)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
+        };
+
+        var okResult = await controller.GetLandingTargets("tenant_role");
+        captured.Should().NotBeNull();
+        captured!.ScopeMode.Should().Be("tenant_role");
+        var ok = okResult as OkObjectResult;
+        ok.Should().NotBeNull();
+        ok!.StatusCode.Should().Be(StatusCodes.Status200OK);
+
+        var badResult = await controller.GetLandingTargets("bad_mode");
+        var err = badResult as ObjectResult;
+        err.Should().NotBeNull();
+        err!.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
     }
 }

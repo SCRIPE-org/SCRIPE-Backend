@@ -36,6 +36,9 @@ public sealed partial class GetAdminEffectiveLandingQueryHandler
     private readonly ITenantHierarchyService? _tenantHierarchyService;
     private readonly ITenantMembershipContextResolver? _membershipContextResolver;
     private readonly ISubscriptionStatusProvider? _subscriptionStatusProvider;
+    private readonly IRoleWorkspaceEntryPolicyRepository? _roleWorkspaceEntryPolicyRepository;
+    private readonly IAdminWorkspaceEntryPreferenceRepository? _adminWorkspaceEntryPreferenceRepository;
+    private readonly IWorkspaceEntryDiagnosticsService? _workspaceEntryDiagnosticsService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetAdminEffectiveLandingQueryHandler"/>.
@@ -59,7 +62,10 @@ public sealed partial class GetAdminEffectiveLandingQueryHandler
         IRoleRepository? roleRepository = null,
         ITenantHierarchyService? tenantHierarchyService = null,
         ITenantMembershipContextResolver? membershipContextResolver = null,
-        ISubscriptionStatusProvider? subscriptionStatusProvider = null
+        ISubscriptionStatusProvider? subscriptionStatusProvider = null,
+        IRoleWorkspaceEntryPolicyRepository? roleWorkspaceEntryPolicyRepository = null,
+        IAdminWorkspaceEntryPreferenceRepository? adminWorkspaceEntryPreferenceRepository = null,
+        IWorkspaceEntryDiagnosticsService? workspaceEntryDiagnosticsService = null
     )
     {
         _adminRepository = adminRepository;
@@ -81,6 +87,9 @@ public sealed partial class GetAdminEffectiveLandingQueryHandler
         _tenantHierarchyService = tenantHierarchyService;
         _membershipContextResolver = membershipContextResolver;
         _subscriptionStatusProvider = subscriptionStatusProvider;
+        _roleWorkspaceEntryPolicyRepository = roleWorkspaceEntryPolicyRepository;
+        _adminWorkspaceEntryPreferenceRepository = adminWorkspaceEntryPreferenceRepository;
+        _workspaceEntryDiagnosticsService = workspaceEntryDiagnosticsService;
     }
 
     /// <inheritdoc />
@@ -106,7 +115,7 @@ public sealed partial class GetAdminEffectiveLandingQueryHandler
         if (tenantResolution.IsFailure)
             return tenantResolution.Error!;
 
-        var effectiveTenantId = tenantResolution.Value;
+        var (effectiveTenantId, accessibleTenantIds) = tenantResolution.Value;
         var tokenData = _adminSecurityService.ExtractTokenData(admin);
         var targetContext = await ResolveTargetContextAsync(
             admin,
@@ -135,7 +144,9 @@ public sealed partial class GetAdminEffectiveLandingQueryHandler
             membershipRepository: _membershipRepository,
             roleRepository: _roleRepository,
             includeScopedRoles: true,
-            tenantHierarchyService: _tenantHierarchyService
+            tenantHierarchyService: _tenantHierarchyService,
+            roleWorkspaceEntryPolicyRepository: _roleWorkspaceEntryPolicyRepository,
+            adminWorkspaceEntryPreferenceRepository: _adminWorkspaceEntryPreferenceRepository
         );
 
         string? subscriptionStatus = null;
@@ -173,6 +184,23 @@ public sealed partial class GetAdminEffectiveLandingQueryHandler
             subscriptionStatus: subscriptionStatus
         );
 
+        var (scopedLanding, scopedRoleCandidates) = FilterDiagnosticsForCallerScope(
+            outcome.Landing,
+            outcome.RoleCandidates,
+            evaluation.ScopedRoles,
+            accessibleTenantIds
+        );
+
+        var diagnosticsService =
+            _workspaceEntryDiagnosticsService ?? new WorkspaceEntryDiagnosticsService();
+        var workspaceEntries = diagnosticsService.BuildDiagnostics(
+            evaluation,
+            effectiveTenantId,
+            isSuperAdminImmune: outcome.IsPlatformSuperAdmin || outcome.IsTenantSuperAdmin,
+            workspaceKeyFilter: request.WorkspaceKey,
+            accessibleTenantIds: accessibleTenantIds
+        );
+
         var contextKey = effectiveTenantId?.ToString("D") ?? "platform";
         return new EffectiveLandingDiagnosticResponse(
             AdminId: request.AdminId,
@@ -184,8 +212,9 @@ public sealed partial class GetAdminEffectiveLandingQueryHandler
             IsTenantSuperAdmin: outcome.IsTenantSuperAdmin,
             IsMembershipContext: targetContext.IsMembershipContext,
             ActivePreferenceTarget: outcome.ActivePreferenceTarget,
-            Landing: outcome.Landing,
-            RoleCandidates: outcome.RoleCandidates
+            Landing: scopedLanding,
+            RoleCandidates: scopedRoleCandidates,
+            WorkspaceEntries: workspaceEntries
         );
     }
 }

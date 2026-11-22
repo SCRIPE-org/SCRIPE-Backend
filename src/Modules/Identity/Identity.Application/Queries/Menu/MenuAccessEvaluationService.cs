@@ -20,6 +20,8 @@ public sealed class MenuAccessEvaluationService : IMenuAccessEvaluationService
     private readonly ITenantMembershipRepository? _membershipRepository;
     private readonly IRoleRepository? _roleRepository;
     private readonly ITenantHierarchyService? _tenantHierarchyService;
+    private readonly IRoleWorkspaceEntryPolicyRepository? _roleWorkspaceEntryPolicyRepository;
+    private readonly IAdminWorkspaceEntryPreferenceRepository? _adminWorkspaceEntryPreferenceRepository;
 
     /// <summary>
     /// Initializes a new instance of <see cref="MenuAccessEvaluationService"/>.
@@ -36,7 +38,9 @@ public sealed class MenuAccessEvaluationService : IMenuAccessEvaluationService
         IMenuAccessEvaluator? evaluator = null,
         ITenantMembershipRepository? membershipRepository = null,
         IRoleRepository? roleRepository = null,
-        ITenantHierarchyService? tenantHierarchyService = null
+        ITenantHierarchyService? tenantHierarchyService = null,
+        IRoleWorkspaceEntryPolicyRepository? roleWorkspaceEntryPolicyRepository = null,
+        IAdminWorkspaceEntryPreferenceRepository? adminWorkspaceEntryPreferenceRepository = null
     )
     {
         _currentUser = currentUser;
@@ -51,6 +55,8 @@ public sealed class MenuAccessEvaluationService : IMenuAccessEvaluationService
         _membershipRepository = membershipRepository;
         _roleRepository = roleRepository;
         _tenantHierarchyService = tenantHierarchyService;
+        _roleWorkspaceEntryPolicyRepository = roleWorkspaceEntryPolicyRepository;
+        _adminWorkspaceEntryPreferenceRepository = adminWorkspaceEntryPreferenceRepository;
     }
 
     /// <inheritdoc />
@@ -80,7 +86,10 @@ public sealed class MenuAccessEvaluationService : IMenuAccessEvaluationService
             isMembershipContext: _currentUser.IsMembershipContext,
             membershipRepository: _membershipRepository,
             roleRepository: _roleRepository,
-            tenantHierarchyService: _tenantHierarchyService
+            includeScopedRoles: true,
+            tenantHierarchyService: _tenantHierarchyService,
+            roleWorkspaceEntryPolicyRepository: _roleWorkspaceEntryPolicyRepository,
+            adminWorkspaceEntryPreferenceRepository: _adminWorkspaceEntryPreferenceRepository
         );
     }
 }

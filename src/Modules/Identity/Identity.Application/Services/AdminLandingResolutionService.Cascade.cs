@@ -19,10 +19,13 @@ public sealed partial class AdminLandingResolutionService
         string? redirectPath,
         bool mustChangePassword,
         string? subscriptionStatus,
-        List<LandingResolutionCandidateTraceDto>? traces
+        List<LandingResolutionCandidateTraceDto>? traces,
+        Guid? adminId = null,
+        bool isImpersonating = false
     )
     {
         var isTenantContext = effectiveTenantId.HasValue;
+        var isSuperAdminImmune = isPlatformSuperAdmin || isTenantSuperAdminInContext;
 
         // Tier 0: Mandatory Auth & Billing Gates
         if (mustChangePassword)
@@ -75,8 +78,12 @@ public sealed partial class AdminLandingResolutionService
             evaluation,
             isTenantContext,
             enforcedOnly: true,
-            isSuperAdminImmune: isPlatformSuperAdmin || isTenantSuperAdminInContext,
-            traces
+            isSuperAdminImmune: isSuperAdminImmune,
+            traces,
+            effectiveTenantId,
+            adminId,
+            isImpersonating,
+            this
         );
 
         if (enforcedWinner is not null)
@@ -88,8 +95,8 @@ public sealed partial class AdminLandingResolutionService
                 "RoleEnforced",
                 IsEnforced: true,
                 EnforcingRoleName: enforcedWinner.Role.NameEn,
-                WasFallbackApplied: skippedRoleFallback,
-                FallbackReason: skippedRoleReason
+                WasFallbackApplied: skippedRoleFallback || enforcedWinner.WasEntryFallbackApplied,
+                FallbackReason: skippedRoleReason ?? enforcedWinner.EntryFallbackReason
             );
         }
 
@@ -108,7 +115,12 @@ public sealed partial class AdminLandingResolutionService
                     isTenantContext,
                     true,
                     out var prefResolved,
-                    out prefFallbackReason
+                    out prefFallbackReason,
+                    isSuperAdminImmune,
+                    effectiveTenantId,
+                    adminId,
+                    isImpersonating,
+                    this
                 )
             )
             {
@@ -119,8 +131,8 @@ public sealed partial class AdminLandingResolutionService
                     "AdminPreference",
                     false,
                     null,
-                    skippedRoleFallback,
-                    skippedRoleReason
+                    skippedRoleFallback || prefResolved.WasFallbackApplied,
+                    skippedRoleReason ?? prefResolved.FallbackReason
                 );
             }
 
@@ -128,7 +140,7 @@ public sealed partial class AdminLandingResolutionService
         }
 
         // Tier 4: Super Admin Overview OR Deterministic Winning Role Default
-        if (isPlatformSuperAdmin || isTenantSuperAdminInContext)
+        if (isSuperAdminImmune)
         {
             if (
                 TryResolveTarget(
@@ -137,7 +149,12 @@ public sealed partial class AdminLandingResolutionService
                     isTenantContext,
                     false,
                     out var overviewResolved,
-                    out _
+                    out _,
+                    isSuperAdminImmune,
+                    effectiveTenantId,
+                    adminId,
+                    isImpersonating,
+                    this
                 )
             )
             {
@@ -161,14 +178,25 @@ public sealed partial class AdminLandingResolutionService
                 isTenantContext,
                 enforcedOnly: false,
                 isSuperAdminImmune: false,
-                traces
+                traces,
+                effectiveTenantId,
+                adminId,
+                isImpersonating,
+                this
             );
 
             if (defaultWinner is not null)
             {
                 var fallbackApplied =
-                    prefFallbackActive || skippedRoleFallback || defaultRoleFallback;
-                var reason = prefFallbackReason ?? skippedRoleReason ?? defaultRoleReason;
+                    prefFallbackActive
+                    || skippedRoleFallback
+                    || defaultRoleFallback
+                    || defaultWinner.WasEntryFallbackApplied;
+                var reason =
+                    prefFallbackReason
+                    ?? skippedRoleReason
+                    ?? defaultRoleReason
+                    ?? defaultWinner.EntryFallbackReason;
                 return new LandingResolutionDto(
                     defaultWinner.TargetKind,
                     defaultWinner.Route,
@@ -193,7 +221,11 @@ public sealed partial class AdminLandingResolutionService
             evaluation,
             isTenantContext,
             prefFallbackActive || skippedRoleFallback,
-            prefFallbackReason ?? skippedRoleReason
+            prefFallbackReason ?? skippedRoleReason,
+            isSuperAdminImmune,
+            adminId,
+            effectiveTenantId,
+            isImpersonating
         );
     }
 }

@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Services;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -30,6 +31,7 @@ public sealed class BootstrapAdminPinsCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IFeatureChecker _featureChecker;
     private readonly ICacheService? _cacheService;
+    private readonly INavigationCacheStampService? _navCacheStampService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="BootstrapAdminPinsCommandHandler"/> class.
@@ -41,7 +43,8 @@ public sealed class BootstrapAdminPinsCommandHandler
         IAdminWorkspacePinRepository pinRepository,
         IIdentityUnitOfWork unitOfWork,
         IFeatureChecker featureChecker,
-        ICacheService? cacheService = null
+        ICacheService? cacheService = null,
+        INavigationCacheStampService? navCacheStampService = null
     )
     {
         _currentUser = currentUser;
@@ -51,6 +54,7 @@ public sealed class BootstrapAdminPinsCommandHandler
         _unitOfWork = unitOfWork;
         _featureChecker = featureChecker;
         _cacheService = cacheService;
+        _navCacheStampService = navCacheStampService;
     }
 
     /// <summary>
@@ -167,11 +171,16 @@ public sealed class BootstrapAdminPinsCommandHandler
             await _pinRepository.AddAsync(newPin, ct);
             await _unitOfWork.SaveChangesAsync(ct);
 
-            if (_cacheService is not null)
+            var stampService =
+                _navCacheStampService
+                ?? (
+                    _cacheService is not null
+                        ? new NavigationCacheStampService(_cacheService)
+                        : null
+                );
+            if (stampService is not null)
             {
-                await _cacheService.RemoveByPrefixAsync("Workspaces:", ct);
-                await _cacheService.RemoveByPrefixAsync("AuthorizedNavigation:", ct);
-                await _cacheService.RemoveByPrefixAsync("MenuItems:", ct);
+                await stampService.BumpUserAsync(adminId, ct);
             }
 
             return true;

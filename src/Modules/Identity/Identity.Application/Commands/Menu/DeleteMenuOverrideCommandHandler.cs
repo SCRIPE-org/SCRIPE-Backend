@@ -20,6 +20,7 @@ public sealed class DeleteMenuOverrideCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly INavigationCacheStampService? _navCacheStampService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DeleteMenuOverrideCommandHandler"/> class.
@@ -28,13 +29,15 @@ public sealed class DeleteMenuOverrideCommandHandler
         ITenantMenuOverrideRepository overrideRepository,
         ICurrentUser currentUser,
         IIdentityUnitOfWork unitOfWork,
-        ILocalizer localizer
+        ILocalizer localizer,
+        INavigationCacheStampService? navCacheStampService = null
     )
     {
         _overrideRepository = overrideRepository;
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _navCacheStampService = navCacheStampService;
     }
 
     /// <summary>
@@ -79,6 +82,20 @@ public sealed class DeleteMenuOverrideCommandHandler
 
         _overrideRepository.Delete(existing);
         await _unitOfWork.SaveChangesAsync(ct);
+
+        if (_navCacheStampService is not null)
+        {
+            if (existing.Scope == MenuOverrideScope.User && existing.AdminId is Guid adminId)
+                await _navCacheStampService.BumpUserAsync(adminId, ct);
+            else if (
+                existing.Scope == MenuOverrideScope.Tenant
+                && existing.TenantId is Guid tenantId
+            )
+                await _navCacheStampService.BumpTenantAsync(tenantId, ct);
+            else
+                await _navCacheStampService.BumpGlobalAsync(ct);
+        }
+
         return Result.Success();
     }
 }

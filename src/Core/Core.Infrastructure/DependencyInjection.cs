@@ -5,6 +5,7 @@ using Core.Application.Abstractions.Payment;
 using Core.Application.Authorization;
 using Core.Application.DataExchange;
 using Core.Application.Events;
+using Core.Application.Services;
 using Core.Domain.Abstractions;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.Authentication;
@@ -340,6 +341,8 @@ public static class DependencyInjection
             services.AddDistributedMemoryCache();
             services.AddSingleton<ICacheService, MemoryCacheService>();
         }
+
+        services.AddSingleton<INavigationCacheStampService, NavigationCacheStampService>();
 
         // Register Background Job Service and Email Queue
         var backgroundJobsEnabled = configuration.GetValue("BackgroundJobs:Enabled", true);

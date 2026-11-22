@@ -168,4 +168,21 @@ public interface ICurrentUser
     /// Whether the current session is an active administrator impersonation session.
     /// </summary>
     bool IsImpersonating => ImpersonatorAdminId.HasValue;
+
+    /// <summary>
+    /// Whether the current principal carries the <c>mcp=true</c> must-change-password claim.
+    /// </summary>
+    bool MustChangePassword =>
+        string.Equals(GetClaim("mcp"), "true", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether the current request is authenticated via a Personal Access Token (<c>auth_method=pat</c>).
+    /// </summary>
+    bool IsPersonalAccessToken =>
+        string.Equals(GetClaim("auth_method"), "pat", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Deterministic scope fingerprint for Personal Access Token sessions so different PAT scopes never collide in cache.
+    /// </summary>
+    string? PatScopeKey => null;
 }

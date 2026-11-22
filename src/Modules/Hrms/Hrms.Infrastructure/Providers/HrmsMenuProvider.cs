@@ -34,7 +34,7 @@ public sealed class HrmsMenuProvider : IModuleMenuProvider
             Type: WorkspaceType.Module,
             ContextScope: WorkspaceContextScope.TenantOnly,
             FeatureFlag: "Hrms.Access",
-            HomeRoute: "/hrms"
+            HomeRoute: null
         );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>

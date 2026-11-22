@@ -1,5 +1,6 @@
 using Identity.Application.DTOs.Menu;
 using Identity.Application.Queries.Menu;
+using Identity.Domain.Entities;
 
 namespace Identity.Application.Services;
 
@@ -21,24 +22,68 @@ public sealed partial class AdminLandingResolutionService
     };
 
     /// <summary>
-    /// Computes context-aware effective home route for a workspace group.
+    /// Computes context-aware, authorization-verified effective home route for a workspace group.
+    /// Returns the configured <c>HomeRoute</c> (or <c>PlatformHomeRoute</c> in platform context)
+    /// only when it is authorized and visible in the sidebar; otherwise walks visible authorized items
+    /// in canonical sidebar tree <c>SortOrder</c> and returns the first valid leaf route, or <c>null</c>.
     /// </summary>
-    internal static string? ComputeEffectiveHomeRoute(
+    /// <param name="wsEval">Evaluated workspace access projection.</param>
+    /// <param name="hasTenantContext">Whether a tenant context is currently active.</param>
+    /// <param name="overrides">Optional active tenant/user menu overrides controlling sort order and parent grouping.</param>
+    /// <returns>Normalized effective home route, or <c>null</c> when locked or no valid leaf exists.</returns>
+    public static string? ComputeEffectiveHomeRoute(
         EvaluatedWorkspace wsEval,
-        bool hasTenantContext
+        bool hasTenantContext,
+        IReadOnlyDictionary<Guid, TenantMenuOverride>? overrides = null
     )
     {
+        if (wsEval.IsLocked)
+        {
+            return null;
+        }
+
+        var orderedVisible = MenuAccessEvaluator.OrderItemsInCanonicalTreeOrder(
+            wsEval.SidebarVisibleItems,
+            overrides: overrides,
+            ancestorLookup: wsEval.AllEvaluatedItems
+        );
+
         var configured = hasTenantContext
             ? wsEval.Workspace.HomeRoute
             : (wsEval.EffectivePlatformHomeRoute ?? wsEval.Workspace.HomeRoute);
 
         var normalizedConfigured = MenuAccessEvaluator.NormalizeRoute(configured);
         if (!string.IsNullOrWhiteSpace(normalizedConfigured))
-            return normalizedConfigured;
+        {
+            var isConfiguredAuthorizedAndVisible = orderedVisible.Any(e =>
+                e.AccessState == MenuAccessState.Authorized
+                && !e.IsHiddenInSidebar
+                && !string.IsNullOrWhiteSpace(e.NormalizedRoute)
+                && string.Equals(
+                    e.NormalizedRoute,
+                    normalizedConfigured,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            );
+            if (isConfiguredAuthorizedAndVisible)
+            {
+                return normalizedConfigured;
+            }
+        }
 
-        return wsEval
-            .SidebarVisibleItems.Select(e => e.NormalizedRoute)
-            .FirstOrDefault(r => !string.IsNullOrWhiteSpace(r));
+        return orderedVisible
+            .Where(e =>
+                e.AccessState == MenuAccessState.Authorized
+                && !e.IsHiddenInSidebar
+                && !string.IsNullOrWhiteSpace(e.NormalizedRoute)
+                && !e.NormalizedRoute.Contains('[')
+                && !e.NormalizedRoute.Contains(']')
+                && !e.NormalizedRoute.Contains('{')
+                && !e.NormalizedRoute.Contains('}')
+                && LandingTargetValidator.IsValidInternalLeafHref(e.Item.Href)
+            )
+            .Select(e => e.NormalizedRoute)
+            .FirstOrDefault();
     }
 
     private static bool TryResolveDeepLink(
@@ -125,11 +170,15 @@ public sealed partial class AdminLandingResolutionService
         return true;
     }
 
-    private static LandingResolutionDto ResolveCardinalityFallback(
+    private LandingResolutionDto ResolveCardinalityFallback(
         MenuAccessEvaluationResult evaluation,
         bool isTenantContext,
         bool wasFallbackApplied,
-        string? fallbackReason
+        string? fallbackReason,
+        bool isSuperAdminImmune = false,
+        Guid? adminId = null,
+        Guid? effectiveTenantId = null,
+        bool isImpersonating = false
     )
     {
         var unlockedOperational = evaluation
@@ -141,7 +190,18 @@ public sealed partial class AdminLandingResolutionService
         if (unlockedOperational.Count == 1)
         {
             var single = unlockedOperational[0];
-            var homeRoute = ComputeEffectiveHomeRoute(single, isTenantContext) ?? "/hub";
+            var entry = ResolveWorkspaceEntry(
+                single,
+                evaluation,
+                isTenantContext,
+                isSuperAdminImmune,
+                includeCandidateTrace: false,
+                adminId: adminId,
+                effectiveTenantId: effectiveTenantId,
+                isImpersonating: isImpersonating,
+                recordTelemetry: true
+            );
+            var homeRoute = entry.EffectiveHomeRoute ?? "/hub";
             var targetKind =
                 string.Equals(homeRoute, "/overview", StringComparison.OrdinalIgnoreCase)
                     ? "overview"
@@ -150,12 +210,14 @@ public sealed partial class AdminLandingResolutionService
             return new LandingResolutionDto(
                 targetKind,
                 homeRoute,
-                single.Workspace.Key,
+                string.Equals(targetKind, "hub", StringComparison.OrdinalIgnoreCase)
+                    ? null
+                    : single.Workspace.Key,
                 "SingleWorkspaceAutoLaunch",
                 false,
                 null,
-                wasFallbackApplied,
-                fallbackReason
+                wasFallbackApplied || entry.WasFallbackApplied,
+                fallbackReason ?? entry.FallbackReason
             );
         }
 

@@ -12,7 +12,9 @@ public sealed partial class AdminLandingResolutionService
     private readonly record struct ResolvedTargetInfo(
         string TargetKind,
         string Route,
-        string? WorkspaceKey
+        string? WorkspaceKey,
+        bool WasFallbackApplied = false,
+        string? FallbackReason = null
     );
 
     private static bool TryResolveTarget(
@@ -21,7 +23,12 @@ public sealed partial class AdminLandingResolutionService
         bool isTenantContext,
         bool allowHubAndDefault,
         out ResolvedTargetInfo resolved,
-        out string? failureReason
+        out string? failureReason,
+        bool isSuperAdminImmune = false,
+        Guid? effectiveTenantId = null,
+        Guid? adminId = null,
+        bool isImpersonating = false,
+        AdminLandingResolutionService? telemetryService = null
     )
     {
         resolved = default;
@@ -76,7 +83,12 @@ public sealed partial class AdminLandingResolutionService
                     evaluation,
                     isTenantContext,
                     out resolved,
-                    out failureReason
+                    out failureReason,
+                    isSuperAdminImmune,
+                    effectiveTenantId,
+                    adminId,
+                    isImpersonating,
+                    telemetryService
                 );
 
             case LandingTargetKind.MenuItem:
@@ -98,7 +110,12 @@ public sealed partial class AdminLandingResolutionService
         MenuAccessEvaluationResult evaluation,
         bool isTenantContext,
         out ResolvedTargetInfo resolved,
-        out string? failureReason
+        out string? failureReason,
+        bool isSuperAdminImmune = false,
+        Guid? effectiveTenantId = null,
+        Guid? adminId = null,
+        bool isImpersonating = false,
+        AdminLandingResolutionService? telemetryService = null
     )
     {
         resolved = default;
@@ -136,15 +153,54 @@ public sealed partial class AdminLandingResolutionService
             return false;
         }
 
-        var route = ComputeEffectiveHomeRoute(wsEval, isTenantContext);
-        if (string.IsNullOrWhiteSpace(route))
+        var entry = telemetryService is not null
+            ? telemetryService.ResolveWorkspaceEntry(
+                wsEval,
+                evaluation,
+                isTenantContext,
+                isSuperAdminImmune,
+                includeCandidateTrace: false,
+                adminId: adminId,
+                effectiveTenantId: effectiveTenantId,
+                isImpersonating: isImpersonating,
+                recordTelemetry: true
+            )
+            : ComputeWorkspaceEntry(
+                wsEval,
+                evaluation,
+                isTenantContext,
+                isSuperAdminImmune,
+                includeCandidateTrace: false,
+                effectiveTenantId: effectiveTenantId
+            );
+
+        if (string.IsNullOrWhiteSpace(entry.EffectiveHomeRoute))
         {
             failureReason = "target_unavailable";
             return false;
         }
 
+        if (string.Equals(entry.EffectiveHomeRoute, "/hub", StringComparison.OrdinalIgnoreCase))
+        {
+            failureReason = null;
+            resolved = new ResolvedTargetInfo(
+                "hub",
+                "/hub",
+                null,
+                entry.WasFallbackApplied,
+                entry.FallbackReason
+            );
+            return true;
+        }
+
         failureReason = null;
-        resolved = new ResolvedTargetInfo("workspace", route, wsEval.Workspace.Key);
+        resolved = new ResolvedTargetInfo(
+            "workspace",
+            entry.EffectiveHomeRoute,
+            wsEval.Workspace.Key,
+            entry.WasFallbackApplied,
+            entry.FallbackReason
+        );
         return true;
     }
 

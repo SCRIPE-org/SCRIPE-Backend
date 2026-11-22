@@ -148,4 +148,34 @@ public sealed partial class MenusController
             }
         );
     }
+
+    /// <summary>
+    /// Gets the lazy flat catalog of authorized landing target workspaces and leaf routes
+    /// across all unlocked workspaces for the current authenticated admin.
+    /// </summary>
+    /// <param name="scopeMode">
+    /// Optional scope filter: <c>current_context</c> (default), <c>platform_role</c>, or <c>tenant_role</c>.
+    /// </param>
+    /// <returns>The flat authorized landing targets catalog.</returns>
+    [HttpGet("navigation/landing-targets")]
+    [AdminOnly]
+    [ProducesResponseType(typeof(LandingTargetsCatalogResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> GetLandingTargets([FromQuery] string? scopeMode = null)
+    {
+        var result = await _mediator.Send(new GetLandingTargetsQuery(scopeMode));
+
+        if (result.IsFailure)
+            return this.ErrorResult(result.Error);
+
+        return Ok(
+            new
+            {
+                statusCode = 200,
+                message = "Success",
+                data = result.Value,
+                errors = (object?)null,
+            }
+        );
+    }
 }

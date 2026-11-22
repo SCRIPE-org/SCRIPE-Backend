@@ -31,6 +31,7 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
     private readonly ITenantDomainRepository _tenantDomainRepository;
     private readonly ILocalizer _l;
     private readonly ITenantGuardianService? _guardianService;
+    private readonly IStaticNavigationCatalogInvalidator? _catalogInvalidator;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DeleteTenantCommandHandler"/> class.
@@ -51,7 +52,8 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
         ITenantPermissionRepository tenantPermissionRepository,
         ITenantDomainRepository tenantDomainRepository,
         ILocalizer localizer,
-        ITenantGuardianService? guardianService = null
+        ITenantGuardianService? guardianService = null,
+        IStaticNavigationCatalogInvalidator? catalogInvalidator = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -70,6 +72,7 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
         _tenantDomainRepository = tenantDomainRepository;
         _l = localizer;
         _guardianService = guardianService;
+        _catalogInvalidator = catalogInvalidator;
     }
 
     /// <summary>
@@ -256,6 +259,7 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
 
         // Invalidate all cached permissions — tenant deletion affects multiple admins
         _permissionCache.InvalidateAll();
+        _catalogInvalidator?.InvalidateTenantActivity();
 
         // Notify quota counter system of the deleted sub-tenant
         if (tenant.ParentTenantId.HasValue)

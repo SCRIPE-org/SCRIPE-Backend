@@ -284,7 +284,7 @@ public sealed class AccountStartupPreferencesTests
         var tenantB = Guid.NewGuid();
 
         var cmd = new UpdateAccountPreferencesCommand(new UpdateAccountPreferencesRequest());
-        cmd.CachePrefixesToInvalidate.Should().Contain("AuthorizedNavigation:");
+        cmd.CachePrefixesToInvalidate.Should().NotContain("AuthorizedNavigation:");
         cmd.CachePrefixesToInvalidate.Should().Contain("AccountPreferences:");
 
         var pref = new AdminPreference
@@ -321,6 +321,7 @@ public sealed class AccountStartupPreferencesTests
                 getHandler.Handle(ci.Arg<GetAccountPreferencesQuery>(), CancellationToken.None)
             );
 
+        var navStampService = Substitute.For<INavigationCacheStampService>();
         var updateHandler = new UpdateAccountPreferencesCommandHandler(
             _ctx.CurrentUser,
             _ctx.SovereignRepo,
@@ -328,7 +329,8 @@ public sealed class AccountStartupPreferencesTests
             _ctx.Sender,
             _ctx.Localizer,
             validator,
-            evalSvc
+            evalSvc,
+            navStampService
         );
 
         // Save in Tenant A
@@ -358,6 +360,12 @@ public sealed class AccountStartupPreferencesTests
         resB.IsSuccess.Should().BeTrue();
         resB.Value.ActiveContextKey.Should().Be(tenantB.ToString("D"));
         resB.Value.ActiveStartupTarget.Should().Be("menu:crm-leads");
+
+        await navStampService.Received(2).BumpUserAsync(adminId, Arg.Any<CancellationToken>());
+        await navStampService.DidNotReceive().BumpGlobalAsync(Arg.Any<CancellationToken>());
+        await navStampService
+            .DidNotReceive()
+            .BumpTenantAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
 
         // Switch to Platform (null TenantId) -> isolated independent entry ("platform")
         _ctx.CurrentUser.TenantId.Returns((Guid?)null);
@@ -435,6 +443,7 @@ public sealed class AccountStartupPreferencesTests
                 getHandler.Handle(ci.Arg<GetAccountPreferencesQuery>(), CancellationToken.None)
             );
 
+        var navStampService = Substitute.For<INavigationCacheStampService>();
         var updateHandler = new UpdateAccountPreferencesCommandHandler(
             _ctx.CurrentUser,
             _ctx.SovereignRepo,
@@ -442,7 +451,8 @@ public sealed class AccountStartupPreferencesTests
             _ctx.Sender,
             _ctx.Localizer,
             validator,
-            evalSvc
+            evalSvc,
+            navStampService
         );
 
         // 1. Locked workspace rejected

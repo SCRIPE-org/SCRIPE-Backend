@@ -23,6 +23,7 @@ public sealed class ToggleWorkspacePinCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IFeatureChecker _featureChecker;
     private readonly ILocalizer? _l;
+    private readonly INavigationCacheStampService? _navCacheStampService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="ToggleWorkspacePinCommandHandler"/>.
@@ -34,7 +35,8 @@ public sealed class ToggleWorkspacePinCommandHandler
         IMenuItemRepository menuItemRepository,
         IIdentityUnitOfWork unitOfWork,
         IFeatureChecker featureChecker,
-        ILocalizer? localizer = null
+        ILocalizer? localizer = null,
+        INavigationCacheStampService? navCacheStampService = null
     )
     {
         _currentUser = currentUser;
@@ -44,6 +46,7 @@ public sealed class ToggleWorkspacePinCommandHandler
         _unitOfWork = unitOfWork;
         _featureChecker = featureChecker;
         _l = localizer;
+        _navCacheStampService = navCacheStampService;
     }
 
     /// <summary>
@@ -158,6 +161,8 @@ public sealed class ToggleWorkspacePinCommandHandler
             // Unpin — soft-deleted by BaseDbContext on SaveChangesAsync
             _pinRepository.Remove(existingPin);
             await _unitOfWork.SaveChangesAsync(ct);
+            if (_navCacheStampService is not null)
+                await _navCacheStampService.BumpUserAsync(adminId, ct);
             return new TogglePinResponse(IsPinned: false, PinSortOrder: null);
         }
 
@@ -171,6 +176,8 @@ public sealed class ToggleWorkspacePinCommandHandler
             );
             existingPin.Reactivate(reactivateSortOrder);
             await _unitOfWork.SaveChangesAsync(ct);
+            if (_navCacheStampService is not null)
+                await _navCacheStampService.BumpUserAsync(adminId, ct);
             return new TogglePinResponse(IsPinned: true, PinSortOrder: reactivateSortOrder);
         }
 
@@ -182,6 +189,8 @@ public sealed class ToggleWorkspacePinCommandHandler
         {
             await _pinRepository.AddAsync(newPin, ct);
             await _unitOfWork.SaveChangesAsync(ct);
+            if (_navCacheStampService is not null)
+                await _navCacheStampService.BumpUserAsync(adminId, ct);
         }
         catch (Exception ex) when (IsDuplicateKeyException(ex))
         {

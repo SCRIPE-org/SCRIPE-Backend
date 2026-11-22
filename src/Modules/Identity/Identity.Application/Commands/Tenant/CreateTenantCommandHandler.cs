@@ -47,6 +47,7 @@ public sealed partial class CreateTenantCommandHandler
     private readonly ISender? _mediator;
     private readonly IConfiguration? _configuration;
     private readonly ITenantDomainRepository? _tenantDomainRepository;
+    private readonly IStaticNavigationCatalogInvalidator? _catalogInvalidator;
 
     /// <summary>
     /// Initializes a new instance of <see cref="CreateTenantCommandHandler"/>.
@@ -73,7 +74,8 @@ public sealed partial class CreateTenantCommandHandler
         ITenantSubscriptionManager? subscriptionManager = null,
         ISender? mediator = null,
         IConfiguration? configuration = null,
-        ITenantDomainRepository? tenantDomainRepository = null
+        ITenantDomainRepository? tenantDomainRepository = null,
+        IStaticNavigationCatalogInvalidator? catalogInvalidator = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -98,6 +100,7 @@ public sealed partial class CreateTenantCommandHandler
         _mediator = mediator;
         _configuration = configuration;
         _tenantDomainRepository = tenantDomainRepository;
+        _catalogInvalidator = catalogInvalidator;
     }
 
     /// <summary>
@@ -185,6 +188,8 @@ public sealed partial class CreateTenantCommandHandler
         {
             return persistResult.Error;
         }
+
+        _catalogInvalidator?.InvalidateTenantActivity();
 
         return await ExecutePostCommitStepsAsync(
             request,

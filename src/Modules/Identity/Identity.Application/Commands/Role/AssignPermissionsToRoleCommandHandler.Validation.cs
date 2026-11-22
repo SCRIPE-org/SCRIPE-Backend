@@ -20,7 +20,10 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
     /// Parses incoming permission IDs and enforces escalation, platform-only, tenant-entitlement, and required-field guards.
     /// </summary>
     private async Task<
-        Result<List<(Guid PermissionId, string? Scope, List<string>? Restrictions)>>
+        Result<(
+            List<(Guid PermissionId, string? Scope, List<string>? Restrictions)> Assignments,
+            HashSet<string> PermissionCodes
+        )>
     > ParseAndValidateAssignmentsAsync(
         Identity.Domain.Entities.Role role,
         AssignPermissionsToRoleCommand request,
@@ -225,6 +228,15 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
             }
         }
 
-        return validAssignments;
+        var newPermissionCodes = new HashSet<string>(
+            validAssignments.Select(a =>
+            {
+                var p = permissionsById[a.PermissionId];
+                return $"{p.Resource}.{p.Action}";
+            }),
+            StringComparer.OrdinalIgnoreCase
+        );
+
+        return (validAssignments, newPermissionCodes);
     }
 }

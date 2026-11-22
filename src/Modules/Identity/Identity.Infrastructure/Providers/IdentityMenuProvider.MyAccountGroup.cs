@@ -86,7 +86,7 @@ public sealed partial class IdentityMenuProvider
                     Route: "/entitlements/payouts",
                     Icon: "Landmark",
                     SortOrder: 10,
-                    Resource: "billing",
+                    Resource: "billing.manage",
                     RequiresTenantContext: true
                 ),
                 new(

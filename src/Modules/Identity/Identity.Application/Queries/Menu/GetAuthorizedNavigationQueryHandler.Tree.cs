@@ -17,6 +17,8 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
         return items
             .Where(m => m.ParentMenuItemId == parentId)
             .OrderBy(m => m.Order)
+            .ThenBy(m => m.Slug, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(m => m.Id)
             .Select(m => new MenuItemResponse(
                 _idEncryption.Encrypt(m.Id),
                 m.Slug,

@@ -21,6 +21,7 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly ITenantGuardianService? _guardianService;
+    private readonly IStaticNavigationCatalogInvalidator? _catalogInvalidator;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateTenantCommandHandler"/>.
@@ -33,6 +34,7 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
     /// <param name="currentUser">Authenticated caller context.</param>
     /// <param name="localizer">Localized message provider.</param>
     /// <param name="guardianService">Optional guardian policy service protecting internal tenants.</param>
+    /// <param name="catalogInvalidator">Optional static catalog invalidator for tenant activity/hierarchy caches.</param>
     public UpdateTenantCommandHandler(
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
@@ -41,7 +43,8 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         IAdminPermissionCache permissionCache,
         ICurrentUser currentUser,
         ILocalizer localizer,
-        ITenantGuardianService? guardianService = null
+        ITenantGuardianService? guardianService = null,
+        IStaticNavigationCatalogInvalidator? catalogInvalidator = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -52,6 +55,7 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         _currentUser = currentUser;
         _l = localizer;
         _guardianService = guardianService;
+        _catalogInvalidator = catalogInvalidator;
     }
 
     /// <summary>
@@ -192,6 +196,11 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         // in-flight requests with existing tokens are rejected on their NEXT API call.
         // JWT tokens themselves remain valid until expiry, but the permission cache
         // check ensures they return 403 on any permission-gated endpoint.
+        if (wasActive != request.IsActive)
+        {
+            _catalogInvalidator?.InvalidateTenantActivity();
+        }
+
         if (wasActive && !request.IsActive)
         {
             _permissionCache.InvalidateAll();

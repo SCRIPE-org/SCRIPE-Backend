@@ -84,29 +84,14 @@ public partial class AdminRepository
             return null;
 
         var admin = projection.Admin;
+        var tenantsById = new Dictionary<Guid, Tenant>();
+        var rolesById = new Dictionary<Guid, Role>();
+        var permissionsById = new Dictionary<Guid, Permission>();
+
         admin.Tenant = projection.Tenant;
         if (admin.Tenant != null)
         {
-            admin.Tenant.TenantPermissions =
-                projection.TenantPermissions != null
-                    ? projection
-                        .TenantPermissions.Select(tp => new TenantPermission
-                        {
-                            Id = tp.Id,
-                            TenantId = tp.TenantId,
-                            PermissionId = tp.PermissionId,
-                            IsActive = tp.IsActive,
-                            IsDeleted = tp.IsDeleted,
-                            Permission = new Permission
-                            {
-                                Id = tp.PermissionId,
-                                Resource = tp.Resource,
-                                Action = tp.Action,
-                                PlatformOnly = tp.PlatformOnly,
-                            },
-                        })
-                        .ToList()
-                    : new List<TenantPermission>();
+            tenantsById[admin.Tenant.Id] = admin.Tenant;
         }
 
         var adminRoles = new List<AdminRole>();
@@ -114,11 +99,13 @@ public partial class AdminRepository
         foreach (var roleData in projection.ActiveRoles)
         {
             var ar = roleData.AdminRole;
-            ar.Role = roleData.Role;
-            ar.Tenant = roleData.Tenant;
-            ar.Role.RolePermissions = MaterializeRolePermissions(
-                roleData.Permissions.Select(p => (p.RolePermission, p.Permission))
+            ar.Role = ResolveRole(
+                rolesById,
+                roleData.Role,
+                roleData.Permissions.Select(p => (p.RolePermission, p.Permission)),
+                permissionsById
             );
+            ar.Tenant = ResolveTenant(tenantsById, roleData.Tenant);
             adminRoles.Add(ar);
         }
 
@@ -138,12 +125,47 @@ public partial class AdminRepository
                 TenantId = admin.TenantId,
                 IsActive = true,
                 InheritToChildren = false,
-                Role = groupRole.Role,
+                Role = ResolveRole(
+                    rolesById,
+                    groupRole.Role,
+                    groupRole.Permissions.Select(p => (p.RolePermission, p.Permission)),
+                    permissionsById
+                ),
             };
-            syntheticAr.Role.RolePermissions = MaterializeRolePermissions(
-                groupRole.Permissions.Select(p => (p.RolePermission, p.Permission))
-            );
             adminRoles.Add(syntheticAr);
+        }
+
+        if (admin.Tenant != null)
+        {
+            admin.Tenant.TenantPermissions =
+                projection.TenantPermissions != null
+                    ? projection
+                        .TenantPermissions.Select(tp =>
+                        {
+                            if (!permissionsById.TryGetValue(tp.PermissionId, out var permission))
+                            {
+                                permission = new Permission
+                                {
+                                    Id = tp.PermissionId,
+                                    Resource = tp.Resource,
+                                    Action = tp.Action,
+                                    PlatformOnly = tp.PlatformOnly,
+                                };
+                                permissionsById[tp.PermissionId] = permission;
+                            }
+
+                            return new TenantPermission
+                            {
+                                Id = tp.Id,
+                                TenantId = tp.TenantId,
+                                PermissionId = tp.PermissionId,
+                                IsActive = tp.IsActive,
+                                IsDeleted = tp.IsDeleted,
+                                Permission = permission,
+                            };
+                        })
+                        .ToList()
+                    : new List<TenantPermission>();
         }
 
         admin.AdminRoles = adminRoles;
@@ -162,14 +184,52 @@ public partial class AdminRepository
         return admin;
     }
 
+    private static Tenant? ResolveTenant(Dictionary<Guid, Tenant> tenantsById, Tenant? tenant)
+    {
+        if (tenant == null)
+            return null;
+
+        if (!tenantsById.TryGetValue(tenant.Id, out var canonical))
+        {
+            canonical = tenant;
+            tenantsById[tenant.Id] = canonical;
+        }
+
+        return canonical;
+    }
+
+    private static Role ResolveRole(
+        Dictionary<Guid, Role> rolesById,
+        Role role,
+        IEnumerable<(RolePermission RolePermission, Permission Permission)> permissions,
+        Dictionary<Guid, Permission> permissionsById
+    )
+    {
+        if (!rolesById.TryGetValue(role.Id, out var canonical))
+        {
+            canonical = role;
+            canonical.RolePermissions = MaterializeRolePermissions(permissions, permissionsById);
+            rolesById[role.Id] = canonical;
+        }
+
+        return canonical;
+    }
+
     private static List<RolePermission> MaterializeRolePermissions(
-        IEnumerable<(RolePermission RolePermission, Permission Permission)> permissions
+        IEnumerable<(RolePermission RolePermission, Permission Permission)> permissions,
+        Dictionary<Guid, Permission> permissionsById
     )
     {
         return permissions
             .Select(p =>
             {
-                p.RolePermission.Permission = p.Permission;
+                if (!permissionsById.TryGetValue(p.Permission.Id, out var canonicalPermission))
+                {
+                    canonicalPermission = p.Permission;
+                    permissionsById[canonicalPermission.Id] = canonicalPermission;
+                }
+
+                p.RolePermission.Permission = canonicalPermission;
                 return p.RolePermission;
             })
             .ToList();
