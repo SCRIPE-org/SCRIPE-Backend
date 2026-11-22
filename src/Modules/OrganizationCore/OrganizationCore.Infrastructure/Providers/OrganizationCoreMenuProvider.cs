@@ -40,7 +40,7 @@ public sealed class OrganizationCoreMenuProvider : IModuleMenuProvider
             Key: "organization-core",
             NameEn: "Organization",
             NameAr: "الهيكل التنظيمي",
-            Icon: "LayoutGrid",
+            Icon: "Network",
             SortOrder: 10,
             ColorHue: 236,
             ColorChroma: 0.18,

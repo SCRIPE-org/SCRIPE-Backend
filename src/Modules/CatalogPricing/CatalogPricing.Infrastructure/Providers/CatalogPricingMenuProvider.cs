@@ -26,7 +26,7 @@ public sealed class CatalogPricingMenuProvider : IModuleMenuProvider
             Key: "venue",
             NameEn: "Venue",
             NameAr: "المنشآت",
-            Icon: "LayoutGrid",
+            Icon: "Tag",
             SortOrder: 30,
             ColorHue: 342,
             ColorChroma: 0.18,

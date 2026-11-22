@@ -27,7 +27,7 @@ public sealed class PartyKernelMenuProvider : IModuleMenuProvider
             Key: "party-kernel",
             NameEn: "Contacts",
             NameAr: "جهات الاتصال",
-            Icon: "Users",
+            Icon: "ContactRound",
             SortOrder: 10,
             ColorHue: 54,
             ColorChroma: 0.18,
@@ -47,7 +47,7 @@ public sealed class PartyKernelMenuProvider : IModuleMenuProvider
                 Slug: "party-kernel-group",
                 NameEn: "Contacts",
                 NameAr: "جهات الاتصال",
-                Icon: "Users",
+                Icon: "ContactRound",
                 SortOrder: 1,
                 Children: new List<MenuItemDefinition>
                 {

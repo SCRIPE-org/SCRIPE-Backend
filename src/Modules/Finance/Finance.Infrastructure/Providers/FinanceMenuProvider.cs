@@ -15,7 +15,7 @@ public sealed class FinanceMenuProvider : IModuleMenuProvider
             Key: "venue",
             NameEn: "Venue",
             NameAr: "المنشآت",
-            Icon: "LayoutGrid",
+            Icon: "Landmark",
             SortOrder: 30,
             ColorHue: 342,
             ColorChroma: 0.18,
