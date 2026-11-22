@@ -96,7 +96,7 @@ services:
       # Optional bootstrap overrides injected from host environment (never hardcoded)
       - SCRIPE_SUPERADMIN_INITIAL_PASSWORD=${SCRIPE_SUPERADMIN_INITIAL_PASSWORD:-}
       - SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD=${SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD:-}
-      - SCRIPE_TENANT_ADMIN_EMAIL=${SCRIPE_TENANT_ADMIN_EMAIL:-seif@scripe.org}
+      - SCRIPE_TENANT_ADMIN_EMAIL=${SCRIPE_TENANT_ADMIN_EMAIL:-admin-seif@scripe.org}
       # Oracle: localhost → host.docker.internal
       # ⚠️ Override via .env file for production
       - Database__ConnectionString=${IDENTITY_DB_CONN:?Set IDENTITY_DB_CONN in .env}

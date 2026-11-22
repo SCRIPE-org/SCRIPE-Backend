@@ -141,7 +141,7 @@ public sealed class SovereignAccountWorldTests
             Id = adminId,
             TenantId = tenantId,
             Username = "seif.enterprise",
-            Email = "seif@scripe.org",
+            Email = "admin-seif@scripe.org",
             PasswordHash = "hash",
         };
         _ctx.AdminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);

@@ -242,7 +242,7 @@ public sealed class ScripeInternalTenantSeederTests
                     {
                         ["ASPNETCORE_ENVIRONMENT"] = "Production",
                         ["SeedDatabase:ScripeTenantAdminInitialPassword"] = weakPassword,
-                        ["SeedDatabase:ScripeTenantAdminEmail"] = "seif@scripe.org",
+                        ["SeedDatabase:ScripeTenantAdminEmail"] = "admin-seif@scripe.org",
                     }
                 )
                 .Build();
@@ -444,7 +444,7 @@ public sealed class ScripeInternalTenantSeederTests
                             ["ASPNETCORE_ENVIRONMENT"] = "Production",
                             ["SeedDatabase:ScripeTenantAdminInitialPassword"] =
                                 "Complex!Pass2026#9",
-                            ["SeedDatabase:ScripeTenantAdminEmail"] = "seif@scripe.org",
+                            ["SeedDatabase:ScripeTenantAdminEmail"] = "admin-seif@scripe.org",
                         }
                     )
                     .Build();

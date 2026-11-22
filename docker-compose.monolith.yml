@@ -41,7 +41,7 @@ services:
       # Optional bootstrap overrides injected from host environment (never hardcoded)
       - SCRIPE_SUPERADMIN_INITIAL_PASSWORD=${SCRIPE_SUPERADMIN_INITIAL_PASSWORD:-}
       - SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD=${SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD:-}
-      - SCRIPE_TENANT_ADMIN_EMAIL=${SCRIPE_TENANT_ADMIN_EMAIL:-seif@scripe.org}
+      - SCRIPE_TENANT_ADMIN_EMAIL=${SCRIPE_TENANT_ADMIN_EMAIL:-admin-seif@scripe.org}
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
