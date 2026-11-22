@@ -1,6 +1,7 @@
 using Core.Domain.ReferenceData;
 using Identity.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Infrastructure.Persistence.Seeding;
 
@@ -215,5 +216,56 @@ public partial class IdentityDevDataSeeder
             await context.RolePermissions.AddRangeAsync(missingRolePerms, ct);
             await context.SaveChangesAsync(ct);
         }
+    }
+
+    private static async Task UnlockScripeBootstrapAdminInDevAsync(
+        IdentityDbContext context,
+        string hashedPassword,
+        ILogger logger,
+        CancellationToken ct
+    )
+    {
+        var scripeTenantId = await context
+            .Tenants.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(t => !t.IsDeleted && t.Code == InternalTenantConstants.ScripeTenantCode)
+            .Select(t => (Guid?)t.Id)
+            .FirstOrDefaultAsync(ct);
+
+        if (!scripeTenantId.HasValue)
+            return;
+
+        var existingScripeAdmin = await context
+            .Admins.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                a =>
+                    a.TenantId == scripeTenantId.Value
+                    && (
+                        a.Username == InternalTenantConstants.ScripeTenantAdminUsername
+                        || a.Email == InternalTenantConstants.DefaultScripeTenantAdminEmail
+                        || (a.IsProtected && a.IsSuperAdmin)
+                    ),
+                ct
+            );
+
+        if (existingScripeAdmin is null)
+            return;
+
+        existingScripeAdmin.PasswordHash = hashedPassword;
+        existingScripeAdmin.MustChangePassword = false;
+        existingScripeAdmin.IsActive = true;
+        existingScripeAdmin.IsDeleted = false;
+        existingScripeAdmin.DeletedAt = null;
+        existingScripeAdmin.IsAccountActivated = true;
+        existingScripeAdmin.IsProtected = true;
+        existingScripeAdmin.IsLastSuperAdminInTenant = true;
+        existingScripeAdmin.FailedLoginAttempts = 0;
+        existingScripeAdmin.LockoutEnd = null;
+        await context.SaveChangesAsync(ct);
+
+        logger.LogInformation(
+            "Unlocked SCRIPE internal admin '{Username}' for local development UAT login",
+            existingScripeAdmin.Username
+        );
     }
 }

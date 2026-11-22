@@ -96,7 +96,7 @@ services:
       # Optional bootstrap overrides injected from host environment (never hardcoded)
       - SCRIPE_SUPERADMIN_INITIAL_PASSWORD=${SCRIPE_SUPERADMIN_INITIAL_PASSWORD:-}
       - SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD=${SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD:-}
-      - SCRIPE_TENANT_ADMIN_EMAIL=${SCRIPE_TENANT_ADMIN_EMAIL:-admin-seif@scripe.org}
+      - SCRIPE_TENANT_ADMIN_EMAIL=${SCRIPE_TENANT_ADMIN_EMAIL:-seif@scripe.org}
       # Oracle: localhost → host.docker.internal
       # ⚠️ Override via .env file for production
       - Database__ConnectionString=${IDENTITY_DB_CONN:?Set IDENTITY_DB_CONN in .env}
@@ -518,13 +518,13 @@ services:
       - scripe-network
 
 
- # ── DataTransfer Module -- Port 5001 (uses SQL Server) ──
+ # ── DataTransfer Module -- Port 5022 (uses SQL Server) ──
   data-transfer:
     build:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5001:8080"
+      - "127.0.0.1:5022:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=DataTransfer

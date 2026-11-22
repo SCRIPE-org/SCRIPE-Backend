@@ -60,7 +60,7 @@ public sealed class TenantKindContractTests
         InternalTenantConstants.PlatformSuperAdminUsername.Should().Be("superadmin");
         InternalTenantConstants.ScripePrimarySubdomain.Should().Be("scripe.admin.scripe.org");
         InternalTenantConstants.ScripeInternalEditionName.Should().Be("scripe-internal");
-        InternalTenantConstants.DefaultScripeTenantAdminEmail.Should().Be("admin-seif@scripe.org");
+        InternalTenantConstants.DefaultScripeTenantAdminEmail.Should().Be("seif@scripe.org");
         InternalTenantConstants.PlatformSuperAdminEmail.Should().Be("admin-seif@scripe.org");
         InternalTenantConstants
             .DefaultScripeTenantAdminEmail.Should()

@@ -25,7 +25,7 @@ public static class InternalTenantConstants
     public const string ScripeInternalEditionName = "scripe-internal";
 
     /// <summary>Default verified email for the SCRIPE internal tenant administrator.</summary>
-    public const string DefaultScripeTenantAdminEmail = "admin-seif@scripe.org";
+    public const string DefaultScripeTenantAdminEmail = "seif@scripe.org";
 
     /// <summary>Separate email reserved exclusively for the platform root superadmin.</summary>
     public const string PlatformSuperAdminEmail = "admin-seif@scripe.org";

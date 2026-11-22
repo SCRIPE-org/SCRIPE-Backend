@@ -120,7 +120,7 @@ public sealed class AccountConcurrencyTests
             Id = adminId,
             TenantId = tenantId,
             Username = "seif.enterprise",
-            Email = "admin-seif@scripe.org",
+            Email = "seif@scripe.org",
             PasswordHash = "hash",
         };
         var secProfile = new AdminSecurityProfile
