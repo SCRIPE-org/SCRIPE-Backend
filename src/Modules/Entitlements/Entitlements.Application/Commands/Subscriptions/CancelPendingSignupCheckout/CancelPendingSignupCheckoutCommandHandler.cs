@@ -5,6 +5,7 @@ using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -43,13 +44,15 @@ public sealed class CancelPendingSignupCheckoutCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly ILogger<CancelPendingSignupCheckoutCommandHandler> _logger;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public CancelPendingSignupCheckoutCommandHandler(
         ISubscriptionRepository subscriptionRepo,
         IPaymentGatewayResolver gatewayResolver,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
-        ILogger<CancelPendingSignupCheckoutCommandHandler> logger
+        ILogger<CancelPendingSignupCheckoutCommandHandler> logger,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -57,6 +60,7 @@ public sealed class CancelPendingSignupCheckoutCommandHandler
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _logger = logger;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result> Handle(
@@ -71,6 +75,18 @@ public sealed class CancelPendingSignupCheckoutCommandHandler
             if (subId.HasValue)
             {
                 var sub = await _subscriptionRepo.GetByIdAsync(subId.Value, ct);
+                if (
+                    sub != null
+                    && await InternalProtectionGuard.IsInternalTenantAsync(
+                        sub.TenantId,
+                        _tenantInfoResolver,
+                        ct
+                    )
+                )
+                {
+                    return InternalProtectionGuard.ForbiddenInternalSubscription();
+                }
+
                 if (
                     sub != null
                     && sub.Status == SubscriptionStatus.PendingPayment

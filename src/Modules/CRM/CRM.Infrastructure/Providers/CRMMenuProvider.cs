@@ -26,7 +26,7 @@ public sealed class CRMMenuProvider : IModuleMenuProvider
             Key: "crm",
             NameEn: "CRM",
             NameAr: "إدارة علاقات العملاء",
-            Icon: "LayoutGrid",
+            Icon: "Handshake",
             SortOrder: 10,
             ColorHue: 249,
             ColorChroma: 0.18,
@@ -47,7 +47,7 @@ public sealed class CRMMenuProvider : IModuleMenuProvider
                 Slug: "crm-group",
                 NameEn: "CRM Operations",
                 NameAr: "عمليات إدارة العملاء",
-                Icon: "LayoutGrid",
+                Icon: "Handshake",
                 SortOrder: 1,
                 Children: new List<MenuItemDefinition>
                 {

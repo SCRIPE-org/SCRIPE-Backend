@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Entitlements.Domain.Entities;
+using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Services;
@@ -13,14 +14,17 @@ public class SubscriptionDashboardProviderImpl : ISubscriptionDashboardProvider
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly ICurrentUser _currentUser;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public SubscriptionDashboardProviderImpl(
         ISubscriptionRepository subscriptionRepo,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
         _currentUser = currentUser;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<SubscriptionKpiDto> GetKpisAsync(
@@ -64,6 +68,16 @@ public class SubscriptionDashboardProviderImpl : ISubscriptionDashboardProvider
                 return new SubscriptionKpiDto(0m, 0, 0);
             }
         }
+
+        var internalIds =
+            _tenantInfoResolver != null
+                ? await _tenantInfoResolver.GetInternalTenantIdsAsync(ct)
+                : new HashSet<Guid>();
+        allActive = allActive
+            .Where(s =>
+                s.Edition?.Scope != EditionScope.Internal && !internalIds.Contains(s.TenantId)
+            )
+            .ToList();
 
         var paidActive = allActive.Where(s => s.Status == SubscriptionStatus.Active).ToList();
 

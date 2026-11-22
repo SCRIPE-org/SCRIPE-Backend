@@ -4,7 +4,9 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Settings;
 using Identity.Application.Abstractions;
+using Identity.Application.Common;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -43,6 +45,9 @@ public sealed partial class CreateTenantCommandHandler
     private readonly ITenantCryptographicProvisioner? _cryptoProvisioner;
     private readonly ITenantSubscriptionManager? _subscriptionManager;
     private readonly ISender? _mediator;
+    private readonly IConfiguration? _configuration;
+    private readonly ITenantDomainRepository? _tenantDomainRepository;
+    private readonly IStaticNavigationCatalogInvalidator? _catalogInvalidator;
 
     /// <summary>
     /// Initializes a new instance of <see cref="CreateTenantCommandHandler"/>.
@@ -67,7 +72,10 @@ public sealed partial class CreateTenantCommandHandler
         ISetupAccountCustomFieldService? customFieldService = null,
         ITenantCryptographicProvisioner? cryptoProvisioner = null,
         ITenantSubscriptionManager? subscriptionManager = null,
-        ISender? mediator = null
+        ISender? mediator = null,
+        IConfiguration? configuration = null,
+        ITenantDomainRepository? tenantDomainRepository = null,
+        IStaticNavigationCatalogInvalidator? catalogInvalidator = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -90,6 +98,9 @@ public sealed partial class CreateTenantCommandHandler
         _cryptoProvisioner = cryptoProvisioner;
         _subscriptionManager = subscriptionManager;
         _mediator = mediator;
+        _configuration = configuration;
+        _tenantDomainRepository = tenantDomainRepository;
+        _catalogInvalidator = catalogInvalidator;
     }
 
     /// <summary>
@@ -106,16 +117,27 @@ public sealed partial class CreateTenantCommandHandler
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
         }
 
-        if (await _tenantRepository.CodeExistsAsync(request.Code, null, ct))
+        var normalizedSubdomain = ReservedSubdomainPolicy.Normalize(request.Code);
+        var normalizedCode = normalizedSubdomain.ToUpperInvariant();
+
+        if (!ReservedSubdomainPolicy.IsValidFormat(normalizedSubdomain, maxLength: 63))
         {
-            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("tenant"));
+            return Error.Validation(ErrorCodes.InvalidFormat, _l["signup.subdomainInvalidFormat"]);
+        }
+
+        if (ReservedSubdomainPolicy.IsReserved(normalizedSubdomain, _configuration))
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["tenant.reservedCode", new { code = normalizedCode }]
+            );
         }
 
         var tenant = new Identity.Domain.Entities.Tenant
         {
             Id = Guid.NewGuid(),
             Name = request.Name,
-            Code = request.Code.ToUpperInvariant(),
+            Code = normalizedCode,
             Description = request.Description,
             Address = request.Address,
             CountryCode = request.CountryCode?.ToUpperInvariant(),
@@ -131,11 +153,27 @@ public sealed partial class CreateTenantCommandHandler
             return parentResolution.Error;
         }
 
+        if (await _tenantRepository.CodeExistsAsync(normalizedCode, null, ct))
+        {
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("tenant"));
+        }
+
+        if (
+            _tenantDomainRepository is not null
+            && await _tenantDomainRepository.DomainExistsAsync(
+                $"{normalizedSubdomain}.{_tenancySettings.PlatformDomain}",
+                ct: ct
+            )
+        )
+        {
+            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("tenant"));
+        }
+
         var resolvedParentId = parentResolution.Value;
         var rawToken = GenerateSecureToken();
         var tokenHash = HashToken(rawToken);
         var tokenExpiry = DateTime.UtcNow.AddHours(24);
-        var adminUsername = ResolveAdminUsername(request);
+        var adminUsername = ResolveAdminUsername(request, normalizedSubdomain);
 
         var persistResult = await PersistTenantGraphAsync(
             request,
@@ -150,6 +188,8 @@ public sealed partial class CreateTenantCommandHandler
         {
             return persistResult.Error;
         }
+
+        _catalogInvalidator?.InvalidateTenantActivity();
 
         return await ExecutePostCommitStepsAsync(
             request,

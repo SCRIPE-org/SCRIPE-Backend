@@ -26,6 +26,8 @@ public class PluginsStartupSeeder(ILogger<PluginsStartupSeeder> logger) : IModul
             logger.LogInformation("Applying pending Plugins migrations...");
             await context.Database.MigrateAsync(ct);
         }
-        logger.LogInformation("Plugins schema migration complete ✅ (module business data deferred)");
+        logger.LogInformation(
+            "Plugins schema migration complete ✅ (module business data deferred)"
+        );
     }
 }

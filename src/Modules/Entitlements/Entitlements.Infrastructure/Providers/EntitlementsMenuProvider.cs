@@ -53,7 +53,7 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                         Route: "/entitlements/billing-hub",
                         Icon: "LayoutDashboard",
                         SortOrder: 1,
-                        Resource: "billing",
+                        Resource: "billing.manage",
                         RequiresPlatformContext: true
                     ),
                     new(
@@ -139,7 +139,7 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                         Route: "/payment-gateways",
                         Icon: "WalletCards",
                         SortOrder: 1,
-                        Resource: "payment_gateways",
+                        Resource: "payment_gateways.manage",
                         RequiresPlatformContext: true
                     ),
                     new(

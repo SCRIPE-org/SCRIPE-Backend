@@ -13,7 +13,7 @@ public sealed class UpdateMenuItemCommandValidator : AbstractValidator<UpdateMen
     public UpdateMenuItemCommandValidator()
     {
         RuleFor(v => v.Id).NotEmpty();
-        RuleFor(v => v.Slug).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Slug).NotEmpty().MaximumLength(100);
         RuleFor(v => v.NameEn).NotEmpty().MaximumLength(200);
         RuleFor(v => v.NameAr).NotEmpty().MaximumLength(200);
         RuleFor(v => v.Href).MaximumLength(200).When(v => v.Href != null);

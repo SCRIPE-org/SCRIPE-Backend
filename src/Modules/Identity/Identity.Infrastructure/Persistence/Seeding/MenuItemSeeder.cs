@@ -96,6 +96,66 @@ public static partial class MenuItemSeeder
 
         // Targeted migration: safely retire legacy venue menu items in venue workspace (Phase 2)
         await RetireLegacyVenueMenuItemsAsync(context, logger, ct);
+
+        // Targeted migration: retire legacy my-subscription / my-plan items and migrate role landing targets
+        await RetireLegacyMyAccountMenuItemsAsync(context, logger, ct);
+    }
+
+    /// <summary>
+    /// Idempotently migrates any <see cref="Role.DefaultLandingTarget"/> pointing to a retired
+    /// system menu slug (<c>menu:{oldSlug}</c>) to <paramref name="replacementTarget"/>.
+    /// </summary>
+    internal static async Task MigrateRetiredLandingTargetsAsync(
+        IdentityDbContext context,
+        string oldSlug,
+        string? replacementTarget,
+        ILogger logger,
+        CancellationToken ct = default
+    )
+    {
+        if (string.IsNullOrWhiteSpace(oldSlug))
+            return;
+
+        var oldTarget = $"menu:{oldSlug.Trim().ToLowerInvariant()}";
+        var normalizedReplacement = string.IsNullOrWhiteSpace(replacementTarget)
+            ? null
+            : replacementTarget.Trim().ToLowerInvariant();
+        var canRetainEnforcement =
+            normalizedReplacement is not null
+            && normalizedReplacement != "default"
+            && normalizedReplacement != "hub";
+
+        var affectedRoles = await context
+            .Roles.IgnoreQueryFilters()
+            .Where(r =>
+                !r.IsDeleted
+                && r.DefaultLandingTarget != null
+                && r.DefaultLandingTarget.ToLower() == oldTarget
+            )
+            .ToListAsync(ct);
+
+        if (affectedRoles.Count == 0)
+            return;
+
+        var now = DateTime.UtcNow;
+        foreach (var role in affectedRoles)
+        {
+            role.DefaultLandingTarget = normalizedReplacement;
+            if (!canRetainEnforcement)
+            {
+                role.IsLandingEnforced = false;
+            }
+            role.ModifiedAt = now;
+            role.AdvanceRowVersion();
+        }
+
+        await context.SaveChangesAsync(ct);
+        logger.LogInformation(
+            "Migrated {Count} role landing target(s) from retired slug '{OldTarget}' to '{ReplacementTarget}'.",
+            affectedRoles.Count,
+            oldTarget,
+            normalizedReplacement ?? "<default>"
+        );
     }
 
     // ── Counter class (ref ints not allowed in async methods in C#) ──

@@ -1,7 +1,9 @@
 // FILE-EXCEPTION: file length
 
+using Core.Application.Abstractions;
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Entities;
+using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -13,8 +15,46 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 /// </summary>
 public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISubscriptionRepository
 {
-    public SubscriptionRepository(EntitlementsDbContext context)
-        : base(context) { }
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
+
+    /// <summary>
+    /// Initializes a new instance of <see cref="SubscriptionRepository"/>.
+    /// </summary>
+    /// <param name="context">Entitlements database context.</param>
+    /// <param name="tenantInfoResolver">Optional cross-module resolver used to exclude internal tenants from commercial subscription metrics.</param>
+    public SubscriptionRepository(
+        EntitlementsDbContext context,
+        ITenantInfoResolver? tenantInfoResolver = null
+    )
+        : base(context)
+    {
+        _tenantInfoResolver = tenantInfoResolver;
+    }
+
+    private async Task<List<Guid>> GetInternalIdsListAsync(CancellationToken ct)
+    {
+        if (_tenantInfoResolver == null)
+            return [];
+
+        var ids = await _tenantInfoResolver.GetInternalTenantIdsAsync(ct);
+        return ids.Count == 0 ? [] : ids.ToList();
+    }
+
+    private async Task<IQueryable<TenantSubscription>> CommercialSubscriptionsQueryAsync(
+        CancellationToken ct
+    )
+    {
+        var internalIds = await GetInternalIdsListAsync(ct);
+        var query = AsNoTrackingIgnoreFilters()
+            .Where(s =>
+                !s.IsDeleted && (s.Edition == null || s.Edition.Scope != EditionScope.Internal)
+            );
+
+        if (internalIds.Count > 0)
+            query = query.Where(s => !internalIds.Contains(s.TenantId));
+
+        return query;
+    }
 
     /// <inheritdoc />
     public async Task<TenantSubscription?> GetActiveBaseAsync(
@@ -247,11 +287,11 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
         CancellationToken ct = default
     )
     {
-        return await AsNoTrackingIgnoreFilters()
+        var baseQuery = await CommercialSubscriptionsQueryAsync(ct);
+        return await baseQuery
             .Include(s => s.Edition)
             .Where(s =>
-                (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing)
-                && !s.IsDeleted
+                s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing
             )
             .ToListAsync(ct);
     }
@@ -281,9 +321,9 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
         CancellationToken ct = default
     )
     {
-        return await AsNoTrackingIgnoreFilters()
+        var baseQuery = await CommercialSubscriptionsQueryAsync(ct);
+        return await baseQuery
             .Include(s => s.Edition)
-            .Where(s => !s.IsDeleted)
             .OrderByDescending(s => s.CreatedAt)
             .ToListAsync(ct);
     }
@@ -305,29 +345,27 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
     /// <inheritdoc />
     public async Task<int> CountActiveAsync(Guid? tenantId = null, CancellationToken ct = default)
     {
-        return await AsNoTrackingIgnoreFilters()
-            .CountAsync(
-                s =>
-                    s.Status == SubscriptionStatus.Active
-                    && s.IsActive
-                    && !s.IsDeleted
-                    && (!tenantId.HasValue || s.TenantId == tenantId.Value),
-                ct
-            );
+        var baseQuery = await CommercialSubscriptionsQueryAsync(ct);
+        return await baseQuery.CountAsync(
+            s =>
+                s.Status == SubscriptionStatus.Active
+                && s.IsActive
+                && (!tenantId.HasValue || s.TenantId == tenantId.Value),
+            ct
+        );
     }
 
     /// <inheritdoc />
     public async Task<int> CountTrialingAsync(Guid? tenantId = null, CancellationToken ct = default)
     {
-        return await AsNoTrackingIgnoreFilters()
-            .CountAsync(
-                s =>
-                    s.Status == SubscriptionStatus.Trialing
-                    && s.IsActive
-                    && !s.IsDeleted
-                    && (!tenantId.HasValue || s.TenantId == tenantId.Value),
-                ct
-            );
+        var baseQuery = await CommercialSubscriptionsQueryAsync(ct);
+        return await baseQuery.CountAsync(
+            s =>
+                s.Status == SubscriptionStatus.Trialing
+                && s.IsActive
+                && (!tenantId.HasValue || s.TenantId == tenantId.Value),
+            ct
+        );
     }
 
     /// <inheritdoc />
@@ -337,15 +375,14 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
         CancellationToken ct = default
     )
     {
-        return await AsNoTrackingIgnoreFilters()
-            .CountAsync(
-                s =>
-                    s.Status == SubscriptionStatus.Canceled
-                    && s.ModifiedAt >= since
-                    && !s.IsDeleted
-                    && (!tenantId.HasValue || s.TenantId == tenantId.Value),
-                ct
-            );
+        var baseQuery = await CommercialSubscriptionsQueryAsync(ct);
+        return await baseQuery.CountAsync(
+            s =>
+                s.Status == SubscriptionStatus.Canceled
+                && s.ModifiedAt >= since
+                && (!tenantId.HasValue || s.TenantId == tenantId.Value),
+            ct
+        );
     }
 
     /// <inheritdoc />
@@ -354,23 +391,23 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
         CancellationToken ct = default
     )
     {
+        var baseQuery = await CommercialSubscriptionsQueryAsync(ct);
+
         // SQL-level aggregation: Monthly at face value + Yearly / 12
-        var monthlySum = await AsNoTrackingIgnoreFilters()
+        var monthlySum = await baseQuery
             .Where(s =>
                 s.Status == SubscriptionStatus.Active
                 && s.IsActive
                 && s.Type == SubscriptionType.Monthly
-                && !s.IsDeleted
                 && (!tenantId.HasValue || s.TenantId == tenantId.Value)
             )
             .SumAsync(s => s.TotalAmount, ct);
 
-        var yearlySum = await AsNoTrackingIgnoreFilters()
+        var yearlySum = await baseQuery
             .Where(s =>
                 s.Status == SubscriptionStatus.Active
                 && s.IsActive
                 && s.Type == SubscriptionType.Yearly
-                && !s.IsDeleted
                 && (!tenantId.HasValue || s.TenantId == tenantId.Value)
             )
             .SumAsync(s => s.TotalAmount, ct);
@@ -383,8 +420,9 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
         IReadOnlyList<(Guid EditionId, int Count, decimal Revenue)>
     > GetEditionBreakdownAsync(CancellationToken ct = default)
     {
-        var groups = await AsNoTrackingIgnoreFilters()
-            .Where(s => s.Status == SubscriptionStatus.Active && s.IsActive && !s.IsDeleted)
+        var baseQuery = await CommercialSubscriptionsQueryAsync(ct);
+        var groups = await baseQuery
+            .Where(s => s.Status == SubscriptionStatus.Active && s.IsActive)
             .GroupBy(s => s.EditionId)
             .Select(g => new
             {
@@ -413,8 +451,9 @@ public class SubscriptionRepository : Repository<TenantSubscription, Guid>, ISub
             DateTimeKind.Utc
         ).AddMonths(-(months - 1));
 
-        var groups = await AsNoTrackingIgnoreFilters()
-            .Where(s => s.StartDate >= cutoff && !s.IsDeleted)
+        var baseQuery = await CommercialSubscriptionsQueryAsync(ct);
+        var groups = await baseQuery
+            .Where(s => s.StartDate >= cutoff)
             .GroupBy(s => new { s.StartDate.Year, s.StartDate.Month })
             .Select(g => new
             {

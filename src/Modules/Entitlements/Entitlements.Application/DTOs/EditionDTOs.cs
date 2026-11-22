@@ -1,9 +1,6 @@
 ﻿namespace Entitlements.Application.DTOs;
 
 /// <summary>Response DTO for edition details (includes full prices array).</summary>
-/// <summary>
-/// Represents the EditionResponse type.
-/// </summary>
 public sealed record EditionResponse(
     string Id,
     string Name,
@@ -43,13 +40,12 @@ public sealed record EditionResponse(
     bool IsSelfServiceEnabled,
     bool IsContactSalesOnly,
     /// <summary>True when the edition has no billing cycles enabled — it is permanently free.</summary>
-    bool IsFree
+    bool IsFree,
+    /// <summary>Scope of the edition: "Commercial" or "Internal".</summary>
+    string Scope = "Commercial"
 );
 
 /// <summary>Response DTO for edition list items.</summary>
-/// <summary>
-/// Represents the EditionListResponse type.
-/// </summary>
 public sealed record EditionListResponse(
     string Id,
     string Name,
@@ -77,13 +73,12 @@ public sealed record EditionListResponse(
     bool IsSelfServiceEnabled,
     bool IsContactSalesOnly,
     /// <summary>True when the edition has no billing cycles enabled — it is permanently free.</summary>
-    bool IsFree
+    bool IsFree,
+    /// <summary>Scope of the edition: "Commercial" or "Internal".</summary>
+    string Scope = "Commercial"
 );
 
 /// <summary>DTO for a single feature value within an edition.</summary>
-/// <summary>
-/// Represents the EditionFeatureDto type.
-/// </summary>
 public sealed record EditionFeatureDto(
     string FeatureId,
     string FeatureName,

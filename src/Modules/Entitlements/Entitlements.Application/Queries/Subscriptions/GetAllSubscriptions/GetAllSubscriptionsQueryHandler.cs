@@ -5,6 +5,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Subscriptions.GetAllSubscriptions;
+using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Subscriptions.GetAllSubscriptions;
@@ -36,7 +37,12 @@ public sealed class GetAllSubscriptionsQueryHandler
         CancellationToken ct
     )
     {
-        var subscriptions = await _subscriptionRepo.GetAllSubscriptionsAsync(ct);
+        var internalIds = await _tenantInfoResolver.GetInternalTenantIdsAsync(ct);
+        var subscriptions = (await _subscriptionRepo.GetAllSubscriptionsAsync(ct))
+            .Where(s =>
+                s.Edition?.Scope != EditionScope.Internal && !internalIds.Contains(s.TenantId)
+            )
+            .ToList();
 
         // Batch-resolve tenant names to avoid N+1
         var tenantIds = subscriptions.Select(s => s.TenantId).Distinct().ToList();

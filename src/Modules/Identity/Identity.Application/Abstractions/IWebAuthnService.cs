@@ -10,6 +10,11 @@ public interface IWebAuthnService
     /// <summary>
     /// Begin a registration ceremony using default attachment policy.
     /// </summary>
+    /// <param name="adminId">Unique identifier of the admin registering a credential.</param>
+    /// <param name="userName">Account username or email passed as the WebAuthn user name.</param>
+    /// <param name="displayName">Human-readable WebAuthn display name.</param>
+    /// <param name="existingCredentialIds">Credential identifiers already registered to exclude from re-registration.</param>
+    /// <returns>The client registration options DTO and the generated challenge bytes.</returns>
     Task<(RegistrationOptionsDto Options, byte[] Challenge)> BeginRegistrationAsync(
         Guid adminId,
         string userName,
@@ -22,6 +27,14 @@ public interface IWebAuthnService
     /// (<c>platform</c>, <c>hybrid</c>, or <c>cross-platform</c>) and origin binding,
     /// returning serialized <c>CredentialCreateOptions</c> JSON for atomic replay-safe verification.
     /// </summary>
+    /// <param name="adminId">Unique identifier of the admin registering a credential.</param>
+    /// <param name="userName">Account username or email passed as the WebAuthn user name.</param>
+    /// <param name="displayName">Human-readable WebAuthn display name.</param>
+    /// <param name="existingCredentialIds">Credential identifiers already registered to exclude from re-registration.</param>
+    /// <param name="mode">Optional authenticator attachment mode (<c>platform</c>, <c>hybrid</c>, or <c>cross-platform</c>).</param>
+    /// <param name="origin">Optional explicit ceremony origin override; falls back to validated HTTP request headers when omitted.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Structured begin result with client options, raw challenge, serialized options JSON, canonical mode, and resolved origin.</returns>
     Task<PasskeyRegistrationBeginResult> BeginRegistrationWithModeAsync(
         Guid adminId,
         string userName,
@@ -35,6 +48,10 @@ public interface IWebAuthnService
     /// <summary>
     /// Complete a registration ceremony from stored challenge bytes.
     /// </summary>
+    /// <param name="challenge">Raw challenge bytes previously issued to the client.</param>
+    /// <param name="attestationObjectBase64">Base64url-encoded authenticator attestation object.</param>
+    /// <param name="clientDataJsonBase64">Base64url-encoded WebAuthn clientDataJSON payload.</param>
+    /// <returns>Verified credential ID, COSE public key bytes, initial signature counter, and discoverable credential flag.</returns>
     Task<(
         byte[] CredentialId,
         byte[] PublicKey,
@@ -50,6 +67,15 @@ public interface IWebAuthnService
     /// Complete a registration ceremony against the exact server-stored <c>CredentialCreateOptions</c> JSON
     /// using <c>Fido2NetLib</c> and return full credential metadata (AAGUID, DeviceType, IsBackedUp, Transports).
     /// </summary>
+    /// <param name="optionsJson">Server-stored serialized <c>CredentialCreateOptions</c> JSON.</param>
+    /// <param name="credentialId">Optional client-reported raw credential ID; extracted from attestation authData when null.</param>
+    /// <param name="attestationObjectBase64">Base64url-encoded authenticator attestation object.</param>
+    /// <param name="clientDataJsonBase64">Base64url-encoded WebAuthn clientDataJSON payload.</param>
+    /// <param name="clientTransports">Optional authenticator transports reported by the browser credential API.</param>
+    /// <param name="isCredentialUnique">Optional asynchronous uniqueness callback confirming the credential ID is unused.</param>
+    /// <param name="expectedOrigin">Optional server-bound expected ceremony origin from challenge creation.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Full verified passkey attestation metadata including public key, AAGUID, device type, backup flag, and transports.</returns>
     Task<PasskeyAttestationVerificationResult> CompleteRegistrationWithOptionsAsync(
         string optionsJson,
         byte[]? credentialId,
@@ -64,6 +90,8 @@ public interface IWebAuthnService
     /// <summary>
     /// Begin an authentication ceremony using default request context.
     /// </summary>
+    /// <param name="allowedCredentials">Optional credential descriptors restricting eligible authenticators; <see langword="null"/> for discoverable login.</param>
+    /// <returns>The client assertion options DTO and generated challenge bytes.</returns>
     Task<(AuthenticationOptionsDto Options, byte[] Challenge)> BeginAuthenticationAsync(
         IReadOnlyList<(byte[] CredentialId, string? Transports)>? allowedCredentials
     );
@@ -72,6 +100,10 @@ public interface IWebAuthnService
     /// Begin an authentication or biometric sudo assertion ceremony, returning serialized
     /// <c>AssertionOptions</c> JSON bound to allowed credentials and resolved origin.
     /// </summary>
+    /// <param name="allowedCredentials">Optional credential descriptors restricting eligible authenticators; <see langword="null"/> for discoverable login.</param>
+    /// <param name="origin">Optional explicit ceremony origin override; falls back to validated HTTP request headers when omitted.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Structured begin result containing client options, raw challenge, serialized options JSON, and resolved origin.</returns>
     Task<PasskeyAuthenticationBeginResult> BeginAuthenticationWithOptionsAsync(
         IReadOnlyList<(byte[] CredentialId, string? Transports)>? allowedCredentials,
         string? origin = null,
@@ -81,6 +113,14 @@ public interface IWebAuthnService
     /// <summary>
     /// Verify an authentication assertion using reconstructed options bound to the challenge bytes.
     /// </summary>
+    /// <param name="challenge">Raw challenge bytes previously issued to the client.</param>
+    /// <param name="credentialId">Raw credential identifier asserted by the authenticator.</param>
+    /// <param name="publicKey">Stored COSE public key bytes for signature verification.</param>
+    /// <param name="storedSignCount">Last persisted signature counter used for clone detection.</param>
+    /// <param name="authenticatorDataBase64">Base64url-encoded WebAuthn authenticatorData bytes.</param>
+    /// <param name="clientDataJsonBase64">Base64url-encoded WebAuthn clientDataJSON payload.</param>
+    /// <param name="signatureBase64">Base64url-encoded assertion signature.</param>
+    /// <returns>Verified credential ID, updated signature counter, and optional user handle bytes.</returns>
     Task<(byte[] CredentialId, uint NewSignCount, byte[]? UserHandle)> VerifyAssertionAsync(
         byte[] challenge,
         byte[] credentialId,
@@ -96,6 +136,18 @@ public interface IWebAuthnService
     /// <c>AssertionOptions</c> JSON via <c>Fido2NetLib</c>, enforcing origin, RP ID, UV flag,
     /// credential ownership, signature, and clone/signature-counter checks.
     /// </summary>
+    /// <param name="optionsJson">Server-stored serialized <c>AssertionOptions</c> JSON.</param>
+    /// <param name="credentialId">Raw credential identifier asserted by the authenticator.</param>
+    /// <param name="publicKey">Stored COSE public key bytes for signature verification.</param>
+    /// <param name="storedSignCount">Last persisted signature counter used for clone detection.</param>
+    /// <param name="authenticatorDataBase64">Base64url-encoded WebAuthn authenticatorData bytes.</param>
+    /// <param name="clientDataJsonBase64">Base64url-encoded WebAuthn clientDataJSON payload.</param>
+    /// <param name="signatureBase64">Base64url-encoded assertion signature.</param>
+    /// <param name="userHandle">Optional WebAuthn <c>userHandle</c> returned by discoverable credentials.</param>
+    /// <param name="isUserHandleOwner">Optional callback verifying credential ownership against the asserted user handle.</param>
+    /// <param name="expectedOrigin">Optional server-bound expected ceremony origin from challenge creation.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Verified assertion result including credential ID, updated signature counter, user handle, and backup flag.</returns>
     Task<PasskeyAssertionVerificationResult> VerifyAssertionWithOptionsAsync(
         string optionsJson,
         byte[] credentialId,

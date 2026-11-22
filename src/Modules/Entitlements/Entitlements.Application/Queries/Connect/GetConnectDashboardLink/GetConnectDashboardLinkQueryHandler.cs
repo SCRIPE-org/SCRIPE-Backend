@@ -20,18 +20,21 @@ public sealed class GetConnectDashboardLinkQueryHandler
     private readonly IStripeConnectService _connectService;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _localizer;
+    private readonly ITenantInfoResolver _tenantInfoResolver;
 
     public GetConnectDashboardLinkQueryHandler(
         ITenantStripeAccountRepository accountRepo,
         IStripeConnectService connectService,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ITenantInfoResolver tenantInfoResolver
     )
     {
         _accountRepo = accountRepo;
         _connectService = connectService;
         _idEncryption = idEncryption;
         _localizer = localizer;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result<string>> Handle(
@@ -43,6 +46,15 @@ public sealed class GetConnectDashboardLinkQueryHandler
         if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return Error.Validation(_localizer["stripeConnect.invalidTenantId"]);
         var tenantId = decryptedTenantId.Value;
+
+        var tenantInfo = await _tenantInfoResolver.GetByIdAsync(tenantId, ct);
+        if (tenantInfo == null)
+            return Error.NotFound(ErrorCodes.NotFound, _localizer["stripeConnect.tenantNotFound"]);
+        if (tenantInfo.IsInternal)
+            return Error.Forbidden(
+                "connect.internalTenantNotEligible",
+                _localizer["stripeConnect.internalTenantNotEligible"]
+            );
 
         var account = await _accountRepo.GetByTenantIdAsync(tenantId, ct);
         if (account == null)

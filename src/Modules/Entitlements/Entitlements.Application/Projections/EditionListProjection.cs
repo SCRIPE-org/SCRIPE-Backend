@@ -3,6 +3,7 @@ using AstraFlow.Mapper;
 using Core.Domain.Enums;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Entities;
+using Entitlements.Domain.Enums;
 
 namespace Entitlements.Application.Projections;
 
@@ -19,6 +20,7 @@ namespace Entitlements.Application.Projections;
 /// </summary>
 public sealed class EditionListProjection : IProjection<Edition, EditionListResponse>
 {
+    /// <summary>Gets the EF Core translatable expression projecting an <see cref="Edition"/> into an <see cref="EditionListResponse"/>.</summary>
     public Expression<Func<Edition, EditionListResponse>> Expression =>
         e => new EditionListResponse(
             e.Id.ToString(),
@@ -52,7 +54,15 @@ public sealed class EditionListProjection : IProjection<Edition, EditionListResp
             e.MaxActiveSubscriptions,
             e.IsSelfServiceEnabled,
             e.IsContactSalesOnly,
-            // IsFree = edition has no billing cycles (permanently free)
-            !e.AllowTrial && !e.AllowMonthly && !e.AllowYearly && !e.AllowLifetime
+            // IsFree = commercial edition with no billing cycles and not contact-sales-only
+            e.Scope != EditionScope.Internal
+                && !e.AllowTrial
+                && !e.AllowMonthly
+                && !e.AllowYearly
+                && !e.AllowLifetime
+                && !e.IsContactSalesOnly,
+            e.Scope == EditionScope.Internal
+                ? nameof(EditionScope.Internal)
+                : nameof(EditionScope.Commercial)
         );
 }

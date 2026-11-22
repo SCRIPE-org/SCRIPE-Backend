@@ -24,7 +24,8 @@ public class WorkItemRepository : Repository<Entity, Guid>, IWorkItemRepository
         int pageSize,
         string? search = null,
         string? ownerEntityTypeKey = null,
-        CancellationToken ct = default
+        CancellationToken ct = default,
+        Guid? scopedActorId = null
     )
     {
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
@@ -45,6 +46,17 @@ public class WorkItemRepository : Repository<Entity, Guid>, IWorkItemRepository
         if (!string.IsNullOrEmpty(search))
         {
             query = query.Where(new WorkItemSearchSpec(search));
+        }
+
+        if (scopedActorId.HasValue)
+        {
+            var actorId = scopedActorId.Value;
+            if (actorId == Guid.Empty)
+            {
+                return ([], 0);
+            }
+
+            query = query.Where(e => e.AssignedToId == actorId || e.CreatedBy == actorId);
         }
 
         var totalCount = await query.CountAsync(ct);

@@ -29,6 +29,7 @@ public sealed class RemoveTenantDomainCommandHandler
     private readonly ILocalizer _l;
     private readonly ICurrentUser? _currentUser;
     private readonly IDataScopeService? _dataScopeService;
+    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RemoveTenantDomainCommandHandler"/> class.
@@ -39,7 +40,8 @@ public sealed class RemoveTenantDomainCommandHandler
         IIdEncryptionService idEncryption,
         ILocalizer l,
         ICurrentUser? currentUser = null,
-        IDataScopeService? dataScopeService = null
+        IDataScopeService? dataScopeService = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _domainRepo = domainRepo;
@@ -48,6 +50,7 @@ public sealed class RemoveTenantDomainCommandHandler
         _l = l;
         _currentUser = currentUser;
         _dataScopeService = dataScopeService;
+        _tenantRepository = tenantRepository;
     }
 
     /// <summary>
@@ -98,6 +101,14 @@ public sealed class RemoveTenantDomainCommandHandler
         var domain = await _domainRepo.GetByIdAsync(domainId, ct: ct);
         if (domain == null || domain.TenantId != tenantId)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("domain"));
+
+        var owningTenant = _tenantRepository is null
+            ? null
+            : await _tenantRepository.GetByIdAsync(tenantId, ct);
+        var isInternalTenant = owningTenant?.IsInternal == true;
+
+        if (isInternalTenant && (domain.Type == "auto" || domain.IsPrimary))
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["tenant.internalDomainProtected"]);
 
         // Prevent removing auto-generated domains
         if (domain.Type == "auto")

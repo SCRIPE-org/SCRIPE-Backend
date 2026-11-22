@@ -102,7 +102,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
             Id = Guid.NewGuid(),
             AdminId = adminId,
             TenantId = tenantId,
-            SchemaVersion = 4,
+            SchemaVersion = 5,
             ThemeMode = "dark",
             AccentHue = "lime",
             InterfaceDensity = "comfortable",

@@ -23,7 +23,7 @@ public sealed class CRMMenuProviderTests
         ws.Key.Should().Be("crm");
         ws.NameEn.Should().Be("CRM");
         ws.NameAr.Should().Be("إدارة علاقات العملاء");
-        ws.Icon.Should().Be("LayoutGrid");
+        ws.Icon.Should().Be("Handshake");
         ws.SortOrder.Should().Be(10);
         ws.ColorHue.Should().Be(249);
         ws.ColorChroma.Should().Be(0.18);

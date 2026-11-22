@@ -42,5 +42,18 @@ public sealed class UpdateAccountPreferencesCommandValidator
                     .WithMessage("Invalid toast position option.");
             }
         );
+        When(
+            v =>
+                v.Payload != null
+                && !v.Payload.ClearStartupTarget
+                && v.Payload.StartupTarget != null,
+            () =>
+            {
+                RuleFor(v => v.Payload!.StartupTarget!)
+                    .MaximumLength(Identity.Application.Services.LandingTargetParser.MaxTokenLength)
+                    .Must(Identity.Application.Services.LandingTargetParser.IsSyntaxValid)
+                    .WithMessage("Invalid startup target format.");
+            }
+        );
     }
 }

@@ -1,3 +1,4 @@
+using Core.Infrastructure.Security;
 using Microsoft.AspNetCore.Http;
 
 namespace API.Extensions;
@@ -53,16 +54,17 @@ internal static class SudoCookieExtensions
 
     private static CookieOptions BuildSudoCookieOptions(HttpContext httpContext)
     {
-        var env = httpContext.RequestServices?.GetService<IWebHostEnvironment>();
+        var env =
+            (IHostEnvironment?)httpContext.RequestServices?.GetService<IWebHostEnvironment>()
+            ?? httpContext.RequestServices?.GetService<IHostEnvironment>();
         var isDevelopment = env?.IsDevelopment() ?? !httpContext.Request.IsHttps;
 
-        // Match CookieAuthMiddleware: Lax over HTTP localhost dev, None+Secure when SPA/API are cross-origin HTTPS.
-        return new CookieOptions
-        {
-            HttpOnly = true,
-            Secure = !isDevelopment || httpContext.Request.IsHttps,
-            SameSite = isDevelopment ? SameSiteMode.Lax : SameSiteMode.None,
-            Path = SudoCookiePath,
-        };
+        // Match CookieAuthMiddleware: Lax over HTTP localhost dev, None+Secure on *.localhost dev subdomains or cross-origin HTTPS.
+        return AuthCookiePolicy.CreateHttpOnlyCookieOptions(
+            httpContext,
+            isDevelopment,
+            path: SudoCookiePath,
+            preserveHttpsSecureInDev: true
+        );
     }
 }

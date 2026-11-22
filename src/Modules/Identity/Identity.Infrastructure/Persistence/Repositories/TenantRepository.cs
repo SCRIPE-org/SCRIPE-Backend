@@ -1,6 +1,7 @@
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Identity.Domain.Entities;
+using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 using Identity.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
@@ -151,5 +152,66 @@ public partial class TenantRepository : Repository<Tenant, Guid>, ITenantReposit
             .ToListAsync(ct);
 
         return (items, totalCount);
+    }
+
+    /// <summary>
+    /// Searches active, non-suspended customer tenants for commercial onboarding and lookup consumers.
+    /// </summary>
+    public async Task<IReadOnlyList<Tenant>> SearchCustomerTenantsAsync(
+        string? search,
+        int maxResults = 50,
+        CancellationToken ct = default
+    )
+    {
+        var boundedMax = Math.Clamp(maxResults, 1, 100);
+        var query = AsNoTrackingIgnoreFilters()
+            .Where(t =>
+                !t.IsDeleted && t.IsActive && !t.IsSuspended && t.Kind == TenantKind.Customer
+            );
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLowerInvariant();
+            query = query.Where(t =>
+                t.Name.ToLower().Contains(term)
+                || (t.Code != null && t.Code.ToLower().Contains(term))
+                || (t.Description != null && t.Description.ToLower().Contains(term))
+            );
+        }
+
+        return await query
+            .OrderBy(t => t.HierarchyLevel)
+            .ThenBy(t => t.Name)
+            .ThenBy(t => t.Id)
+            .Take(boundedMax)
+            .ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Resolves the default tenant ID for platform superadmin fallback, preferring an active
+    /// non-suspended customer tenant before falling back to any active non-suspended tenant.
+    /// </summary>
+    public async Task<Guid?> GetDefaultCatalogTenantIdAsync(CancellationToken ct = default)
+    {
+        var baseQuery = AsNoTrackingIgnoreFilters()
+            .Where(t => !t.IsDeleted && t.IsActive && !t.IsSuspended);
+
+        var customerId = await baseQuery
+            .Where(t => t.Kind == TenantKind.Customer)
+            .OrderBy(t => t.HierarchyLevel)
+            .ThenBy(t => t.Name)
+            .ThenBy(t => t.Id)
+            .Select(t => (Guid?)t.Id)
+            .FirstOrDefaultAsync(ct);
+
+        if (customerId.HasValue)
+            return customerId;
+
+        return await baseQuery
+            .OrderBy(t => t.HierarchyLevel)
+            .ThenBy(t => t.Name)
+            .ThenBy(t => t.Id)
+            .Select(t => (Guid?)t.Id)
+            .FirstOrDefaultAsync(ct);
     }
 }

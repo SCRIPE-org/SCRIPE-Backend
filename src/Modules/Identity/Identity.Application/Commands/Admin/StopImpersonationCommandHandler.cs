@@ -100,6 +100,25 @@ public sealed class StopImpersonationCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
+        if (
+            originalAdmin.TenantId.HasValue
+            && originalAdmin.Tenant is { } tenant
+            && (!tenant.IsActive || tenant.IsDeleted || tenant.IsSuspended)
+        )
+        {
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
+        }
+
+        if (!originalAdmin.IsActive || originalAdmin.IsDeleted || !originalAdmin.IsAccountActivated)
+        {
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
+        }
+
+        if (originalAdmin.LockoutEnd.HasValue && originalAdmin.LockoutEnd > DateTime.UtcNow)
+        {
+            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
+        }
+
         // 3. Extract token data for the original admin
         var tokenData = _adminSecurityService.ExtractTokenData(originalAdmin);
 

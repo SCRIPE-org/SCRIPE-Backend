@@ -18,6 +18,7 @@ public partial class IdentityDevDataSeeder
     )
     {
         var tenantDefinitions = GetTenantDefinitions();
+        var platformSuperAdminId = await ResolvePlatformSuperAdminIdAsync(context, ct);
 
         foreach (var def in tenantDefinitions)
         {
@@ -144,7 +145,7 @@ public partial class IdentityDevDataSeeder
                     IsVerified = true,
                     VerificationToken = $"nxr_{Guid.NewGuid():N}",
                     VerifiedAt = DateTime.UtcNow.AddMonths(-9),
-                    CreatedBy = DevSeedConstants.PlatformSuperAdminId,
+                    CreatedBy = platformSuperAdminId == Guid.Empty ? null : platformSuperAdminId,
                     CreatedAt = DateTime.UtcNow.AddMonths(-10),
                 };
                 await context.TenantDomains.AddAsync(tenantDomain, ct);

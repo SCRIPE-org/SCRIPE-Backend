@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Menu;
 using Identity.Domain.Entities;
@@ -21,6 +22,8 @@ public sealed class ToggleWorkspacePinCommandHandler
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IFeatureChecker _featureChecker;
+    private readonly ILocalizer? _l;
+    private readonly INavigationCacheStampService? _navCacheStampService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="ToggleWorkspacePinCommandHandler"/>.
@@ -31,7 +34,9 @@ public sealed class ToggleWorkspacePinCommandHandler
         IAdminWorkspacePinRepository pinRepository,
         IMenuItemRepository menuItemRepository,
         IIdentityUnitOfWork unitOfWork,
-        IFeatureChecker featureChecker
+        IFeatureChecker featureChecker,
+        ILocalizer? localizer = null,
+        INavigationCacheStampService? navCacheStampService = null
     )
     {
         _currentUser = currentUser;
@@ -40,6 +45,8 @@ public sealed class ToggleWorkspacePinCommandHandler
         _menuItemRepository = menuItemRepository;
         _unitOfWork = unitOfWork;
         _featureChecker = featureChecker;
+        _l = localizer;
+        _navCacheStampService = navCacheStampService;
     }
 
     /// <summary>
@@ -55,6 +62,15 @@ public sealed class ToggleWorkspacePinCommandHandler
             return Error.Forbidden(
                 "auth.notAuthenticated",
                 "You must be authenticated to pin workspaces."
+            );
+
+        if (_currentUser.IsImpersonating)
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                ResolveText(
+                    "auth.impersonationWriteForbidden",
+                    "Pinned workspaces cannot be modified while impersonating another admin."
+                )
             );
 
         // 1. Validate the workspace exists
@@ -131,16 +147,38 @@ public sealed class ToggleWorkspacePinCommandHandler
                 );
         }
 
-        // 3. Check current pin state (scoped to current tenant context)
+        // 3. Check current pin state including soft-deleted rows (scoped to current tenant context)
         var tenantContext = _currentUser.TenantId;
-        var existingPin = await _pinRepository.GetAsync(adminId, tenantContext, workspace.Id, ct);
+        var existingPin = await _pinRepository.GetIncludingDeletedAsync(
+            adminId,
+            tenantContext,
+            workspace.Id,
+            ct
+        );
 
-        if (existingPin != null)
+        if (existingPin is { IsDeleted: false })
         {
-            // Unpin — hard delete (pins are ephemeral preferences, not business data)
+            // Unpin — soft-deleted by BaseDbContext on SaveChangesAsync
             _pinRepository.Remove(existingPin);
             await _unitOfWork.SaveChangesAsync(ct);
+            if (_navCacheStampService is not null)
+                await _navCacheStampService.BumpUserAsync(adminId, ct);
             return new TogglePinResponse(IsPinned: false, PinSortOrder: null);
+        }
+
+        if (existingPin is { IsDeleted: true })
+        {
+            // Re-pin — reactivate soft-deleted row in place to satisfy unique index
+            var reactivateSortOrder = await _pinRepository.GetNextSortOrderAsync(
+                adminId,
+                tenantContext,
+                ct
+            );
+            existingPin.Reactivate(reactivateSortOrder);
+            await _unitOfWork.SaveChangesAsync(ct);
+            if (_navCacheStampService is not null)
+                await _navCacheStampService.BumpUserAsync(adminId, ct);
+            return new TogglePinResponse(IsPinned: true, PinSortOrder: reactivateSortOrder);
         }
 
         // Pin — get next sort order and create the pin (scoped to tenant context)
@@ -151,6 +189,8 @@ public sealed class ToggleWorkspacePinCommandHandler
         {
             await _pinRepository.AddAsync(newPin, ct);
             await _unitOfWork.SaveChangesAsync(ct);
+            if (_navCacheStampService is not null)
+                await _navCacheStampService.BumpUserAsync(adminId, ct);
         }
         catch (Exception ex) when (IsDuplicateKeyException(ex))
         {
@@ -195,5 +235,18 @@ public sealed class ToggleWorkspacePinCommandHandler
             current = current.InnerException;
         }
         return false;
+    }
+
+    private string ResolveText(string key, string fallback)
+    {
+        if (_l is null)
+            return fallback;
+
+        var localized = _l[key];
+        return
+            string.IsNullOrWhiteSpace(localized)
+            || string.Equals(localized, key, StringComparison.Ordinal)
+            ? fallback
+            : localized;
     }
 }

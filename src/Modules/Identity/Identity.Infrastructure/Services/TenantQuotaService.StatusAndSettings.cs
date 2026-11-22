@@ -104,12 +104,12 @@ public partial class TenantQuotaService
         CancellationToken ct
     )
     {
-        // Acquire row-level lock to serialize concurrent creates for the same tenant.
-        await _tenantRepository.LockTenantForQuotaAsync(tenantId, ct);
-
         var maxLimit = await GetEffectiveLimitAsync(tenantId, featureName, settingsSelector, ct);
         if (maxLimit == -1)
             return Result.Success();
+
+        // Acquire row-level lock to serialize concurrent creates for the same tenant when a finite limit applies.
+        await _tenantRepository.LockTenantForQuotaAsync(tenantId, ct);
 
         var currentCount = await countAsync(ct);
         if (currentCount >= maxLimit)

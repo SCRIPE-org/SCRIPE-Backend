@@ -27,10 +27,10 @@ public partial class IdentityDevDataSeeder
                     !a.IsDeleted
                     && !a.TenantId.HasValue
                     && (
-                        a.Id == DevSeedConstants.PlatformSuperAdminId
-                        || a.Username == "superadmin"
+                        a.Username == "superadmin"
                         || a.Email == "admin-seif@scripe.org"
                         || a.Email == "superadmin@scripe-dev.local"
+                        || (a.IsSuperAdmin && a.IsProtected)
                     ),
                 ct
             );

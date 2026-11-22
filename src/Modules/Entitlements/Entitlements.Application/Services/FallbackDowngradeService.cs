@@ -25,6 +25,7 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
     private readonly IFeatureOverrideRepository _overrideRepo;
     private readonly IPublisher _publisher;
     private readonly ILogger<FallbackDowngradeService> _logger;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public FallbackDowngradeService(
         ISubscriptionRepository subscriptionRepo,
@@ -34,7 +35,8 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
         ISubscriptionPricingService pricingService,
         IFeatureOverrideRepository overrideRepo,
         IPublisher publisher,
-        ILogger<FallbackDowngradeService> logger
+        ILogger<FallbackDowngradeService> logger,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -45,6 +47,7 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
         _overrideRepo = overrideRepo;
         _publisher = publisher;
         _logger = logger;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result> TryDowngradeToFallbackAsync(
@@ -56,8 +59,13 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
         CancellationToken ct
     )
     {
+        if (await InternalProtectionGuard.IsInternalTenantAsync(tenantId, _tenantInfoResolver, ct))
+            return InternalProtectionGuard.ForbiddenInternalSubscription();
+
         // â”€â”€ Resolve fallback edition â”€â”€
         var edition = await _editionRepo.GetByIdAsync(subscription.EditionId, ct);
+        if (edition?.IsInternal == true)
+            return InternalProtectionGuard.ForbiddenInternalSubscription();
         if (edition?.FallbackEditionId == null)
             return Error.Validation("NO_FALLBACK", "No fallback edition configured");
 

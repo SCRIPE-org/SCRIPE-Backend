@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Entitlements.Application.DTOs;
@@ -17,14 +18,17 @@ public sealed class GetCohortAnalysisQueryHandler
 {
     private readonly IAnalyticsSnapshotRepository _snapshotRepo;
     private readonly IPermissionChecker _permissionChecker;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public GetCohortAnalysisQueryHandler(
         IAnalyticsSnapshotRepository snapshotRepo,
-        IPermissionChecker permissionChecker
+        IPermissionChecker permissionChecker,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _snapshotRepo = snapshotRepo;
         _permissionChecker = permissionChecker;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result<CohortAnalysisResponse>> Handle(
@@ -49,7 +53,13 @@ public sealed class GetCohortAnalysisQueryHandler
         var cohortStart = request.CohortStart ?? now.AddMonths(-12);
         var cohortEnd = request.CohortEnd ?? now;
 
-        var allSnapshots = await _snapshotRepo.GetCohortDataAsync(cohortStart, cohortEnd, ct);
+        var internalIds =
+            _tenantInfoResolver != null
+                ? await _tenantInfoResolver.GetInternalTenantIdsAsync(ct)
+                : new HashSet<Guid>();
+        var allSnapshots = (await _snapshotRepo.GetCohortDataAsync(cohortStart, cohortEnd, ct))
+            .Where(s => !internalIds.Contains(s.TenantId))
+            .ToList();
 
         // Group snapshots by tenant, find each tenant's first active month (cohort month)
         var tenantGroups = allSnapshots

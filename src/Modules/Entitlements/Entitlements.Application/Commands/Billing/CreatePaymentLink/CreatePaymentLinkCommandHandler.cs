@@ -8,6 +8,7 @@ using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Billing.CreatePaymentLink;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -32,6 +33,7 @@ public sealed class CreatePaymentLinkCommandHandler
     private readonly ISubscriptionPricingService _pricingService;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public CreatePaymentLinkCommandHandler(
         IPaymentGatewayResolver gatewayResolver,
@@ -39,7 +41,8 @@ public sealed class CreatePaymentLinkCommandHandler
         ISubscriptionRepository subscriptionRepo,
         ISubscriptionPricingService pricingService,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _gatewayResolver = gatewayResolver;
@@ -48,6 +51,7 @@ public sealed class CreatePaymentLinkCommandHandler
         _pricingService = pricingService;
         _idEncryption = idEncryption;
         _l = localizer;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result<PaymentLinkResponse>> Handle(
@@ -69,10 +73,16 @@ public sealed class CreatePaymentLinkCommandHandler
         var tenantId = decryptedTenantId.Value;
         var editionId = decryptedEditionId.Value;
 
+        if (await InternalProtectionGuard.IsInternalTenantAsync(tenantId, _tenantInfoResolver, ct))
+            return InternalProtectionGuard.ForbiddenInternalSubscription(_l);
+
         // ── Validate edition ──
         var edition = await _editionRepo.GetByIdAsync(editionId, ct);
         if (edition == null || edition.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
+
+        if (edition.IsInternal)
+            return InternalProtectionGuard.ForbiddenEdition(_l);
 
         if (edition.IsRetired)
             return Error.Validation(

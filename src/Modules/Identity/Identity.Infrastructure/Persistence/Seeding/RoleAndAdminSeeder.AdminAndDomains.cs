@@ -1,3 +1,4 @@
+using Core.Domain.ReferenceData;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -21,62 +22,41 @@ public static partial class RoleAndAdminSeeder
         IHostEnvironment? hostEnvironment = null
     )
     {
-        var admin = await context
+        var existingAdmin = await context
             .Admins.IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(
                 a =>
-                    a.Id == Core.Infrastructure.Architecture.DevSeedConstants.PlatformSuperAdminId
-                    || a.Username == "superadmin"
-                    || a.Email == "admin-seif@scripe.org",
+                    a.TenantId == null
+                    && (
+                        a.Username == InternalTenantConstants.PlatformSuperAdminUsername
+                        || a.Email == InternalTenantConstants.PlatformSuperAdminEmail
+                        || (a.IsSuperAdmin && a.IsProtected)
+                    ),
                 ct
             );
 
         Guid adminId;
 
-        if (admin == null)
+        if (existingAdmin == null)
         {
             logger.LogWarning("Super admin user 'superadmin' missing — recreating...");
 
-            var initialPassword =
-                Environment.GetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD")
-                ?? configuration?["SCRIPE_SUPERADMIN_INITIAL_PASSWORD"]
-                ?? configuration?["SeedDatabase:SuperAdminInitialPassword"];
-
-            var usedDevFallback = false;
-            if (string.IsNullOrWhiteSpace(initialPassword))
-            {
-                // SEC-10: fail closed in EVERY non-Development environment (Production, Staging,
-                // UAT, unset). Only an explicit Development host may fall back to the local dev
-                // bootstrap password, and it must force a password change on first sign-in.
-                var envName =
-                    hostEnvironment?.EnvironmentName
-                    ?? configuration?["ASPNETCORE_ENVIRONMENT"]
-                    ?? configuration?["DOTNET_ENVIRONMENT"]
-                    ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
-                    ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT");
-
-                var isDevelopment =
-                    (hostEnvironment?.IsDevelopment() == true)
-                    || string.Equals(envName, "Development", StringComparison.OrdinalIgnoreCase);
-
-                if (!isDevelopment)
-                {
-                    throw new InvalidOperationException(
-                        "Initial SuperAdmin credentials must be configured via environment variable 'SCRIPE_SUPERADMIN_INITIAL_PASSWORD' or 'SeedDatabase:SuperAdminInitialPassword' when seeding a fresh production environment. All non-Development environments (including Staging and UAT) fail closed."
-                    );
-                }
-
-                initialPassword = "P@ssw0rd";
-                usedDevFallback = true;
-            }
+            var (initialPassword, mustChangePassword) =
+                BootstrapCredentialPolicy.ResolveBootstrapPassword(
+                    configuration,
+                    hostEnvironment,
+                    "SCRIPE_SUPERADMIN_INITIAL_PASSWORD",
+                    "SeedDatabase:SuperAdminInitialPassword",
+                    "SuperAdmin"
+                );
 
             var newAdmin = new Admin
             {
-                Id = Core.Infrastructure.Architecture.DevSeedConstants.PlatformSuperAdminId,
-                Username = "superadmin",
+                Id = Guid.NewGuid(),
+                Username = InternalTenantConstants.PlatformSuperAdminUsername,
                 PasswordHash = passwordHasher.Hash(initialPassword),
-                MustChangePassword = usedDevFallback,
+                MustChangePassword = mustChangePassword,
                 FirstName = "Super",
                 LastName = "Admin",
                 IsActive = true,
@@ -84,7 +64,7 @@ public static partial class RoleAndAdminSeeder
                 TenantId = null,
                 IsSuperAdmin = true,
                 IsProtected = true,
-                Email = "admin-seif@scripe.org",
+                Email = InternalTenantConstants.PlatformSuperAdminEmail,
                 PhoneNumber = "+201555186702",
                 IsAccountActivated = true,
             };
@@ -97,7 +77,7 @@ public static partial class RoleAndAdminSeeder
         }
         else
         {
-            adminId = admin.Id;
+            adminId = existingAdmin.Id;
         }
 
         // Ensure admin has the SYSTEM_SUPER_ADMIN role

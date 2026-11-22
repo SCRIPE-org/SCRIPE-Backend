@@ -1,4 +1,5 @@
 using Entitlements.Domain.Entities;
+using Entitlements.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -13,8 +14,9 @@ public class EditionConfiguration : IEntityTypeConfiguration<Edition>
     {
         builder.HasKey(e => e.Id);
 
-        // IsFree is a computed domain property (not a DB column)
+        // IsFree and IsInternal are computed domain properties (not DB columns)
         builder.Ignore(e => e.IsFree);
+        builder.Ignore(e => e.IsInternal);
 
         builder.Property(e => e.Name).IsRequired().HasMaxLength(200);
         builder.Property(e => e.DisplayNameEn).HasMaxLength(300);
@@ -23,8 +25,14 @@ public class EditionConfiguration : IEntityTypeConfiguration<Edition>
         builder.Property(e => e.Tagline).HasMaxLength(200);
         builder.Property(e => e.RecommendationLabels).HasMaxLength(1000);
         builder.Property(e => e.EditionCategoryId).IsRequired(false);
+        builder
+            .Property(e => e.Scope)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .HasDefaultValue(EditionScope.Commercial);
 
         builder.HasIndex(e => e.Name).IsUnique();
+        builder.HasIndex(e => e.Scope);
         builder.HasIndex(e => e.CreatedByTenantId);
         builder.HasIndex(e => e.IsDeleted);
         builder.HasIndex(e => e.IsRetired);

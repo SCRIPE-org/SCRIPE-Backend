@@ -249,4 +249,234 @@ public sealed class UpdateWorkItemCommandHandlerTests
         existing.AssignedToId.Should().BeNull();
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenUpdateScopeIsOwnAndEntityBelongsToAnotherActor()
+    {
+        var tenantId = Guid.NewGuid();
+        var actorId = Guid.NewGuid();
+        var otherActorId = Guid.NewGuid();
+        var decryptedGuid = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = decryptedGuid,
+            TenantId = tenantId,
+            Title = "Colleague task",
+            Status = WorkItemStatus.Todo,
+            Priority = WorkItemPriority.Normal,
+            CreatedBy = otherActorId,
+            AssignedToId = otherActorId,
+        };
+
+        _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existing);
+        _currentUser.TenantId.Returns(tenantId);
+        _currentUser.Id.Returns(actorId);
+        _currentUser.PermissionScopes.Returns(
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["work-items.update"] = "own",
+            }
+        );
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var result = await _handler.Handle(Command(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        existing.Title.Should().Be("Colleague task");
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldAllowUpdate_WhenUpdateScopeIsOwnAndCallerIsCreator()
+    {
+        var tenantId = Guid.NewGuid();
+        var actorId = Guid.NewGuid();
+        var decryptedGuid = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = decryptedGuid,
+            TenantId = tenantId,
+            Title = "Old",
+            Status = WorkItemStatus.Todo,
+            Priority = WorkItemPriority.Normal,
+            CreatedBy = actorId,
+            AssignedToId = Guid.NewGuid(),
+        };
+
+        _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existing);
+        _currentUser.TenantId.Returns(tenantId);
+        _currentUser.Id.Returns(actorId);
+        _currentUser.PermissionScopes.Returns(
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["work-items.update"] = "own",
+            }
+        );
+
+        var result = await _handler.Handle(Command(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        existing.Title.Should().Be("Updated title");
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldAllowUpdate_WhenUpdateScopeIsOwnAndCallerIsAssignee()
+    {
+        var tenantId = Guid.NewGuid();
+        var actorId = Guid.NewGuid();
+        var decryptedGuid = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = decryptedGuid,
+            TenantId = tenantId,
+            Title = "Old",
+            Status = WorkItemStatus.Todo,
+            Priority = WorkItemPriority.Normal,
+            CreatedBy = Guid.NewGuid(),
+            AssignedToId = actorId,
+        };
+
+        _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existing);
+        _currentUser.TenantId.Returns(tenantId);
+        _currentUser.Id.Returns(actorId);
+        _currentUser.PermissionScopes.Returns(
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["work-items.update"] = "own",
+            }
+        );
+
+        var result = await _handler.Handle(Command(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        existing.Title.Should().Be("Updated title");
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldFailClosed_WhenUpdateScopeIsOwnAndCallerIdIsNull()
+    {
+        var tenantId = Guid.NewGuid();
+        var decryptedGuid = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = decryptedGuid,
+            TenantId = tenantId,
+            Title = "Old",
+            Status = WorkItemStatus.Todo,
+            Priority = WorkItemPriority.Normal,
+            CreatedBy = null,
+            AssignedToId = null,
+        };
+
+        _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existing);
+        _currentUser.TenantId.Returns(tenantId);
+        _currentUser.Id.Returns((Guid?)null);
+        _currentUser.PermissionScopes.Returns(
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["work-items.update"] = "own",
+            }
+        );
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var result = await _handler.Handle(Command(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldExemptSuperAdmin_FromOwnScopeOnUpdate()
+    {
+        var tenantId = Guid.NewGuid();
+        var actorId = Guid.NewGuid();
+        var decryptedGuid = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = decryptedGuid,
+            TenantId = tenantId,
+            Title = "Old",
+            Status = WorkItemStatus.Todo,
+            Priority = WorkItemPriority.Normal,
+            CreatedBy = Guid.NewGuid(),
+            AssignedToId = Guid.NewGuid(),
+        };
+
+        _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existing);
+        _currentUser.TenantId.Returns(tenantId);
+        _currentUser.Id.Returns(actorId);
+        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.PermissionScopes.Returns(
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["work-items.update"] = "own",
+            }
+        );
+
+        var result = await _handler.Handle(Command(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenTenantlessSuperAdminTargetsTenantOwnedTask()
+    {
+        var decryptedGuid = Guid.NewGuid();
+        var tenantTask = new Entity
+        {
+            Id = decryptedGuid,
+            TenantId = Guid.NewGuid(),
+            Title = "Tenant A task",
+            Status = WorkItemStatus.Todo,
+            Priority = WorkItemPriority.Normal,
+        };
+
+        _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(tenantTask);
+        _currentUser.TenantId.Returns((Guid?)null);
+        _currentUser.IsSuperAdmin.Returns(true);
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var result = await _handler.Handle(Command(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        tenantTask.Title.Should().Be("Tenant A task");
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldAllowUpdate_WhenTenantlessSuperAdminTargetsSystemLevelTask()
+    {
+        var decryptedGuid = Guid.NewGuid();
+        var systemTask = new Entity
+        {
+            Id = decryptedGuid,
+            TenantId = null,
+            Title = "Global task",
+            Status = WorkItemStatus.Todo,
+            Priority = WorkItemPriority.Normal,
+        };
+
+        _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
+        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(systemTask);
+        _currentUser.TenantId.Returns((Guid?)null);
+        _currentUser.IsSuperAdmin.Returns(true);
+
+        var result = await _handler.Handle(Command(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        systemTask.Title.Should().Be("Updated title");
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
 }

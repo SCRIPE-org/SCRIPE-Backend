@@ -20,6 +20,9 @@ public sealed class GetAuthorizedRoutesQueryHandler
     private readonly IFeatureChecker _featureChecker;
     private readonly IAdminPermissionCache? _permissionCache;
     private readonly IMenuAccessEvaluator? _evaluator;
+    private readonly ITenantMembershipRepository? _membershipRepository;
+    private readonly IRoleRepository? _roleRepository;
+    private readonly ITenantHierarchyService? _tenantHierarchyService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetAuthorizedRoutesQueryHandler"/>.
@@ -33,7 +36,10 @@ public sealed class GetAuthorizedRoutesQueryHandler
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,
         IAdminPermissionCache? permissionCache = null,
-        IMenuAccessEvaluator? evaluator = null
+        IMenuAccessEvaluator? evaluator = null,
+        ITenantMembershipRepository? membershipRepository = null,
+        IRoleRepository? roleRepository = null,
+        ITenantHierarchyService? tenantHierarchyService = null
     )
     {
         _menuItemRepository = menuItemRepository;
@@ -45,6 +51,9 @@ public sealed class GetAuthorizedRoutesQueryHandler
         _featureChecker = featureChecker;
         _permissionCache = permissionCache;
         _evaluator = evaluator;
+        _membershipRepository = membershipRepository;
+        _roleRepository = roleRepository;
+        _tenantHierarchyService = tenantHierarchyService;
     }
 
     /// <summary>
@@ -71,7 +80,11 @@ public sealed class GetAuthorizedRoutesQueryHandler
             adminRepository: _adminRepository,
             permissionCache: _permissionCache,
             evaluator: _evaluator,
-            ct: ct
+            ct: ct,
+            isMembershipContext: _currentUser.IsMembershipContext,
+            membershipRepository: _membershipRepository,
+            roleRepository: _roleRepository,
+            tenantHierarchyService: _tenantHierarchyService
         );
 
         return new AuthorizedRoutesResponse(

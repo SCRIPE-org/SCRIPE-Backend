@@ -9,6 +9,7 @@ using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Subscriptions;
 using Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -30,6 +31,8 @@ public sealed class SuspendSubscriptionCommandHandler
     private readonly ILocalizer _l;
     private readonly ILogger<SuspendSubscriptionCommandHandler> _logger;
     private readonly IFallbackDowngradeService _fallbackService;
+    private readonly IEditionRepository? _editionRepo;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public SuspendSubscriptionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -39,7 +42,9 @@ public sealed class SuspendSubscriptionCommandHandler
         IPublisher publisher,
         ILocalizer localizer,
         ILogger<SuspendSubscriptionCommandHandler> logger,
-        IFallbackDowngradeService fallbackService
+        IFallbackDowngradeService fallbackService,
+        IEditionRepository? editionRepo = null,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -50,6 +55,8 @@ public sealed class SuspendSubscriptionCommandHandler
         _l = localizer;
         _logger = logger;
         _fallbackService = fallbackService;
+        _editionRepo = editionRepo;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result> Handle(SuspendSubscriptionCommand request, CancellationToken ct)
@@ -59,9 +66,22 @@ public sealed class SuspendSubscriptionCommandHandler
             return Error.NotFound(ErrorCodes.InvalidId, _l["error.invalidTenantId"]);
         var tenantId = decryptedTenantId.Value;
 
+        if (await InternalProtectionGuard.IsInternalTenantAsync(tenantId, _tenantInfoResolver, ct))
+            return InternalProtectionGuard.ForbiddenInternalSubscription(_l);
+
         var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
         if (subscription == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
+
+        if (
+            await InternalProtectionGuard.IsInternalSubscriptionAsync(
+                subscription,
+                _tenantInfoResolver,
+                _editionRepo,
+                ct
+            )
+        )
+            return InternalProtectionGuard.ForbiddenInternalSubscription(_l);
 
         if (subscription.Status == SubscriptionStatus.Suspended)
             return Error.Validation(

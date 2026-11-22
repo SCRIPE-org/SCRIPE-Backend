@@ -76,6 +76,12 @@ public sealed class CreateSignupCheckoutSessionCommandHandler
                 "The selected edition is not available."
             );
 
+        if (edition.IsInternal)
+            return Error.Forbidden(
+                Core.Application.Localization.ErrorCodes.Forbidden,
+                "Internal company editions are not available for signup checkout."
+            );
+
         if (!edition.IsSelfServiceEnabled || edition.IsContactSalesOnly)
             return Error.Validation(
                 "Billing.SelfServiceUnavailable",

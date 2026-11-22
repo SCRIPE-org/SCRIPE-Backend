@@ -80,63 +80,9 @@ public sealed partial class AdminLoginCommandHandler
             adminWithRoles
         );
 
-        // ── Compute default post-login redirect path ───────────────────────────
-        // Super admins and platform admins (no TenantId) always go to the main dashboard.
-        // Tenant admins go to /hub ONLY if they have NO access to any Admin-type workspace
-        // (i.e., all their workspaces are module workspaces like CRM, HRMS).
-        var defaultRedirectPath = "/";
-        if (admin.TenantId.HasValue && !tokenData.IsSystemProtectedAdmin)
-        {
-            var allWorkspaces = await _workspaceRepository.GetAllEnabledAsync(ct);
-            var adminTypeWorkspaces = allWorkspaces
-                .Where(w => w.Type == WorkspaceType.Admin)
-                .ToList();
-
-            if (adminTypeWorkspaces.Count > 0)
-            {
-                var adminPermissions = tokenData.Permissions.ToHashSet(
-                    StringComparer.OrdinalIgnoreCase
-                );
-                var roleIds = adminWithRoles.AdminRoles.Select(r => r.RoleId).ToList();
-                var roleMenuItems =
-                    roleIds.Count > 0
-                        ? await _roleMenuItemRepository.GetByRoleIdsAsync(roleIds, ct)
-                        : [];
-                var explicitlyVisible = roleMenuItems
-                    .Where(rm => rm.IsVisible)
-                    .Select(rm => rm.MenuItemId)
-                    .ToHashSet();
-                var explicitlyHidden = roleMenuItems
-                    .Where(rm => !rm.IsVisible)
-                    .Select(rm => rm.MenuItemId)
-                    .ToHashSet();
-                explicitlyHidden.ExceptWith(explicitlyVisible);
-
-                var allMenuItems = await _menuItemRepository.GetAllActiveAsync(ct);
-                var hasAdminWorkspaceAccess = adminTypeWorkspaces.Any(ws =>
-                {
-                    var wsItems = allMenuItems.Where(m =>
-                        m.WorkspaceId == ws.Id || m.WorkspaceId is null
-                    );
-                    return wsItems.Any(m =>
-                    {
-                        if (explicitlyHidden.Contains(m.Id))
-                            return false;
-                        if (explicitlyVisible.Contains(m.Id))
-                            return true;
-                        if (
-                            !string.IsNullOrEmpty(m.Resource)
-                            && !adminPermissions.Contains($"{m.Resource}.view")
-                        )
-                            return false;
-                        return true;
-                    });
-                });
-
-                if (!hasAdminWorkspaceAccess)
-                    defaultRedirectPath = "/hub";
-            }
-        }
+        // Keep DefaultRedirectPath uniform across all interactive Admin auth channels;
+        // actual 6-tier post-login landing is resolved cleanly by GET /api/v1/menus/navigation.
+        const string defaultRedirectPath = "/";
 
         totalSw.Stop();
         if (totalSw.ElapsedMilliseconds > 2000)

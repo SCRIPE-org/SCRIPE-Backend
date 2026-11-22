@@ -15,12 +15,24 @@ public static partial class GuardianTriggerSeeder
         var schema = SqlIdentifier.RequireOptional(
             context.Model.FindEntityType(typeof(Identity.Domain.Entities.Admin))?.GetSchema()
         );
-        var prefix = string.IsNullOrWhiteSpace(schema) ? "" : $"[{schema}].";
+        foreach (var sql in GetSqlServerTriggerStatements(schema))
+        {
+            await context.Database.ExecuteSqlRawAsync(sql, ct);
+        }
+    }
 
-        // SQL Server triggers
+    /// <summary>
+    /// Builds idempotent T-SQL guardian trigger statements for the given SQL Server schema.
+    /// </summary>
+    /// <param name="schema">The target SQL Server schema name.</param>
+    /// <returns>An ordered list of idempotent trigger DDL statements.</returns>
+    public static IReadOnlyList<string> GetSqlServerTriggerStatements(string? schema = "identity")
+    {
+        var validSchema = SqlIdentifier.RequireOptional(schema);
+        var prefix = string.IsNullOrWhiteSpace(validSchema) ? "" : $"[{validSchema}].";
 
-        // Trigger 1: Prevent deletion of protected admins or last super admin
-        await context.Database.ExecuteSqlRawAsync(
+        return
+        [
             $@"
 CREATE OR ALTER TRIGGER {prefix}TR_GUARDIAN_ADMIN_DELETE
 ON {prefix}Admins
@@ -42,11 +54,6 @@ BEGIN
         RETURN;
     END;
 END;",
-            ct
-        );
-
-        // Trigger 2: Prevent deletion of protected roles (super admin, default)
-        await context.Database.ExecuteSqlRawAsync(
             $@"
 CREATE OR ALTER TRIGGER {prefix}TR_GUARDIAN_ROLE_DELETE
 ON {prefix}Roles
@@ -75,11 +82,6 @@ BEGIN
         RETURN;
     END;
 END;",
-            ct
-        );
-
-        // Trigger 3: Prevent permission changes on locked roles (INSERT)
-        await context.Database.ExecuteSqlRawAsync(
             $@"
 CREATE OR ALTER TRIGGER {prefix}TR_GUARDIAN_ROLEPERM_INSERT
 ON {prefix}RolePermissions
@@ -99,11 +101,6 @@ BEGIN
         RETURN;
     END;
 END;",
-            ct
-        );
-
-        // Trigger 4: Prevent permission changes on locked roles (DELETE)
-        await context.Database.ExecuteSqlRawAsync(
             $@"
 CREATE OR ALTER TRIGGER {prefix}TR_GUARDIAN_ROLEPERM_DELETE
 ON {prefix}RolePermissions
@@ -123,7 +120,74 @@ BEGIN
         RETURN;
     END;
 END;",
-            ct
-        );
+            $@"
+CREATE OR ALTER TRIGGER {prefix}TR_GUARDIAN_TENANT_DELETE
+ON {prefix}Tenants
+AFTER DELETE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (SELECT 1 FROM deleted WHERE Kind = N'Internal')
+    BEGIN
+        RAISERROR('GUARDIAN_ERROR: Cannot delete internal tenant', 16, 1);
+        ROLLBACK TRANSACTION;
+        RETURN;
+    END;
+END;",
+            $@"
+CREATE OR ALTER TRIGGER {prefix}TR_GUARDIAN_TENANT_UPDATE
+ON {prefix}Tenants
+AFTER UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (SELECT 1 FROM inserted i INNER JOIN deleted d ON i.Id = d.Id WHERE d.Kind = N'Internal' AND i.IsDeleted = 1 AND d.IsDeleted = 0)
+    BEGIN
+        RAISERROR('GUARDIAN_ERROR: Cannot soft-delete internal tenant', 16, 1);
+        ROLLBACK TRANSACTION;
+        RETURN;
+    END;
+    IF EXISTS (SELECT 1 FROM inserted i INNER JOIN deleted d ON i.Id = d.Id WHERE d.Kind = N'Internal' AND i.IsActive = 0 AND d.IsActive = 1)
+    BEGIN
+        RAISERROR('GUARDIAN_ERROR: Cannot deactivate internal tenant', 16, 1);
+        ROLLBACK TRANSACTION;
+        RETURN;
+    END;
+    IF EXISTS (SELECT 1 FROM inserted i INNER JOIN deleted d ON i.Id = d.Id WHERE d.Kind = N'Internal' AND i.IsSuspended = 1 AND d.IsSuspended = 0)
+    BEGIN
+        RAISERROR('GUARDIAN_ERROR: Cannot suspend internal tenant', 16, 1);
+        ROLLBACK TRANSACTION;
+        RETURN;
+    END;
+    IF EXISTS (SELECT 1 FROM inserted i INNER JOIN deleted d ON i.Id = d.Id WHERE d.Kind = N'Internal' AND i.Kind <> d.Kind)
+    BEGIN
+        RAISERROR('GUARDIAN_ERROR: Cannot change Kind on internal tenant', 16, 1);
+        ROLLBACK TRANSACTION;
+        RETURN;
+    END;
+    IF EXISTS (SELECT 1 FROM inserted i INNER JOIN deleted d ON i.Id = d.Id WHERE d.Kind = N'Internal' AND i.Code <> d.Code)
+    BEGIN
+        RAISERROR('GUARDIAN_ERROR: Cannot change Code on internal tenant', 16, 1);
+        ROLLBACK TRANSACTION;
+        RETURN;
+    END;
+    IF EXISTS (
+        SELECT 1
+        FROM inserted i
+        INNER JOIN deleted d ON i.Id = d.Id
+        WHERE d.Kind = N'Internal'
+          AND (
+              i.ParentTenantId <> d.ParentTenantId
+              OR (i.ParentTenantId IS NULL AND d.ParentTenantId IS NOT NULL)
+              OR (i.ParentTenantId IS NOT NULL AND d.ParentTenantId IS NULL)
+          )
+    )
+    BEGIN
+        RAISERROR('GUARDIAN_ERROR: Cannot change ParentTenantId on internal tenant', 16, 1);
+        ROLLBACK TRANSACTION;
+        RETURN;
+    END;
+END;",
+        ];
     }
 }

@@ -39,5 +39,5 @@ public sealed record UpdateMenuItemCommand(
     /// <summary>
     /// Gets the cache key prefixes invalidated when this command completes.
     /// </summary>
-    public string[] CachePrefixesToInvalidate => ["MenuItems:", "AuthorizedNavigation:"];
+    public string[] CachePrefixesToInvalidate => ["Roles:", "MenuItems:", "AuthorizedNavigation:"];
 }

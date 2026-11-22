@@ -16,12 +16,69 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// • Custom workspaces (IsSystem = false) → never modified by this seeder
 ///
 /// SortOrder: if providers declare the same SortOrder, they are ordered
-/// by first-seen (provider registration order). Duplicate Keys are de-duplicated:
-/// the first provider that declares a Key wins for metadata; all providers
-/// contribute menu items to the same workspace.
+/// deterministically by primary owner and module name. Duplicate Keys are de-duplicated
+/// deterministically by primary workspace owner (Identity for "admin", Hrms for "hrms",
+/// Venue for "venue") regardless of DI registration order; all providers contribute
+/// menu items to the same workspace.
 /// </summary>
 public static class WorkspaceSeeder
 {
+    private static readonly Dictionary<string, string> PrimaryWorkspaceOwners = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        ["admin"] = "Identity",
+        ["hrms"] = "Hrms",
+        ["venue"] = "Venue",
+    };
+
+    /// <summary>
+    /// Deterministically resolves one canonical <see cref="WorkspaceDefinition"/> per workspace key,
+    /// selecting the primary owner definition regardless of DI registration order.
+    /// </summary>
+    /// <param name="providers">All registered module menu providers.</param>
+    /// <returns>The deduplicated list of canonical workspace definitions ordered by SortOrder and Key.</returns>
+    public static IReadOnlyList<WorkspaceDefinition> ResolveCanonicalDefinitions(
+        IEnumerable<IModuleMenuProvider> providers
+    )
+    {
+        ArgumentNullException.ThrowIfNull(providers);
+
+        return providers
+            .GroupBy(p => p.Workspace.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(group =>
+            {
+                var key = group.Key;
+                PrimaryWorkspaceOwners.TryGetValue(key, out var explicitOwner);
+                var keyCompact = key.Replace("-", string.Empty, StringComparison.Ordinal);
+
+                return group
+                    .OrderBy(p =>
+                        explicitOwner is not null
+                        && string.Equals(
+                            p.ModuleName,
+                            explicitOwner,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                            ? 0
+                        : string.Equals(
+                            p.ModuleName,
+                            keyCompact,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                            ? 1
+                        : 2
+                    )
+                    .ThenBy(p => p.GetMenuItems().Count > 0 ? 0 : 1)
+                    .ThenBy(p => p.ModuleName, StringComparer.OrdinalIgnoreCase)
+                    .First()
+                    .Workspace;
+            })
+            .OrderBy(w => w.SortOrder)
+            .ThenBy(w => w.Key, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
     /// <summary>
     /// Synchronizes system workspace definitions from all registered menu providers.
     /// </summary>
@@ -37,12 +94,8 @@ public static class WorkspaceSeeder
         CancellationToken ct
     )
     {
-        // Collect unique workspace definitions, first provider wins for metadata
-        var definitions = providers
-            .Select(p => p.Workspace)
-            .GroupBy(w => w.Key, StringComparer.OrdinalIgnoreCase)
-            .Select(g => g.First())
-            .ToList();
+        // Collect unique workspace definitions deterministically by primary owner.
+        var definitions = ResolveCanonicalDefinitions(providers);
 
         if (definitions.Count == 0)
         {

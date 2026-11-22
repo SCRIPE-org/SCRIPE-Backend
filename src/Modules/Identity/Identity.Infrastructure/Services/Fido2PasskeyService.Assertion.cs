@@ -31,7 +31,12 @@ public sealed partial class Fido2PasskeyService
         CancellationToken ct = default
     )
     {
-        var fido2 = CreateFido2Client(origin, out var resolvedOrigin, out var resolvedRpId);
+        var fido2 = CreateFido2Client(
+            origin,
+            out var resolvedOrigin,
+            out var resolvedRpId,
+            allowRefererFallback: true
+        );
 
         var allowDescriptors =
             allowedCredentials
@@ -89,7 +94,12 @@ public sealed partial class Fido2PasskeyService
             clientDataJsonBase64,
             _logger
         );
-        var fido2 = CreateFido2Client(origin, out var resolvedOrigin, out _);
+        var fido2 = CreateFido2Client(
+            origin,
+            out var resolvedOrigin,
+            out _,
+            allowRefererFallback: false
+        );
         var ao = fido2.GetAssertionOptions(
             new GetAssertionOptionsParams
             {
@@ -161,7 +171,12 @@ public sealed partial class Fido2PasskeyService
             ? expectedOrigin
             : WebAuthnChallengeHelper.GetOriginFromClientDataJson(clientDataJsonBase64, _logger);
 
-        var fido2 = CreateFido2Client(effectiveExpectedOrigin, out _, out _);
+        var fido2 = CreateFido2Client(
+            effectiveExpectedOrigin,
+            out _,
+            out _,
+            allowRefererFallback: false
+        );
 
         var rawAssertion = new AuthenticatorAssertionRawResponse
         {

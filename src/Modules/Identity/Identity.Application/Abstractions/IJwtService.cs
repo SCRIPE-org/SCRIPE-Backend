@@ -15,7 +15,8 @@ public interface IJwtService
         string username,
         Guid? tenantId,
         string? hierarchyPath = null,
-        bool mustChangePassword = false
+        bool mustChangePassword = false,
+        Guid? impersonatorAdminId = null
     );
 
     /// <summary>

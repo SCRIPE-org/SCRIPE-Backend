@@ -1,6 +1,8 @@
+using Core.Application.Abstractions;
 using Core.Domain.Entities;
 using Core.Infrastructure.BackgroundJobs;
 using Identity.Domain.Entities;
+using Identity.Domain.Enums;
 using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -12,44 +14,49 @@ namespace Identity.Infrastructure.BackgroundJobs;
 /// Identity-specific soft-delete cleanup job.
 ///
 /// Extends the generic SoftDeleteCleanupJob with Identity-specific behavior:
-///   1. PreCleanup: Unlocks Oracle guardian flags on soft-deleted roles and admins
+///   1. PreCleanup: Unlocks guardian flags on soft-deleted commercial roles and admins
 ///   2. Custom FK order: Ensures junction tables are deleted before principals
+///   3. Exclusion: Never unlocks or hard-deletes internal tenants or any of their child records
 ///
 /// All configuration is shared via SoftDeleteCleanupOptions ("BackgroundJobs:SoftDeleteCleanup").
 /// Runs daily at 3:00 AM by default.
 /// </summary>
 [JobOwnership("Identity")]
-public class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<IdentityDbContext>
+public partial class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<IdentityDbContext>
 {
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
+
     /// <summary>
     /// Initializes a new instance of <see cref="IdentitySoftDeleteCleanupJob"/>.
     /// </summary>
     public IdentitySoftDeleteCleanupJob(
         IdentityDbContext context,
         IOptions<SoftDeleteCleanupOptions> options,
-        ILogger<IdentitySoftDeleteCleanupJob> logger
+        ILogger<IdentitySoftDeleteCleanupJob> logger,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
-        : base(context, options, logger) { }
+        : base(context, options, logger)
+    {
+        _tenantInfoResolver = tenantInfoResolver;
+    }
 
     /// <inheritdoc />
     public override string JobId => "identity-soft-delete-cleanup";
 
     /// <summary>
-    /// Clears guardian protection flags on soft-deleted roles and admins past the cutoff date.
+    /// Clears guardian protection flags on soft-deleted commercial roles and admins past the cutoff date.
     /// This ensures Oracle triggers won't block the subsequent hard-delete operations.
-    /// Acts as a safety net for entities soft-deleted before protection flag clearing was implemented.
+    /// Never clears guardian flags on internal tenant roles or admins.
     /// </summary>
     protected override async Task PreCleanupAsync(DateTime cutoffDate, CancellationToken ct)
     {
-        // IgnoreQueryFilters on both: Role and Admin have TenantId, and this job runs with no
-        // HttpContext, so the tenant global filter would otherwise only match TenantId == null
-        // rows — leaving every real tenant's soft-deleted roles/admins permanently locked
-        // (guardian flags never cleared) instead of unlocked for the subsequent hard-delete.
+        var internalIds = await GetInternalTenantIdArrayAsync(ct);
 
-        // Unlock soft-deleted roles: clear IsPermissionLocked, IsDeletable, IsTenantSuperAdmin, IsDefaultRole
+        // Unlock soft-deleted commercial roles only: clear IsPermissionLocked, IsDeletable, IsTenantSuperAdmin, IsDefaultRole
         var rolesUnlocked = await Context
             .Roles.IgnoreQueryFilters()
             .Where(r => r.IsDeleted && r.DeletedAt < cutoffDate)
+            .Where(r => !r.TenantId.HasValue || !internalIds.Contains(r.TenantId.Value))
             .Where(r =>
                 r.IsPermissionLocked || !r.IsDeletable || r.IsTenantSuperAdmin || r.IsDefaultRole
             )
@@ -63,10 +70,11 @@ public class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<IdentityDbConte
                 ct
             );
 
-        // Unlock soft-deleted admins: clear IsProtected, IsLastSuperAdminInTenant
+        // Unlock soft-deleted commercial admins only: clear IsProtected, IsLastSuperAdminInTenant
         var adminsUnlocked = await Context
             .Admins.IgnoreQueryFilters()
             .Where(a => a.IsDeleted && a.DeletedAt < cutoffDate)
+            .Where(a => !a.TenantId.HasValue || !internalIds.Contains(a.TenantId.Value))
             .Where(a => a.IsProtected || a.IsLastSuperAdminInTenant)
             .ExecuteUpdateAsync(
                 setters =>
@@ -93,20 +101,29 @@ public class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<IdentityDbConte
     /// Runs AFTER the main entity cleanup loop completes.
     /// Handles Tenant hard-delete here because Tenants have FK children (AdminRoles, Roles, etc.)
     /// that must be deleted first by the main cleanup loop (GetCustomCleanupOrder).
-    /// Deletes leaf-first to handle the self-referencing ParentTenantId FK.
+    /// Deletes leaf-first to handle the self-referencing ParentTenantId FK, always excluding internal tenants.
     /// </summary>
     protected override async Task PostCleanupAsync(int totalDeleted, CancellationToken ct)
     {
         var cutoffDate = DateTime.UtcNow.AddDays(-Options.RetentionDays);
+        var internalIds = await GetInternalTenantIdArrayAsync(ct);
         var totalTenantsDeleted = 0;
         var maxIterations = 20; // Safety limit for deep hierarchies
 
         for (var i = 0; i < maxIterations; i++)
         {
-            // Delete only soft-deleted tenants that have NO child tenants (leaf nodes)
+            // Delete only soft-deleted commercial tenants that have NO child tenants (leaf nodes)
             var deleted = await Context
-                .Tenants.Where(t => t.IsDeleted && t.DeletedAt < cutoffDate)
-                .Where(t => !Context.Tenants.Any(child => child.ParentTenantId == t.Id))
+                .Tenants.IgnoreQueryFilters()
+                .Where(t =>
+                    t.IsDeleted
+                    && t.DeletedAt < cutoffDate
+                    && t.Kind != TenantKind.Internal
+                    && !internalIds.Contains(t.Id)
+                )
+                .Where(t =>
+                    !Context.Tenants.IgnoreQueryFilters().Any(child => child.ParentTenantId == t.Id)
+                )
                 .OrderBy(t => t.DeletedAt)
                 .Take(Options.BatchSize)
                 .ExecuteDeleteAsync(ct);

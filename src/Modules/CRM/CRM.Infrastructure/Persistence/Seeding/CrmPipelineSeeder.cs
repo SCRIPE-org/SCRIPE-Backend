@@ -52,7 +52,9 @@ public static class CrmPipelineSeeder
             var chunkIds = chunk.Distinct().ToArray();
             var existingPipelinesList = await context
                 .Pipelines.IgnoreQueryFilters()
-                .Where(p => p.TenantId.HasValue && chunkIds.Contains(p.TenantId.Value) && !p.IsDeleted)
+                .Where(p =>
+                    p.TenantId.HasValue && chunkIds.Contains(p.TenantId.Value) && !p.IsDeleted
+                )
                 .ToListAsync(ct);
 
             if (existingPipelinesList.Count > 0)
@@ -78,7 +80,9 @@ public static class CrmPipelineSeeder
                     ? list
                     : [];
 
-                if (await SyncTenantPipelinesAsync(context, logger, tenantId, existingPipelines, ct))
+                if (
+                    await SyncTenantPipelinesAsync(context, logger, tenantId, existingPipelines, ct)
+                )
                 {
                     addedAny = true;
                 }

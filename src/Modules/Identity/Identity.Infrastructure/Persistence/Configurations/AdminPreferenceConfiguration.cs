@@ -17,6 +17,7 @@ public class AdminPreferenceConfiguration : IEntityTypeConfiguration<AdminPrefer
         builder.ToTable("admin_preferences", "identity");
         builder.HasKey(x => x.Id);
 
+        builder.Property(x => x.SchemaVersion).HasDefaultValue(5);
         builder.Property(x => x.ThemeMode).HasMaxLength(32);
         builder.Property(x => x.AccentHue).HasMaxLength(32);
         builder.Property(x => x.InterfaceDensity).HasMaxLength(32);
@@ -30,6 +31,11 @@ public class AdminPreferenceConfiguration : IEntityTypeConfiguration<AdminPrefer
         builder.Property(x => x.NotificationMatrixJson).HasMaxLength(4000);
         builder.Property(x => x.LaunchpadHotkeysJson).HasMaxLength(4000);
         builder.Property(x => x.SavedPresetsJson).HasMaxLength(4000);
+        builder
+            .Property(x => x.StartupPreferencesJson)
+            .HasMaxLength(4000)
+            .IsUnicode(false)
+            .HasDefaultValue("{}");
         builder.Property(x => x.RowVersion).HasMaxLength(16).IsConcurrencyToken();
 
         builder.HasIndex(x => x.AdminId).IsUnique();

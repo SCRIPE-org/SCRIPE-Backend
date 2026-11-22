@@ -10,7 +10,9 @@ public sealed record UpdateRoleRequest(
     [Required] [MaxLength(100)] string NameAr,
     [MaxLength(500)] string? DescriptionEn,
     [MaxLength(500)] string? DescriptionAr,
-    int Priority
+    int Priority,
+    [MaxLength(128)] string? DefaultLandingTarget = null,
+    bool IsLandingEnforced = false
 )
 {
     /// <summary>Gets or sets the optimistic concurrency token for concurrent update protection.</summary>

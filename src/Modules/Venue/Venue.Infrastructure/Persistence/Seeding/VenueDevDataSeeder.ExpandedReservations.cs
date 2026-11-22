@@ -11,6 +11,7 @@ public partial class VenueDevDataSeeder
     private static async Task SeedExpandedReservationsAsync(
         VenueDbContext context,
         Dictionary<string, SchedulableResource> resources,
+        Guid? scripeTenantId,
         ILogger logger,
         CancellationToken ct
     )
@@ -34,6 +35,9 @@ public partial class VenueDevDataSeeder
         int resourceIndex = 0;
         foreach (var (resCode, resource) in resources)
         {
+            if (scripeTenantId.HasValue && resource.TenantId == scripeTenantId.Value)
+                continue; // SCRIPE Demo Arena uses real SCRIPE demo party IDs in VenueDevDataSeeder.ScripeDemo.cs
+
             resourceIndex++;
             var tenantId = resource.TenantId ?? DevSeedConstants.AhlyTenantId;
             bool isLiveInUse = (resourceIndex % 5) != 0;

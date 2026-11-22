@@ -29,6 +29,15 @@ public sealed class ResendEmailSender : IEmailSender
     private readonly string? _apiKey;
     private readonly bool _isDevelopment;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="ResendEmailSender"/>.
+    /// </summary>
+    /// <param name="httpClient">HTTP client configured for the Resend API.</param>
+    /// <param name="settings">Email transport and sender profile configuration.</param>
+    /// <param name="tenancySettings">Platform tenancy configuration for email branding assets.</param>
+    /// <param name="templateService">Transactional email template renderer.</param>
+    /// <param name="logger">Structured logger instance.</param>
+    /// <param name="hostEnvironment">Optional host environment used to gate development-only fallbacks.</param>
     public ResendEmailSender(
         HttpClient httpClient,
         IOptions<EmailSettings> settings,
@@ -148,6 +157,14 @@ public sealed class ResendEmailSender : IEmailSender
         );
     }
 
+    /// <summary>
+    /// Sends an HTML email to a single recipient via the Resend HTTPS API.
+    /// </summary>
+    /// <param name="recipient">Primary recipient email address.</param>
+    /// <param name="subject">Email subject header (CR/LF sanitized).</param>
+    /// <param name="body">HTML email body content.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task representing the asynchronous send operation.</returns>
     public async Task SendEmailAsync(
         string recipient,
         string subject,
@@ -158,6 +175,18 @@ public sealed class ResendEmailSender : IEmailSender
         await SendEmailAsync(recipient, subject, body, null, null, null, cancellationToken);
     }
 
+    /// <summary>
+    /// Sends an HTML email via the Resend HTTPS API with optional CC, BCC, and attachments,
+    /// sanitizing all header, subject, display-name, and recipient fields against CR/LF injection.
+    /// </summary>
+    /// <param name="recipient">Primary recipient email address.</param>
+    /// <param name="subject">Email subject header.</param>
+    /// <param name="body">HTML email body content.</param>
+    /// <param name="cc">Optional CC recipient addresses.</param>
+    /// <param name="bcc">Optional BCC recipient addresses.</param>
+    /// <param name="attachments">Optional binary file attachments.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task representing the asynchronous send operation.</returns>
     public async Task SendEmailAsync(
         string recipient,
         string subject,
@@ -168,24 +197,52 @@ public sealed class ResendEmailSender : IEmailSender
         CancellationToken cancellationToken = default
     )
     {
+        await SendEmailInternalAsync(
+            recipient,
+            subject,
+            body,
+            cc,
+            bcc,
+            attachments,
+            devVerificationCode: null,
+            cancellationToken
+        );
+    }
+
+    private async Task SendEmailInternalAsync(
+        string recipient,
+        string subject,
+        string body,
+        IEnumerable<string>? cc,
+        IEnumerable<string>? bcc,
+        IEnumerable<EmailAttachment>? attachments,
+        string? devVerificationCode,
+        CancellationToken cancellationToken
+    )
+    {
+        var safeRecipient = EmailHeaderSanitizer.SanitizeAddress(recipient);
+        var safeSubject = EmailHeaderSanitizer.Sanitize(subject);
+        var safeDevCode =
+            _isDevelopment && !string.IsNullOrWhiteSpace(devVerificationCode)
+                ? EmailHeaderSanitizer.Sanitize(devVerificationCode)
+                : null;
+        if (string.IsNullOrWhiteSpace(safeDevCode))
+        {
+            safeDevCode = null;
+        }
+
         if (IsMissingOrPlaceholderApiKey(_apiKey))
         {
             RecordEmailTelemetry("unconfigured", HttpStatusCode.Unauthorized, isTransient: false);
             if (_isDevelopment)
             {
-                _logger.LogWarning(
-                    "[DEV EMAIL FALLBACK] Resend API key is missing or placeholder in Development. "
-                        + "Logging email locally without calling Resend API -> To: {Recipient} | Subject: {Subject} | Role: {Role}",
-                    recipient,
-                    subject,
-                    _role
-                );
+                LogDevFallbackUnconfigured(safeRecipient, safeSubject, safeDevCode);
                 return;
             }
 
             _logger.LogError(
                 "Resend API key is missing or uses a placeholder value; email to {Recipient} (Role: {Role}) cannot be dispatched.",
-                recipient,
+                safeRecipient,
                 _role
             );
             throw new PermanentEmailDeliveryException(
@@ -196,7 +253,10 @@ public sealed class ResendEmailSender : IEmailSender
             );
         }
 
-        var (fromEmail, fromName) = _fromOverride ?? (_settings.FromEmail, _settings.FromName);
+        var (rawFromEmail, rawFromName) =
+            _fromOverride ?? (_settings.FromEmail, _settings.FromName);
+        var fromEmail = EmailHeaderSanitizer.SanitizeAddress(rawFromEmail);
+        var fromName = EmailHeaderSanitizer.Sanitize(rawFromName);
         var formattedFrom = string.IsNullOrWhiteSpace(fromName)
             ? fromEmail
             : $"{fromName} <{fromEmail}>";
@@ -204,16 +264,16 @@ public sealed class ResendEmailSender : IEmailSender
         var payload = new ResendSendRequestDto
         {
             From = formattedFrom,
-            To = [recipient],
-            Subject = subject,
+            To = [safeRecipient],
+            Subject = safeSubject,
             Html = body,
             Text = _templateService.BuildPlainTextAlternative(body),
         };
 
         if (cc != null)
         {
-            var validCc = cc.Where(c => !string.IsNullOrWhiteSpace(c))
-                .Select(c => c.Trim())
+            var validCc = cc.Select(EmailHeaderSanitizer.SanitizeAddress)
+                .Where(c => !string.IsNullOrWhiteSpace(c))
                 .ToList();
             if (validCc.Count > 0)
                 payload.Cc = validCc;
@@ -221,8 +281,8 @@ public sealed class ResendEmailSender : IEmailSender
 
         if (bcc != null)
         {
-            var validBcc = bcc.Where(b => !string.IsNullOrWhiteSpace(b))
-                .Select(b => b.Trim())
+            var validBcc = bcc.Select(EmailHeaderSanitizer.SanitizeAddress)
+                .Where(b => !string.IsNullOrWhiteSpace(b))
                 .ToList();
             if (validBcc.Count > 0)
                 payload.Bcc = validBcc;
@@ -273,27 +333,21 @@ public sealed class ResendEmailSender : IEmailSender
                     statusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests
                     || (int)statusCode >= 500;
 
+                var safeErrorBody = EmailHeaderSanitizer.Sanitize(errorBody);
                 _logger.LogError(
                     "Resend API rejected email to {Recipient} (Role: {Role}) with status {StatusCode} ({StatusInt}): {ErrorDetails}",
-                    recipient,
+                    safeRecipient,
                     _role,
                     statusCode,
                     (int)statusCode,
-                    errorBody
+                    safeErrorBody
                 );
 
                 RecordEmailTelemetry("rejected", statusCode, isTransient);
 
                 if (_isDevelopment)
                 {
-                    _logger.LogWarning(
-                        "[DEV EMAIL FALLBACK] Resend API returned {StatusCode} in Development; "
-                            + "falling back locally instead of throwing unhandled exception -> To: {Recipient} | Subject: {Subject} | Role: {Role}",
-                        statusCode,
-                        recipient,
-                        subject,
-                        _role
-                    );
+                    LogDevFallbackRejected(statusCode, safeRecipient, safeSubject, safeDevCode);
                     return;
                 }
 
@@ -323,7 +377,7 @@ public sealed class ResendEmailSender : IEmailSender
             RecordEmailTelemetry("sent", response.StatusCode, isTransient: false);
             _logger.LogInformation(
                 "Email dispatched via Resend to {Recipient} (Role: {Role})",
-                recipient,
+                safeRecipient,
                 _role
             );
         }
@@ -343,23 +397,16 @@ public sealed class ResendEmailSender : IEmailSender
 
             if (_isDevelopment)
             {
-                _logger.LogWarning(
-                    ex,
-                    "[DEV EMAIL FALLBACK] Transport failure reaching Resend in Development; "
-                        + "falling back locally -> To: {Recipient} | Subject: {Subject} | Role: {Role}",
-                    recipient,
-                    subject,
-                    _role
-                );
+                LogDevFallbackTransportFailure(ex, safeRecipient, safeSubject, safeDevCode);
                 return;
             }
 
             _logger.LogError(
                 ex,
                 "Failed to send email via Resend to {Recipient} (Role: {Role}): {Reason}",
-                recipient,
+                safeRecipient,
                 _role,
-                ex.Message
+                EmailHeaderSanitizer.Sanitize(ex.Message)
             );
 
             throw new EmailDeliveryException(
@@ -371,6 +418,96 @@ public sealed class ResendEmailSender : IEmailSender
                 innerException: ex
             );
         }
+    }
+
+    private void LogDevFallbackUnconfigured(
+        string safeRecipient,
+        string safeSubject,
+        string? safeDevCode
+    )
+    {
+        if (safeDevCode is not null)
+        {
+            _logger.LogWarning(
+                "[DEV EMAIL FALLBACK] Resend API key is missing or placeholder in Development. "
+                    + "Logging email locally without calling Resend API -> To: {Recipient} | Subject: {Subject} | Role: {Role} | Verification Code: {Code}",
+                safeRecipient,
+                safeSubject,
+                _role,
+                safeDevCode
+            );
+            return;
+        }
+
+        _logger.LogWarning(
+            "[DEV EMAIL FALLBACK] Resend API key is missing or placeholder in Development. "
+                + "Logging email locally without calling Resend API -> To: {Recipient} | Subject: {Subject} | Role: {Role}",
+            safeRecipient,
+            safeSubject,
+            _role
+        );
+    }
+
+    private void LogDevFallbackRejected(
+        HttpStatusCode statusCode,
+        string safeRecipient,
+        string safeSubject,
+        string? safeDevCode
+    )
+    {
+        if (safeDevCode is not null)
+        {
+            _logger.LogWarning(
+                "[DEV EMAIL FALLBACK] Resend API returned {StatusCode} in Development; "
+                    + "falling back locally instead of throwing unhandled exception -> To: {Recipient} | Subject: {Subject} | Role: {Role} | Verification Code: {Code}",
+                statusCode,
+                safeRecipient,
+                safeSubject,
+                _role,
+                safeDevCode
+            );
+            return;
+        }
+
+        _logger.LogWarning(
+            "[DEV EMAIL FALLBACK] Resend API returned {StatusCode} in Development; "
+                + "falling back locally instead of throwing unhandled exception -> To: {Recipient} | Subject: {Subject} | Role: {Role}",
+            statusCode,
+            safeRecipient,
+            safeSubject,
+            _role
+        );
+    }
+
+    private void LogDevFallbackTransportFailure(
+        Exception ex,
+        string safeRecipient,
+        string safeSubject,
+        string? safeDevCode
+    )
+    {
+        if (safeDevCode is not null)
+        {
+            _logger.LogWarning(
+                ex,
+                "[DEV EMAIL FALLBACK] Transport failure reaching Resend in Development; "
+                    + "falling back locally -> To: {Recipient} | Subject: {Subject} | Role: {Role} | Verification Code: {Code}",
+                safeRecipient,
+                safeSubject,
+                _role,
+                safeDevCode
+            );
+            return;
+        }
+
+        _logger.LogWarning(
+            ex,
+            "[DEV EMAIL FALLBACK] Transport failure reaching Resend in Development; "
+                + "falling back locally -> To: {Recipient} | Subject: {Subject} | Role: {Role}",
+            safeRecipient,
+            safeSubject,
+            _role
+        );
     }
 
     private void RecordEmailTelemetry(string outcome, HttpStatusCode? statusCode, bool isTransient)
@@ -391,6 +528,15 @@ public sealed class ResendEmailSender : IEmailSender
         }
     }
 
+    /// <summary>
+    /// Renders and dispatches a named transactional email template via Resend, propagating a
+    /// sanitized verification code for development fallback logging only when running in Development.
+    /// </summary>
+    /// <param name="recipient">Primary recipient email address.</param>
+    /// <param name="templateName">Registered email template identifier.</param>
+    /// <param name="templateData">Key-value template placeholders.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task representing the asynchronous send operation.</returns>
     public async Task SendTemplatedEmailAsync(
         string recipient,
         string templateName,
@@ -399,7 +545,30 @@ public sealed class ResendEmailSender : IEmailSender
     )
     {
         var (subject, htmlBody, _) = _templateService.Render(templateName, templateData, _logoUrl);
-        await SendEmailAsync(recipient, subject, htmlBody, cancellationToken);
+        string? devVerificationCode = null;
+        if (
+            _isDevelopment
+            && templateData.TryGetValue("Code", out var rawCode)
+            && !string.IsNullOrWhiteSpace(rawCode)
+        )
+        {
+            var sanitized = EmailHeaderSanitizer.Sanitize(rawCode);
+            if (!string.IsNullOrWhiteSpace(sanitized))
+            {
+                devVerificationCode = sanitized;
+            }
+        }
+
+        await SendEmailInternalAsync(
+            recipient,
+            subject,
+            htmlBody,
+            cc: null,
+            bcc: null,
+            attachments: null,
+            devVerificationCode: devVerificationCode,
+            cancellationToken: cancellationToken
+        );
     }
 }
 

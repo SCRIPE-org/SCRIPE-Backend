@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Editions.SetEditionPrices;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -52,6 +53,9 @@ public sealed class SetEditionPricesCommandHandler
         var edition = await _editionRepo.GetByIdAsync(editionId, ct);
         if (edition == null || edition.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
+
+        if (edition.IsInternal)
+            return InternalProtectionGuard.ForbiddenEdition(_l);
 
         // Validate: no duplicate (currency, cycle) pairs
         var duplicates = request

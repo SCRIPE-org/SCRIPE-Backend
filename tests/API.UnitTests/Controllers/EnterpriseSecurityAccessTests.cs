@@ -333,6 +333,50 @@ public sealed class EnterpriseSecurityAccessTests
     }
 
     [Fact]
+    public async Task OnTokenValidated_WhenImpersonatorSessionRevoked_FailsAuthenticationContext()
+    {
+        var targetAdminId = Guid.NewGuid();
+        var impersonatorId = Guid.NewGuid();
+        var revocationCache = Substitute.For<IAccountRevocationCache>();
+        revocationCache
+            .IsTokenRevokedAsync(targetAdminId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(false));
+        revocationCache
+            .IsTokenRevokedAsync(impersonatorId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(true));
+
+        var result = await InvokeProductionTokenValidatedAsync(
+            revocationCache,
+            targetAdminId,
+            DateTime.UtcNow,
+            impersonatorId
+        );
+
+        result!.Failure.Should().NotBeNull();
+        result.Failure!.Message.Should().Be("Impersonator session has been revoked.");
+    }
+
+    [Fact]
+    public async Task OnTokenValidated_WhenImpersonatorAndTargetNotRevoked_Succeeds()
+    {
+        var targetAdminId = Guid.NewGuid();
+        var impersonatorId = Guid.NewGuid();
+        var revocationCache = Substitute.For<IAccountRevocationCache>();
+        revocationCache
+            .IsTokenRevokedAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(false));
+
+        var result = await InvokeProductionTokenValidatedAsync(
+            revocationCache,
+            targetAdminId,
+            DateTime.UtcNow,
+            impersonatorId
+        );
+
+        result?.Failure.Should().BeNull();
+    }
+
+    [Fact]
     public async Task IdentityJwtValidation_PreservesCoreRevocationCheck()
     {
         var accountId = Guid.NewGuid();
@@ -415,7 +459,8 @@ public sealed class EnterpriseSecurityAccessTests
     private static async Task<AuthenticateResult?> InvokeProductionTokenValidatedAsync(
         IAccountRevocationCache revocationCache,
         Guid accountId,
-        DateTime issuedAtUtc
+        DateTime issuedAtUtc,
+        Guid? impersonatorAdminId = null
     )
     {
         var services = new ServiceCollection();
@@ -435,19 +480,23 @@ public sealed class EnterpriseSecurityAccessTests
 
         using var provider = services.BuildServiceProvider();
         var httpContext = new DefaultHttpContext { RequestServices = provider };
-        var claims = new[]
+        var claims = new List<Claim>
         {
-            new Claim(ClaimTypes.NameIdentifier, accountId.ToString()),
-            new Claim(
+            new(ClaimTypes.NameIdentifier, accountId.ToString()),
+            new(
                 JwtRegisteredClaimNames.Iat,
                 new DateTimeOffset(issuedAtUtc).ToUnixTimeSeconds().ToString()
             ),
-            new Claim(
+            new(
                 "scripe_iat_ms",
                 new DateTimeOffset(issuedAtUtc).ToUnixTimeMilliseconds().ToString()
             ),
-            new Claim("admin", "true"),
+            new("admin", "true"),
         };
+        if (impersonatorAdminId.HasValue)
+        {
+            claims.Add(new Claim("imp", impersonatorAdminId.Value.ToString("D")));
+        }
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         var scheme = new AuthenticationScheme(
             JwtBearerDefaults.AuthenticationScheme,

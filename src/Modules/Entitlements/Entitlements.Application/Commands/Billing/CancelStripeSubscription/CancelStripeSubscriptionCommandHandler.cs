@@ -6,6 +6,7 @@ using Core.Application.Events;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Billing.CancelStripeSubscription;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -28,6 +29,7 @@ public sealed class CancelStripeSubscriptionCommandHandler
     private readonly IPublisher _publisher;
     private readonly IEditionRepository _editionRepo;
     private readonly ILogger<CancelStripeSubscriptionCommandHandler> _logger;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public CancelStripeSubscriptionCommandHandler(
         IPaymentGatewayResolver gatewayResolver,
@@ -37,7 +39,8 @@ public sealed class CancelStripeSubscriptionCommandHandler
         IFeatureCache featureCache,
         IPublisher publisher,
         IEditionRepository editionRepo,
-        ILogger<CancelStripeSubscriptionCommandHandler> logger
+        ILogger<CancelStripeSubscriptionCommandHandler> logger,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _gatewayResolver = gatewayResolver;
@@ -48,6 +51,7 @@ public sealed class CancelStripeSubscriptionCommandHandler
         _publisher = publisher;
         _editionRepo = editionRepo;
         _logger = logger;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result> Handle(CancelStripeSubscriptionCommand request, CancellationToken ct)
@@ -55,6 +59,15 @@ public sealed class CancelStripeSubscriptionCommandHandler
         var tenantId = _idEncryption.TryDecrypt(request.TenantId);
         if (tenantId == null)
             return Result.Failure(Error.Validation("Billing.InvalidTenantId", "Invalid tenant ID"));
+
+        if (
+            await InternalProtectionGuard.IsInternalTenantAsync(
+                tenantId.Value,
+                _tenantInfoResolver,
+                ct
+            )
+        )
+            return InternalProtectionGuard.ForbiddenInternalSubscription();
 
         // Find subscription with a Stripe subscription ID (AsNoTracking — read-only lookup)
         var allSubs = await _subscriptionRepo.GetAllForTenantAsync(tenantId.Value, ct);

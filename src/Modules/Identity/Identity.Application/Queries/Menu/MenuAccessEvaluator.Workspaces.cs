@@ -49,6 +49,18 @@ public sealed partial class MenuAccessEvaluator
         }
 
         var tenantId = context.EffectiveTenantId.Value;
+        var enabledFlags = await context.FeatureChecker.GetEnabledFlagsAsync(
+            tenantId,
+            allFlags,
+            ct
+        );
+        if (enabledFlags is ISet<string>)
+        {
+            unlocked.UnionWith(enabledFlags);
+            return unlocked;
+        }
+
+        // Preserve compatibility with test mocks that only stubbed IsEnabledAsync.
         foreach (var flag in allFlags)
         {
             if (await context.FeatureChecker.IsEnabledAsync(tenantId, flag, ct))
@@ -82,9 +94,13 @@ public sealed partial class MenuAccessEvaluator
             itemsByWorkspace.TryGetValue(ws.Id, out var wsAllItems);
             wsAllItems ??= [];
 
-            var sidebarVisible = wsAllItems
-                .Where(e => e.AccessState == MenuAccessState.Authorized && !e.IsHiddenInSidebar)
-                .ToList();
+            var sidebarVisible = OrderItemsInCanonicalTreeOrder(
+                wsAllItems
+                    .Where(e => e.AccessState == MenuAccessState.Authorized && !e.IsHiddenInSidebar)
+                    .ToList(),
+                context.OverridesByMenuItemId,
+                wsAllItems
+            );
 
             var accessibleVisibleCount = sidebarVisible.Count(e =>
                 !string.IsNullOrEmpty(e.NormalizedRoute)

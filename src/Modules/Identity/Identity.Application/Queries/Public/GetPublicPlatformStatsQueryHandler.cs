@@ -41,7 +41,11 @@ public sealed class GetPublicPlatformStatsQueryHandler
         CancellationToken ct
     )
     {
-        var activeTenants = await _tenantRepository.CountAsync(null, ct);
+        var activeTenants = await _tenantRepository.CountCustomerTenantsAsync(
+            accessibleTenantIds: null,
+            activeOnly: true,
+            ct: ct
+        );
 
         return new PublicPlatformStatsResponse(
             ActiveTenants: activeTenants,

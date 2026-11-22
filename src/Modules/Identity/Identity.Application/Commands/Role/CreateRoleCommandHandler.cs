@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -23,6 +24,7 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly LandingTargetValidator? _landingTargetValidator;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CreateRoleCommandHandler"/> class.
@@ -36,7 +38,8 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
         ITenantQuotaService quotaService,
         IDataScopeService dataScopeService,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        LandingTargetValidator? landingTargetValidator = null
     )
     {
         _roleRepository = roleRepository;
@@ -48,6 +51,7 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
         _dataScopeService = dataScopeService;
         _currentUser = currentUser;
         _l = localizer;
+        _landingTargetValidator = landingTargetValidator;
     }
 
     /// <summary>
@@ -150,6 +154,24 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("role"));
         }
 
+        var landingResult = _landingTargetValidator is not null
+            ? await _landingTargetValidator.ValidateForRoleAsync(
+                request.DefaultLandingTarget,
+                request.IsLandingEnforced,
+                tenantId,
+                rolePermissionCodes: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+                isSystemRole: false,
+                ct
+            )
+            : LandingTargetValidator.ValidateSyntaxAndEnforcementOnly(
+                request.DefaultLandingTarget,
+                request.IsLandingEnforced,
+                _l
+            );
+        if (landingResult.IsFailure)
+            return landingResult.Error;
+        var normalizedLandingTarget = landingResult.Value;
+
         // ===== QUOTA CHECK + CREATE (Transaction with execution strategy support) =====
         var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<string>>(
             async (cancellationToken) =>
@@ -177,6 +199,8 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
                     DescriptionAr = request.DescriptionAr,
                     TenantId = tenantId,
                     Priority = request.Priority,
+                    DefaultLandingTarget = normalizedLandingTarget,
+                    IsLandingEnforced = request.IsLandingEnforced,
                     IsActive = true,
                     IsSystem = false,
                     CreatedAt = DateTime.UtcNow,

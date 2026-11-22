@@ -38,9 +38,7 @@ public class CommunicationModuleSeeder : IModuleSeeder
         var tenancySettings = scope
             .ServiceProvider.GetRequiredService<IOptions<TenancySettings>>()
             .Value;
-        var emailLogoUrl = ScripeEmailTheme.LogoUrl(
-            tenancySettings.FrontendBaseUrl
-        );
+        var emailLogoUrl = ScripeEmailTheme.LogoUrl(tenancySettings.FrontendBaseUrl);
         await MessageTemplateSeeder.SyncAsync(context, logger, ct, emailLogoUrl);
 
         logger.LogInformation("Communication seeding complete ✅");

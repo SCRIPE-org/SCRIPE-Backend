@@ -1,3 +1,5 @@
+using Core.Application.Abstractions;
+using Core.Domain.ReferenceData;
 using Core.Infrastructure.Architecture;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,13 +12,23 @@ namespace PartyKernel.Infrastructure.Persistence.Seeding;
 /// <summary>
 /// Development data seeder for PartyKernel module.
 /// Seeds multicultural individuals, organizations, verified contact points, relationships,
-/// and cross-tenant shared contacts (e.g., coaches, physios, and vendors active across clubs).
+/// and cross-tenant shared contacts (e.g., coaches, physios, and vendors active across clubs),
+/// plus SCRIPE internal showcase demo organizations and stakeholder contacts.
 /// </summary>
-public class PartyKernelDevDataSeeder : IModuleDevDataSeeder
+public partial class PartyKernelDevDataSeeder : IModuleDevDataSeeder
 {
+    /// <summary>Gets the owning module name for this development data seeder.</summary>
     public string ModuleName => "PartyKernel";
+
+    /// <summary>Gets the deterministic execution order for this development data seeder.</summary>
     public int Order => 40;
 
+    /// <summary>
+    /// Seeds deterministic multi-tenant PartyKernel records and SCRIPE internal demo parties.
+    /// </summary>
+    /// <param name="serviceProvider">The root application service provider.</param>
+    /// <param name="ct">A cancellation token.</param>
+    /// <returns>A task representing the asynchronous development seeding operation.</returns>
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
         var logger = serviceProvider
@@ -849,34 +861,67 @@ public class PartyKernelDevDataSeeder : IModuleDevDataSeeder
         // ═════════════════════════════════════════════════════════════════════
         await SeedMergeCandidatesAsync(context, logger, ct);
 
+        var tenantResolver = scope.ServiceProvider.GetService<ITenantInfoResolver>();
+        var scripeTenant = tenantResolver is not null
+            ? await tenantResolver.GetByCodeAsync(InternalTenantConstants.ScripeTenantCode, ct)
+            : null;
+
+        // ═════════════════════════════════════════════════════════════════════
+        // 8.6. SCRIPE INTERNAL TENANT DEMO PARTIES
+        // ═════════════════════════════════════════════════════════════════════
+        if (scripeTenant is not null)
+        {
+            await SeedScripeDemoPartiesAsync(context, scripeTenant.Id, logger, ct);
+        }
+        else
+        {
+            logger.LogInformation(
+                "Skipping SCRIPE demo PartyKernel records: internal tenant not resolved."
+            );
+        }
+
         // ═════════════════════════════════════════════════════════════════════
         // 9. RECOMPUTE & INITIALIZE PARTY TENANT USAGE COUNTERS
         // ═════════════════════════════════════════════════════════════════════
         foreach (var tenantId in DevSeedConstants.AllTenantIds)
         {
-            var count = await context
-                .Parties.IgnoreQueryFilters()
-                .CountAsync(p => p.TenantId == tenantId, ct);
-            var usage = await context
-                .PartyTenantUsages.IgnoreQueryFilters()
-                .FirstOrDefaultAsync(u => u.TenantId == tenantId, ct);
-            if (usage == null)
-            {
-                await context.PartyTenantUsages.AddAsync(
-                    PartyTenantUsage.Initialize(tenantId, count),
-                    ct
-                );
-            }
-            else
-            {
-                context.Entry(usage).Property("Used").CurrentValue = count;
-            }
+            await UpsertPartyTenantUsageAsync(context, tenantId, ct);
+        }
+
+        if (scripeTenant is not null)
+        {
+            await UpsertPartyTenantUsageAsync(context, scripeTenant.Id, ct);
         }
         await context.SaveChangesAsync(ct);
 
         logger.LogInformation(
             "PartyKernel dev test data seeding completed successfully with massive multi-tenant directory ✅"
         );
+    }
+
+    private static async Task UpsertPartyTenantUsageAsync(
+        PartyKernelDbContext context,
+        Guid tenantId,
+        CancellationToken ct
+    )
+    {
+        var count = await context
+            .Parties.IgnoreQueryFilters()
+            .CountAsync(p => p.TenantId == tenantId && !p.IsDeleted, ct);
+        var usage = await context
+            .PartyTenantUsages.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(u => u.TenantId == tenantId, ct);
+        if (usage == null)
+        {
+            await context.PartyTenantUsages.AddAsync(
+                PartyTenantUsage.Initialize(tenantId, count),
+                ct
+            );
+        }
+        else
+        {
+            context.Entry(usage).Property("Used").CurrentValue = count;
+        }
     }
 
     private static async Task SeedPartyPersonAsync(
@@ -896,7 +941,12 @@ public class PartyKernelDevDataSeeder : IModuleDevDataSeeder
     {
         var existing = await context
             .Parties.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(p => p.Id == partyId, ct);
+            .FirstOrDefaultAsync(
+                p =>
+                    p.Id == partyId
+                    || (p.TenantId == tenantId && p.DisplayName == displayName && !p.IsDeleted),
+                ct
+            );
         if (existing != null)
             return;
 
@@ -992,7 +1042,12 @@ public class PartyKernelDevDataSeeder : IModuleDevDataSeeder
     {
         var existing = await context
             .Parties.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(p => p.Id == partyId, ct);
+            .FirstOrDefaultAsync(
+                p =>
+                    p.Id == partyId
+                    || (p.TenantId == tenantId && p.DisplayName == displayName && !p.IsDeleted),
+                ct
+            );
         if (existing != null)
             return;
 

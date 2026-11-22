@@ -72,4 +72,7 @@ public sealed class TenantMapDto
 
     /// <summary>Gets or sets the tenant IANA timezone identifier.</summary>
     public string? TimeZone { get; set; }
+
+    /// <summary>Gets or sets the workspace classification (<c>Customer</c> or <c>Internal</c>).</summary>
+    public string TenantKind { get; set; } = string.Empty;
 }

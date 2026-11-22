@@ -51,6 +51,7 @@
     "tokenExpired": "انتهت صلاحية جلستك. يرجى تسجيل الدخول مرة أخرى",
     "invalidRefreshToken": "رمز التحديث غير صالح أو منتهي الصلاحية. يرجى تسجيل الدخول مرة أخرى",
     "forbidden": "الوصول إلى هذا المورد محظور",
+    "impersonationWriteForbidden": "لا يمكن تعديل التفضيلات الشخصية ومساحات العمل المثبتة أثناء انتحال صفة مسؤول آخر.",
     "loginSuccess": "تم تسجيل الدخول بنجاح",
     "logoutSuccess": "تم تسجيل الخروج بنجاح",
     "tokenRefreshed": "تم تحديث الرمز بنجاح",
@@ -177,7 +178,8 @@
     "domain": "النطاق",
     "customField": "حقل مخصص",
     "fieldGroup": "مجموعة حقول",
-    "fieldVisibilityRule": "قاعدة إظهار"
+    "fieldVisibilityRule": "قاعدة إظهار",
+    "workItem": "عنصر العمل"
   },
   "fields": {
     "username": "اسم المستخدم",
@@ -285,7 +287,10 @@
     "platformOnlyPermissionOnTenantRole": "لا يمكن تعيين الصلاحية '{permission}' الخاصة بالمنصة فقط لدور مرتبط بمستأجر",
     "fallbackMustBeSameTenant": "الدور البديل يجب أن يكون في نفس المستأجر",
     "cannotDeleteWithAdmins": "لا يمكن حذف الدور مع وجود {count} مشرف(ين) مُعيَّن(ين). حدد دوراً بديلاً لنقل المشرفين قبل الحذف",
-    "protectedRoleExclusive": "دور SYSTEM_SUPER_ADMIN يمكن تعيينه فقط لمدير النظام المحمي"
+    "protectedRoleExclusive": "دور SYSTEM_SUPER_ADMIN يمكن تعيينه فقط لمدير النظام المحمي",
+    "invalidLandingTarget": "وجهة البدء المحددة غير صالحة أو يتعذر الوصول إليها.",
+    "landingEnforcedRequiresTarget": "يتطلب فرض وجهة البدء تحديد نظرة عامة أو مساحة عمل أو عنصر قائمة صالح.",
+    "landingTargetContextMismatch": "وجهة البدء المحددة غير متاحة في سياق هذا الدور."
   },
   "admin": {
     "cannotImpersonateInactive": "لا يمكن انتحال شخصية مشرف غير نشط",
@@ -402,5 +407,11 @@
         "general": "الخيار الأنسب لملف مؤسستك هو {edition}."
       }
     }
+  },
+  "account": {
+    "invalidStartupTarget": "وجهة البدء المحددة غير صالحة أو غير متاحة في سياقك الحالي.",
+    "startupPreferencesTooLarge": "تتجاوز تفضيلات البدء الحد الأقصى للتخزين البالغ 4000 بايت.",
+    "workspaceEntryEnforcedByRole": "تم فرض صفحة البداية لمساحة العمل هذه بواسطة دور مُعيّن ولا يمكن تخصيصها شخصيًا.",
+    "invalidWorkspaceEntryTarget": "صفحة البداية المحددة لمساحة العمل غير صالحة أو غير متاحة في سياقك الحالي."
   }
 }

@@ -5,7 +5,8 @@ using Identity.Domain.Entities;
 namespace Identity.Domain.Specifications;
 
 /// <summary>
-/// Searches <see cref="Role"/> entities by localized name (EN/AR), code, or English description.
+/// Searches <see cref="Role"/> entities by localized name (EN/AR), code, or localized description (EN/AR)
+/// without depending on the database's default collation for case-insensitive matching.
 /// </summary>
 public sealed class RoleSearchSpec : Specification<Role>
 {
@@ -23,8 +24,9 @@ public sealed class RoleSearchSpec : Specification<Role>
     /// <returns>An expression matching <see cref="Role"/> entities by name, code, or description.</returns>
     public override Expression<Func<Role, bool>> ToExpression() =>
         r =>
-            r.NameEn.Contains(_search)
-            || r.NameAr.Contains(_search)
-            || r.Code.Contains(_search)
-            || (r.DescriptionEn != null && r.DescriptionEn.Contains(_search));
+            (r.NameEn != null && r.NameEn.ToLower().Contains(_search))
+            || (r.NameAr != null && r.NameAr.ToLower().Contains(_search))
+            || (r.Code != null && r.Code.ToLower().Contains(_search))
+            || (r.DescriptionEn != null && r.DescriptionEn.ToLower().Contains(_search))
+            || (r.DescriptionAr != null && r.DescriptionAr.ToLower().Contains(_search));
 }

@@ -40,6 +40,16 @@ public sealed class SubscriptionSuspendedEventHandler
     {
         var @event = notification.Event;
 
+        var tenant = await _tenantRepository.GetByIdAsync(@event.TenantId, ct);
+        if (tenant?.IsInternal == true)
+        {
+            _logger.LogWarning(
+                "Ignoring SubscriptionSuspendedEvent for internal tenant {TenantId}.",
+                @event.TenantId
+            );
+            return;
+        }
+
         _logger.LogWarning(
             "SubscriptionSuspendedEvent received for Tenant {TenantId}. Deactivating all admins and suspending tenant. Reason: {Reason}",
             @event.TenantId,
@@ -73,7 +83,6 @@ public sealed class SubscriptionSuspendedEventHandler
         }
 
         // 2. Set Tenant.IsSuspended = true with reason
-        var tenant = await _tenantRepository.GetByIdAsync(@event.TenantId, ct);
         if (tenant != null && !tenant.IsSuspended)
         {
             tenant.Suspend(@event.Reason ?? "Subscription suspended.");

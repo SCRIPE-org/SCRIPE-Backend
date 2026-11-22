@@ -72,6 +72,15 @@ public sealed class SyncCurrentTenantConnectAccountCommandHandler
             return Error.Validation(_localizer["stripeConnect.invalidTenantId"]);
         var tenantId = decryptedTenantId.Value;
 
+        var tenantInfo = await _tenantInfoResolver.GetByIdAsync(tenantId, ct);
+        if (tenantInfo == null)
+            return Error.NotFound(ErrorCodes.NotFound, _localizer["stripeConnect.tenantNotFound"]);
+        if (tenantInfo.IsInternal)
+            return Error.Forbidden(
+                "connect.internalTenantNotEligible",
+                _localizer["stripeConnect.internalTenantNotEligible"]
+            );
+
         var account = await _accountRepo.GetByTenantIdAsync(tenantId, ct);
         if (account == null)
             return Error.NotFound(_localizer["stripeConnect.accountNotFound"]);
@@ -132,8 +141,7 @@ public sealed class SyncCurrentTenantConnectAccountCommandHandler
 
         // ── Build response ──
         var effectiveRate = await ResolveCommissionRate(tracked, tenantId, ct);
-        var tenantInfo = await _tenantInfoResolver.GetByIdAsync(tracked.TenantId, ct);
-        var tenantName = tenantInfo?.Name ?? "Unknown Tenant";
+        var tenantName = tenantInfo.Name ?? "Unknown Tenant";
 
         return new ConnectAccountResponse(
             Id: _enc.Encrypt(tracked.Id),

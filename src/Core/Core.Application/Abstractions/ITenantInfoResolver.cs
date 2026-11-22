@@ -53,6 +53,12 @@ public interface ITenantInfoResolver
         int pageSize,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Returns the set of active internal tenant identifiers (e.g., <c>SCRIPE</c>)
+    /// so cross-module analytics, Connect onboarding, and commercial KPI queries exclude them.
+    /// </summary>
+    Task<IReadOnlySet<Guid>> GetInternalTenantIdsAsync(CancellationToken ct = default);
 }
 
 /// <summary>
@@ -67,5 +73,7 @@ public record TenantBasicInfo(
     string? LogoUrl = null,
     string? PrimaryColor = null,
     string? SecondaryColor = null,
-    string? CompanyName = null
+    string? CompanyName = null,
+    bool IsInternal = false,
+    string? CountryCode = null
 );

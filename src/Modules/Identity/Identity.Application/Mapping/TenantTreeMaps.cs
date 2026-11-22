@@ -54,6 +54,7 @@ public static partial class TenantTreeMaps
             IsSuspended = entity.IsSuspended,
             SuspensionType = entity.SuspensionType,
             SuspensionReason = entity.SuspensionReason,
+            TenantKind = entity.Kind.ToString(),
             Children = mapper.Map<List<TenantTreeNode>>(
                 entity.ChildTenants != null ? entity.ChildTenants.ToList() : new List<Tenant>()
             ),
@@ -80,6 +81,7 @@ public static partial class TenantTreeMaps
             IsSuspended = dto.IsSuspended,
             SuspensionType = dto.SuspensionType,
             SuspensionReason = dto.SuspensionReason,
+            TenantKind = dto.TenantKind,
             Children = dto.Children,
         };
     }

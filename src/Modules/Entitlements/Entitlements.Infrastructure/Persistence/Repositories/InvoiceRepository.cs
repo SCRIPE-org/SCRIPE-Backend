@@ -1,4 +1,5 @@
-﻿using Entitlements.Domain.Entities;
+﻿using Core.Application.Abstractions;
+using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -26,16 +27,23 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 /// <c>GET /api/v1/Invoices</c> return every tenant's invoices.
 /// </para>
 /// </remarks>
-/// <summary>
-/// Represents the InvoiceRepository type.
-/// </summary>
 public class InvoiceRepository : IInvoiceRepository
 {
     private readonly EntitlementsDbContext _db;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
-    public InvoiceRepository(EntitlementsDbContext db)
+    /// <summary>
+    /// Initializes a new instance of <see cref="InvoiceRepository"/>.
+    /// </summary>
+    /// <param name="db">Entitlements database context.</param>
+    /// <param name="tenantInfoResolver">Optional cross-module resolver used to exclude internal tenants from commercial invoice queries.</param>
+    public InvoiceRepository(
+        EntitlementsDbContext db,
+        ITenantInfoResolver? tenantInfoResolver = null
+    )
     {
         _db = db;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     /// <summary>
@@ -167,7 +175,15 @@ public class InvoiceRepository : IInvoiceRepository
         var query = _db.Invoices.AsNoTracking().Where(i => !i.IsDeleted);
 
         if (tenantId.HasValue)
+        {
             query = query.Where(i => i.TenantId == tenantId.Value);
+        }
+        else if (_tenantInfoResolver != null)
+        {
+            var internalIds = (await _tenantInfoResolver.GetInternalTenantIdsAsync(ct)).ToList();
+            if (internalIds.Count > 0)
+                query = query.Where(i => !internalIds.Contains(i.TenantId));
+        }
 
         if (
             !string.IsNullOrWhiteSpace(status)

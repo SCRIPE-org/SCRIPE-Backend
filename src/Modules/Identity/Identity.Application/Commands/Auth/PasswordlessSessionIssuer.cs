@@ -31,6 +31,7 @@ internal sealed class PasswordlessSessionIssuer
     private readonly IMapper _mapper;
     private readonly ITwoFactorPendingTicketService _twoFactorTickets;
     private readonly ILocalizer _l;
+    private readonly ISubscriptionStatusProvider? _subscriptionStatusProvider;
 
     /// <summary>Creates a new issuer bound to the calling handler's dependencies.</summary>
     public PasswordlessSessionIssuer(
@@ -42,7 +43,8 @@ internal sealed class PasswordlessSessionIssuer
         IAdminPermissionCache permissionCache,
         IMapper mapper,
         ITwoFactorPendingTicketService twoFactorTickets,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ISubscriptionStatusProvider? subscriptionStatusProvider = null
     )
     {
         _adminRepository = adminRepository;
@@ -54,6 +56,7 @@ internal sealed class PasswordlessSessionIssuer
         _mapper = mapper;
         _twoFactorTickets = twoFactorTickets;
         _l = localizer;
+        _subscriptionStatusProvider = subscriptionStatusProvider;
     }
 
     /// <summary>
@@ -138,6 +141,23 @@ internal sealed class PasswordlessSessionIssuer
         // Set-based update: the synthetic role graph loaded above must never reach the change tracker.
         await _adminRepository.UpdateLastLoginAtAsync(admin.Id, now, ct);
 
+        string? subscriptionStatus = null;
+        string? gracePhase = null;
+        string? editionName = null;
+        if (admin.TenantId.HasValue && _subscriptionStatusProvider is not null)
+        {
+            var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
+                admin.TenantId.Value,
+                ct
+            );
+            if (subInfo is not null)
+            {
+                subscriptionStatus = subInfo.Status;
+                gracePhase = subInfo.GracePhase;
+                editionName = subInfo.EditionName;
+            }
+        }
+
         var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(
             adminWithRoles
         );
@@ -148,6 +168,9 @@ internal sealed class PasswordlessSessionIssuer
             ExpiresAt: now.AddHours(1),
             StaySignedIn: staySignedIn,
             MustChangePassword: admin.MustChangePassword,
+            SubscriptionStatus: subscriptionStatus,
+            GracePhase: gracePhase,
+            EditionName: editionName,
             UserProfile: userProfile,
             DefaultRedirectPath: "/"
         );

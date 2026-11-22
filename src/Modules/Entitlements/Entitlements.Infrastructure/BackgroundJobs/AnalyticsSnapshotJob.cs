@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Domain.Entities;
+using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -52,6 +53,7 @@ public sealed class AnalyticsSnapshotJob : IAutoRegisteredJob
         var snapshotRepo = scope.ServiceProvider.GetRequiredService<IAnalyticsSnapshotRepository>();
         var activityResolver = scope.ServiceProvider.GetRequiredService<ITenantActivityResolver>();
         var subscriptionRepo = scope.ServiceProvider.GetRequiredService<ISubscriptionRepository>();
+        var tenantInfoResolver = scope.ServiceProvider.GetService<ITenantInfoResolver>();
 
         var now = DateTime.UtcNow;
         var currentMonthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -61,14 +63,23 @@ public sealed class AnalyticsSnapshotJob : IAutoRegisteredJob
 
         try
         {
-            // ── 1. Get all distinct tenant IDs with active/recent subscriptions ──
-            var tenantIds = await db
+            var internalIds =
+                tenantInfoResolver != null
+                    ? (await tenantInfoResolver.GetInternalTenantIdsAsync(ct)).ToList()
+                    : [];
+
+            // ── 1. Get all distinct commercial tenant IDs with active/recent subscriptions ──
+            var subQuery = db
                 .TenantSubscriptions.IgnoreQueryFilters()
                 .AsNoTracking()
-                .Where(s => !s.IsDeleted)
-                .Select(s => s.TenantId)
-                .Distinct()
-                .ToListAsync(ct);
+                .Where(s =>
+                    !s.IsDeleted && (s.Edition == null || s.Edition.Scope != EditionScope.Internal)
+                );
+
+            if (internalIds.Count > 0)
+                subQuery = subQuery.Where(s => !internalIds.Contains(s.TenantId));
+
+            var tenantIds = await subQuery.Select(s => s.TenantId).Distinct().ToListAsync(ct);
 
             _logger.LogInformation(
                 "[{JobId}] Found {Count} tenants to process.",
@@ -168,11 +179,15 @@ public sealed class AnalyticsSnapshotJob : IAutoRegisteredJob
         var prevSnapshot = await snapshotRepo.GetLatestForTenantAsync(tenantId, ct);
         var mrrStart = prevSnapshot?.MrrEnd ?? 0m;
 
-        // Current tenant subscriptions
+        // Current tenant commercial subscriptions
         var subs = await db
             .TenantSubscriptions.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(s => !s.IsDeleted && s.TenantId == tenantId)
+            .Where(s =>
+                !s.IsDeleted
+                && s.TenantId == tenantId
+                && (s.Edition == null || s.Edition.Scope != EditionScope.Internal)
+            )
             .ToListAsync(ct);
 
         // Active subscriptions

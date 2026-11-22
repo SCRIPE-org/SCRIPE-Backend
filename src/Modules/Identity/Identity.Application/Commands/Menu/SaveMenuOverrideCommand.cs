@@ -27,9 +27,9 @@ public sealed record SaveMenuOverrideCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>
-    /// Gets the cache key prefixes invalidated when this command completes.
+    /// Gets the cache key prefixes invalidated when this command completes (per-user/tenant nav stamped in handler).
     /// </summary>
-    public string[] CachePrefixesToInvalidate => ["MenuItems:"];
+    public string[] CachePrefixesToInvalidate => [];
 
     /// <summary>
     /// Gets the feature flag required to execute this command.

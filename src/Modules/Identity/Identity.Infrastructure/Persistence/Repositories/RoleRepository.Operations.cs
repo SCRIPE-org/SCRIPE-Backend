@@ -211,4 +211,69 @@ public partial class RoleRepository
                 ct
             );
     }
+
+    /// <summary>
+    /// Rewrites <see cref="Role.DefaultLandingTarget"/> and advances concurrency tokens for all non-deleted roles
+    /// matching <paramref name="oldMenuTarget"/> in the active unit-of-work transaction.
+    /// </summary>
+    public async Task<int> UpdateLandingTargetByMenuSlugAsync(
+        string oldMenuTarget,
+        string newMenuTarget,
+        CancellationToken ct = default
+    )
+    {
+        if (string.IsNullOrWhiteSpace(oldMenuTarget))
+            return 0;
+
+        var normalizedOld = oldMenuTarget.Trim().ToLowerInvariant();
+        var normalizedNew = string.IsNullOrWhiteSpace(newMenuTarget)
+            ? null
+            : newMenuTarget.Trim().ToLowerInvariant();
+
+        var roles = await DbSet
+            .IgnoreQueryFilters()
+            .Where(r =>
+                !r.IsDeleted
+                && r.DefaultLandingTarget != null
+                && r.DefaultLandingTarget.ToLower() == normalizedOld
+            )
+            .ToListAsync(ct);
+
+        if (roles.Count == 0)
+            return 0;
+
+        var now = DateTime.UtcNow;
+        foreach (var role in roles)
+        {
+            role.DefaultLandingTarget = normalizedNew;
+            role.ModifiedAt = now;
+            role.AdvanceRowVersion();
+        }
+
+        return roles.Count;
+    }
+
+    /// <inheritdoc />
+    public async Task<Role?> GetByCodeForTenantOrSystemAsync(
+        string code,
+        Guid tenantId,
+        CancellationToken ct = default
+    )
+    {
+        if (string.IsNullOrWhiteSpace(code))
+            return null;
+
+        var trimmed = code.Trim();
+        return await DbSet
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(r =>
+                !r.IsDeleted
+                && r.IsActive
+                && r.Code == trimmed
+                && (r.TenantId == tenantId || (r.TenantId == null && r.IsSystem))
+            )
+            .OrderBy(r => r.TenantId == tenantId ? 0 : 1)
+            .FirstOrDefaultAsync(ct);
+    }
 }

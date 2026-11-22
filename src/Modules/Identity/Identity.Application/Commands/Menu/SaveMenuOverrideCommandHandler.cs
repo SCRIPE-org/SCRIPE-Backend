@@ -21,6 +21,7 @@ public sealed class SaveMenuOverrideCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly INavigationCacheStampService? _navCacheStampService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SaveMenuOverrideCommandHandler"/> class.
@@ -30,7 +31,8 @@ public sealed class SaveMenuOverrideCommandHandler
         IMenuItemRepository menuItemRepository,
         ICurrentUser currentUser,
         IIdentityUnitOfWork unitOfWork,
-        ILocalizer localizer
+        ILocalizer localizer,
+        INavigationCacheStampService? navCacheStampService = null
     )
     {
         _overrideRepository = overrideRepository;
@@ -38,6 +40,7 @@ public sealed class SaveMenuOverrideCommandHandler
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _navCacheStampService = navCacheStampService;
     }
 
     /// <summary>
@@ -133,6 +136,7 @@ public sealed class SaveMenuOverrideCommandHandler
 
             _overrideRepository.Update(existing);
             await _unitOfWork.SaveChangesAsync(ct);
+            await BumpNavStampAsync(request.Scope, adminId, tenantId, ct);
             return existing.Id;
         }
 
@@ -154,6 +158,26 @@ public sealed class SaveMenuOverrideCommandHandler
 
         await _overrideRepository.AddAsync(newOverride, ct);
         await _unitOfWork.SaveChangesAsync(ct);
+        await BumpNavStampAsync(request.Scope, adminId, tenantId, ct);
         return newOverride.Id;
+    }
+
+    private Task BumpNavStampAsync(
+        MenuOverrideScope scope,
+        Guid? adminId,
+        Guid? tenantId,
+        CancellationToken ct
+    )
+    {
+        if (_navCacheStampService is null)
+            return Task.CompletedTask;
+
+        if (scope == MenuOverrideScope.User && adminId.HasValue)
+            return _navCacheStampService.BumpUserAsync(adminId.Value, ct);
+
+        if (scope == MenuOverrideScope.Tenant && tenantId.HasValue)
+            return _navCacheStampService.BumpTenantAsync(tenantId.Value, ct);
+
+        return _navCacheStampService.BumpGlobalAsync(ct);
     }
 }

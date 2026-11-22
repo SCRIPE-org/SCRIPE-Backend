@@ -93,6 +93,13 @@ public partial interface IAdminRepository
     );
 
     /// <summary>
+    /// Registers a new <see cref="AdminRole"/> assignment in the <c>Added</c> state so client-generated
+    /// identifiers generate <c>INSERT</c> statements instead of being misclassified as updates.
+    /// </summary>
+    /// <param name="adminRole">The administrator role assignment entity to add.</param>
+    void AddAdminRole(AdminRole adminRole);
+
+    /// <summary>
     /// Directly inserts an AdminRole without going through the Admin entity's navigation property.
     /// Essential for cross-tenant operations to avoid ChangeTracker issues.
     /// </summary>

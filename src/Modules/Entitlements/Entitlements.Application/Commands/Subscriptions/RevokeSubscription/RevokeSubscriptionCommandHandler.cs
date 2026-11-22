@@ -8,6 +8,7 @@ using Core.Domain.Enums;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Subscriptions.RevokeSubscription;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -29,6 +30,8 @@ public sealed class RevokeSubscriptionCommandHandler
     private readonly ILocalizer _l;
     private readonly IFeatureOverrideRepository _overrideRepo;
     private readonly ICurrentUser _currentUser;
+    private readonly IEditionRepository? _editionRepo;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public RevokeSubscriptionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -38,7 +41,9 @@ public sealed class RevokeSubscriptionCommandHandler
         IPublisher publisher,
         ILocalizer localizer,
         IFeatureOverrideRepository overrideRepo,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IEditionRepository? editionRepo = null,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -49,6 +54,8 @@ public sealed class RevokeSubscriptionCommandHandler
         _l = localizer;
         _overrideRepo = overrideRepo;
         _currentUser = currentUser;
+        _editionRepo = editionRepo;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result> Handle(RevokeSubscriptionCommand request, CancellationToken ct)
@@ -62,12 +69,27 @@ public sealed class RevokeSubscriptionCommandHandler
         if (subscription == null || subscription.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
 
-        // G4: Verify the caller has access to this tenant's subscription
-        if (_currentUser.TenantId != Guid.Empty && subscription.TenantId != _currentUser.TenantId)
+        // G4: Verify the caller has access to this tenant's subscription.
+        // Platform Root callers have TenantId == null (nullable Guid); tenant-scoped callers must own the subscription.
+        if (
+            _currentUser.TenantId is { } callerTenantId
+            && callerTenantId != Guid.Empty
+            && subscription.TenantId != callerTenantId
+        )
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
                 "You do not have access to this subscription."
             );
+
+        if (
+            await InternalProtectionGuard.IsInternalSubscriptionAsync(
+                subscription,
+                _tenantInfoResolver,
+                _editionRepo,
+                ct
+            )
+        )
+            return InternalProtectionGuard.ForbiddenInternalSubscription(_l);
 
         if (subscription.Status == SubscriptionStatus.Canceled)
             return Error.Validation(

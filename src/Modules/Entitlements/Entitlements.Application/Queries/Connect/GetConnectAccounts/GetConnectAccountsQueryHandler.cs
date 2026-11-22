@@ -64,6 +64,7 @@ public sealed class GetConnectAccountsQueryHandler
         var tenantDict = await _tenantInfoResolver.GetByIdsAsync(tenantIds, ct);
 
         var responses = items
+            .Where(a => !tenantDict.TryGetValue(a.TenantId, out var info) || !info.IsInternal)
             .Select(a =>
             {
                 tenantDict.TryGetValue(a.TenantId, out var tenantInfo);

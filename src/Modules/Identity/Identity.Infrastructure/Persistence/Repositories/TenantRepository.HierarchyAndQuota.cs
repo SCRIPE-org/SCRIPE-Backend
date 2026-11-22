@@ -1,4 +1,5 @@
 using Identity.Domain.Entities;
+using Identity.Domain.Enums;
 using Identity.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -118,7 +119,32 @@ public partial class TenantRepository
         CancellationToken ct = default
     )
     {
-        var query = AsNoTrackingIgnoreFilters();
+        var query = AsNoTrackingIgnoreFilters().Where(t => !t.IsDeleted);
+
+        if (accessibleTenantIds != null)
+        {
+            if (accessibleTenantIds.Count == 0)
+                return 0;
+            query = query.Where(new TenantAccessibleSpec(accessibleTenantIds));
+        }
+
+        return await query.CountAsync(ct);
+    }
+
+    /// <summary>
+    /// Counts customer tenants (<see cref="TenantKind.Customer"/>) within the accessible scope without loading entities.
+    /// </summary>
+    public async Task<int> CountCustomerTenantsAsync(
+        IReadOnlyList<Guid>? accessibleTenantIds = null,
+        bool activeOnly = false,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsNoTrackingIgnoreFilters()
+            .Where(t => !t.IsDeleted && t.Kind == TenantKind.Customer);
+
+        if (activeOnly)
+            query = query.Where(t => t.IsActive && !t.IsSuspended);
 
         if (accessibleTenantIds != null)
         {
@@ -224,5 +250,16 @@ public partial class TenantRepository
                 $"SELECT [{idColumn}] FROM {qualifiedTable} WITH (UPDLOCK, ROWLOCK) WHERE [{idColumn}] = {{0}}";
             await Context.Database.ExecuteSqlRawAsync(sql, [tenantId], ct);
         }
+    }
+
+    /// <summary>
+    /// Retrieves identifiers of all non-deleted internal platform tenants.
+    /// </summary>
+    public async Task<IReadOnlyList<Guid>> GetInternalTenantIdsAsync(CancellationToken ct = default)
+    {
+        return await AsNoTrackingIgnoreFilters()
+            .Where(t => !t.IsDeleted && t.Kind == TenantKind.Internal)
+            .Select(t => t.Id)
+            .ToListAsync(ct);
     }
 }

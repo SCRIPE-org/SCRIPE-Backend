@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using WorkManagement.Application.Abstractions;
+using WorkManagement.Application.Queries;
 using WorkManagement.Domain.Enums;
 using WorkManagement.Domain.Interfaces;
 
@@ -65,18 +66,18 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("workItem"));
         }
 
-        // Ownership guard: a tenant principal must only mutate its OWN tenant's rows —
-        // never a shared global (TenantId=null) or another tenant's task. Treat as
-        // NotFound to avoid leaking existence. System principals (no TenantId) may
+        // Ownership & "own" data-scope guard: a tenant principal must only mutate its OWN
+        // tenant's rows — never a shared global (TenantId=null) or another tenant's task.
+        // When work-items.update is scoped to "own", the caller must be creator or assignee.
+        // Treat as NotFound to avoid leaking existence. System principals (no TenantId) may
         // manage global tasks.
-        if (_currentUser.TenantId.HasValue)
-        {
-            if (entity.TenantId != _currentUser.TenantId)
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("workItem"));
-            }
-        }
-        else if (!_currentUser.IsSuperAdmin)
+        if (
+            !WorkItemAccessGuard.CanAccessTenant(
+                _currentUser.TenantId,
+                _currentUser.IsSuperAdmin,
+                entity
+            ) || !WorkItemAccessGuard.CanAccessOwnScope(_currentUser, "work-items.update", entity)
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("workItem"));
         }

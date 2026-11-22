@@ -62,6 +62,7 @@ public static partial class TenantMaps
             DomainCount = entity.Domains?.Count ?? 0,
             CountryCode = entity.CountryCode,
             TimeZone = entity.TimeZone,
+            TenantKind = entity.Kind.ToString(),
         };
     }
 
@@ -88,6 +89,7 @@ public static partial class TenantMaps
             TimeZone = entity.TimeZone,
             CreatedAt = entity.CreatedAt,
             IsSuspended = entity.IsSuspended,
+            TenantKind = entity.Kind.ToString(),
         };
     }
 
@@ -118,7 +120,8 @@ public static partial class TenantMaps
             PrimaryDomain: dto.PrimaryDomain,
             DomainCount: dto.DomainCount,
             CountryCode: dto.CountryCode,
-            TimeZone: dto.TimeZone
+            TimeZone: dto.TimeZone,
+            TenantKind: dto.TenantKind
         );
     }
 
@@ -141,7 +144,8 @@ public static partial class TenantMaps
             CountryCode: dto.CountryCode,
             TimeZone: dto.TimeZone,
             CreatedAt: dto.CreatedAt,
-            IsSuspended: dto.IsSuspended
+            IsSuspended: dto.IsSuspended,
+            TenantKind: dto.TenantKind
         );
     }
 }

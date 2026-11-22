@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Domain.Events;
+using Core.Domain.ReferenceData;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -61,7 +62,43 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
         {
             // Update cached Edition info and suspension state on the Tenant entity
             var tenant = await _tenantRepository.GetByIdAsync(@event.TenantId, cancellationToken);
-            if (tenant != null)
+            var isInternalTenant = tenant?.IsInternal == true;
+
+            if (isInternalTenant)
+            {
+                if (
+                    @event.IsRevocation
+                    || @event.SubscriptionStatus
+                        is "Suspended"
+                            or "Canceled"
+                            or "Expired"
+                            or "PendingPayment"
+                    || !string.Equals(
+                        @event.EditionName,
+                        InternalTenantConstants.ScripeInternalEditionName,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                {
+                    _logger.LogWarning(
+                        "Ignoring destructive or commercial SubscriptionChangedEvent for internal tenant {TenantId} (Edition: {EditionName}, Status: {Status}, IsRevocation: {IsRevocation}).",
+                        @event.TenantId,
+                        @event.EditionName,
+                        @event.SubscriptionStatus,
+                        @event.IsRevocation
+                    );
+                    return;
+                }
+
+                if (tenant != null)
+                {
+                    tenant.EditionName = InternalTenantConstants.ScripeInternalEditionName;
+                    tenant.EditionEndDate = null;
+                    tenant.IsSuspended = false;
+                    _tenantRepository.Update(tenant);
+                }
+            }
+            else if (tenant != null)
             {
                 tenant.EditionName = @event.EditionName;
                 tenant.EditionEndDate = @event.EndDate;

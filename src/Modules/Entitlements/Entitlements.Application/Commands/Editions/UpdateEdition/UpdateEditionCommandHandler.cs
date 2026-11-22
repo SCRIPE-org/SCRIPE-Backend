@@ -5,7 +5,9 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Editions.UpdateEdition;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
+using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.Editions.UpdateEdition;
@@ -48,6 +50,9 @@ public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionC
         if (edition == null || edition.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
 
+        if (edition.IsInternal)
+            return InternalProtectionGuard.ForbiddenEdition(_l);
+
         if (await _editionRepo.NameExistsAsync(request.Name, id, ct))
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("edition"));
 
@@ -58,7 +63,11 @@ public sealed class UpdateEditionCommandHandler : IRequestHandler<UpdateEditionC
         var willAllowLifetime = request.AllowLifetime ?? edition.AllowLifetime;
         var willAllowTrial = request.AllowTrial ?? edition.AllowTrial;
         var willBeFree =
-            !willAllowMonthly && !willAllowYearly && !willAllowLifetime && !willAllowTrial;
+            edition.Scope != EditionScope.Internal
+            && !willAllowMonthly
+            && !willAllowYearly
+            && !willAllowLifetime
+            && !willAllowTrial;
 
         // Resolve the final category ID (patch semantics).
         Guid? effectiveCategoryId = edition.EditionCategoryId;

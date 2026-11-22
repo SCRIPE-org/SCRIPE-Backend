@@ -43,6 +43,9 @@ public sealed class TenantTreeNodeMapModel
     /// <summary>Gets or sets the suspension reason.</summary>
     public string? SuspensionReason { get; set; }
 
+    /// <summary>Gets or sets the workspace classification (<c>Customer</c> or <c>Internal</c>).</summary>
+    public string TenantKind { get; set; } = string.Empty;
+
     /// <summary>Gets or sets the mapped child hierarchy nodes.</summary>
     public IReadOnlyList<TenantTreeNode> Children { get; set; } = [];
 }

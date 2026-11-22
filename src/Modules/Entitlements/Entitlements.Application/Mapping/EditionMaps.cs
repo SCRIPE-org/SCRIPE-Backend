@@ -10,39 +10,107 @@ namespace Entitlements.Application.Mapping;
 /// </summary>
 public sealed class EditionMapModel
 {
+    /// <summary>Gets or sets the encrypted edition identifier.</summary>
     public string Id { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the unique edition slug name.</summary>
     public string Name { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the localized English display name.</summary>
     public string? DisplayNameEn { get; set; }
+
+    /// <summary>Gets or sets the localized Arabic display name.</summary>
     public string? DisplayNameAr { get; set; }
+
+    /// <summary>Gets or sets the edition description.</summary>
     public string? Description { get; set; }
+
+    /// <summary>Gets or sets the marketing tagline.</summary>
     public string? Tagline { get; set; }
+
+    /// <summary>Gets or sets optional recommendation badge labels.</summary>
     public string? RecommendationLabels { get; set; }
+
+    /// <summary>Gets or sets whether the edition is system-seeded.</summary>
     public bool IsSystem { get; set; }
+
+    /// <summary>Gets or sets whether the edition has been retired.</summary>
     public bool IsRetired { get; set; }
+
+    /// <summary>Gets or sets the encrypted tenant identifier of the creator, if tenant-scoped.</summary>
     public string? CreatedByTenantId { get; set; }
+
+    /// <summary>Gets or sets the encrypted fallback edition identifier.</summary>
     public string? FallbackEditionId { get; set; }
+
+    /// <summary>Gets or sets the fallback edition name on expiration.</summary>
     public string? FallbackEditionName { get; set; }
+
+    /// <summary>Gets or sets the quota overflow policy name.</summary>
     public string OverflowPolicy { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the mapped edition feature definitions.</summary>
     public List<EditionFeatureDto> Features { get; set; } = [];
+
+    /// <summary>Gets or sets the configured multi-currency pricing options.</summary>
     public List<EditionPriceResponse> Prices { get; set; } = [];
+
+    /// <summary>Gets or sets the base monthly USD price when configured.</summary>
     public decimal? BaseMonthlyPriceUsd { get; set; }
+
+    /// <summary>Gets or sets the UTC creation timestamp.</summary>
     public DateTime CreatedAt { get; set; }
+
+    /// <summary>Gets or sets the UTC last-modified timestamp.</summary>
     public DateTime? ModifiedAt { get; set; }
+
+    /// <summary>Gets or sets the encrypted edition category identifier.</summary>
     public string? EditionCategoryId { get; set; }
+
+    /// <summary>Gets or sets the edition category display name.</summary>
     public string? Category { get; set; }
+
+    /// <summary>Gets or sets whether monthly billing is enabled.</summary>
     public bool AllowMonthly { get; set; }
+
+    /// <summary>Gets or sets whether yearly billing is enabled.</summary>
     public bool AllowYearly { get; set; }
+
+    /// <summary>Gets or sets whether lifetime billing is enabled.</summary>
     public bool AllowLifetime { get; set; }
+
+    /// <summary>Gets or sets whether trials are enabled.</summary>
     public bool AllowTrial { get; set; }
+
+    /// <summary>Gets or sets the configured trial duration in days.</summary>
     public int TrialDurationDays { get; set; }
+
+    /// <summary>Gets or sets whether trials are free of charge.</summary>
     public bool TrialIsFree { get; set; }
+
+    /// <summary>Gets or sets the trial discount percentage when trials are paid.</summary>
     public int TrialDiscountPercent { get; set; }
+
+    /// <summary>Gets or sets the expiration grace period in days.</summary>
     public int GracePeriodDays { get; set; }
+
+    /// <summary>Gets or sets the maximum concurrent active subscriptions allowed.</summary>
     public int MaxActiveSubscriptions { get; set; }
+
+    /// <summary>Gets or sets the commercial tier ranking level.</summary>
     public int TierLevel { get; set; }
+
+    /// <summary>Gets or sets whether customer self-service checkout is enabled.</summary>
     public bool IsSelfServiceEnabled { get; set; }
+
+    /// <summary>Gets or sets whether the edition is gated behind contact-sales.</summary>
     public bool IsContactSalesOnly { get; set; }
+
+    /// <summary>Gets or sets whether the edition is a free commercial tier.</summary>
     public bool IsFree { get; set; }
+
+    /// <summary>Gets or sets the edition scope label (<c>Commercial</c> or <c>Internal</c>).</summary>
+    public string Scope { get; set; } = "Commercial";
 }
 
 /// <summary>
@@ -50,50 +118,112 @@ public sealed class EditionMapModel
 /// </summary>
 public sealed class EditionMapDto
 {
+    /// <summary>Gets or sets the encrypted edition identifier.</summary>
     public string Id { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the unique edition slug name.</summary>
     public string Name { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the localized English display name.</summary>
     public string? DisplayNameEn { get; set; }
+
+    /// <summary>Gets or sets the localized Arabic display name.</summary>
     public string? DisplayNameAr { get; set; }
+
+    /// <summary>Gets or sets the edition description.</summary>
     public string? Description { get; set; }
+
+    /// <summary>Gets or sets the marketing tagline.</summary>
     public string? Tagline { get; set; }
+
+    /// <summary>Gets or sets optional recommendation badge labels.</summary>
     public string? RecommendationLabels { get; set; }
+
+    /// <summary>Gets or sets whether the edition is system-seeded.</summary>
     public bool IsSystem { get; set; }
+
+    /// <summary>Gets or sets whether the edition has been retired.</summary>
     public bool IsRetired { get; set; }
+
+    /// <summary>Gets or sets the encrypted tenant identifier of the creator, if tenant-scoped.</summary>
     public string? CreatedByTenantId { get; set; }
+
+    /// <summary>Gets or sets the encrypted fallback edition identifier.</summary>
     public string? FallbackEditionId { get; set; }
+
+    /// <summary>Gets or sets the fallback edition name on expiration.</summary>
     public string? FallbackEditionName { get; set; }
+
+    /// <summary>Gets or sets the quota overflow policy name.</summary>
     public string OverflowPolicy { get; set; } = string.Empty;
 
+    /// <summary>Gets or sets the mapped edition feature definitions.</summary>
     [AstraValueConverter(typeof(EditionMaps), nameof(EditionMaps.IdentityEditionFeatures))]
     public List<EditionFeatureDto> Features { get; set; } = [];
 
+    /// <summary>Gets or sets the configured multi-currency pricing options.</summary>
     [AstraValueConverter(typeof(EditionMaps), nameof(EditionMaps.IdentityEditionPrices))]
     public List<EditionPriceResponse> Prices { get; set; } = [];
 
+    /// <summary>Gets or sets the base monthly USD price when configured.</summary>
     [AstraValueConverter(typeof(EditionMaps), nameof(EditionMaps.IdentityNullableDecimal))]
     public decimal? BaseMonthlyPriceUsd { get; set; }
 
+    /// <summary>Gets or sets the UTC creation timestamp.</summary>
     [AstraValueConverter(typeof(EditionMaps), nameof(EditionMaps.IdentityDateTime))]
     public DateTime CreatedAt { get; set; }
 
+    /// <summary>Gets or sets the UTC last-modified timestamp.</summary>
     [AstraValueConverter(typeof(EditionMaps), nameof(EditionMaps.IdentityNullableDateTime))]
     public DateTime? ModifiedAt { get; set; }
 
+    /// <summary>Gets or sets the encrypted edition category identifier.</summary>
     public string? EditionCategoryId { get; set; }
+
+    /// <summary>Gets or sets the edition category display name.</summary>
     public string? Category { get; set; }
+
+    /// <summary>Gets or sets whether monthly billing is enabled.</summary>
     public bool AllowMonthly { get; set; }
+
+    /// <summary>Gets or sets whether yearly billing is enabled.</summary>
     public bool AllowYearly { get; set; }
+
+    /// <summary>Gets or sets whether lifetime billing is enabled.</summary>
     public bool AllowLifetime { get; set; }
+
+    /// <summary>Gets or sets whether trials are enabled.</summary>
     public bool AllowTrial { get; set; }
+
+    /// <summary>Gets or sets the configured trial duration in days.</summary>
     public int TrialDurationDays { get; set; }
+
+    /// <summary>Gets or sets whether trials are free of charge.</summary>
     public bool TrialIsFree { get; set; }
+
+    /// <summary>Gets or sets the trial discount percentage when trials are paid.</summary>
     public int TrialDiscountPercent { get; set; }
+
+    /// <summary>Gets or sets the expiration grace period in days.</summary>
     public int GracePeriodDays { get; set; }
+
+    /// <summary>Gets or sets the maximum concurrent active subscriptions allowed.</summary>
     public int MaxActiveSubscriptions { get; set; }
+
+    /// <summary>Gets or sets the commercial tier ranking level.</summary>
     public int TierLevel { get; set; }
+
+    /// <summary>Gets or sets whether customer self-service checkout is enabled.</summary>
     public bool IsSelfServiceEnabled { get; set; }
+
+    /// <summary>Gets or sets whether the edition is gated behind contact-sales.</summary>
     public bool IsContactSalesOnly { get; set; }
+
+    /// <summary>Gets or sets whether the edition is a free commercial tier.</summary>
     public bool IsFree { get; set; }
+
+    /// <summary>Gets or sets the edition scope label (<c>Commercial</c> or <c>Internal</c>).</summary>
+    public string Scope { get; set; } = "Commercial";
 }
 
 /// <summary>
@@ -104,33 +234,45 @@ public static partial class EditionMaps
     /// <summary>
     /// Maps an <see cref="EditionMapModel"/> to an <see cref="EditionMapDto"/> at compile time.
     /// </summary>
+    /// <param name="model">The flattened edition detail source model.</param>
+    /// <returns>The mapped compile-time intermediate DTO.</returns>
     [AstraGenerateMapping]
     public static partial EditionMapDto ToDto(this EditionMapModel model);
 
     /// <summary>
     /// Identity converter for <see cref="DateTime"/>.
     /// </summary>
+    /// <param name="value">The input timestamp value.</param>
+    /// <returns>The unchanged timestamp value.</returns>
     public static DateTime IdentityDateTime(DateTime value) => value;
 
     /// <summary>
     /// Identity converter for nullable <see cref="DateTime"/>.
     /// </summary>
+    /// <param name="value">The optional input timestamp value.</param>
+    /// <returns>The unchanged optional timestamp value.</returns>
     public static DateTime? IdentityNullableDateTime(DateTime? value) => value;
 
     /// <summary>
     /// Identity converter for nullable <see cref="decimal"/>.
     /// </summary>
+    /// <param name="value">The optional decimal amount.</param>
+    /// <returns>The unchanged optional decimal amount.</returns>
     public static decimal? IdentityNullableDecimal(decimal? value) => value;
 
     /// <summary>
     /// Identity converter for edition feature lists.
     /// </summary>
+    /// <param name="value">The list of mapped edition features.</param>
+    /// <returns>The unchanged list of mapped edition features.</returns>
     public static List<EditionFeatureDto> IdentityEditionFeatures(List<EditionFeatureDto> value) =>
         value;
 
     /// <summary>
     /// Identity converter for edition price lists.
     /// </summary>
+    /// <param name="value">The list of mapped edition prices.</param>
+    /// <returns>The unchanged list of mapped edition prices.</returns>
     public static List<EditionPriceResponse> IdentityEditionPrices(
         List<EditionPriceResponse> value
     ) => value;
@@ -138,6 +280,8 @@ public static partial class EditionMaps
     /// <summary>
     /// Resolves the USD monthly price for an <see cref="Edition"/>, if configured.
     /// </summary>
+    /// <param name="entity">The domain edition entity.</param>
+    /// <returns>The USD monthly price amount, or <see langword="null"/> if not configured.</returns>
     public static decimal? ResolveBaseMonthlyPriceUsd(Edition entity) =>
         entity.Prices != null
             ? entity
@@ -151,6 +295,10 @@ public static partial class EditionMaps
     /// <summary>
     /// Converts a domain <see cref="Edition"/> entity into a flat <see cref="EditionMapModel"/>.
     /// </summary>
+    /// <param name="entity">The domain edition entity.</param>
+    /// <param name="ids">The secure identifier mapper used to encrypt entity IDs.</param>
+    /// <param name="mapper">The AstraFlow mapper instance used for nested feature projections.</param>
+    /// <returns>The populated <see cref="EditionMapModel"/> ready for DTO projection.</returns>
     public static EditionMapModel ToModel(this Edition entity, SecureIdMapper ids, IMapper mapper)
     {
         ArgumentNullException.ThrowIfNull(entity);
@@ -205,12 +353,17 @@ public static partial class EditionMaps
             IsSelfServiceEnabled = entity.IsSelfServiceEnabled,
             IsContactSalesOnly = entity.IsContactSalesOnly,
             IsFree = entity.IsFree,
+            Scope = entity.Scope.ToString(),
         };
     }
 
     /// <summary>
     /// Maps a domain <see cref="Edition"/> entity to <see cref="EditionResponse"/> via <see cref="ToDto"/>.
     /// </summary>
+    /// <param name="entity">The domain edition entity.</param>
+    /// <param name="ids">The secure identifier mapper used to encrypt entity IDs.</param>
+    /// <param name="mapper">The AstraFlow mapper instance used for nested feature projections.</param>
+    /// <returns>The projected <see cref="EditionResponse"/> DTO.</returns>
     public static EditionResponse ToResponse(
         this Edition entity,
         SecureIdMapper ids,
@@ -251,7 +404,8 @@ public static partial class EditionMaps
             dto.TierLevel,
             dto.IsSelfServiceEnabled,
             dto.IsContactSalesOnly,
-            dto.IsFree
+            dto.IsFree,
+            dto.Scope
         );
     }
 }

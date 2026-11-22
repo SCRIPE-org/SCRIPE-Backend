@@ -163,7 +163,7 @@ public sealed partial class IdentityMenuProvider
                         Route: "/media",
                         Icon: "FolderTree",
                         SortOrder: 1,
-                        Resource: "media"
+                        Resource: "medias.view"
                     ),
                 }.AsReadOnly()
             ),

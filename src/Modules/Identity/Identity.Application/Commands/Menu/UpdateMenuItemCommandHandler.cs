@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Menu;
@@ -14,6 +15,7 @@ namespace Identity.Application.Commands.Menu;
 public sealed class UpdateMenuItemCommandHandler : IRequestHandler<UpdateMenuItemCommand, Result>
 {
     private readonly IMenuItemRepository _menuItemRepository;
+    private readonly IRoleRepository _roleRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
@@ -22,11 +24,13 @@ public sealed class UpdateMenuItemCommandHandler : IRequestHandler<UpdateMenuIte
     /// </summary>
     public UpdateMenuItemCommandHandler(
         IMenuItemRepository menuItemRepository,
+        IRoleRepository roleRepository,
         IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer
     )
     {
         _menuItemRepository = menuItemRepository;
+        _roleRepository = roleRepository;
         _unitOfWork = unitOfWork;
         _l = localizer;
     }
@@ -58,16 +62,55 @@ public sealed class UpdateMenuItemCommandHandler : IRequestHandler<UpdateMenuIte
             );
         }
 
-        // Check slug uniqueness (excluding current)
-        if (await _menuItemRepository.SlugExistsAsync(request.Slug, request.Id, ct))
+        var normalizedSlug = request.Slug.Trim().ToLowerInvariant();
+        var existingNormalizedSlug = menuItem.Slug.Trim().ToLowerInvariant();
+        var slugChanged = !string.Equals(
+            existingNormalizedSlug,
+            normalizedSlug,
+            StringComparison.Ordinal
+        );
+        if (slugChanged && menuItem.IsSystem)
         {
-            return Error.Conflict(
-                ErrorCodes.AlreadyExists,
-                _l["menu.slugAlreadyExists", new { slug = request.Slug }]
+            var immutableMsg = _l["menu.systemSlugImmutable"];
+            return Error.Validation(
+                ErrorCodes.MenuSystemSlugImmutable,
+                string.IsNullOrWhiteSpace(immutableMsg)
+                || immutableMsg == "menu.systemSlugImmutable"
+                    ? "The slug of a built-in system menu item cannot be modified."
+                    : immutableMsg
             );
         }
 
-        menuItem.Slug = request.Slug;
+        if (
+            !menuItem.IsSystem
+            && slugChanged
+            && !LandingTargetParser.IsSyntaxValid($"menu:{normalizedSlug}")
+        )
+        {
+            var invalidSlugMsg = _l["menu.invalidSlugFormat"];
+            return Error.Validation(
+                ErrorCodes.InvalidLandingTarget,
+                string.IsNullOrWhiteSpace(invalidSlugMsg)
+                || invalidSlugMsg == "menu.invalidSlugFormat"
+                    ? "Custom menu item slug must contain 1 to 100 lowercase ASCII letters, digits, hyphens, or underscores."
+                    : invalidSlugMsg
+            );
+        }
+
+        // Check slug uniqueness (excluding current)
+        var targetSlugForLookup = menuItem.IsSystem ? menuItem.Slug : normalizedSlug;
+        if (await _menuItemRepository.SlugExistsAsync(targetSlugForLookup, request.Id, ct))
+        {
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l["menu.slugAlreadyExists", new { slug = targetSlugForLookup }]
+            );
+        }
+
+        if (!menuItem.IsSystem)
+        {
+            menuItem.Slug = normalizedSlug;
+        }
         menuItem.NameEn = request.NameEn;
         menuItem.NameAr = request.NameAr;
         menuItem.Href = request.Href;
@@ -84,6 +127,15 @@ public sealed class UpdateMenuItemCommandHandler : IRequestHandler<UpdateMenuIte
 
         _menuItemRepository.Update(menuItem);
         menuItem.AdvanceRowVersion();
+
+        if (slugChanged)
+        {
+            await _roleRepository.UpdateLandingTargetByMenuSlugAsync(
+                $"menu:{existingNormalizedSlug}",
+                $"menu:{normalizedSlug}",
+                ct
+            );
+        }
         try
         {
             await _unitOfWork.SaveChangesAsync(ct);

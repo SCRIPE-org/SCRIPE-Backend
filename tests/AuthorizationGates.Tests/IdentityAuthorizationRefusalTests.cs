@@ -2,6 +2,7 @@ using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Domain.ReferenceData;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.IdentityContext;
 using Identity.Application.Commands.Menu;
@@ -9,6 +10,7 @@ using Identity.Application.Commands.Tenant;
 using Identity.Application.Queries.Tenant;
 using Identity.Application.Queries.Workspace;
 using Identity.Domain.Entities;
+using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 using NSubstitute;
 using TestCommon.Authorization;
@@ -732,6 +734,139 @@ public sealed class IdentityAuthorizationRefusalTests
 
         result.IsSuccess.Should().BeTrue();
         tenant.Settings.MaxAdmins.Should().Be(999);
+        await uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    // ── Tenant update permission, tenant access & internal deactivation refusal ───
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(UpdateTenantCommandHandler),
+        "tenants.update and CanAccessTenant gate tenant updates and refuse deactivating internal workspaces"
+    )]
+    public async Task UpdateTenant_ShouldRefuse_WhenUnauthorizedOrDeactivatingInternalTenant()
+    {
+        var internalTenantId = Guid.NewGuid();
+        var internalTenant = new Tenant
+        {
+            Id = internalTenantId,
+            Code = InternalTenantConstants.ScripeTenantCode,
+            Name = InternalTenantConstants.ScripeTenantName,
+            Kind = TenantKind.Internal,
+            IsActive = true,
+        };
+        var tenants = Substitute.For<ITenantRepository>();
+        tenants
+            .GetByIdAsync(internalTenantId, Arg.Any<CancellationToken>())
+            .Returns(internalTenant);
+        var dataScope = Substitute.For<IDataScopeService>();
+        dataScope
+            .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)null);
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        var permissionCache = Substitute.For<IAdminPermissionCache>();
+
+        // 1. Missing tenants.update permission refuses before loading tenant.
+        var noPermCaller = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
+        var noPermResult = await new UpdateTenantCommandHandler(
+            tenants,
+            _enc,
+            uow,
+            dataScope,
+            permissionCache,
+            noPermCaller,
+            _l
+        ).Handle(
+            new UpdateTenantCommand(_enc.Encrypt(TenantA), "Org A", null, null, true),
+            CancellationToken.None
+        );
+        noPermResult.IsSuccess.Should().BeFalse();
+        noPermResult.Error.Code.Should().Be(ErrorCodes.NotFound);
+
+        // 2. Cross-tenant caller holding tenants.update for TenantA cannot update TenantB.
+        var crossTenantCaller = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("tenants.update");
+        var crossTenantResult = await new UpdateTenantCommandHandler(
+            tenants,
+            _enc,
+            uow,
+            dataScope,
+            permissionCache,
+            crossTenantCaller,
+            _l
+        ).Handle(
+            new UpdateTenantCommand(_enc.Encrypt(TenantB), "Org B", null, null, true),
+            CancellationToken.None
+        );
+        crossTenantResult.IsSuccess.Should().BeFalse();
+        crossTenantResult.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await tenants.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default);
+
+        // 3. Even a system protected caller with tenants.update cannot deactivate an internal tenant.
+        var protectedCaller = FakeCurrentUser
+            .SystemProtectedAdmin()
+            .WithId(CallerId)
+            .WithPermissions("tenants.update");
+        var internalDeactivateResult = await new UpdateTenantCommandHandler(
+            tenants,
+            _enc,
+            uow,
+            dataScope,
+            permissionCache,
+            protectedCaller,
+            _l
+        ).Handle(
+            new UpdateTenantCommand(_enc.Encrypt(internalTenantId), "SCRIPE", null, null, false),
+            CancellationToken.None
+        );
+        internalDeactivateResult.IsSuccess.Should().BeFalse();
+        internalDeactivateResult.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        internalDeactivateResult.Error.Message.Should().Be("tenant.internalDeactivateForbidden");
+        await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateTenant_ShouldReachPastGate_WithPermissionAndTenantAccess()
+    {
+        var tenant = new Tenant
+        {
+            Id = TenantA,
+            Code = "ORG_A",
+            Name = "Org A",
+            Kind = TenantKind.Customer,
+            IsActive = true,
+        };
+        var tenants = Substitute.For<ITenantRepository>();
+        tenants.GetByIdAsync(TenantA, Arg.Any<CancellationToken>()).Returns(tenant);
+        var dataScope = Substitute.For<IDataScopeService>();
+        dataScope
+            .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)[TenantA]);
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("tenants.update");
+
+        var result = await new UpdateTenantCommandHandler(
+            tenants,
+            _enc,
+            uow,
+            dataScope,
+            Substitute.For<IAdminPermissionCache>(),
+            caller,
+            _l
+        ).Handle(
+            new UpdateTenantCommand(_enc.Encrypt(TenantA), "Org A Updated", null, null, true),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        tenant.Name.Should().Be("Org A Updated");
         await uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

@@ -196,6 +196,15 @@ public static class AuditEventTypes
     public const string GuardianRolePermissionBlocked = "GuardianRolePermissionBlocked";
     public const string GuardianTenantCreated = "GuardianTenantCreated";
 
+    /// <summary>Audit event emitted when deletion of a protected internal tenant is blocked.</summary>
+    public const string GuardianTenantDeleteBlocked = "GuardianTenantDeleteBlocked";
+
+    /// <summary>Audit event emitted when deactivation of a protected internal tenant is blocked.</summary>
+    public const string GuardianTenantDeactivateBlocked = "GuardianTenantDeactivateBlocked";
+
+    /// <summary>Audit event emitted when direct permission mutation on a protected internal tenant is blocked.</summary>
+    public const string GuardianTenantPermissionsBlocked = "GuardianTenantPermissionsBlocked";
+
     // Tenant Cascade Events
     public const string BulkTenantCascadeDelete = "BulkTenantCascadeDelete";
 

@@ -42,7 +42,12 @@ public sealed partial class Fido2PasskeyService
     )
     {
         var (attachment, residentKey, _, canonicalMode) = ResolveAttachmentMode(mode);
-        var fido2 = CreateFido2Client(origin, out var resolvedOrigin, out var resolvedRpId);
+        var fido2 = CreateFido2Client(
+            origin,
+            out var resolvedOrigin,
+            out var resolvedRpId,
+            allowRefererFallback: true
+        );
 
         var excludeDescriptors = existingCredentialIds
             .Where(id => id.Length > 0)
@@ -127,7 +132,12 @@ public sealed partial class Fido2PasskeyService
             clientDataJsonBase64,
             _logger
         );
-        var fido2 = CreateFido2Client(origin, out var resolvedOrigin, out var resolvedRpId);
+        var fido2 = CreateFido2Client(
+            origin,
+            out var resolvedOrigin,
+            out var resolvedRpId,
+            allowRefererFallback: false
+        );
         var fallbackOptions = fido2.RequestNewCredential(
             new RequestNewCredentialParams
             {
@@ -188,7 +198,7 @@ public sealed partial class Fido2PasskeyService
             ? expectedOrigin
             : WebAuthnChallengeHelper.GetOriginFromClientDataJson(clientDataJsonBase64, _logger);
 
-        var fido2 = CreateFido2Client(originToValidate, out _, out _);
+        var fido2 = CreateFido2Client(originToValidate, out _, out _, allowRefererFallback: false);
 
         var rawResponse = new AuthenticatorAttestationRawResponse
         {

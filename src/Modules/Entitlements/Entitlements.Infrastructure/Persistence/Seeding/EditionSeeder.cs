@@ -1,8 +1,10 @@
 // FILE-EXCEPTION: file length
 
 using Core.Domain.Enums;
+using Core.Domain.ReferenceData;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
+using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -161,6 +163,33 @@ public static class EditionSeeder
             features: GetSportsEnterpriseFeatureValues(featureByName)
         );
         if (c3)
+            created++;
+        else
+            updated++;
+
+        var (_, cInternal) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: InternalTenantConstants.ScripeInternalEditionName,
+            displayNameEn: "SCRIPE Internal",
+            displayNameAr: "اشتراك سكرايب الداخلي",
+            tagline: "Sovereign internal operations plan for SCRIPE",
+            description: "Protected internal edition for SCRIPE company operations with unlimited operational quotas and strict security safeguards.",
+            tierLevel: 99,
+            category: null,
+            allowMonthly: false,
+            allowYearly: false,
+            allowLifetime: false,
+            allowTrial: false,
+            isSelfService: false,
+            isContactSalesOnly: false,
+            recommendationLabels: null,
+            features: GetInternalSovereignFeatureValues(featureByName),
+            isRetired: false,
+            maxActiveSubscriptions: 1,
+            scope: EditionScope.Internal
+        );
+        if (cInternal)
             created++;
         else
             updated++;
@@ -328,8 +357,8 @@ public static class EditionSeeder
         await unitOfWork.SaveChangesAsync();
 
         logger.LogInformation(
-            "EditionSeeder: complete — {Created} created, {Updated} updated (4 sports editions). "
-                + "Sports: Starter/Pro/Ultra/Enterprise. "
+            "EditionSeeder: complete — {Created} created, {Updated} updated (4 sports editions + internal edition). "
+                + "Sports: Starter/Pro/Ultra/Enterprise; Internal: scripe-internal. "
                 + "Prices seeded: USD, EUR, SAR, EGP.",
             created,
             updated
@@ -390,7 +419,7 @@ public static class EditionSeeder
         string tagline,
         string description,
         int tierLevel,
-        EditionCategory category,
+        EditionCategory? category,
         bool allowMonthly,
         bool allowYearly,
         bool allowLifetime,
@@ -399,7 +428,9 @@ public static class EditionSeeder
         bool isContactSalesOnly,
         string? recommendationLabels,
         List<EditionFeature> features,
-        bool isRetired = false
+        bool isRetired = false,
+        int maxActiveSubscriptions = -1,
+        EditionScope scope = EditionScope.Commercial
     )
     {
         // Use tracked FindAsync by exact name so EF Core tracks the returned instance,
@@ -415,6 +446,8 @@ public static class EditionSeeder
             existing.Tagline = tagline;
             existing.Description = description;
             existing.TierLevel = tierLevel;
+            existing.Scope = scope;
+            existing.MaxActiveSubscriptions = maxActiveSubscriptions;
             existing.AllowMonthly = allowMonthly;
             existing.AllowYearly = allowYearly;
             existing.AllowLifetime = allowLifetime;
@@ -424,7 +457,11 @@ public static class EditionSeeder
             existing.IsContactSalesOnly = isContactSalesOnly;
             existing.IsRetired = isRetired; // Apply the retired state
             existing.RecommendationLabels = recommendationLabels;
-            existing.EditionCategoryId = category.Id;
+            existing.EditionCategoryId = category?.Id;
+            if (scope == EditionScope.Internal)
+            {
+                existing.FallbackEditionId = null;
+            }
 
             // Sync Features: without this, an edition that already exists never receives
             // Feature/quota keys registered after it was first seeded (e.g. a module whose
@@ -488,6 +525,8 @@ public static class EditionSeeder
             Tagline = tagline,
             Description = description,
             TierLevel = tierLevel,
+            Scope = scope,
+            MaxActiveSubscriptions = maxActiveSubscriptions,
             AllowMonthly = allowMonthly,
             AllowYearly = allowYearly,
             AllowLifetime = allowLifetime,
@@ -500,7 +539,8 @@ public static class EditionSeeder
             IsSelfServiceEnabled = isSelfService,
             IsContactSalesOnly = isContactSalesOnly,
             RecommendationLabels = recommendationLabels,
-            EditionCategoryId = category.Id,
+            EditionCategoryId = category?.Id,
+            FallbackEditionId = null,
             Features = features,
         };
         await repo.AddAsync(edition);
@@ -773,6 +813,67 @@ public static class EditionSeeder
             ["Venue.MaxReservationsPerMonth"] = 3,
         };
         return BuildFeatures(features, values, labels, highlights);
+    }
+
+    /// <summary>
+    /// Builds the internal sovereign edition matrix (<c>scripe-internal</c>):
+    /// unlimited operational capacity quotas (<c>-1</c>), hardened security safeguards,
+    /// platform-only Entitlements management disabled, and deferred/unshipped modules disabled.
+    /// </summary>
+    public static List<EditionFeature> GetInternalSovereignFeatureValues(
+        Dictionary<string, Feature> features
+    )
+    {
+        var values = GetEnterpriseFeatureOverrides();
+        values["Identity.Require2FA"] = "false";
+        values["Identity.TotalAdminPool"] = "-1";
+        values["Identity.TotalTenantPool"] = "-1";
+        values["Tenancy.MaxRetailEditions"] = "-1";
+        values["Venue.GuestExperience.Enabled"] = "true";
+
+        // Platform-only Entitlements flags remain disabled on the internal workspace.
+        values["Entitlements.Enabled"] = "false";
+        values["Entitlements.Editions.Enabled"] = "false";
+        values["Entitlements.Features.Enabled"] = "false";
+        values["Entitlements.Bundles.Enabled"] = "false";
+        values["Entitlements.Subscriptions.Enabled"] = "false";
+        values["Entitlements.TenantOverrides.Enabled"] = "false";
+        values["Entitlements.Billing.Enabled"] = "false";
+        values["Entitlements.Billing.Export.Enabled"] = "false";
+        values["Entitlements.StripeConnect.Enabled"] = "false";
+        values["Entitlements.Commissions.Enabled"] = "false";
+        values["Entitlements.Analytics.Enabled"] = "false";
+        values["Entitlements.OnboardingEngine.Enabled"] = "false";
+
+        // Deferred, unshipped, and canary capabilities remain disabled.
+        values["Plugins.Enabled"] = "false";
+        values["Plugins.MaxInstalled"] = "0";
+        values["Plugins.Tier1Access"] = "false";
+        values["Plugins.MarketplaceBrowse"] = "false";
+        values["Plugins.MarketplaceInstall"] = "false";
+        values["Plugins.CustomDevelop"] = "false";
+        values["Plugins.MaxApiCallsPerMinute"] = "0";
+        values["Plugins.DataStoreSizeBytes"] = "0";
+
+        values["Marketplace.Enabled"] = "false";
+        values["Marketplace.SubmitApps"] = "false";
+        values["Marketplace.Monetization"] = "false";
+        values["Marketplace.MaxListings"] = "0";
+        values["Marketplace.Reviews"] = "false";
+        values["Marketplace.CommissionRatePercent"] = "0";
+
+        values["Academy.Enabled"] = "false";
+        values["Academy.MaxAthletes"] = "0";
+        values["Academy.MaxPrograms"] = "0";
+        values["Academy.MaxTrainingGroups"] = "0";
+
+        values["FootballIntelligence.Enabled"] = "false";
+        values["FootballIntelligence.MaxEvaluationTemplates"] = "0";
+        values["FootballIntelligence.MaxActivePositionTrials"] = "0";
+
+        values["CustomFields.Cutover.communication.message-template"] = "false";
+
+        return BuildFeatures(features, values);
     }
 
     // ── ERP-specific feature overrides ────────────────────────────────────────

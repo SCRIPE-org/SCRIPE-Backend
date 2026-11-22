@@ -13,16 +13,22 @@ namespace API.Controllers;
 public sealed partial class MenusController
 {
     /// <summary>
-    /// Gets authorized menu items for the current authenticated admin using JIT workspace loading.
+    /// Gets authorized menu items, routes, descriptors, workspace groups, and resolved landing
+    /// for the current authenticated admin (single-pass bootstrap when <paramref name="workspace"/> is omitted,
+    /// or JIT single-workspace fetch when <paramref name="workspace"/> is specified).
     /// </summary>
     /// <param name="workspace">Optional workspace key to load a specific workspace tree.</param>
-    /// <returns>The authorized navigation payload for the requested workspace or default workspace.</returns>
+    /// <param name="redirect">Optional deep-link redirect target evaluated at Tier 1.</param>
+    /// <returns>The authorized navigation payload for bootstrap or the requested workspace.</returns>
     [HttpGet("navigation")]
     [AdminOnly]
     [ProducesResponseType(typeof(AuthorizedNavigationResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAuthorizedNavigation([FromQuery] string? workspace = null)
+    public async Task<IActionResult> GetAuthorizedNavigation(
+        [FromQuery] string? workspace = null,
+        [FromQuery] string? redirect = null
+    )
     {
-        var result = await _mediator.Send(new GetAuthorizedNavigationQuery(workspace));
+        var result = await _mediator.Send(new GetAuthorizedNavigationQuery(workspace, redirect));
 
         if (result.IsFailure)
             return this.ErrorResult(result.Error);
@@ -128,6 +134,36 @@ public sealed partial class MenusController
     public async Task<IActionResult> GetActiveMenuOverrides()
     {
         var result = await _mediator.Send(new GetActiveMenuOverridesQuery());
+
+        if (result.IsFailure)
+            return this.ErrorResult(result.Error);
+
+        return Ok(
+            new
+            {
+                statusCode = 200,
+                message = "Success",
+                data = result.Value,
+                errors = (object?)null,
+            }
+        );
+    }
+
+    /// <summary>
+    /// Gets the lazy flat catalog of authorized landing target workspaces and leaf routes
+    /// across all unlocked workspaces for the current authenticated admin.
+    /// </summary>
+    /// <param name="scopeMode">
+    /// Optional scope filter: <c>current_context</c> (default), <c>platform_role</c>, or <c>tenant_role</c>.
+    /// </param>
+    /// <returns>The flat authorized landing targets catalog.</returns>
+    [HttpGet("navigation/landing-targets")]
+    [AdminOnly]
+    [ProducesResponseType(typeof(LandingTargetsCatalogResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> GetLandingTargets([FromQuery] string? scopeMode = null)
+    {
+        var result = await _mediator.Send(new GetLandingTargetsQuery(scopeMode));
 
         if (result.IsFailure)
             return this.ErrorResult(result.Error);

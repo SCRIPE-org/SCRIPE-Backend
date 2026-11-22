@@ -16,11 +16,25 @@ public static partial class GuardianTriggerSeeder
             context.Model.FindEntityType(typeof(Identity.Domain.Entities.Admin))?.GetSchema()
                 ?? "identity"
         );
-        var tablePrefix = string.IsNullOrWhiteSpace(schema) ? "" : $"\"{schema}\".";
-        var funcPrefix = string.IsNullOrWhiteSpace(schema) ? "" : $"\"{schema}\".";
+        foreach (var sql in GetPostgreSqlTriggerStatements(schema))
+        {
+            await context.Database.ExecuteSqlRawAsync(sql, ct);
+        }
+    }
 
-        // PostgreSQL triggers (PostgreSQL uses snake_case table and column names)
-        await context.Database.ExecuteSqlRawAsync(
+    /// <summary>
+    /// Builds idempotent PL/pgSQL guardian trigger statements for the given PostgreSQL schema.
+    /// </summary>
+    /// <param name="schema">The target PostgreSQL schema name.</param>
+    /// <returns>An ordered list of idempotent trigger DDL statements.</returns>
+    public static IReadOnlyList<string> GetPostgreSqlTriggerStatements(string schema = "identity")
+    {
+        var validSchema = SqlIdentifier.Require(schema);
+        var tablePrefix = string.IsNullOrWhiteSpace(validSchema) ? "" : $"\"{validSchema}\".";
+        var funcPrefix = string.IsNullOrWhiteSpace(validSchema) ? "" : $"\"{validSchema}\".";
+
+        return
+        [
             $@"
 CREATE OR REPLACE FUNCTION {funcPrefix}tr_guardian_admin_delete_fn() RETURNS trigger AS $$
 BEGIN
@@ -39,10 +53,6 @@ CREATE TRIGGER tr_guardian_admin_delete
 BEFORE DELETE ON {tablePrefix}admins
 FOR EACH ROW EXECUTE FUNCTION {funcPrefix}tr_guardian_admin_delete_fn();
 ",
-            ct
-        );
-
-        await context.Database.ExecuteSqlRawAsync(
             $@"
 CREATE OR REPLACE FUNCTION {funcPrefix}tr_guardian_role_delete_fn() RETURNS trigger AS $$
 BEGIN
@@ -64,10 +74,6 @@ CREATE TRIGGER tr_guardian_role_delete
 BEFORE DELETE ON {tablePrefix}roles
 FOR EACH ROW EXECUTE FUNCTION {funcPrefix}tr_guardian_role_delete_fn();
 ",
-            ct
-        );
-
-        await context.Database.ExecuteSqlRawAsync(
             $@"
 CREATE OR REPLACE FUNCTION {funcPrefix}tr_guardian_roleperm_insert_fn() RETURNS trigger AS $$
 DECLARE v_is_locked boolean;
@@ -85,10 +91,6 @@ CREATE TRIGGER tr_guardian_roleperm_insert
 BEFORE INSERT ON {tablePrefix}role_permissions
 FOR EACH ROW EXECUTE FUNCTION {funcPrefix}tr_guardian_roleperm_insert_fn();
 ",
-            ct
-        );
-
-        await context.Database.ExecuteSqlRawAsync(
             $@"
 CREATE OR REPLACE FUNCTION {funcPrefix}tr_guardian_roleperm_delete_fn() RETURNS trigger AS $$
 DECLARE v_is_locked boolean;
@@ -106,7 +108,53 @@ CREATE TRIGGER tr_guardian_roleperm_delete
 BEFORE DELETE ON {tablePrefix}role_permissions
 FOR EACH ROW EXECUTE FUNCTION {funcPrefix}tr_guardian_roleperm_delete_fn();
 ",
-            ct
-        );
+            $@"
+CREATE OR REPLACE FUNCTION {funcPrefix}tr_guardian_tenant_delete_fn() RETURNS trigger AS $$
+BEGIN
+    IF OLD.kind = 'Internal' THEN
+        RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot delete internal tenant';
+    END IF;
+    RETURN OLD;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS tr_guardian_tenant_delete ON {tablePrefix}tenants;
+CREATE TRIGGER tr_guardian_tenant_delete
+BEFORE DELETE ON {tablePrefix}tenants
+FOR EACH ROW EXECUTE FUNCTION {funcPrefix}tr_guardian_tenant_delete_fn();
+",
+            $@"
+CREATE OR REPLACE FUNCTION {funcPrefix}tr_guardian_tenant_update_fn() RETURNS trigger AS $$
+BEGIN
+    IF OLD.kind = 'Internal' THEN
+        IF NEW.is_deleted = true AND OLD.is_deleted = false THEN
+            RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot soft-delete internal tenant';
+        END IF;
+        IF NEW.is_active = false AND OLD.is_active = true THEN
+            RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot deactivate internal tenant';
+        END IF;
+        IF NEW.is_suspended = true AND OLD.is_suspended = false THEN
+            RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot suspend internal tenant';
+        END IF;
+        IF NEW.kind IS DISTINCT FROM OLD.kind THEN
+            RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot change kind on internal tenant';
+        END IF;
+        IF NEW.code IS DISTINCT FROM OLD.code THEN
+            RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot change code on internal tenant';
+        END IF;
+        IF NEW.parent_tenant_id IS DISTINCT FROM OLD.parent_tenant_id THEN
+            RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot change parent_tenant_id on internal tenant';
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS tr_guardian_tenant_update ON {tablePrefix}tenants;
+CREATE TRIGGER tr_guardian_tenant_update
+BEFORE UPDATE ON {tablePrefix}tenants
+FOR EACH ROW EXECUTE FUNCTION {funcPrefix}tr_guardian_tenant_update_fn();
+",
+        ];
     }
 }

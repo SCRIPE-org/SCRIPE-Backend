@@ -26,4 +26,23 @@ public class NoOpFeatureChecker : IFeatureChecker
     /// <inheritdoc />
     public Task<int> GetTenantTierLevelAsync(Guid tenantId, CancellationToken ct = default) =>
         Task.FromResult(0); // 0 = free tier (no Entitlements module)
+
+    /// <inheritdoc />
+    public Task<IReadOnlySet<string>> GetEnabledFlagsAsync(
+        Guid tenantId,
+        IReadOnlyCollection<string> featureNames,
+        CancellationToken ct = default
+    )
+    {
+        var enabled = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var flag in featureNames)
+        {
+            if (!string.IsNullOrWhiteSpace(flag))
+            {
+                enabled.Add(flag);
+            }
+        }
+
+        return Task.FromResult<IReadOnlySet<string>>(enabled);
+    }
 }

@@ -39,6 +39,15 @@ public partial interface IAdminRepository : IRepository<Admin, Guid>
     /// <summary>Loads an admin together with its assigned roles and role permissions.</summary>
     Task<Admin?> GetWithRolesAsync(Guid id, CancellationToken ct = default);
 
+    /// <summary>
+    /// Loads an administrator's lightweight security flags and active role summaries (direct + group-inherited)
+    /// in a single non-split SQL query for navigation and landing evaluation.
+    /// </summary>
+    Task<AdminActiveRoleSummariesLookup> GetActiveRoleSummariesAsync(
+        Guid id,
+        CancellationToken ct = default
+    );
+
     /// <summary>Loads a read-only admin by ID while bypassing global tenant query filters.</summary>
     Task<Admin?> GetByIdIgnoreFiltersAsync(Guid id, CancellationToken ct = default);
 

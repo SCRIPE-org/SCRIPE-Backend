@@ -70,8 +70,9 @@ public sealed class GetCurrentPrincipalQueryHandler
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.notAuthenticated"]);
         }
 
+        var contextModeSuffix = _currentUser.IsMembershipContext ? ":membership" : string.Empty;
         var cacheKey =
-            $"admin:principal:{_currentUser.Id}:{_currentUser.TenantId?.ToString() ?? "platform"}";
+            $"admin:principal:{_currentUser.Id}:{_currentUser.TenantId?.ToString() ?? "platform"}{contextModeSuffix}";
 
         if (_cache.TryGetValue(cacheKey, out AdminResponse? cached) && cached != null)
         {
@@ -109,12 +110,14 @@ public sealed class GetCurrentPrincipalQueryHandler
             }
         }
 
-        // Strict cross-tenant check: current user tenant must match admin tenant
-        if (
-            _currentUser.TenantId.HasValue
-            && admin.TenantId.HasValue
-            && _currentUser.TenantId.Value != admin.TenantId.Value
-        )
+        // Strict cross-tenant check: the JWT's immutable home tenant (ClaimTenantId) must match
+        // the admin's home TenantId. During authorized child-tenant drill-down or standing
+        // TenantMembership context (validated upstream by TenantContextMiddleware),
+        // CurrentUser.TenantId returns ContextTenantId while ClaimTenantId stays on the home tenant.
+        var homeTenantId =
+            _currentUser.ClaimTenantId
+            ?? (_currentUser.ContextTenantId.HasValue ? null : _currentUser.TenantId);
+        if (homeTenantId.HasValue && homeTenantId.Value != admin.TenantId)
         {
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.notAuthenticated"]);
         }
@@ -132,15 +135,21 @@ public sealed class GetCurrentPrincipalQueryHandler
 
         var response = _mapper.Map<AdminResponse>(admin);
 
-        // Guarantee 100% parity with tokenData for effective permissions & restricted fields
+        // Guarantee parity with effective security context: home tokenData in home/drill-down
+        // contexts, and membership-scoped permissions/privileges when operating in MembershipMode.
+        var isMembershipContext = _currentUser.IsMembershipContext;
+        var effectivePermissions = isMembershipContext
+            ? _currentUser.Permissions.Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+            : tokenData.Permissions;
         var restrictedFields =
-            tokenData.RestrictedFields.Count > 0
-                ? tokenData.RestrictedFields
-                : _currentUser.RestrictedFields;
+            isMembershipContext ? _currentUser.RestrictedFields
+            : tokenData.RestrictedFields.Count > 0 ? tokenData.RestrictedFields
+            : _currentUser.RestrictedFields;
 
         response = response with
         {
-            Permissions = tokenData.Permissions,
+            IsSuperAdmin = !isMembershipContext && response.IsSuperAdmin,
+            Permissions = effectivePermissions,
             RestrictedFields =
                 restrictedFields != null && restrictedFields.Count > 0
                     ? new Dictionary<string, List<string>>(restrictedFields)

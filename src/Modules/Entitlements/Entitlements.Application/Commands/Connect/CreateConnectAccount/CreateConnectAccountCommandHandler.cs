@@ -24,6 +24,7 @@ public sealed class CreateConnectAccountCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly ILocalizer _localizer;
+    private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly ILogger<CreateConnectAccountCommandHandler> _logger;
 
     public CreateConnectAccountCommandHandler(
@@ -32,6 +33,7 @@ public sealed class CreateConnectAccountCommandHandler
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
         ILocalizer localizer,
+        ITenantInfoResolver tenantInfoResolver,
         ILogger<CreateConnectAccountCommandHandler> logger
     )
     {
@@ -40,6 +42,7 @@ public sealed class CreateConnectAccountCommandHandler
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _localizer = localizer;
+        _tenantInfoResolver = tenantInfoResolver;
         _logger = logger;
     }
 
@@ -52,6 +55,15 @@ public sealed class CreateConnectAccountCommandHandler
         if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return Error.Validation(_localizer["stripeConnect.invalidTenantId"]);
         var tenantId = decryptedTenantId.Value;
+
+        var tenantInfo = await _tenantInfoResolver.GetByIdAsync(tenantId, ct);
+        if (tenantInfo == null)
+            return Error.NotFound(ErrorCodes.NotFound, _localizer["stripeConnect.tenantNotFound"]);
+        if (tenantInfo.IsInternal)
+            return Error.Forbidden(
+                "connect.internalTenantNotEligible",
+                _localizer["stripeConnect.internalTenantNotEligible"]
+            );
 
         // Idempotency: check if account already exists
         var existing = await _accountRepo.GetByTenantIdAsync(tenantId, ct);

@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Infrastructure.Persistence;
@@ -12,10 +13,29 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 public class AnalyticsSnapshotRepository : IAnalyticsSnapshotRepository
 {
     private readonly EntitlementsDbContext _db;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
-    public AnalyticsSnapshotRepository(EntitlementsDbContext db)
+    /// <summary>
+    /// Initializes a new instance of <see cref="AnalyticsSnapshotRepository"/>.
+    /// </summary>
+    /// <param name="db">Entitlements database context.</param>
+    /// <param name="tenantInfoResolver">Optional cross-module resolver used to exclude internal tenants from platform aggregates.</param>
+    public AnalyticsSnapshotRepository(
+        EntitlementsDbContext db,
+        ITenantInfoResolver? tenantInfoResolver = null
+    )
     {
         _db = db;
+        _tenantInfoResolver = tenantInfoResolver;
+    }
+
+    private async Task<List<Guid>> GetInternalIdsListAsync(CancellationToken ct)
+    {
+        if (_tenantInfoResolver == null)
+            return [];
+
+        var ids = await _tenantInfoResolver.GetInternalTenantIdsAsync(ct);
+        return ids.Count == 0 ? [] : ids.ToList();
     }
 
     public async Task<IReadOnlyList<AnalyticsSnapshot>> GetByTenantAsync(
@@ -169,7 +189,8 @@ public class AnalyticsSnapshotRepository : IAnalyticsSnapshotRepository
         CancellationToken ct = default
     )
     {
-        return await _db
+        var internalIds = await GetInternalIdsListAsync(ct);
+        var query = _db
             .AnalyticsSnapshots.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(s =>
@@ -177,10 +198,12 @@ public class AnalyticsSnapshotRepository : IAnalyticsSnapshotRepository
                 && s.TenantId != Guid.Empty
                 && s.Month >= cohortStart
                 && s.Month <= cohortEnd
-            )
-            .OrderBy(s => s.TenantId)
-            .ThenBy(s => s.Month)
-            .ToListAsync(ct);
+            );
+
+        if (internalIds.Count > 0)
+            query = query.Where(s => !internalIds.Contains(s.TenantId));
+
+        return await query.OrderBy(s => s.TenantId).ThenBy(s => s.Month).ToListAsync(ct);
     }
 
     public async Task<(
@@ -196,20 +219,22 @@ public class AnalyticsSnapshotRepository : IAnalyticsSnapshotRepository
         CancellationToken ct = default
     )
     {
-        // Find the latest month that has data
-        var latestMonth = await _db
+        var internalIds = await GetInternalIdsListAsync(ct);
+
+        var latestBaseQuery = _db
             .AnalyticsSnapshots.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(s => !s.IsDeleted && s.TenantId != Guid.Empty)
-            .MaxAsync(s => (DateTime?)s.Month, ct);
+            .Where(s => !s.IsDeleted && s.TenantId != Guid.Empty);
+        if (internalIds.Count > 0)
+            latestBaseQuery = latestBaseQuery.Where(s => !internalIds.Contains(s.TenantId));
+
+        // Find the latest month that has commercial customer data
+        var latestMonth = await latestBaseQuery.MaxAsync(s => (DateTime?)s.Month, ct);
 
         if (latestMonth == null)
             return (Array.Empty<AnalyticsSnapshot>(), 0);
 
-        var query = _db
-            .AnalyticsSnapshots.IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(s => !s.IsDeleted && s.TenantId != Guid.Empty && s.Month == latestMonth.Value);
+        var query = latestBaseQuery.Where(s => s.Month == latestMonth.Value);
 
         // Health score filter
         if (minHealthScore.HasValue)
@@ -246,13 +271,16 @@ public class AnalyticsSnapshotRepository : IAnalyticsSnapshotRepository
 
     public async Task<IReadOnlyList<Guid>> GetTrackedTenantIdsAsync(CancellationToken ct = default)
     {
-        return await _db
+        var internalIds = await GetInternalIdsListAsync(ct);
+        var query = _db
             .AnalyticsSnapshots.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(s => !s.IsDeleted && s.TenantId != Guid.Empty)
-            .Select(s => s.TenantId)
-            .Distinct()
-            .ToListAsync(ct);
+            .Where(s => !s.IsDeleted && s.TenantId != Guid.Empty);
+
+        if (internalIds.Count > 0)
+            query = query.Where(s => !internalIds.Contains(s.TenantId));
+
+        return await query.Select(s => s.TenantId).Distinct().ToListAsync(ct);
     }
 
     public async Task<int> DeleteOlderThanAsync(DateTime cutoff, CancellationToken ct = default)

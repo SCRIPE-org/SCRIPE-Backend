@@ -39,6 +39,12 @@ public class TenantAdminEmailResolver : ITenantAdminEmailResolver
             ? $"{admin.FirstName} {admin.LastName}".Trim()
             : admin.Username ?? "Admin";
 
-        return new TenantAdminContact(admin.Email, displayName, tenantName, tenant?.Code ?? "");
+        return new TenantAdminContact(
+            admin.Email,
+            displayName,
+            tenantName,
+            tenant?.Code ?? "",
+            admin.Id
+        );
     }
 }

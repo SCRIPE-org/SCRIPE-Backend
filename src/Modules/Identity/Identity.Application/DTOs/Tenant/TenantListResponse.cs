@@ -23,5 +23,7 @@ public sealed record TenantListResponse(
     string? TimeZone = null,
     // ── Lifecycle & Operational Metadata ──
     DateTime? CreatedAt = null,
-    bool IsSuspended = false
+    bool IsSuspended = false,
+    // ── Workspace Classification ──
+    string? TenantKind = null
 );

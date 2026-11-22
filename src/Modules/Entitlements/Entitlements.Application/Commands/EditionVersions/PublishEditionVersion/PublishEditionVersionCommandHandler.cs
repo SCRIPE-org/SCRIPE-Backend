@@ -9,6 +9,7 @@ using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.EditionVersions.CreateEditionVersion;
 using Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -81,6 +82,9 @@ public sealed class PublishEditionVersionCommandHandler
         var edition = await _editionRepo.GetWithFeaturesAndVersionsTrackedAsync(editionId, ct);
         if (edition == null || edition.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
+
+        if (edition.IsInternal)
+            return InternalProtectionGuard.ForbiddenEdition(_l);
 
         var version = edition.Versions.FirstOrDefault(v => v.Id == versionId && !v.IsDeleted);
         if (version == null)

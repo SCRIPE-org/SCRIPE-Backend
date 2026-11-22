@@ -1,21 +1,23 @@
+using Core.Infrastructure.Security;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Json;
 
 namespace API.Extensions;
 
 /// <summary>
-/// S0.16: Startup secret validation.
+/// Startup secret validation.
 ///
 /// .NET IConfiguration automatically overlays environment variables:
-///   • Jwt__Secret       → overrides Jwt:Secret
-///   • IdEncryption__Key  → overrides IdEncryption:Key
-///   • Database__ConnectionString → overrides Database:ConnectionString
-///   • Email__Pass        → overrides Email:Pass
-///   • Csrf__Secret        → overrides Csrf:Secret
-///   • SignupSecurity__HmacKey → overrides SignupSecurity:HmacKey
-///   • Verification__VerifierKey → overrides Verification:VerifierKey
+///   • Jwt__Secret                  → overrides Jwt:Secret
+///   • IdEncryption__Key            → overrides IdEncryption:Key
+///   • Database__ConnectionString   → overrides Database:ConnectionString
+///   • Email__Pass                  → overrides Email:Pass
+///   • Csrf__Secret                 → overrides Csrf:Secret
+///   • SignupSecurity__HmacKey      → overrides SignupSecurity:HmacKey
+///   • Verification__VerifierKey    → overrides Verification:VerifierKey
+///   • Security__InternalApiKey     → overrides Security:InternalApiKey
 ///
-/// In development: appsettings.json values are used directly.
+/// In development: appsettings.json / appsettings.Development.json values are used directly.
 /// In production (Render): set env vars in Render dashboard → they auto-override.
 ///
 /// This class validates that production environments don't use placeholder secrets.
@@ -24,6 +26,23 @@ namespace API.Extensions;
 public static class SecretValidationExtensions
 {
     private const string PlaceholderPrefix = "change-this";
+
+    private static readonly string[] ForbiddenProductionSettingsKeys =
+    [
+        "GeoIp:OriginVerificationSecret",
+        "BlobStorage:AwsAccessKey",
+        "BlobStorage:AwsSecretKey",
+        "CustomFields:EncryptionKey",
+        "Email:Resend:ApiKey",
+        "Email:Pass",
+        "Email:Smtp:Pass",
+        "Stripe:SecretKey",
+        "Stripe:WebhookSecret",
+        "Stripe:ConnectWebhookSecret",
+        "PayPal:ClientSecret",
+        "Paymob:ApiKey",
+        "Paymob:HmacSecret",
+    ];
 
     /// <summary>
     /// Validate that production environments have real secrets configured.
@@ -40,6 +59,8 @@ public static class SecretValidationExtensions
     ///   SignupSecurity__HmacKey   → SignupSecurity:HmacKey
     ///   Verification__VerifierKey → Verification:VerifierKey
     /// </summary>
+    /// <param name="builder">The web application builder whose configuration is validated at startup.</param>
+    /// <returns>The validated <see cref="WebApplicationBuilder"/> for fluent chaining.</returns>
     public static WebApplicationBuilder ValidateProductionSecrets(
         this WebApplicationBuilder builder
     )
@@ -93,6 +114,19 @@ public static class SecretValidationExtensions
                     + "Set the 'IdEncryption__Key' environment variable to a real key (min 32 chars)."
             );
         }
+        else if (idKey.Length < 32)
+        {
+            errors.Add(
+                $"IdEncryption:Key is too short ({idKey.Length} chars). "
+                    + "Must be at least 32 characters."
+            );
+        }
+        else if (IsConfiguredInProductionAppSettings(builder.Configuration, "IdEncryption:Key"))
+        {
+            errors.Add(
+                "IdEncryption:Key is present in appsettings.Production.json. Move it to an external secret provider and rotate it if it was shared."
+            );
+        }
 
         // ─── Database Connection String ──────────────────────────────
         var dbConn = config["Database:ConnectionString"];
@@ -101,6 +135,14 @@ public static class SecretValidationExtensions
             errors.Add(
                 "Database:ConnectionString is not configured. "
                     + "Set the 'Database__ConnectionString' environment variable."
+            );
+        }
+        else if (
+            IsConfiguredInProductionAppSettings(builder.Configuration, "Database:ConnectionString")
+        )
+        {
+            errors.Add(
+                "Database:ConnectionString is present in appsettings.Production.json. Move it to an external secret provider and rotate credentials if shared."
             );
         }
 
@@ -117,6 +159,19 @@ public static class SecretValidationExtensions
             errors.Add(
                 "Csrf:Secret contains a placeholder value. "
                     + "Set the 'Csrf__Secret' environment variable to a real secret (min 32 chars)."
+            );
+        }
+        else if (csrfSecret.Length < 32)
+        {
+            errors.Add(
+                $"Csrf:Secret is too short ({csrfSecret.Length} chars). "
+                    + "Must be at least 32 characters."
+            );
+        }
+        else if (IsConfiguredInProductionAppSettings(builder.Configuration, "Csrf:Secret"))
+        {
+            errors.Add(
+                "Csrf:Secret is present in appsettings.Production.json. Move it to an external secret provider and rotate it if it was shared."
             );
         }
 
@@ -156,6 +211,78 @@ public static class SecretValidationExtensions
             errors.Add(
                 "SignupSecurity:HmacKey is not configured. "
                     + "Set the 'SignupSecurity__HmacKey' environment variable."
+            );
+        }
+        else if (signupHmacKey.StartsWith(PlaceholderPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            errors.Add(
+                "SignupSecurity:HmacKey contains a placeholder value. "
+                    + "Set the 'SignupSecurity__HmacKey' environment variable to a real key (min 32 chars)."
+            );
+        }
+        else if (signupHmacKey.Length < 32)
+        {
+            errors.Add(
+                $"SignupSecurity:HmacKey is too short ({signupHmacKey.Length} chars). "
+                    + "Must be at least 32 characters."
+            );
+        }
+        else if (
+            IsConfiguredInProductionAppSettings(builder.Configuration, "SignupSecurity:HmacKey")
+        )
+        {
+            errors.Add(
+                "SignupSecurity:HmacKey is present in appsettings.Production.json. Move it to an external secret provider and rotate it if it was shared."
+            );
+        }
+
+        // ─── Internal Service API Key ────────────────────────────────
+        var internalApiKey = config[InternalServiceOnlyFilter.InternalApiKeyConfigPath];
+        if (string.IsNullOrWhiteSpace(internalApiKey))
+        {
+            errors.Add(
+                "Security:InternalApiKey is not configured. "
+                    + "Set the 'Security__InternalApiKey' environment variable."
+            );
+        }
+        else if (InternalApiKeyProvider.IsKnownDevelopmentOrPlaceholderKey(internalApiKey))
+        {
+            errors.Add(
+                "Security:InternalApiKey contains a development or placeholder value. "
+                    + "Set the 'Security__InternalApiKey' environment variable to a real secret (min 32 chars)."
+            );
+        }
+        else if (internalApiKey.Length < 32)
+        {
+            errors.Add(
+                $"Security:InternalApiKey is too short ({internalApiKey.Length} chars). "
+                    + "Must be at least 32 characters for HMAC-SHA256."
+            );
+        }
+        else if (InternalApiKeyProvider.IsConfiguredInProductionAppSettings(builder.Configuration))
+        {
+            errors.Add(
+                "Security:InternalApiKey is present in appsettings.Production.json. Move it to an external secret provider and rotate it if it was shared."
+            );
+        }
+
+        // ─── Infrastructure, Email, Payment & Module DB Secrets Must Never Live In Production JSON ──
+        foreach (var forbiddenKey in ForbiddenProductionSettingsKeys)
+        {
+            if (IsConfiguredInProductionAppSettings(builder.Configuration, forbiddenKey))
+            {
+                errors.Add(
+                    $"{forbiddenKey} is present in appsettings.Production.json. Move it to an external secret provider and rotate it if it was shared."
+                );
+            }
+        }
+
+        foreach (
+            var moduleConnKey in GetConfiguredProductionModuleConnectionKeys(builder.Configuration)
+        )
+        {
+            errors.Add(
+                $"{moduleConnKey} is present in appsettings.Production.json. Move it to an external secret provider and rotate credentials if shared."
             );
         }
 
@@ -262,5 +389,46 @@ public static class SecretValidationExtensions
         }
 
         return false;
+    }
+
+    private static IEnumerable<string> GetConfiguredProductionModuleConnectionKeys(
+        IConfiguration configuration
+    )
+    {
+        if (configuration is not IConfigurationRoot root)
+            yield break;
+
+        var reported = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var provider in root.Providers)
+        {
+            if (
+                provider is not JsonConfigurationProvider json
+                || !string.Equals(
+                    System.IO.Path.GetFileName(json.Source.Path),
+                    "appsettings.Production.json",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+            {
+                continue;
+            }
+
+            foreach (
+                var moduleKey in provider
+                    .GetChildKeys([], "Database:Modules")
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+            )
+            {
+                var fullKey = $"Database:Modules:{moduleKey}:ConnectionString";
+                if (
+                    provider.TryGet(fullKey, out var value)
+                    && !string.IsNullOrWhiteSpace(value)
+                    && reported.Add(fullKey)
+                )
+                {
+                    yield return fullKey;
+                }
+            }
+        }
     }
 }

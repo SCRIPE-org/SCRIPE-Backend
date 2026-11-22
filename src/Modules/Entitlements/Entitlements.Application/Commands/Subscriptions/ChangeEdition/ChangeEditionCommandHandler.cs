@@ -10,6 +10,7 @@ using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Subscriptions;
 using Entitlements.Application.Commands.Subscriptions.ChangeEdition;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -42,6 +43,7 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
     private readonly IFeatureOverrideRepository _overrideRepo;
     private readonly ICurrencyExchangeService _currencyExchange;
     private readonly ILogger<ChangeEditionCommandHandler> _logger;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public ChangeEditionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -62,7 +64,8 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
         IEditionPromotionRepository promoRepo,
         IFeatureOverrideRepository overrideRepo,
         ICurrencyExchangeService currencyExchange,
-        ILogger<ChangeEditionCommandHandler> logger
+        ILogger<ChangeEditionCommandHandler> logger,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -84,6 +87,7 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
         _overrideRepo = overrideRepo;
         _currencyExchange = currencyExchange;
         _logger = logger;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result> Handle(ChangeEditionCommand request, CancellationToken ct)
@@ -101,10 +105,16 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
         var tenantId = decryptedTenantId.Value;
         var newEditionId = decryptedNewEditionId.Value;
 
+        if (await InternalProtectionGuard.IsInternalTenantAsync(tenantId, _tenantInfoResolver, ct))
+            return InternalProtectionGuard.ForbiddenInternalSubscription(_l);
+
         // Validate new edition
         var newEdition = await _editionRepo.GetByIdAsync(newEditionId, ct);
         if (newEdition == null || newEdition.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
+
+        if (newEdition.IsInternal)
+            return InternalProtectionGuard.ForbiddenEdition(_l);
 
         if (newEdition.IsRetired)
             return Error.Validation(

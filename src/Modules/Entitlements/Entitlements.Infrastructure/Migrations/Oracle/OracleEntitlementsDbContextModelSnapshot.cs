@@ -1110,6 +1110,14 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(1000)")
                         .HasColumnName("RECOMMENDATION_LABELS");
 
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasDefaultValue("Commercial")
+                        .HasColumnName("SCOPE");
+
                     b.Property<string>("StripeProductId")
                         .HasMaxLength(255)
                         .HasColumnType("VARCHAR2(255)")
@@ -1150,6 +1158,8 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("Name")
                         .IsUnique();
+
+                    b.HasIndex("Scope");
 
                     b.ToTable("EDITIONS", "ENTITLEMENTS");
                 });

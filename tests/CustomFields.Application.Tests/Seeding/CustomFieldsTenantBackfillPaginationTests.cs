@@ -53,6 +53,11 @@ public sealed class CustomFieldsTenantBackfillPaginationTests
             var slice = _tenants.Skip((page - 1) * pageSize).Take(pageSize).ToList();
             return Task.FromResult<(IReadOnlyList<TenantBasicInfo>, int)>((slice, _tenants.Count));
         }
+
+        public Task<IReadOnlySet<Guid>> GetInternalTenantIdsAsync(CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlySet<Guid>>(
+                _tenants.Where(t => t.IsInternal).Select(t => t.Id).ToHashSet()
+            );
     }
 
     [Fact]
@@ -107,9 +112,10 @@ public sealed class CustomFieldsTenantBackfillPaginationTests
         services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
         services.AddSingleton<ITenantInfoResolver>(resolver);
         services.AddSingleton(provisioner);
-        services.AddScoped<CustomFieldsDbContext>(_ =>
-            new SqlServerCustomFieldsDbContext(options, new DatabaseOptions())
-        );
+        services.AddScoped<CustomFieldsDbContext>(_ => new SqlServerCustomFieldsDbContext(
+            options,
+            new DatabaseOptions()
+        ));
 
         await using var sp = services.BuildServiceProvider();
         var seeder = new CustomFieldsModuleSeeder();
@@ -153,9 +159,10 @@ public sealed class CustomFieldsTenantBackfillPaginationTests
         services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
         services.AddSingleton<ITenantInfoResolver>(resolver);
         services.AddSingleton(provisioner);
-        services.AddScoped<CustomFieldsDbContext>(_ =>
-            new SqlServerCustomFieldsDbContext(options, new DatabaseOptions())
-        );
+        services.AddScoped<CustomFieldsDbContext>(_ => new SqlServerCustomFieldsDbContext(
+            options,
+            new DatabaseOptions()
+        ));
 
         await using var sp = services.BuildServiceProvider();
         var seeder = new CustomFieldsModuleSeeder();

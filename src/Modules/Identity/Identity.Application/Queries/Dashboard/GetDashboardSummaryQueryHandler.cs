@@ -67,8 +67,14 @@ public sealed class GetDashboardSummaryQueryHandler
         var activeAdmins = await _adminRepository.CountAsync(true, tenantIds, false, ct);
         var totalUsers = await _userRepository.CountAsync(null, tenantIds, ct);
         var activeUsers = await _userRepository.CountAsync(true, tenantIds, ct);
-        var totalTenants = await _tenantRepository.CountAsync(tenantIds, ct);
-        var activeTenants = totalTenants; // All non-deleted tenants are active
+        var totalTenants =
+            tenantIds == null
+                ? await _tenantRepository.CountCustomerTenantsAsync(null, false, ct)
+                : await _tenantRepository.CountAsync(tenantIds, ct);
+        var activeTenants =
+            tenantIds == null
+                ? await _tenantRepository.CountCustomerTenantsAsync(null, true, ct)
+                : totalTenants; // Scoped workspace count
         var totalRoles = await _roleRepository.CountAsync(tenantIds, ct);
 
         // Login counts from audit logs

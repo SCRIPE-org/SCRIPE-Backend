@@ -7,6 +7,7 @@ using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Subscriptions.ExportSubscriptions;
+using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Subscriptions.ExportSubscriptions;
@@ -50,11 +51,14 @@ public sealed class ExportSubscriptionsQueryHandler
                 Error.Validation("Export.InvalidFormat", "Format must be 'csv', 'excel', or 'pdf'.")
             );
 
-        // Fetch all subscriptions (including canceled/suspended/expired)
+        // Fetch commercial subscriptions (excluding internal editions and internal platform tenants)
+        var internalIds = await _tenantInfoResolver.GetInternalTenantIdsAsync(ct);
         var subscriptions = await _subscriptionRepo.GetAllSubscriptionsAsync(ct);
 
         // ── Apply filters ────────────────────────────────────────
-        var filtered = subscriptions.AsEnumerable();
+        var filtered = subscriptions.Where(s =>
+            s.Edition?.Scope != EditionScope.Internal && !internalIds.Contains(s.TenantId)
+        );
 
         // Status filter
         if (!string.IsNullOrWhiteSpace(request.StatusFilter) && request.StatusFilter != "all")

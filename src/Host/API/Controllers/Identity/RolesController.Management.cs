@@ -33,7 +33,9 @@ public sealed partial class RolesController
             request.DescriptionEn,
             request.DescriptionAr,
             request.TenantId,
-            request.Priority
+            request.Priority,
+            request.DefaultLandingTarget,
+            request.IsLandingEnforced
         );
 
         var result = await _mediator.Send(command);
@@ -72,7 +74,9 @@ public sealed partial class RolesController
             request.DescriptionEn,
             request.DescriptionAr,
             encryptedTenantId,
-            request.Priority
+            request.Priority,
+            request.DefaultLandingTarget,
+            request.IsLandingEnforced
         );
 
         var result = await _mediator.Send(command);
@@ -104,7 +108,9 @@ public sealed partial class RolesController
             request.NameAr,
             request.DescriptionEn,
             request.DescriptionAr,
-            request.Priority
+            request.Priority,
+            request.DefaultLandingTarget,
+            request.IsLandingEnforced
         )
         {
             RowVersion = request.RowVersion,

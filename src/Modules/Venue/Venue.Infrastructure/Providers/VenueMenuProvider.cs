@@ -18,7 +18,7 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
             Key: "venue",
             NameEn: "Venue",
             NameAr: "المنشآت والملاعب",
-            Icon: "LayoutGrid",
+            Icon: "MapPin",
             SortOrder: 30,
             ColorHue: 342,
             ColorChroma: 0.18,
@@ -67,7 +67,7 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                         "/venue/bookings/new",
                         "CalendarPlus",
                         3,
-                        Resource: "reservations"
+                        Resource: "reservations.create"
                     ),
                     new(
                         "venue-customers",

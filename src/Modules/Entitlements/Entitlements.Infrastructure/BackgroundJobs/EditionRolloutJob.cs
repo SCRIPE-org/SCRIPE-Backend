@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Events;
 using Core.Domain.Events;
 using Core.Infrastructure.BackgroundJobs;
@@ -38,11 +39,23 @@ public sealed class EditionRolloutJob : IAutoRegisteredJob
         var featureCache = scope.ServiceProvider.GetRequiredService<IFeatureCache>();
         var publisher = scope.ServiceProvider.GetRequiredService<IPublisher>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IEntitlementsUnitOfWork>();
+        var tenantInfoResolver = scope.ServiceProvider.GetService<ITenantInfoResolver>();
 
         var editions = await editionRepo.GetEditionsWithPendingVersionsAsync(ct);
 
         foreach (var edition in editions)
         {
+            if (edition.IsInternal)
+            {
+                _logger.LogInformation(
+                    "[{JobId}] Skipping internal edition {EditionId} ({EditionName}) during rollout.",
+                    JobId,
+                    edition.Id,
+                    edition.Name
+                );
+                continue;
+            }
+
             foreach (
                 var version in edition.Versions.Where(v =>
                     v.Status == RolloutStatus.Pending
@@ -85,6 +98,7 @@ public sealed class EditionRolloutJob : IAutoRegisteredJob
                         subscriptionRepo,
                         featureCache,
                         publisher,
+                        tenantInfoResolver,
                         ct
                     );
 
@@ -115,18 +129,31 @@ public sealed class EditionRolloutJob : IAutoRegisteredJob
         ISubscriptionRepository subscriptionRepo,
         IFeatureCache featureCache,
         IPublisher publisher,
+        ITenantInfoResolver? tenantInfoResolver,
         CancellationToken ct
     )
     {
+        if (edition.IsInternal)
+            return;
+
         var activeSubscriptions = await subscriptionRepo.GetActiveSubscriptionsByEditionAsync(
             edition.Id,
             ct
         );
 
-        if (activeSubscriptions.Count == 0)
+        var internalIds =
+            tenantInfoResolver != null
+                ? await tenantInfoResolver.GetInternalTenantIdsAsync(ct)
+                : new HashSet<Guid>();
+
+        var commercialSubscriptions = activeSubscriptions
+            .Where(s => !internalIds.Contains(s.TenantId))
+            .ToList();
+
+        if (commercialSubscriptions.Count == 0)
         {
             _logger.LogInformation(
-                "No active subscriptions for edition {EditionId}; skipping tenant sync",
+                "No active commercial subscriptions for edition {EditionId}; skipping tenant sync",
                 edition.Id
             );
             return;
@@ -143,7 +170,7 @@ public sealed class EditionRolloutJob : IAutoRegisteredJob
             }
         }
 
-        foreach (var sub in activeSubscriptions)
+        foreach (var sub in commercialSubscriptions)
         {
             featureCache.InvalidateTenant(sub.TenantId);
 

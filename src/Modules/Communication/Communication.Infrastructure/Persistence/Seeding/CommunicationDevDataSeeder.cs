@@ -1,5 +1,6 @@
 using Communication.Domain.Entities;
 using Communication.Domain.Enums;
+using Core.Application.Abstractions;
 using Core.Domain.Entities;
 using Core.Infrastructure.Architecture;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +25,10 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
             .CreateLogger("CommunicationDevDataSeeder");
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<CommunicationDbContext>();
+        var adminInfoResolver = scope.ServiceProvider.GetService<IAdminInfoResolver>();
+        var platformSuperAdminId = adminInfoResolver is not null
+            ? await adminInfoResolver.GetPlatformSuperAdminIdAsync(ct)
+            : null;
 
         var channelConfigs = new[]
         {
@@ -224,7 +229,7 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
                     BodyText = t.Subject,
                     Variables = t.VariablesJson,
                     PublishedAt = DateTime.UtcNow.AddDays(-30),
-                    PublishedBy = DevSeedConstants.PlatformSuperAdminId,
+                    PublishedBy = platformSuperAdminId,
                     IsImmutable = true,
                     CreatedAt = DateTime.UtcNow.AddDays(-30),
                 };

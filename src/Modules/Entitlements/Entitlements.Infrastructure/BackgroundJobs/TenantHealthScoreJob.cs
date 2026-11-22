@@ -51,6 +51,7 @@ public sealed class TenantHealthScoreJob : IAutoRegisteredJob
         var db = scope.ServiceProvider.GetRequiredService<EntitlementsDbContext>();
         var snapshotRepo = scope.ServiceProvider.GetRequiredService<IAnalyticsSnapshotRepository>();
         var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var tenantInfoResolver = scope.ServiceProvider.GetService<ITenantInfoResolver>();
 
         var now = DateTime.UtcNow;
         var currentMonthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -60,8 +61,15 @@ public sealed class TenantHealthScoreJob : IAutoRegisteredJob
 
         try
         {
-            // Get all tracked tenants
-            var tenantIds = await snapshotRepo.GetTrackedTenantIdsAsync(ct);
+            var internalIds =
+                tenantInfoResolver != null
+                    ? await tenantInfoResolver.GetInternalTenantIdsAsync(ct)
+                    : new HashSet<Guid>();
+
+            // Get all tracked commercial customer tenants
+            var tenantIds = (await snapshotRepo.GetTrackedTenantIdsAsync(ct))
+                .Where(id => !internalIds.Contains(id))
+                .ToList();
 
             _logger.LogInformation(
                 "[{JobId}] Computing health scores for {Count} tenants.",

@@ -57,8 +57,38 @@ public class CurrentUserService : ICurrentUser
 
     private ClaimsPrincipal? User => _httpContextAccessor.HttpContext?.User;
 
-    private bool IsPersonalAccessToken =>
+    /// <inheritdoc />
+    public bool IsPersonalAccessToken =>
         string.Equals(User?.FindFirst("auth_method")?.Value, "pat", StringComparison.Ordinal);
+
+    /// <inheritdoc />
+    public bool MustChangePassword =>
+        string.Equals(User?.FindFirst("mcp")?.Value, "true", StringComparison.OrdinalIgnoreCase);
+
+    /// <inheritdoc />
+    public string? PatScopeKey
+    {
+        get
+        {
+            if (!IsPersonalAccessToken)
+                return null;
+
+            var scopes = GetPatScopes();
+            if (scopes.Count == 0)
+                return "empty";
+
+            var canonical = string.Join(
+                '\n',
+                scopes
+                    .Select(s => s.Trim().ToLowerInvariant())
+                    .OrderBy(s => s, StringComparer.Ordinal)
+            );
+            var hash = System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(canonical)
+            );
+            return Convert.ToHexString(hash, 0, 8).ToLowerInvariant();
+        }
+    }
 
     private HashSet<string> GetPatScopes() =>
         User?.Claims.Where(c => c.Type == "pat_scope" && !string.IsNullOrWhiteSpace(c.Value))
@@ -79,6 +109,19 @@ public class CurrentUserService : ICurrentUser
             return Guid.TryParse(id, out var result) ? result : null;
         }
     }
+
+    public Guid? ImpersonatorAdminId
+    {
+        get
+        {
+            if (Ambient is not null)
+                return null;
+            var imp = User?.FindFirst("imp")?.Value;
+            return Guid.TryParse(imp, out var result) && result != Guid.Empty ? result : null;
+        }
+    }
+
+    public bool IsImpersonating => ImpersonatorAdminId.HasValue;
 
     public string? Username => Ambient?.Username ?? User?.FindFirst(ClaimTypes.Name)?.Value;
 
@@ -190,6 +233,9 @@ public class CurrentUserService : ICurrentUser
     {
         get
         {
+            if (IsMembershipContext)
+                return false;
+
             if (Ambient is { } ambient)
                 return ambient.IsSystemProtectedAdmin;
 
@@ -574,15 +620,42 @@ public class CurrentUserService : ICurrentUser
     {
         get
         {
-            if (Ambient is { } ambient && ambient.PermissionScopes is not null)
+            if (Ambient is { } ambient)
             {
                 SyncAmbientCache(ambient);
-                _cachedPermissionScopes ??= ambient.PermissionScopes.ToDictionary(
-                    kv => kv.Key,
-                    kv => kv.Value,
-                    StringComparer.OrdinalIgnoreCase
-                );
+                _cachedPermissionScopes ??= ambient.PermissionScopes is not null
+                    ? ambient.PermissionScopes.ToDictionary(
+                        kv => kv.Key,
+                        kv => kv.Value,
+                        StringComparer.OrdinalIgnoreCase
+                    )
+                    : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 return _cachedPermissionScopes;
+            }
+
+            if (
+                _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                    TenantContextRequestItemKeys.ValidatedContextMode,
+                    out var modeObj
+                ) == true
+                && string.Equals(
+                    modeObj as string,
+                    TenantContextRequestItemKeys.MembershipMode,
+                    StringComparison.Ordinal
+                )
+            )
+            {
+                if (
+                    _httpContextAccessor.HttpContext.Items.TryGetValue(
+                        TenantContextRequestItemKeys.EffectivePermissionScopes,
+                        out var effectiveScopesObj
+                    ) && effectiveScopesObj is IReadOnlyDictionary<string, string> effectiveScopes
+                )
+                {
+                    return effectiveScopes;
+                }
+
+                return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             }
 
             if (!Id.HasValue || Id.Value == Guid.Empty)

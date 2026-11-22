@@ -40,6 +40,11 @@ public static partial class RoleMaps
     public static IReadOnlyList<string> IdentityStrings(IReadOnlyList<string> value) => value;
 
     /// <summary>
+    /// Identity converter for byte array concurrency tokens.
+    /// </summary>
+    public static byte[]? IdentityBytes(byte[]? value) => value;
+
+    /// <summary>
     /// Converts a domain <see cref="RolePermission"/> entity into a flat <see cref="RolePermissionMapModel"/>.
     /// </summary>
     public static RolePermissionMapModel ToModel(this RolePermission entity, SecureIdMapper ids)
@@ -110,6 +115,9 @@ public static partial class RoleMaps
                 .UserGroupRoles.Where(ugr => !ugr.IsDeleted && ugr.UserGroup != null)
                 .Select(ugr => ugr.UserGroup!.NameAr)
                 .ToList(),
+            DefaultLandingTarget = entity.DefaultLandingTarget,
+            IsLandingEnforced = entity.IsLandingEnforced,
+            RowVersion = entity.RowVersion,
         };
     }
 
@@ -134,7 +142,10 @@ public static partial class RoleMaps
             dto.CreatedAt,
             dto.Permissions,
             dto.GroupNamesEn,
-            dto.GroupNamesAr
+            dto.GroupNamesAr,
+            dto.DefaultLandingTarget,
+            dto.IsLandingEnforced,
+            dto.RowVersion
         );
     }
 }

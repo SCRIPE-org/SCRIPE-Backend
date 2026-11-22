@@ -33,7 +33,9 @@ public sealed record UpdateAccountPreferencesRequest(
     [MaxLength(16)] string? FirstDayOfWeek = null,
     [MaxLength(32)] string? ToastPosition = null,
     IReadOnlyList<AccountHotkeyItemDto>? Hotkeys = null,
-    IReadOnlyList<AccountSavedPresetDto>? SavedPresets = null
+    IReadOnlyList<AccountSavedPresetDto>? SavedPresets = null,
+    [System.ComponentModel.DataAnnotations.MaxLength(128)] string? StartupTarget = null,
+    bool ClearStartupTarget = false
 )
 {
     /// <summary>Gets or sets the optimistic concurrency token for the preference record.</summary>

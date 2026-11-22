@@ -83,15 +83,7 @@ public sealed partial class MenuAccessEvaluator : IMenuAccessEvaluator
         IReadOnlyList<EvaluatedWorkspace> evaluatedWorkspaces
     )
     {
-        var allItemNormalizedRoutes = new HashSet<string>(
-            context.ActiveMenuItems.Select(m => NormalizeRoute(m.Href)).Where(r => r is not null)!,
-            StringComparer.OrdinalIgnoreCase
-        );
-
         var descriptorsByRoute = new Dictionary<string, AuthorizedRouteDescriptor>(
-            StringComparer.OrdinalIgnoreCase
-        );
-        var workspaceRoutesBuilder = new Dictionary<string, HashSet<string>>(
             StringComparer.OrdinalIgnoreCase
         );
 
@@ -111,23 +103,12 @@ public sealed partial class MenuAccessEvaluator : IMenuAccessEvaluator
             );
 
             UpsertDescriptor(descriptorsByRoute, candidate);
-
-            if (
-                evaluated.AccessState == MenuAccessState.Authorized
-                && !string.IsNullOrEmpty(evaluated.OwningWorkspaceKey)
-            )
-            {
-                AddWorkspaceRoute(
-                    workspaceRoutesBuilder,
-                    evaluated.OwningWorkspaceKey,
-                    evaluated.NormalizedRoute
-                );
-            }
         }
 
-        // Only emit an un-itemed workspace landing route when the workspace itself is authorized,
-        // unlocked, and has accessible items — never overriding any MenuItem's own PBAC check.
-        var hasTenantContext = context.EffectiveTenantId.HasValue;
+        var workspaceRouteMap = new Dictionary<string, IReadOnlyList<string>>(
+            StringComparer.OrdinalIgnoreCase
+        );
+
         foreach (var wsEval in evaluatedWorkspaces)
         {
             if (!wsEval.IsIncludedInRail || wsEval.IsLocked)
@@ -135,37 +116,47 @@ public sealed partial class MenuAccessEvaluator : IMenuAccessEvaluator
                 continue;
             }
 
-            if (
-                !context.IsSuperAdmin
-                && !context.IsSystemProtectedAdmin
-                && wsEval.AccessibleVisibleItemCount == 0
-            )
-            {
-                continue;
-            }
+            var orderedRoutes = new List<string>();
+            var seenRoutes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            var landingRaw = hasTenantContext
-                ? wsEval.Workspace.HomeRoute
-                : (wsEval.Workspace.PlatformHomeRoute ?? wsEval.Workspace.HomeRoute);
-            var landingRoute = NormalizeRoute(landingRaw);
-            if (
-                string.IsNullOrEmpty(landingRoute) || allItemNormalizedRoutes.Contains(landingRoute)
-            )
+            foreach (var item in wsEval.SidebarVisibleItems)
             {
-                continue;
-            }
-
-            UpsertDescriptor(
-                descriptorsByRoute,
-                new AuthorizedRouteDescriptor(
-                    landingRoute,
-                    MenuAccessState.Authorized,
-                    wsEval.Workspace.Key,
-                    null,
-                    wsEval.Workspace.ContextScope == WorkspaceContextScope.TenantOnly
+                if (
+                    !string.IsNullOrEmpty(item.NormalizedRoute)
+                    && seenRoutes.Add(item.NormalizedRoute)
                 )
+                {
+                    orderedRoutes.Add(item.NormalizedRoute);
+                }
+            }
+
+            var hiddenAuthorized = OrderItemsInCanonicalTreeOrder(
+                wsEval
+                    .AllEvaluatedItems.Where(e =>
+                        e.AccessState == MenuAccessState.Authorized
+                        && e.IsHiddenInSidebar
+                        && !string.IsNullOrEmpty(e.NormalizedRoute)
+                    )
+                    .ToList(),
+                context.OverridesByMenuItemId,
+                wsEval.AllEvaluatedItems
             );
-            AddWorkspaceRoute(workspaceRoutesBuilder, wsEval.Workspace.Key, landingRoute);
+
+            foreach (var item in hiddenAuthorized)
+            {
+                if (
+                    !string.IsNullOrEmpty(item.NormalizedRoute)
+                    && seenRoutes.Add(item.NormalizedRoute)
+                )
+                {
+                    orderedRoutes.Add(item.NormalizedRoute);
+                }
+            }
+
+            if (orderedRoutes.Count > 0)
+            {
+                workspaceRouteMap[wsEval.Workspace.Key] = orderedRoutes;
+            }
         }
 
         var descriptors = descriptorsByRoute
@@ -176,16 +167,6 @@ public sealed partial class MenuAccessEvaluator : IMenuAccessEvaluator
             .Where(d => d.AccessState == MenuAccessState.Authorized)
             .Select(d => d.Route)
             .ToList();
-
-        var workspaceRouteMap = workspaceRoutesBuilder
-            .Where(kv => kv.Value.Count > 0)
-            .ToDictionary(
-                kv => kv.Key,
-                kv =>
-                    (IReadOnlyList<string>)
-                        kv.Value.OrderBy(r => r, StringComparer.OrdinalIgnoreCase).ToList(),
-                StringComparer.OrdinalIgnoreCase
-            );
 
         return (authorizedRoutes, workspaceRouteMap, descriptors);
     }
@@ -220,21 +201,6 @@ public sealed partial class MenuAccessEvaluator : IMenuAccessEvaluator
             _ => 0,
         };
 
-    private static void AddWorkspaceRoute(
-        IDictionary<string, HashSet<string>> map,
-        string workspaceKey,
-        string route
-    )
-    {
-        if (!map.TryGetValue(workspaceKey, out var set))
-        {
-            set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            map[workspaceKey] = set;
-        }
-
-        set.Add(route);
-    }
-
     /// <summary>
     /// Normalizes a menu href into a canonical path (strips query/hash and trailing slash).
     /// </summary>
@@ -246,6 +212,11 @@ public sealed partial class MenuAccessEvaluator : IMenuAccessEvaluator
         }
 
         var trimmed = raw.Trim();
+        if (trimmed == "#")
+        {
+            return null;
+        }
+
         var qIdx = trimmed.IndexOf('?');
         if (qIdx >= 0)
         {

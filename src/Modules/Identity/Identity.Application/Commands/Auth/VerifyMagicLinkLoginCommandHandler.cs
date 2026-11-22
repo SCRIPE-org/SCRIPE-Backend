@@ -63,7 +63,8 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
         IMapper mapper,
-        ITwoFactorPendingTicketService twoFactorTickets
+        ITwoFactorPendingTicketService twoFactorTickets,
+        ISubscriptionStatusProvider? subscriptionStatusProvider = null
     )
     {
         _adminRepository = adminRepository;
@@ -78,7 +79,8 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
             permissionCache,
             mapper,
             twoFactorTickets,
-            localizer
+            localizer,
+            subscriptionStatusProvider
         );
     }
 

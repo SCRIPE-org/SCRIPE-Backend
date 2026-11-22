@@ -35,4 +35,8 @@
     <PackageReference Include="AstraFlow.Mapper" />
     <PackageReference Include="AstraFlow.Analyzers" PrivateAssets="all" />
   </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Identity.Application.Tests" />
+  </ItemGroup>
 </Project>

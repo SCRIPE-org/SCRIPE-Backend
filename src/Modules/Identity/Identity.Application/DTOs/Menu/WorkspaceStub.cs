@@ -22,6 +22,7 @@ namespace Identity.Application.DTOs.Menu;
 /// <param name="PinSortOrder">The order in which to display the pinned workspace.</param>
 /// <param name="AccessibleItemCount">Number of menu items accessible to this admin in this workspace. Used by the Workspace Hub to show item counts on workspace cards.</param>
 /// <param name="LockReason">Reason why the workspace is locked: "None", "SubscriptionRequired", or "TenantContextRequired".</param>
+/// <param name="EffectiveHomeRoute">Authorization-verified effective home route for the active context, or null when locked or unavailable.</param>
 public sealed record WorkspaceStub(
     string WorkspaceId,
     string WorkspaceKey,
@@ -39,5 +40,12 @@ public sealed record WorkspaceStub(
     bool IsPinned = false,
     int? PinSortOrder = null,
     int AccessibleItemCount = 0,
-    string LockReason = "None"
+    string LockReason = "None",
+    string? EffectiveHomeRoute = null,
+    string? EffectiveHomeSource = null,
+    string? EffectiveHomeMenuSlug = null,
+    string? EffectiveHomeLabelEn = null,
+    string? EffectiveHomeLabelAr = null,
+    bool IsEffectiveHomeEnforced = false,
+    string? EnforcingRoleName = null
 );

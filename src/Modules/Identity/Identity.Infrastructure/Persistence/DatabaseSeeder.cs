@@ -136,9 +136,7 @@ public partial class DatabaseSeeder : IHostedService
         var context = scopedServices.GetRequiredService<IdentityDbContext>();
         var passwordHasher = scopedServices.GetRequiredService<IPasswordHasher>();
 
-        var permissionProviders = scopedServices
-            .GetServices<IModulePermissionProvider>()
-            .ToList();
+        var permissionProviders = scopedServices.GetServices<IModulePermissionProvider>().ToList();
 
         var menuProviders = scopedServices.GetServices<IModuleMenuProvider>().ToList();
 
@@ -180,7 +178,16 @@ public partial class DatabaseSeeder : IHostedService
             );
         }
 
-        // ── 3. Roles + Super Admin — smart recovery ─────────────────────────
+        // ── 3. SCRIPE Internal Tenant + Roles + Super Admin — smart recovery ─
+        await ScripeInternalTenantSeeder.SyncAsync(
+            context,
+            passwordHasher,
+            _configuration,
+            _environment,
+            _logger,
+            cancellationToken
+        );
+
         await RoleAndAdminSeeder.SyncAsync(
             context,
             passwordHasher,

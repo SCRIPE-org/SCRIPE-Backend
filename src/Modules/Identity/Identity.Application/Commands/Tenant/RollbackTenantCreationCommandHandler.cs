@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -28,6 +29,7 @@ public sealed class RollbackTenantCreationCommandHandler
     private readonly ITenantQuotaService _quotaService;
     private readonly ITenantPermissionRepository _tenantPermissionRepository;
     private readonly ITenantDomainRepository _tenantDomainRepository;
+    private readonly IStaticNavigationCatalogInvalidator? _catalogInvalidator;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RollbackTenantCreationCommandHandler"/> class.
@@ -42,7 +44,8 @@ public sealed class RollbackTenantCreationCommandHandler
         IAdminPermissionCache permissionCache,
         ITenantQuotaService quotaService,
         ITenantPermissionRepository tenantPermissionRepository,
-        ITenantDomainRepository tenantDomainRepository
+        ITenantDomainRepository tenantDomainRepository,
+        IStaticNavigationCatalogInvalidator? catalogInvalidator = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -55,6 +58,7 @@ public sealed class RollbackTenantCreationCommandHandler
         _quotaService = quotaService;
         _tenantPermissionRepository = tenantPermissionRepository;
         _tenantDomainRepository = tenantDomainRepository;
+        _catalogInvalidator = catalogInvalidator;
     }
 
     /// <summary>
@@ -72,6 +76,12 @@ public sealed class RollbackTenantCreationCommandHandler
         if (tenant == null || tenant.IsDeleted)
             return Result.Success(); // idempotent — already gone
 
+        if (tenant.IsInternal)
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Internal company workspaces cannot be rolled back."
+            );
+
         var parentTenantId = tenant.ParentTenantId;
 
         var adminsDeleted = await _adminRepository.BulkSoftDeleteByTenantIdsAsync([id], null, ct);
@@ -84,6 +94,7 @@ public sealed class RollbackTenantCreationCommandHandler
         await _unitOfWork.SaveChangesAsync(ct);
 
         _permissionCache.InvalidateAll();
+        _catalogInvalidator?.InvalidateTenantActivity();
 
         // Reverse the quota counters CreateTenantCommandHandler incremented for this tenant.
         await _quotaService.OnResourceDeletedAsync(id, "admin", ct);

@@ -47,4 +47,7 @@ public sealed class TenantListMapDto
 
     /// <summary>Gets or sets whether the tenant is suspended.</summary>
     public bool IsSuspended { get; set; }
+
+    /// <summary>Gets or sets the workspace classification (<c>Customer</c> or <c>Internal</c>).</summary>
+    public string TenantKind { get; set; } = string.Empty;
 }

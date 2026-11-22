@@ -63,7 +63,8 @@ public sealed class CheckQrSessionStatusCommandHandler
         IIdEncryptionService idEncryptionService,
         IMapper mapper,
         ILocalizer localizer,
-        ILogger<CheckQrSessionStatusCommandHandler> logger
+        ILogger<CheckQrSessionStatusCommandHandler> logger,
+        ISubscriptionStatusProvider? subscriptionStatusProvider = null
     )
     {
         _sessionRepository = sessionRepository;
@@ -80,7 +81,8 @@ public sealed class CheckQrSessionStatusCommandHandler
             permissionCache,
             mapper,
             twoFactorTickets,
-            localizer
+            localizer,
+            subscriptionStatusProvider
         );
     }
 
@@ -185,7 +187,11 @@ public sealed class CheckQrSessionStatusCommandHandler
             UserProfile: tokens.UserProfile,
             DefaultRedirectPath: tokens.DefaultRedirectPath,
             RefreshToken: tokens.RefreshToken,
-            StaySignedIn: false
+            StaySignedIn: false,
+            SubscriptionStatus: tokens.SubscriptionStatus,
+            GracePhase: tokens.GracePhase,
+            EditionName: tokens.EditionName,
+            MustChangePassword: tokens.MustChangePassword
         );
     }
 

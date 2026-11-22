@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Editions.SetEditionFeature;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -58,6 +59,10 @@ public sealed class SetEditionFeatureCommandHandler
         var editionExists = await _editionRepo.ExistsAsync(e => e.Id == editionId, ct);
         if (!editionExists)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
+
+        var edition = await _editionRepo.GetByIdAsync(editionId, ct);
+        if (edition is { IsInternal: true })
+            return InternalProtectionGuard.ForbiddenEdition(_l);
 
         var featureExists = await _featureRepo.ExistsAsync(f => f.Id == featureId, ct);
         if (!featureExists)

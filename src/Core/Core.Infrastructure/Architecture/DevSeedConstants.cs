@@ -11,6 +11,121 @@ public static class DevSeedConstants
     // ── Standard Default Password ──
     public const string DefaultPassword = "P@ssw0rd";
 
+    // ── SCRIPE Internal Dogfooding Demo Identifiers (Scoped by Live TenantId) ──
+    /// <summary>Derives the OrganizationCore site identifier for SCRIPE Cairo HQ and Demo Arena.</summary>
+    /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
+    /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
+    public static Guid GetScripeDemoSiteId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeDemoSite", 1);
+
+    /// <summary>Derives the Venue facility identifier for the SCRIPE Demo Arena showcase complex.</summary>
+    /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
+    /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
+    public static Guid GetScripeDemoArenaFacilityId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeDemoArenaFacility", 1);
+
+    /// <summary>Derives the Venue schedulable resource identifier for the SCRIPE showcase football pitch.</summary>
+    /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
+    /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
+    public static Guid GetScripeDemoPitchResourceId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeDemoPitchResource", 1);
+
+    /// <summary>Derives the Venue schedulable resource identifier for the SCRIPE showcase panoramic padel court.</summary>
+    /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
+    /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
+    public static Guid GetScripeDemoPadelResourceId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeDemoPadelResource", 1);
+
+    /// <summary>Derives the Identity admin identifier for the SCRIPE internal CRM commercial manager.</summary>
+    /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
+    /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
+    public static Guid GetScripeCrmManagerAdminId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeCrmManagerAdmin", 1);
+
+    /// <summary>Derives the Identity role identifier for the SCRIPE internal CRM commercial manager role.</summary>
+    /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
+    /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
+    public static Guid GetScripeCrmManagerRoleId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeCrmManagerRole", 1);
+
+    /// <summary>Derives the Identity admin identifier for the SCRIPE internal enterprise account executive.</summary>
+    /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
+    /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
+    public static Guid GetScripeCrmSalesRepAdminId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeCrmSalesRepAdmin", 1);
+
+    /// <summary>Derives the Identity role identifier for the SCRIPE internal CRM sales representative role.</summary>
+    /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
+    /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
+    public static Guid GetScripeCrmSalesRepRoleId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeCrmSalesRepRole", 1);
+
+    /// <summary>Derives the Identity admin identifier for the SCRIPE internal demo arena coordinator.</summary>
+    /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
+    /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
+    public static Guid GetScripeVenueOpsAdminId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeVenueOpsAdmin", 1);
+
+    /// <summary>Derives the Identity role identifier for the SCRIPE internal demo arena coordinator role.</summary>
+    /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
+    /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
+    public static Guid GetScripeVenueOpsRoleId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeVenueOpsRole", 1);
+
+    /// <summary>Derives the PartyKernel organization party identifier for Nile Sporting Ventures SAE in SCRIPE CRM.</summary>
+    /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
+    /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
+    public static Guid GetScripeDemoClubOrgPartyId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeDemoClubOrgParty", 1);
+
+    /// <summary>Derives the PartyKernel organization party identifier for the Egyptian Federation of Padel in SCRIPE CRM.</summary>
+    /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
+    /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
+    public static Guid GetScripeDemoFederationOrgPartyId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeDemoFederationOrgParty", 1);
+
+    /// <summary>Derives the PartyKernel person party identifier for the primary SCRIPE B2B stakeholder contact.</summary>
+    /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
+    /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
+    public static Guid GetScripeDemoDirectorPartyId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeDemoDirectorParty", 1);
+
+    /// <summary>Derives the PartyKernel person party identifier for the federation operations contact in SCRIPE CRM.</summary>
+    /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
+    /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
+    public static Guid GetScripeDemoOpsLeadPartyId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeDemoOpsLeadParty", 1);
+
+    /// <summary>Derives the PartyKernel person party identifier for the showcase coach booking SCRIPE Demo Arena slots.</summary>
+    /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
+    /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
+    public static Guid GetScripeDemoCoachPartyId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeDemoCoachParty", 1);
+
+    /// <summary>Derives the PartyKernel organization party identifier for Pyramids Sports Academy in SCRIPE CRM.</summary>
+    /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
+    /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
+    public static Guid GetScripeDemoAcademyOrgPartyId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeDemoAcademyOrgParty", 1);
+
+    /// <summary>Derives the PartyKernel organization party identifier for Red Sea Resorts and Hospitality in SCRIPE CRM.</summary>
+    /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
+    /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
+    public static Guid GetScripeDemoResortOrgPartyId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeDemoResortOrgParty", 1);
+
+    /// <summary>Derives the PartyKernel organization party identifier for Gezira Heritage Sporting Club in SCRIPE CRM.</summary>
+    /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
+    /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
+    public static Guid GetScripeDemoHeritageClubOrgPartyId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeDemoHeritageClubOrgParty", 1);
+
+    /// <summary>Derives the PartyKernel organization party identifier for Delta Regional Gym Franchise in SCRIPE CRM.</summary>
+    /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
+    /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
+    public static Guid GetScripeDemoDeltaGymOrgPartyId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeDemoDeltaGymOrgParty", 1);
+
     // ── Well-Known Tenant IDs (Authentic UUID v4) ──
     public static readonly Guid AhlyTenantId = new("944caec0-f3fd-454c-878a-da833a3c7c6c");
     public static readonly Guid CityTenantId = new("2b59128b-1205-4381-95a6-345bf3453e0b");
@@ -32,7 +147,6 @@ public static class DevSeedConstants
     ];
 
     // ── Well-Known Platform Admin IDs ──
-    public static readonly Guid PlatformSuperAdminId = new("baffe2a7-be94-443d-bb28-189914846962");
     public static readonly Guid PlatformOpsAdminId = new("60f88936-8bbd-4163-b437-85dd7d0d4afa");
     public static readonly Guid PlatformAuditorAdminId = new(
         "cbbef422-e80c-46dc-80fa-cbde55639abb"

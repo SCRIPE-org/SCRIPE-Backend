@@ -28,7 +28,7 @@ public sealed partial class RefreshTokenCommandHandler
             string? EditionName,
             Identity.Application.DTOs.Admin.AdminResponse UserProfile
         )>
-    > BuildAdminRefreshSessionAsync(Guid adminId, CancellationToken ct)
+    > BuildAdminRefreshSessionAsync(Guid adminId, Guid? impersonatorAdminId, CancellationToken ct)
     {
         var mustChangePassword = false;
         string? subscriptionStatus = null;
@@ -39,35 +39,23 @@ public sealed partial class RefreshTokenCommandHandler
         if (admin == null)
             return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
 
-        // Block admins whose tenant has been suspended/canceled/deactivated
-        if (admin.TenantId.HasValue)
+        var targetHealth = ValidateAdminSessionEligibility(admin);
+        if (targetHealth.IsFailure)
+            return targetHealth.Error;
+
+        if (impersonatorAdminId.HasValue)
         {
-            var tenant = admin.Tenant;
-            if (tenant != null)
-            {
-                // Check tenant manual deactivation (IsActive = false, set by platform admin)
-                if (!tenant.IsActive || tenant.IsDeleted)
-                    return Error.Unauthorized(
-                        ErrorCodes.AccountDeactivated,
-                        _l["auth.tenantDeactivated"]
-                    );
+            var impersonator = await _adminRepository.GetWithRolesAsync(
+                impersonatorAdminId.Value,
+                ct
+            );
+            if (impersonator == null)
+                return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
 
-                // Check subscription-driven suspension
-                if (tenant.IsSuspended)
-                {
-                    var isCanceled = tenant.SuspensionType == "Canceled";
-                    var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
-                    return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
-                }
-            }
+            var impersonatorHealth = ValidateAdminSessionEligibility(impersonator);
+            if (impersonatorHealth.IsFailure)
+                return impersonatorHealth.Error;
         }
-
-        // Block deactivated, soft-deleted, or non-activated admins from refreshing tokens
-        if (!admin.IsActive || admin.IsDeleted || !admin.IsAccountActivated)
-            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
-
-        if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
-            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
 
         // Extract security data and refresh the cache
         var tokenData = _adminSecurityService.ExtractTokenData(admin);
@@ -88,7 +76,8 @@ public sealed partial class RefreshTokenCommandHandler
             admin.Username,
             tokenData.TenantId,
             tokenData.HierarchyPath,
-            admin.MustChangePassword
+            admin.MustChangePassword,
+            impersonatorAdminId
         );
 
         // Capture mustChangePassword from the already-loaded admin
@@ -130,6 +119,35 @@ public sealed partial class RefreshTokenCommandHandler
             editionName,
             userProfile
         );
+    }
+
+    private Result ValidateAdminSessionEligibility(Identity.Domain.Entities.Admin admin)
+    {
+        if (admin.TenantId.HasValue && admin.Tenant is { } tenant)
+        {
+            if (!tenant.IsActive || tenant.IsDeleted)
+            {
+                return Error.Unauthorized(
+                    ErrorCodes.AccountDeactivated,
+                    _l["auth.tenantDeactivated"]
+                );
+            }
+
+            if (tenant.IsSuspended)
+            {
+                var isCanceled = tenant.SuspensionType == "Canceled";
+                var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
+                return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
+            }
+        }
+
+        if (!admin.IsActive || admin.IsDeleted || !admin.IsAccountActivated)
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
+
+        if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
+
+        return Result.Success();
     }
 
     /// <summary>

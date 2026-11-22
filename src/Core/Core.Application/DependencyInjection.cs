@@ -298,8 +298,12 @@ public static class ApplicationServiceExtensions
 
         // ── Domain Event Publisher ─────────────────────────────────────────────
         services.AddScoped<Events.IDomainEventPublisher, Events.ScripeDomainEventPublisher>();
-        // ── Memory Cache ───────────────────────────────────────────────────────
+        // ── Memory Cache & Static Nav Invalidator ──────────────────────────────
         services.AddMemoryCache();
+        services.AddSingleton<
+            IStaticNavigationCatalogInvalidator,
+            StaticNavigationCatalogInvalidator
+        >();
 
         return services;
     }

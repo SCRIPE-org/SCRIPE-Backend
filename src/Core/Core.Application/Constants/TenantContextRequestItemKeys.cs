@@ -25,6 +25,11 @@ public static class TenantContextRequestItemKeys
     /// </summary>
     public const string EffectivePermissions = "Scripe.EffectiveContextPermissions";
 
+    /// <summary>
+    /// Scoped target-tenant permission scope overrides resolved by middleware for membership-based tenant switching.
+    /// </summary>
+    public const string EffectivePermissionScopes = "Scripe.EffectiveContextPermissionScopes";
+
     /// <summary>Marker value for hierarchy or grant-backed <c>tenants.drill_down</c> switching.</summary>
     public const string DrillDownMode = "DrillDown";
 

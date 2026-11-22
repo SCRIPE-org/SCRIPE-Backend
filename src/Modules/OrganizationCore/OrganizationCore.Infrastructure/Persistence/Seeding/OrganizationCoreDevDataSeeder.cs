@@ -1,3 +1,5 @@
+using Core.Application.Abstractions;
+using Core.Domain.ReferenceData;
 using Core.Infrastructure.Architecture;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,13 +11,22 @@ namespace OrganizationCore.Infrastructure.Persistence.Seeding;
 /// <summary>
 /// Development data seeder for OrganizationCore module.
 /// Seeds legal entities, business units, branches, sites, departments, and teams
-/// for each tenant in the system.
+/// for each commercial development tenant and the internal SCRIPE showcase site.
 /// </summary>
 public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
 {
+    /// <summary>Gets the owning module name for this development data seeder.</summary>
     public string ModuleName => "OrganizationCore";
+
+    /// <summary>Gets the deterministic execution order for this development data seeder.</summary>
     public int Order => 30;
 
+    /// <summary>
+    /// Seeds deterministic multi-tenant OrganizationCore hierarchy and SCRIPE HQ showcase site records.
+    /// </summary>
+    /// <param name="serviceProvider">The root application service provider.</param>
+    /// <param name="ct">A cancellation token.</param>
+    /// <returns>A task representing the asynchronous development seeding operation.</returns>
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
         var logger = serviceProvider
@@ -23,6 +34,10 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
             .CreateLogger("OrganizationCoreDevDataSeeder");
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<OrganizationCoreDbContext>();
+        var tenantResolver = scope.ServiceProvider.GetService<ITenantInfoResolver>();
+        var scripeTenant = tenantResolver is not null
+            ? await tenantResolver.GetByCodeAsync(InternalTenantConstants.ScripeTenantCode, ct)
+            : null;
 
         var tenantConfigs = new[]
         {
@@ -123,7 +138,29 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                 DeptName = "First Team & Youth Football Academy",
                 TeamName = "Arab Contractors U-21 Elite Squad",
             },
-        };
+        }.ToList();
+
+        if (scripeTenant is not null)
+        {
+            tenantConfigs.Add(
+                new
+                {
+                    TenantId = scripeTenant.Id,
+                    LegalName = "SCRIPE Sports Technology SAE",
+                    Country = InternalTenantConstants.ScripeCountryCode,
+                    RegNum = "EGY-SCRIPE-2025",
+                    BuName = "Platform Commercial & Demo Operations",
+                    BranchName = "Cairo HQ & Showcase Hub",
+                    TimeZone = InternalTenantConstants.ScripeTimeZone,
+                    MainSiteId = DevSeedConstants.GetScripeDemoSiteId(scripeTenant.Id),
+                    MainSiteName = "SCRIPE Cairo HQ & Demo Arena / مقر سكرايب وساحة العرض",
+                    SecondSiteId = (Guid?)null,
+                    SecondSiteName = (string?)null,
+                    DeptName = "Enterprise Revenue & Solutions Ops",
+                    TeamName = "MENA Commercial & Demo Engineering",
+                }
+            );
+        }
 
         foreach (var tc in tenantConfigs)
         {
@@ -191,7 +228,12 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
             // 4. Sites (Deterministic IDs for VenueProfile cross-module linkage)
             var mainSite = await context
                 .Sites.IgnoreQueryFilters()
-                .FirstOrDefaultAsync(s => s.Id == tc.MainSiteId, ct);
+                .FirstOrDefaultAsync(
+                    s =>
+                        s.Id == tc.MainSiteId
+                        || (s.TenantId == tc.TenantId && s.Name == tc.MainSiteName),
+                    ct
+                );
             if (mainSite == null)
             {
                 mainSite = new Site

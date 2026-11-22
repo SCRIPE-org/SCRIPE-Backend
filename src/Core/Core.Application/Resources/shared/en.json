@@ -51,6 +51,7 @@
     "tokenExpired": "Your session has expired. Please login again",
     "invalidRefreshToken": "Invalid or expired refresh token. Please login again",
     "forbidden": "Access to this resource is forbidden",
+    "impersonationWriteForbidden": "Personal preferences and pinned workspaces cannot be modified while impersonating another administrator.",
     "loginSuccess": "Login successful",
     "logoutSuccess": "Logout successful",
     "tokenRefreshed": "Token refreshed successfully",
@@ -177,7 +178,8 @@
     "domain": "Domain",
     "customField": "Custom Field",
     "fieldGroup": "Field Group",
-    "fieldVisibilityRule": "Visibility Rule"
+    "fieldVisibilityRule": "Visibility Rule",
+    "workItem": "Work Item"
   },
   "fields": {
     "username": "Username",
@@ -285,7 +287,10 @@
     "platformOnlyPermissionOnTenantRole": "Cannot assign platform-only permission '{permission}' to a tenant-scoped role",
     "fallbackMustBeSameTenant": "Fallback role must be in the same tenant",
     "cannotDeleteWithAdmins": "Cannot delete role with {count} assigned admin(s). Provide a fallback role to transfer admins before deletion",
-    "protectedRoleExclusive": "The SYSTEM_SUPER_ADMIN role can only be assigned to the protected system administrator"
+    "protectedRoleExclusive": "The SYSTEM_SUPER_ADMIN role can only be assigned to the protected system administrator",
+    "invalidLandingTarget": "Invalid or inaccessible startup landing target.",
+    "landingEnforcedRequiresTarget": "Enforced landing requires a specific overview, workspace, or menu target.",
+    "landingTargetContextMismatch": "The selected startup landing target is not available in this role's context."
   },
   "admin": {
     "cannotImpersonateInactive": "Cannot impersonate an inactive admin",
@@ -402,5 +407,11 @@
         "general": "Best match for your organization profile is {edition}."
       }
     }
+  },
+  "account": {
+    "invalidStartupTarget": "The selected startup destination is invalid or unavailable in your current context.",
+    "startupPreferencesTooLarge": "Startup preferences exceed the maximum 4000-byte storage limit.",
+    "workspaceEntryEnforcedByRole": "This workspace's start page is enforced by an assigned role and cannot be overridden personally.",
+    "invalidWorkspaceEntryTarget": "The selected workspace start page is invalid or unavailable in your current context."
   }
 }

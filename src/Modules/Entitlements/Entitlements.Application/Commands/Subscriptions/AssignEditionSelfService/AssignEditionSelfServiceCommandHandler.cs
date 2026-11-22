@@ -10,6 +10,7 @@ using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Subscriptions.AssignEdition;
 using Entitlements.Application.Constants;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -45,7 +46,8 @@ public sealed class AssignEditionSelfServiceCommandHandler(
     IEntitlementsUnitOfWork unitOfWork,
     IOptions<SignupSettings> signupSettings,
     IOptions<BrandingSettings> branding,
-    ILogger<AssignEditionSelfServiceCommandHandler> logger
+    ILogger<AssignEditionSelfServiceCommandHandler> logger,
+    ITenantInfoResolver? tenantInfoResolver = null
 ) : IRequestHandler<AssignEditionSelfServiceCommand, Result<SelfServiceAssignResult>>
 {
     public async Task<Result<SelfServiceAssignResult>> Handle(
@@ -73,9 +75,18 @@ public sealed class AssignEditionSelfServiceCommandHandler(
         var tenantId = decryptedTenantId.Value;
         var editionId = decryptedEditionId.Value;
 
+        if (await InternalProtectionGuard.IsInternalTenantAsync(tenantId, tenantInfoResolver, ct))
+            return InternalProtectionGuard.ForbiddenInternalSubscription();
+
         var edition = await editionRepo.GetByIdAsync(editionId, ct);
         if (edition == null || edition.IsDeleted || edition.IsRetired)
             return Error.NotFound(ErrorCodes.NotFound, "Edition not found.");
+
+        if (edition.IsInternal)
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Internal company editions are not available for self-service assignment."
+            );
 
         if (!edition.IsSelfServiceEnabled || edition.IsContactSalesOnly)
             return Error.Validation(

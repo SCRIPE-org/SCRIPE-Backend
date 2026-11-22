@@ -23,7 +23,8 @@ public sealed record ChangeAdminPasswordCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when an administrator password changes.</summary>
-    public string[] CachePrefixesToInvalidate => ["Admin:", "AccountDossier:", "Auth:"];
+    public string[] CachePrefixesToInvalidate =>
+        ["Admin:", "AccountDossier:", "Auth:", "AuthorizedNavigation:"];
 
     /// <summary>Gets the webhook event type emitted by this command.</summary>
     public string WebhookEventType => "security.password_changed";

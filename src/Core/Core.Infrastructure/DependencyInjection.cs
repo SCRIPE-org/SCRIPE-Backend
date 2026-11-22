@@ -5,6 +5,7 @@ using Core.Application.Abstractions.Payment;
 using Core.Application.Authorization;
 using Core.Application.DataExchange;
 using Core.Application.Events;
+using Core.Application.Services;
 using Core.Domain.Abstractions;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.Authentication;
@@ -340,6 +341,8 @@ public static class DependencyInjection
             services.AddDistributedMemoryCache();
             services.AddSingleton<ICacheService, MemoryCacheService>();
         }
+
+        services.AddSingleton<INavigationCacheStampService, NavigationCacheStampService>();
 
         // Register Background Job Service and Email Queue
         var backgroundJobsEnabled = configuration.GetValue("BackgroundJobs:Enabled", true);
@@ -679,7 +682,24 @@ public static class DependencyInjection
                                         context.HttpContext.RequestAborted
                                     )
                                 )
+                                {
                                     context.Fail("Token has been revoked.");
+                                    return;
+                                }
+
+                                var impClaim = context.Principal?.FindFirst("imp")?.Value;
+                                if (
+                                    Guid.TryParse(impClaim, out var impersonatorId)
+                                    && impersonatorId != Guid.Empty
+                                    && await revocationCache.IsTokenRevokedAsync(
+                                        impersonatorId,
+                                        issuedAtUtc,
+                                        context.HttpContext.RequestAborted
+                                    )
+                                )
+                                {
+                                    context.Fail("Impersonator session has been revoked.");
+                                }
                             }
                             catch
                             {

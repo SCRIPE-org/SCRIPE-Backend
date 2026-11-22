@@ -89,6 +89,14 @@ public abstract partial class IdentityDbContext
     /// <summary>Gets the pinned workspaces per administrator set.</summary>
     public DbSet<AdminWorkspacePin> AdminWorkspacePins => Set<AdminWorkspacePin>();
 
+    /// <summary>Gets the per-role workspace start-page entry policies set.</summary>
+    public DbSet<RoleWorkspaceEntryPolicy> RoleWorkspaceEntryPolicies =>
+        Set<RoleWorkspaceEntryPolicy>();
+
+    /// <summary>Gets the per-admin context-scoped workspace start-page preferences set.</summary>
+    public DbSet<AdminWorkspaceEntryPreference> AdminWorkspaceEntryPreferences =>
+        Set<AdminWorkspaceEntryPreference>();
+
     // User Groups
 
     /// <summary>Gets the user groups set.</summary>

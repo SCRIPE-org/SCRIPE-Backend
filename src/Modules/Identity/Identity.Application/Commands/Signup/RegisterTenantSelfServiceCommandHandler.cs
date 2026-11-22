@@ -8,6 +8,7 @@ using Core.Application.Localization;
 using Core.Application.Settings;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Common;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
@@ -63,6 +64,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
     private readonly ILogger<RegisterTenantSelfServiceCommandHandler> _logger;
     private readonly TenancySettings _tenancySettings;
     private readonly ICacheService? _cache;
+    private readonly ITenantDomainRepository? _tenantDomainRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RegisterTenantSelfServiceCommandHandler"/> class.
@@ -86,7 +88,8 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         IMapper mapper,
         ILogger<RegisterTenantSelfServiceCommandHandler> logger,
         IOptions<TenancySettings> tenancySettings,
-        ICacheService? cache = null
+        ICacheService? cache = null,
+        ITenantDomainRepository? tenantDomainRepository = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -108,6 +111,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         _logger = logger;
         _tenancySettings = tenancySettings.Value;
         _cache = cache;
+        _tenantDomainRepository = tenantDomainRepository;
     }
 
     /// <summary>
@@ -119,7 +123,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
     )
     {
         var email = request.Email.Trim().ToLowerInvariant();
-        var subdomain = request.Subdomain.Trim().ToLowerInvariant();
+        var subdomain = ReservedSubdomainPolicy.Normalize(request.Subdomain);
 
         // ═══════════════════════════════════════════════════════════════════
         // Step 1: Validate email verification token
@@ -173,7 +177,34 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         // ═══════════════════════════════════════════════════════════════════
         // Step 2: Validate subdomain (format + reserved + uniqueness)
         // ═══════════════════════════════════════════════════════════════════
+        if (!ReservedSubdomainPolicy.IsValidFormat(subdomain))
+        {
+            return Error.Validation(ErrorCodes.InvalidFormat, _l["signup.subdomainInvalidFormat"]);
+        }
+
+        if (ReservedSubdomainPolicy.IsReserved(subdomain, _configuration))
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["signup.subdomainReserved", new { subdomain }]
+            );
+        }
+
         if (await _tenantRepository.CodeExistsAsync(subdomain.ToUpperInvariant(), null, ct))
+        {
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                "This subdomain is already taken. Please choose another."
+            );
+        }
+
+        if (
+            _tenantDomainRepository is not null
+            && await _tenantDomainRepository.DomainExistsAsync(
+                $"{subdomain}.{_tenancySettings.PlatformDomain}",
+                ct: ct
+            )
+        )
         {
             return Error.Conflict(
                 ErrorCodes.AlreadyExists,

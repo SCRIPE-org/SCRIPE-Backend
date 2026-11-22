@@ -9,6 +9,7 @@ using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Subscriptions;
 using Entitlements.Application.Commands.Subscriptions.RenewSubscription;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -29,6 +30,7 @@ public sealed class RenewSubscriptionCommandHandler
     private readonly IFeatureCache _featureCache;
     private readonly ILocalizer _l;
     private readonly ISubscriptionPricingService _pricingService;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public RenewSubscriptionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -37,7 +39,8 @@ public sealed class RenewSubscriptionCommandHandler
         IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
         ILocalizer localizer,
-        ISubscriptionPricingService pricingService
+        ISubscriptionPricingService pricingService,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -47,6 +50,7 @@ public sealed class RenewSubscriptionCommandHandler
         _featureCache = featureCache;
         _l = localizer;
         _pricingService = pricingService;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result> Handle(RenewSubscriptionCommand request, CancellationToken ct)
@@ -55,6 +59,9 @@ public sealed class RenewSubscriptionCommandHandler
         if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, _l["error.invalidTenantId"]);
         var tenantId = decryptedTenantId.Value;
+
+        if (await InternalProtectionGuard.IsInternalTenantAsync(tenantId, _tenantInfoResolver, ct))
+            return InternalProtectionGuard.ForbiddenInternalSubscription(_l);
 
         Guid renewedId = Guid.NewGuid();
         if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
@@ -102,6 +109,9 @@ public sealed class RenewSubscriptionCommandHandler
         var edition = await _editionRepo.GetByIdAsync(subscription.EditionId, ct);
         if (edition != null)
         {
+            if (edition.IsInternal)
+                return InternalProtectionGuard.ForbiddenInternalSubscription(_l);
+
             if (edition.IsFree)
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,

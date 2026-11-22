@@ -28,7 +28,7 @@ public class AdminWorkspacePinRepository : IAdminWorkspacePinRepository
     {
         return await _context
             .AdminWorkspacePins.AsNoTracking()
-            .Where(p => p.AdminId == adminId && p.TenantId == tenantId)
+            .Where(p => p.AdminId == adminId && p.TenantId == tenantId && !p.IsDeleted)
             .OrderBy(p => p.SortOrder)
             .ThenBy(p => p.PinnedAt)
             .ToListAsync(ct);
@@ -36,6 +36,24 @@ public class AdminWorkspacePinRepository : IAdminWorkspacePinRepository
 
     /// <inheritdoc />
     public async Task<AdminWorkspacePin?> GetAsync(
+        Guid adminId,
+        Guid? tenantId,
+        Guid workspaceId,
+        CancellationToken ct = default
+    )
+    {
+        return await _context.AdminWorkspacePins.FirstOrDefaultAsync(
+            p =>
+                p.AdminId == adminId
+                && p.TenantId == tenantId
+                && p.WorkspaceId == workspaceId
+                && !p.IsDeleted,
+            ct
+        );
+    }
+
+    /// <inheritdoc />
+    public async Task<AdminWorkspacePin?> GetIncludingDeletedAsync(
         Guid adminId,
         Guid? tenantId,
         Guid workspaceId,
@@ -81,7 +99,7 @@ public class AdminWorkspacePinRepository : IAdminWorkspacePinRepository
     {
         var maxOrder = await _context
             .AdminWorkspacePins.AsNoTracking()
-            .Where(p => p.AdminId == adminId && p.TenantId == tenantId)
+            .Where(p => p.AdminId == adminId && p.TenantId == tenantId && !p.IsDeleted)
             .Select(p => (int?)p.SortOrder)
             .MaxAsync(ct);
 

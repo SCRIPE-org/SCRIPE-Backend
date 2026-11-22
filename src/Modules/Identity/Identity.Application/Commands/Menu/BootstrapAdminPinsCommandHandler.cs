@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Services;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -29,6 +30,8 @@ public sealed class BootstrapAdminPinsCommandHandler
     private readonly IAdminWorkspacePinRepository _pinRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IFeatureChecker _featureChecker;
+    private readonly ICacheService? _cacheService;
+    private readonly INavigationCacheStampService? _navCacheStampService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="BootstrapAdminPinsCommandHandler"/> class.
@@ -39,7 +42,9 @@ public sealed class BootstrapAdminPinsCommandHandler
         IMenuItemRepository menuItemRepository,
         IAdminWorkspacePinRepository pinRepository,
         IIdentityUnitOfWork unitOfWork,
-        IFeatureChecker featureChecker
+        IFeatureChecker featureChecker,
+        ICacheService? cacheService = null,
+        INavigationCacheStampService? navCacheStampService = null
     )
     {
         _currentUser = currentUser;
@@ -48,6 +53,8 @@ public sealed class BootstrapAdminPinsCommandHandler
         _pinRepository = pinRepository;
         _unitOfWork = unitOfWork;
         _featureChecker = featureChecker;
+        _cacheService = cacheService;
+        _navCacheStampService = navCacheStampService;
     }
 
     /// <summary>
@@ -58,6 +65,10 @@ public sealed class BootstrapAdminPinsCommandHandler
         // Must be authenticated
         if (_currentUser.Id is not Guid adminId)
             return false; // Anonymous — nothing to bootstrap
+
+        // Impersonation sessions are strictly read-only for persisted admin workspace pins
+        if (_currentUser.IsImpersonating)
+            return false;
 
         // Fast-path: admin already has pins for this context → no-op
         var tenantContext = _currentUser.TenantId;
@@ -159,6 +170,19 @@ public sealed class BootstrapAdminPinsCommandHandler
         {
             await _pinRepository.AddAsync(newPin, ct);
             await _unitOfWork.SaveChangesAsync(ct);
+
+            var stampService =
+                _navCacheStampService
+                ?? (
+                    _cacheService is not null
+                        ? new NavigationCacheStampService(_cacheService)
+                        : null
+                );
+            if (stampService is not null)
+            {
+                await stampService.BumpUserAsync(adminId, ct);
+            }
+
             return true;
         }
         catch (Exception ex) when (IsDuplicateKeyException(ex))

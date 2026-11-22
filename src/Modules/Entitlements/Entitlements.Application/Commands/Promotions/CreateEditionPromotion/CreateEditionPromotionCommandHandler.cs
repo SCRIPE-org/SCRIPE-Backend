@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Promotions.CreateEditionPromotion;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -51,6 +52,9 @@ public sealed class CreateEditionPromotionCommandHandler
         var edition = await _editionRepo.GetByIdAsync(editionId, ct);
         if (edition == null || edition.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
+
+        if (edition.IsInternal)
+            return InternalProtectionGuard.ForbiddenEdition(_l);
 
         if (!Enum.TryParse<PromotionType>(request.Type, ignoreCase: true, out var promoType))
             return Error.Validation(

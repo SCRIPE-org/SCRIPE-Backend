@@ -8,7 +8,7 @@ namespace Identity.Infrastructure.DataExchange;
 /// </summary>
 public sealed partial class AdminDataExchangeProvider
 {
-    private static DataExchangeRowOutcome UpdateAdminFromRow(
+    private DataExchangeRowOutcome UpdateAdminFromRow(
         Admin existing,
         DataExchangeRowPayload row,
         DataExchangeExecutionContext context,
@@ -83,7 +83,7 @@ public sealed partial class AdminDataExchangeProvider
 
             foreach (var roleId in desiredRoleIds.Where(rid => !seenRoleIds.Contains(rid)))
             {
-                existing.AdminRoles.Add(
+                db.AdminRoles.Add(
                     new AdminRole
                     {
                         Id = Guid.NewGuid(),
@@ -128,7 +128,7 @@ public sealed partial class AdminDataExchangeProvider
 
             foreach (var groupId in desiredGroupIds.Where(gid => !seenGroupIds.Contains(gid)))
             {
-                existing.AdminUserGroups.Add(
+                db.AdminUserGroups.Add(
                     new AdminUserGroup
                     {
                         Id = Guid.NewGuid(),
