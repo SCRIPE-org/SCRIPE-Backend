@@ -1345,6 +1345,96 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.ToTable("ADMIN_USER_GROUPS", "IDENTITY");
                 });
 
+            modelBuilder.Entity("Identity.Domain.Entities.AdminWorkspaceEntryPreference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<Guid>("AdminId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ADMIN_ID");
+
+                    b.Property<string>("ContextKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("VARCHAR2(64)")
+                        .HasColumnName("CONTEXT_KEY");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<Guid>("MenuItemId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MENU_ITEM_ID");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("WORKSPACE_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted")
+                        .HasDatabaseName("IX_ADM_WS_ENTRY_DEL");
+
+                    b.HasIndex("MenuItemId")
+                        .HasDatabaseName("IX_ADM_WS_ENTRY_MENU");
+
+                    b.HasIndex("WorkspaceId")
+                        .HasDatabaseName("IX_ADM_WS_ENTRY_WS");
+
+                    b.HasIndex("AdminId", "ContextKey")
+                        .HasDatabaseName("IX_ADM_WS_ENTRY_ADM_CTX");
+
+                    b.HasIndex("AdminId", "ContextKey", "WorkspaceId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ADMIN_WS_ENTRY_PREF");
+
+                    b.ToTable("ADMIN_WORKSPACE_ENTRY_PREFERENCES", "IDENTITY");
+                });
+
             modelBuilder.Entity("Identity.Domain.Entities.AdminWorkspacePin", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3502,6 +3592,95 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .IsUnique();
 
                     b.ToTable("ROLE_PERMISSIONS", "IDENTITY");
+                });
+
+            modelBuilder.Entity("Identity.Domain.Entities.RoleWorkspaceEntryPolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<bool>("IsEnforced")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(1)")
+                        .HasDefaultValue(false)
+                        .HasColumnName("IS_ENFORCED");
+
+                    b.Property<Guid>("MenuItemId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MENU_ITEM_ID");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROLE_ID");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("WORKSPACE_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted")
+                        .HasDatabaseName("IX_ROLE_WS_ENTRY_DEL");
+
+                    b.HasIndex("MenuItemId")
+                        .HasDatabaseName("IX_ROLE_WS_ENTRY_MENU");
+
+                    b.HasIndex("RoleId")
+                        .HasDatabaseName("IX_ROLE_WS_ENTRY_ROLE");
+
+                    b.HasIndex("WorkspaceId")
+                        .HasDatabaseName("IX_ROLE_WS_ENTRY_WS");
+
+                    b.HasIndex("RoleId", "WorkspaceId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ROLE_WS_ENTRY_POL");
+
+                    b.ToTable("ROLE_WORKSPACE_ENTRY_POLICIES", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.ScopeGrant", b =>
@@ -5876,6 +6055,33 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Navigation("UserGroup");
                 });
 
+            modelBuilder.Entity("Identity.Domain.Entities.AdminWorkspaceEntryPreference", b =>
+                {
+                    b.HasOne("Identity.Domain.Entities.Admin", "Admin")
+                        .WithMany()
+                        .HasForeignKey("AdminId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Identity.Domain.Entities.MenuItem", "MenuItem")
+                        .WithMany()
+                        .HasForeignKey("MenuItemId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Identity.Domain.Entities.Workspace", "Workspace")
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Admin");
+
+                    b.Navigation("MenuItem");
+
+                    b.Navigation("Workspace");
+                });
+
             modelBuilder.Entity("Identity.Domain.Entities.AdminWorkspacePin", b =>
                 {
                     b.HasOne("Identity.Domain.Entities.Admin", "Admin")
@@ -6114,6 +6320,33 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Navigation("Permission");
 
                     b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("Identity.Domain.Entities.RoleWorkspaceEntryPolicy", b =>
+                {
+                    b.HasOne("Identity.Domain.Entities.MenuItem", "MenuItem")
+                        .WithMany()
+                        .HasForeignKey("MenuItemId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Identity.Domain.Entities.Role", "Role")
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Identity.Domain.Entities.Workspace", "Workspace")
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("MenuItem");
+
+                    b.Navigation("Role");
+
+                    b.Navigation("Workspace");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.ScopeGrant", b =>

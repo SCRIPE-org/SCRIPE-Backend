@@ -92,6 +92,14 @@ public static partial class DependencyInjection
         services.AddScoped<ICustomizationRepository, CustomizationRepository>();
         services.AddScoped<ILoginThemeRepository, LoginThemeRepository>();
         services.AddScoped<IAdminWorkspacePinRepository, AdminWorkspacePinRepository>();
+        services.AddScoped<
+            IRoleWorkspaceEntryPolicyRepository,
+            RoleWorkspaceEntryPolicyRepository
+        >();
+        services.AddScoped<
+            IAdminWorkspaceEntryPreferenceRepository,
+            AdminWorkspaceEntryPreferenceRepository
+        >();
 
         // Auth Redesign: Passkey / QR Login / WebAuthn
         services.AddScoped<IAdminPasskeyRepository, AdminPasskeyRepository>();
