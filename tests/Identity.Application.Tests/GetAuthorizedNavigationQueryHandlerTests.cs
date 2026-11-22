@@ -68,13 +68,11 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_LocksModuleWorkspace_WhenSuperAdminHasNoTenantContext()
+    public async Task Handle_ExcludesModuleWorkspace_WhenSuperAdminHasNoTenantContext()
     {
-        // Regression test: Gate 3's lock computation used to read
-        // "else if (!hasTenantContext && !isSuperAdmin)", so a SuperAdmin with no tenant
-        // context (platform-level, not drilled into any tenant) saw a tenant-only Module
-        // workspace (e.g. HRMS, PartyKernel) as UNLOCKED. SuperAdmin still legitimately
-        // bypasses Gates 4/5 (permission-based) below -- just not the tenant-context gate.
+        // A Both-scoped Module workspace requiring a tenant context must NOT appear
+        // as an upgrade/locked card in Platform context (no active tenant) -- direct URL
+        // navigation still receives RouteDescriptors with AccessState = TenantContextRequired.
         var workspace = new Workspace
         {
             Id = Guid.NewGuid(),
@@ -97,11 +95,7 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        result
-            .Value.WorkspaceGroups.Should()
-            .ContainSingle(g => g.WorkspaceKey == workspace.Key)
-            .Which.IsLocked.Should()
-            .BeTrue();
+        result.Value.WorkspaceGroups.Should().BeEmpty();
     }
 
     [Fact]
@@ -227,11 +221,11 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_LocksTenantOnlyModuleWorkspace_WhenSuperAdminHasNoTenantContext()
+    public async Task Handle_ExcludesTenantOnlyModuleWorkspace_WhenSuperAdminHasNoTenantContext()
     {
         // When SuperAdmin is in platform context (no tenant), TenantOnly module workspaces
-        // (e.g. Venue, Academy, Football) must be returned in WorkspaceGroups with IsLocked = true
-        // so NexusAppLauncher displays them and allows clicking to select a tenant.
+        // (e.g. Venue, CRM, Contacts) must be excluded from WorkspaceGroups so neither /hub
+        // nor NexusAppLauncher shows Upgrade badges or locked cards in platform context.
         var workspace = new Workspace
         {
             Id = Guid.NewGuid(),
@@ -254,11 +248,7 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        result
-            .Value.WorkspaceGroups.Should()
-            .ContainSingle(g => g.WorkspaceKey == workspace.Key)
-            .Which.IsLocked.Should()
-            .BeTrue();
+        result.Value.WorkspaceGroups.Should().NotContain(g => g.WorkspaceKey == workspace.Key);
     }
 
     [Fact]

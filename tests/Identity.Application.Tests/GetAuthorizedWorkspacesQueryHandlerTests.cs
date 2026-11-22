@@ -47,11 +47,11 @@ public sealed class GetAuthorizedWorkspacesQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_LocksTenantOnlyModuleWorkspace_WhenSuperAdminHasNoTenantContext()
+    public async Task Handle_ExcludesTenantOnlyModuleWorkspace_WhenSuperAdminHasNoTenantContext()
     {
         // When SuperAdmin is in platform context (no tenant), TenantOnly module workspaces
-        // (e.g. Venue, Academy, Football) must be returned in WorkspaceStubs with IsLocked = true
-        // and LockReason = TenantContextRequired so NexusAppLauncher displays them and allows clicking to select a tenant.
+        // (e.g. Venue, CRM, Contacts) must be excluded from WorkspaceStubs so they are not
+        // displayed with locked/upgrade badges in Platform context.
         var workspace = new Workspace
         {
             Id = Guid.NewGuid(),
@@ -74,12 +74,7 @@ public sealed class GetAuthorizedWorkspacesQueryHandlerTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        result
-            .Value.Should()
-            .ContainSingle(w => w.WorkspaceKey == workspace.Key)
-            .Which.IsLocked.Should()
-            .BeTrue();
-        result.Value.First().LockReason.Should().Be("TenantContextRequired");
+        result.Value.Should().BeEmpty();
     }
 
     [Fact]
@@ -114,10 +109,10 @@ public sealed class GetAuthorizedWorkspacesQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_LocksModuleWorkspace_WhenSuperAdminHasNoTenantContext()
+    public async Task Handle_ExcludesModuleWorkspace_WhenSuperAdminHasNoTenantContext()
     {
-        // Same Gate-3 fix as GetAuthorizedNavigationQueryHandler: a Both-scoped Module workspace must
-        // still come back LOCKED for a SuperAdmin with no tenant context, not auto-unlocked.
+        // Same parity as GetAuthorizedNavigationQueryHandler: a Both-scoped Module workspace
+        // locked with TenantContextRequired must be excluded in Platform context (no active tenant).
         var workspace = new Workspace
         {
             Id = Guid.NewGuid(),
@@ -140,11 +135,7 @@ public sealed class GetAuthorizedWorkspacesQueryHandlerTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        result
-            .Value.Should()
-            .ContainSingle(w => w.WorkspaceKey == workspace.Key)
-            .Which.IsLocked.Should()
-            .BeTrue();
+        result.Value.Should().BeEmpty();
     }
 
     [Fact]

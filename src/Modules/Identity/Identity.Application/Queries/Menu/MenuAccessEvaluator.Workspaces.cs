@@ -132,6 +132,7 @@ public sealed partial class MenuAccessEvaluator
                 hasPlatformBypass,
                 canManageSubscriptions,
                 isLocked,
+                lockReason,
                 accessibleVisibleCount
             );
 
@@ -160,23 +161,28 @@ public sealed partial class MenuAccessEvaluator
         bool hasPlatformBypass,
         bool canManageSubscriptions,
         bool isLocked,
+        string? lockReason,
         int accessibleVisibleCount
     )
     {
-        var isModuleWs = ws.Type == WorkspaceType.Module;
-
         var contextMatches =
             ws.ContextScope == WorkspaceContextScope.Both
             || (hasTenantContext && ws.ContextScope == WorkspaceContextScope.TenantOnly)
-            || (!hasTenantContext && ws.ContextScope == WorkspaceContextScope.PlatformOnly)
-            || (
-                !hasTenantContext
-                && ws.ContextScope == WorkspaceContextScope.TenantOnly
-                && isModuleWs
-                && canManageSubscriptions
-            );
+            || (!hasTenantContext && ws.ContextScope == WorkspaceContextScope.PlatformOnly);
 
         if (!contextMatches)
+        {
+            return false;
+        }
+
+        // Module workspaces requiring a tenant context must never appear as locked/upgrade
+        // cards in Platform context (Hub or App Launcher). Direct URL navigation still gets
+        // RouteDescriptors with AccessState = TenantContextRequired from MenuAccessEvaluator.Items.
+        if (
+            !hasTenantContext
+            && isLocked
+            && string.Equals(lockReason, "TenantContextRequired", StringComparison.Ordinal)
+        )
         {
             return false;
         }

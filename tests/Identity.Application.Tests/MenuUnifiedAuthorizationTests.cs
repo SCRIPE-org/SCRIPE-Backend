@@ -334,7 +334,9 @@ public sealed class MenuUnifiedAuthorizationTests
             );
         navResult
             .Value.WorkspaceGroups.Should()
-            .ContainSingle(g => g.WorkspaceKey == "academy" && g.IsLocked);
+            .ContainSingle(g =>
+                g.WorkspaceKey == "academy" && g.IsLocked && g.LockReason == "SubscriptionRequired"
+            );
     }
 
     [Fact]

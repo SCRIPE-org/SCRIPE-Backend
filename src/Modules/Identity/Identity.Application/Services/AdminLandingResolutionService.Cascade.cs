@@ -139,38 +139,10 @@ public sealed partial class AdminLandingResolutionService
             prefFallbackActive = true;
         }
 
-        // Tier 4: Super Admin Overview OR Deterministic Winning Role Default
-        if (isSuperAdminImmune)
-        {
-            if (
-                TryResolveTarget(
-                    "overview",
-                    evaluation,
-                    isTenantContext,
-                    false,
-                    out var overviewResolved,
-                    out _,
-                    isSuperAdminImmune,
-                    effectiveTenantId,
-                    adminId,
-                    isImpersonating,
-                    this
-                )
-            )
-            {
-                return new LandingResolutionDto(
-                    overviewResolved.TargetKind,
-                    overviewResolved.Route,
-                    overviewResolved.WorkspaceKey,
-                    "SuperAdminOverview",
-                    false,
-                    null,
-                    prefFallbackActive,
-                    prefFallbackReason
-                );
-            }
-        }
-        else
+        // Tier 4: Deterministic Winning Role Default (Platform & Tenant Super Admins are immune
+        // and fall through to Tier 5 cardinality resolution — /hub when multi-workspace — unless
+        // they explicitly configure a Tier 3 personal startup preference such as "overview").
+        if (!isSuperAdminImmune)
         {
             var (defaultWinner, defaultRoleFallback, defaultRoleReason) = SelectBestRoleCandidate(
                 scopedRoles,

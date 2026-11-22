@@ -25,6 +25,9 @@ namespace Identity.Application.DTOs.Menu;
 /// <param name="IsPinned">True if the user has pinned this workspace to their primary rail.</param>
 /// <param name="PinSortOrder">The order in which to display the pinned workspace.</param>
 /// <param name="AccessibleItemCount">Number of menu items accessible to this admin in this workspace. Used by the Workspace Hub to show item counts on workspace cards. Only populated in the initial response (not JIT fetches).</param>
+/// <param name="IsEffectiveHomeEnforced">True when the workspace entry page is currently enforced by a role policy.</param>
+/// <param name="EnforcingRoleName">Display name of the enforcing role, if applicable.</param>
+/// <param name="LockReason">Reason why the workspace is locked: "None", "SubscriptionRequired", or "TenantContextRequired".</param>
 public sealed record WorkspaceMenuGroup(
     string WorkspaceId,
     string WorkspaceKey,
@@ -50,5 +53,6 @@ public sealed record WorkspaceMenuGroup(
     string? EffectiveHomeLabelEn = null,
     string? EffectiveHomeLabelAr = null,
     bool IsEffectiveHomeEnforced = false,
-    string? EnforcingRoleName = null
+    string? EnforcingRoleName = null,
+    string LockReason = "None"
 );

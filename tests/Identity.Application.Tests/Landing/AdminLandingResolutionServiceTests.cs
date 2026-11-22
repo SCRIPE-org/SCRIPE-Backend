@@ -241,7 +241,7 @@ public sealed class AdminLandingResolutionServiceTests
     }
 
     [Fact]
-    public async Task PlatformSuperAdmin_IsImmuneToSecondaryEnforcedRole_AndDefaultsToOverview()
+    public async Task PlatformSuperAdmin_IsImmuneToSecondaryEnforcedRole_AndFallsThroughToHubWhenMultiWorkspace()
     {
         var tenantId = Guid.NewGuid();
         var overviewItem = Leaf("overview", "/overview", AdminWs, "dashboard.view");
@@ -283,15 +283,15 @@ public sealed class AdminLandingResolutionServiceTests
             effectiveTenantId: tenantId
         );
 
-        res.Route.Should().Be("/overview");
-        res.TargetKind.Should().Be("overview");
-        res.SourceReason.Should().Be("SuperAdminOverview");
+        res.Route.Should().Be("/hub");
+        res.TargetKind.Should().Be("hub");
+        res.SourceReason.Should().Be("MultiWorkspaceHub");
         res.IsEnforced.Should().BeFalse();
         res.EnforcingRoleName.Should().BeNull();
     }
 
     [Fact]
-    public async Task TenantSuperAdmin_IsImmuneToEnforcedRole_DefaultsToOverview_UnlessPersonalPreferenceSet()
+    public async Task TenantSuperAdmin_IsImmuneToEnforcedRole_FallsThroughToHub_UnlessPersonalPreferenceSet()
     {
         var tenantId = Guid.NewGuid();
         var overviewItem = Leaf("overview", "/overview", AdminWs, "dashboard.view");
@@ -338,13 +338,14 @@ public sealed class AdminLandingResolutionServiceTests
 
         var svc = CreateService();
 
-        // Without personal preference -> Tier 4 Tenant Overview (immune to Tier 2 IsLandingEnforced)
+        // Without personal preference -> Tier 5 MultiWorkspaceHub (immune to Tier 2 IsLandingEnforced)
         var defaultRes = await svc.ResolveAsync(eval, null, currentUser, tenantId);
-        defaultRes.Route.Should().Be("/overview");
-        defaultRes.SourceReason.Should().Be("SuperAdminOverview");
+        defaultRes.Route.Should().Be("/hub");
+        defaultRes.TargetKind.Should().Be("hub");
+        defaultRes.SourceReason.Should().Be("MultiWorkspaceHub");
         defaultRes.IsEnforced.Should().BeFalse();
 
-        // With Tier 3 personal preference -> Personal preference wins over /overview
+        // With Tier 3 personal preference -> Personal preference wins cleanly
         var pref = new AdminPreference
         {
             AdminId = Guid.NewGuid(),
@@ -366,6 +367,30 @@ public sealed class AdminLandingResolutionServiceTests
         prefRes.Route.Should().Be("/crm/leads");
         prefRes.SourceReason.Should().Be("AdminPreference");
         prefRes.IsEnforced.Should().BeFalse();
+
+        // Explicit Tier 3 "overview" preference still resolves to /overview cleanly
+        var overviewPref = new AdminPreference
+        {
+            AdminId = Guid.NewGuid(),
+            TenantId = tenantId,
+            StartupPreferencesJson = System.Text.Json.JsonSerializer.Serialize(
+                new Dictionary<string, StartupPreferenceEntryDto>
+                {
+                    [tenantId.ToString("D")] = new(
+                        "overview",
+                        new DateTime(2026, 11, 20, 0, 0, 0, DateTimeKind.Utc)
+                    ),
+                },
+                new System.Text.Json.JsonSerializerOptions(
+                    System.Text.Json.JsonSerializerDefaults.Web
+                )
+            ),
+        };
+        var overviewRes = await svc.ResolveAsync(eval, overviewPref, currentUser, tenantId);
+        overviewRes.Route.Should().Be("/overview");
+        overviewRes.TargetKind.Should().Be("overview");
+        overviewRes.SourceReason.Should().Be("AdminPreference");
+        overviewRes.IsEnforced.Should().BeFalse();
     }
 
     [Fact]

@@ -100,7 +100,8 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
                     EffectiveHomeLabelEn: entry.EffectiveHomeLabelEn,
                     EffectiveHomeLabelAr: entry.EffectiveHomeLabelAr,
                     IsEffectiveHomeEnforced: entry.IsEnforced,
-                    EnforcingRoleName: entry.EnforcingRoleName
+                    EnforcingRoleName: entry.EnforcingRoleName,
+                    LockReason: wsEval.LockReason ?? "None"
                 )
             );
         }
