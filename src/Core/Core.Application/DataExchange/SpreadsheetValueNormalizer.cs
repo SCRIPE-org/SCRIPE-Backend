@@ -599,6 +599,7 @@ public static partial class SpreadsheetValueNormalizer
             var trimmedFormat = explicitFormat.Trim();
             if (
                 (trimmedFormat.Contains('K') || trimmedFormat.Contains('z') || trimmedFormat == "O")
+                && HasExplicitTimeZoneDesignator(normalized)
                 && DateTimeOffset.TryParseExact(
                     normalized,
                     trimmedFormat,
@@ -650,7 +651,8 @@ public static partial class SpreadsheetValueNormalizer
 
         // Parse strings carrying explicit timezone offsets/Z first while preserving their exact offset
         if (
-            DateTimeOffset.TryParseExact(
+            HasExplicitTimeZoneDesignator(normalized)
+            && DateTimeOffset.TryParseExact(
                 normalized,
                 OffsetAwareDateFormats,
                 CultureInfo.InvariantCulture,
@@ -679,6 +681,53 @@ public static partial class SpreadsheetValueNormalizer
         }
 
         return false;
+    }
+
+    private static bool HasExplicitTimeZoneDesignator(ReadOnlySpan<char> value)
+    {
+        if (value.Length < 2)
+            return false;
+
+        // Trailing UTC designator: ...Z / ...z
+        if (value[^1] is 'Z' or 'z' && (char.IsDigit(value[^2]) || value[^2] == ' '))
+            return true;
+
+        // Trailing explicit offset ±HH:mm (e.g. +03:00, -05:30)
+        if (
+            value.Length >= 7
+            && value[^6] is '+' or '-'
+            && char.IsDigit(value[^5])
+            && char.IsDigit(value[^4])
+            && value[^3] == ':'
+            && char.IsDigit(value[^2])
+            && char.IsDigit(value[^1])
+        )
+        {
+            return true;
+        }
+
+        // Trailing compact offsets (±HHmm, ±HH, ±H) only after a time component (colon before sign)
+        // so date strings like "10-05-2026" or "2026-05-10" are never misclassified as offsets.
+        var lastColon = value.LastIndexOf(':');
+        if (lastColon <= 0)
+            return false;
+
+        var tail = value[(lastColon + 1)..];
+        var signIndex = tail.LastIndexOfAny('+', '-');
+        if (signIndex < 0)
+            return false;
+
+        var offsetDigits = tail[(signIndex + 1)..];
+        if (offsetDigits.Length is not (1 or 2 or 4))
+            return false;
+
+        foreach (var ch in offsetDigits)
+        {
+            if (!char.IsDigit(ch))
+                return false;
+        }
+
+        return true;
     }
 
     private static DateTime ConvertToUtc(DateTime dt, TimeZoneInfo tz)

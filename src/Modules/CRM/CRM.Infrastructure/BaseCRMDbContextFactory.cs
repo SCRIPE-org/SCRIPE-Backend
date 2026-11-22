@@ -30,7 +30,7 @@ public abstract class BaseCRMDbContextFactory<TContext> : IDesignTimeDbContextFa
         var hostDir = FindHostDirectory();
         var builder = new ConfigurationBuilder()
             .SetBasePath(hostDir)
-            .AddJsonFile("appsettings.json", optional: false)
+            .AddJsonFile("appsettings.json", optional: true)
             .AddJsonFile($"appsettings.{environment}.json", optional: true);
 
         if (isLocalOrDev)

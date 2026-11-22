@@ -395,6 +395,106 @@ public sealed class SpreadsheetValueNormalizerEnterpriseTests
     }
 
     [Fact]
+    public void TryParseDateTimeUtcStrict_WallClockIsoWithoutOffset_HonorsSourceTimeZoneRegardlessOfHostTimeZone()
+    {
+        SpreadsheetValueNormalizer
+            .TryParseDateTimeUtcStrict(
+                "2026-05-10 12:00:00",
+                null,
+                "Asia/Riyadh",
+                out var riyadhUtc
+            )
+            .Should()
+            .BeTrue();
+        riyadhUtc.Kind.Should().Be(DateTimeKind.Utc);
+        riyadhUtc.Should().Be(new DateTime(2026, 5, 10, 9, 0, 0, DateTimeKind.Utc));
+
+        SpreadsheetValueNormalizer
+            .TryParseDateTimeUtcStrict(
+                "2026-05-10 12:00:00",
+                null,
+                "America/New_York",
+                out var nyWallUtc
+            )
+            .Should()
+            .BeTrue();
+        nyWallUtc.Kind.Should().Be(DateTimeKind.Utc);
+        nyWallUtc.Should().Be(new DateTime(2026, 5, 10, 16, 0, 0, DateTimeKind.Utc));
+
+        SpreadsheetValueNormalizer
+            .TryParseDateTimeUtcStrict(
+                "2026-05-10T12:00:00",
+                null,
+                "America/New_York",
+                out var nyIsoWallUtc
+            )
+            .Should()
+            .BeTrue();
+        nyIsoWallUtc.Kind.Should().Be(DateTimeKind.Utc);
+        nyIsoWallUtc.Should().Be(new DateTime(2026, 5, 10, 16, 0, 0, DateTimeKind.Utc));
+
+        SpreadsheetValueNormalizer
+            .TryParseDateTimeUtcStrict(
+                "2026-05-10T12:00:00.500",
+                null,
+                "Asia/Riyadh",
+                out var riyadhMsUtc
+            )
+            .Should()
+            .BeTrue();
+        riyadhMsUtc.Kind.Should().Be(DateTimeKind.Utc);
+        riyadhMsUtc.Should().Be(new DateTime(2026, 5, 10, 9, 0, 0, 500, DateTimeKind.Utc));
+
+        SpreadsheetValueNormalizer
+            .TryParseDateTimeUtcStrict(
+                "2026-05-10T12:00:00",
+                "yyyy-MM-ddTHH:mm:ssK",
+                "America/New_York",
+                out var explicitKWallUtc
+            )
+            .Should()
+            .BeTrue();
+        explicitKWallUtc.Kind.Should().Be(DateTimeKind.Utc);
+        explicitKWallUtc.Should().Be(new DateTime(2026, 5, 10, 16, 0, 0, DateTimeKind.Utc));
+
+        SpreadsheetValueNormalizer
+            .TryParseDateTimeUtcStrict(
+                "2026-05-10T12:00:00+03:00",
+                "yyyy-MM-ddTHH:mm:ssK",
+                "America/New_York",
+                out var explicitKWithOffsetUtc
+            )
+            .Should()
+            .BeTrue();
+        explicitKWithOffsetUtc.Kind.Should().Be(DateTimeKind.Utc);
+        explicitKWithOffsetUtc.Should().Be(new DateTime(2026, 5, 10, 9, 0, 0, DateTimeKind.Utc));
+
+        SpreadsheetValueNormalizer
+            .TryParseDateTimeUtcStrict(
+                "2026-05-10 12:00:00+02:00",
+                null,
+                "America/New_York",
+                out var spaceOffsetUtc
+            )
+            .Should()
+            .BeTrue();
+        spaceOffsetUtc.Kind.Should().Be(DateTimeKind.Utc);
+        spaceOffsetUtc.Should().Be(new DateTime(2026, 5, 10, 10, 0, 0, DateTimeKind.Utc));
+
+        SpreadsheetValueNormalizer
+            .TryParseDateTimeUtcStrict(
+                "2026-05-10T12:00:00Z",
+                null,
+                "America/New_York",
+                out var zuluUtc
+            )
+            .Should()
+            .BeTrue();
+        zuluUtc.Kind.Should().Be(DateTimeKind.Utc);
+        zuluUtc.Should().Be(new DateTime(2026, 5, 10, 12, 0, 0, DateTimeKind.Utc));
+    }
+
+    [Fact]
     public void ApplyTransform_IsIdempotentAcrossReapplication()
     {
         var rule = new DataExchangeTransformRule(
