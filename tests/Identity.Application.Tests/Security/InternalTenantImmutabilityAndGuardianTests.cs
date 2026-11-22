@@ -760,7 +760,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             {
                 Id = scripeAdminId,
                 TenantId = scripeTenant.Id,
-                Email = "seif@scripe.org",
+                Email = "admin-seif@scripe.org",
                 Username = "scripeadmin",
                 PasswordHash = "hash",
                 IsProtected = true,
@@ -962,7 +962,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
                 Id = Guid.NewGuid(),
                 AdminId = scripeAdminId,
                 Code = "111111",
-                Email = "seif@scripe.org",
+                Email = "admin-seif@scripe.org",
                 ExpiresAt = DateTime.UtcNow.AddMinutes(5),
                 IsDeleted = true,
                 DeletedAt = staleDeletedAt,
