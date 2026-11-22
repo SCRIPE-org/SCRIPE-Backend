@@ -43,9 +43,9 @@ using TestCommon.Authorization;
 namespace CRM.Application.Tests;
 
 /// <summary>
-/// Comprehensive security, Phase A assignee/exit-gate/display-name, D4 visibility, FLS, and PBAC hardening tests.
+/// Comprehensive CRM security, assignee/exit-gate/display-name workflow hardening, D4 visibility, FLS, and PBAC tests.
 /// </summary>
-public sealed class CrmSecurityAndPhaseAHardeningTests
+public sealed class CrmSecurityAndWorkflowHardeningTests
 {
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _otherTenantId = Guid.NewGuid();

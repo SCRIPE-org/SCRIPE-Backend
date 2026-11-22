@@ -18,7 +18,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace DataTransfer.Application.Tests;
 
-public sealed class Phase2DataExchangeFeatureTests
+public sealed class DataExchangeFeatureTests
 {
     [Fact]
     public async Task CancelJobAsync_OnQueuedJob_SetsStatusCancelledAndReconcilesQuotaLeaseToZero()

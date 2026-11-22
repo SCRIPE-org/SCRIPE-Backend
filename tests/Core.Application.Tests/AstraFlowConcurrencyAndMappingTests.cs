@@ -11,13 +11,13 @@ using Microsoft.Extensions.Options;
 namespace Core.Application.Tests;
 
 /// <summary>
-/// Empirical challenge and stress tests for Milestone 2 (Phase 2C AstraFlow v2.2.0):
+/// Empirical challenge and stress tests for AstraFlow concurrency and compile-time mapping:
 /// 1. Concurrency safety: NotificationPublishStrategy.Sequential.
 /// 2. Elimination of startup reflection and ASP0000 BuildServiceProvider().CreateScope().
 /// 3. Parameterless instantiation of ConventionMappingProfiles.
 /// 4. Robustness and multi-threaded stress testing of SecureIdEncryptResolver static delegates and resolvers.
 /// </summary>
-public sealed partial class AstraFlowMilestone2ChallengerTests
+public sealed partial class AstraFlowConcurrencyAndMappingTests
 {
     // ══════════════════════════════════════════════════════════════════════
     // 1. CONCURRENCY SAFETY: NotificationPublishOptions Verification

@@ -7,10 +7,10 @@ using NSubstitute;
 namespace Identity.Application.Tests.Account;
 
 /// <summary>
-/// Milestone 9 tests verifying AccountPlan real quota keys (zero fake fallbacks),
+/// Unit tests verifying AccountPlan real quota keys (zero fake fallbacks),
 /// conditional module quotas, and dynamic feature-backed capabilities excluding unshipped modules.
 /// </summary>
-public sealed class AccountMilestone9PlanCapabilityTests
+public sealed class AccountPlanCapabilityTests
 {
     private readonly SovereignAccountTestContext _ctx = new();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();

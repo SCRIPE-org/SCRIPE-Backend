@@ -42,11 +42,11 @@ using UpdateRoleRequestDto = global::Identity.Application.DTOs.Role.UpdateRoleRe
 namespace API.UnitTests;
 
 /// <summary>
-/// Regression tests for Wave-2 RBAC controllers, PAT boundary guards, SVG/magic-byte hardening,
+/// Regression tests for RBAC controllers, PAT boundary guards, SVG/magic-byte hardening,
 /// UploadService identity binding/singleton DI safety, and Media chunked upload / quota / cleanup security.
 /// </summary>
 [Collection("MediaTempDirectory")]
-public sealed class SecurityWave2RbacMediaTests
+public sealed class RbacAndMediaSecurityHardeningTests
 {
     private static readonly byte[] ValidPngHeader =
     [

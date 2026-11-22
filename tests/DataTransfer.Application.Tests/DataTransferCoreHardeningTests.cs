@@ -36,13 +36,13 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace DataTransfer.Application.Tests;
 
 /// <summary>
-/// Wave 2 regression tests covering resilient Development blob fallback, OWASP/stream error mapping (422 vs 503),
+/// Regression tests covering resilient Development blob fallback, OWASP/stream error mapping (422 vs 503),
 /// multi-sheet inspect permission/feature filtering, background actor FLS/confidential artifact download guards,
 /// unmapped restricted/hard-denied raw-cell redaction, preset/template/Pass-2 self-FK authorization,
 /// polymorphic comma-separated LookupEntityKey + composite natural keys, idempotency contracts, validators,
 /// entity optimistic concurrency tokens, and Oracle migration filter safety.
 /// </summary>
-public sealed class Wave2CoreHardeningTests
+public sealed class DataTransferCoreHardeningTests
 {
     private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
 
@@ -1888,7 +1888,7 @@ public sealed class Wave2CoreHardeningTests
         public IReadOnlyDictionary<string, string> PermissionScopes { get; } =
             new Dictionary<string, string>();
         public string? IpAddress => "127.0.0.1";
-        public string? UserAgent => "Wave2CoreHardeningTests";
+        public string? UserAgent => "DataTransferCoreHardeningTests";
 
         public bool HasPermission(string permission) =>
             _allPermissions || _permissions.Contains(permission);

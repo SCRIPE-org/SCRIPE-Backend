@@ -6,7 +6,7 @@ using Core.Application.Mapping.Resolvers;
 
 namespace Core.Application.Tests;
 
-public sealed partial class AstraFlowMilestone2ChallengerTests
+public sealed partial class AstraFlowConcurrencyAndMappingTests
 {
     // ══════════════════════════════════════════════════════════════════════
     // 3. SECURE ID ENCRYPT RESOLVER: Static Delegates & Edge Cases

@@ -15,10 +15,10 @@ using NSubstitute;
 namespace Identity.Application.Tests.Account;
 
 /// <summary>
-/// Milestone 9 tests for AccountContext feature flags, 2FA gating, PAT scope filtering,
+/// Unit tests for AccountContext feature flags, 2FA gating, PAT scope filtering,
 /// PAT quota enforcement, and quota counter synchronization.
 /// </summary>
-public sealed class AccountMilestone9FeatureQuotaTests
+public sealed class AccountFeatureQuotaTests
 {
     private readonly SovereignAccountTestContext _ctx = new();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();

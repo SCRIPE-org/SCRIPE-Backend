@@ -22,12 +22,12 @@ using Venue.Domain.Interfaces;
 namespace Core.Application.Tests;
 
 /// <summary>
-/// Empirical challenge tests for AstraFlow 2.2.0 Milestone 3:
+/// Empirical challenge tests for AstraFlow testing doubles and handler verification:
 /// 1. AstraFlow.Testing Doubles: FakeSender fidelity, AssertSingleRequest, and error response scenarios.
 /// 2. AstraFlow.Testing Doubles: FakePublisher fidelity, ShouldHavePublished, and SinglePublished.
 /// 3. Integration verification with GuestExperienceCommandHandler and UpdateTenantPermissionsCommandHandler.
 /// </summary>
-public sealed class AstraFlowMilestone3ChallengerTests
+public sealed class AstraFlowTestingDoublesTests
 {
     // ══════════════════════════════════════════════════════════════════════
     // 1. FAKESENDER & ASSERTSINGLEREQUEST CHALLENGE

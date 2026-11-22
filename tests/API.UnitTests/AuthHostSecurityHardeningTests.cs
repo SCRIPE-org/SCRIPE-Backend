@@ -45,10 +45,10 @@ using NSubstitute;
 namespace API.UnitTests;
 
 /// <summary>
-/// Regression tests for Wave-2 Host/API, OIDC/SAML controller, cookie middleware,
-/// internal HMAC service auth, and self-service signup saga fixes.
+/// Regression tests for Host/API, OIDC/SAML controller, cookie middleware,
+/// internal HMAC service auth, and self-service signup saga hardening.
 /// </summary>
-public sealed class SecurityWave2AuthHostTests
+public sealed class AuthHostSecurityHardeningTests
 {
     [Fact]
     public void PasskeySudoVerify_AndUser2faEndpoints_ShouldDeclareRateLimitingAttributes()
@@ -360,7 +360,7 @@ public sealed class SecurityWave2AuthHostTests
             .DidNotReceive()
             .Send(Arg.Any<RegisterTenantSelfServiceCommand>(), Arg.Any<CancellationToken>());
 
-        // Now verify Phase-2 failure in free/active mode triggers AbandonSignupSessionCommand compensation
+        // Now verify second-stage saga failure in free/active mode triggers AbandonSignupSessionCommand compensation
         var freeEditionId = Guid.NewGuid();
         idEncryption.TryDecrypt("free-edition").Returns(freeEditionId);
         editionProvider
