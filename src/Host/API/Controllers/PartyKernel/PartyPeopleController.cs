@@ -176,23 +176,28 @@ public class PartyPeopleController : ControllerBase
     }
     private bool TryDecryptRouteId(string? token, out Guid id)
     {
-        var decrypted = string.IsNullOrWhiteSpace(token) || token.Length > 128
-            ? null
-            : _idEncryption.TryDecrypt(token);
+        id = Guid.Empty;
+        if (string.IsNullOrWhiteSpace(token) || token.Length > 128 || Guid.TryParse(token, out _))
+            return false;
+
+        var decrypted = _idEncryption.TryDecrypt(token);
         id = decrypted.GetValueOrDefault();
         return decrypted.HasValue && id != Guid.Empty;
     }
 
     private bool TryDecryptPartyId(string? token, out Guid partyId)
     {
-        var decrypted = string.IsNullOrWhiteSpace(token) ? null : _idEncryption.TryDecrypt(token);
+        partyId = Guid.Empty;
+        if (string.IsNullOrWhiteSpace(token) || Guid.TryParse(token, out _))
+            return false;
+
+        var decrypted = _idEncryption.TryDecrypt(token);
         if (decrypted.HasValue && decrypted.Value != Guid.Empty)
         {
             partyId = decrypted.Value;
             return true;
         }
 
-        partyId = Guid.Empty;
         return false;
     }
 }

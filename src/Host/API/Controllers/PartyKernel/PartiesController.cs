@@ -403,9 +403,11 @@ public class PartiesController : ControllerBase
 
     private bool TryDecryptRouteId(string? token, out Guid id)
     {
-        var decrypted = string.IsNullOrWhiteSpace(token) || token.Length > 128
-            ? null
-            : _idEncryption.TryDecrypt(token);
+        id = Guid.Empty;
+        if (string.IsNullOrWhiteSpace(token) || token.Length > 128 || Guid.TryParse(token, out _))
+            return false;
+
+        var decrypted = _idEncryption.TryDecrypt(token);
         id = decrypted.GetValueOrDefault();
         return decrypted.HasValue && id != Guid.Empty;
     }
@@ -418,9 +420,11 @@ public class PartiesController : ControllerBase
             return true;
         }
 
-        var decrypted = string.IsNullOrWhiteSpace(token) || token.Length > MaxEncryptedReferenceLength
-            ? null
-            : _idEncryption.TryDecrypt(token);
+        id = null;
+        if (string.IsNullOrWhiteSpace(token) || token.Length > MaxEncryptedReferenceLength || Guid.TryParse(token, out _))
+            return false;
+
+        var decrypted = _idEncryption.TryDecrypt(token);
         if (decrypted.HasValue && decrypted.Value != Guid.Empty)
         {
             id = decrypted.Value;

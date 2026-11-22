@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using SportsCore.Application.Contracts;
 using SportsCore.Application.DTOs;
@@ -16,6 +17,21 @@ public sealed class SportsCoreContract : ISportsCoreContract
     {
         _context = context;
         _currentUser = currentUser;
+    }
+
+    private void RequireTenantContext(Guid tenantId)
+    {
+        // The caller-provided tenant ID is never authority for tenant data. The
+        // effective tenant includes an authorized platform-admin drill-down.
+        if (tenantId != Guid.Empty && _currentUser?.IsAuthenticated == true && _currentUser.TenantId == tenantId)
+            return;
+
+        // Explicit provisioning runs without an HTTP principal. No other missing
+        // tenant context may access tenant-owned sporting records.
+        if (tenantId != Guid.Empty && SeedingScope.IsActive)
+            return;
+
+        throw new UnauthorizedAccessException("SportsCore tenant context is not authorized.");
     }
 
     public async Task<IReadOnlyList<SportDto>> GetActiveSportsAsync(CancellationToken ct = default)
@@ -79,6 +95,7 @@ public sealed class SportsCoreContract : ISportsCoreContract
 
     public async Task<AthleteProfileDto> GetOrCreateAthleteProfileAsync(Guid tenantId, Guid partyId, CancellationToken ct = default)
     {
+        RequireTenantContext(tenantId);
         var profile = await _context.AthleteProfiles
             .Include(p => p.Participations)
                 .ThenInclude(part => part.Sport)
@@ -132,6 +149,7 @@ public sealed class SportsCoreContract : ISportsCoreContract
         DateOnly joinedDate,
         CancellationToken ct = default)
     {
+        RequireTenantContext(tenantId);
         // Strict tenant isolation: verify athlete profile belongs to this tenant
         var profile = await _context.AthleteProfiles.AsNoTracking()
             .FirstOrDefaultAsync(p => p.Id == athleteProfileId && p.TenantId == tenantId, ct);
@@ -204,18 +222,16 @@ public sealed class SportsCoreContract : ISportsCoreContract
 
     public async Task<IReadOnlyList<AthleteSportParticipationDto>> GetAthleteParticipationsAsync(Guid athleteProfileId, Guid? tenantId, CancellationToken ct = default)
     {
-        var effectiveTenantId = tenantId ?? _currentUser?.TenantId;
+        var authorizedTenantId = tenantId ?? _currentUser?.TenantId ?? Guid.Empty;
+        RequireTenantContext(authorizedTenantId);
 
-        // If tenant context is present, ensure athlete profile belongs to this tenant
-        if (effectiveTenantId.HasValue)
+        // Ensure the athlete profile belongs to the authorized effective tenant.
+        var profileExists = await _context.AthleteProfiles.AsNoTracking()
+            .AnyAsync(p => p.Id == athleteProfileId && p.TenantId == authorizedTenantId, ct);
+        if (!profileExists)
         {
-            var profileExists = await _context.AthleteProfiles.AsNoTracking()
-                .AnyAsync(p => p.Id == athleteProfileId && p.TenantId == effectiveTenantId.Value, ct);
-            if (!profileExists)
-            {
-                // Strict isolation: do not return records for an athlete belonging to a different tenant
-                return Array.Empty<AthleteSportParticipationDto>();
-            }
+            // Strict isolation: do not return records for an athlete belonging to a different tenant.
+            return Array.Empty<AthleteSportParticipationDto>();
         }
 
         var query = _context.AthleteSportParticipations
@@ -224,10 +240,7 @@ public sealed class SportsCoreContract : ISportsCoreContract
             .Include(p => p.Discipline)
             .Where(p => p.AthleteProfileId == athleteProfileId && p.IsActive);
 
-        if (effectiveTenantId.HasValue)
-        {
-            query = query.Where(p => p.TenantId == effectiveTenantId.Value);
-        }
+        query = query.Where(p => p.TenantId == authorizedTenantId);
 
         var list = await query
             .OrderByDescending(p => p.JoinedDate)
@@ -262,6 +275,7 @@ public sealed class SportsCoreContract : ISportsCoreContract
         Guid sportId,
         CancellationToken ct = default)
     {
+        RequireTenantContext(tenantId);
         var participations = await _context.AthleteSportParticipations
             .Where(p => p.TenantId == tenantId && p.AthleteProfileId == athleteProfileId && p.SportId == sportId && !p.IsDeleted && p.IsActive)
             .ToListAsync(ct);
@@ -283,7 +297,8 @@ public sealed class SportsCoreContract : ISportsCoreContract
 
     public async Task<IReadOnlyList<CoachSportProfileDto>> GetCoachProfilesAsync(Guid staffMemberId, Guid? tenantId, CancellationToken ct = default)
     {
-        var effectiveTenantId = tenantId ?? _currentUser?.TenantId;
+        var authorizedTenantId = tenantId ?? _currentUser?.TenantId ?? Guid.Empty;
+        RequireTenantContext(authorizedTenantId);
 
         var query = _context.CoachSportProfiles
             .AsNoTracking()
@@ -291,10 +306,7 @@ public sealed class SportsCoreContract : ISportsCoreContract
             .Include(c => c.Discipline)
             .Where(c => c.StaffMemberId == staffMemberId && c.IsActive);
 
-        if (effectiveTenantId.HasValue)
-        {
-            query = query.Where(c => c.TenantId == effectiveTenantId.Value);
-        }
+        query = query.Where(c => c.TenantId == authorizedTenantId);
 
         return await query.Select(c => new CoachSportProfileDto(
             c.Id,
@@ -318,6 +330,7 @@ public sealed class SportsCoreContract : ISportsCoreContract
 
     public async Task<IReadOnlyList<CoachSportProfileDto>> GetActiveCoachesBySportAsync(Guid tenantId, Guid? sportId = null, CancellationToken ct = default)
     {
+        RequireTenantContext(tenantId);
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var query = _context.CoachSportProfiles
             .AsNoTracking()
@@ -349,6 +362,7 @@ public sealed class SportsCoreContract : ISportsCoreContract
 
     public async Task<bool> IsCoachQualifiedForSportAsync(Guid tenantId, Guid staffMemberId, Guid sportId, Guid? disciplineId = null, CancellationToken ct = default)
     {
+        RequireTenantContext(tenantId);
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var query = _context.CoachSportProfiles
             .AsNoTracking()
@@ -376,6 +390,7 @@ public sealed class SportsCoreContract : ISportsCoreContract
         DateOnly? licenseExpiryDate,
         CancellationToken ct = default)
     {
+        RequireTenantContext(tenantId);
         var coachProfile = new CoachSportProfile
         {
             Id = Guid.NewGuid(),

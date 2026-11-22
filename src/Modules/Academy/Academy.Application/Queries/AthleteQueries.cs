@@ -387,7 +387,17 @@ public sealed class GetAthleteCardQueryHandler : IRequestHandler<GetAthleteCardQ
             return Result.Failure<AthleteCardDto>(Error.NotFound("Digital athlete card not found or invalid token."));
         }
 
-        var participations = await _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, athlete.TenantId, ct);
+        IReadOnlyList<AthleteSportParticipationDto> participations = Array.Empty<AthleteSportParticipationDto>();
+        try
+        {
+            participations = await _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, athlete.TenantId, ct);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Anonymous public card scan: SportsCore strict tenant guard prevents cross-tenant leakage.
+            // Degrade gracefully with empty participations list while returning valid public non-PII card.
+        }
+
         var sports = participations
             .Where(p => p.IsActive)
             .Select(p => p.DisciplineNameEn != null ? $"{p.SportNameEn} ({p.DisciplineNameEn})" : p.SportNameEn)

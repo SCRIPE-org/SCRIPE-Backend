@@ -34,6 +34,7 @@ public sealed class AcademySportsController : ControllerBase
     /// Used by the Academy Setup -> Sports management view.
     /// </summary>
     [HttpGet("setup/sports")]
+    [PermissionRequired("academy-programs.view")]
     [ProducesResponseType(typeof(IReadOnlyList<AcademySetupSportDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetSetupSports(CancellationToken ct = default)
     {
@@ -45,6 +46,7 @@ public sealed class AcademySportsController : ControllerBase
     /// Enables a canonical sport for this academy tenant.
     /// </summary>
     [HttpPost("setup/sports/{sportId:guid}/enable")]
+    [PermissionRequired("academy-programs.update")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> EnableSport(Guid sportId, CancellationToken ct = default)
@@ -58,6 +60,7 @@ public sealed class AcademySportsController : ControllerBase
     /// Rejects disabling if active programs exist for this sport.
     /// </summary>
     [HttpPost("setup/sports/{sportId:guid}/disable")]
+    [PermissionRequired("academy-programs.update")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DisableSport(Guid sportId, CancellationToken ct = default)
@@ -71,6 +74,7 @@ public sealed class AcademySportsController : ControllerBase
     /// Used across Academy Programs, Athlete Intake, Offerings, and Add Sport Participation.
     /// </summary>
     [HttpGet("sports")]
+    [PermissionRequired("academy-programs.view")]
     [ProducesResponseType(typeof(IReadOnlyList<SportDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetTenantSports(CancellationToken ct = default)
     {

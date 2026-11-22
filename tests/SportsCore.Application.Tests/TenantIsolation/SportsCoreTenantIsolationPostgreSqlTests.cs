@@ -1,12 +1,12 @@
-using System;
-using System.Linq;
-using System.Threading.Tasks;
+using System.Net;
 using AwesomeAssertions;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using NSubstitute;
-using SportsCore.Application.Contracts;
+using SportsCore.Domain.Entities;
 using SportsCore.Infrastructure.Persistence;
 using SportsCore.Infrastructure.Services;
 using Xunit;
@@ -14,163 +14,249 @@ using Xunit;
 namespace SportsCore.Application.Tests.TenantIsolation;
 
 /// <summary>
-/// Real PostgreSQL multi-tenant isolation tests using existing UAT tenant records
-/// from the live acceptance database. Validates positive tenant access and negative
-/// IDOR / cross-tenant boundary enforcement in SportsCoreContract.
+/// Opt-in PostgreSQL isolation coverage. The fixture accepts only a loopback scratch
+/// database, creates unique records, and removes only those records after the test.
 /// </summary>
 public sealed class SportsCoreTenantIsolationPostgreSqlTests
 {
-    private const string ConnectionString = "Host=127.0.0.1;Port=55437;Database=scripe_academy_acceptance_s0_s8;Username=postgres;Password=postgres";
+    public const string ConnectionVariable = "SCRIPE_SPORTSCORE_POSTGRESQL_TEST";
 
-    // Authorized UAT Tenant A: Al Hilal SFC Academy
-    public static readonly Guid TenantAId = Guid.Parse("20f9b1d7-8b80-45dd-af04-1a367a4a2813");
-    // Authorized UAT Tenant B: Codex QA Tenant B
-    public static readonly Guid TenantBId = Guid.Parse("c0c76b9d-6e7f-440c-9778-b6e6d1b4b28c");
-
-    // Real existing records
-    public static readonly Guid TenantA_AthleteProfileId = Guid.Parse("ed75354b-158d-47c6-a1f5-ce093d42d7ff");
-    public static readonly Guid TenantA_FootballSportId = Guid.Parse("7ef8a28e-9adf-4135-a27f-354720ba0bdc");
-
-    public static readonly Guid TenantB_StaffMemberId = Guid.Parse("a330f1b5-717c-482e-8720-6e382fafdf87");
-    public static readonly Guid TenantA_StaffMemberId = Guid.Parse("d4c245f4-29d1-43bc-9f92-f06f742d0b47");
-
-    private static PostgreSqlSportsCoreDbContext CreateDbContext(ICurrentUser? currentUser = null)
+    [SportsCorePostgreSqlFact]
+    public async Task Tenant_owned_reads_and_writes_are_isolated_in_postgresql()
     {
-        var optionsBuilder = new DbContextOptionsBuilder<PostgreSqlSportsCoreDbContext>()
-            .UseNpgsql(ConnectionString);
+        var connectionString = GetApprovedConnectionString();
+        var data = TestData.Create();
 
-        var dbOptions = new DatabaseOptions
+        await EnsureDatabaseReadyAsync(connectionString);
+
+        try
+        {
+            await SeedAsync(connectionString, data);
+
+            var tenantAUser = CreateAuthenticatedUser(data.TenantAId);
+            await using var tenantAContext = CreateDbContext(connectionString, tenantAUser);
+            var tenantAContract = new SportsCoreContract(tenantAContext, tenantAUser);
+
+            var ownParticipations = await tenantAContract.GetAthleteParticipationsAsync(
+                data.AthleteProfileId,
+                data.TenantAId);
+            ownParticipations.Should().ContainSingle();
+            ownParticipations.Single().AthleteProfileId.Should().Be(data.AthleteProfileId);
+
+            var ownCoaches = await tenantAContract.GetCoachProfilesAsync(
+                data.StaffMemberId,
+                data.TenantAId);
+            ownCoaches.Should().ContainSingle();
+            ownCoaches.Single().TenantId.Should().Be(data.TenantAId);
+
+            var activeCoaches = await tenantAContract.GetActiveCoachesBySportAsync(
+                data.TenantAId,
+                data.SportId);
+            activeCoaches.Should().ContainSingle();
+            activeCoaches.Single().Id.Should().Be(data.CoachProfileId);
+
+            var tenantBUser = CreateAuthenticatedUser(data.TenantBId);
+            await using var tenantBContext = CreateDbContext(connectionString, tenantBUser);
+            var tenantBContract = new SportsCoreContract(tenantBContext, tenantBUser);
+
+            var foreignAthleteRows = await tenantBContract.GetAthleteParticipationsAsync(
+                data.AthleteProfileId,
+                data.TenantBId);
+            foreignAthleteRows.Should().BeEmpty();
+
+            var foreignCoachRows = await tenantBContract.GetCoachProfilesAsync(
+                data.StaffMemberId,
+                data.TenantBId);
+            foreignCoachRows.Should().BeEmpty();
+
+            Func<Task> explicitForeignRead = async () =>
+                await tenantBContract.GetAthleteParticipationsAsync(
+                    data.AthleteProfileId,
+                    data.TenantAId);
+            await explicitForeignRead.Should().ThrowAsync<UnauthorizedAccessException>();
+
+            Func<Task> explicitForeignCoachRead = async () =>
+                await tenantAContract.GetActiveCoachesBySportAsync(
+                    data.TenantBId,
+                    data.SportId);
+            await explicitForeignCoachRead.Should().ThrowAsync<UnauthorizedAccessException>();
+
+            Func<Task> crossTenantMutation = async () =>
+                await tenantBContract.AddSportParticipationAsync(
+                    data.TenantBId,
+                    data.AthleteProfileId,
+                    data.SportId,
+                    null,
+                    "Intermediate",
+                    DateOnly.FromDateTime(DateTime.UtcNow));
+            await crossTenantMutation.Should().ThrowAsync<InvalidOperationException>();
+
+            var foreignWriteCount = await tenantBContext.AthleteSportParticipations
+                .IgnoreQueryFilters()
+                .CountAsync(row => row.TenantId == data.TenantBId &&
+                                   row.AthleteProfileId == data.AthleteProfileId);
+            foreignWriteCount.Should().Be(0);
+        }
+        finally
+        {
+            await CleanupAsync(connectionString, data);
+        }
+    }
+
+    private static async Task EnsureDatabaseReadyAsync(string connectionString)
+    {
+        await using var context = CreateDbContext(connectionString);
+        await context.Database.MigrateAsync();
+    }
+
+    private static async Task SeedAsync(string connectionString, TestData data)
+    {
+        await using var context = CreateDbContext(connectionString);
+        using (SeedingScope.Begin())
+        {
+            context.Sports.Add(new Sport
+            {
+                Id = data.SportId,
+                Code = data.SportCode,
+                NameEn = "Isolation Test Sport",
+                NameAr = "رياضة اختبار العزل",
+                IsActive = true
+            });
+            context.AthleteProfiles.Add(new AthleteProfile
+            {
+                Id = data.AthleteProfileId,
+                TenantId = data.TenantAId,
+                PartyId = data.PartyId,
+                IsActive = true
+            });
+            context.AthleteSportParticipations.Add(new AthleteSportParticipation
+            {
+                Id = data.ParticipationId,
+                TenantId = data.TenantAId,
+                AthleteProfileId = data.AthleteProfileId,
+                SportId = data.SportId,
+                SkillLevel = "Advanced",
+                JoinedDate = DateOnly.FromDateTime(DateTime.UtcNow),
+                IsActive = true
+            });
+            context.CoachSportProfiles.Add(new CoachSportProfile
+            {
+                Id = data.CoachProfileId,
+                TenantId = data.TenantAId,
+                StaffMemberId = data.StaffMemberId,
+                SportId = data.SportId,
+                QualificationLevel = "Isolation Fixture",
+                IsActive = true
+            });
+            await context.SaveChangesAsync();
+        }
+    }
+
+    private static async Task CleanupAsync(string connectionString, TestData data)
+    {
+        await using var context = CreateDbContext(connectionString);
+        using (SeedingScope.Begin())
+        {
+            await context.AthleteSportParticipations.IgnoreQueryFilters()
+                .Where(row => row.Id == data.ParticipationId ||
+                              (row.TenantId == data.TenantBId && row.AthleteProfileId == data.AthleteProfileId))
+                .ExecuteDeleteAsync();
+            await context.CoachSportProfiles.IgnoreQueryFilters()
+                .Where(row => row.Id == data.CoachProfileId)
+                .ExecuteDeleteAsync();
+            await context.AthleteProfiles.IgnoreQueryFilters()
+                .Where(row => row.Id == data.AthleteProfileId)
+                .ExecuteDeleteAsync();
+            await context.Sports.IgnoreQueryFilters()
+                .Where(row => row.Id == data.SportId)
+                .ExecuteDeleteAsync();
+        }
+    }
+
+    private static PostgreSqlSportsCoreDbContext CreateDbContext(
+        string connectionString,
+        ICurrentUser? currentUser = null)
+    {
+        var options = new DbContextOptionsBuilder<PostgreSqlSportsCoreDbContext>()
+            .UseNpgsql(connectionString, provider =>
+                provider.MigrationsAssembly(typeof(PostgreSqlSportsCoreDbContext).Assembly.GetName().Name))
+            .Options;
+        var databaseOptions = new DatabaseOptions
         {
             Provider = "PostgreSql",
-            ConnectionString = ConnectionString,
+            ConnectionString = connectionString,
             Schema = "sportscore"
         };
-
-        return new PostgreSqlSportsCoreDbContext(optionsBuilder.Options, dbOptions, currentUser);
+        return new PostgreSqlSportsCoreDbContext(options, databaseOptions, currentUser);
     }
 
-    [Fact]
-    public async Task Positive_TenantA_CanReadOwnAthleteParticipations()
+    private static ICurrentUser CreateAuthenticatedUser(Guid tenantId)
     {
-        var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.TenantId.Returns(TenantAId);
-
-        await using var db = CreateDbContext(currentUser);
-        var contract = new SportsCoreContract(db, currentUser);
-
-        // Read participations for Tenant A athlete under Tenant A
-        var participations = await contract.GetAthleteParticipationsAsync(TenantA_AthleteProfileId, TenantAId);
-
-        participations.Should().NotBeNull();
-        participations.Should().NotBeEmpty("Tenant A has real existing participation records in UAT database");
-        participations.All(p => p.AthleteProfileId == TenantA_AthleteProfileId).Should().BeTrue();
+        var user = Substitute.For<ICurrentUser>();
+        user.IsAuthenticated.Returns(true);
+        user.TenantId.Returns(tenantId);
+        return user;
     }
 
-    [Fact]
-    public async Task Positive_TenantB_CanReadOwnCoachProfile()
+    private static string GetApprovedConnectionString()
     {
-        var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.TenantId.Returns(TenantBId);
+        var connectionString = Environment.GetEnvironmentVariable(ConnectionVariable);
+        if (string.IsNullOrWhiteSpace(connectionString))
+            throw new InvalidOperationException($"{ConnectionVariable} is required for this opt-in test.");
 
-        await using var db = CreateDbContext(currentUser);
-        var contract = new SportsCoreContract(db, currentUser);
+        var parsed = new NpgsqlConnectionStringBuilder(connectionString);
+        var host = parsed.Host;
+        var isLoopback = string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase) ||
+                         (IPAddress.TryParse(host, out var address) && IPAddress.IsLoopback(address));
+        if (!isLoopback)
+            throw new InvalidOperationException("SportsCore PostgreSQL tests require a loopback database host.");
 
-        // Read coach profile for Tenant B staff under Tenant B
-        var coaches = await contract.GetCoachProfilesAsync(TenantB_StaffMemberId, TenantBId);
+        var database = parsed.Database ?? string.Empty;
+        var approvedName = database.StartsWith("SCRIPE_SPORTSCORE_TEST_", StringComparison.OrdinalIgnoreCase) ||
+                           database.StartsWith("SCRIPE_ACADEMY_RC_", StringComparison.OrdinalIgnoreCase);
+        if (!approvedName)
+            throw new InvalidOperationException(
+                "SportsCore PostgreSQL tests require a SCRIPE_SPORTSCORE_TEST_* or SCRIPE_ACADEMY_RC_* scratch database.");
 
-        coaches.Should().NotBeNull();
-        coaches.Should().NotBeEmpty("Tenant B has a real existing coach profile in UAT database");
-        coaches.All(c => c.TenantId == TenantBId).Should().BeTrue();
-        coaches.All(c => c.StaffMemberId == TenantB_StaffMemberId).Should().BeTrue();
+        return connectionString;
     }
 
-    [Fact]
-    public async Task Negative_TenantB_CannotRead_TenantA_AthleteParticipations_IDOR()
+    private sealed record TestData(
+        Guid TenantAId,
+        Guid TenantBId,
+        Guid SportId,
+        string SportCode,
+        Guid PartyId,
+        Guid AthleteProfileId,
+        Guid ParticipationId,
+        Guid StaffMemberId,
+        Guid CoachProfileId)
     {
-        var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.TenantId.Returns(TenantBId); // Attacker / Foreign Tenant B
-
-        await using var db = CreateDbContext(currentUser);
-        var contract = new SportsCoreContract(db, currentUser);
-
-        // Tenant B requests athlete participations of Tenant A's athlete
-        var participationsWithExplicitTenant = await contract.GetAthleteParticipationsAsync(TenantA_AthleteProfileId, TenantBId);
-        participationsWithExplicitTenant.Should().BeEmpty("Cross-tenant reading must return empty list (strict IDOR defense)");
-
-        // Parameterless call delegates to Tenant B's ambient context
-        var participationsAmbient = await contract.GetAthleteParticipationsAsync(TenantA_AthleteProfileId);
-        participationsAmbient.Should().BeEmpty("Ambient Tenant B context must not leak Tenant A participation records");
-    }
-
-    [Fact]
-    public async Task Negative_TenantA_CannotRead_TenantB_CoachProfile_IDOR()
-    {
-        var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.TenantId.Returns(TenantAId); // Tenant A
-
-        await using var db = CreateDbContext(currentUser);
-        var contract = new SportsCoreContract(db, currentUser);
-
-        // Tenant A attempts to read Tenant B's coach profile
-        var coachesWithExplicitTenant = await contract.GetCoachProfilesAsync(TenantB_StaffMemberId, TenantAId);
-        coachesWithExplicitTenant.Should().BeEmpty("Tenant A must not be able to read Tenant B's coach profile");
-
-        // Ambient Tenant A call
-        var coachesAmbient = await contract.GetCoachProfilesAsync(TenantB_StaffMemberId);
-        coachesAmbient.Should().BeEmpty("Ambient Tenant A context must not leak Tenant B coach records");
-    }
-
-    [Fact]
-    public async Task Negative_TenantB_CannotAddParticipation_ToTenantA_AthleteProfile()
-    {
-        var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.TenantId.Returns(TenantBId);
-
-        await using var db = CreateDbContext(currentUser);
-        var contract = new SportsCoreContract(db, currentUser);
-
-        // Tenant B attempts to mutate Tenant A's athlete by attaching a participation under Tenant B
-        Func<Task> act = async () =>
+        public static TestData Create()
         {
-            await contract.AddSportParticipationAsync(
-                TenantBId,
-                TenantA_AthleteProfileId,
-                TenantA_FootballSportId,
-                null,
-                "Intermediate",
-                DateOnly.FromDateTime(DateTime.UtcNow));
-        };
-
-        await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage($"*{TenantA_AthleteProfileId}*");
-
-        // Verify database state: no participation was created for Tenant B pointing to Tenant A's athlete
-        var count = await db.AthleteSportParticipations
-            .IgnoreQueryFilters()
-            .CountAsync(p => p.TenantId == TenantBId && p.AthleteProfileId == TenantA_AthleteProfileId);
-
-        count.Should().Be(0, "Cross-tenant mutation must fail closed and leave zero database footprint");
+            var suffix = Guid.NewGuid().ToString("N");
+            return new TestData(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                $"ISO-{suffix}",
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                Guid.NewGuid());
+        }
     }
+}
 
-    [Fact]
-    public async Task ActiveCoachesBySport_EnforcesTenantBoundary()
+public sealed class SportsCorePostgreSqlFactAttribute : FactAttribute
+{
+    public SportsCorePostgreSqlFactAttribute()
     {
-        var currentUserA = Substitute.For<ICurrentUser>();
-        currentUserA.TenantId.Returns(TenantAId);
-
-        await using var dbA = CreateDbContext(currentUserA);
-        var contractA = new SportsCoreContract(dbA, currentUserA);
-
-        var coachesA = await contractA.GetActiveCoachesBySportAsync(TenantAId, TenantA_FootballSportId);
-        coachesA.Should().NotBeEmpty();
-        coachesA.All(c => c.TenantId == TenantAId).Should().BeTrue();
-
-        var coachesB = await contractA.GetActiveCoachesBySportAsync(TenantBId, TenantA_FootballSportId);
-        coachesB.All(c => c.TenantId == TenantBId).Should().BeTrue();
-
-        // Ensure coach lists between the two tenants do not intersect
-        var coachIdsA = coachesA.Select(c => c.Id).ToHashSet();
-        var coachIdsB = coachesB.Select(c => c.Id).ToHashSet();
-        coachIdsA.Overlaps(coachIdsB).Should().BeFalse("Tenant A and Tenant B must have isolated coach records");
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(
+                SportsCoreTenantIsolationPostgreSqlTests.ConnectionVariable)))
+        {
+            Skip = $"Set {SportsCoreTenantIsolationPostgreSqlTests.ConnectionVariable} to a loopback scratch database.";
+        }
     }
 }
