@@ -1,3 +1,4 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -8,7 +9,6 @@ using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using CustomFields.Infrastructure.Providers;
-using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -43,12 +43,17 @@ using Entity = CustomFields.Domain.Entities.CustomField;
 /// </summary>
 public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
 {
-    private readonly ICustomFieldRepository _customFields = Substitute.For<ICustomFieldRepository>();
-    private readonly IFieldDefinitionRepository _fieldDefinitions = Substitute.For<IFieldDefinitionRepository>();
-    private readonly IFieldVersionRepository _fieldVersions = Substitute.For<IFieldVersionRepository>();
-    private readonly IFieldOptionRepository _fieldOptions = Substitute.For<IFieldOptionRepository>();
+    private readonly ICustomFieldRepository _customFields =
+        Substitute.For<ICustomFieldRepository>();
+    private readonly IFieldDefinitionRepository _fieldDefinitions =
+        Substitute.For<IFieldDefinitionRepository>();
+    private readonly IFieldVersionRepository _fieldVersions =
+        Substitute.For<IFieldVersionRepository>();
+    private readonly IFieldOptionRepository _fieldOptions =
+        Substitute.For<IFieldOptionRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly ICustomFieldsUnitOfWork _unitOfWork = Substitute.For<ICustomFieldsUnitOfWork>();
+    private readonly ICustomFieldsUnitOfWork _unitOfWork =
+        Substitute.For<ICustomFieldsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
 
     // Wave 2 Step 2.1 Task 10: real registry + real handlers (not mocked), same
@@ -59,12 +64,16 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
     private readonly IValueTypeHandlerRegistry _registry = new ValueTypeHandlerRegistry(
         new IValueTypeHandler[]
         {
-            new TextValueTypeHandler(Substitute.For<ILocalizer>(), NullLogger<TextValueTypeHandler>.Instance),
+            new TextValueTypeHandler(
+                Substitute.For<ILocalizer>(),
+                NullLogger<TextValueTypeHandler>.Instance
+            ),
             new NumberValueTypeHandler(Substitute.For<ILocalizer>()),
             new BooleanValueTypeHandler(Substitute.For<ILocalizer>()),
             new DateValueTypeHandler(Substitute.For<ILocalizer>()),
             new SelectValueTypeHandler(Substitute.For<ILocalizer>()),
-        });
+        }
+    );
 
     private readonly RepairFieldDefinitionTwinsCommandHandler _handler;
 
@@ -101,21 +110,34 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
             _currentUser,
             provider.GetRequiredService<IServiceScopeFactory>(),
             NullLogger<RepairFieldDefinitionTwinsCommandHandler>.Instance,
-            _l);
+            _l
+        );
 
         _currentUser.IsSuperAdmin.Returns(true);
 
         // Safe defaults so every test that doesn't care about a particular lookup doesn't
         // NRE on an unconfigured substitute. Individual tests override whichever of these
         // actually matters for that scenario.
-        _customFields.GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
+        _customFields
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Entity>());
-        _fieldDefinitions.GetByIdsIgnoringTenantAsync(
-                Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldDefinitions
+            .GetByIdsIgnoringTenantAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldDefinition>());
-        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVersion>());
-        _fieldOptions.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldOptions
+            .GetByVersionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldOption>());
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(0));
     }
@@ -126,7 +148,9 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
         CustomFieldValueType type = CustomFieldValueType.Text,
         string labelEn = "Shirt Size",
         string? options = null,
-        DateTime? createdAt = null) => new()
+        DateTime? createdAt = null
+    ) =>
+        new()
         {
             Id = id,
             TenantId = tenantId,
@@ -142,7 +166,11 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
         };
 
     private static FieldDefinition Twin(
-        Guid id, Guid? tenantId = null, string labelEn = "Stale Label") => new()
+        Guid id,
+        Guid? tenantId = null,
+        string labelEn = "Stale Label"
+    ) =>
+        new()
         {
             Id = id,
             TenantId = tenantId,
@@ -153,7 +181,11 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
         };
 
     private static FieldVersion Version(
-        Guid id, Guid definitionId, CustomFieldValueType type, FieldVersionStatus status = FieldVersionStatus.Published) =>
+        Guid id,
+        Guid definitionId,
+        CustomFieldValueType type,
+        FieldVersionStatus status = FieldVersionStatus.Published
+    ) =>
         new()
         {
             Id = id,
@@ -162,24 +194,30 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
             Status = status,
         };
 
-    private static FieldOption Option(Guid id, Guid versionId, string key, string labelEn) => new()
-    {
-        Id = id,
-        FieldVersionId = versionId,
-        Key = key,
-        LabelEn = labelEn,
-    };
+    private static FieldOption Option(Guid id, Guid versionId, string key, string labelEn) =>
+        new()
+        {
+            Id = id,
+            FieldVersionId = versionId,
+            Key = key,
+            LabelEn = labelEn,
+        };
 
     [Fact]
     public async Task Handle_ShouldReturnForbidden_WhenNotSuperAdmin()
     {
         _currentUser.IsSuperAdmin.Returns(false);
 
-        var result = await _handler.Handle(new RepairFieldDefinitionTwinsCommand(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new RepairFieldDefinitionTwinsCommand(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        await _customFields.DidNotReceive().GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>());
+        await _customFields
+            .DidNotReceive()
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>());
         _scopesCreated.Should().Be(0);
     }
 
@@ -191,12 +229,16 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
         // TwinsSkippedNoTwin, never added to `pending`, so the final unconditional
         // FlushBatchAsync() call finds nothing to flush and never opens a scope or saves.
         var sourceId = Guid.NewGuid();
-        _customFields.GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
+        _customFields
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Entity> { Source(sourceId) });
         // _fieldDefinitions.GetByIdsIgnoringTenantAsync default (constructor) returns empty --
         // twinsById has no entry for sourceId.
 
-        var result = await _handler.Handle(new RepairFieldDefinitionTwinsCommand(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new RepairFieldDefinitionTwinsCommand(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.TwinsSkippedNoTwin.Should().Be(1);
@@ -220,15 +262,26 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
         var version = Version(Guid.NewGuid(), twin.Id, CustomFieldValueType.Text);
         version.PlaceholderEn = "Stale placeholder";
 
-        _customFields.GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
+        _customFields
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Entity> { source });
-        _fieldDefinitions.GetByIdsIgnoringTenantAsync(
-                Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldDefinitions
+            .GetByIdsIgnoringTenantAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldDefinition> { twin });
-        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVersion> { version });
 
-        var result = await _handler.Handle(new RepairFieldDefinitionTwinsCommand(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new RepairFieldDefinitionTwinsCommand(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.TwinsRepaired.Should().Be(1);
@@ -252,13 +305,20 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
         var twin = Twin(sourceId, labelEn: "Stale Label");
         // No Published FieldVersion at all for this twin's id -- versionsByDefinitionId
         // has no entry.
-        _customFields.GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
+        _customFields
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Entity> { source });
-        _fieldDefinitions.GetByIdsIgnoringTenantAsync(
-                Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldDefinitions
+            .GetByIdsIgnoringTenantAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldDefinition> { twin });
 
-        var result = await _handler.Handle(new RepairFieldDefinitionTwinsCommand(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new RepairFieldDefinitionTwinsCommand(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.TwinsRepaired.Should().Be(1); // definition-level mirror still counts as repaired
@@ -291,7 +351,12 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
         //     here would throw a DbUpdateException on the next run that reintroduces "opt-5").
         var sourceId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var source = Source(sourceId, tenantId: tenantId, type: CustomFieldValueType.Select, options: "A\nB\nC\nD");
+        var source = Source(
+            sourceId,
+            tenantId: tenantId,
+            type: CustomFieldValueType.Select,
+            options: "A\nB\nC\nD"
+        );
         var twin = Twin(sourceId, tenantId: tenantId);
         var versionId = Guid.NewGuid();
         var version = Version(versionId, twin.Id, CustomFieldValueType.Select);
@@ -310,21 +375,40 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
         existingOpt3.Status = FieldOptionStatus.Deactivated;
         var existingOpt5 = Option(opt5Id, versionId, "opt-5", "Stale");
 
-        _customFields.GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
+        _customFields
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Entity> { source });
-        _fieldDefinitions.GetByIdsIgnoringTenantAsync(
-                Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldDefinitions
+            .GetByIdsIgnoringTenantAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldDefinition> { twin });
-        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVersion> { version });
-        _fieldOptions.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldOptions
+            .GetByVersionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldOption> { existingOpt1, existingOpt3, existingOpt5 });
 
         List<FieldOption>? added = null;
-        _fieldOptions.AddRangeAsync(Arg.Do<IEnumerable<FieldOption>>(opts => added = opts.ToList()), Arg.Any<CancellationToken>())
+        _fieldOptions
+            .AddRangeAsync(
+                Arg.Do<IEnumerable<FieldOption>>(opts => added = opts.ToList()),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Task.CompletedTask);
 
-        var result = await _handler.Handle(new RepairFieldDefinitionTwinsCommand(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new RepairFieldDefinitionTwinsCommand(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.TwinsRepaired.Should().Be(1);
@@ -347,8 +431,13 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
 
         // Shrink/surplus: Deactivated via Update(), NEVER DeleteRange.
         existingOpt5.Status.Should().Be(FieldOptionStatus.Deactivated);
-        _fieldOptions.Received(1).Update(
-            Arg.Is<FieldOption>(o => o == existingOpt5 && o.Status == FieldOptionStatus.Deactivated));
+        _fieldOptions
+            .Received(1)
+            .Update(
+                Arg.Is<FieldOption>(o =>
+                    o == existingOpt5 && o.Status == FieldOptionStatus.Deactivated
+                )
+            );
         _fieldOptions.DidNotReceiveWithAnyArgs().DeleteRange(default!);
 
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -370,13 +459,20 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
         var secondSource = Source(secondId);
         var firstTwin = Twin(firstId);
         var secondTwin = Twin(secondId);
-        _customFields.GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
+        _customFields
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Entity> { firstSource, secondSource });
-        _fieldDefinitions.GetByIdsIgnoringTenantAsync(
-                Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldDefinitions
+            .GetByIdsIgnoringTenantAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldDefinition> { firstTwin, secondTwin });
 
-        var result = await _handler.Handle(new RepairFieldDefinitionTwinsCommand(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new RepairFieldDefinitionTwinsCommand(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.TwinsRepaired.Should().Be(2);
@@ -407,11 +503,17 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
             twins.Add(Twin(id));
         }
         _customFields.GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>()).Returns(sources);
-        _fieldDefinitions.GetByIdsIgnoringTenantAsync(
-                Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldDefinitions
+            .GetByIdsIgnoringTenantAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(twins);
 
-        var result = await _handler.Handle(new RepairFieldDefinitionTwinsCommand(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new RepairFieldDefinitionTwinsCommand(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.TwinsRepaired.Should().Be(501);
@@ -432,25 +534,43 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
         var secondId = Guid.NewGuid();
         var firstSource = Source(firstId);
         var secondSource = Source(secondId);
-        _customFields.GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
+        _customFields
+            .GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Entity> { firstSource, secondSource });
-        _fieldDefinitions.GetByIdsIgnoringTenantAsync(
-                Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldDefinitions
+            .GetByIdsIgnoringTenantAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldDefinition> { Twin(firstId), Twin(secondId) });
 
         // Wrapped so a correct implementation (ex.GetBaseException().Message) must drill past
         // "wrapper" down to the real inner message -- a naive ex.Message would surface
         // "wrapper" instead and this assertion would fail.
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
-            .ThrowsAsync(new InvalidOperationException("wrapper", new InvalidOperationException("simulated batch failure")));
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .ThrowsAsync(
+                new InvalidOperationException(
+                    "wrapper",
+                    new InvalidOperationException("simulated batch failure")
+                )
+            );
 
-        var result = await _handler.Handle(new RepairFieldDefinitionTwinsCommand(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new RepairFieldDefinitionTwinsCommand(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue(); // batch failures never fail the whole command
         result.Value.TwinsRepaired.Should().Be(0);
         result.Value.Failures.Should().HaveCount(2);
-        result.Value.Failures.Select(f => f.CustomFieldId).Should().BeEquivalentTo(new[] { firstId, secondId });
-        result.Value.Failures.Should().OnlyContain(f => f.ErrorMessage == "simulated batch failure");
+        result
+            .Value.Failures.Select(f => f.CustomFieldId)
+            .Should()
+            .BeEquivalentTo(new[] { firstId, secondId });
+        result
+            .Value.Failures.Should()
+            .OnlyContain(f => f.ErrorMessage == "simulated batch failure");
     }
 
     [Fact]
@@ -464,7 +584,8 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
         // for them. A dedicated test against the real registration (not just a one-time
         // reviewer read, as Task 4's own review did) is what actually prevents this
         // regressing.
-        var permission = new CustomFieldsPermissionProvider().GetPermissions()
+        var permission = new CustomFieldsPermissionProvider()
+            .GetPermissions()
             .Single(p => p.Resource == "custom-fields" && p.Action == "repair-twins");
 
         permission.PlatformOnly.Should().BeTrue();

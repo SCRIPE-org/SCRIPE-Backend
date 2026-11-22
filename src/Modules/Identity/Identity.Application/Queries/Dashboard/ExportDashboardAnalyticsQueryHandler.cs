@@ -1,11 +1,10 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
-using AstraFlow.Mediator;
 using Core.Domain.Entities;
 
 namespace Identity.Application.Queries.Dashboard;
-
 
 /// <summary>
 /// Handler for ExportDashboardAnalyticsQuery — focuses on login activity, event distribution, and user analytics.
@@ -19,6 +18,13 @@ public sealed class ExportDashboardAnalyticsQueryHandler
     private readonly ICurrentUser _currentUser;
     private const int MaxRows = 10_000;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="ExportDashboardAnalyticsQueryHandler"/>.
+    /// </summary>
+    /// <param name="repo">Repository for querying user group entities.</param>
+    /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
+    /// <param name="exportService">Service for rendering exported datasets into CSV, Excel, or PDF files.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     public ExportDashboardAnalyticsQueryHandler(
         IAuditLogRepository repo,
         IDataScopeService dataScopeService,
@@ -32,6 +38,12 @@ public sealed class ExportDashboardAnalyticsQueryHandler
         _currentUser = currentUser;
     }
 
+    /// <summary>
+    /// Handles <see cref="ExportDashboardAnalyticsQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<ExportResult>> Handle(
         ExportDashboardAnalyticsQuery request,
         CancellationToken ct

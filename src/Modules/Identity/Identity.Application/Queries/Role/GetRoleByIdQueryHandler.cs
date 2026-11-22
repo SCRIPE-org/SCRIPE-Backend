@@ -1,8 +1,8 @@
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.Role;
 using Identity.Domain.Interfaces;
 
@@ -11,26 +11,44 @@ namespace Identity.Application.Queries.Role;
 /// <summary>
 /// Handler for GetRoleByIdQuery
 /// </summary>
-public sealed class GetRoleByIdQueryHandler : IRequestHandler<GetRoleByIdQuery, Result<RoleResponse>>
+public sealed class GetRoleByIdQueryHandler
+    : IRequestHandler<GetRoleByIdQuery, Result<RoleResponse>>
 {
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetRoleByIdQueryHandler"/>.
+    /// </summary>
+    /// <param name="roleRepository">Repository for querying role and role-permission assignments.</param>
+    /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
+    /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
+    /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     public GetRoleByIdQueryHandler(
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
         IMapper mapper,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ICurrentUser currentUser
     )
     {
         _roleRepository = roleRepository;
         _idEncryption = idEncryption;
         _mapper = mapper;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetRoleByIdQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<RoleResponse>> Handle(GetRoleByIdQuery request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);
@@ -48,6 +66,9 @@ public sealed class GetRoleByIdQueryHandler : IRequestHandler<GetRoleByIdQuery, 
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
         }
+
+        if (!_currentUser.HasPermissionForTenant("roles.view", role.TenantId))
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
 
         return _mapper.Map<RoleResponse>(role);
     }

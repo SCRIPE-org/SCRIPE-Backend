@@ -1,20 +1,20 @@
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using Venue.Application.Commands;
-using Venue.Application.DTOs;
-using Venue.Application.Queries;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Venue.Application.Commands;
+using Venue.Application.DTOs;
+using Venue.Application.Queries;
 
 namespace API.Controllers;
 
 /// <summary>
-/// Reservation lifecycle entry point. T01 creates the single Reservation row � in Draft status �
+/// Reservation lifecycle entry point. T01 creates the single Reservation row — in Draft status —
 /// that carries a booking through its entire lifecycle (Decision Register D-01). Query/read
 /// endpoints and explicit state-transition action routes keep each critical operation independently
 /// authorized and idempotent; arbitrary status PATCH is intentionally not exposed.
@@ -26,10 +26,14 @@ namespace API.Controllers;
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
-public class ReservationsController : ControllerBase
+public sealed partial class ReservationsController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ReservationsController"/> class.
+    /// </summary>
+    /// <param name="mediator">AstraFlow request sender used to dispatch reservation queries and commands.</param>
     public ReservationsController(ISender mediator)
     {
         _mediator = mediator;
@@ -42,20 +46,20 @@ public class ReservationsController : ControllerBase
     [PermissionRequired("reservations.view")]
     [ProducesResponseType(typeof(PagedResult<ReservationListResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetReservations(
-                [FromQuery] int page = 1,
-                [FromQuery] int pageSize = 20,
-                [FromQuery] string? resourceId = null,
-                CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? resourceId = null,
+        [FromQuery] string? customerPartyId = null,
+        CancellationToken ct = default
+    )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
 
-        var query = new GetReservationsQuery(page, pageSize, resourceId);
+        var query = new GetReservationsQuery(page, pageSize, resourceId, customerPartyId);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-        ? Ok(result.Value)
-        : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -70,9 +74,7 @@ public class ReservationsController : ControllerBase
         var query = new GetReservationByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-        ? Ok(result.Value)
-        : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -91,7 +93,7 @@ public class ReservationsController : ControllerBase
     }
 
     /// <summary>
-    /// T01 � create a booking draft (Reservation in Draft status) for a schedulable resource.
+    /// T01 — create a booking draft (Reservation in Draft status) for a schedulable resource.
     /// </summary>
     [HttpPost]
     [PermissionRequired("reservations.create")]
@@ -100,33 +102,32 @@ public class ReservationsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CreateBookingDraft(
-          [FromBody] CreateBookingDraftRequest request,
-          CancellationToken ct = default)
+        [FromBody] CreateBookingDraftRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new CreateBookingDraftCommand(
-        request.ResourceId,
-        request.CustomerPartyId,
-        request.BookerPartyId,
-        request.PayerPartyId,
-        request.RequestedStartUtc,
-        request.RequestedEndUtc,
-        request.Quantity,
-        request.IdempotencyKey
+            request.ResourceId,
+            request.CustomerPartyId,
+            request.BookerPartyId,
+            request.PayerPartyId,
+            request.RequestedStartUtc,
+            request.RequestedEndUtc,
+            request.Quantity
         );
 
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return Created($"/api/v1/reservations/{result.Value}", new { id = result.Value });
+        return this.ToIdempotentCreatedResult(
+            result,
+            result.IsSuccess ? $"/api/v1/reservations/{result.Value}" : string.Empty,
+            result.IsSuccess ? new { id = result.Value } : null
+        );
     }
 
     /// <summary>
-    /// T06 � confirm a held reservation. Converts the owning BookingHold (Active ? Converted) and
-    /// transitions the Reservation (Held ? Confirmed) in one transaction, then moves the tenant's
+    /// T06 — confirm a held reservation. Converts the owning BookingHold (Active -> Converted) and
+    /// transitions the Reservation (Held -> Confirmed) in one transaction, then moves the tenant's
     /// quota slot from reserved to used. Idempotent on <c>IdempotencyKey</c>: replaying a key returns
     /// the original result without reconfirming.
     /// </summary>
@@ -138,20 +139,19 @@ public class ReservationsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> ConfirmReservation(
-          string id,
-          [FromBody] ConfirmReservationRequest request,
-          CancellationToken ct = default)
+        string id,
+        [FromBody] ConfirmReservationRequest request,
+        CancellationToken ct = default
+    )
     {
-        var command = new ConfirmReservationCommand(id, request.IdempotencyKey, request.PriceQuoteId);
+        var command = new ConfirmReservationCommand(id, request.PriceQuoteId);
 
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
-    /// <summary>T09 � mark a Confirmed reservation as CheckedIn.</summary>
+    /// <summary>T09 — mark a Confirmed reservation as CheckedIn.</summary>
     [HttpPost("{id}/check-in")]
     [PermissionRequired("reservations.check-in")]
     [ProducesResponseType(typeof(ReservationLifecycleActionResult), StatusCodes.Status200OK)]
@@ -162,17 +162,15 @@ public class ReservationsController : ControllerBase
     public async Task<IActionResult> CheckInReservation(
         string id,
         [FromBody] ReservationLifecycleActionRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(
-            new CheckInReservationCommand(id, request.IdempotencyKey), ct);
+        var result = await _mediator.Send(new CheckInReservationCommand(id), ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
-    /// <summary>T10 � complete a CheckedIn reservation and release its capacity.</summary>
+    /// <summary>T10 — complete a CheckedIn reservation and release its capacity.</summary>
     [HttpPost("{id}/complete")]
     [PermissionRequired("reservations.complete")]
     [ProducesResponseType(typeof(ReservationLifecycleActionResult), StatusCodes.Status200OK)]
@@ -183,18 +181,16 @@ public class ReservationsController : ControllerBase
     public async Task<IActionResult> CompleteReservation(
         string id,
         [FromBody] ReservationLifecycleActionRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(
-            new CompleteReservationCommand(id, request.IdempotencyKey), ct);
+        var result = await _mediator.Send(new CompleteReservationCommand(id), ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
-    /// T12 � mark a Confirmed reservation as NoShow, preserving the operator's mandatory reason and
+    /// T12 — mark a Confirmed reservation as NoShow, preserving the operator's mandatory reason and
     /// releasing capacity in the same RSB transaction.
     /// </summary>
     [HttpPost("{id}/no-show")]
@@ -207,89 +203,28 @@ public class ReservationsController : ControllerBase
     public async Task<IActionResult> MarkReservationNoShow(
         string id,
         [FromBody] MarkReservationNoShowRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(
-            new MarkReservationNoShowCommand(id, request.IdempotencyKey, request.Reason), ct);
+        var result = await _mediator.Send(new MarkReservationNoShowCommand(id, request.Reason), ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
-    /// <summary>T13 � cancel an eligible pre-arrival reservation, release current capacity, and
-    /// preserve the required operational reason. CheckedIn cancellation is the separate T17 flow.</summary>
+    /// <summary>
+    /// T13 — cancel an eligible pre-arrival reservation, release current capacity, and
+    /// preserve the required operational reason. CheckedIn cancellation is the separate T17 flow.
+    /// </summary>
     [HttpPost("{id}/cancel")]
     [PermissionRequired("reservations.cancel")]
     [ProducesResponseType(typeof(ReservationLifecycleActionResult), StatusCodes.Status200OK)]
-    public async Task<IActionResult> CancelReservation(string id, [FromBody] CancelReservationRequest request,
-        CancellationToken ct = default)
+    public async Task<IActionResult> CancelReservation(
+        string id,
+        [FromBody] CancelReservationRequest request,
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new CancelReservationCommand(id, request.IdempotencyKey, request.Reason), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>T14 � atomically move a Confirmed reservation to another interval on its current resource.</summary>
-    [HttpPost("{id}/reschedule")]
-    [PermissionRequired("reservations.reschedule")]
-    [ProducesResponseType(typeof(ReservationLifecycleActionResult), StatusCodes.Status200OK)]
-    public async Task<IActionResult> RescheduleReservation(string id, [FromBody] RescheduleReservationRequest request,
-        CancellationToken ct = default)
-    {
-        var result = await _mediator.Send(new RescheduleReservationCommand(
-            id, request.ResourceId, request.RequestedStartUtc, request.RequestedEndUtc, request.IdempotencyKey, request.PriceQuoteId), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>T15 � atomically move a Confirmed reservation to another resource at its current interval.</summary>
-    [HttpPost("{id}/change-resource")]
-    [PermissionRequired("reservations.change-resource")]
-    [ProducesResponseType(typeof(ReservationLifecycleActionResult), StatusCodes.Status200OK)]
-    public async Task<IActionResult> ChangeReservationResource(string id, [FromBody] ChangeReservationResourceRequest request,
-        CancellationToken ct = default)
-    {
-        var result = await _mediator.Send(new ChangeReservationResourceCommand(
-            id, request.TargetResourceId, request.RequestedStartUtc, request.RequestedEndUtc, request.IdempotencyKey, request.PriceQuoteId), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>Generate or re-issue a secure guest link for this reservation.</summary>
-    [HttpPost("{id}/guest-access")]
-    [PermissionRequired("reservations.cancel")]
-    [ProducesResponseType(typeof(GenerateGuestAccessResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GenerateGuestAccess(string id, CancellationToken ct = default)
-    {
-        var result = await _mediator.Send(new GenerateGuestAccessCommand(id), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>Inspect current guest access metadata for this reservation.</summary>
-    [HttpGet("{id}/guest-access")]
-    [PermissionRequired("reservations.view")]
-    [ProducesResponseType(typeof(GuestAccessStatusResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetGuestAccessStatus(string id, CancellationToken ct = default)
-    {
-        var result = await _mediator.Send(new GetGuestAccessStatusQuery(id), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>Revoke active guest link for this reservation.</summary>
-    [HttpDelete("{id}/guest-access")]
-    [PermissionRequired("reservations.cancel")]
-    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
-    public async Task<IActionResult> RevokeGuestAccess(string id, [FromQuery] string? reason = null, CancellationToken ct = default)
-    {
-        var result = await _mediator.Send(new RevokeGuestAccessCommand(id, reason), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>Dispatch guest link via email communication channel to customer.</summary>
-    [HttpPost("{id}/send-guest-link")]
-    [PermissionRequired("reservations.cancel")]
-    [ProducesResponseType(typeof(SendGuestLinkResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> SendGuestLink(string id, [FromBody] SendGuestLinkRequest? request, CancellationToken ct = default)
-    {
-        var result = await _mediator.Send(new SendGuestLinkCommand(id, request?.RecipientEmail), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        var result = await _mediator.Send(new CancelReservationCommand(id, request.Reason), ct);
+        return this.ToIdempotentOkResult(result);
     }
 }

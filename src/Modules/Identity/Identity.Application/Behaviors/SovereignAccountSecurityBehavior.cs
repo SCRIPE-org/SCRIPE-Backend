@@ -1,0 +1,114 @@
+using System.Reflection;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Identity.Application.Abstractions;
+
+namespace Identity.Application.Behaviors;
+
+/// <summary>
+/// AstraFlow pipeline behavior that enforces:
+/// 1. Administrator IP CIDR allowlist policy
+/// 2. 15-minute cryptographic session-bound Sudo elevation checks for <see cref="ISovereignSudoProtectedCommand"/>
+/// requests (strictly prioritizing explicit <c>X-Sudo-Token</c> headers before session-bound
+/// <c>scripe_sudo_token</c> HttpOnly cookie fallback).
+/// </summary>
+public sealed class SovereignAccountSecurityBehavior<TRequest, TResponse>
+    : IPipelineBehavior<TRequest, TResponse>
+    where TRequest : IRequest<TResponse>
+{
+    private readonly ICurrentUser _currentUser;
+    private readonly ISovereignAccountSecurityEvaluator _securityEvaluator;
+    private readonly ISudoService _sudoService;
+
+    /// <summary>
+    /// Initializes a new instance of <see cref="SovereignAccountSecurityBehavior{TRequest, TResponse}"/>.
+    /// </summary>
+    public SovereignAccountSecurityBehavior(
+        ICurrentUser currentUser,
+        ISovereignAccountSecurityEvaluator securityEvaluator,
+        ISudoService sudoService
+    )
+    {
+        _currentUser = currentUser;
+        _securityEvaluator = securityEvaluator;
+        _sudoService = sudoService;
+    }
+
+    /// <summary>
+    /// Evaluates IP allowlist and Sudo step-up security policies before invoking the next pipeline delegate.
+    /// </summary>
+    public async Task<TResponse> Handle(
+        TRequest request,
+        RequestHandlerDelegate<TResponse> next,
+        CancellationToken ct
+    )
+    {
+        var reqNamespace = typeof(TRequest).Namespace ?? string.Empty;
+        if (!reqNamespace.Contains("Identity.Application", StringComparison.Ordinal))
+            return await next();
+
+        if (_currentUser.Id is not Guid adminId)
+            return await next();
+
+        var (allowed, reason) = await _securityEvaluator.EvaluateIpAllowlistAsync(
+            adminId,
+            _currentUser.IpAddress,
+            ct
+        );
+
+        if (!allowed)
+        {
+            return CreateFailureResponse(
+                Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    reason ?? "Access denied by Administrator IP Security Policy."
+                )
+            );
+        }
+
+        if (request is ISovereignSudoProtectedCommand sudoCmd && sudoCmd.EnforceStrictStepUp)
+        {
+            var outcome = await _sudoService.ValidateCurrentSessionElevationAsync(
+                adminId,
+                sudoCmd.StepUpToken,
+                ct
+            );
+
+            if (!outcome.IsValid)
+            {
+                return CreateFailureResponse(
+                    Error.Forbidden(
+                        outcome.FailureCode ?? "Identity.SudoRequired",
+                        outcome.FailureMessage
+                            ?? "Cryptographic Sudo elevation is required for this security operation."
+                    )
+                );
+            }
+        }
+
+        return await next();
+    }
+
+    private static TResponse CreateFailureResponse(Error error)
+    {
+        if (typeof(TResponse) == typeof(Result))
+            return (TResponse)(object)Result.Failure(error);
+
+        if (
+            typeof(TResponse).IsGenericType
+            && typeof(TResponse).GetGenericTypeDefinition() == typeof(Result<>)
+        )
+        {
+            var valueType = typeof(TResponse).GetGenericArguments()[0];
+            var failureMethod = typeof(Result)
+                .GetMethods(BindingFlags.Public | BindingFlags.Static)
+                .First(m => m.Name == nameof(Result.Failure) && m.IsGenericMethodDefinition)
+                .MakeGenericMethod(valueType);
+            return (TResponse)failureMethod.Invoke(null, [error])!;
+        }
+
+        throw new InvalidOperationException($"Unsupported response type {typeof(TResponse).Name}");
+    }
+}

@@ -11,7 +11,8 @@ namespace Compliance.Application.Validators;
 /// <summary>
 /// Validator for CreateDataInventoryCommand.
 /// </summary>
-public sealed class CreateDataInventoryCommandValidator : AbstractValidator<CreateDataInventoryCommand>
+public sealed class CreateDataInventoryCommandValidator
+    : AbstractValidator<CreateDataInventoryCommand>
 {
     public CreateDataInventoryCommandValidator()
     {
@@ -28,7 +29,8 @@ public sealed class CreateDataInventoryCommandValidator : AbstractValidator<Crea
 /// <summary>
 /// Validator for UpdateDataInventoryCommand.
 /// </summary>
-public sealed class UpdateDataInventoryCommandValidator : AbstractValidator<UpdateDataInventoryCommand>
+public sealed class UpdateDataInventoryCommandValidator
+    : AbstractValidator<UpdateDataInventoryCommand>
 {
     public UpdateDataInventoryCommandValidator()
     {

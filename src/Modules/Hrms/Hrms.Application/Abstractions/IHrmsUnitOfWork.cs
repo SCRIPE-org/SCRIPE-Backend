@@ -6,6 +6,4 @@ namespace Hrms.Application.Abstractions;
 /// Module-specific Unit of Work to prevent DI collisions in multi-database architectures.
 /// Ensures that Hrms module handlers strictly commit transactions to the HrmsDbContext.
 /// </summary>
-public interface IHrmsUnitOfWork : IUnitOfWork
-{
-}
+public interface IHrmsUnitOfWork : IUnitOfWork { }

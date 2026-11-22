@@ -9,24 +9,27 @@ namespace PartyKernel.Domain.Interfaces;
 public interface IPartyPersonRepository : IRepository<PartyPerson, Guid>
 {
     Task<PartyPerson?> GetByPartyIdAsync(Guid partyId, CancellationToken ct = default);
+
     /// <summary>Returns the active profile tracked for a canonical identity update.</summary>
     Task<PartyPerson?> GetByPartyIdForUpdateAsync(Guid partyId, CancellationToken ct = default);
+
     /// <summary>
     /// Get paginated list of partyPeople with optional search
     /// </summary>
     Task<(IReadOnlyList<PartyPerson> Items, int TotalCount)> GetPagedAsync(
-          int page,
-          int pageSize,
-          string? search = null,
-          CancellationToken ct = default);
+        int page,
+        int pageSize,
+        string? search = null,
+        CancellationToken ct = default
+    );
 
     Task<(IReadOnlyList<PartyPerson> Items, int TotalCount)> GetPagedAsync(
-          int page,
-          int pageSize,
-          string? search,
-          Guid? partyId,
-          CancellationToken ct = default) =>
-        GetPagedAsync(page, pageSize, search, ct);
+        int page,
+        int pageSize,
+        string? search,
+        Guid? partyId,
+        CancellationToken ct = default
+    ) => GetPagedAsync(page, pageSize, search, ct);
 
     /// <summary>
     /// Whether a PartyPerson row exists for this tenant and PartyId, optionally excluding one
@@ -37,5 +40,6 @@ public interface IPartyPersonRepository : IRepository<PartyPerson, Guid>
         Guid partyId,
         Guid tenantId,
         Guid? excludeId = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

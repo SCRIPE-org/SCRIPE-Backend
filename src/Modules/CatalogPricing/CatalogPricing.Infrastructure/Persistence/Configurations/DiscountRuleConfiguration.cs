@@ -1,6 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using CatalogPricing.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using CatalogPricing.Domain.Entities;
 
 namespace CatalogPricing.Infrastructure.Persistence.Configurations;
 
@@ -16,13 +16,19 @@ public class DiscountRuleConfiguration : IEntityTypeConfiguration<DiscountRule>
         builder.HasIndex(e => e.TenantId);
 
         builder.Property(e => e.OfferingId).IsRequired();
-        builder.HasOne<Offering>()
+        builder
+            .HasOne<Offering>()
             .WithMany()
             .HasForeignKey(e => e.OfferingId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.Property(e => e.Priority).IsRequired();
-        builder.HasIndex(e => new { e.TenantId, e.OfferingId, e.Priority });
+        builder.HasIndex(e => new
+        {
+            e.TenantId,
+            e.OfferingId,
+            e.Priority,
+        });
 
         builder.Property(e => e.StackingPolicy).IsRequired();
         builder.Property(e => e.CalculationType).IsRequired();

@@ -27,8 +27,10 @@ public sealed class VenueOverviewController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>Initializes a new instance of <see cref="VenueOverviewController"/>.</summary>
     public VenueOverviewController(ISender mediator) => _mediator = mediator;
 
+    /// <summary>Gets the aggregated Venue overview dashboard snapshot for the requested facility and date.</summary>
     [HttpGet]
     [PermissionRequired("venue-dashboard.view")]
     [ProducesResponseType(typeof(VenueOverviewDto), StatusCodes.Status200OK)]
@@ -37,7 +39,8 @@ public sealed class VenueOverviewController : ControllerBase
     public async Task<IActionResult> GetOverview(
         [FromQuery] string? facilityId,
         [FromQuery] string? date,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new GetVenueOverviewQuery(facilityId, date), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

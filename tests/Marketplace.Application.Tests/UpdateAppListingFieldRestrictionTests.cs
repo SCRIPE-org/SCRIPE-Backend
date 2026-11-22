@@ -1,8 +1,8 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Marketplace.Application.Abstractions;
 using Marketplace.Application.Commands;
 using Marketplace.Domain.Entities;
@@ -37,7 +37,8 @@ namespace Marketplace.Application.Tests;
 public sealed class UpdateAppListingFieldRestrictionTests
 {
     private readonly IAppListingRepository _repository = Substitute.For<IAppListingRepository>();
-    private readonly IDeveloperProfileRepository _devRepo = Substitute.For<IDeveloperProfileRepository>();
+    private readonly IDeveloperProfileRepository _devRepo =
+        Substitute.For<IDeveloperProfileRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IMarketplaceUnitOfWork _unitOfWork = Substitute.For<IMarketplaceUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
@@ -45,7 +46,10 @@ public sealed class UpdateAppListingFieldRestrictionTests
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateAppListingCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateAppListingCommand, Result<bool>> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateAppListingCommand,
+        Result<bool>
+    > _behavior;
     private readonly AppListing _listing;
 
     private readonly Guid _listingId = Guid.NewGuid();
@@ -76,7 +80,12 @@ public sealed class UpdateAppListingFieldRestrictionTests
         };
         _repository.GetByIdAsync(_listingId, Arg.Any<CancellationToken>()).Returns(_listing);
 
-        _handler = new UpdateAppListingCommandHandler(_repository, _devRepo, _currentUser, _unitOfWork);
+        _handler = new UpdateAppListingCommandHandler(
+            _repository,
+            _devRepo,
+            _currentUser,
+            _unitOfWork
+        );
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateAppListingCommand, Result<bool>>(
             _restrictedFieldsResolver,
@@ -100,7 +109,14 @@ public sealed class UpdateAppListingFieldRestrictionTests
         );
 
     private UpdateAppListingCommand BuildCommand(string description) =>
-        new(_listingId, "Existing App", "Existing Tagline", description, "https://icons.test/old.png", "1.0.0");
+        new(
+            _listingId,
+            "Existing App",
+            "Existing Tagline",
+            description,
+            "https://icons.test/old.png",
+            "1.0.0"
+        );
 
     // (b) Description NOT restricted, real value sent -> unchanged behavior, update succeeds.
     [Fact]

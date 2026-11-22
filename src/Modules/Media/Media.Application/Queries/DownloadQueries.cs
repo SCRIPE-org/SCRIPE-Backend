@@ -3,6 +3,7 @@ using System.IO;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Domain.Abstractions;
 using Media.Application.Abstractions;
 using Media.Domain.Entities;
@@ -18,14 +19,18 @@ public record GetDownloadInfoQuery(string FilePath) : IQuery<DownloadInfo?>;
 /// <summary>
 /// Query to retrieve a file stream for a specific byte range.
 /// </summary>
-public record GetFileStreamQuery(string FilePath, long? RangeStart, long? RangeEnd) : IQuery<Stream?>;
+public record GetFileStreamQuery(string FilePath, long? RangeStart, long? RangeEnd)
+    : IQuery<Stream?>;
 
 /// <summary>
 /// Command to create a temporary download session.
 /// </summary>
 public record CreateDownloadSessionCommand(string FilePath, TimeSpan Expiration)
-    : ICommand<string>, IRequireFeature
+    : ICommand<string>,
+        IRequireFeature,
+        IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Media.Enabled";
 }
 
@@ -77,12 +82,12 @@ public record CanAccessFileQuery(string FilePath) : IQuery<bool>;
 /// <summary>
 /// Handler for download queries and commands.
 /// </summary>
-public sealed class DownloadQueryHandler :
-    IRequestHandler<GetDownloadInfoQuery, DownloadInfo?>,
-    IRequestHandler<GetFileStreamQuery, Stream?>,
-    IRequestHandler<CreateDownloadSessionCommand, Result<string>>,
-    IRequestHandler<ValidateSessionQuery, string?>,
-    IRequestHandler<CanAccessFileQuery, bool>
+public sealed class DownloadQueryHandler
+    : IRequestHandler<GetDownloadInfoQuery, DownloadInfo?>,
+        IRequestHandler<GetFileStreamQuery, Stream?>,
+        IRequestHandler<CreateDownloadSessionCommand, Result<string>>,
+        IRequestHandler<ValidateSessionQuery, string?>,
+        IRequestHandler<CanAccessFileQuery, bool>
 {
     private readonly IDownloadService _downloadService;
     private readonly IRepository<MediaFile, Guid> _mediaFiles;
@@ -94,7 +99,8 @@ public sealed class DownloadQueryHandler :
     public DownloadQueryHandler(
         IDownloadService downloadService,
         IRepository<MediaFile, Guid> mediaFiles,
-        IEntityReadAuthorizer ownerAuthorizer)
+        IEntityReadAuthorizer ownerAuthorizer
+    )
     {
         _downloadService = downloadService;
         _mediaFiles = mediaFiles;
@@ -124,7 +130,9 @@ public sealed class DownloadQueryHandler :
         // so every candidate is considered and access is granted if ANY of them is reachable. Taking
         // only the first match would deny a caller who legitimately owns the second.
         var candidates = await _mediaFiles.FindAsync(
-            f => f.StoragePath == needle || f.PublicUrl == needle, ct);
+            f => f.StoragePath == needle || f.PublicUrl == needle,
+            ct
+        );
 
         if (candidates.Count == 0)
         {
@@ -134,7 +142,8 @@ public sealed class DownloadQueryHandler :
         foreach (var candidate in candidates)
         {
             var hasType = !string.IsNullOrWhiteSpace(candidate.OwnerEntityTypeKey);
-            var hasId = candidate.OwnerEntityId is not null && candidate.OwnerEntityId != Guid.Empty;
+            var hasId =
+                candidate.OwnerEntityId is not null && candidate.OwnerEntityId != Guid.Empty;
 
             // No owner recorded at all: library-style media (folder assets, tenant branding).
             // Behaves exactly as it did before P-2 — the tenant filter above is the whole check.
@@ -157,8 +166,13 @@ public sealed class DownloadQueryHandler :
             // Owned: the caller must be able to read the owning record. IEntityReadAuthorizer denies
             // for an unregistered entity type and for one no module in this deployment can resolve,
             // so a half-configured host fails closed.
-            if (await _ownerAuthorizer.CanReadAsync(
-                    candidate.OwnerEntityTypeKey!, candidate.OwnerEntityId!.Value, ct))
+            if (
+                await _ownerAuthorizer.CanReadAsync(
+                    candidate.OwnerEntityTypeKey!,
+                    candidate.OwnerEntityId!.Value,
+                    ct
+                )
+            )
             {
                 return true;
             }
@@ -180,15 +194,27 @@ public sealed class DownloadQueryHandler :
     /// </summary>
     public async Task<Stream?> Handle(GetFileStreamQuery request, CancellationToken ct)
     {
-        return await _downloadService.GetFileStreamAsync(request.FilePath, request.RangeStart, request.RangeEnd, ct);
+        return await _downloadService.GetFileStreamAsync(
+            request.FilePath,
+            request.RangeStart,
+            request.RangeEnd,
+            ct
+        );
     }
 
     /// <summary>
     /// Handles the command to create a download session.
     /// </summary>
-    public async Task<Result<string>> Handle(CreateDownloadSessionCommand request, CancellationToken ct)
+    public async Task<Result<string>> Handle(
+        CreateDownloadSessionCommand request,
+        CancellationToken ct
+    )
     {
-        var sessionId = await _downloadService.CreateDownloadSessionAsync(request.FilePath, request.Expiration, ct);
+        var sessionId = await _downloadService.CreateDownloadSessionAsync(
+            request.FilePath,
+            request.Expiration,
+            ct
+        );
         return Result<string>.Success(sessionId);
     }
 
@@ -200,4 +226,3 @@ public sealed class DownloadQueryHandler :
         return await _downloadService.ValidateSessionAsync(request.SessionId, ct);
     }
 }
-

@@ -22,10 +22,9 @@ public class CustomFieldsSoftDeleteCleanupJob : SoftDeleteCleanupJob<CustomField
     public CustomFieldsSoftDeleteCleanupJob(
         CustomFieldsDbContext context,
         IOptions<SoftDeleteCleanupOptions> options,
-        ILogger<CustomFieldsSoftDeleteCleanupJob> logger)
-        : base(context, options, logger)
-    {
-    }
+        ILogger<CustomFieldsSoftDeleteCleanupJob> logger
+    )
+        : base(context, options, logger) { }
 
     public override string JobId => "custom-fields-soft-delete-cleanup";
 

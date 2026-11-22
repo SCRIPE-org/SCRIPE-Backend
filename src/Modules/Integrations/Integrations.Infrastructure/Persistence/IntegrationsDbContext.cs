@@ -17,10 +17,9 @@ public abstract class IntegrationsDbContext : BaseDbContext
     protected IntegrationsDbContext(
         DbContextOptions options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 
     /// <summary>
     /// The logical module name used for schema and connection resolution.
@@ -35,8 +34,10 @@ public abstract class IntegrationsDbContext : BaseDbContext
     // ── DbSets ──────────────────────────────────────────────
     public DbSet<Integration> Integrations => Set<Integration>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
-    public DbSet<Core.Domain.Entities.WebhookSubscription> WebhookSubscriptions => Set<Core.Domain.Entities.WebhookSubscription>();
-    public DbSet<Core.Domain.Entities.WebhookDeliveryLog> WebhookDeliveryLogs => Set<Core.Domain.Entities.WebhookDeliveryLog>();
+    public DbSet<Core.Domain.Entities.WebhookSubscription> WebhookSubscriptions =>
+        Set<Core.Domain.Entities.WebhookSubscription>();
+    public DbSet<Core.Domain.Entities.WebhookDeliveryLog> WebhookDeliveryLogs =>
+        Set<Core.Domain.Entities.WebhookDeliveryLog>();
     public DbSet<ApiKeyUsageLog> ApiKeyUsageLogs => Set<ApiKeyUsageLog>();
     public DbSet<ApiKeyDailyStats> ApiKeyDailyStats => Set<ApiKeyDailyStats>();
     public DbSet<ApiKeyScopeChangeLog> ApiKeyScopeChangeLogs => Set<ApiKeyScopeChangeLog>();
@@ -70,7 +71,10 @@ public abstract class IntegrationsDbContext : BaseDbContext
         // methods behind those jobs (GetDueRetriesAsync, CleanupOldLogsAsync) and the two
         // system-wide log queries inside GetHealthSummaryAsync have been given
         // .IgnoreQueryFilters() alongside this change for exactly that reason.
-        modelBuilder.Entity<Core.Domain.Entities.WebhookDeliveryLog>().HasQueryFilter(log =>
-            log.Subscription.TenantId == null || log.Subscription.TenantId == CurrentTenantId);
+        modelBuilder
+            .Entity<Core.Domain.Entities.WebhookDeliveryLog>()
+            .HasQueryFilter(log =>
+                log.Subscription.TenantId == null || log.Subscription.TenantId == CurrentTenantId
+            );
     }
 }

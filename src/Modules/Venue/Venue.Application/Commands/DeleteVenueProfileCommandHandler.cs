@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
@@ -12,7 +12,8 @@ namespace Venue.Application.Commands;
 /// <summary>
 /// Handler for DeleteVenueProfileCommand
 /// </summary>
-public sealed class DeleteVenueProfileCommandHandler : IRequestHandler<DeleteVenueProfileCommand, Result>
+public sealed class DeleteVenueProfileCommandHandler
+    : IRequestHandler<DeleteVenueProfileCommand, Result>
 {
     private readonly IVenueProfileRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -20,12 +21,16 @@ public sealed class DeleteVenueProfileCommandHandler : IRequestHandler<DeleteVen
     private readonly ILocalizer _l;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="DeleteVenueProfileCommandHandler"/>.
+    /// </summary>
     public DeleteVenueProfileCommandHandler(
         IVenueProfileRepository repository,
         IIdEncryptionService idEncryption,
         IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
-        FacilityOperationalScopeGuard scopeGuard)
+        FacilityOperationalScopeGuard scopeGuard
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -34,6 +39,9 @@ public sealed class DeleteVenueProfileCommandHandler : IRequestHandler<DeleteVen
         _scopeGuard = scopeGuard;
     }
 
+    /// <summary>
+    /// Soft-deletes the specified venue profile after enforcing scope and concurrency checks.
+    /// </summary>
     public async Task<Result> Handle(DeleteVenueProfileCommand request, CancellationToken ct)
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
@@ -41,7 +49,8 @@ public sealed class DeleteVenueProfileCommandHandler : IRequestHandler<DeleteVen
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("venueProfile") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("venueProfile") }]
+            );
         }
         var id = decryptedId.Value;
 
@@ -59,7 +68,10 @@ public sealed class DeleteVenueProfileCommandHandler : IRequestHandler<DeleteVen
         // deleting the parent silently would strand the child aggregates.
         if (await _repository.HasFacilitiesAsync(id, ct))
         {
-            return Error.Conflict(ErrorCodes.HasDependentChildren, _l["venueProfile.hasFacilities"]);
+            return Error.Conflict(
+                ErrorCodes.HasDependentChildren,
+                _l["venueProfile.hasFacilities"]
+            );
         }
 
         _repository.Delete(entity);

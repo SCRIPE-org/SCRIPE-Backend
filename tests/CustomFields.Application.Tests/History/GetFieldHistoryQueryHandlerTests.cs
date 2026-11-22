@@ -52,18 +52,31 @@ public sealed class GetFieldHistoryQueryHandlerTests
         _ids.TryDecrypt("enc-field").Returns(FieldId);
         _ids.Encrypt(Arg.Any<Guid>()).Returns(call => "enc-" + call.Arg<Guid>());
         _user.IsSuperAdmin.Returns(false);
-        _scope.GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _scope
+            .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new[] { TenantId });
-        _versions.GetIdsByDefinitionIdIncludingDeletedAsync(FieldId, Arg.Any<CancellationToken>())
+        _versions
+            .GetIdsByDefinitionIdIncludingDeletedAsync(FieldId, Arg.Any<CancellationToken>())
             .Returns(new[] { VersionId });
-        _options.GetIdsByVersionIdsIncludingDeletedAsync(
-                Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _options
+            .GetIdsByVersionIdsIncludingDeletedAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new[] { OptionId });
-        _rules.GetIdsByVersionIdsIncludingDeletedAsync(
-                Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _rules
+            .GetIdsByVersionIdsIncludingDeletedAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new[] { RuleId });
-        _audit.GetPagedAsync(
-                Arg.Any<AuditLogFilter>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _audit
+            .GetPagedAsync(
+                Arg.Any<AuditLogFilter>(),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new PagedResult<AuditLog>(Array.Empty<AuditLog>(), 0, 1, 25));
         _l[Arg.Any<string>()].Returns(call => call.Arg<string>());
     }
@@ -77,24 +90,38 @@ public sealed class GetFieldHistoryQueryHandlerTests
         }
 
         return new GetFieldHistoryQueryHandler(
-            _fields, _versions, _options, _rules, _ids, _user, _scope,
-            services.BuildServiceProvider(), _l);
+            _fields,
+            _versions,
+            _options,
+            _rules,
+            _ids,
+            _user,
+            _scope,
+            services.BuildServiceProvider(),
+            _l
+        );
     }
 
     private void FieldExists(Guid? tenantId, bool isDeleted = false) =>
-        _fields.GetByIdIncludingDeletedAsync(FieldId, Arg.Any<CancellationToken>())
-            .Returns(new CustomField
-            {
-                Id = FieldId,
-                TenantId = tenantId,
-                EntityTypeKey = "staff",
-                Key = "jersey_size",
-                ValueType = CustomFieldValueType.Text,
-                IsDeleted = isDeleted,
-            });
+        _fields
+            .GetByIdIncludingDeletedAsync(FieldId, Arg.Any<CancellationToken>())
+            .Returns(
+                new CustomField
+                {
+                    Id = FieldId,
+                    TenantId = tenantId,
+                    EntityTypeKey = "staff",
+                    Key = "jersey_size",
+                    ValueType = CustomFieldValueType.Text,
+                    IsDeleted = isDeleted,
+                }
+            );
 
     private static AuditLog Log(
-        string entityType, string eventType = "Update", string? newValues = null) =>
+        string entityType,
+        string eventType = "Update",
+        string? newValues = null
+    ) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -120,8 +147,14 @@ public sealed class GetFieldHistoryQueryHandlerTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-        await _audit.DidNotReceive().GetPagedAsync(
-            Arg.Any<AuditLogFilter>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await _audit
+            .DidNotReceive()
+            .GetPagedAsync(
+                Arg.Any<AuditLogFilter>(),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -129,7 +162,8 @@ public sealed class GetFieldHistoryQueryHandlerTests
     {
         // Another tenant's id resolves to nothing through the tenant-filtered repository. This is the
         // only fence stopping a caller from naming an arbitrary field id and reading its history.
-        _fields.GetByIdIncludingDeletedAsync(FieldId, Arg.Any<CancellationToken>())
+        _fields
+            .GetByIdIncludingDeletedAsync(FieldId, Arg.Any<CancellationToken>())
             .Returns((CustomField?)null);
 
         var result = await Sut().Handle(new GetFieldHistoryQuery("enc-field"), default);
@@ -149,7 +183,9 @@ public sealed class GetFieldHistoryQueryHandlerTests
         var result = await Sut().Handle(new GetFieldHistoryQuery("enc-field"), default);
 
         result.IsFailure.Should().BeFalse();
-        await _fields.Received(1).GetByIdIncludingDeletedAsync(FieldId, Arg.Any<CancellationToken>());
+        await _fields
+            .Received(1)
+            .GetByIdIncludingDeletedAsync(FieldId, Arg.Any<CancellationToken>());
     }
 
     // ── Fence 2: platform-owned fields ──────────────────────────────────────────────────────────
@@ -166,8 +202,14 @@ public sealed class GetFieldHistoryQueryHandlerTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Forbidden);
-        await _audit.DidNotReceive().GetPagedAsync(
-            Arg.Any<AuditLogFilter>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await _audit
+            .DidNotReceive()
+            .GetPagedAsync(
+                Arg.Any<AuditLogFilter>(),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -190,9 +232,14 @@ public sealed class GetFieldHistoryQueryHandlerTests
 
         await Sut().Handle(new GetFieldHistoryQuery("enc-field"), default);
 
-        await _audit.Received(1).GetPagedAsync(
-            Arg.Is<AuditLogFilter>(f => f.TenantIds != null && f.TenantIds.Contains(TenantId)),
-            1, 25, Arg.Any<CancellationToken>());
+        await _audit
+            .Received(1)
+            .GetPagedAsync(
+                Arg.Is<AuditLogFilter>(f => f.TenantIds != null && f.TenantIds.Contains(TenantId)),
+                1,
+                25,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -205,8 +252,12 @@ public sealed class GetFieldHistoryQueryHandlerTests
 
         await Sut().Handle(new GetFieldHistoryQuery("enc-field"), default);
 
-        await _scope.Received(1).GetAccessibleTenantIdsAsync(
-            "custom-fields.view-history", Arg.Any<CancellationToken>());
+        await _scope
+            .Received(1)
+            .GetAccessibleTenantIdsAsync(
+                "custom-fields.view-history",
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -216,14 +267,20 @@ public sealed class GetFieldHistoryQueryHandlerTests
         // coerced to an empty list, which the repository treats as "match nothing".
         FieldExists(TenantId);
         _user.IsSuperAdmin.Returns(true);
-        _scope.GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _scope
+            .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
 
         await Sut().Handle(new GetFieldHistoryQuery("enc-field"), default);
 
-        await _audit.Received(1).GetPagedAsync(
-            Arg.Is<AuditLogFilter>(f => f.TenantIds == null),
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await _audit
+            .Received(1)
+            .GetPagedAsync(
+                Arg.Is<AuditLogFilter>(f => f.TenantIds == null),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -235,14 +292,20 @@ public sealed class GetFieldHistoryQueryHandlerTests
 
         await Sut().Handle(new GetFieldHistoryQuery("enc-field"), default);
 
-        await _audit.Received(1).GetPagedAsync(
-            Arg.Is<AuditLogFilter>(f =>
-                f.EntityTypes != null
-                && !f.EntityTypes.Contains("EntityFieldValue")
-                && !f.EntityTypes.Contains("EntityFieldValueOption")
-                && !f.EntityTypes.Contains("CustomFieldValue")
-                && f.EntityTypes.Contains("CustomField")),
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await _audit
+            .Received(1)
+            .GetPagedAsync(
+                Arg.Is<AuditLogFilter>(f =>
+                    f.EntityTypes != null
+                    && !f.EntityTypes.Contains("EntityFieldValue")
+                    && !f.EntityTypes.Contains("EntityFieldValueOption")
+                    && !f.EntityTypes.Contains("CustomFieldValue")
+                    && f.EntityTypes.Contains("CustomField")
+                ),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -255,14 +318,20 @@ public sealed class GetFieldHistoryQueryHandlerTests
 
         await Sut().Handle(new GetFieldHistoryQuery("enc-field"), default);
 
-        await _audit.Received(1).GetPagedAsync(
-            Arg.Is<AuditLogFilter>(f =>
-                f.EntityIds != null
-                && f.EntityIds.Contains(FieldId.ToString("D"))
-                && f.EntityIds.Contains(VersionId.ToString("D"))
-                && f.EntityIds.Contains(OptionId.ToString("D"))
-                && f.EntityIds.Contains(RuleId.ToString("D"))),
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await _audit
+            .Received(1)
+            .GetPagedAsync(
+                Arg.Is<AuditLogFilter>(f =>
+                    f.EntityIds != null
+                    && f.EntityIds.Contains(FieldId.ToString("D"))
+                    && f.EntityIds.Contains(VersionId.ToString("D"))
+                    && f.EntityIds.Contains(OptionId.ToString("D"))
+                    && f.EntityIds.Contains(RuleId.ToString("D"))
+                ),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -271,16 +340,25 @@ public sealed class GetFieldHistoryQueryHandlerTests
         // A field whose twin was never backfilled has no versions, so there is nothing for options
         // or rules to hang off. Querying anyway would send an empty IN () list to two more tables.
         FieldExists(TenantId);
-        _versions.GetIdsByDefinitionIdIncludingDeletedAsync(FieldId, Arg.Any<CancellationToken>())
+        _versions
+            .GetIdsByDefinitionIdIncludingDeletedAsync(FieldId, Arg.Any<CancellationToken>())
             .Returns(Array.Empty<Guid>());
 
         var result = await Sut().Handle(new GetFieldHistoryQuery("enc-field"), default);
 
         result.IsFailure.Should().BeFalse();
-        await _options.DidNotReceive().GetIdsByVersionIdsIncludingDeletedAsync(
-            Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
-        await _rules.DidNotReceive().GetIdsByVersionIdsIncludingDeletedAsync(
-            Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+        await _options
+            .DidNotReceive()
+            .GetIdsByVersionIdsIncludingDeletedAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            );
+        await _rules
+            .DidNotReceive()
+            .GetIdsByVersionIdsIncludingDeletedAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     // ── The deployment lie ──────────────────────────────────────────────────────────────────────
@@ -310,8 +388,13 @@ public sealed class GetFieldHistoryQueryHandlerTests
         FieldExists(TenantId);
         var softDelete = Log("CustomField", "Update", "{\"IsDeleted\":true}");
         var optionAdded = Log("FieldOption", "Create", "{\"Key\":\"large\"}");
-        _audit.GetPagedAsync(
-                Arg.Any<AuditLogFilter>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _audit
+            .GetPagedAsync(
+                Arg.Any<AuditLogFilter>(),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new PagedResult<AuditLog>(new[] { softDelete, optionAdded }, 2, 1, 25));
 
         var result = await Sut().Handle(new GetFieldHistoryQuery("enc-field"), default);
@@ -320,7 +403,10 @@ public sealed class GetFieldHistoryQueryHandlerTests
         result.Value.TotalCount.Should().Be(2);
         result.Value.Items[0].ChangeKind.Should().Be(nameof(FieldHistoryChangeKind.Deleted));
         result.Value.Items[0].Part.Should().Be("Field");
-        result.Value.Items[0].ChangedProperties.Should().BeEquivalentTo(new[] { "LabelEn", "SortOrder" });
+        result
+            .Value.Items[0]
+            .ChangedProperties.Should()
+            .BeEquivalentTo(new[] { "LabelEn", "SortOrder" });
         result.Value.Items[1].ChangeKind.Should().Be(nameof(FieldHistoryChangeKind.Created));
         result.Value.Items[1].Part.Should().Be("Option");
     }
@@ -330,8 +416,13 @@ public sealed class GetFieldHistoryQueryHandlerTests
     {
         FieldExists(TenantId);
         var entry = Log("CustomField");
-        _audit.GetPagedAsync(
-                Arg.Any<AuditLogFilter>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _audit
+            .GetPagedAsync(
+                Arg.Any<AuditLogFilter>(),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new PagedResult<AuditLog>(new[] { entry }, 1, 1, 25));
 
         var result = await Sut().Handle(new GetFieldHistoryQuery("enc-field"), default);
@@ -349,8 +440,13 @@ public sealed class GetFieldHistoryQueryHandlerTests
         var entry = Log("CustomField");
         entry.UserId = null;
         entry.Username = null;
-        _audit.GetPagedAsync(
-                Arg.Any<AuditLogFilter>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _audit
+            .GetPagedAsync(
+                Arg.Any<AuditLogFilter>(),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new PagedResult<AuditLog>(new[] { entry }, 1, 1, 25));
 
         var result = await Sut().Handle(new GetFieldHistoryQuery("enc-field"), default);
@@ -369,8 +465,14 @@ public sealed class GetFieldHistoryQueryHandlerTests
 
         await Sut().Handle(new GetFieldHistoryQuery("enc-field", requested), default);
 
-        await _audit.Received(1).GetPagedAsync(
-            Arg.Any<AuditLogFilter>(), expected, Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await _audit
+            .Received(1)
+            .GetPagedAsync(
+                Arg.Any<AuditLogFilter>(),
+                expected,
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Theory]
@@ -385,8 +487,14 @@ public sealed class GetFieldHistoryQueryHandlerTests
 
         await Sut().Handle(new GetFieldHistoryQuery("enc-field", 1, requested), default);
 
-        await _audit.Received(1).GetPagedAsync(
-            Arg.Any<AuditLogFilter>(), Arg.Any<int>(), expected, Arg.Any<CancellationToken>());
+        await _audit
+            .Received(1)
+            .GetPagedAsync(
+                Arg.Any<AuditLogFilter>(),
+                Arg.Any<int>(),
+                expected,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]

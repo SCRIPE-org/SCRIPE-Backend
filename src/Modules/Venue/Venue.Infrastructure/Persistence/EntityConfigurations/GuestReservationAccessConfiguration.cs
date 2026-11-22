@@ -4,16 +4,27 @@ using Venue.Domain.Entities;
 
 namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 
+/// <summary>
+/// Entity Framework Core configuration for the <see cref="GuestReservationAccess"/> entity.
+/// </summary>
 public class GuestReservationAccessConfiguration : IEntityTypeConfiguration<GuestReservationAccess>
 {
+    /// <summary>
+    /// Configures the database schema, indexes, and concurrency token for <see cref="GuestReservationAccess"/>.
+    /// </summary>
+    /// <param name="builder">Entity type builder for <see cref="GuestReservationAccess"/>.</param>
     public void Configure(EntityTypeBuilder<GuestReservationAccess> builder)
     {
+        builder.ToTable("GuestReservationAccesses");
+        builder.Property(x => x.RowVersion).IsRowVersion();
+
         builder.HasKey(e => e.Id);
 
         builder.HasIndex(e => e.TenantId);
 
         builder.Property(e => e.ReservationId).IsRequired();
-        builder.HasOne<Reservation>()
+        builder
+            .HasOne<Reservation>()
             .WithMany()
             .HasForeignKey(e => e.ReservationId)
             .OnDelete(DeleteBehavior.Restrict);

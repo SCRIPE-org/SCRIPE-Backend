@@ -12,10 +12,11 @@ public interface IDepartmentRepository : IRepository<Department, Guid>
     /// Get paginated list of departments with optional search
     /// </summary>
     Task<(IReadOnlyList<Department> Items, int TotalCount)> GetPagedAsync(
-          int page,
-          int pageSize,
-          string? search = null,
-          CancellationToken ct = default);
+        int page,
+        int pageSize,
+        string? search = null,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Walks ParentDepartmentId links from <paramref name="startId"/> to the root, returning

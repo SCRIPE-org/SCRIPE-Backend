@@ -55,7 +55,10 @@ public class ObservabilityMiddleware
             // Correlation ID (set by CorrelationIdMiddleware upstream)
             if (context.Items.TryGetValue("CorrelationId", out var correlationId))
             {
-                activity.SetTag($"{ScripeDiagnostics.MetricsPrefix}.correlation_id", correlationId?.ToString());
+                activity.SetTag(
+                    $"{ScripeDiagnostics.MetricsPrefix}.correlation_id",
+                    correlationId?.ToString()
+                );
             }
         }
 

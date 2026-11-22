@@ -1,7 +1,7 @@
 using API.Extensions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Services;
-using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -33,14 +33,22 @@ namespace Core.Application.Tests;
 /// </summary>
 public sealed class EncryptedGuidModelBinderTests
 {
-    private readonly IIdEncryptionService _realIdEncryption =
-        new IdEncryptionService(Microsoft.Extensions.Options.Options.Create(new IdEncryptionOptions()));
+    private readonly IIdEncryptionService _realIdEncryption = new IdEncryptionService(
+        Microsoft.Extensions.Options.Options.Create(new IdEncryptionOptions())
+    );
 
-    private static DefaultModelBindingContext BindingContextFor(string modelName, string value, bool nullable)
+    private static DefaultModelBindingContext BindingContextFor(
+        string modelName,
+        string value,
+        bool nullable
+    )
     {
         var httpContext = new DefaultHttpContext();
         var actionContext = new Microsoft.AspNetCore.Mvc.ActionContext(
-            httpContext, new RouteData(), new ActionDescriptor());
+            httpContext,
+            new RouteData(),
+            new ActionDescriptor()
+        );
 
         var provider = new EmptyModelMetadataProvider();
         var modelType = nullable ? typeof(Guid?) : typeof(Guid);
@@ -53,7 +61,8 @@ public sealed class EncryptedGuidModelBinderTests
             valueProvider,
             metadata,
             bindingInfo: null,
-            modelName: modelName);
+            modelName: modelName
+        );
 
         return (DefaultModelBindingContext)bindingContext;
     }
@@ -87,13 +96,21 @@ public sealed class EncryptedGuidModelBinderTests
     public async Task BindModelAsync_MalformedValue_NullableParameter_ReportsModelError_NotSilentNull()
     {
         var binder = new EncryptedGuidModelBinder(_realIdEncryption);
-        var context = BindingContextFor("tenantId", "not-a-valid-encrypted-payload!!", nullable: true);
+        var context = BindingContextFor(
+            "tenantId",
+            "not-a-valid-encrypted-payload!!",
+            nullable: true
+        );
 
         await binder.BindModelAsync(context);
 
-        context.ModelState.ErrorCount.Should().BeGreaterThan(0,
-            "a malformed encrypted id on a nullable filter parameter must be a validation error, " +
-            "not silently bound to null (which would mean \"no filter applied\" -- a scope-widening bug)");
+        context
+            .ModelState.ErrorCount.Should()
+            .BeGreaterThan(
+                0,
+                "a malformed encrypted id on a nullable filter parameter must be a validation error, "
+                    + "not silently bound to null (which would mean \"no filter applied\" -- a scope-widening bug)"
+            );
     }
 
     [Fact]

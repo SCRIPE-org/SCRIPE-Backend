@@ -1,8 +1,9 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Application.Features.Html;
+using Core.Application.Idempotency;
+using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
@@ -67,8 +68,9 @@ public sealed record SendManualEmailCommand(
     /// Falls back to the current user's language if not provided.
     /// </summary>
     string? TemplateLanguage = null
-) : ICommand<string>, IRequireFeature
+) : ICommand<string>, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Communication.ManualEmails.Enabled";
 }
 
@@ -79,7 +81,8 @@ public sealed record SendManualEmailCommand(
 /// <summary>
 /// Represents the SendManualEmailCommandHandler type.
 /// </summary>
-public sealed class SendManualEmailCommandHandler : IRequestHandler<SendManualEmailCommand, Result<string>>
+public sealed class SendManualEmailCommandHandler
+    : IRequestHandler<SendManualEmailCommand, Result<string>>
 {
     private readonly IIdEncryptionService _idEncryption;
     private readonly ITemplateRenderer _templateRenderer;
@@ -117,7 +120,10 @@ public sealed class SendManualEmailCommandHandler : IRequestHandler<SendManualEm
         _featureChecker = featureChecker;
     }
 
-    public async Task<Result<string>> Handle(SendManualEmailCommand request, CancellationToken cancellationToken)
+    public async Task<Result<string>> Handle(
+        SendManualEmailCommand request,
+        CancellationToken cancellationToken
+    )
     {
         if (string.IsNullOrWhiteSpace(request.RecipientEmail))
             return Error.Validation(_l.Required("recipientEmail"));

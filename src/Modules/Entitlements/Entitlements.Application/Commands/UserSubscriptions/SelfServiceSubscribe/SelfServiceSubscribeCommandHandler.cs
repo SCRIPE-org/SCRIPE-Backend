@@ -1,10 +1,10 @@
-using Entitlements.Application.Commands.Connect.ProcessConnectWebhook;
-using Entitlements.Application.Commands.UserSubscriptions.SelfServiceSubscribe;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Connect.ProcessConnectWebhook;
+using Entitlements.Application.Commands.UserSubscriptions.SelfServiceSubscribe;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -61,8 +61,10 @@ public sealed class SelfServiceSubscribeCommandHandler
 
         // ── Validate billing cycle ──
         if (!Enum.TryParse<PlanBillingCycle>(request.BillingCycle, true, out var billingCycle))
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                _l["validation.invalidValue", new { field = "billingCycle" }]);
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = "billingCycle" }]
+            );
 
         var cycleAllowed = billingCycle switch
         {
@@ -73,23 +75,33 @@ public sealed class SelfServiceSubscribeCommandHandler
             _ => false,
         };
         if (!cycleAllowed)
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                _l["validation.invalidValue", new { field = "billingCycle" }]);
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = "billingCycle" }]
+            );
 
         // ── Block duplicate active subscriptions ──
         var existing = await _subs.GetActiveForUserAsync(request.UserId, request.TenantId, ct);
         if (existing != null)
-            return Error.Conflict(ErrorCodes.AlreadyExists,
-                _l["entity.alreadyExists", new { entity = _l["entities.subscription"] }]);
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l["entity.alreadyExists", new { entity = _l["entities.subscription"] }]
+            );
 
         // ── Also check for existing PendingPayment to avoid double-create ──
-        var pendingExisting = await _subs.GetPendingForUserAsync(request.UserId, request.TenantId, ct);
+        var pendingExisting = await _subs.GetPendingForUserAsync(
+            request.UserId,
+            request.TenantId,
+            ct
+        );
         if (pendingExisting != null)
         {
             // Return the existing pending subscription instead of creating a duplicate
             _logger.LogInformation(
                 "Self-subscribe: returning existing PendingPayment subscription {Id} for User {UserId}",
-                pendingExisting.Id, request.UserId);
+                pendingExisting.Id,
+                request.UserId
+            );
             return _enc.Encrypt(pendingExisting.Id);
         }
 
@@ -99,8 +111,18 @@ public sealed class SelfServiceSubscribeCommandHandler
         {
             var activeCount = await _subs.CountActiveByPlanAsync(plan.Id, ct);
             if (activeCount >= effectiveMax)
-                return Error.Conflict(ErrorCodes.AlreadyExists,
-                    _l["quota.exceeded", new { resource = _l["entities.plan"], current = activeCount, max = effectiveMax }]);
+                return Error.Conflict(
+                    ErrorCodes.AlreadyExists,
+                    _l[
+                        "quota.exceeded",
+                        new
+                        {
+                            resource = _l["entities.plan"],
+                            current = activeCount,
+                            max = effectiveMax,
+                        }
+                    ]
+                );
         }
 
         var now = DateTime.UtcNow;
@@ -115,7 +137,8 @@ public sealed class SelfServiceSubscribeCommandHandler
             Status = UserSubscriptionStatus.PendingPayment,
             StartedAt = now,
             ExpiresAt = null, // Set on activation by webhook
-            IsAutoRenew = billingCycle != PlanBillingCycle.Lifetime && billingCycle != PlanBillingCycle.Free,
+            IsAutoRenew =
+                billingCycle != PlanBillingCycle.Lifetime && billingCycle != PlanBillingCycle.Free,
             IsSelfService = true,
             Notes = $"Self-service checkout — {billingCycle}",
             CreatedAt = now,
@@ -126,7 +149,11 @@ public sealed class SelfServiceSubscribeCommandHandler
 
         _logger.LogInformation(
             "UserSubscription {Id} created with PendingPayment status for User {UserId} on Plan {PlanName} ({BillingCycle})",
-            sub.Id, request.UserId, request.PlanName, request.BillingCycle);
+            sub.Id,
+            request.UserId,
+            request.PlanName,
+            request.BillingCycle
+        );
 
         return _enc.Encrypt(sub.Id);
     }

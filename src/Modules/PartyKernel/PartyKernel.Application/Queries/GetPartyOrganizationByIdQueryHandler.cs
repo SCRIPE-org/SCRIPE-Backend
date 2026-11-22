@@ -1,9 +1,10 @@
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
 using PartyKernel.Application.DTOs;
+using PartyKernel.Application.Mapping;
 using PartyKernel.Domain.Interfaces;
 
 namespace PartyKernel.Application.Queries;
@@ -15,31 +16,34 @@ public sealed class GetPartyOrganizationByIdQueryHandler
     : IRequestHandler<GetPartyOrganizationByIdQuery, Result<PartyOrganizationResponse>>
 {
     private readonly IPartyOrganizationRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetPartyOrganizationByIdQueryHandler(
         IPartyOrganizationRepository repository,
-        IMapper mapper,
+        SecureIdMapper ids,
         ILocalizer localizer,
-        IRestrictedFieldsResolver? restrictedFieldsResolver = null)
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
+    )
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
         _l = localizer;
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<PartyOrganizationResponse>> Handle(
         GetPartyOrganizationByIdQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (request.Id == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("partyOrganization") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("partyOrganization") }]
+            );
         }
         var id = request.Id;
 
@@ -49,10 +53,13 @@ public sealed class GetPartyOrganizationByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("partyOrganization"));
         }
 
-        var dto = _mapper.Map<PartyOrganizationResponse>(entity);
+        var dto = entity.ToResponse(_ids);
         if (_restrictedFieldsResolver is not null)
         {
-            var restricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("party-organizations", ct);
+            var restricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+                "party-organizations",
+                ct
+            );
             if (restricted.Count > 0)
             {
                 dto = dto with

@@ -1,7 +1,7 @@
-﻿using Entitlements.Application.Queries.Commissions.GetCommissionTrends;
-using Entitlements.Application.Queries.Connect;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
-using AstraFlow.Mediator;
+using Entitlements.Application.Queries.Commissions.GetCommissionTrends;
+using Entitlements.Application.Queries.Connect;
 
 namespace Entitlements.Application.Queries.Commissions.GetCommissionTrends;
 
@@ -9,7 +9,5 @@ namespace Entitlements.Application.Queries.Commissions.GetCommissionTrends;
 /// <summary>
 /// Represents the GetCommissionTrendsQuery type.
 /// </summary>
-public sealed record GetCommissionTrendsQuery(
-    int Days = 30,
-    string? TenantId = null
-) : IQuery<Result<IReadOnlyList<CommissionTrendPoint>>>;
+public sealed record GetCommissionTrendsQuery(int Days = 30, string? TenantId = null)
+    : IQuery<Result<IReadOnlyList<CommissionTrendPoint>>>;

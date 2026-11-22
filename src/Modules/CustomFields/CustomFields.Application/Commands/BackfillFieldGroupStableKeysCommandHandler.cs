@@ -27,7 +27,10 @@ namespace CustomFields.Application.Commands;
 /// let a live row take a key the index considers taken.
 /// </summary>
 public sealed class BackfillFieldGroupStableKeysCommandHandler
-    : IRequestHandler<BackfillFieldGroupStableKeysCommand, Result<FieldGroupStableKeyBackfillResult>>
+    : IRequestHandler<
+        BackfillFieldGroupStableKeysCommand,
+        Result<FieldGroupStableKeyBackfillResult>
+    >
 {
     private readonly IFieldGroupRepository _fieldGroups;
     private readonly ICustomFieldsUnitOfWork _unitOfWork;
@@ -38,7 +41,8 @@ public sealed class BackfillFieldGroupStableKeysCommandHandler
         IFieldGroupRepository fieldGroups,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _fieldGroups = fieldGroups;
         _unitOfWork = unitOfWork;
@@ -47,7 +51,9 @@ public sealed class BackfillFieldGroupStableKeysCommandHandler
     }
 
     public async Task<Result<FieldGroupStableKeyBackfillResult>> Handle(
-        BackfillFieldGroupStableKeysCommand request, CancellationToken ct)
+        BackfillFieldGroupStableKeysCommand request,
+        CancellationToken ct
+    )
     {
         // Defence in depth: the endpoint is [PermissionRequired] + [AdminOnly], and a cross-tenant
         // one-shot data operation re-checks server-side authority anyway -- the same idiom every prior
@@ -56,7 +62,9 @@ public sealed class BackfillFieldGroupStableKeysCommandHandler
         if (!_currentUser.IsSuperAdmin)
         {
             return Error.Forbidden(
-                ErrorCodes.Forbidden, _l["customFields.backfill.forbiddenNotSuperAdmin"]);
+                ErrorCodes.Forbidden,
+                _l["customFields.backfill.forbiddenNotSuperAdmin"]
+            );
         }
 
         // Ordered (CreatedAt, Id) by the repository, which is what makes the suffixes below stable
@@ -65,7 +73,8 @@ public sealed class BackfillFieldGroupStableKeysCommandHandler
 
         // Keyed by the uniqueness scope, seeded with every key that ALREADY exists so a backfilled
         // key can never collide with a hand-authored one.
-        var takenByScope = new Dictionary<(Guid? TenantId, string EntityTypeKey), HashSet<string>>();
+        var takenByScope =
+            new Dictionary<(Guid? TenantId, string EntityTypeKey), HashSet<string>>();
 
         foreach (var group in groups.Where(g => !string.IsNullOrEmpty(g.StableKey)))
         {
@@ -111,11 +120,15 @@ public sealed class BackfillFieldGroupStableKeysCommandHandler
         }
 
         return Result<FieldGroupStableKeyBackfillResult>.Success(
-            new FieldGroupStableKeyBackfillResult(groups.Count, assigned, alreadyHadKey, collisions));
+            new FieldGroupStableKeyBackfillResult(groups.Count, assigned, alreadyHadKey, collisions)
+        );
     }
 
     private static HashSet<string> Scope(
-        Dictionary<(Guid?, string), HashSet<string>> map, Guid? tenantId, string entityTypeKey)
+        Dictionary<(Guid?, string), HashSet<string>> map,
+        Guid? tenantId,
+        string entityTypeKey
+    )
     {
         var key = (tenantId, entityTypeKey);
         if (!map.TryGetValue(key, out var set))

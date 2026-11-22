@@ -95,12 +95,14 @@ public sealed class TimeValueTypeHandler : IValueTypeHandler
     /// "datetime"). BadgeVariant "warning" reused from Date/DateTime -- same
     /// temporal-value family; badge variants are not required to be unique.
     /// </summary>
-    public ValueTypeDescriptor Descriptor => new(
-        LabelKey: "customField.valueTypes.time",
-        BadgeVariant: "warning",
-        HasPlaceholder: false,
-        HasOptions: false,
-        FieldConfigType: "time");
+    public ValueTypeDescriptor Descriptor =>
+        new(
+            LabelKey: "customField.valueTypes.time",
+            BadgeVariant: "warning",
+            HasPlaceholder: false,
+            HasOptions: false,
+            FieldConfigType: "time"
+        );
 
     public (object?, bool) Parse(object? raw) => ValueTypeParsing.ExtractScalar(raw);
 
@@ -122,7 +124,8 @@ public sealed class TimeValueTypeHandler : IValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.timeInvalid", new { key = definition.Key }]);
+                _l["customFields.values.timeInvalid", new { key = definition.Key }]
+            );
         }
 
         return canonical;
@@ -169,9 +172,12 @@ public sealed class TimeValueTypeHandler : IValueTypeHandler
         // HH:mm:ss must stay ASCII digits on every locale for the lexical
         // sort property (R3) to hold.
         canonical = string.Concat(
-            hour.ToString("D2", CultureInfo.InvariantCulture), ":",
-            minute.ToString("D2", CultureInfo.InvariantCulture), ":",
-            second.ToString("D2", CultureInfo.InvariantCulture));
+            hour.ToString("D2", CultureInfo.InvariantCulture),
+            ":",
+            minute.ToString("D2", CultureInfo.InvariantCulture),
+            ":",
+            second.ToString("D2", CultureInfo.InvariantCulture)
+        );
         return true;
     }
 

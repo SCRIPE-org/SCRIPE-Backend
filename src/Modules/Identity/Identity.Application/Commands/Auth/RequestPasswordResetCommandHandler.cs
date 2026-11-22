@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Enums;
@@ -20,6 +20,9 @@ public sealed class RequestPasswordResetCommandHandler
     private readonly IUserRepository _userRepository;
     private readonly ILogger<RequestPasswordResetCommandHandler> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RequestPasswordResetCommandHandler"/> class.
+    /// </summary>
     public RequestPasswordResetCommandHandler(
         IOtpService otpService,
         IEmailSender emailSender,
@@ -33,6 +36,9 @@ public sealed class RequestPasswordResetCommandHandler
         _logger = logger;
     }
 
+    /// <summary>
+    /// Handles the request password reset operation.
+    /// </summary>
     public async Task<Result<OtpSendResponse>> Handle(
         RequestPasswordResetCommand request,
         CancellationToken ct
@@ -47,11 +53,16 @@ public sealed class RequestPasswordResetCommandHandler
         }
 
         // Check rate limiting
-        var canSend = await _otpService.CanSendOtpAsync(request.Email, OtpPurpose.PasswordReset, ct);
+        var canSend = await _otpService.CanSendOtpAsync(
+            request.Email,
+            OtpPurpose.PasswordReset,
+            ct
+        );
 
         if (!canSend.CanSend)
         {
-            return new OtpSendResponse(false, canSend.Message, canSend.RetryAfterSeconds);
+            // Return identical 202 response to prevent account-existence timing/status oracle
+            return new OtpSendResponse(true, null, null);
         }
 
         // Generate OTP
@@ -66,16 +77,18 @@ public sealed class RequestPasswordResetCommandHandler
 
         try
         {
-            await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
-                request.Email,
-                "PasswordReset",
-                new Dictionary<string, string>
-                {
-                    { "Code", code },
-                    { "UserName", user.FirstName ?? user.Username },
-                },
-                ct
-            );
+            await _emailSender
+                .ForRole(EmailSenderRole.Auth)
+                .SendTemplatedEmailAsync(
+                    request.Email,
+                    "PasswordReset",
+                    new Dictionary<string, string>
+                    {
+                        { "Code", code },
+                        { "UserName", user.FirstName ?? user.Username },
+                    },
+                    ct
+                );
         }
         catch (Exception ex)
         {

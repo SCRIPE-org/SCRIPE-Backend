@@ -40,7 +40,9 @@ public sealed partial class ImpersonateAdminCommandHandler
         //
         // Compared as exact codes, which is correct here because this codebase stores
         // permissions expanded without wildcard grants.
-        var callerPermissions = _currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var callerPermissions = _currentUser.Permissions.ToHashSet(
+            StringComparer.OrdinalIgnoreCase
+        );
         if (tokenData.Permissions.Any(permission => !callerPermissions.Contains(permission)))
         {
             return Error.Forbidden(

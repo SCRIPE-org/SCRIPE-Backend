@@ -1,4 +1,4 @@
-﻿using Plugins.Domain.Enums;
+using Plugins.Domain.Enums;
 
 namespace Plugins.Application.DTOs;
 
@@ -104,7 +104,10 @@ public record RegisterPluginDefinitionRequest(
 /// <summary>
 /// Represents the UpdatePluginSettingsRequest type.
 /// </summary>
-public record UpdatePluginSettingsRequest(string SettingsJson) { public byte[]? RowVersion { get; set; } }
+public record UpdatePluginSettingsRequest(string SettingsJson)
+{
+    public byte[]? RowVersion { get; set; }
+}
 
 /// <summary>
 /// Request body for updating all mutable fields of a plugin definition.
@@ -128,7 +131,9 @@ public record UpdatePluginDefinitionRequest(
     string? FrontendUrl,
     string? WebhookUrl
 )
-{ public byte[]? RowVersion { get; set; } }
+{
+    public byte[]? RowVersion { get; set; }
+}
 
 /// <summary>Response for a single data store entry within a plugin's namespace.</summary>
 /// <summary>
@@ -206,7 +211,10 @@ public record SetPluginDataRequest(string ValueJson);
 /// <summary>
 /// Represents the TokenExchangeRequest type.
 /// </summary>
-public record TokenExchangeRequest(string ApiKey, string InstallationId);
+public record TokenExchangeRequest(
+    [property: AstraFlow.Security.AstraSensitive] string ApiKey,
+    string InstallationId
+);
 
 /// <summary>
 /// Response body from the plugin token exchange endpoint.

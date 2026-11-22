@@ -1,14 +1,14 @@
-﻿using API.Extensions;
+using API.Extensions;
 using Asp.Versioning;
-using Core.Application.Common;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using CustomFields.Application.Commands;
-using CustomFields.Domain.Enums;
 using CustomFields.Application.DTOs;
-using CustomFields.Application.TypeChange;
 using CustomFields.Application.Queries;
-using AstraFlow.Mediator;
+using CustomFields.Application.TypeChange;
+using CustomFields.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -55,11 +55,12 @@ public class CustomFieldsController : ControllerBase
     [PermissionRequired("custom-fields.view")]
     [ProducesResponseType(typeof(PagedResult<CustomFieldListResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetCustomFields(
-                [FromQuery] int page = 1,
-                [FromQuery] int pageSize = 20,
-                [FromQuery] string? search = null,
-                [FromQuery] string? entityTypeKey = null,
-                CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery] string? entityTypeKey = null,
+        CancellationToken ct = default
+    )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
@@ -95,35 +96,36 @@ public class CustomFieldsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateCustomField(
-          [FromBody] CreateCustomFieldRequest request,
-          CancellationToken ct = default)
+        [FromBody] CreateCustomFieldRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new CreateCustomFieldCommand(
-        request.EntityTypeKey,
-        request.Key,
-        request.LabelEn,
-        request.LabelAr,
-        request.PlaceholderEn,
-        request.PlaceholderAr,
-        request.ValueType,
-        request.IsRequired,
-        request.Options,
-        request.SortOrder,
-        request.IsGlobal,
-        request.ValidatorKind,
-        request.ValidatorParam,
-        request.FieldGroupId,
-        // OptionsAr was added to the request DTO and the command in the Wave 5 bilingual-options
-        // change but never forwarded here, so Arabic option labels were silently dropped. The
-        // trailing-optional-parameter convention is what hid it: adding the parameter compiled
-        // everywhere, so nothing pointed at this call site. CustomFieldsControllerMappingTests now
-        // pins every request property against its command counterpart by reflection.
-        request.OptionsAr,
-        request.Sensitivity,
-        request.IsExportable,
-        request.ReferenceTargetEntityTypeKey,
-        request.Scope,
-        request.OptionSetVersionId
+            request.EntityTypeKey,
+            request.Key,
+            request.LabelEn,
+            request.LabelAr,
+            request.PlaceholderEn,
+            request.PlaceholderAr,
+            request.ValueType,
+            request.IsRequired,
+            request.Options,
+            request.SortOrder,
+            request.IsGlobal,
+            request.ValidatorKind,
+            request.ValidatorParam,
+            request.FieldGroupId,
+            // OptionsAr was added to the request DTO and the command in the Wave 5 bilingual-options
+            // change but never forwarded here, so Arabic option labels were silently dropped. The
+            // trailing-optional-parameter convention is what hid it: adding the parameter compiled
+            // everywhere, so nothing pointed at this call site. CustomFieldsControllerMappingTests now
+            // pins every request property against its command counterpart by reflection.
+            request.OptionsAr,
+            request.Sensitivity,
+            request.IsExportable,
+            request.ReferenceTargetEntityTypeKey,
+            request.Scope,
+            request.OptionSetVersionId
         );
 
         var result = await _mediator.Send(command, ct);
@@ -143,30 +145,31 @@ public class CustomFieldsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> UpdateCustomField(
-          string id,
-          [FromBody] UpdateCustomFieldRequest request,
-          CancellationToken ct = default)
+        string id,
+        [FromBody] UpdateCustomFieldRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new UpdateCustomFieldCommand(
-        id,
-        request.LabelEn,
-        request.LabelAr,
-        request.PlaceholderEn,
-        request.PlaceholderAr,
-        request.IsRequired,
-        request.Options,
-        request.SortOrder,
-        request.IsActive ?? true,
-        request.ValidatorKind,
-        request.ValidatorParam,
-        request.FieldGroupId,
-        // Same dropped-parameter bug as the create path above; same fix.
-        request.OptionsAr,
-        request.Sensitivity,
-        request.IsExportable,
-        request.ReferenceTargetEntityTypeKey,
-        request.Scope,
-        request.IsGlobal
+            id,
+            request.LabelEn,
+            request.LabelAr,
+            request.PlaceholderEn,
+            request.PlaceholderAr,
+            request.IsRequired,
+            request.Options,
+            request.SortOrder,
+            request.IsActive ?? true,
+            request.ValidatorKind,
+            request.ValidatorParam,
+            request.FieldGroupId,
+            // Same dropped-parameter bug as the create path above; same fix.
+            request.OptionsAr,
+            request.Sensitivity,
+            request.IsExportable,
+            request.ReferenceTargetEntityTypeKey,
+            request.Scope,
+            request.IsGlobal
         );
 
         var result = await _mediator.Send(command, ct);
@@ -195,7 +198,8 @@ public class CustomFieldsController : ControllerBase
     public async Task<IActionResult> DeleteCustomField(
         string id,
         [FromQuery] bool force = false,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new DeleteCustomFieldCommand(id, force);
         var result = await _mediator.Send(command, ct);
@@ -223,10 +227,10 @@ public class CustomFieldsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ExportCustomFieldDefinitions(
         [FromQuery] string? entityTypeKey = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(
-            new ExportCustomFieldDefinitionsQuery(entityTypeKey), ct);
+        var result = await _mediator.Send(new ExportCustomFieldDefinitionsQuery(entityTypeKey), ct);
 
         return result.IsSuccess
             ? File(result.Value.Data, result.Value.ContentType, result.Value.FileName)
@@ -265,10 +269,13 @@ public class CustomFieldsController : ControllerBase
     public async Task<IActionResult> ChangeFieldType(
         string id,
         [FromBody] ChangeFieldTypeRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(
-            new ChangeFieldTypeCommand(id, request.TargetType, request.ConfirmDataLoss), ct);
+            new ChangeFieldTypeCommand(id, request.TargetType, request.ConfirmDataLoss),
+            ct
+        );
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -294,7 +301,8 @@ public class CustomFieldsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RollbackFieldTypeChange(
         Guid jobRunId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new RollbackFieldTypeChangeCommand(jobRunId), ct);
 
@@ -314,7 +322,8 @@ public class CustomFieldsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ExportSchema(
         [FromQuery] string? entityTypeKey = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new ExportSchemaQuery(entityTypeKey), ct);
 
@@ -345,7 +354,8 @@ public class CustomFieldsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ImportSchema(
         [FromBody] SchemaBundle bundle,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new ImportSchemaBundleCommand(bundle), ct);
 
@@ -411,8 +421,10 @@ public class CustomFieldsController : ControllerBase
         string id,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 25,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
+        pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(new GetFieldHistoryQuery(id, page, pageSize), ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -432,4 +444,5 @@ public class CustomFieldsController : ControllerBase
 /// </summary>
 public sealed record ChangeFieldTypeRequest(
     CustomFieldValueType TargetType,
-    bool ConfirmDataLoss = false);
+    bool ConfirmDataLoss = false
+);

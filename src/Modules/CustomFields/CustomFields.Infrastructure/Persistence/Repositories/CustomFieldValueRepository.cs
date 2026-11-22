@@ -20,7 +20,8 @@ public class CustomFieldValueRepository : Repository<Entity, Guid>, ICustomField
     public async Task<IReadOnlyList<Entity>> GetByOwnerAsync(
         string entityTypeKey,
         Guid ownerId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         return await AsQueryable()
             .Where(v => v.EntityTypeKey == entityTypeKey && v.OwnerEntityId == ownerId)
@@ -30,7 +31,8 @@ public class CustomFieldValueRepository : Repository<Entity, Guid>, ICustomField
     public async Task<IReadOnlyList<Entity>> GetByOwnerIgnoringTenantAsync(
         string entityTypeKey,
         Guid ownerId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         return await AsQueryableIgnoreFilters()
             .Where(v => v.EntityTypeKey == entityTypeKey && v.OwnerEntityId == ownerId)
@@ -40,17 +42,23 @@ public class CustomFieldValueRepository : Repository<Entity, Guid>, ICustomField
     public async Task<IReadOnlyList<Entity>> GetByOwnersAsync(
         string entityTypeKey,
         IReadOnlyCollection<Guid> ownerIds,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         return await AsQueryable()
-            .Where(v => v.EntityTypeKey == entityTypeKey && ownerIds.Contains(v.OwnerEntityId) && !v.IsDeleted)
+            .Where(v =>
+                v.EntityTypeKey == entityTypeKey
+                && ownerIds.Contains(v.OwnerEntityId)
+                && !v.IsDeleted
+            )
             .ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<Entity>> GetByOwnersIgnoringTenantAsync(
         string entityTypeKey,
         IReadOnlyCollection<Guid> ownerIds,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         return await AsQueryableIgnoreFilters()
             .Where(v => v.EntityTypeKey == entityTypeKey && ownerIds.Contains(v.OwnerEntityId))
@@ -62,8 +70,9 @@ public class CustomFieldValueRepository : Repository<Entity, Guid>, ICustomField
         await AsNoTracking().CountAsync(v => v.CustomFieldId == customFieldId, ct);
 
     public async Task<int> CountForFieldIgnoringTenantAsync(
-        Guid customFieldId, CancellationToken ct = default) =>
+        Guid customFieldId,
+        CancellationToken ct = default
+    ) =>
         // Tenant filter dropped, !IsDeleted kept. Correct only for a platform-owned definition.
         await AsNoTrackingIgnoreFilters().CountAsync(v => v.CustomFieldId == customFieldId, ct);
-
 }

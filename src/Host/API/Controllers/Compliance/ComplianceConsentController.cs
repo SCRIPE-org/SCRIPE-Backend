@@ -1,15 +1,14 @@
-
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Compliance.Application.Commands.Consent;
-using Compliance.Application.Queries.Consent;
 using Compliance.Application.DTOs;
+using Compliance.Application.Queries.Consent;
 using Compliance.Domain.Enums;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -25,7 +24,11 @@ namespace API.Controllers;
 [BelongsToModule("Compliance")]
 [Authorize]
 [EnableRateLimiting("per-user")]
-public class ComplianceConsentController(ISender mediator, ICurrentUser currentUser, IIdEncryptionService idEnc) : ControllerBase
+public class ComplianceConsentController(
+    ISender mediator,
+    ICurrentUser currentUser,
+    IIdEncryptionService idEnc
+) : ControllerBase
 {
     /// <summary>Record a consent grant or withdrawal for the authenticated subject.</summary>
     [HttpPost]
@@ -35,7 +38,8 @@ public class ComplianceConsentController(ISender mediator, ICurrentUser currentU
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RecordConsent(
         [FromBody] RecordConsentRequest request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var tenantId = currentUser.TenantId ?? Guid.Empty;
         var subjectId = currentUser.Id;
@@ -43,7 +47,7 @@ public class ComplianceConsentController(ISender mediator, ICurrentUser currentU
         // Decrypt encrypted PurposeId from frontend before passing to domain
         var decryptedPurposeId = idEnc.TryDecrypt(request.PurposeId) ?? Guid.Empty;
         if (decryptedPurposeId == Guid.Empty)
-            return BadRequest(new { error = "Invalid Purpose ID format." });
+            return this.BadRequestError("Invalid Purpose ID format.");
 
         var command = new RecordConsentCommand(
             TenantId: tenantId,
@@ -62,13 +66,17 @@ public class ComplianceConsentController(ISender mediator, ICurrentUser currentU
     }
 
     /// <summary>Get the current user's consent status across all purposes.</summary>
-    [HttpGet("me")]
+    [HttpGet("current")]
     [ProducesResponseType(typeof(List<ConsentStatusResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyConsent(CancellationToken ct)
+    public async Task<IActionResult> GetCurrentSubjectConsent(CancellationToken ct)
     {
         var subjectId = currentUser.Id ?? Guid.Empty;
         var tenantId = currentUser.TenantId ?? Guid.Empty;
-        var query = new GetMyConsentQuery(subjectId, currentUser.IsAdmin ? SubjectType.Admin : SubjectType.User, tenantId);
+        var query = new GetCurrentSubjectConsentQuery(
+            subjectId,
+            currentUser.IsAdmin ? SubjectType.Admin : SubjectType.User,
+            tenantId
+        );
         var result = await mediator.Send(query, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -82,8 +90,12 @@ public class ComplianceConsentController(ISender mediator, ICurrentUser currentU
         var tenantId = currentUser.TenantId ?? Guid.Empty;
         var decryptedSubjectId = idEnc.TryDecrypt(subjectId) ?? Guid.Empty;
         if (decryptedSubjectId == Guid.Empty)
-            return BadRequest(new { error = "Invalid subject ID format." });
-        var query = new GetMyConsentQuery(decryptedSubjectId, SubjectType.Admin, tenantId);
+            return this.BadRequestError("Invalid subject ID format.");
+        var query = new GetCurrentSubjectConsentQuery(
+            decryptedSubjectId,
+            SubjectType.Admin,
+            tenantId
+        );
         var result = await mediator.Send(query, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }

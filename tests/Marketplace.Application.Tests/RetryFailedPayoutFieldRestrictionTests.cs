@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
@@ -15,7 +16,6 @@ using Marketplace.Domain.Entities;
 using Marketplace.Domain.Enums;
 using Marketplace.Domain.Events;
 using Marketplace.Domain.Interfaces;
-using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using TestCommon.Helpers;
@@ -39,15 +39,23 @@ namespace Marketplace.Application.Tests;
 /// </summary>
 public sealed class RetryFailedPayoutFieldRestrictionTests
 {
-    private readonly IDeveloperPayoutRepository _payoutRepo = Substitute.For<IDeveloperPayoutRepository>();
+    private readonly IDeveloperPayoutRepository _payoutRepo =
+        Substitute.For<IDeveloperPayoutRepository>();
     private readonly IMarketplaceUnitOfWork _uow = Substitute.For<IMarketplaceUnitOfWork>();
-    private readonly IDomainEventPublisher _eventPublisher = Substitute.For<IDomainEventPublisher>();
-    private readonly ILogger<RetryFailedPayoutCommandHandler> _logger = Substitute.For<ILogger<RetryFailedPayoutCommandHandler>>();
+    private readonly IDomainEventPublisher _eventPublisher =
+        Substitute.For<IDomainEventPublisher>();
+    private readonly ILogger<RetryFailedPayoutCommandHandler> _logger = Substitute.For<
+        ILogger<RetryFailedPayoutCommandHandler>
+    >();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
-    private readonly IRestrictedFieldsResolver _restrictedFieldsResolver = Substitute.For<IRestrictedFieldsResolver>();
+    private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
+        Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly RetryFailedPayoutCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<RetryFailedPayoutCommand, Result<bool>> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        RetryFailedPayoutCommand,
+        Result<bool>
+    > _behavior;
 
     public RetryFailedPayoutFieldRestrictionTests()
     {
@@ -61,16 +69,17 @@ public sealed class RetryFailedPayoutFieldRestrictionTests
         );
     }
 
-    private static DeveloperPayout CreateFailedPayout() => new()
-    {
-        Id = Guid.NewGuid(),
-        DeveloperProfileId = Guid.NewGuid(),
-        Amount = 100m,
-        Currency = "USD",
-        PeriodStart = DateTime.UtcNow.AddMonths(-1),
-        PeriodEnd = DateTime.UtcNow,
-        Status = PayoutStatus.Failed,
-    };
+    private static DeveloperPayout CreateFailedPayout() =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            DeveloperProfileId = Guid.NewGuid(),
+            Amount = 100m,
+            Currency = "USD",
+            PeriodStart = DateTime.UtcNow.AddMonths(-1),
+            PeriodEnd = DateTime.UtcNow,
+            Status = PayoutStatus.Failed,
+        };
 
     private void SetRestrictedFields(string resource, params string[] fields)
     {
@@ -107,14 +116,18 @@ public sealed class RetryFailedPayoutFieldRestrictionTests
         payout.StripeTransferId.Should().BeEmpty();
         _payoutRepo.DidNotReceive().Update(Arg.Any<DeveloperPayout>());
         await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _eventPublisher.DidNotReceive().PublishAsync(Arg.Any<PayoutProcessedEvent>(), Arg.Any<CancellationToken>());
+        await _eventPublisher
+            .DidNotReceive()
+            .PublishAsync(Arg.Any<PayoutProcessedEvent>(), Arg.Any<CancellationToken>());
     }
 
     // (b) Nothing restricted on "appfinancials" -> unchanged behavior, retry succeeds normally.
     [Fact]
     public async Task Handle_NothingRestricted_RealValueSent_RetriesPayoutNormally()
     {
-        SetRestrictedFields("appfinancials" /* nothing restricted */);
+        SetRestrictedFields(
+            "appfinancials" /* nothing restricted */
+        );
         var payout = CreateFailedPayout();
         _payoutRepo.GetByIdAsync(payout.Id, Arg.Any<CancellationToken>()).Returns(payout);
         var command = new RetryFailedPayoutCommand(payout.Id, "tr_real_123");
@@ -132,7 +145,9 @@ public sealed class RetryFailedPayoutFieldRestrictionTests
     public async Task Handle_StripeTransferIdRestrictedOnUnrelatedResource_PassesThrough()
     {
         SetRestrictedFields("someotherresource", "StripeTransferId");
-        SetRestrictedFields("appfinancials" /* nothing restricted for the real resource key */);
+        SetRestrictedFields(
+            "appfinancials" /* nothing restricted for the real resource key */
+        );
         var payout = CreateFailedPayout();
         _payoutRepo.GetByIdAsync(payout.Id, Arg.Any<CancellationToken>()).Returns(payout);
         var command = new RetryFailedPayoutCommand(payout.Id, "tr_real_456");

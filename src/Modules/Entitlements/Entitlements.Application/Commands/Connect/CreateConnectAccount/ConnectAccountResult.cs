@@ -1,9 +1,8 @@
-﻿using Entitlements.Application.Commands.Connect.CreateConnectAccount;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
-
 using Core.Application.Common;
+using Entitlements.Application.Commands.Connect.CreateConnectAccount;
 
 namespace Entitlements.Application.Commands.Connect.CreateConnectAccount;
 
@@ -12,9 +11,4 @@ namespace Entitlements.Application.Commands.Connect.CreateConnectAccount;
 /// <summary>
 /// Represents the ConnectAccountResult type.
 /// </summary>
-public sealed record ConnectAccountResult(
-    string AccountId,
-    string OnboardingUrl,
-    string Status
-);
-
+public sealed record ConnectAccountResult(string AccountId, string OnboardingUrl, string Status);

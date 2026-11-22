@@ -23,7 +23,10 @@ public interface IDataScopeService
     /// Get all tenant IDs the user can access based on their scope.
     /// Returns null for "all_tenants" scope.
     /// </summary>
-    Task<IReadOnlyList<Guid>?> GetAccessibleTenantIdsAsync(string permissionCode, CancellationToken ct = default);
+    Task<IReadOnlyList<Guid>?> GetAccessibleTenantIdsAsync(
+        string permissionCode,
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>

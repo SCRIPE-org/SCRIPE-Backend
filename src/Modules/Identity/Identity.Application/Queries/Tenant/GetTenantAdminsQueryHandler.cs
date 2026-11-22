@@ -1,8 +1,8 @@
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Admin;
 using Identity.Domain.Interfaces;
@@ -24,6 +24,16 @@ public sealed class GetTenantAdminsQueryHandler
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetTenantAdminsQueryHandler"/>.
+    /// </summary>
+    /// <param name="adminRepository">Repository for querying administrator entities.</param>
+    /// <param name="tenantRepository">Repository for querying tenant aggregates and hierarchy relationships.</param>
+    /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
+    /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
+    /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
     public GetTenantAdminsQueryHandler(
         IAdminRepository adminRepository,
         ITenantRepository tenantRepository,
@@ -43,6 +53,12 @@ public sealed class GetTenantAdminsQueryHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetTenantAdminsQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<PagedResult<AdminListResponse>>> Handle(
         GetTenantAdminsQuery request,
         CancellationToken ct
@@ -57,6 +73,16 @@ public sealed class GetTenantAdminsQueryHandler
             );
         }
         var tenantId = tenantIdDecrypted.Value;
+
+        // Match the endpoint permission and tenant boundary. A null data scope can mean
+        // unrestricted for tenantless principals, so it is not proof of tenant access.
+        if (
+            !_currentUser.HasPermission("tenants.view_admins")
+            || !_currentUser.CanAccessTenant(tenantId)
+        )
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
 
         // Verify tenant exists
         var tenant = await _tenantRepository.GetByIdAsync(tenantId, ct);

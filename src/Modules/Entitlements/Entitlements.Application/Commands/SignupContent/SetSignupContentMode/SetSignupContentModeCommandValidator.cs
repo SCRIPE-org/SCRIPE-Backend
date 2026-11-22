@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.SignupContent.SetSignupContentMode;
 /// <summary>
 /// Validator for SetSignupContentModeCommand.
 /// </summary>
-public sealed class SetSignupContentModeCommandValidator : AbstractValidator<SetSignupContentModeCommand>
+public sealed class SetSignupContentModeCommandValidator
+    : AbstractValidator<SetSignupContentModeCommand>
 {
     public SetSignupContentModeCommandValidator()
     {

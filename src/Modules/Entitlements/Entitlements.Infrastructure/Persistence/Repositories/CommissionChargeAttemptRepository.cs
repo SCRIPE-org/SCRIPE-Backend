@@ -14,9 +14,10 @@ public sealed class CommissionChargeAttemptRepository(EntitlementsDbContext db)
     /// <inheritdoc />
     public Task<CommissionChargeAttempt?> GetLatestAsync(
         Guid commissionInvoiceId,
-        CancellationToken ct = default) =>
-        db.CommissionChargeAttempts
-            .IgnoreQueryFilters()
+        CancellationToken ct = default
+    ) =>
+        db
+            .CommissionChargeAttempts.IgnoreQueryFilters()
             .Where(x => x.CommissionInvoiceId == commissionInvoiceId && !x.IsDeleted)
             .OrderByDescending(x => x.Sequence)
             .FirstOrDefaultAsync(ct);
@@ -25,13 +26,18 @@ public sealed class CommissionChargeAttemptRepository(EntitlementsDbContext db)
     public async Task<IReadOnlyList<CommissionChargeAttempt>> GetUnresolvedAsync(
         DateTime olderThanUtc,
         int take,
-        CancellationToken ct = default) =>
-        await db.CommissionChargeAttempts
-            .IgnoreQueryFilters()
-            .Where(x => !x.IsDeleted &&
-                (x.Status == CommissionChargeAttemptStatus.Charging ||
-                 x.Status == CommissionChargeAttemptStatus.RequiresReview) &&
-                (x.ChargeStartedAt ?? x.CreatedAt) <= olderThanUtc)
+        CancellationToken ct = default
+    ) =>
+        await db
+            .CommissionChargeAttempts.IgnoreQueryFilters()
+            .Where(x =>
+                !x.IsDeleted
+                && (
+                    x.Status == CommissionChargeAttemptStatus.Charging
+                    || x.Status == CommissionChargeAttemptStatus.RequiresReview
+                )
+                && (x.ChargeStartedAt ?? x.CreatedAt) <= olderThanUtc
+            )
             .OrderBy(x => x.ChargeStartedAt ?? x.CreatedAt)
             .Take(Math.Clamp(take, 1, 500))
             .ToListAsync(ct);

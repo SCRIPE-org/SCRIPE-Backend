@@ -14,6 +14,4 @@
 /// <summary>
 /// Represents the SignupCheckoutExpiredEvent type.
 /// </summary>
-public sealed record SignupCheckoutExpiredEvent(
-    string CheckoutSessionId
-) : DomainEvent;
+public sealed record SignupCheckoutExpiredEvent(string CheckoutSessionId) : DomainEvent;

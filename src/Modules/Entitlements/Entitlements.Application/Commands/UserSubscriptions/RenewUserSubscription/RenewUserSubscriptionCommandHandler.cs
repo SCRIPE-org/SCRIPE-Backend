@@ -1,11 +1,11 @@
-using Entitlements.Application.Commands.UserSubscriptions.RenewUserSubscription;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.UserSubscriptions.RenewUserSubscription;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
@@ -47,8 +47,12 @@ public sealed class RenewUserSubscriptionCommandHandler
     {
         var decryptedId = _enc.TryDecrypt(request.Id);
         var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
-        if (decryptedId is null || decryptedId == Guid.Empty ||
-            decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+        if (
+            decryptedId is null
+            || decryptedId == Guid.Empty
+            || decryptedTenantId is null
+            || decryptedTenantId == Guid.Empty
+        )
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid subscription or tenant ID.");
         var id = decryptedId.Value;
         var tenantId = decryptedTenantId.Value;
@@ -60,18 +64,21 @@ public sealed class RenewUserSubscriptionCommandHandler
         // Only Active, Trial, and PastDue subscriptions can be renewed.
         // Cancelled → admin must create a new subscription (Cancel + Replace pattern).
         if (sub.Status == UserSubscriptionStatus.Cancelled)
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                _l["subscription.alreadyCanceled"]);
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["subscription.alreadyCanceled"]
+            );
 
         // Expired → admin must create a new subscription for clean audit trail.
         if (sub.Status == UserSubscriptionStatus.Expired)
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                _l["subscription.expired"]);
+            return Error.Validation(ErrorCodes.ValidationFailed, _l["subscription.expired"]);
 
         // Free → never expires, renewing makes no sense. Cancel and assign a paid plan instead.
         if (sub.Status == UserSubscriptionStatus.Free)
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                _l["validation.invalidValue", new { field = "subscription" }]);
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = "subscription" }]
+            );
 
         var plan = await _plans.GetWithFeaturesAndPricesAsync(sub.TenantPlanId, ct);
         if (plan == null)
@@ -79,20 +86,24 @@ public sealed class RenewUserSubscriptionCommandHandler
 
         // Block renewing if the underlying plan has been deactivated
         if (!plan.IsActive)
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                _l["validation.invalidValue", new { field = "plan" }]);
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = "plan" }]
+            );
 
         // Determine the billing cycle from the plan's pricing matrix.
         // Priority: Monthly > Yearly > Lifetime (most common renewal cycle)
-        var renewalCycle = plan.AllowMonthly ? PlanBillingCycle.Monthly
+        var renewalCycle =
+            plan.AllowMonthly ? PlanBillingCycle.Monthly
             : plan.AllowYearly ? PlanBillingCycle.Yearly
             : plan.AllowLifetime ? PlanBillingCycle.Lifetime
             : PlanBillingCycle.Monthly;
 
         // Extend from now or from current ExpiresAt (whichever is later)
-        var baseFrom = sub.ExpiresAt.HasValue && sub.ExpiresAt > DateTime.UtcNow
-            ? sub.ExpiresAt.Value
-            : DateTime.UtcNow;
+        var baseFrom =
+            sub.ExpiresAt.HasValue && sub.ExpiresAt > DateTime.UtcNow
+                ? sub.ExpiresAt.Value
+                : DateTime.UtcNow;
 
         sub.ExpiresAt = renewalCycle switch
         {
@@ -121,7 +132,9 @@ public sealed class RenewUserSubscriptionCommandHandler
                         NewExpiresAt: sub.ExpiresAt.Value,
                         IsAutoRenew: false
                     )
-                ), ct);
+                ),
+                ct
+            );
         }
 
         return Result.Success();

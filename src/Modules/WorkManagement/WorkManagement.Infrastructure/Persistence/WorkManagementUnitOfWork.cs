@@ -9,7 +9,6 @@ namespace WorkManagement.Infrastructure.Persistence;
 /// </summary>
 public sealed class WorkManagementUnitOfWork : UnitOfWork, IWorkManagementUnitOfWork
 {
-    public WorkManagementUnitOfWork(WorkManagementDbContext context) : base(context)
-    {
-    }
+    public WorkManagementUnitOfWork(WorkManagementDbContext context)
+        : base(context) { }
 }

@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Domain.Entities;
@@ -31,7 +31,8 @@ public sealed class CreateSiteCommandHandler : IRequestHandler<CreateSiteCommand
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _branchRepository = branchRepository;
@@ -59,7 +60,8 @@ public sealed class CreateSiteCommandHandler : IRequestHandler<CreateSiteCommand
             {
                 return Error.Validation(
                     ErrorCodes.InvalidFormat,
-                    _l["entity.invalidId", new { entity = _l.Entity("branch") }]);
+                    _l["entity.invalidId", new { entity = _l.Entity("branch") }]
+                );
             }
 
             var branch = await _branchRepository.GetByIdAsync(branchId.Value, ct);
@@ -101,7 +103,7 @@ public sealed class CreateSiteCommandHandler : IRequestHandler<CreateSiteCommand
                             TenantId = tenantId.Value,
                             Name = "Main Organization",
                             Country = "US",
-                            DefaultTimeZone = request.TimeZone ?? "UTC"
+                            DefaultTimeZone = request.TimeZone ?? "UTC",
                         };
                         await _legalEntityRepository.AddAsync(defaultLe, ct);
                         leId = defaultLe.Id;
@@ -111,7 +113,7 @@ public sealed class CreateSiteCommandHandler : IRequestHandler<CreateSiteCommand
                     {
                         TenantId = tenantId.Value,
                         LegalEntityId = leId,
-                        Name = "Main Business Unit"
+                        Name = "Main Business Unit",
                     };
                     await _businessUnitRepository.AddAsync(defaultBu, ct);
                     buId = defaultBu.Id;
@@ -122,7 +124,7 @@ public sealed class CreateSiteCommandHandler : IRequestHandler<CreateSiteCommand
                     TenantId = tenantId.Value,
                     BusinessUnitId = buId,
                     Name = "Main Branch",
-                    TimeZone = request.TimeZone ?? "UTC"
+                    TimeZone = request.TimeZone ?? "UTC",
                 };
                 await _branchRepository.AddAsync(defaultBranch, ct);
                 resolvedBranchId = defaultBranch.Id;

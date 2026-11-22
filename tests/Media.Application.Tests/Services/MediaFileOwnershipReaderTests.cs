@@ -24,7 +24,9 @@ namespace Media.Application.Tests.Services;
 /// </summary>
 public sealed class MediaFileOwnershipReaderTests
 {
-    private readonly IRepository<MediaFile, Guid> _mediaFiles = Substitute.For<IRepository<MediaFile, Guid>>();
+    private readonly IRepository<MediaFile, Guid> _mediaFiles = Substitute.For<
+        IRepository<MediaFile, Guid>
+    >();
     private readonly MediaFileOwnershipReader _reader;
 
     public MediaFileOwnershipReaderTests()
@@ -39,14 +41,17 @@ public sealed class MediaFileOwnershipReaderTests
         // shape a consumer's owner-pair check can ever accept.
         var fileId = Guid.NewGuid();
         var ownerId = Guid.NewGuid();
-        _mediaFiles.GetByIdAsync(fileId, Arg.Any<CancellationToken>())
-            .Returns(new MediaFile
-            {
-                Id = fileId,
-                OwnerEntityTypeKey = "hrms.staff-member",
-                OwnerEntityId = ownerId,
-                ContentType = "image/png",
-            });
+        _mediaFiles
+            .GetByIdAsync(fileId, Arg.Any<CancellationToken>())
+            .Returns(
+                new MediaFile
+                {
+                    Id = fileId,
+                    OwnerEntityTypeKey = "hrms.staff-member",
+                    OwnerEntityId = ownerId,
+                    ContentType = "image/png",
+                }
+            );
 
         // Act
         var descriptor = await _reader.GetAsync(fileId, CancellationToken.None);
@@ -66,20 +71,26 @@ public sealed class MediaFileOwnershipReaderTests
         // filter's "TenantId == null" disjunct. Surfacing the null pair honestly is what lets
         // the consumer refuse it: a null owner can never equal the record being edited.
         var fileId = Guid.NewGuid();
-        _mediaFiles.GetByIdAsync(fileId, Arg.Any<CancellationToken>())
-            .Returns(new MediaFile
-            {
-                Id = fileId,
-                OwnerEntityTypeKey = null,
-                OwnerEntityId = null,
-                ContentType = "image/png",
-                TenantId = null,
-            });
+        _mediaFiles
+            .GetByIdAsync(fileId, Arg.Any<CancellationToken>())
+            .Returns(
+                new MediaFile
+                {
+                    Id = fileId,
+                    OwnerEntityTypeKey = null,
+                    OwnerEntityId = null,
+                    ContentType = "image/png",
+                    TenantId = null,
+                }
+            );
 
         var descriptor = await _reader.GetAsync(fileId, CancellationToken.None);
 
-        descriptor.Should().NotBeNull(
-            "a visible file must still be described — it is the consumer's owner-pair check that refuses it, not this reader");
+        descriptor
+            .Should()
+            .NotBeNull(
+                "a visible file must still be described — it is the consumer's owner-pair check that refuses it, not this reader"
+            );
         descriptor!.OwnerEntityTypeKey.Should().BeNull();
         descriptor.OwnerEntityId.Should().BeNull();
     }
@@ -91,12 +102,15 @@ public sealed class MediaFileOwnershipReaderTests
         // ambient tenant filter / soft-delete predicate hides. The port's contract is that
         // those two are indistinguishable to the caller, so this method must not try to tell
         // them apart or report which it was.
-        _mediaFiles.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _mediaFiles
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns((MediaFile?)null);
 
         var descriptor = await _reader.GetAsync(Guid.NewGuid(), CancellationToken.None);
 
-        descriptor.Should().BeNull("the consumer must fail closed, and gets nothing to distinguish on");
+        descriptor
+            .Should()
+            .BeNull("the consumer must fail closed, and gets nothing to distinguish on");
     }
 
     [Fact]
@@ -108,7 +122,8 @@ public sealed class MediaFileOwnershipReaderTests
         // every assertion above green while quietly widening what a caller can see, so the
         // absence of those calls is asserted rather than assumed.
         var fileId = Guid.NewGuid();
-        _mediaFiles.GetByIdAsync(fileId, Arg.Any<CancellationToken>())
+        _mediaFiles
+            .GetByIdAsync(fileId, Arg.Any<CancellationToken>())
             .Returns(new MediaFile { Id = fileId, ContentType = "application/pdf" });
 
         await _reader.GetAsync(fileId, CancellationToken.None);

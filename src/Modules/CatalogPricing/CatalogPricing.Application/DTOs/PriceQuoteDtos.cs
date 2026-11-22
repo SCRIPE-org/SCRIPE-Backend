@@ -1,4 +1,4 @@
-﻿using CatalogPricing.Domain.Entities;
+using CatalogPricing.Domain.Entities;
 
 namespace CatalogPricing.Application.DTOs;
 
@@ -13,8 +13,8 @@ public sealed record CalculatePriceQuoteRequest(
     DateTime RequestedStartUtc,
     DateTime RequestedEndUtc,
     string CurrencyCode,
-    DateTime ExpiresAtUtc,
-    string IdempotencyKey);
+    DateTime ExpiresAtUtc
+);
 
 /// <summary>
 /// Represents the PriceQuoteLineResponse type.
@@ -23,7 +23,8 @@ public sealed record PriceQuoteLineResponse(
     string Description,
     PriceQuoteLineType LineType,
     decimal Amount,
-    int SortOrder);
+    int SortOrder
+);
 
 /// <summary>
 /// Represents the PriceQuoteTraceResponse type.
@@ -32,7 +33,8 @@ public sealed record PriceQuoteTraceResponse(
     string Tier,
     bool Applied,
     string Reason,
-    decimal? Amount);
+    decimal? Amount
+);
 
 /// <summary>
 /// Represents the PriceQuoteResponse type.
@@ -56,15 +58,13 @@ public sealed record PriceQuoteResponse(
     DateTime ExpiresAtUtc,
     IReadOnlyList<PriceQuoteLineResponse> Lines,
     IReadOnlyList<PriceQuoteTraceResponse> Trace,
-    bool WasIdempotentReplay);
+    bool WasIdempotentReplay
+);
 
 /// <summary>
 /// Represents the OverridePriceQuoteRequest type.
 /// </summary>
-public sealed record OverridePriceQuoteRequest(
-    decimal AdjustmentAmount,
-    string Reason,
-    string IdempotencyKey);
+public sealed record OverridePriceQuoteRequest(decimal AdjustmentAmount, string Reason);
 
 /// <summary>
 /// Represents the PriceQuoteOverrideResponse type.
@@ -77,4 +77,5 @@ public sealed record PriceQuoteOverrideResponse(
     decimal OverriddenGrandTotal,
     string Reason,
     DateTime AppliedAtUtc,
-    bool WasIdempotentReplay);
+    bool WasIdempotentReplay
+);

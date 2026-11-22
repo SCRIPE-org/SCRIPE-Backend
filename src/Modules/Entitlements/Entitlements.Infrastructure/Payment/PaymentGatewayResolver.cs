@@ -1,14 +1,13 @@
-
-using Core.Application.Abstractions.Payment;
-using Core.Domain.Enums;
-using Entitlements.Domain.Interfaces;
-using Entitlements.Application.Abstractions;
-using Core.Application.Abstractions;
 using System.Security.Cryptography;
+using Core.Application.Abstractions;
+using Core.Application.Abstractions.Payment;
+using Core.Application.Common;
+using Core.Domain.Enums;
+using Entitlements.Application.Abstractions;
+using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Core.Application.Common;
 
 namespace Entitlements.Infrastructure.Payment;
 
@@ -35,7 +34,8 @@ public class PaymentGatewayResolver : IPaymentGatewayResolver
         IOptions<PaymobSettings> paymobSettings,
         ITenantPaymentGatewayContext tenantGatewayContext,
         IIdEncryptionService encryptionService,
-        ILogger<PaymentGatewayResolver> logger)
+        ILogger<PaymentGatewayResolver> logger
+    )
     {
         _services = services;
         _gatewaySettings = gatewaySettings.Value;
@@ -48,10 +48,14 @@ public class PaymentGatewayResolver : IPaymentGatewayResolver
     }
 
     /// <inheritdoc />
-    public PaymentGatewayType DefaultGatewayType => Enum.TryParse<PaymentGatewayType>(
-        _gatewaySettings.DefaultGateway, ignoreCase: true, out var result)
-        ? result
-        : PaymentGatewayType.Paymob;
+    public PaymentGatewayType DefaultGatewayType =>
+        Enum.TryParse<PaymentGatewayType>(
+            _gatewaySettings.DefaultGateway,
+            ignoreCase: true,
+            out var result
+        )
+            ? result
+            : PaymentGatewayType.Paymob;
 
     /// <inheritdoc />
     public IPaymentGateway Resolve(PaymentGatewayType gatewayType)
@@ -62,21 +66,26 @@ public class PaymentGatewayResolver : IPaymentGatewayResolver
             PaymentGatewayType.PayPal => "PayPal",
             PaymentGatewayType.Paymob => "Paymob",
             PaymentGatewayType.Manual => throw new InvalidOperationException(
-                "Manual payment gateway does not support automated payment operations."),
-            _ => throw new InvalidOperationException($"Unknown payment gateway type: {gatewayType}"),
+                "Manual payment gateway does not support automated payment operations."
+            ),
+            _ => throw new InvalidOperationException(
+                $"Unknown payment gateway type: {gatewayType}"
+            ),
         };
 
         if (!IsEnabled(gatewayType))
         {
             throw new InvalidOperationException(
-                $"Payment gateway '{key}' is not enabled. Enable it in appsettings.json.");
+                $"Payment gateway '{key}' is not enabled. Enable it in appsettings.json."
+            );
         }
 
         var gateway = _services.GetKeyedService<IPaymentGateway>(key);
         if (gateway is null)
         {
             throw new InvalidOperationException(
-                $"Payment gateway '{key}' is registered but could not be resolved from DI.");
+                $"Payment gateway '{key}' is registered but could not be resolved from DI."
+            );
         }
 
         _logger.LogDebug("Resolved payment gateway: {GatewayName}", gateway.GatewayName);
@@ -84,7 +93,10 @@ public class PaymentGatewayResolver : IPaymentGatewayResolver
     }
 
     /// <inheritdoc />
-    public async Task<IPaymentGateway> ResolveForTenantAsync(Guid tenantId, CancellationToken ct = default)
+    public async Task<IPaymentGateway> ResolveForTenantAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
     {
         if (!_gatewaySettings.AllowTenantOverride)
             return Resolve(DefaultGatewayType);
@@ -111,7 +123,9 @@ public class PaymentGatewayResolver : IPaymentGatewayResolver
 
             // Find a matching configured gateway
             var selectedConfig = preferredGateway.HasValue
-                ? tenantGateways.FirstOrDefault(g => g.Gateway == preferredGateway.Value && g.IsEnabled)
+                ? tenantGateways.FirstOrDefault(g =>
+                    g.Gateway == preferredGateway.Value && g.IsEnabled
+                )
                 : tenantGateways.FirstOrDefault(g => g.IsEnabled);
 
             if (selectedConfig is not null && IsEnabled(selectedConfig.Gateway))
@@ -120,21 +134,32 @@ public class PaymentGatewayResolver : IPaymentGatewayResolver
                 {
                     // Decrypt credentials
                     var decryptedApiKey = !string.IsNullOrEmpty(selectedConfig.EncryptedApiKey)
-                        ? _encryptionService.DecryptString(selectedConfig.EncryptedApiKey) : string.Empty;
-                    var decryptedSecretKey = !string.IsNullOrEmpty(selectedConfig.EncryptedSecretKey)
-                        ? _encryptionService.DecryptString(selectedConfig.EncryptedSecretKey) : string.Empty;
-                    var decryptedWebhookSecret = !string.IsNullOrEmpty(selectedConfig.EncryptedWebhookSecret)
-                        ? _encryptionService.DecryptString(selectedConfig.EncryptedWebhookSecret) : string.Empty;
+                        ? _encryptionService.DecryptString(selectedConfig.EncryptedApiKey)
+                        : string.Empty;
+                    var decryptedSecretKey = !string.IsNullOrEmpty(
+                        selectedConfig.EncryptedSecretKey
+                    )
+                        ? _encryptionService.DecryptString(selectedConfig.EncryptedSecretKey)
+                        : string.Empty;
+                    var decryptedWebhookSecret = !string.IsNullOrEmpty(
+                        selectedConfig.EncryptedWebhookSecret
+                    )
+                        ? _encryptionService.DecryptString(selectedConfig.EncryptedWebhookSecret)
+                        : string.Empty;
 
-                    _logger.LogInformation("Using tenant-provided gateway credentials for {GatewayType} (Tenant: {TenantId})",
-                        selectedConfig.Gateway, tenantId);
+                    _logger.LogInformation(
+                        "Using tenant-provided gateway credentials for {GatewayType} (Tenant: {TenantId})",
+                        selectedConfig.Gateway,
+                        tenantId
+                    );
 
                     // Inject into the scoped context so HTTP clients can pick it up
                     _tenantGatewayContext.SetOverride(
                         selectedConfig.Gateway,
                         decryptedApiKey,
                         decryptedSecretKey,
-                        decryptedWebhookSecret);
+                        decryptedWebhookSecret
+                    );
 
                     return Resolve(selectedConfig.Gateway);
                 }
@@ -143,9 +168,12 @@ public class PaymentGatewayResolver : IPaymentGatewayResolver
                     // A stale key rotation or corrupted row must not crash every payment
                     // operation routed through this resolver — fall through to the platform
                     // default gateway below instead of throwing.
-                    _logger.LogWarning(ex,
+                    _logger.LogWarning(
+                        ex,
                         "Failed to decrypt tenant-provided gateway credentials for {GatewayType} (Tenant: {TenantId}); falling back to platform defaults",
-                        selectedConfig.Gateway, tenantId);
+                        selectedConfig.Gateway,
+                        tenantId
+                    );
                 }
             }
         }
@@ -161,14 +189,18 @@ public class PaymentGatewayResolver : IPaymentGatewayResolver
             {
                 _logger.LogDebug(
                     "Tenant {TenantId} has gateway override: {Gateway}",
-                    tenantId, activeSub.PaymentGateway);
+                    tenantId,
+                    activeSub.PaymentGateway
+                );
 
                 if (IsEnabled(activeSub.PaymentGateway))
                     return Resolve(activeSub.PaymentGateway);
 
                 _logger.LogWarning(
                     "Tenant {TenantId} gateway override {Gateway} is disabled, falling back to default",
-                    tenantId, activeSub.PaymentGateway);
+                    tenantId,
+                    activeSub.PaymentGateway
+                );
             }
         }
 
@@ -194,12 +226,13 @@ public class PaymentGatewayResolver : IPaymentGatewayResolver
     }
 
     /// <inheritdoc />
-    public bool IsEnabled(PaymentGatewayType gatewayType) => gatewayType switch
-    {
-        PaymentGatewayType.Stripe => _stripeSettings.Enabled,
-        PaymentGatewayType.PayPal => _paypalSettings.Enabled && _gatewaySettings.PayPalEnabled,
-        PaymentGatewayType.Paymob => _paymobSettings.Enabled && _gatewaySettings.PaymobEnabled,
-        PaymentGatewayType.Manual => true,
-        _ => false,
-    };
+    public bool IsEnabled(PaymentGatewayType gatewayType) =>
+        gatewayType switch
+        {
+            PaymentGatewayType.Stripe => _stripeSettings.Enabled,
+            PaymentGatewayType.PayPal => _paypalSettings.Enabled && _gatewaySettings.PayPalEnabled,
+            PaymentGatewayType.Paymob => _paymobSettings.Enabled && _gatewaySettings.PaymobEnabled,
+            PaymentGatewayType.Manual => true,
+            _ => false,
+        };
 }

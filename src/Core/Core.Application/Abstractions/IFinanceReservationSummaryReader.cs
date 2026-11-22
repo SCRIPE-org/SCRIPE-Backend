@@ -13,7 +13,8 @@ public sealed record FinanceReservationSummary(
     decimal TotalAmount,
     decimal PaidAmount,
     decimal OutstandingAmount,
-    string Status);
+    string Status
+);
 
 /// <summary>
 /// Cross-module read access to Finance receivables for a reservation.
@@ -23,5 +24,6 @@ public interface IFinanceReservationSummaryReader
     Task<Result<FinanceReservationSummary?>> GetSummaryByReservationIdAsync(
         Guid tenantId,
         Guid reservationId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

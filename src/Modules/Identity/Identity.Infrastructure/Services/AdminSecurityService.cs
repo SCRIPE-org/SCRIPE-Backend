@@ -10,6 +10,7 @@ namespace Identity.Infrastructure.Services;
 /// </summary>
 public sealed class AdminSecurityService : IAdminSecurityService
 {
+    /// <inheritdoc />
     public TokenGenerationModel ExtractTokenData(Admin admin)
     {
         // GetWithRolesAsync projection already filters:
@@ -24,9 +25,7 @@ public sealed class AdminSecurityService : IAdminSecurityService
         var roles = activeRoles.Select(ar => ar.Role.Code).Distinct().ToList();
 
         // Extract permissions (RolePermissions already filtered !IsDeleted at DB level)
-        var rolePermissions = activeRoles
-            .SelectMany(ar => ar.Role.RolePermissions)
-            .ToList();
+        var rolePermissions = activeRoles.SelectMany(ar => ar.Role.RolePermissions).ToList();
 
         // Get primary role using Priority (higher = more important)
         var primaryAdminRole = activeRoles
@@ -38,28 +37,70 @@ public sealed class AdminSecurityService : IAdminSecurityService
         // Fallback: Admin.TenantId (for admins created before the TenantId fix)
         var tenantId = primaryAdminRole?.TenantId ?? admin.TenantId;
 
-        var isSystemProtectedAdmin = admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null;
+        var isSystemProtectedAdmin =
+            admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null;
 
         // Defense-in-depth: For tenant-scoped admins, enforce strict tenant entitlement intersection.
         // A tenant-scoped admin cannot possess permissions beyond what their tenant is entitled to.
         // If tenant has no permissions (empty or null), effective permissions evaluate to empty (fail closed).
         if (tenantId.HasValue && !isSystemProtectedAdmin)
         {
-            var allowedPermissionIds = admin.Tenant?.TenantPermissions?
-                .Where(tp => !tp.IsDeleted && tp.IsActive)
-                .Select(tp => tp.PermissionId)
-                .ToHashSet() ?? [];
+            var allowedPermissionIds =
+                admin
+                    .Tenant?.TenantPermissions?.Where(tp => !tp.IsDeleted && tp.IsActive)
+                    .Select(tp => tp.PermissionId)
+                    .ToHashSet()
+                ?? [];
 
             rolePermissions = rolePermissions
                 .Where(rp => allowedPermissionIds.Contains(rp.PermissionId))
                 .ToList();
         }
 
-        var permissions = rolePermissions
+        var permissionSet = rolePermissions
             .Select(rp => $"{rp.Permission.Resource}.{rp.Permission.Action}")
-            .Distinct()
-            .ToList();
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+        if (admin.ActiveDelegatedPermissions is { Count: > 0 })
+        {
+            HashSet<string>? tenantAllowedCodes =
+                tenantId.HasValue && !isSystemProtectedAdmin
+                    ? (
+                        admin
+                            .Tenant?.TenantPermissions?.Where(tp =>
+                                !tp.IsDeleted
+                                && tp.IsActive
+                                && tp.Permission != null
+                                && !tp.Permission.PlatformOnly
+                            )
+                            .Select(tp => $"{tp.Permission!.Resource}.{tp.Permission.Action}")
+                            .ToHashSet(StringComparer.OrdinalIgnoreCase)
+                        ?? []
+                    )
+                    : null;
+
+            foreach (var delegated in admin.ActiveDelegatedPermissions)
+            {
+                if (
+                    !string.IsNullOrWhiteSpace(delegated)
+                    && delegated != "*"
+                    && !delegated.EndsWith(".*", StringComparison.Ordinal)
+                )
+                {
+                    var trimmed = delegated.Trim();
+                    if (tenantAllowedCodes != null && !tenantAllowedCodes.Contains(trimmed))
+                    {
+                        continue;
+                    }
+
+                    permissionSet.Add(trimmed);
+                }
+            }
+        }
+
+        AdminPermissionCache.RecordDelegationBoundary(admin.Id, admin.NearestDelegationBoundaryUtc);
+
+        var permissions = permissionSet.ToList();
         // For hierarchy path, find highest priority role with InheritToChildren = true
         string? hierarchyPath = null;
         var hierarchyRole = activeRoles
@@ -131,7 +172,9 @@ public sealed class AdminSecurityService : IAdminSecurityService
             HierarchyPath: hierarchyPath,
             RestrictedFields: restrictedFields,
             PermissionScopes: permissionScopes,
-            IsSystemProtectedAdmin: admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null
+            IsSystemProtectedAdmin: admin.IsProtected
+                && admin.IsSuperAdmin
+                && admin.TenantId == null
         );
     }
 

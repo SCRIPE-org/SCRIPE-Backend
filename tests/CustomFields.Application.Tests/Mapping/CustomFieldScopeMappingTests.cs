@@ -14,10 +14,9 @@ public sealed class CustomFieldScopeMappingTests
     {
         var codec = Substitute.For<ISecureIdCodec>();
         codec.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
-        _mapper = new AstraFlowObjectMapper(new IObjectMappingRule[]
-        {
-            new CustomFieldMappingRule(new SecureIdMapper(codec)),
-        });
+        _mapper = new AstraFlowObjectMapper(
+            new IObjectMappingRule[] { new CustomFieldMappingRule(new SecureIdMapper(codec)) }
+        );
     }
 
     [Theory]
@@ -27,7 +26,8 @@ public sealed class CustomFieldScopeMappingTests
     public void Map_ShouldDeriveScopeAndDeprecatedIsGlobal_FromTheSourceColumns(
         bool hasTenant,
         bool isGloballyAvailable,
-        CustomFieldScope expectedScope)
+        CustomFieldScope expectedScope
+    )
     {
         var entity = new Entity
         {

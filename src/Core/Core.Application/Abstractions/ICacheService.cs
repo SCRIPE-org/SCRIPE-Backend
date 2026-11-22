@@ -34,6 +34,17 @@ public interface ICacheService
     )
         where T : class;
 
+    /// <summary>Atomically stores and returns the maximum of the existing and supplied value.</summary>
+    Task<long> SetMaxAsync(
+        string key,
+        long value,
+        TimeSpan? expiration = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>Reads a numeric value written through <see cref="SetMaxAsync"/>.</summary>
+    Task<long?> GetLongAsync(string key, CancellationToken ct = default);
+
     /// <summary>
     /// Remove a value from cache.
     /// </summary>

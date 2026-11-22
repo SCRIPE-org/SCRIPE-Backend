@@ -1,7 +1,7 @@
-using PartyKernel.Domain.Entities;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using PartyKernel.Domain.Entities;
 using PartyKernel.Infrastructure.Persistence.Entities;
 
 namespace PartyKernel.Infrastructure.Persistence;
@@ -16,12 +16,11 @@ public abstract class PartyKernelDbContext : BaseDbContext
     protected override bool IncludeOutboxInMigrations => true;
 
     public PartyKernelDbContext(
-    DbContextOptions options,
-    DatabaseOptions databaseOptions,
-    ICurrentUser? currentUser = null)
-    : base(options, databaseOptions, currentUser)
-    {
-    }
+        DbContextOptions options,
+        DatabaseOptions databaseOptions,
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 
     /// <summary>
     /// The logical module name used for schema and connection resolution.
@@ -37,9 +36,12 @@ public abstract class PartyKernelDbContext : BaseDbContext
     // public DbSet<{Entity}> {Entities} => Set<{Entity}>();
     public DbSet<Party> Parties => Set<Party>();
     public DbSet<PartyTenantUsage> PartyTenantUsages => Set<PartyTenantUsage>();
-    public DbSet<PartyPersonCreateReceipt> PartyPersonCreateReceipts => Set<PartyPersonCreateReceipt>();
-    public DbSet<PartyOrganizationCreateReceipt> PartyOrganizationCreateReceipts => Set<PartyOrganizationCreateReceipt>();
-    public DbSet<ContactPointCreateReceipt> ContactPointCreateReceipts => Set<ContactPointCreateReceipt>();
+    public DbSet<PartyPersonCreateReceipt> PartyPersonCreateReceipts =>
+        Set<PartyPersonCreateReceipt>();
+    public DbSet<PartyOrganizationCreateReceipt> PartyOrganizationCreateReceipts =>
+        Set<PartyOrganizationCreateReceipt>();
+    public DbSet<ContactPointCreateReceipt> ContactPointCreateReceipts =>
+        Set<ContactPointCreateReceipt>();
     public DbSet<PartyPerson> PartyPeople => Set<PartyPerson>();
     public DbSet<PartyOrganization> PartyOrganizations => Set<PartyOrganization>();
     public DbSet<PartyRole> PartyRoles => Set<PartyRole>();
@@ -52,20 +54,48 @@ public abstract class PartyKernelDbContext : BaseDbContext
     /// Index one bounded batch of existing active typed Parties without changing their canonical
     /// rows or audit timestamps. The marker is written in the same database save as the terms.
     /// </summary>
-    public async Task<int> BackfillPartyLookupSearchTermsAsync(int batchSize, CancellationToken cancellationToken = default)
+    public async Task<int> BackfillPartyLookupSearchTermsAsync(
+        int batchSize,
+        CancellationToken cancellationToken = default
+    )
     {
         if (batchSize is < 1 or > 500)
             return 0;
 
-        var roots = await Parties.IgnoreQueryFilters().AsNoTracking()
-            .Where(party => !party.IsDeleted && party.IsActive &&
-                (party.Type == Domain.Enums.PartyType.Person && PartyPeople.IgnoreQueryFilters().Any(person =>
-                    person.PartyId == party.Id && !person.IsDeleted && person.IsActive && person.TenantId == party.TenantId) ||
-                 party.Type == Domain.Enums.PartyType.Organization && PartyOrganizations.IgnoreQueryFilters().Any(organization =>
-                    organization.PartyId == party.Id && !organization.IsDeleted && organization.IsActive && organization.TenantId == party.TenantId)) &&
-                !PartyLookupSearchTerms.IgnoreQueryFilters().Any(term =>
-                    term.PartyId == party.Id && term.FieldKey == PartyLookupSearchCandidateTerms.IndexedMarkerField &&
-                    term.ProfileVersion == PartyLookupSearchCandidateTerms.IndexVersion))
+        var roots = await Parties
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(party =>
+                !party.IsDeleted
+                && party.IsActive
+                && (
+                    party.Type == Domain.Enums.PartyType.Person
+                        && PartyPeople
+                            .IgnoreQueryFilters()
+                            .Any(person =>
+                                person.PartyId == party.Id
+                                && !person.IsDeleted
+                                && person.IsActive
+                                && person.TenantId == party.TenantId
+                            )
+                    || party.Type == Domain.Enums.PartyType.Organization
+                        && PartyOrganizations
+                            .IgnoreQueryFilters()
+                            .Any(organization =>
+                                organization.PartyId == party.Id
+                                && !organization.IsDeleted
+                                && organization.IsActive
+                                && organization.TenantId == party.TenantId
+                            )
+                )
+                && !PartyLookupSearchTerms
+                    .IgnoreQueryFilters()
+                    .Any(term =>
+                        term.PartyId == party.Id
+                        && term.FieldKey == PartyLookupSearchCandidateTerms.IndexedMarkerField
+                        && term.ProfileVersion == PartyLookupSearchCandidateTerms.IndexVersion
+                    )
+            )
             .OrderBy(party => party.Id)
             .Take(batchSize)
             .Select(party => new
@@ -75,8 +105,14 @@ public abstract class PartyKernelDbContext : BaseDbContext
                 party.Type,
                 party.DisplayName,
                 Person = party.Type == Domain.Enums.PartyType.Person
-                    ? PartyPeople.IgnoreQueryFilters()
-                        .Where(person => person.PartyId == party.Id && !person.IsDeleted && person.IsActive && person.TenantId == party.TenantId)
+                    ? PartyPeople
+                        .IgnoreQueryFilters()
+                        .Where(person =>
+                            person.PartyId == party.Id
+                            && !person.IsDeleted
+                            && person.IsActive
+                            && person.TenantId == party.TenantId
+                        )
                         .Select(person => new
                         {
                             person.FullName,
@@ -89,8 +125,14 @@ public abstract class PartyKernelDbContext : BaseDbContext
                         .FirstOrDefault()
                     : null,
                 Organization = party.Type == Domain.Enums.PartyType.Organization
-                    ? PartyOrganizations.IgnoreQueryFilters()
-                        .Where(organization => organization.PartyId == party.Id && !organization.IsDeleted && organization.IsActive && organization.TenantId == party.TenantId)
+                    ? PartyOrganizations
+                        .IgnoreQueryFilters()
+                        .Where(organization =>
+                            organization.PartyId == party.Id
+                            && !organization.IsDeleted
+                            && organization.IsActive
+                            && organization.TenantId == party.TenantId
+                        )
                         .Select(organization => new { organization.LegalName })
                         .FirstOrDefault()
                     : null,
@@ -103,30 +145,88 @@ public abstract class PartyKernelDbContext : BaseDbContext
         var terms = new List<PartyLookupSearchTerm>();
         foreach (var party in roots)
         {
-            AddSearchTerms(terms, party.Id, party.TenantId, party.Type, "display", party.DisplayName);
+            AddSearchTerms(
+                terms,
+                party.Id,
+                party.TenantId,
+                party.Type,
+                "display",
+                party.DisplayName
+            );
             if (party.Person is not null)
             {
-                AddSearchTerms(terms, party.Id, party.TenantId, party.Type, "full", party.Person.FullName);
-                AddSearchTerms(terms, party.Id, party.TenantId, party.Type, "given", party.Person.GivenName);
-                AddSearchTerms(terms, party.Id, party.TenantId, party.Type, "middle", party.Person.MiddleNames);
-                AddSearchTerms(terms, party.Id, party.TenantId, party.Type, "family", party.Person.FamilyName);
-                AddSearchTerms(terms, party.Id, party.TenantId, party.Type, "first", party.Person.FirstName);
-                AddSearchTerms(terms, party.Id, party.TenantId, party.Type, "last", party.Person.LastName);
+                AddSearchTerms(
+                    terms,
+                    party.Id,
+                    party.TenantId,
+                    party.Type,
+                    "full",
+                    party.Person.FullName
+                );
+                AddSearchTerms(
+                    terms,
+                    party.Id,
+                    party.TenantId,
+                    party.Type,
+                    "given",
+                    party.Person.GivenName
+                );
+                AddSearchTerms(
+                    terms,
+                    party.Id,
+                    party.TenantId,
+                    party.Type,
+                    "middle",
+                    party.Person.MiddleNames
+                );
+                AddSearchTerms(
+                    terms,
+                    party.Id,
+                    party.TenantId,
+                    party.Type,
+                    "family",
+                    party.Person.FamilyName
+                );
+                AddSearchTerms(
+                    terms,
+                    party.Id,
+                    party.TenantId,
+                    party.Type,
+                    "first",
+                    party.Person.FirstName
+                );
+                AddSearchTerms(
+                    terms,
+                    party.Id,
+                    party.TenantId,
+                    party.Type,
+                    "last",
+                    party.Person.LastName
+                );
             }
             else if (party.Organization is not null)
             {
-                AddSearchTerms(terms, party.Id, party.TenantId, party.Type, "legal", party.Organization.LegalName);
+                AddSearchTerms(
+                    terms,
+                    party.Id,
+                    party.TenantId,
+                    party.Type,
+                    "legal",
+                    party.Organization.LegalName
+                );
             }
 
-            terms.Add(new PartyLookupSearchTerm
-            {
-                PartyId = party.Id,
-                TenantId = party.TenantId,
-                PartyType = party.Type,
-                FieldKey = PartyLookupSearchCandidateTerms.IndexedMarkerField,
-                ProfileVersion = PartyLookupSearchCandidateTerms.IndexVersion,
-                Term = PartyLookupSearchCandidateTerms.IndexedMarkerTerm,
-            });
+            terms.Add(
+                new PartyLookupSearchTerm
+                {
+                    PartyId = party.Id,
+                    TenantId = party.TenantId,
+                    PartyType = party.Type,
+                    FieldKey = PartyLookupSearchCandidateTerms.IndexedMarkerField,
+                    ProfileVersion = PartyLookupSearchCandidateTerms.IndexVersion,
+                    Term = PartyLookupSearchCandidateTerms.IndexedMarkerTerm,
+                }
+            );
         }
 
         await PartyLookupSearchTerms.AddRangeAsync(terms, cancellationToken);
@@ -141,7 +241,8 @@ public abstract class PartyKernelDbContext : BaseDbContext
 
     public override async Task<int> SaveChangesAsync(
         bool acceptAllChangesOnSuccess,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         await SynchronizePartyLookupSearchTermsAsync(cancellationToken);
         return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
@@ -161,38 +262,63 @@ public abstract class PartyKernelDbContext : BaseDbContext
     private async Task SynchronizePartyLookupSearchTermsAsync(CancellationToken cancellationToken)
     {
         ChangeTracker.DetectChanges();
-        var partyEntries = ChangeTracker.Entries<Party>()
-            .Where(entry => entry.State == EntityState.Added ||
-                (entry.State == EntityState.Modified &&
-                 (entry.Property(party => party.DisplayName).IsModified ||
-                  entry.Property(party => party.Type).IsModified ||
-                  entry.Property(party => party.TenantId).IsModified ||
-                  entry.Property(party => party.IsDeleted).IsModified ||
-                  entry.Property(party => party.IsActive).IsModified)))
+        var partyEntries = ChangeTracker
+            .Entries<Party>()
+            .Where(entry =>
+                entry.State == EntityState.Added
+                || entry.State == EntityState.Deleted
+                || (
+                    entry.State == EntityState.Modified
+                    && (
+                        entry.Property(party => party.DisplayName).IsModified
+                        || entry.Property(party => party.Type).IsModified
+                        || entry.Property(party => party.TenantId).IsModified
+                        || entry.Property(party => party.IsDeleted).IsModified
+                        || entry.Property(party => party.IsActive).IsModified
+                    )
+                )
+            )
             .ToArray();
-        var personEntries = ChangeTracker.Entries<PartyPerson>()
-            .Where(entry => entry.State == EntityState.Added ||
-                (entry.State == EntityState.Modified &&
-                 (entry.Property(person => person.FullName).IsModified ||
-                  entry.Property(person => person.FirstName).IsModified ||
-                  entry.Property(person => person.LastName).IsModified ||
-                  entry.Property(person => person.GivenName).IsModified ||
-                  entry.Property(person => person.MiddleNames).IsModified ||
-                  entry.Property(person => person.FamilyName).IsModified ||
-                  entry.Property(person => person.TenantId).IsModified ||
-                  entry.Property(person => person.IsDeleted).IsModified ||
-                  entry.Property(person => person.IsActive).IsModified)))
+        var personEntries = ChangeTracker
+            .Entries<PartyPerson>()
+            .Where(entry =>
+                entry.State == EntityState.Added
+                || entry.State == EntityState.Deleted
+                || (
+                    entry.State == EntityState.Modified
+                    && (
+                        entry.Property(person => person.FullName).IsModified
+                        || entry.Property(person => person.FirstName).IsModified
+                        || entry.Property(person => person.LastName).IsModified
+                        || entry.Property(person => person.GivenName).IsModified
+                        || entry.Property(person => person.MiddleNames).IsModified
+                        || entry.Property(person => person.FamilyName).IsModified
+                        || entry.Property(person => person.TenantId).IsModified
+                        || entry.Property(person => person.IsDeleted).IsModified
+                        || entry.Property(person => person.IsActive).IsModified
+                    )
+                )
+            )
             .ToArray();
-        var organizationEntries = ChangeTracker.Entries<PartyOrganization>()
-            .Where(entry => entry.State == EntityState.Added ||
-                (entry.State == EntityState.Modified &&
-                 (entry.Property(organization => organization.LegalName).IsModified ||
-                  entry.Property(organization => organization.TenantId).IsModified ||
-                  entry.Property(organization => organization.IsDeleted).IsModified ||
-                  entry.Property(organization => organization.IsActive).IsModified)))
+        var organizationEntries = ChangeTracker
+            .Entries<PartyOrganization>()
+            .Where(entry =>
+                entry.State == EntityState.Added
+                || entry.State == EntityState.Deleted
+                || (
+                    entry.State == EntityState.Modified
+                    && (
+                        entry.Property(organization => organization.LegalName).IsModified
+                        || entry.Property(organization => organization.TenantId).IsModified
+                        || entry.Property(organization => organization.IsDeleted).IsModified
+                        || entry.Property(organization => organization.IsActive).IsModified
+                    )
+                )
+            )
             .ToArray();
 
-        var affectedPartyIds = partyEntries.Select(entry => entry.Entity.Id)
+        var affectedPartyIds = partyEntries
+            .Select(entry => entry.Entity.Id)
             .Concat(personEntries.Select(entry => entry.Entity.PartyId))
             .Concat(organizationEntries.Select(entry => entry.Entity.PartyId))
             .Distinct()
@@ -200,103 +326,216 @@ public abstract class PartyKernelDbContext : BaseDbContext
         if (affectedPartyIds.Length == 0)
             return;
 
-        foreach (var trackedTerm in ChangeTracker.Entries<PartyLookupSearchTerm>()
-                     .Where(entry => affectedPartyIds.Contains(entry.Entity.PartyId))
-                     .ToArray())
+        foreach (
+            var trackedTerm in ChangeTracker
+                .Entries<PartyLookupSearchTerm>()
+                .Where(entry => affectedPartyIds.Contains(entry.Entity.PartyId))
+                .ToArray()
+        )
         {
             trackedTerm.State = EntityState.Detached;
         }
 
-        var existingTerms = await PartyLookupSearchTerms.IgnoreQueryFilters()
+        var existingTerms = await PartyLookupSearchTerms
+            .IgnoreQueryFilters()
             .Where(term => affectedPartyIds.Contains(term.PartyId))
             .ToListAsync(cancellationToken);
         PartyLookupSearchTerms.RemoveRange(existingTerms);
 
-        var trackedPartyIds = ChangeTracker.Entries<Party>()
+        var deletedPartyIds = partyEntries
+            .Where(entry => entry.State == EntityState.Deleted)
+            .Select(entry => entry.Entity.Id)
+            .ToHashSet();
+        var deletedPersonPartyIds = personEntries
+            .Where(entry => entry.State == EntityState.Deleted)
+            .Select(entry => entry.Entity.PartyId)
+            .ToHashSet();
+        var deletedOrganizationPartyIds = organizationEntries
+            .Where(entry => entry.State == EntityState.Deleted)
+            .Select(entry => entry.Entity.PartyId)
+            .ToHashSet();
+
+        var trackedPartyIds = ChangeTracker
+            .Entries<Party>()
             .Where(entry => affectedPartyIds.Contains(entry.Entity.Id))
             .Select(entry => entry.Entity.Id)
             .ToHashSet();
-        var roots = ChangeTracker.Entries<Party>()
+        var roots = ChangeTracker
+            .Entries<Party>()
             .Where(entry => affectedPartyIds.Contains(entry.Entity.Id))
             .ToDictionary(entry => entry.Entity.Id, entry => entry.Entity);
         var missingRootIds = affectedPartyIds.Where(id => !trackedPartyIds.Contains(id)).ToArray();
         if (missingRootIds.Length > 0)
         {
-            foreach (var root in await Parties.IgnoreQueryFilters().AsNoTracking()
-                         .Where(party => missingRootIds.Contains(party.Id))
-                         .ToListAsync(cancellationToken))
+            foreach (
+                var root in await Parties
+                    .IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .Where(party => missingRootIds.Contains(party.Id))
+                    .ToListAsync(cancellationToken)
+            )
                 roots[root.Id] = root;
         }
 
-        var trackedPersonPartyIds = ChangeTracker.Entries<PartyPerson>()
+        var trackedPersonPartyIds = ChangeTracker
+            .Entries<PartyPerson>()
             .Where(entry => affectedPartyIds.Contains(entry.Entity.PartyId))
             .Select(entry => entry.Entity.PartyId)
             .ToHashSet();
-        var people = ChangeTracker.Entries<PartyPerson>()
+        var people = ChangeTracker
+            .Entries<PartyPerson>()
             .Where(entry => affectedPartyIds.Contains(entry.Entity.PartyId))
             .GroupBy(entry => entry.Entity.PartyId)
             .ToDictionary(group => group.Key, group => group.First().Entity);
-        var missingPersonIds = affectedPartyIds.Where(id => !trackedPersonPartyIds.Contains(id)).ToArray();
+        var missingPersonIds = affectedPartyIds
+            .Where(id => !trackedPersonPartyIds.Contains(id))
+            .ToArray();
         if (missingPersonIds.Length > 0)
         {
-            foreach (var person in await PartyPeople.IgnoreQueryFilters().AsNoTracking()
-                         .Where(profile => missingPersonIds.Contains(profile.PartyId))
-                         .ToListAsync(cancellationToken))
+            foreach (
+                var person in await PartyPeople
+                    .IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .Where(profile => missingPersonIds.Contains(profile.PartyId))
+                    .ToListAsync(cancellationToken)
+            )
                 people[person.PartyId] = person;
         }
 
-        var trackedOrganizationPartyIds = ChangeTracker.Entries<PartyOrganization>()
+        var trackedOrganizationPartyIds = ChangeTracker
+            .Entries<PartyOrganization>()
             .Where(entry => affectedPartyIds.Contains(entry.Entity.PartyId))
             .Select(entry => entry.Entity.PartyId)
             .ToHashSet();
-        var organizations = ChangeTracker.Entries<PartyOrganization>()
+        var organizations = ChangeTracker
+            .Entries<PartyOrganization>()
             .Where(entry => affectedPartyIds.Contains(entry.Entity.PartyId))
             .GroupBy(entry => entry.Entity.PartyId)
             .ToDictionary(group => group.Key, group => group.First().Entity);
-        var missingOrganizationIds = affectedPartyIds.Where(id => !trackedOrganizationPartyIds.Contains(id)).ToArray();
+        var missingOrganizationIds = affectedPartyIds
+            .Where(id => !trackedOrganizationPartyIds.Contains(id))
+            .ToArray();
         if (missingOrganizationIds.Length > 0)
         {
-            foreach (var organization in await PartyOrganizations.IgnoreQueryFilters().AsNoTracking()
-                         .Where(profile => missingOrganizationIds.Contains(profile.PartyId))
-                         .ToListAsync(cancellationToken))
+            foreach (
+                var organization in await PartyOrganizations
+                    .IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .Where(profile => missingOrganizationIds.Contains(profile.PartyId))
+                    .ToListAsync(cancellationToken)
+            )
                 organizations[organization.PartyId] = organization;
         }
 
         var terms = new List<PartyLookupSearchTerm>();
         foreach (var partyId in affectedPartyIds)
         {
-            if (!roots.TryGetValue(partyId, out var party) ||
-                party.IsDeleted || !party.IsActive ||
-                party.Type is not (Domain.Enums.PartyType.Person or Domain.Enums.PartyType.Organization))
+            if (
+                deletedPartyIds.Contains(partyId)
+                || !roots.TryGetValue(partyId, out var party)
+                || party.IsDeleted
+                || !party.IsActive
+                || party.Type
+                    is not (Domain.Enums.PartyType.Person or Domain.Enums.PartyType.Organization)
+            )
                 continue;
 
-            AddSearchTerms(terms, party.Id, party.TenantId, party.Type, "display", party.DisplayName);
-            if (party.Type == Domain.Enums.PartyType.Person && people.TryGetValue(partyId, out var person) &&
-                !person.IsDeleted && person.IsActive && person.TenantId == party.TenantId)
+            AddSearchTerms(
+                terms,
+                party.Id,
+                party.TenantId,
+                party.Type,
+                "display",
+                party.DisplayName
+            );
+            if (
+                party.Type == Domain.Enums.PartyType.Person
+                && !deletedPersonPartyIds.Contains(partyId)
+                && people.TryGetValue(partyId, out var person)
+                && !person.IsDeleted
+                && person.IsActive
+                && person.TenantId == party.TenantId
+            )
             {
-                AddSearchTerms(terms, party.Id, party.TenantId, party.Type, "full", person.FullName);
-                AddSearchTerms(terms, party.Id, party.TenantId, party.Type, "given", person.GivenName);
-                AddSearchTerms(terms, party.Id, party.TenantId, party.Type, "middle", person.MiddleNames);
-                AddSearchTerms(terms, party.Id, party.TenantId, party.Type, "family", person.FamilyName);
-                AddSearchTerms(terms, party.Id, party.TenantId, party.Type, "first", person.FirstName);
-                AddSearchTerms(terms, party.Id, party.TenantId, party.Type, "last", person.LastName);
+                AddSearchTerms(
+                    terms,
+                    party.Id,
+                    party.TenantId,
+                    party.Type,
+                    "full",
+                    person.FullName
+                );
+                AddSearchTerms(
+                    terms,
+                    party.Id,
+                    party.TenantId,
+                    party.Type,
+                    "given",
+                    person.GivenName
+                );
+                AddSearchTerms(
+                    terms,
+                    party.Id,
+                    party.TenantId,
+                    party.Type,
+                    "middle",
+                    person.MiddleNames
+                );
+                AddSearchTerms(
+                    terms,
+                    party.Id,
+                    party.TenantId,
+                    party.Type,
+                    "family",
+                    person.FamilyName
+                );
+                AddSearchTerms(
+                    terms,
+                    party.Id,
+                    party.TenantId,
+                    party.Type,
+                    "first",
+                    person.FirstName
+                );
+                AddSearchTerms(
+                    terms,
+                    party.Id,
+                    party.TenantId,
+                    party.Type,
+                    "last",
+                    person.LastName
+                );
             }
-            else if (party.Type == Domain.Enums.PartyType.Organization &&
-                     organizations.TryGetValue(partyId, out var organization) &&
-                     !organization.IsDeleted && organization.IsActive && organization.TenantId == party.TenantId)
+            else if (
+                party.Type == Domain.Enums.PartyType.Organization
+                && !deletedOrganizationPartyIds.Contains(partyId)
+                && organizations.TryGetValue(partyId, out var organization)
+                && !organization.IsDeleted
+                && organization.IsActive
+                && organization.TenantId == party.TenantId
+            )
             {
-                AddSearchTerms(terms, party.Id, party.TenantId, party.Type, "legal", organization.LegalName);
+                AddSearchTerms(
+                    terms,
+                    party.Id,
+                    party.TenantId,
+                    party.Type,
+                    "legal",
+                    organization.LegalName
+                );
             }
 
-            terms.Add(new PartyLookupSearchTerm
-            {
-                PartyId = party.Id,
-                TenantId = party.TenantId,
-                PartyType = party.Type,
-                FieldKey = PartyLookupSearchCandidateTerms.IndexedMarkerField,
-                ProfileVersion = PartyLookupSearchCandidateTerms.IndexVersion,
-                Term = PartyLookupSearchCandidateTerms.IndexedMarkerTerm,
-            });
+            terms.Add(
+                new PartyLookupSearchTerm
+                {
+                    PartyId = party.Id,
+                    TenantId = party.TenantId,
+                    PartyType = party.Type,
+                    FieldKey = PartyLookupSearchCandidateTerms.IndexedMarkerField,
+                    ProfileVersion = PartyLookupSearchCandidateTerms.IndexVersion,
+                    Term = PartyLookupSearchCandidateTerms.IndexedMarkerTerm,
+                }
+            );
         }
 
         PartyLookupSearchTerms.AddRange(terms);
@@ -308,21 +547,24 @@ public abstract class PartyKernelDbContext : BaseDbContext
         Guid? tenantId,
         Domain.Enums.PartyType partyType,
         string fieldKey,
-        string? value)
+        string? value
+    )
     {
         foreach (var profile in PartyLookupSearchCandidateTerms.BuildVersionedIndexTerms(value))
         {
             foreach (var term in profile.Terms)
             {
-                destination.Add(new PartyLookupSearchTerm
-                {
-                    PartyId = partyId,
-                    TenantId = tenantId,
-                    PartyType = partyType,
-                    FieldKey = fieldKey,
-                    ProfileVersion = profile.Version,
-                    Term = term,
-                });
+                destination.Add(
+                    new PartyLookupSearchTerm
+                    {
+                        PartyId = partyId,
+                        TenantId = tenantId,
+                        PartyType = partyType,
+                        FieldKey = fieldKey,
+                        ProfileVersion = profile.Version,
+                        Term = term,
+                    }
+                );
             }
         }
     }

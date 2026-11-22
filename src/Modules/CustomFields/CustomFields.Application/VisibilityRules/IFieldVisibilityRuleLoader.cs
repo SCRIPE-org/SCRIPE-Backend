@@ -36,5 +36,6 @@ public interface IFieldVisibilityRuleLoader
     Task<IReadOnlyList<FieldVisibilityRuleInput>> LoadAsync(
         IReadOnlyList<CustomField> definitions,
         IReadOnlyDictionary<Guid, FieldVersion>? versionsByDefinitionId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

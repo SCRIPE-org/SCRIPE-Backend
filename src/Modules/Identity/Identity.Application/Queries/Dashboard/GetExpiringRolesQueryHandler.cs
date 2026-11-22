@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Dashboard;
@@ -19,7 +19,8 @@ public sealed class GetExpiringRolesQueryHandler
     /// </summary>
     public GetExpiringRolesQueryHandler(
         IAdminRepository adminRepository,
-        IDataScopeService dataScopeService)
+        IDataScopeService dataScopeService
+    )
     {
         _adminRepository = adminRepository;
         _dataScopeService = dataScopeService;
@@ -30,14 +31,16 @@ public sealed class GetExpiringRolesQueryHandler
     /// </summary>
     public async Task<Result<IReadOnlyList<ExpiringRoleAlert>>> Handle(
         GetExpiringRolesQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var withinDays = Math.Clamp(request.WithinDays, 0, 365);
         var tenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("dashboard.view", ct);
         var expiringRoles = await _adminRepository.GetExpiringRoleAssignmentsAsync(
             tenantIds,
             withinDays,
-            ct);
+            ct
+        );
         var now = DateTime.UtcNow;
 
         var alerts = expiringRoles
@@ -46,7 +49,8 @@ public sealed class GetExpiringRolesQueryHandler
                 role.RoleName,
                 role.ExpiresAt,
                 Math.Max(0, (int)Math.Ceiling((role.ExpiresAt - now).TotalDays)),
-                role.TenantName))
+                role.TenantName
+            ))
             .ToList();
 
         return Result.Success<IReadOnlyList<ExpiringRoleAlert>>(alerts);

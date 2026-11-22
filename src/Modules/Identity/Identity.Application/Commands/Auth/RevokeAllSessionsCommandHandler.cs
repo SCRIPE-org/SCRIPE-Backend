@@ -1,38 +1,47 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
+using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Auth;
 
-
 /// <summary>
 /// Handler for RevokeAllSessionsCommand
 /// </summary>
-public sealed class RevokeAllSessionsCommandHandler : IRequestHandler<RevokeAllSessionsCommand, Result<int>>
+public sealed class RevokeAllSessionsCommandHandler
+    : IRequestHandler<RevokeAllSessionsCommand, Result<int>>
 {
     private readonly IRefreshTokenRepository _tokenRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly IAccountRevocationCache _revocationCache;
+    private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RevokeAllSessionsCommandHandler"/> class.
+    /// </summary>
     public RevokeAllSessionsCommandHandler(
         IRefreshTokenRepository tokenRepository,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
-        IAccountRevocationCache revocationCache
+        IAccountRevocationCache revocationCache,
+        IAuditHubSubscriptionRegistry auditHubSubscriptions
     )
     {
         _tokenRepository = tokenRepository;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _revocationCache = revocationCache;
+        _auditHubSubscriptions = auditHubSubscriptions;
     }
 
+    /// <summary>
+    /// Handles the revoke all sessions operation.
+    /// </summary>
     public async Task<Result<int>> Handle(RevokeAllSessionsCommand request, CancellationToken ct)
     {
         // Get count before revoking
@@ -41,7 +50,9 @@ public sealed class RevokeAllSessionsCommandHandler : IRequestHandler<RevokeAllS
         string? currentTokenHash = null;
         if (!string.IsNullOrEmpty(request.CurrentRefreshToken))
         {
-            var bytes = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(request.CurrentRefreshToken));
+            var bytes = System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(request.CurrentRefreshToken)
+            );
             currentTokenHash = Convert.ToHexString(bytes).ToLowerInvariant();
         }
 
@@ -59,6 +70,9 @@ public sealed class RevokeAllSessionsCommandHandler : IRequestHandler<RevokeAllS
         );
 
         await _unitOfWork.SaveChangesAsync(ct);
+        // Clear audit streams after the durable session revocation, even if the independent
+        // account-cutoff cache write below fails.
+        _auditHubSubscriptions.RequestAdminRevocation(request.AdminId);
 
         // Revoking the other refresh tokens alone doesn't touch any access token those other
         // devices may already be holding — it would otherwise stay valid for its full remaining
@@ -68,7 +82,7 @@ public sealed class RevokeAllSessionsCommandHandler : IRequestHandler<RevokeAllS
         // "this device" from "the others" since access tokens carry no per-device identifier) —
         // that device's refresh token is deliberately excluded from revocation, so it silently
         // mints a fresh, post-mark access token on its next refresh instead of being logged out.
-        _revocationCache.MarkRevoked(request.AdminId);
+        await _revocationCache.MarkRevokedAsync(request.AdminId, ct);
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.AllSessionsRevoked,

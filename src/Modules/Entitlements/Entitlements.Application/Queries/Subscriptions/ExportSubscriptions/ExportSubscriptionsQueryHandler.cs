@@ -1,12 +1,13 @@
 // FILE-EXCEPTION: file length
-using Entitlements.Application.Queries.Subscriptions.ExportSubscriptions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
-using AstraFlow.Mediator;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Subscriptions.ExportSubscriptions;
+using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Subscriptions.ExportSubscriptions;
@@ -50,11 +51,14 @@ public sealed class ExportSubscriptionsQueryHandler
                 Error.Validation("Export.InvalidFormat", "Format must be 'csv', 'excel', or 'pdf'.")
             );
 
-        // Fetch all subscriptions (including canceled/suspended/expired)
+        // Fetch commercial subscriptions (excluding internal editions and internal platform tenants)
+        var internalIds = await _tenantInfoResolver.GetInternalTenantIdsAsync(ct);
         var subscriptions = await _subscriptionRepo.GetAllSubscriptionsAsync(ct);
 
         // ── Apply filters ────────────────────────────────────────
-        var filtered = subscriptions.AsEnumerable();
+        var filtered = subscriptions.Where(s =>
+            s.Edition?.Scope != EditionScope.Internal && !internalIds.Contains(s.TenantId)
+        );
 
         // Status filter
         if (!string.IsNullOrWhiteSpace(request.StatusFilter) && request.StatusFilter != "all")
@@ -217,9 +221,12 @@ public sealed class ExportSubscriptionsQueryHandler
         // Refunds tracked across ALL subscriptions (converted to USD)
         var totalRefunded = rows.Sum(r =>
         {
-            if (!r.RefundAmount.HasValue || r.RefundAmount.Value == 0) return 0m;
-            var rate = r.ExchangeRateToUsd > 0 ? r.ExchangeRateToUsd :
-                      (r.TotalAmount > 0 ? (r.TotalAmountUsd / r.TotalAmount) : 1m);
+            if (!r.RefundAmount.HasValue || r.RefundAmount.Value == 0)
+                return 0m;
+            var rate =
+                r.ExchangeRateToUsd > 0
+                    ? r.ExchangeRateToUsd
+                    : (r.TotalAmount > 0 ? (r.TotalAmountUsd / r.TotalAmount) : 1m);
             return Math.Round(r.RefundAmount.Value * rate, 2);
         });
         var netRevenue = totalRevenue - totalRefunded;

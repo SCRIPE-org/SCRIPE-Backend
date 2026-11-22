@@ -18,13 +18,17 @@ public sealed class UpdateSignupWelcomeContentCommandHandler
 
     public UpdateSignupWelcomeContentCommandHandler(
         ISignupWelcomeContentRepository repo,
-        IEntitlementsUnitOfWork unitOfWork)
+        IEntitlementsUnitOfWork unitOfWork
+    )
     {
         _repo = repo;
         _unitOfWork = unitOfWork;
     }
 
-    public async Task<Result> Handle(UpdateSignupWelcomeContentCommand request, CancellationToken ct)
+    public async Task<Result> Handle(
+        UpdateSignupWelcomeContentCommand request,
+        CancellationToken ct
+    )
     {
         var existing = await _repo.GetByKeyAsync("default", ct);
 

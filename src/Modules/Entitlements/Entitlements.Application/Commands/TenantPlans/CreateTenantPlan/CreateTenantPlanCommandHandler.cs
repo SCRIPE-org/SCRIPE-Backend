@@ -1,9 +1,9 @@
-using Entitlements.Application.Commands.TenantPlans.CreateTenantPlan;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.TenantPlans.CreateTenantPlan;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -16,7 +16,8 @@ namespace Entitlements.Application.Commands.TenantPlans.CreateTenantPlan;
 /// Executes the business operations for processing the <see cref="CreateTenantPlan"/> command.
 /// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class CreateTenantPlanCommandHandler : IRequestHandler<CreateTenantPlanCommand, Result<string>>
+public sealed class CreateTenantPlanCommandHandler
+    : IRequestHandler<CreateTenantPlanCommand, Result<string>>
 {
     private readonly ITenantPlanRepository _plans;
     private readonly ITenantFeatureDefinitionRepository _featureDefs;
@@ -47,8 +48,10 @@ public sealed class CreateTenantPlanCommandHandler : IRequestHandler<CreateTenan
         var tenantId = decryptedTenantId.Value;
 
         if (await _plans.NameExistsAsync(tenantId, request.Name, null, ct))
-            return Error.Conflict(ErrorCodes.AlreadyExists,
-                _l["validation.unique", new { field = _l["fields.name"] }]);
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l["validation.unique", new { field = _l["fields.name"] }]
+            );
 
         Guid? fallbackPlanId = null;
         if (request.FallbackPlanId != null)
@@ -100,19 +103,23 @@ public sealed class CreateTenantPlanCommandHandler : IRequestHandler<CreateTenan
             foreach (var f in request.Features)
             {
                 var defId = _enc.TryDecrypt(f.FeatureDefinitionId);
-                if (defId is null || defId == Guid.Empty) continue;
+                if (defId is null || defId == Guid.Empty)
+                    continue;
                 // Reference-reassignment guard: defId must resolve to a real feature
                 // definition owned by THIS tenant, or a foreign/nonexistent id would be
                 // silently linked into this tenant's plan (F-25).
                 var def = await _featureDefs.GetByIdAsync(defId.Value, ct);
-                if (def == null || def.TenantId != tenantId) continue;
-                plan.Features.Add(new TenantPlanFeature
-                {
-                    Id = Guid.NewGuid(),
-                    TenantPlanId = plan.Id,
-                    TenantFeatureDefinitionId = defId.Value,
-                    Value = f.Value.Trim(),
-                });
+                if (def == null || def.TenantId != tenantId)
+                    continue;
+                plan.Features.Add(
+                    new TenantPlanFeature
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantPlanId = plan.Id,
+                        TenantFeatureDefinitionId = defId.Value,
+                        Value = f.Value.Trim(),
+                    }
+                );
             }
         }
 
@@ -122,17 +129,21 @@ public sealed class CreateTenantPlanCommandHandler : IRequestHandler<CreateTenan
             foreach (var p in request.Prices)
             {
                 if (!Enum.TryParse<PlanBillingCycle>(p.BillingCycle, true, out var cycle))
-                    return Error.Validation(ErrorCodes.ValidationFailed,
-                        _l["validation.invalidValue", new { field = "BillingCycle" }]);
+                    return Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        _l["validation.invalidValue", new { field = "BillingCycle" }]
+                    );
 
-                plan.Prices.Add(new TenantPlanPrice
-                {
-                    Id = Guid.NewGuid(),
-                    TenantPlanId = plan.Id,
-                    Currency = p.Currency.Trim().ToUpperInvariant(),
-                    BillingCycle = cycle,
-                    Amount = p.Amount,
-                });
+                plan.Prices.Add(
+                    new TenantPlanPrice
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantPlanId = plan.Id,
+                        Currency = p.Currency.Trim().ToUpperInvariant(),
+                        BillingCycle = cycle,
+                        Amount = p.Amount,
+                    }
+                );
             }
         }
 

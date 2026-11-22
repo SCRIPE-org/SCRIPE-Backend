@@ -19,7 +19,11 @@ public class AppReviewRepository : Repository<AppReview, Guid>, IAppReviewReposi
     /// Checks whether a specific user has already reviewed the given listing.
     /// Used to enforce the one-review-per-user-per-app business rule.
     /// </summary>
-    public async Task<AppReview?> GetByUserAndListingAsync(Guid userId, Guid appListingId, CancellationToken ct = default)
+    public async Task<AppReview?> GetByUserAndListingAsync(
+        Guid userId,
+        Guid appListingId,
+        CancellationToken ct = default
+    )
     {
         return await AsNoTracking()
             .FirstOrDefaultAsync(r => r.UserId == userId && r.AppListingId == appListingId, ct);
@@ -30,7 +34,11 @@ public class AppReviewRepository : Repository<AppReview, Guid>, IAppReviewReposi
     /// Sorted by creation date descending (newest first).
     /// </summary>
     public async Task<(List<AppReview> Items, int Total)> GetPagedByListingAsync(
-        Guid appListingId, int page, int pageSize, CancellationToken ct = default)
+        Guid appListingId,
+        int page,
+        int pageSize,
+        CancellationToken ct = default
+    )
     {
         var query = AsNoTracking()
             .Include(r => r.AppListing)
@@ -53,7 +61,9 @@ public class AppReviewRepository : Repository<AppReview, Guid>, IAppReviewReposi
     /// Returns (0, 0) if no reviews exist.
     /// </summary>
     public async Task<(decimal AverageRating, int ReviewCount)> CalculateRatingAsync(
-        Guid appListingId, CancellationToken ct = default)
+        Guid appListingId,
+        CancellationToken ct = default
+    )
     {
         var reviews = AsNoTracking().Where(r => r.AppListingId == appListingId);
         var count = await reviews.CountAsync(ct);

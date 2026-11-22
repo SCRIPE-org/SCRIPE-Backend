@@ -12,7 +12,7 @@ namespace Core.Domain.Entities;
 /// </summary>
 public class AuditLog
 {
-    public Guid Id { get; set; }
+    public Guid Id { get; set; } = Guid.NewGuid();
 
     /// <summary>
     /// Type of audit event: Request, Login, Logout, Create, Update, Delete, Error
@@ -196,12 +196,22 @@ public static class AuditEventTypes
     public const string GuardianRolePermissionBlocked = "GuardianRolePermissionBlocked";
     public const string GuardianTenantCreated = "GuardianTenantCreated";
 
+    /// <summary>Audit event emitted when deletion of a protected internal tenant is blocked.</summary>
+    public const string GuardianTenantDeleteBlocked = "GuardianTenantDeleteBlocked";
+
+    /// <summary>Audit event emitted when deactivation of a protected internal tenant is blocked.</summary>
+    public const string GuardianTenantDeactivateBlocked = "GuardianTenantDeactivateBlocked";
+
+    /// <summary>Audit event emitted when direct permission mutation on a protected internal tenant is blocked.</summary>
+    public const string GuardianTenantPermissionsBlocked = "GuardianTenantPermissionsBlocked";
+
     // Tenant Cascade Events
     public const string BulkTenantCascadeDelete = "BulkTenantCascadeDelete";
 
     // Passkey / WebAuthn Events
     public const string PasskeyRegistered = "PasskeyRegistered";
     public const string PasskeyRemoved = "PasskeyRemoved";
+    public const string BiometricSudoVerified = "BiometricSudoVerified";
 
     // QR Login Events
     public const string QrSessionCreated = "QrSessionCreated";

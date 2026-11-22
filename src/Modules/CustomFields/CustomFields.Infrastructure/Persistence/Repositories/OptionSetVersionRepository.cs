@@ -9,13 +9,17 @@ namespace CustomFields.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// OptionSetVersion repository implementation (P-4).
 /// </summary>
-public class OptionSetVersionRepository : Repository<OptionSetVersion, Guid>, IOptionSetVersionRepository
+public class OptionSetVersionRepository
+    : Repository<OptionSetVersion, Guid>,
+        IOptionSetVersionRepository
 {
     public OptionSetVersionRepository(CustomFieldsDbContext context)
         : base(context) { }
 
     public async Task<IReadOnlyList<OptionSetVersion>> GetBySetIdAsync(
-        Guid optionSetId, CancellationToken ct = default)
+        Guid optionSetId,
+        CancellationToken ct = default
+    )
     {
         return await AsNoTracking()
             .Where(v => v.OptionSetId == optionSetId)
@@ -24,7 +28,9 @@ public class OptionSetVersionRepository : Repository<OptionSetVersion, Guid>, IO
     }
 
     public async Task<IReadOnlyList<OptionSetVersion>> GetBySetIdsAsync(
-        IReadOnlyCollection<Guid> optionSetIds, CancellationToken ct = default)
+        IReadOnlyCollection<Guid> optionSetIds,
+        CancellationToken ct = default
+    )
     {
         if (optionSetIds.Count == 0)
         {
@@ -38,24 +44,32 @@ public class OptionSetVersionRepository : Repository<OptionSetVersion, Guid>, IO
     }
 
     public async Task<IReadOnlyList<OptionSetVersion>> GetPublishedBySetIdAsync(
-        Guid optionSetId, CancellationToken ct = default)
+        Guid optionSetId,
+        CancellationToken ct = default
+    )
     {
         // TRACKED (AsQueryable, not AsNoTracking): the publish handler demotes these rows in the
         // same SaveChanges that promotes the new one, and each carries a concurrency token whose
         // ORIGINAL value has to be the value that was read. A no-tracking read re-attached with
         // Update() would send the current value as the original and defeat the token.
         return await AsQueryable()
-            .Where(v => v.OptionSetId == optionSetId
-                && v.Status == Domain.Enums.FieldVersionStatus.Published)
+            .Where(v =>
+                v.OptionSetId == optionSetId
+                && v.Status == Domain.Enums.FieldVersionStatus.Published
+            )
             .OrderBy(v => v.VersionNumber)
             .ToListAsync(ct);
     }
 
-    public async Task<int> GetMaxVersionNumberAsync(Guid optionSetId, CancellationToken ct = default)
+    public async Task<int> GetMaxVersionNumberAsync(
+        Guid optionSetId,
+        CancellationToken ct = default
+    )
     {
         // DbSet directly: every base helper appends !IsDeleted, and a soft-deleted version still
         // occupies its number in the unfiltered (OptionSetId, VersionNumber) unique index.
-        var numbers = await DbSet.AsNoTracking()
+        var numbers = await DbSet
+            .AsNoTracking()
             .Where(v => v.OptionSetId == optionSetId)
             .Select(v => v.VersionNumber)
             .ToListAsync(ct);
@@ -66,12 +80,15 @@ public class OptionSetVersionRepository : Repository<OptionSetVersion, Guid>, IO
     }
 
     public async Task<int> CountBoundFieldVersionsIgnoringTenantAsync(
-        Guid optionSetId, CancellationToken ct = default)
+        Guid optionSetId,
+        CancellationToken ct = default
+    )
     {
         // IgnoreQueryFilters: a platform-owned set is bound by other tenants' fields, and a
         // tenant-filtered count would return zero for the very caller most likely to delete it.
         // See the interface doc.
-        var versionIds = await Context.Set<OptionSetVersion>()
+        var versionIds = await Context
+            .Set<OptionSetVersion>()
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(v => v.OptionSetId == optionSetId)
@@ -83,12 +100,15 @@ public class OptionSetVersionRepository : Repository<OptionSetVersion, Guid>, IO
             return 0;
         }
 
-        return await Context.Set<FieldVersion>()
+        return await Context
+            .Set<FieldVersion>()
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(fv => !fv.IsDeleted
+            .Where(fv =>
+                !fv.IsDeleted
                 && fv.OptionSetVersionId.HasValue
-                && versionIds.Contains(fv.OptionSetVersionId.Value))
+                && versionIds.Contains(fv.OptionSetVersionId.Value)
+            )
             .CountAsync(ct);
     }
 }

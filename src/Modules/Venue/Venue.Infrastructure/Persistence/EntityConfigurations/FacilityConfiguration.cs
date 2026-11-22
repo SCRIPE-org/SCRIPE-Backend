@@ -9,6 +9,10 @@ namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 /// </summary>
 public class FacilityConfiguration : IEntityTypeConfiguration<Facility>
 {
+    /// <summary>
+    /// Configures the database schema and indexes for <see cref="Facility"/>.
+    /// </summary>
+    /// <param name="builder">Entity type builder for <see cref="Facility"/>.</param>
     public void Configure(EntityTypeBuilder<Facility> builder)
     {
         builder.ToTable("Facilities");
@@ -26,7 +30,8 @@ public class FacilityConfiguration : IEntityTypeConfiguration<Facility>
         builder.Property(e => e.Name).IsRequired().HasMaxLength(200);
         builder.Property(e => e.Description).HasMaxLength(1000);
 
-        builder.HasOne(e => e.VenueProfile)
+        builder
+            .HasOne(e => e.VenueProfile)
             .WithMany(v => v.Facilities)
             .HasForeignKey(e => e.VenueProfileId)
             .OnDelete(DeleteBehavior.Restrict);

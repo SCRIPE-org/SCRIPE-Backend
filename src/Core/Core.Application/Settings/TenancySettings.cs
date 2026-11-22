@@ -56,4 +56,3 @@ public sealed class TenancySettings
     /// </summary>
     public string DevFrontendBaseUrl { get; init; } = "http://localhost:3000";
 }
-

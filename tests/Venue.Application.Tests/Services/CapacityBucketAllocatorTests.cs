@@ -19,8 +19,10 @@ namespace Venue.Application.Tests.Services;
 /// </summary>
 public sealed class CapacityBucketAllocatorTests
 {
-    private readonly IReservationRepository _reservationRepository = Substitute.For<IReservationRepository>();
-    private readonly IResourceCapacityBucketRepository _bucketRepository = Substitute.For<IResourceCapacityBucketRepository>();
+    private readonly IReservationRepository _reservationRepository =
+        Substitute.For<IReservationRepository>();
+    private readonly IResourceCapacityBucketRepository _bucketRepository =
+        Substitute.For<IResourceCapacityBucketRepository>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly CapacityBucketAllocator _allocator;
 
@@ -30,17 +32,28 @@ public sealed class CapacityBucketAllocatorTests
     public CapacityBucketAllocatorTests()
     {
         _l[Arg.Any<string>()].Returns("localized message");
-        _reservationRepository.GetActiveAllocationsOverlappingAsync(
-                Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+        _reservationRepository
+            .GetActiveAllocationsOverlappingAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<Reservation>());
 
         _allocator = new CapacityBucketAllocator(_reservationRepository, _bucketRepository, _l);
     }
 
-    private static DateTime Utc(int hour, int minute) => new(2026, 1, 1, hour, minute, 0, DateTimeKind.Utc);
+    private static DateTime Utc(int hour, int minute) =>
+        new(2026, 1, 1, hour, minute, 0, DateTimeKind.Utc);
 
     private static CapacityPolicy GenerousSharedCapacity() =>
-        new() { AllocationMode = ResourceAllocationMode.PooledUnits, MaxConcurrentUsage = 100, OverbookingAllowed = false };
+        new()
+        {
+            AllocationMode = ResourceAllocationMode.PooledUnits,
+            MaxConcurrentUsage = 100,
+            OverbookingAllowed = false,
+        };
 
     private AllocationRequest OneHourRequest() =>
         new(_resourceId, 1, new TimeInterval(Utc(9, 0), Utc(10, 0)));
@@ -56,7 +69,13 @@ public sealed class CapacityBucketAllocatorTests
     public async Task TryAllocateAsync_ShouldSucceedOnFirstAttempt_WhenNoContention()
     {
         var request = OneHourRequest();
-        _bucketRepository.GetOrCreateAsync(_tenantId, _resourceId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+        _bucketRepository
+            .GetOrCreateAsync(
+                _tenantId,
+                _resourceId,
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(callInfo => new ResourceCapacityBucket
             {
                 ResourceId = _resourceId,
@@ -64,12 +83,25 @@ public sealed class CapacityBucketAllocatorTests
                 ConsumedQuantity = 0,
                 Version = 0,
             });
-        _bucketRepository.TryApplyDeltaAsync(
-                _tenantId, _resourceId, Arg.Any<DateTime>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _bucketRepository
+            .TryApplyDeltaAsync(
+                _tenantId,
+                _resourceId,
+                Arg.Any<DateTime>(),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(1);
 
         var result = await _allocator.TryAllocateAsync(
-            _tenantId, Graph(), Policies(), OpenForWholeRequest(request), request, CancellationToken.None);
+            _tenantId,
+            Graph(),
+            Policies(),
+            OpenForWholeRequest(request),
+            request,
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Evaluation.IsAllowed.Should().BeTrue();
@@ -82,36 +114,69 @@ public sealed class CapacityBucketAllocatorTests
     {
         var request = OneHourRequest();
         // Force ConflictEvaluator to reject: an existing allocation that already fills the pool.
-        _reservationRepository.GetActiveAllocationsOverlappingAsync(
-                _resourceId, Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
-            .Returns(new List<Reservation>
-            {
-                new()
+        _reservationRepository
+            .GetActiveAllocationsOverlappingAsync(
+                _resourceId,
+                Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<Reservation>
                 {
-                    ResourceId = _resourceId,
-                    Quantity = 100,
-                    RequestedStartUtc = Utc(9, 0),
-                    RequestedEndUtc = Utc(10, 0),
-                },
-            });
+                    new()
+                    {
+                        ResourceId = _resourceId,
+                        Quantity = 100,
+                        RequestedStartUtc = Utc(9, 0),
+                        RequestedEndUtc = Utc(10, 0),
+                    },
+                }
+            );
 
         var result = await _allocator.TryAllocateAsync(
-            _tenantId, Graph(), Policies(), OpenForWholeRequest(request), request, CancellationToken.None);
+            _tenantId,
+            Graph(),
+            Policies(),
+            OpenForWholeRequest(request),
+            request,
+            CancellationToken.None
+        );
 
-        result.IsSuccess.Should().BeTrue("a definitive business rejection is a successful evaluation, not an infrastructure failure");
+        result
+            .IsSuccess.Should()
+            .BeTrue(
+                "a definitive business rejection is a successful evaluation, not an infrastructure failure"
+            );
         result.Value.Evaluation.IsAllowed.Should().BeFalse();
         result.Value.Evaluation.ReasonCode.Should().Be(ConflictReasonCode.SharedCapacityExceeded);
         result.Value.TouchedBuckets.Should().BeEmpty();
-        await _bucketRepository.DidNotReceive().GetOrCreateAsync(
-            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+        await _bucketRepository
+            .DidNotReceive()
+            .GetOrCreateAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
     public async Task TryAllocateAsync_ShouldRetry_WhenFirstAttemptGoesStale_ThenSucceed()
     {
-        var request = new AllocationRequest(_resourceId, 1, new TimeInterval(Utc(9, 0), Utc(9, 30))); // single bucket
+        var request = new AllocationRequest(
+            _resourceId,
+            1,
+            new TimeInterval(Utc(9, 0), Utc(9, 30))
+        ); // single bucket
         var callCount = 0;
-        _bucketRepository.GetOrCreateAsync(_tenantId, _resourceId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+        _bucketRepository
+            .GetOrCreateAsync(
+                _tenantId,
+                _resourceId,
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(callInfo => new ResourceCapacityBucket
             {
                 ResourceId = _resourceId,
@@ -119,8 +184,15 @@ public sealed class CapacityBucketAllocatorTests
                 ConsumedQuantity = 0,
                 Version = 0,
             });
-        _bucketRepository.TryApplyDeltaAsync(
-                _tenantId, _resourceId, Arg.Any<DateTime>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _bucketRepository
+            .TryApplyDeltaAsync(
+                _tenantId,
+                _resourceId,
+                Arg.Any<DateTime>(),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(_ =>
             {
                 callCount++;
@@ -128,7 +200,13 @@ public sealed class CapacityBucketAllocatorTests
             });
 
         var result = await _allocator.TryAllocateAsync(
-            _tenantId, Graph(), Policies(), OpenForWholeRequest(request), request, CancellationToken.None);
+            _tenantId,
+            Graph(),
+            Policies(),
+            OpenForWholeRequest(request),
+            request,
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Evaluation.IsAllowed.Should().BeTrue();
@@ -138,8 +216,18 @@ public sealed class CapacityBucketAllocatorTests
     [Fact]
     public async Task TryAllocateAsync_ShouldExhaustAfterThreeAttempts_AndReturnConcurrencyConflict()
     {
-        var request = new AllocationRequest(_resourceId, 1, new TimeInterval(Utc(9, 0), Utc(9, 30)));
-        _bucketRepository.GetOrCreateAsync(_tenantId, _resourceId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+        var request = new AllocationRequest(
+            _resourceId,
+            1,
+            new TimeInterval(Utc(9, 0), Utc(9, 30))
+        );
+        _bucketRepository
+            .GetOrCreateAsync(
+                _tenantId,
+                _resourceId,
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(callInfo => new ResourceCapacityBucket
             {
                 ResourceId = _resourceId,
@@ -148,19 +236,40 @@ public sealed class CapacityBucketAllocatorTests
                 Version = 0,
             });
         // Always stale — every attempt loses the race.
-        _bucketRepository.TryApplyDeltaAsync(
-                _tenantId, _resourceId, Arg.Any<DateTime>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _bucketRepository
+            .TryApplyDeltaAsync(
+                _tenantId,
+                _resourceId,
+                Arg.Any<DateTime>(),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(0);
 
         var result = await _allocator.TryAllocateAsync(
-            _tenantId, Graph(), Policies(), OpenForWholeRequest(request), request, CancellationToken.None);
+            _tenantId,
+            Graph(),
+            Policies(),
+            OpenForWholeRequest(request),
+            request,
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
         // 3 attempts, 1 bucket, 1 TryApplyDeltaAsync call per attempt (no revert needed — nothing
         // ever succeeded to compensate).
-        await _bucketRepository.Received(3).TryApplyDeltaAsync(
-            _tenantId, _resourceId, Arg.Any<DateTime>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await _bucketRepository
+            .Received(3)
+            .TryApplyDeltaAsync(
+                _tenantId,
+                _resourceId,
+                Arg.Any<DateTime>(),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     /// <summary>
@@ -177,11 +286,19 @@ public sealed class CapacityBucketAllocatorTests
         var state = new Dictionary<DateTime, (int ConsumedQuantity, int Version)>();
         var secondBucketAttempts = 0;
 
-        _bucketRepository.GetOrCreateAsync(_tenantId, _resourceId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+        _bucketRepository
+            .GetOrCreateAsync(
+                _tenantId,
+                _resourceId,
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(callInfo =>
             {
                 var bucketStart = callInfo.ArgAt<DateTime>(2);
-                var (consumed, version) = state.TryGetValue(bucketStart, out var existing) ? existing : (0, 0);
+                var (consumed, version) = state.TryGetValue(bucketStart, out var existing)
+                    ? existing
+                    : (0, 0);
                 return new ResourceCapacityBucket
                 {
                     ResourceId = _resourceId,
@@ -191,14 +308,23 @@ public sealed class CapacityBucketAllocatorTests
                 };
             });
 
-        _bucketRepository.TryApplyDeltaAsync(
-                _tenantId, _resourceId, Arg.Any<DateTime>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _bucketRepository
+            .TryApplyDeltaAsync(
+                _tenantId,
+                _resourceId,
+                Arg.Any<DateTime>(),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(callInfo =>
             {
                 var bucketStart = callInfo.ArgAt<DateTime>(2);
                 var newQuantity = callInfo.ArgAt<int>(3);
                 var observedVersion = callInfo.ArgAt<int>(4);
-                var (_, currentVersion) = state.TryGetValue(bucketStart, out var existing) ? existing : (0, 0);
+                var (_, currentVersion) = state.TryGetValue(bucketStart, out var existing)
+                    ? existing
+                    : (0, 0);
 
                 if (currentVersion != observedVersion)
                 {
@@ -219,7 +345,13 @@ public sealed class CapacityBucketAllocatorTests
             });
 
         var result = await _allocator.TryAllocateAsync(
-            _tenantId, Graph(), Policies(), OpenForWholeRequest(request), request, CancellationToken.None);
+            _tenantId,
+            Graph(),
+            Policies(),
+            OpenForWholeRequest(request),
+            request,
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Evaluation.IsAllowed.Should().BeTrue();
@@ -247,11 +379,19 @@ public sealed class CapacityBucketAllocatorTests
     {
         var state = new Dictionary<DateTime, (int ConsumedQuantity, int Version)>();
 
-        _bucketRepository.GetOrCreateAsync(_tenantId, _resourceId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+        _bucketRepository
+            .GetOrCreateAsync(
+                _tenantId,
+                _resourceId,
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(callInfo =>
             {
                 var bucketStart = callInfo.ArgAt<DateTime>(2);
-                var (consumed, version) = state.TryGetValue(bucketStart, out var existing) ? existing : (0, 0);
+                var (consumed, version) = state.TryGetValue(bucketStart, out var existing)
+                    ? existing
+                    : (0, 0);
                 return new ResourceCapacityBucket
                 {
                     ResourceId = _resourceId,
@@ -261,14 +401,23 @@ public sealed class CapacityBucketAllocatorTests
                 };
             });
 
-        _bucketRepository.TryApplyDeltaAsync(
-                _tenantId, _resourceId, Arg.Any<DateTime>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _bucketRepository
+            .TryApplyDeltaAsync(
+                _tenantId,
+                _resourceId,
+                Arg.Any<DateTime>(),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(callInfo =>
             {
                 var bucketStart = callInfo.ArgAt<DateTime>(2);
                 var newQuantity = callInfo.ArgAt<int>(3);
                 var observedVersion = callInfo.ArgAt<int>(4);
-                var (_, currentVersion) = state.TryGetValue(bucketStart, out var existing) ? existing : (0, 0);
+                var (_, currentVersion) = state.TryGetValue(bucketStart, out var existing)
+                    ? existing
+                    : (0, 0);
 
                 if (currentVersion != observedVersion)
                 {
@@ -290,8 +439,13 @@ public sealed class CapacityBucketAllocatorTests
     private void WireConcurrentCommitAfterFirstRead(List<Reservation> afterwards)
     {
         var reads = 0;
-        _reservationRepository.GetActiveAllocationsOverlappingAsync(
-                _resourceId, Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+        _reservationRepository
+            .GetActiveAllocationsOverlappingAsync(
+                _resourceId,
+                Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns<IReadOnlyList<Reservation>>(_ =>
             {
                 reads++;
@@ -302,26 +456,44 @@ public sealed class CapacityBucketAllocatorTests
     [Fact]
     public async Task TryAllocateAsync_ShouldRejectSharedCapacity_WhenAConcurrentCommitFillsThePoolAfterTheDecision()
     {
-        var request = new AllocationRequest(_resourceId, 1, new TimeInterval(Utc(9, 0), Utc(9, 30)));
+        var request = new AllocationRequest(
+            _resourceId,
+            1,
+            new TimeInterval(Utc(9, 0), Utc(9, 30))
+        );
         var state = WireBucketStore();
-        WireConcurrentCommitAfterFirstRead(new List<Reservation>
-        {
-            new()
+        WireConcurrentCommitAfterFirstRead(
+            new List<Reservation>
             {
-                ResourceId = _resourceId,
-                Quantity = 100, // fills GenerousSharedCapacity's MaxConcurrentUsage exactly
-                RequestedStartUtc = Utc(9, 0),
-                RequestedEndUtc = Utc(9, 30),
-            },
-        });
+                new()
+                {
+                    ResourceId = _resourceId,
+                    Quantity = 100, // fills GenerousSharedCapacity's MaxConcurrentUsage exactly
+                    RequestedStartUtc = Utc(9, 0),
+                    RequestedEndUtc = Utc(9, 30),
+                },
+            }
+        );
 
         var result = await _allocator.TryAllocateAsync(
-            _tenantId, Graph(), Policies(), OpenForWholeRequest(request), request, CancellationToken.None);
+            _tenantId,
+            Graph(),
+            Policies(),
+            OpenForWholeRequest(request),
+            request,
+            CancellationToken.None
+        );
 
-        result.IsSuccess.Should().BeTrue(
-            "a re-validated business rejection is a deterministic answer, not an infrastructure fault");
-        result.Value.Evaluation.IsAllowed.Should().BeFalse(
-            "the pool was full by the time the CAS committed, so this allocation must not stand");
+        result
+            .IsSuccess.Should()
+            .BeTrue(
+                "a re-validated business rejection is a deterministic answer, not an infrastructure fault"
+            );
+        result
+            .Value.Evaluation.IsAllowed.Should()
+            .BeFalse(
+                "the pool was full by the time the CAS committed, so this allocation must not stand"
+            );
         result.Value.Evaluation.ReasonCode.Should().Be(ConflictReasonCode.SharedCapacityExceeded);
         result.Value.TouchedBuckets.Should().BeEmpty("a rejected allocation owns no buckets");
     }
@@ -338,25 +510,38 @@ public sealed class CapacityBucketAllocatorTests
                 OverbookingAllowed = false,
             },
         };
-        var request = new AllocationRequest(_resourceId, 1, new TimeInterval(Utc(9, 0), Utc(9, 30)));
+        var request = new AllocationRequest(
+            _resourceId,
+            1,
+            new TimeInterval(Utc(9, 0), Utc(9, 30))
+        );
         WireBucketStore();
-        WireConcurrentCommitAfterFirstRead(new List<Reservation>
-        {
-            new()
+        WireConcurrentCommitAfterFirstRead(
+            new List<Reservation>
             {
-                ResourceId = _resourceId,
-                Quantity = 1,
-                RequestedStartUtc = Utc(9, 0),
-                RequestedEndUtc = Utc(9, 30),
-            },
-        });
+                new()
+                {
+                    ResourceId = _resourceId,
+                    Quantity = 1,
+                    RequestedStartUtc = Utc(9, 0),
+                    RequestedEndUtc = Utc(9, 30),
+                },
+            }
+        );
 
         var result = await _allocator.TryAllocateAsync(
-            _tenantId, Graph(), exclusive, OpenForWholeRequest(request), request, CancellationToken.None);
+            _tenantId,
+            Graph(),
+            exclusive,
+            OpenForWholeRequest(request),
+            request,
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Evaluation.IsAllowed.Should().BeFalse(
-            "this is the double-booking case the whole module exists to prevent");
+        result
+            .Value.Evaluation.IsAllowed.Should()
+            .BeFalse("this is the double-booking case the whole module exists to prevent");
         result.Value.Evaluation.ReasonCode.Should().Be(ConflictReasonCode.ExclusiveOverlap);
         result.Value.TouchedBuckets.Should().BeEmpty();
     }
@@ -366,47 +551,77 @@ public sealed class CapacityBucketAllocatorTests
     {
         var request = OneHourRequest(); // touches the 09:00 and 09:30 buckets
         var state = WireBucketStore();
-        WireConcurrentCommitAfterFirstRead(new List<Reservation>
-        {
-            new()
+        WireConcurrentCommitAfterFirstRead(
+            new List<Reservation>
             {
-                ResourceId = _resourceId,
-                Quantity = 100,
-                RequestedStartUtc = Utc(9, 0),
-                RequestedEndUtc = Utc(10, 0),
-            },
-        });
+                new()
+                {
+                    ResourceId = _resourceId,
+                    Quantity = 100,
+                    RequestedStartUtc = Utc(9, 0),
+                    RequestedEndUtc = Utc(10, 0),
+                },
+            }
+        );
 
         var result = await _allocator.TryAllocateAsync(
-            _tenantId, Graph(), Policies(), OpenForWholeRequest(request), request, CancellationToken.None);
+            _tenantId,
+            Graph(),
+            Policies(),
+            OpenForWholeRequest(request),
+            request,
+            CancellationToken.None
+        );
 
         result.Value.Evaluation.IsAllowed.Should().BeFalse();
         // The CAS had already applied +1 to both buckets before re-validation refused the
         // allocation. Leaving those deltas behind would permanently consume capacity that no
         // reservation justifies, and would starve the resource one phantom unit at a time.
-        state[Utc(9, 0)].ConsumedQuantity.Should().Be(0, "the 09:00 bucket's delta must be compensated");
-        state[Utc(9, 30)].ConsumedQuantity.Should().Be(0, "the 09:30 bucket's delta must be compensated");
+        state[Utc(9, 0)]
+            .ConsumedQuantity.Should()
+            .Be(0, "the 09:00 bucket's delta must be compensated");
+        state[Utc(9, 30)]
+            .ConsumedQuantity.Should()
+            .Be(0, "the 09:30 bucket's delta must be compensated");
     }
 
     [Fact]
     public async Task TryAllocateAsync_ShouldRevalidateTheDecisionAfterTheCas_OnTheSuccessPath()
     {
-        var request = new AllocationRequest(_resourceId, 1, new TimeInterval(Utc(9, 0), Utc(9, 30)));
+        var request = new AllocationRequest(
+            _resourceId,
+            1,
+            new TimeInterval(Utc(9, 0), Utc(9, 30))
+        );
         var state = WireBucketStore();
         // Active set never changes — the allocation is genuinely safe and must still commit.
 
         var result = await _allocator.TryAllocateAsync(
-            _tenantId, Graph(), Policies(), OpenForWholeRequest(request), request, CancellationToken.None);
+            _tenantId,
+            Graph(),
+            Policies(),
+            OpenForWholeRequest(request),
+            request,
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Evaluation.IsAllowed.Should().BeTrue("nothing changed underneath a valid allocation");
+        result
+            .Value.Evaluation.IsAllowed.Should()
+            .BeTrue("nothing changed underneath a valid allocation");
         result.Value.TouchedBuckets.Should().HaveCount(1);
         state[Utc(9, 0)].ConsumedQuantity.Should().Be(1);
 
         // Pins the fix itself: the decision is read once to decide and once to confirm, so a
         // concurrent commit in between cannot survive. Without the second read this whole suite
         // is vacuous.
-        await _reservationRepository.Received(2).GetActiveAllocationsOverlappingAsync(
-            _resourceId, Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+        await _reservationRepository
+            .Received(2)
+            .GetActiveAllocationsOverlappingAsync(
+                _resourceId,
+                Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 }

@@ -5,8 +5,12 @@ namespace Identity.Application.Commands.DashboardPreset;
 /// <summary>
 /// Validator for SaveDashboardPresetCommand.
 /// </summary>
-public sealed class SaveDashboardPresetCommandValidator : AbstractValidator<SaveDashboardPresetCommand>
+public sealed class SaveDashboardPresetCommandValidator
+    : AbstractValidator<SaveDashboardPresetCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SaveDashboardPresetCommandValidator"/> class.
+    /// </summary>
     public SaveDashboardPresetCommandValidator()
     {
         RuleFor(v => v.Name).NotEmpty().MaximumLength(200);

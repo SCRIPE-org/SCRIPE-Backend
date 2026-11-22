@@ -13,7 +13,8 @@ public sealed class SentEmailLogRetryConfiguration : IEntityTypeConfiguration<Se
     public void Configure(EntityTypeBuilder<SentEmailLog> builder)
     {
         builder.Property<DateTime?>("RetryClaimedAt").IsConcurrencyToken();
-        builder.HasIndex("Status", "RetryClaimedAt", "CreatedAt", "Id")
+        builder
+            .HasIndex("Status", "RetryClaimedAt", "CreatedAt", "Id")
             .HasDatabaseName("IX_CommEmail_RetryLease");
     }
 }

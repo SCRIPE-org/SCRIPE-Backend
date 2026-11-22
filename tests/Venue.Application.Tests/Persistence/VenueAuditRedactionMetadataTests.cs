@@ -19,13 +19,19 @@ public sealed class VenueAuditRedactionMetadataTests
     {
         var property = typeof(GuestReservationAccess).GetProperty(propertyName);
         Assert.NotNull(property);
-        Assert.True(property!.IsDefined(typeof(AuditRedactedAttribute), true), $"GuestReservationAccess.{propertyName}");
+        Assert.True(
+            property!.IsDefined(typeof(AuditRedactedAttribute), true),
+            $"GuestReservationAccess.{propertyName}"
+        );
     }
 
     private static void AssertRedacted<T>(string propertyName)
     {
         var property = typeof(T).GetProperty(propertyName);
         Assert.NotNull(property);
-        Assert.True(property!.IsDefined(typeof(AuditRedactedAttribute), true), $"{typeof(T).Name}.{propertyName}");
+        Assert.True(
+            property!.IsDefined(typeof(AuditRedactedAttribute), true),
+            $"{typeof(T).Name}.{propertyName}"
+        );
     }
 }

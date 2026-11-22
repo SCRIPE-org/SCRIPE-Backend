@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class ScopeGrantConfiguration : IEntityTypeConfiguration<ScopeGrant>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<ScopeGrant> builder)
     {
         builder.HasKey(g => g.Id);
@@ -16,17 +17,24 @@ public class ScopeGrantConfiguration : IEntityTypeConfiguration<ScopeGrant>
         builder.Property(g => g.Scope).IsRequired().HasMaxLength(50);
         builder.Property(g => g.Reason).HasMaxLength(500);
 
-        builder.HasIndex(g => new { g.AdminId, g.PermissionId, g.IsRevoked });
+        builder.HasIndex(g => new
+        {
+            g.AdminId,
+            g.PermissionId,
+            g.IsRevoked,
+        });
         builder.HasIndex(g => g.AdminId);
         builder.HasIndex(g => g.ExpiresAt);
         builder.HasIndex(g => g.IsDeleted);
 
-        builder.HasOne(g => g.Admin)
+        builder
+            .HasOne(g => g.Admin)
             .WithMany()
             .HasForeignKey(g => g.AdminId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne(g => g.Permission)
+        builder
+            .HasOne(g => g.Permission)
             .WithMany()
             .HasForeignKey(g => g.PermissionId)
             .OnDelete(DeleteBehavior.Cascade);

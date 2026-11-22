@@ -1,9 +1,10 @@
-﻿using Entitlements.Application.Commands.TenantPlanPromotions.CreateTenantPlanPromotion;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
-using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Core.Application.Idempotency;
+using Entitlements.Application.Commands.TenantPlanPromotions.CreateTenantPlanPromotion;
+using Entitlements.Application.DTOs;
 
 namespace Entitlements.Application.Commands.TenantPlanPromotions.CreateTenantPlanPromotion;
 
@@ -25,7 +26,8 @@ public sealed record CreateTenantPlanPromotionCommand(
     string? ApplicableCycles,
     bool IsAutoApplied,
     bool IsStackable
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["TenantPlanPromotions:"];
 }

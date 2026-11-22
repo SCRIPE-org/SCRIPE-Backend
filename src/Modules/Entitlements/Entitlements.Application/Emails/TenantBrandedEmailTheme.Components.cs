@@ -39,13 +39,20 @@ public static partial class TenantBrandedEmailTheme
     /// <param name="brand">The tenant brand palette providing primary and foreground colors.</param>
     /// <param name="rtl">True to align button container for right-to-left readers; false otherwise.</param>
     /// <returns>An HTML string containing the cross-client button markup.</returns>
-    public static string Button(string url, string label, TenantBrandPalette brand, bool rtl = false)
+    public static string Button(
+        string url,
+        string label,
+        TenantBrandPalette brand,
+        bool rtl = false
+    )
     {
         var w = Math.Max(200, label.Length * 10 + 84);
         const int arc = 25;
 
         return $"""
-            <table role="presentation" dir="{Dir(rtl)}" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:28px auto 4px;border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt;">
+            <table role="presentation" dir="{Dir(
+                rtl
+            )}" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:28px auto 4px;border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt;">
               <tr><td align="center">
                 <!--[if mso]>
                 <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml"
@@ -73,14 +80,21 @@ public static partial class TenantBrandedEmailTheme
     /// <param name="headingColor">An optional color override for the heading text.</param>
     /// <param name="rtl">True to align headings for right-to-left readers; false otherwise.</param>
     /// <returns>An HTML string representing the table card component.</returns>
-    public static string Card(string innerHtml, string? heading = null, string? headingColor = null, bool rtl = false)
+    public static string Card(
+        string innerHtml,
+        string? heading = null,
+        string? headingColor = null,
+        bool rtl = false
+    )
     {
         var headingHtml = string.IsNullOrWhiteSpace(heading)
             ? ""
             : $"""<div style="font-family:{FontStack};font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:{headingColor ?? TextSecondary};padding:0 0 14px;text-align:{Start(rtl)};">{heading}</div>""";
 
         return $"""
-            <table role="presentation" dir="{Dir(rtl)}" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;">
+            <table role="presentation" dir="{Dir(
+                rtl
+            )}" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;">
               <tr>
                 <td class="tbe-card" bgcolor="{PanelBg}" style="background-color:{PanelBg};border:1px solid {PanelBorder};border-radius:12px;padding:24px;">
                   {headingHtml}{innerHtml}
@@ -111,8 +125,12 @@ public static partial class TenantBrandedEmailTheme
         var rule = isLast ? "" : $"border-bottom:1px solid {PanelBorder};";
         return $"""
             <tr>
-              <td align="{Start(rtl)}" style="padding:10px 0;font-family:{FontStack};font-size:13px;line-height:20px;color:{TextSecondary};{rule}">{label}</td>
-              <td align="{End(rtl)}" style="padding:10px 0;font-family:{FontStack};font-size:14px;font-weight:600;line-height:20px;color:{TextPrimary};{rule}">{value}</td>
+              <td align="{Start(
+                rtl
+            )}" style="padding:10px 0;font-family:{FontStack};font-size:13px;line-height:20px;color:{TextSecondary};{rule}">{label}</td>
+              <td align="{End(
+                rtl
+            )}" style="padding:10px 0;font-family:{FontStack};font-size:14px;font-weight:600;line-height:20px;color:{TextPrimary};{rule}">{value}</td>
             </tr>
             """;
     }
@@ -126,27 +144,41 @@ public static partial class TenantBrandedEmailTheme
     /// <param name="dateText">The formatted date and time string.</param>
     /// <param name="rtl">True for right-to-left layout; false otherwise.</param>
     /// <returns>An HTML string representing the summary block.</returns>
-    public static string PaymentSummary(string receiptLabel, string amountText, string badgeText, string dateText, bool rtl = false) =>
+    public static string PaymentSummary(
+        string receiptLabel,
+        string amountText,
+        string badgeText,
+        string dateText,
+        bool rtl = false
+    ) =>
         $"""
-        <table role="presentation" dir="{Dir(rtl)}" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;">
-          <tr>
-            <td bgcolor="#F0FDF4" style="background-color:#F0FDF4;border:1px solid #BBF7D0;border-radius:12px;padding:20px 24px;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr>
-                  <td align="{Start(rtl)}" style="font-family:{FontStack};font-size:13px;font-weight:600;color:#166534;">{receiptLabel}</td>
-                  <td align="{End(rtl)}" style="font-family:{FontStack};font-size:22px;font-weight:700;color:#166534;">{amountText}</td>
-                </tr>
-                <tr>
-                  <td align="{Start(rtl)}" style="padding:8px 0 0;">
-                    <span style="display:inline-block;background-color:#DCFCE7;color:#166534;padding:4px 12px;border-radius:20px;font-family:{FontStack};font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;">{badgeText}</span>
-                  </td>
-                  <td align="{End(rtl)}" style="padding:8px 0 0;font-family:{FontStack};font-size:12px;color:#166534;">{dateText}</td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-        </table>
-        """;
+            <table role="presentation" dir="{Dir(
+                rtl
+            )}" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;">
+              <tr>
+                <td bgcolor="#F0FDF4" style="background-color:#F0FDF4;border:1px solid #BBF7D0;border-radius:12px;padding:20px 24px;">
+                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                    <tr>
+                      <td align="{Start(
+                rtl
+            )}" style="font-family:{FontStack};font-size:13px;font-weight:600;color:#166534;">{receiptLabel}</td>
+                      <td align="{End(
+                rtl
+            )}" style="font-family:{FontStack};font-size:22px;font-weight:700;color:#166534;">{amountText}</td>
+                    </tr>
+                    <tr>
+                      <td align="{Start(rtl)}" style="padding:8px 0 0;">
+                        <span style="display:inline-block;background-color:#DCFCE7;color:#166534;padding:4px 12px;border-radius:20px;font-family:{FontStack};font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;">{badgeText}</span>
+                      </td>
+                      <td align="{End(
+                rtl
+            )}" style="padding:8px 0 0;font-family:{FontStack};font-size:12px;color:#166534;">{dateText}</td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+            </table>
+            """;
 
     /// <summary>
     /// Renders an informational callout banner for peripheral transaction notes.
@@ -156,12 +188,14 @@ public static partial class TenantBrandedEmailTheme
     /// <returns>An HTML string representing the callout banner.</returns>
     public static string Notice(string html, bool rtl = false) =>
         $"""
-        <table role="presentation" dir="{Dir(rtl)}" width="100%" cellpadding="0" cellspacing="0" border="0">
-          <tr>
-            <td bgcolor="#EFF6FF" style="background-color:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:12px 16px;text-align:center;">
-              <p style="margin:0;font-family:{FontStack};font-size:12px;line-height:18px;color:#1E40AF;">{html}</p>
-            </td>
-          </tr>
-        </table>
-        """;
+            <table role="presentation" dir="{Dir(
+                rtl
+            )}" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td bgcolor="#EFF6FF" style="background-color:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:12px 16px;text-align:center;">
+                  <p style="margin:0;font-family:{FontStack};font-size:12px;line-height:18px;color:#1E40AF;">{html}</p>
+                </td>
+              </tr>
+            </table>
+            """;
 }

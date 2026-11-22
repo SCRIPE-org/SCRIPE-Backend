@@ -1,14 +1,14 @@
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
 using Analytics.Application.Abstractions;
 using Analytics.Domain.Entities;
 using Analytics.Domain.Interfaces;
-using Microsoft.EntityFrameworkCore;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using Oracle.ManagedDataAccess.Client;
-using Microsoft.Extensions.Logging;
 
 namespace Analytics.Infrastructure.Recording;
 
@@ -35,7 +35,8 @@ public sealed class AnalyticsRecorder : IAnalyticsRecorder
         IEntityTypeRegistry entityTypes,
         ICurrentUser currentUser,
         ILocalizer localizer,
-        ILogger<AnalyticsRecorder> logger)
+        ILogger<AnalyticsRecorder> logger
+    )
     {
         _events = events;
         _metrics = metrics;
@@ -46,7 +47,10 @@ public sealed class AnalyticsRecorder : IAnalyticsRecorder
         _logger = logger;
     }
 
-    public async Task<Result<Guid>> RecordAsync(RecordAnalyticsEvent evt, CancellationToken ct = default)
+    public async Task<Result<Guid>> RecordAsync(
+        RecordAnalyticsEvent evt,
+        CancellationToken ct = default
+    )
     {
         // Fail closed (D-25/R-07): every analytics event is tenant-owned under the
         // caller's effective tenant (ContextTenantId when a system admin is acting
@@ -57,7 +61,10 @@ public sealed class AnalyticsRecorder : IAnalyticsRecorder
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue)
         {
-            return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["analytics.tenantContextRequired"]);
+            return Error.Unauthorized(
+                ErrorCodes.NotAuthenticated,
+                _l["analytics.tenantContextRequired"]
+            );
         }
 
         if (string.IsNullOrWhiteSpace(evt.EventName))
@@ -72,12 +79,15 @@ public sealed class AnalyticsRecorder : IAnalyticsRecorder
 
         // If the event is about a host entity, its subject key must be a registered
         // cross-module entity-type key (same contract as WorkManagement owners).
-        if (!string.IsNullOrWhiteSpace(evt.SubjectEntityTypeKey)
-            && !_entityTypes.IsRegistered(evt.SubjectEntityTypeKey))
+        if (
+            !string.IsNullOrWhiteSpace(evt.SubjectEntityTypeKey)
+            && !_entityTypes.IsRegistered(evt.SubjectEntityTypeKey)
+        )
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["analytics.unknownEntityType", new { key = evt.SubjectEntityTypeKey }]);
+                _l["analytics.unknownEntityType", new { key = evt.SubjectEntityTypeKey }]
+            );
         }
 
         // Idempotency: a repeated emit with the same per-tenant key collapses to the
@@ -147,7 +157,10 @@ public sealed class AnalyticsRecorder : IAnalyticsRecorder
     /// instead, the same contract <see cref="NoOpAnalyticsRecorder"/> already promises.
     /// </summary>
     private async Task<Result<Guid>> RecoverFromConcurrentWriteAsync(
-        RecordAnalyticsEvent evt, DbUpdateException dbEx, CancellationToken ct)
+        RecordAnalyticsEvent evt,
+        DbUpdateException dbEx,
+        CancellationToken ct
+    )
     {
         if (!string.IsNullOrWhiteSpace(evt.IdempotencyKey))
         {
@@ -165,11 +178,14 @@ public sealed class AnalyticsRecorder : IAnalyticsRecorder
         // whole SaveChanges batch (event insert + projection fold) rolled back
         // together. Recording is best-effort; log and report a degraded, non-persisted
         // id rather than failing the caller's own transaction/operation.
-        _logger.LogWarning(dbEx,
-            "Analytics event {EventName} (source {SourceModule}) was not recorded: a " +
-            "concurrent write collided with it (idempotency-key or daily-bucket race). " +
-            "The caller's own operation is unaffected.",
-            evt.EventName, evt.SourceModule);
+        _logger.LogWarning(
+            dbEx,
+            "Analytics event {EventName} (source {SourceModule}) was not recorded: a "
+                + "concurrent write collided with it (idempotency-key or daily-bucket race). "
+                + "The caller's own operation is unaffected.",
+            evt.EventName,
+            evt.SourceModule
+        );
 
         return Guid.Empty;
     }
@@ -191,26 +207,37 @@ public sealed class AnalyticsRecorder : IAnalyticsRecorder
             "IX_ANALYTICS_DAILY_METRICS_TENANT_ID_EVENT_NAME_BUCKET_DATE_UTC",
         };
 
-        for (var current = dbEx.InnerException; current is not null; current = current.InnerException)
+        for (
+            var current = dbEx.InnerException;
+            current is not null;
+            current = current.InnerException
+        )
         {
             if (current is PostgresException postgres)
             {
                 if (postgres.SqlState != PostgresErrorCodes.UniqueViolation)
                     continue;
 
-                return expectedNames.Contains(postgres.ConstraintName, StringComparer.OrdinalIgnoreCase);
+                return expectedNames.Contains(
+                    postgres.ConstraintName,
+                    StringComparer.OrdinalIgnoreCase
+                );
             }
 
             if (current is SqlException sqlServer)
             {
-                return (sqlServer.Number is 2601 or 2627) &&
-                    expectedNames.Any(name => sqlServer.Message.Contains(name, StringComparison.OrdinalIgnoreCase));
+                return (sqlServer.Number is 2601 or 2627)
+                    && expectedNames.Any(name =>
+                        sqlServer.Message.Contains(name, StringComparison.OrdinalIgnoreCase)
+                    );
             }
 
             if (current is OracleException oracle)
             {
-                return oracle.Number == 1 &&
-                    expectedNames.Any(name => oracle.Message.Contains(name, StringComparison.OrdinalIgnoreCase));
+                return oracle.Number == 1
+                    && expectedNames.Any(name =>
+                        oracle.Message.Contains(name, StringComparison.OrdinalIgnoreCase)
+                    );
             }
         }
 

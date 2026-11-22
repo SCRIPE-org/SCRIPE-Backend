@@ -1,7 +1,8 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Onboarding.UpdateAnswerOptionConditions;
 
@@ -30,8 +31,9 @@ namespace Entitlements.Application.Commands.Onboarding.UpdateAnswerOptionConditi
 public sealed record UpdateAnswerOptionConditionsCommand(
     string OptionId,
     IReadOnlyList<AnswerOptionConditionDto> Conditions
-) : ICommand, IInvalidatesCache, IBlanketRestrictedWrite
+) : ICommand, IInvalidatesCache, IBlanketRestrictedWrite, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["AnswerOptionConditions:"];

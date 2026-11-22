@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
-
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -18,11 +17,11 @@
     <PackageReference Include="Hangfire.Oracle.Core" Version="1.3.24" />
     <PackageReference Include="Hangfire.PostgreSql" Version="1.21.1" />
     <PackageReference Include="Hangfire.SqlServer" Version="1.8.25" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.13">
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.14">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.12">
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.14">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
@@ -31,7 +30,16 @@
     <PackageReference Include="Serilog.Enrichers.Environment" Version="3.0.1" />
     <PackageReference Include="Serilog.Sinks.Grafana.Loki" Version="9.0.2" />
     <PackageReference Include="Asp.Versioning.Mvc" Version="10.2.1" />
-    <PackageReference Include="AstraFlow.Generators" Version="1.12.0" PrivateAssets="all" />
+    <PackageReference Include="AstraFlow" />
+    <PackageReference Include="AstraFlow.Analyzers" PrivateAssets="all" />
+    <PackageReference Include="AstraFlow.AspNetCore" />
+    <PackageReference
+      Include="AstraFlow.Generators"
+      OutputItemType="Analyzer"
+      ReferenceOutputAssembly="false"
+      PrivateAssets="all"
+    />
+    <PackageReference Include="AstraFlow.OpenTelemetry" />
     <PackageReference Include="AspNetCore.HealthChecks.UI.Client" Version="9.0.0" />
     <PackageReference Include="Yarp.ReverseProxy" Version="2.3.0" />
   </ItemGroup>
@@ -41,38 +49,41 @@
     <ProjectReference Include="..\..\Core\Core.Infrastructure\Core.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Identity\Identity.Infrastructure\Identity.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Identity\Identity.Application\Identity.Application.csproj" />
-      <ProjectReference Include="..\..\Modules\Entitlements\Entitlements.Infrastructure\Entitlements.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Entitlements\Entitlements.Infrastructure\Entitlements.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Entitlements\Entitlements.Application\Entitlements.Application.csproj" />
-      <ProjectReference Include="..\..\Modules\Compliance\Compliance.Infrastructure\Compliance.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Compliance\Compliance.Infrastructure\Compliance.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Compliance\Compliance.Application\Compliance.Application.csproj" />
     <ProjectReference Include="..\..\Modules\Plugins\Plugins.Infrastructure\Plugins.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Plugins\Plugins.Application\Plugins.Application.csproj" />
-      <ProjectReference Include="..\..\Modules\Marketplace\Marketplace.Infrastructure\Marketplace.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Marketplace\Marketplace.Infrastructure\Marketplace.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Marketplace\Marketplace.Application\Marketplace.Application.csproj" />
-      <ProjectReference Include="..\..\Modules\Communication\Communication.Infrastructure\Communication.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Communication\Communication.Infrastructure\Communication.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Communication\Communication.Application\Communication.Application.csproj" />
-      <ProjectReference Include="..\..\Modules\Integrations\Integrations.Infrastructure\Integrations.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Integrations\Integrations.Infrastructure\Integrations.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Integrations\Integrations.Application\Integrations.Application.csproj" />
-      <ProjectReference Include="..\..\Modules\Media\Media.Infrastructure\Media.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Media\Media.Infrastructure\Media.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Media\Media.Application\Media.Application.csproj" />
-      <ProjectReference Include="..\..\Modules\OrganizationCore\OrganizationCore.Infrastructure\OrganizationCore.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\OrganizationCore\OrganizationCore.Infrastructure\OrganizationCore.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\OrganizationCore\OrganizationCore.Application\OrganizationCore.Application.csproj" />
-      <ProjectReference Include="..\..\Modules\PartyKernel\PartyKernel.Infrastructure\PartyKernel.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\PartyKernel\PartyKernel.Infrastructure\PartyKernel.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\PartyKernel\PartyKernel.Application\PartyKernel.Application.csproj" />
-      <ProjectReference Include="..\..\Modules\Hrms\Hrms.Infrastructure\Hrms.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Hrms\Hrms.Infrastructure\Hrms.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Hrms\Hrms.Application\Hrms.Application.csproj" />
-      <ProjectReference Include="..\..\Modules\CustomFields\CustomFields.Infrastructure\CustomFields.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\CustomFields\CustomFields.Infrastructure\CustomFields.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\CustomFields\CustomFields.Application\CustomFields.Application.csproj" />
-      <ProjectReference Include="..\..\Modules\WorkManagement\WorkManagement.Infrastructure\WorkManagement.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\WorkManagement\WorkManagement.Infrastructure\WorkManagement.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\WorkManagement\WorkManagement.Application\WorkManagement.Application.csproj" />
-      <ProjectReference Include="..\..\Modules\Analytics\Analytics.Infrastructure\Analytics.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Analytics\Analytics.Infrastructure\Analytics.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Analytics\Analytics.Application\Analytics.Application.csproj" />
-      <ProjectReference Include="..\..\Modules\Venue\Venue.Infrastructure\Venue.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Venue\Venue.Infrastructure\Venue.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Venue\Venue.Application\Venue.Application.csproj" />
-      <ProjectReference Include="..\..\Modules\CatalogPricing\CatalogPricing.Infrastructure\CatalogPricing.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\CatalogPricing\CatalogPricing.Infrastructure\CatalogPricing.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\CatalogPricing\CatalogPricing.Application\CatalogPricing.Application.csproj" />
-      <ProjectReference Include="..\..\Modules\Finance\Finance.Infrastructure\Finance.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Finance\Finance.Infrastructure\Finance.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Finance\Finance.Application\Finance.Application.csproj" />
+    <ProjectReference Include="..\..\Modules\CRM\CRM.Infrastructure\CRM.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\CRM\CRM.Application\CRM.Application.csproj" />
+    <ProjectReference Include="..\..\Modules\DataTransfer\DataTransfer.Infrastructure\DataTransfer.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\DataTransfer\DataTransfer.Application\DataTransfer.Application.csproj" />
   </ItemGroup>
-
 </Project>

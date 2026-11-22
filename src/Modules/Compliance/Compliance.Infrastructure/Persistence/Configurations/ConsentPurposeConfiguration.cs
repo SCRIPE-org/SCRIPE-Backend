@@ -20,7 +20,8 @@ public class ConsentPurposeConfiguration : IEntityTypeConfiguration<ConsentPurpo
 
         builder.HasIndex(x => new { x.RegulationProfileId, x.Key }).IsUnique();
 
-        builder.HasOne(x => x.RegulationProfile)
+        builder
+            .HasOne(x => x.RegulationProfile)
             .WithMany(x => x.Purposes)
             .HasForeignKey(x => x.RegulationProfileId)
             .OnDelete(DeleteBehavior.Cascade);

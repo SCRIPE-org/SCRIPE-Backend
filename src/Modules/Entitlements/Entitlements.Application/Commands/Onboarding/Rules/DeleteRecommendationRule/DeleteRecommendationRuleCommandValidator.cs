@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Onboarding.Rules.DeleteRecommendatio
 /// <summary>
 /// Validator for DeleteRecommendationRuleCommand.
 /// </summary>
-public sealed class DeleteRecommendationRuleCommandValidator : AbstractValidator<DeleteRecommendationRuleCommand>
+public sealed class DeleteRecommendationRuleCommandValidator
+    : AbstractValidator<DeleteRecommendationRuleCommand>
 {
     public DeleteRecommendationRuleCommandValidator()
     {

@@ -1,46 +1,118 @@
 using AstraFlow.Mapper;
 using AstraFlow.Mapper.Conventions;
+using Core.Application.Abstractions;
 
 namespace Core.Application.Mapping.Resolvers;
 
 /// <summary>
-/// Convention value resolver that wraps AstraFlow's <see cref="SecureIdMapper.Encrypt(Guid?)"/>
-/// method for reuse across all convention mapping profiles.
+/// Convention value resolver and static delegate provider that encrypts GUID identifiers
+/// using the SCRIPE secure ID encryption pipeline.
 ///
 /// <para>
-/// Use in any <see cref="ConventionMappingProfile"/> like:
-/// <code>
-/// ForMember(d => d.Id, m => m.ConvertUsing&lt;SecureIdEncryptResolver, Guid?&gt;())
-/// </code>
+/// Implements <see cref="IConventionValueResolver{TSource, TDestinationMember}"/> for both
+/// <c>Guid -> string</c> and <c>Guid? -> string?</c> mappings, supporting:
+/// <list type="bullet">
+///   <item>Direct delegate mapping: <c>m.ConvertUsing(s => s.Id, SecureIdEncryptResolver.Encrypt)</c></item>
+///   <item>Nullable delegate mapping: <c>m.ConvertUsing(s => s.TenantId, SecureIdEncryptResolver.EncryptNullable)</c></item>
+///   <item>Non-null string fallback: <c>m.ConvertUsing(s => s.InvoiceId, SecureIdEncryptResolver.EncryptNullableString)</c></item>
+///   <item>Dependency injection via <see cref="SecureIdMapper"/> or <see cref="IIdEncryptionService"/></item>
+///   <item>Parameterless instantiation for framework reflection compatibility</item>
+/// </list>
 /// </para>
 /// </summary>
-public sealed class SecureIdEncryptResolver : IConventionValueResolver<Guid?, string?>
+public sealed class SecureIdEncryptResolver
+    : IConventionValueResolver<Guid, string>,
+        IConventionValueResolver<Guid?, string?>
 {
-    private readonly SecureIdMapper _ids;
+    private static IIdEncryptionService? s_encryptionService;
+    private readonly IIdEncryptionService? _encryptionService;
+    private readonly SecureIdMapper? _mapper;
 
-    /// <summary>Creates a resolver backed by the SCRIPE secure ID mapper.</summary>
-    public SecureIdEncryptResolver(SecureIdMapper ids)
+    /// <summary>
+    /// Parameterless constructor for framework instantiation / Activator.CreateInstance.
+    /// </summary>
+    public SecureIdEncryptResolver() { }
+
+    /// <summary>
+    /// Primary DI constructor backed by SCRIPE's <see cref="IIdEncryptionService"/> and optional AstraFlow <see cref="SecureIdMapper"/>.
+    /// </summary>
+    [Microsoft.Extensions.DependencyInjection.ActivatorUtilitiesConstructor]
+    public SecureIdEncryptResolver(
+        IIdEncryptionService encryptionService,
+        SecureIdMapper? mapper = null
+    )
     {
-        _ids = ids;
+        _encryptionService = encryptionService;
+        s_encryptionService ??= encryptionService;
+        _mapper = mapper;
     }
+
+    /// <summary>
+    /// Fallback constructor for AstraFlow mapper instantiation.
+    /// </summary>
+    public SecureIdEncryptResolver(SecureIdMapper mapper)
+    {
+        _mapper = mapper;
+    }
+
+    /// <summary>
+    /// Configures the ambient ID encryption service used by static delegate calls.
+    /// Called during post-build initialization or DI setup.
+    /// </summary>
+    public static void Configure(IIdEncryptionService encryptionService)
+    {
+        s_encryptionService = encryptionService;
+    }
+
+    /// <summary>
+    /// Static delegate for non-nullable GUID encryption.
+    /// </summary>
+    public static string Encrypt(Guid id) => s_encryptionService?.Encrypt(id) ?? id.ToString();
+
+    /// <summary>
+    /// Static delegate for nullable GUID encryption returning nullable string.
+    /// </summary>
+    public static string? EncryptNullable(Guid? id) =>
+        id.HasValue ? (s_encryptionService?.Encrypt(id.Value) ?? id.Value.ToString()) : null;
+
+    /// <summary>
+    /// Static delegate for nullable GUID encryption returning non-null string (empty string when null).
+    /// </summary>
+    public static string EncryptNullableString(Guid? id) =>
+        id.HasValue
+            ? (s_encryptionService?.Encrypt(id.Value) ?? id.Value.ToString())
+            : string.Empty;
+
+    /// <inheritdoc />
+    public string Resolve(Guid source) =>
+        _mapper?.Encrypt(source) ?? _encryptionService?.Encrypt(source) ?? Encrypt(source);
 
     /// <inheritdoc />
     public string? Resolve(Guid? source) =>
-        source.HasValue ? _ids.Encrypt(source.Value) : null;
+        source.HasValue
+            ? (
+                _mapper?.Encrypt(source.Value)
+                ?? _encryptionService?.Encrypt(source.Value)
+                ?? Encrypt(source.Value)
+            )
+            : null;
 }
 
 /// <summary>
-/// Overload for non-nullable <see cref="Guid"/> source IDs.
+/// Backward-compatibility alias for non-nullable GUID resolution.
 /// </summary>
-public sealed class SecureIdEncryptNonNullableResolver : IConventionValueResolver<Guid, string?>
+public sealed class SecureIdEncryptNonNullableResolver : IConventionValueResolver<Guid, string>
 {
-    private readonly SecureIdMapper _ids;
+    private readonly SecureIdMapper? _mapper;
 
-    public SecureIdEncryptNonNullableResolver(SecureIdMapper ids)
+    public SecureIdEncryptNonNullableResolver() { }
+
+    [Microsoft.Extensions.DependencyInjection.ActivatorUtilitiesConstructor]
+    public SecureIdEncryptNonNullableResolver(SecureIdMapper mapper)
     {
-        _ids = ids;
+        _mapper = mapper;
     }
 
-    /// <inheritdoc />
-    public string? Resolve(Guid source) => _ids.Encrypt(source);
+    public string Resolve(Guid source) =>
+        _mapper?.Encrypt(source) ?? SecureIdEncryptResolver.Encrypt(source);
 }

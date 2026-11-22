@@ -17,7 +17,13 @@ public interface IAccountRevocationCache
     /// Call this whenever a device, session, or refresh token is revoked out from under an
     /// otherwise-still-valid access token.
     /// </summary>
-    void MarkRevoked(Guid accountId);
+    Task MarkRevokedAsync(Guid accountId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Record a specific UTC cutoff, used when a durable revocation timestamp must be retried
+    /// without advancing the cutoff past tokens issued after that revocation.
+    /// </summary>
+    Task MarkRevokedAtAsync(Guid accountId, DateTime revokedAtUtc, CancellationToken ct = default);
 
     /// <summary>
     /// True if <paramref name="accountId"/> has been marked revoked at or after
@@ -25,5 +31,9 @@ public interface IAccountRevocationCache
     /// rejected. False (including "never marked" and "cache entry expired") means proceed as
     /// normal; this is a fast-reject optimization, not the source of truth for account state.
     /// </summary>
-    bool IsTokenRevoked(Guid accountId, DateTime tokenIssuedAtUtc);
+    Task<bool> IsTokenRevokedAsync(
+        Guid accountId,
+        DateTime tokenIssuedAtUtc,
+        CancellationToken ct = default
+    );
 }

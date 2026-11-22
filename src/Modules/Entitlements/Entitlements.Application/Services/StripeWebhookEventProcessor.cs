@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
 using Entitlements.Application.Commands.Billing.ProcessStripeWebhook.SubHandlers;
@@ -17,39 +17,63 @@ public sealed class StripeWebhookEventProcessor(
     IStripeEventLogRepository stripeEventLogRepo,
     IEntitlementsUnitOfWork unitOfWork,
     ISender mediator,
-    ILogger<StripeWebhookEventProcessor> logger) : IStripeWebhookEventProcessor
+    ILogger<StripeWebhookEventProcessor> logger
+) : IStripeWebhookEventProcessor
 {
     public async Task<Result> ProcessAsync(
         WebhookVerificationResult verification,
         StripeEventLog eventLog,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         try
         {
             var result = verification.EventType switch
             {
-                "checkout.session.completed" =>
-                    await mediator.Send(new ProcessStripeCheckoutCompletedCommand(verification), ct),
-                "checkout.session.async_payment_succeeded" =>
-                    await mediator.Send(new ProcessStripeCheckoutCompletedCommand(verification), ct),
-                "checkout.session.async_payment_failed" =>
-                    await mediator.Send(new ProcessCheckoutAsyncPaymentFailedCommand(verification), ct),
-                "checkout.session.expired" =>
-                    await mediator.Send(new ProcessCheckoutExpiredCommand(verification), ct),
-                "invoice.paid" =>
-                    await mediator.Send(new ProcessInvoicePaidCommand(verification), ct),
-                "invoice.payment_failed" =>
-                    await mediator.Send(new ProcessPaymentFailedCommand(verification), ct),
-                "customer.subscription.deleted" =>
-                    await mediator.Send(new ProcessSubscriptionDeletedCommand(verification), ct),
-                "customer.subscription.updated" =>
-                    await mediator.Send(new ProcessSubscriptionUpdatedCommand(verification), ct),
-                "customer.subscription.trial_will_end" =>
-                    await mediator.Send(new ProcessTrialWillEndCommand(verification), ct),
-                "charge.refunded" =>
-                    await mediator.Send(new ProcessChargeRefundedCommand(verification), ct),
-                "payment_intent.succeeded" =>
-                    await mediator.Send(new ProcessPaymentIntentSucceededCommand(verification), ct),
+                "checkout.session.completed" => await mediator.Send(
+                    new ProcessStripeCheckoutCompletedCommand(verification),
+                    ct
+                ),
+                "checkout.session.async_payment_succeeded" => await mediator.Send(
+                    new ProcessStripeCheckoutCompletedCommand(verification),
+                    ct
+                ),
+                "checkout.session.async_payment_failed" => await mediator.Send(
+                    new ProcessCheckoutAsyncPaymentFailedCommand(verification),
+                    ct
+                ),
+                "checkout.session.expired" => await mediator.Send(
+                    new ProcessCheckoutExpiredCommand(verification),
+                    ct
+                ),
+                "invoice.paid" => await mediator.Send(
+                    new ProcessInvoicePaidCommand(verification),
+                    ct
+                ),
+                "invoice.payment_failed" => await mediator.Send(
+                    new ProcessPaymentFailedCommand(verification),
+                    ct
+                ),
+                "customer.subscription.deleted" => await mediator.Send(
+                    new ProcessSubscriptionDeletedCommand(verification),
+                    ct
+                ),
+                "customer.subscription.updated" => await mediator.Send(
+                    new ProcessSubscriptionUpdatedCommand(verification),
+                    ct
+                ),
+                "customer.subscription.trial_will_end" => await mediator.Send(
+                    new ProcessTrialWillEndCommand(verification),
+                    ct
+                ),
+                "charge.refunded" => await mediator.Send(
+                    new ProcessChargeRefundedCommand(verification),
+                    ct
+                ),
+                "payment_intent.succeeded" => await mediator.Send(
+                    new ProcessPaymentIntentSucceededCommand(verification),
+                    ct
+                ),
                 _ => HandleUnknownEvent(verification),
             };
 
@@ -67,20 +91,32 @@ public sealed class StripeWebhookEventProcessor(
             eventLog.ErrorMessage = SanitizeFailure(ex.Message);
             eventLog.ProcessedAt = DateTime.UtcNow;
             stripeEventLogRepo.Update(eventLog);
-            try { await unitOfWork.SaveChangesAsync(ct); }
+            try
+            {
+                await unitOfWork.SaveChangesAsync(ct);
+            }
             catch (Exception saveEx)
             {
-                logger.LogError(saveEx,
+                logger.LogError(
+                    saveEx,
                     "Failed to persist Stripe event failure state for {EventId}",
-                    verification.EventId);
+                    verification.EventId
+                );
             }
 
-            logger.LogError(ex,
+            logger.LogError(
+                ex,
                 "Unhandled error processing Stripe webhook {EventType} (EventId: {EventId}): {Message}",
-                verification.EventType, verification.EventId, ex.Message);
-            return Result.Failure(Error.Problem(
-                "Webhook.ProcessingFailed",
-                "Stripe webhook processing failed; retry is required."));
+                verification.EventType,
+                verification.EventId,
+                ex.Message
+            );
+            return Result.Failure(
+                Error.Problem(
+                    "Webhook.ProcessingFailed",
+                    "Stripe webhook processing failed; retry is required."
+                )
+            );
         }
     }
 
@@ -88,7 +124,9 @@ public sealed class StripeWebhookEventProcessor(
     {
         logger.LogDebug(
             "Ignoring unhandled Stripe event type: {EventType} (EventId: {EventId})",
-            verification.EventType, verification.EventId);
+            verification.EventType,
+            verification.EventId
+        );
         return Result.Success();
     }
 
@@ -107,28 +145,25 @@ public sealed class StripeWebhookEventProcessor(
     }
 
     private static bool IsSupportedStripeEvent(string eventType) =>
-        eventType is
-            "checkout.session.completed" or
-            "checkout.session.async_payment_succeeded" or
-            "checkout.session.async_payment_failed" or
-            "checkout.session.expired" or
-            "invoice.paid" or
-            "invoice.payment_failed" or
-            "customer.subscription.deleted" or
-            "customer.subscription.updated" or
-            "customer.subscription.trial_will_end" or
-            "charge.refunded" or
-            "payment_intent.succeeded";
+        eventType
+            is "checkout.session.completed"
+                or "checkout.session.async_payment_succeeded"
+                or "checkout.session.async_payment_failed"
+                or "checkout.session.expired"
+                or "invoice.paid"
+                or "invoice.payment_failed"
+                or "customer.subscription.deleted"
+                or "customer.subscription.updated"
+                or "customer.subscription.trial_will_end"
+                or "charge.refunded"
+                or "payment_intent.succeeded";
 
     private static string SanitizeFailure(string? message)
     {
         if (string.IsNullOrWhiteSpace(message))
             return "Processing failed.";
 
-        var sanitized = message
-            .Replace("\r", " ")
-            .Replace("\n", " ")
-            .Trim();
+        var sanitized = message.Replace("\r", " ").Replace("\n", " ").Trim();
 
         return sanitized.Length <= 500 ? sanitized : sanitized[..500];
     }

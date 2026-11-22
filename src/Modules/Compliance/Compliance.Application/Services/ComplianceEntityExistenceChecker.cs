@@ -22,25 +22,32 @@ public sealed class ComplianceEntityExistenceChecker(
 ) : IEntityExistenceChecker
 {
     public IReadOnlyList<string> HandledKeys { get; } =
-    [
-        "compliance.dsr",
-        "compliance.retention-policy",
-        "compliance.data-inventory",
-    ];
+    ["compliance.dsr", "compliance.retention-policy", "compliance.data-inventory"];
 
-    public async Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct)
+    public async Task<bool> ExistsAsync(
+        string entityTypeKey,
+        Guid entityId,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         return entityTypeKey switch
         {
             "compliance.dsr" => await dataSubjectRequests.GetByIdAsync(entityId, ct) is not null,
-            "compliance.retention-policy" => await retentionPolicies.GetByIdAsync(entityId, ct) is not null,
-            "compliance.data-inventory" => await dataInventoryItems.GetByIdAsync(entityId, ct) is not null,
+            "compliance.retention-policy" => await retentionPolicies.GetByIdAsync(entityId, ct)
+                is not null,
+            "compliance.data-inventory" => await dataInventoryItems.GetByIdAsync(entityId, ct)
+                is not null,
             _ => false,
         };
     }
 
     public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
-        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct)
+        string entityTypeKey,
+        IReadOnlyCollection<Guid> entityIds,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         if (entityIds.Count == 0)
         {
@@ -49,12 +56,21 @@ public sealed class ComplianceEntityExistenceChecker(
 
         IReadOnlyList<Guid> found = entityTypeKey switch
         {
-            "compliance.dsr" => (await dataSubjectRequests.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
-            "compliance.retention-policy" => (await retentionPolicies.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
-            "compliance.data-inventory" => (await dataInventoryItems.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
+            "compliance.dsr" => (
+                await dataSubjectRequests.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
+            "compliance.retention-policy" => (
+                await retentionPolicies.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
+            "compliance.data-inventory" => (
+                await dataInventoryItems.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
             _ => [],
         };
 

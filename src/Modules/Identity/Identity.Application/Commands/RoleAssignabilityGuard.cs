@@ -2,19 +2,18 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Domain.Interfaces;
-
-namespace Identity.Application.Commands;
-
 // Identity.Application.Commands.Role (the CreateRoleCommandHandler folder/namespace) is a
 // sibling namespace of this file's own -- from inside Identity.Application.Commands, a bare
 // `Role` token resolves to that namespace, not the entity type, so an explicit alias is needed
 // anywhere this file names the type directly (as opposed to `var`-inferring it).
 using RoleEntity = Identity.Domain.Entities.Role;
 
+namespace Identity.Application.Commands;
+
 /// <summary>
 /// Shared guard for every path that links a Role (directly or via a UserGroup) to an admin
 /// without going through the fully-vetted AssignRoleToAdminCommandHandler: UserGroup
-/// Create/CreateForMyTenant/Update/SetGroupRoles, and CreateAdminCommandHandler's own inline
+/// Create/CreateCurrentTenantUserGroup/Update/SetGroupRoles, and CreateAdminCommandHandler's own inline
 /// RoleIds/UserGroupIds. None of these validate the ids they're given on their own -- and any
 /// admin linked (directly, or via group membership) to a role gets that role's full permission
 /// set (see Identity.Infrastructure AdminRepository's AdminRoles/GroupRoles projections) -- so
@@ -22,6 +21,9 @@ using RoleEntity = Identity.Domain.Entities.Role;
 /// </summary>
 public static class RoleAssignabilityGuard
 {
+    /// <summary>
+    /// Validates role IDs for existence, tenant compatibility, SYSTEM_SUPER_ADMIN exclusivity, and caller privilege bounds.
+    /// </summary>
     public static async Task<Result> ValidateRoleIdsAsync(
         IRoleRepository roleRepository,
         IAdminRepository adminRepository,
@@ -29,7 +31,8 @@ public static class RoleAssignabilityGuard
         IReadOnlyCollection<Guid> roleIds,
         Guid? targetTenantId,
         ILocalizer l,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (roleIds.Count == 0)
             return Result.Success();
@@ -50,12 +53,25 @@ public static class RoleAssignabilityGuard
             // Tenant-specific roles can only be linked within their own tenant; global roles
             // (TenantId = null) can be linked under any tenant.
             if (role.TenantId.HasValue && role.TenantId != targetTenantId)
-                return Error.Validation(ErrorCodes.ValidationFailed, l["role.fallbackMustBeSameTenant"]);
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    l["role.fallbackMustBeSameTenant"]
+                );
         }
 
-        return await ValidateAgainstCallerPrivilegeAsync(roleRepository, adminRepository, currentUser, roles, l, ct);
+        return await ValidateAgainstCallerPrivilegeAsync(
+            roleRepository,
+            adminRepository,
+            currentUser,
+            roles,
+            l,
+            ct
+        );
     }
 
+    /// <summary>
+    /// Validates user group IDs for existence, tenant compatibility, and privilege bounds of linked roles.
+    /// </summary>
     public static async Task<Result> ValidateUserGroupIdsAsync(
         IUserGroupRepository userGroupRepository,
         IRoleRepository roleRepository,
@@ -64,7 +80,8 @@ public static class RoleAssignabilityGuard
         IReadOnlyCollection<Guid> groupIds,
         Guid? targetTenantId,
         ILocalizer l,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (groupIds.Count == 0)
             return Result.Success();
@@ -82,7 +99,10 @@ public static class RoleAssignabilityGuard
             // Tenant-specific groups can only be linked within their own tenant; global groups
             // (TenantId = null) can be linked under any tenant.
             if (group.TenantId.HasValue && group.TenantId != targetTenantId)
-                return Error.Validation(ErrorCodes.ValidationFailed, l["role.fallbackMustBeSameTenant"]);
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    l["role.fallbackMustBeSameTenant"]
+                );
 
             groupRoles.AddRange(group.UserGroupRoles.Select(ugr => ugr.Role));
         }
@@ -95,7 +115,13 @@ public static class RoleAssignabilityGuard
         // indirectly, bypassing the same boundary ValidateRoleIdsAsync enforces for direct
         // role ids.
         return await ValidateAgainstCallerPrivilegeAsync(
-            roleRepository, adminRepository, currentUser, groupRoles.DistinctBy(r => r.Id).ToList(), l, ct);
+            roleRepository,
+            adminRepository,
+            currentUser,
+            groupRoles.DistinctBy(r => r.Id).ToList(),
+            l,
+            ct
+        );
     }
 
     /// <summary>
@@ -105,7 +131,7 @@ public static class RoleAssignabilityGuard
     /// already hold. System Protected Admin bypasses this, exactly like the vetted handler.
     /// Shared by both id-list checks above since a role reached via group membership grants the
     /// identical effective permissions as one assigned directly. Public so any OTHER path that
-    /// links roles to an admin outside the two id-list shapes above (e.g. a bulk "nuke & pave"
+    /// links roles to an admin outside the two id-list shapes above (e.g. a bulk "nuke &amp; pave"
     /// sync that already resolved its own SYSTEM_SUPER_ADMIN/tenant-compatibility checks and
     /// only needs the priority/permission-subset half) can reuse this exact vetted logic
     /// instead of growing its own drifted copy.
@@ -116,7 +142,8 @@ public static class RoleAssignabilityGuard
         ICurrentUser currentUser,
         IReadOnlyCollection<RoleEntity> roles,
         ILocalizer l,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (roles.Count == 0 || currentUser.IsSystemProtectedAdmin)
             return Result.Success();
@@ -129,23 +156,24 @@ public static class RoleAssignabilityGuard
         // Priority-based check: Can't link roles with equal or higher priority than the
         // caller's own best (lowest-number) active role priority.
         // Lower Priority number = higher privilege (0 is highest)
-        var assignerBestPriority =
+        var now = DateTime.UtcNow;
+        var activeAssignments =
             currentAdminWithRoles
                 ?.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
-                .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
-                .Select(ar => ar.Role.Priority)
-                .DefaultIfEmpty(int.MaxValue)
-                .Min() ?? int.MaxValue;
+                .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
+                .ToList()
+            ?? [];
+
+        var assignerBestPriority = activeAssignments
+            .Select(ar => ar.Role.Priority)
+            .DefaultIfEmpty(int.MaxValue)
+            .Min();
 
         // Permission-based check: Can't link a role granting a permission the caller
         // doesn't already hold.
-        var currentPermissions =
-            currentAdminWithRoles
-                ?.AdminRoles.Where(ar => ar.IsActive)
-                .SelectMany(ar =>
-                    ar.Role.RolePermissions.Select(rp => rp.Permission.PermissionCode)
-                )
-                .ToHashSet() ?? [];
+        var currentPermissions = activeAssignments
+            .SelectMany(ar => ar.Role.RolePermissions.Select(rp => rp.Permission.PermissionCode))
+            .ToHashSet();
 
         foreach (var role in roles)
         {

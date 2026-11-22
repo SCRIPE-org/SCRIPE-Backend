@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class UserGroupRestrictionConfiguration : IEntityTypeConfiguration<UserGroupRestriction>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<UserGroupRestriction> builder)
     {
         builder.HasKey(r => r.Id);

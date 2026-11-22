@@ -2,6 +2,7 @@
 
 using System.Text;
 using ClosedXML.Excel;
+using Core.Application.DataExchange;
 using Core.Infrastructure.Services.Export;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
@@ -665,10 +666,14 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
         return Task.FromResult(result);
     }
 
-    private static string Esc(string v) =>
-        v.Contains('"') || v.Contains(',') || v.Contains('\n') || v.Contains('\r')
-            ? $"\"{v.Replace("\"", "\"\"")}\""
-            : v;
+    private static string Esc(string v)
+    {
+        var safe = CsvFormulaGuard.Neutralize(v);
+        return
+            safe.Contains('"') || safe.Contains(',') || safe.Contains('\n') || safe.Contains('\r')
+            ? $"\"{safe.Replace("\"", "\"\"")}\""
+            : safe;
+    }
 
     // ════════════════════════════════════════════════════════════════
     //  PDF  ·  QuestPDF  ·  Landscape A4
@@ -918,7 +923,12 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                 );
                 CoverKpi(row, $"{coverSym}{data.TotalRevenue:N2}", "Revenue", Colors.Teal.Darken1);
                 CoverKpi(row, $"{coverSym}{data.TotalRefunded:N2}", "Refunded", Colors.Red.Darken1);
-                CoverKpi(row, $"{coverSym}{data.NetRevenue:N2}", "Net Revenue", Colors.Green.Darken1);
+                CoverKpi(
+                    row,
+                    $"{coverSym}{data.NetRevenue:N2}",
+                    "Net Revenue",
+                    Colors.Green.Darken1
+                );
                 CoverKpi(row, $"{activeRate:F0}%", "Active Rate", Colors.Green.Medium);
             });
     }

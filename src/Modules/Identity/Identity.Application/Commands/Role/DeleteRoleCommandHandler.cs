@@ -1,9 +1,10 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Role;
@@ -23,7 +24,11 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ITenantQuotaService _quotaService;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DeleteRoleCommandHandler"/> class.
+    /// </summary>
     public DeleteRoleCommandHandler(
         IRoleRepository roleRepository,
         IAdminRepository adminRepository,
@@ -33,7 +38,8 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
         ITenantGuardianService guardianService,
         IAdminPermissionCache permissionCache,
         ITenantQuotaService quotaService,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ICurrentUser currentUser
     )
     {
         _roleRepository = roleRepository;
@@ -45,8 +51,12 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
         _permissionCache = permissionCache;
         _quotaService = quotaService;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
+    /// <summary>
+    /// Handles the delete role operation.
+    /// </summary>
     public async Task<Result> Handle(DeleteRoleCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);
@@ -59,11 +69,16 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
         }
         var id = idDecrypted.Value;
 
-        var role = await _roleRepository.GetByIdAsync(id, ct);
+        var role =
+            await _roleRepository.GetByIdAsync(id, ct)
+            ?? await _roleRepository.GetByIdIgnoringFiltersAsync(id, ct);
         if (role == null)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
         }
+
+        if (!_currentUser.HasPermissionForTenant("roles.delete", role.TenantId))
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
 
         if (role.IsSystem)
         {
@@ -119,8 +134,10 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
             }
             var fallbackId = fallbackIdDecrypted.Value;
 
-            var fallbackRole = await _roleRepository.GetByIdAsync(fallbackId, ct);
-            if (fallbackRole == null)
+            var fallbackRole =
+                await _roleRepository.GetByIdAsync(fallbackId, ct)
+                ?? await _roleRepository.GetByIdIgnoringFiltersAsync(fallbackId, ct);
+            if (fallbackRole == null || fallbackRole.Id == role.Id)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
             }
@@ -132,6 +149,43 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
                     ErrorCodes.ValidationFailed,
                     _l["role.fallbackMustBeSameTenant"]
                 );
+            }
+
+            if (
+                !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+                && !AccountScopePolicyHelper.HasPermissionForTenant(
+                    _currentUser,
+                    "admins.assign_roles",
+                    role.TenantId
+                )
+            )
+            {
+                return AccountScopePolicyHelper.Forbidden(_l);
+            }
+
+            if (
+                fallbackRole.Code == "SYSTEM_SUPER_ADMIN"
+                && !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+            )
+            {
+                return AccountScopePolicyHelper.Forbidden(
+                    _l,
+                    ErrorCodes.Forbidden,
+                    "role.protectedRoleExclusive"
+                );
+            }
+
+            var guardResult = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
+                _roleRepository,
+                _adminRepository,
+                _currentUser,
+                [fallbackRole],
+                _l,
+                ct
+            );
+            if (guardResult.IsFailure)
+            {
+                return guardResult.Error;
             }
 
             // Transfer admins to fallback role via repository

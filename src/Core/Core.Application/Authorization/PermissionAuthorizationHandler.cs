@@ -52,9 +52,32 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
             return;
         }
 
+        // Personal Access Tokens (scr_pat_...) NEVER inherit the SystemProtected god-mode bypass
+        // and must hold the specific permission in their intersected `pat_scope` claims.
+        var isPat = string.Equals(
+            context.User.FindFirst("auth_method")?.Value,
+            "pat",
+            StringComparison.Ordinal
+        );
+        if (isPat)
+        {
+            var hasPatScope = context.User.Claims.Any(c =>
+                c.Type == "pat_scope"
+                && string.Equals(
+                    c.Value,
+                    requirement.Permission,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            );
+            if (!hasPatScope)
+            {
+                return;
+            }
+        }
+
         var isProtected = await _permissionCache.GetIsSystemProtectedAdminAsync(adminId);
 
-        if (isProtected)
+        if (!isPat && isProtected)
         {
             context.Succeed(requirement);
             return;
@@ -62,7 +85,7 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
 
         var permissions = await _permissionCache.GetPermissionsAsync(adminId);
 
-        if (!permissions.Contains(requirement.Permission))
+        if (!permissions.Contains(requirement.Permission) && !(isPat && isProtected))
         {
             return;
         }
@@ -87,4 +110,3 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
         context.Succeed(requirement);
     }
 }
-

@@ -1,3 +1,4 @@
+using AstraFlow.Assertions;
 using Compliance.Application.Abstractions;
 using Compliance.Application.Commands.DataInventory;
 using Compliance.Application.Queries.Dsr;
@@ -9,7 +10,6 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Commissions.RetryCommissionInvoiceCharge;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Authorization;
 
@@ -43,8 +43,10 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
     // ── DeleteDataInventoryCommandHandler (Forbidden surface) ──────────────────────
 
     [Fact]
-    [AuthorizationRefusal(typeof(DeleteDataInventoryCommandHandler),
-        "IsSuperAdmin gates deleting a shared/global (TenantId == null) data-inventory row for a caller with no ambient tenant claim")]
+    [AuthorizationRefusal(
+        typeof(DeleteDataInventoryCommandHandler),
+        "IsSuperAdmin gates deleting a shared/global (TenantId == null) data-inventory row for a caller with no ambient tenant claim"
+    )]
     public async Task DeleteDataInventory_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
     {
         var unitOfWork = Substitute.For<IComplianceUnitOfWork>();
@@ -53,11 +55,19 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
         currentUser.TenantId.Returns((Guid?)null);
         currentUser.IsSuperAdmin.Returns(false);
 
-        var item = new DataInventoryItem { Id = ItemId, TenantId = null, ModuleName = "Shared" };
+        var item = new DataInventoryItem
+        {
+            Id = ItemId,
+            TenantId = null,
+            ModuleName = "Shared",
+        };
         repository.GetByIdAsync(ItemId, Arg.Any<CancellationToken>()).Returns(item);
 
         var handler = new DeleteDataInventoryCommandHandler(unitOfWork, repository, currentUser);
-        var result = await handler.Handle(new DeleteDataInventoryCommand(ItemId), CancellationToken.None);
+        var result = await handler.Handle(
+            new DeleteDataInventoryCommand(ItemId),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("Forbidden");
@@ -75,11 +85,19 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
         currentUser.TenantId.Returns((Guid?)null);
         currentUser.IsSuperAdmin.Returns(true);
 
-        var item = new DataInventoryItem { Id = ItemId, TenantId = null, ModuleName = "Shared" };
+        var item = new DataInventoryItem
+        {
+            Id = ItemId,
+            TenantId = null,
+            ModuleName = "Shared",
+        };
         repository.GetByIdAsync(ItemId, Arg.Any<CancellationToken>()).Returns(item);
 
         var handler = new DeleteDataInventoryCommandHandler(unitOfWork, repository, currentUser);
-        var result = await handler.Handle(new DeleteDataInventoryCommand(ItemId), CancellationToken.None);
+        var result = await handler.Handle(
+            new DeleteDataInventoryCommand(ItemId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         repository.Received(1).Delete(item);
@@ -89,8 +107,10 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
     // ── UpdateDataInventoryCommandHandler (Forbidden surface) ───────────────────────
 
     [Fact]
-    [AuthorizationRefusal(typeof(UpdateDataInventoryCommandHandler),
-        "IsSuperAdmin gates updating a shared/global (TenantId == null) data-inventory row for a caller with no ambient tenant claim")]
+    [AuthorizationRefusal(
+        typeof(UpdateDataInventoryCommandHandler),
+        "IsSuperAdmin gates updating a shared/global (TenantId == null) data-inventory row for a caller with no ambient tenant claim"
+    )]
     public async Task UpdateDataInventory_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
     {
         var unitOfWork = Substitute.For<IComplianceUnitOfWork>();
@@ -99,7 +119,12 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
         currentUser.TenantId.Returns((Guid?)null);
         currentUser.IsSuperAdmin.Returns(false);
 
-        var item = new DataInventoryItem { Id = ItemId, TenantId = null, ModuleName = "Shared" };
+        var item = new DataInventoryItem
+        {
+            Id = ItemId,
+            TenantId = null,
+            ModuleName = "Shared",
+        };
         repository.GetByIdAsync(ItemId, Arg.Any<CancellationToken>()).Returns(item);
 
         var handler = new UpdateDataInventoryCommandHandler(unitOfWork, repository, currentUser);
@@ -121,7 +146,12 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
         currentUser.TenantId.Returns((Guid?)null);
         currentUser.IsSuperAdmin.Returns(true);
 
-        var item = new DataInventoryItem { Id = ItemId, TenantId = null, ModuleName = "Shared" };
+        var item = new DataInventoryItem
+        {
+            Id = ItemId,
+            TenantId = null,
+            ModuleName = "Shared",
+        };
         repository.GetByIdAsync(ItemId, Arg.Any<CancellationToken>()).Returns(item);
 
         var handler = new UpdateDataInventoryCommandHandler(unitOfWork, repository, currentUser);
@@ -189,7 +219,10 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
         dsrRepo.GetByIdAsync(DsrId, Arg.Any<CancellationToken>()).Returns(dsr);
 
         var handler = new GetDsrExportDownloadQueryHandler(dsrRepo, currentUser);
-        var result = await handler.Handle(new GetDsrExportDownloadQuery(DsrId, null), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetDsrExportDownloadQuery(DsrId, null),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.NotFound);
@@ -207,23 +240,27 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
         dsrRepo.GetByIdAsync(DsrId, Arg.Any<CancellationToken>()).Returns(dsr);
 
         var handler = new GetDsrExportDownloadQueryHandler(dsrRepo, currentUser);
-        var result = await handler.Handle(new GetDsrExportDownloadQuery(DsrId, null), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetDsrExportDownloadQuery(DsrId, null),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.ContentType.Should().Be("application/json");
     }
 
-    private static DataSubjectRequest BuildDsr(Guid? tenantId) => new()
-    {
-        Id = DsrId,
-        TenantId = tenantId,
-        SubjectType = Compliance.Domain.Enums.SubjectType.User,
-        SubjectEmail = "subject@example.test",
-        RequestType = Compliance.Domain.Enums.DsrRequestType.Export,
-        Status = Compliance.Domain.Enums.DsrStatus.Pending,
-        Deadline = DateTime.UtcNow.AddDays(20),
-        CreatedAt = DateTime.UtcNow.AddDays(-10),
-    };
+    private static DataSubjectRequest BuildDsr(Guid? tenantId) =>
+        new()
+        {
+            Id = DsrId,
+            TenantId = tenantId,
+            SubjectType = Compliance.Domain.Enums.SubjectType.User,
+            SubjectEmail = "subject@example.test",
+            RequestType = Compliance.Domain.Enums.DsrRequestType.Export,
+            Status = Compliance.Domain.Enums.DsrStatus.Pending,
+            Deadline = DateTime.UtcNow.AddDays(20),
+            CreatedAt = DateTime.UtcNow.AddDays(-10),
+        };
 
     // ── RetryCommissionInvoiceChargeCommandHandler (NotFound surface -- scope-only) ─
 
@@ -241,12 +278,26 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
         currentUser.IsSystemProtectedAdmin.Returns(false);
         idEncryption.TryDecrypt("enc-invoice").Returns(InvoiceId);
 
-        var invoice = new CommissionInvoice { Id = InvoiceId, TenantId = Guid.NewGuid(), Status = CommissionInvoiceStatus.Pending };
+        var invoice = new CommissionInvoice
+        {
+            Id = InvoiceId,
+            TenantId = Guid.NewGuid(),
+            Status = CommissionInvoiceStatus.Pending,
+        };
         invoices.GetForSystemChargeAsync(InvoiceId, Arg.Any<CancellationToken>()).Returns(invoice);
 
         var handler = new RetryCommissionInvoiceChargeCommandHandler(
-            invoices, attempts, unitOfWork, clock, currentUser, idEncryption);
-        var result = await handler.Handle(new RetryCommissionInvoiceChargeCommand("enc-invoice"), CancellationToken.None);
+            invoices,
+            attempts,
+            unitOfWork,
+            clock,
+            currentUser,
+            idEncryption
+        );
+        var result = await handler.Handle(
+            new RetryCommissionInvoiceChargeCommand("enc-invoice"),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("Invoice.NotFound");
@@ -278,11 +329,22 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
             AutoChargeAttempts = 0,
         };
         invoices.GetForSystemChargeAsync(InvoiceId, Arg.Any<CancellationToken>()).Returns(invoice);
-        attempts.GetLatestAsync(InvoiceId, Arg.Any<CancellationToken>()).Returns((CommissionChargeAttempt?)null);
+        attempts
+            .GetLatestAsync(InvoiceId, Arg.Any<CancellationToken>())
+            .Returns((CommissionChargeAttempt?)null);
 
         var handler = new RetryCommissionInvoiceChargeCommandHandler(
-            invoices, attempts, unitOfWork, clock, currentUser, idEncryption);
-        var result = await handler.Handle(new RetryCommissionInvoiceChargeCommand("enc-invoice"), CancellationToken.None);
+            invoices,
+            attempts,
+            unitOfWork,
+            clock,
+            currentUser,
+            idEncryption
+        );
+        var result = await handler.Handle(
+            new RetryCommissionInvoiceChargeCommand("enc-invoice"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         invoice.Status.Should().Be(CommissionInvoiceStatus.Pending);

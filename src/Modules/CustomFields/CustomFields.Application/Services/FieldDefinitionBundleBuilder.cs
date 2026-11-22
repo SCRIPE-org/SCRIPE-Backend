@@ -28,7 +28,8 @@ public interface IFieldDefinitionBundleBuilder
 public sealed record FieldDefinitionBundle(
     FieldDefinition Definition,
     FieldVersion Version,
-    IReadOnlyList<FieldOption> Options);
+    IReadOnlyList<FieldOption> Options
+);
 
 /// <summary>
 /// Represents the FieldDefinitionBundleBuilder type.
@@ -126,7 +127,11 @@ public sealed class FieldDefinitionBundleBuilder : IFieldDefinitionBundleBuilder
     /// effects.
     /// </summary>
     public static IReadOnlyList<FieldOption> BuildOptions(
-        string? optionsString, Guid fieldVersionId, Guid? tenantId, string? optionsArString = null)
+        string? optionsString,
+        Guid fieldVersionId,
+        Guid? tenantId,
+        string? optionsArString = null
+    )
     {
         var options = new List<FieldOption>();
         // Positionally aligned with the English list. A shorter or absent Arabic list is legal --
@@ -144,22 +149,24 @@ public sealed class FieldDefinitionBundleBuilder : IFieldDefinitionBundleBuilder
             // duplicate/case-variant labels, since position can never
             // collide within one brand-new FieldVersion. LabelEn keeps
             // the raw parsed label verbatim, duplicates included.
-            options.Add(new FieldOption
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                FieldVersionId = fieldVersionId,
-                Key = $"opt-{i + 1}",
-                LabelEn = labels[i],
-                // Was hardcoded null since Wave 1. This is what actually populates it -- the column
-                // existed the whole time with nothing ever writing to it.
-                LabelAr = i < arabicLabels.Length ? arabicLabels[i] : null,
-                Color = null,
-                IconKey = null,
-                SortOrder = i,
-                Status = FieldOptionStatus.Active,
-                ConcurrencyStamp = Guid.NewGuid(),
-            });
+            options.Add(
+                new FieldOption
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    FieldVersionId = fieldVersionId,
+                    Key = $"opt-{i + 1}",
+                    LabelEn = labels[i],
+                    // Was hardcoded null since Wave 1. This is what actually populates it -- the column
+                    // existed the whole time with nothing ever writing to it.
+                    LabelAr = i < arabicLabels.Length ? arabicLabels[i] : null,
+                    Color = null,
+                    IconKey = null,
+                    SortOrder = i,
+                    Status = FieldOptionStatus.Active,
+                    ConcurrencyStamp = Guid.NewGuid(),
+                }
+            );
         }
 
         return options;

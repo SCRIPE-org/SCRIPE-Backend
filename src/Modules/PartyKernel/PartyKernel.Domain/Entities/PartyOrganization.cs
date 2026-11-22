@@ -30,9 +30,10 @@ public class PartyOrganization : AuditableEntity<Guid>, ITenantAwareEntity
 
     public Guid PartyId { get; init; }
     public virtual Party PartyNavigation { get; set; } = null!;
+
     [AuditRedacted]
-    public string LegalName { get; set; } =
-    null!;
+    public string LegalName { get; set; } = null!;
+
     [AuditRedacted]
     public string? TaxId { get; set; }
 }

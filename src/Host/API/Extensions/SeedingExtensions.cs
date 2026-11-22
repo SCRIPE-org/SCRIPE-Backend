@@ -1,6 +1,8 @@
+using Core.Infrastructure.Architecture;
 using Identity.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace API.Extensions;
 
@@ -11,8 +13,51 @@ namespace API.Extensions;
 public static class SeedingExtensions
 {
     /// <summary>
-    /// Checks whether the CLI --seed flag was passed, executes the master DatabaseSeeder if present,
-    /// and returns true so Program.cs can exit cleanly without launching Kestrel.
+    /// Validates seeding environment safety before any database connection, schema initialization,
+    /// or Kestrel startup occurs. In CLI <c>--seed*</c> mode, failures are logged cleanly,
+    /// <see cref="Environment.ExitCode"/> is set to <c>1</c>, the host is disposed, and <c>true</c>
+    /// is returned so startup aborts immediately without touching any database.
+    /// </summary>
+    public static async Task<bool> AbortIfUnsafeCliSeedingAsync(
+        this WebApplication app,
+        string[] args
+    )
+    {
+        var isCliSeedMode = Array.Exists(
+            args,
+            arg => arg.StartsWith("--seed", StringComparison.OrdinalIgnoreCase)
+        );
+
+        try
+        {
+            SeedingEnvironmentGuard.EnsureNoForbiddenFlagsInProduction(
+                app.Environment,
+                app.Configuration,
+                args
+            );
+            return false;
+        }
+        catch (Exception ex) when (isCliSeedMode)
+        {
+            var logger = app
+                .Services.GetRequiredService<ILoggerFactory>()
+                .CreateLogger("SCRIPE.CliSeed");
+            logger.LogCritical(
+                ex,
+                "CLI database seeding blocked by environment safety guard: {Message}",
+                ex.Message
+            );
+            await Console.Error.WriteLineAsync($"[SCRIPE SEED ERROR] {ex.Message}");
+            Environment.ExitCode = 1;
+            await app.DisposeAsync();
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Checks whether a CLI --seed* flag was passed, executes the master DatabaseSeeder if present,
+    /// sets <see cref="Environment.ExitCode"/> (0 on success, 1 on failure), disposes the host cleanly,
+    /// and returns true so Program.cs can exit without launching Kestrel.
     /// </summary>
     public static async Task<bool> ExecuteCliSeedModeAsync(this WebApplication app, string[] args)
     {
@@ -26,21 +71,29 @@ public static class SeedingExtensions
             return false;
         }
 
+        var logger = app
+            .Services.GetRequiredService<ILoggerFactory>()
+            .CreateLogger("SCRIPE.CliSeed");
+
         try
         {
             using (var scope = app.Services.CreateScope())
             {
                 var seeder = scope.ServiceProvider.GetRequiredService<DatabaseSeeder>();
-                await seeder.StartAsync(CancellationToken.None);
+                await seeder.ExecuteAsync(args, CancellationToken.None);
             }
 
-            Environment.Exit(0);
+            Environment.ExitCode = 0;
+            await app.DisposeAsync();
             return true;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            Environment.Exit(1);
-            throw;
+            logger.LogCritical(ex, "CLI database seeding failed: {Message}", ex.Message);
+            await Console.Error.WriteLineAsync($"[SCRIPE SEED ERROR] {ex.Message}");
+            Environment.ExitCode = 1;
+            await app.DisposeAsync();
+            return true;
         }
     }
 }

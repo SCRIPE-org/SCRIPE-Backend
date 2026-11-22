@@ -7,7 +7,7 @@ namespace CustomFields.Application.DTOs;
 /// immutable and therefore not accepted here.
 /// </summary>
 public sealed record UpdateFieldGroupRequest(
-    [Required][MaxLength(200)] string LabelEn,
+    [Required] [MaxLength(200)] string LabelEn,
     [MaxLength(200)] string? LabelAr,
     int SortOrder,
     byte[]? RowVersion = null

@@ -1,8 +1,8 @@
-using Entitlements.Application.Queries.Analytics.GetMrrMovement;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Analytics.GetMrrMovement;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Analytics.GetMrrMovement;
@@ -16,14 +16,19 @@ public sealed class GetMrrMovementQueryHandler
     private readonly IAnalyticsSnapshotRepository _snapshotRepo;
     private readonly IPermissionChecker _permissionChecker;
 
-    public GetMrrMovementQueryHandler(IAnalyticsSnapshotRepository snapshotRepo, IPermissionChecker permissionChecker)
+    public GetMrrMovementQueryHandler(
+        IAnalyticsSnapshotRepository snapshotRepo,
+        IPermissionChecker permissionChecker
+    )
     {
         _snapshotRepo = snapshotRepo;
         _permissionChecker = permissionChecker;
     }
 
     public async Task<Result<MrrMovementResponse>> Handle(
-        GetMrrMovementQuery request, CancellationToken ct)
+        GetMrrMovementQuery request,
+        CancellationToken ct
+    )
     {
         // Ownership gate — see SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-2.
         if (request.TenantId.HasValue)
@@ -34,7 +39,11 @@ public sealed class GetMrrMovementQueryHandler
         else if (_permissionChecker.GetCurrentTenantId().HasValue)
         {
             return Result.Failure<MrrMovementResponse>(
-                Error.Forbidden("Analytics.PlatformWideForbidden", "Platform-wide analytics require platform admin access."));
+                Error.Forbidden(
+                    "Analytics.PlatformWideForbidden",
+                    "Platform-wide analytics require platform admin access."
+                )
+            );
         }
 
         var now = DateTime.UtcNow;
@@ -44,28 +53,32 @@ public sealed class GetMrrMovementQueryHandler
 
         var snapshots = await _snapshotRepo.GetByTenantAsync(tenantId, from, to, ct);
 
-        var movements = snapshots.Select(s => new MrrMovementPoint(
-            s.Month,
-            s.MrrStart,
-            s.MrrEnd,
-            s.MrrNew,
-            s.MrrExpansion,
-            s.MrrContraction,
-            s.MrrChurn,
-            s.MrrReactivation,
-            s.MrrEnd - s.MrrStart
-        )).ToList();
+        var movements = snapshots
+            .Select(s => new MrrMovementPoint(
+                s.Month,
+                s.MrrStart,
+                s.MrrEnd,
+                s.MrrNew,
+                s.MrrExpansion,
+                s.MrrContraction,
+                s.MrrChurn,
+                s.MrrReactivation,
+                s.MrrEnd - s.MrrStart
+            ))
+            .ToList();
 
-        return Result.Success<MrrMovementResponse>(new MrrMovementResponse
-        {
-            Movements = movements,
-            TotalNewMrr = snapshots.Sum(s => s.MrrNew),
-            TotalExpansionMrr = snapshots.Sum(s => s.MrrExpansion),
-            TotalContractionMrr = snapshots.Sum(s => s.MrrContraction),
-            TotalChurnMrr = snapshots.Sum(s => s.MrrChurn),
-            TotalReactivationMrr = snapshots.Sum(s => s.MrrReactivation),
-            NetMrrChange = snapshots.Sum(s => s.MrrEnd - s.MrrStart),
-            Currency = "USD",
-        });
+        return Result.Success<MrrMovementResponse>(
+            new MrrMovementResponse
+            {
+                Movements = movements,
+                TotalNewMrr = snapshots.Sum(s => s.MrrNew),
+                TotalExpansionMrr = snapshots.Sum(s => s.MrrExpansion),
+                TotalContractionMrr = snapshots.Sum(s => s.MrrContraction),
+                TotalChurnMrr = snapshots.Sum(s => s.MrrChurn),
+                TotalReactivationMrr = snapshots.Sum(s => s.MrrReactivation),
+                NetMrrChange = snapshots.Sum(s => s.MrrEnd - s.MrrStart),
+                Currency = "USD",
+            }
+        );
     }
 }

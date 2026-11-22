@@ -1,7 +1,7 @@
 using System.Net;
 using System.Threading.RateLimiting;
 using API.Extensions;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -83,7 +83,8 @@ public sealed class ForwardedHeadersSecurityTests
             context.Connection.RemoteIpAddress.Should().Be(actualAttackerIp);
 
             // The login rate limiter partition key uses RemoteIpAddress
-            var partitionKey = $"login:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}";
+            var partitionKey =
+                $"login:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}";
             partitionKey.Should().Be("login:198.51.100.99");
         }
     }
@@ -105,8 +106,9 @@ public sealed class ForwardedHeadersSecurityTests
                 {
                     PermitLimit = 10,
                     Window = TimeSpan.FromMinutes(5),
-                    QueueLimit = 0
-                });
+                    QueueLimit = 0,
+                }
+            );
         });
 
         // Attacker attempts 15 logins rotating X-Forwarded-For on each attempt
@@ -123,12 +125,12 @@ public sealed class ForwardedHeadersSecurityTests
             if (i <= 10)
             {
                 // First 10 requests from this physical IP are permitted
-                lease.IsAcquired.Should().BeTrue($"Request #{i} should be permitted within login quota");
+                lease.IsAcquired.Should().BeTrue();
             }
             else
             {
                 // Requests 11-15 MUST be throttled despite rotating X-Forwarded-For headers
-                lease.IsAcquired.Should().BeFalse($"Request #{i} must be throttled by login rate limiter");
+                lease.IsAcquired.Should().BeFalse();
             }
         }
     }
@@ -141,7 +143,7 @@ public sealed class ForwardedHeadersSecurityTests
         // Simulate the old vulnerable configuration that unconditionally cleared KnownIPNetworks and KnownProxies
         var insecureOptions = new ForwardedHeadersOptions
         {
-            ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+            ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
         };
         insecureOptions.KnownIPNetworks.Clear();
         insecureOptions.KnownProxies.Clear(); // In ASP.NET Core, empty means "trust ALL callers"
@@ -161,8 +163,9 @@ public sealed class ForwardedHeadersSecurityTests
                 {
                     PermitLimit = 10,
                     Window = TimeSpan.FromMinutes(5),
-                    QueueLimit = 0
-                });
+                    QueueLimit = 0,
+                }
+            );
         });
 
         // In the vulnerable state, all 15 requests succeed because X-Forwarded-For rewrites RemoteIpAddress to a new IP each time
@@ -187,7 +190,7 @@ public sealed class ForwardedHeadersSecurityTests
         var settings = new ForwardedHeadersSettings
         {
             KnownProxies = new List<string> { "10.0.0.1" },
-            ForwardLimit = 1
+            ForwardLimit = 1,
         };
         var middleware = CreateMiddleware(settings);
 
@@ -200,8 +203,9 @@ public sealed class ForwardedHeadersSecurityTests
                 {
                     PermitLimit = 10,
                     Window = TimeSpan.FromMinutes(5),
-                    QueueLimit = 0
-                });
+                    QueueLimit = 0,
+                }
+            );
         });
 
         // 12 distinct genuine clients connecting through the trusted reverse proxy
@@ -218,7 +222,7 @@ public sealed class ForwardedHeadersSecurityTests
 
             using var lease = limiter.AttemptAcquire(context);
             // Each client gets their own rate limit partition, so all 12 distinct users succeed
-            lease.IsAcquired.Should().BeTrue($"Client 198.51.100.{i} should have independent rate limit bucket");
+            lease.IsAcquired.Should().BeTrue();
         }
     }
 
@@ -238,7 +242,7 @@ public sealed class ForwardedHeadersSecurityTests
         var settings = new ForwardedHeadersSettings
         {
             KnownProxies = new List<string> { "10.0.0.1" },
-            ForwardLimit = 1
+            ForwardLimit = 1,
         };
         var middleware = CreateMiddleware(settings);
 
@@ -263,7 +267,7 @@ public sealed class ForwardedHeadersSecurityTests
         var settings = new ForwardedHeadersSettings
         {
             KnownNetworks = new List<string> { "172.16.0.0/12" },
-            ForwardLimit = 1
+            ForwardLimit = 1,
         };
         var middleware = CreateMiddleware(settings);
 
@@ -284,7 +288,7 @@ public sealed class ForwardedHeadersSecurityTests
         {
             KnownProxies = new List<string>(),
             KnownNetworks = new List<string>(),
-            TrustLoopback = false
+            TrustLoopback = false,
         };
 
         ForwardedHeadersConfiguration.ConfigureForwardedHeadersOptions(options, settings);
@@ -292,7 +296,9 @@ public sealed class ForwardedHeadersSecurityTests
         // In ASP.NET Core, if both KnownProxies and KnownIPNetworks are empty,
         // it fails open and trusts ALL proxies.
         // Our security guard MUST ensure KnownProxies is not empty by inserting IPAddress.None.
-        (options.KnownProxies.Count + options.KnownIPNetworks.Count).Should().BeGreaterThan(0);
+        (options.KnownProxies.Count + options.KnownIPNetworks.Count)
+            .Should()
+            .BeGreaterThan(0);
         options.KnownProxies.Should().Contain(IPAddress.None);
     }
 
@@ -339,10 +345,7 @@ public sealed class ForwardedHeadersSecurityTests
         context.Request.Headers["X-Forwarded-For"] = "10.200.100.50";
 
         // Without explicit TrustLoopback=true, local connections cannot forge X-Forwarded-For
-        var settings = new ForwardedHeadersSettings
-        {
-            TrustLoopback = false
-        };
+        var settings = new ForwardedHeadersSettings { TrustLoopback = false };
         var middleware = CreateMiddleware(settings);
 
         await middleware.Invoke(context);
@@ -360,10 +363,7 @@ public sealed class ForwardedHeadersSecurityTests
         context.Request.Headers["X-Forwarded-For"] = realClientIp.ToString();
 
         // Local dev behind a local reverse proxy (e.g. local nginx or envoy on 127.0.0.1)
-        var settings = new ForwardedHeadersSettings
-        {
-            TrustLoopback = true
-        };
+        var settings = new ForwardedHeadersSettings { TrustLoopback = true };
         var middleware = CreateMiddleware(settings);
 
         await middleware.Invoke(context);
@@ -381,7 +381,7 @@ public sealed class ForwardedHeadersSecurityTests
         var options = new ForwardedHeadersOptions();
         var settings = new ForwardedHeadersSettings
         {
-            ForwardLimit = 0 // Invalid value
+            ForwardLimit = 0, // Invalid value
         };
 
         ForwardedHeadersConfiguration.ConfigureForwardedHeadersOptions(options, settings);
@@ -393,10 +393,7 @@ public sealed class ForwardedHeadersSecurityTests
     public void DisabledSettings_DisablesForwardedHeadersProcessing()
     {
         var options = new ForwardedHeadersOptions();
-        var settings = new ForwardedHeadersSettings
-        {
-            Enabled = false
-        };
+        var settings = new ForwardedHeadersSettings { Enabled = false };
 
         ForwardedHeadersConfiguration.ConfigureForwardedHeadersOptions(options, settings);
 
@@ -415,7 +412,7 @@ public sealed class ForwardedHeadersSecurityTests
         var settingsHop1 = new ForwardedHeadersSettings
         {
             KnownProxies = new List<string> { "10.0.0.1", "10.0.0.2" },
-            ForwardLimit = 1
+            ForwardLimit = 1,
         };
         var middlewareHop1 = CreateMiddleware(settingsHop1);
 
@@ -432,7 +429,7 @@ public sealed class ForwardedHeadersSecurityTests
         var settingsHop2 = new ForwardedHeadersSettings
         {
             KnownProxies = new List<string> { "10.0.0.1", "10.0.0.2" },
-            ForwardLimit = 2
+            ForwardLimit = 2,
         };
         var middlewareHop2 = CreateMiddleware(settingsHop2);
 
@@ -454,11 +451,12 @@ public sealed class ForwardedHeadersSecurityTests
         {
             KnownProxies = new List<string> { "not-an-ip", "999.999.999.999", "" },
             KnownNetworks = new List<string> { "invalid-cidr", "10.0.0.0/99", "" },
-            TrustLoopback = false
+            TrustLoopback = false,
         };
 
         // Must not throw, and must treat invalid entries as having no valid trust configured
-        var act = () => ForwardedHeadersConfiguration.ConfigureForwardedHeadersOptions(options, settings);
+        var act = () =>
+            ForwardedHeadersConfiguration.ConfigureForwardedHeadersOptions(options, settings);
         act.Should().NotThrow();
 
         // Since no valid proxies/networks were parsed, fail-closed sentinel must be added

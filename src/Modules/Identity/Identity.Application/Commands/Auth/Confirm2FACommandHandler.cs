@@ -1,12 +1,13 @@
 using System.Text.Json;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -21,13 +22,22 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
+    private readonly INotificationService? _notificationService;
+    private readonly IFeatureChecker? _featureChecker;
+    private readonly ILogger<Confirm2FACommandHandler>? _logger;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Confirm2FACommandHandler"/> class.
+    /// </summary>
     public Confirm2FACommandHandler(
         IAdminRepository adminRepository,
         ITfaService tfaService,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
-        ILocalizer localizer
+        ILocalizer localizer,
+        INotificationService? notificationService = null,
+        IFeatureChecker? featureChecker = null,
+        ILogger<Confirm2FACommandHandler>? logger = null
     )
     {
         _adminRepository = adminRepository;
@@ -35,14 +45,30 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _l = localizer;
+        _notificationService = notificationService;
+        _featureChecker = featureChecker;
+        _logger = logger;
     }
 
+    /// <summary>
+    /// Handles the confirm2 f a operation.
+    /// </summary>
     public async Task<Result<bool>> Handle(Confirm2FACommand request, CancellationToken ct)
     {
         var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
         if (admin == null)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        }
+
+        if (
+            admin.TenantId is Guid tid
+            && tid != Guid.Empty
+            && _featureChecker is not null
+            && !await _featureChecker.IsEnabledAsync(tid, "Identity.2FA.Enabled", ct)
+        )
+        {
+            return Error.Forbidden("Entitlements.FeatureDisabled", _l["feature.notAvailable"]);
         }
 
         if (admin.IsTwoFactorEnabled)
@@ -82,6 +108,32 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
             ),
             ct
         );
+
+        if (_notificationService is not null)
+        {
+            try
+            {
+                await _notificationService.SendAsync(
+                    "Two-Factor Authentication (2FA) Enabled",
+                    "TOTP Multi-Factor Authentication is now active on your enterprise account.",
+                    Core.Domain.Enums.NotificationType.Info,
+                    Core.Domain.Enums.NotificationTarget.User,
+                    userId: admin.Id,
+                    tenantId: admin.TenantId,
+                    category: Core.Domain.Enums.NotificationCategory.Security,
+                    actionUrl: "/account/security",
+                    ct: ct
+                );
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger?.LogWarning(
+                    ex,
+                    "Post-commit 2FA enablement notification failed for admin {AdminId}.",
+                    admin.Id
+                );
+            }
+        }
 
         return true;
     }

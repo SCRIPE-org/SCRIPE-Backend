@@ -1,9 +1,9 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Tenant;
@@ -18,15 +18,33 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly ITenantGuardianService? _guardianService;
+    private readonly IStaticNavigationCatalogInvalidator? _catalogInvalidator;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UpdateTenantCommandHandler"/>.
+    /// </summary>
+    /// <param name="tenantRepository">Tenant repository.</param>
+    /// <param name="idEncryption">Identifier encryption service.</param>
+    /// <param name="unitOfWork">Identity unit of work.</param>
+    /// <param name="dataScopeService">Tenant data-scope resolver.</param>
+    /// <param name="permissionCache">Admin permission cache invalidated on deactivation.</param>
+    /// <param name="currentUser">Authenticated caller context.</param>
+    /// <param name="localizer">Localized message provider.</param>
+    /// <param name="guardianService">Optional guardian policy service protecting internal tenants.</param>
+    /// <param name="catalogInvalidator">Optional static catalog invalidator for tenant activity/hierarchy caches.</param>
     public UpdateTenantCommandHandler(
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         IAdminPermissionCache permissionCache,
-        ILocalizer localizer
+        ICurrentUser currentUser,
+        ILocalizer localizer,
+        ITenantGuardianService? guardianService = null,
+        IStaticNavigationCatalogInvalidator? catalogInvalidator = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -34,9 +52,19 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
         _permissionCache = permissionCache;
+        _currentUser = currentUser;
         _l = localizer;
+        _guardianService = guardianService;
+        _catalogInvalidator = catalogInvalidator;
     }
 
+    /// <summary>
+    /// Updates profile metadata, region, timezone, and activation status of an existing tenant,
+    /// while preserving immutability of deactivation, country code, and time zone on internal workspaces.
+    /// </summary>
+    /// <param name="request">The tenant update command payload.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A <see cref="Result"/> indicating success or the authorization/validation error.</returns>
     public async Task<Result> Handle(UpdateTenantCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);
@@ -49,10 +77,31 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         }
         var id = idDecrypted.Value;
 
+        if (!_currentUser.HasPermission("tenants.update") || !_currentUser.CanAccessTenant(id))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
+
         var tenant = await _tenantRepository.GetByIdAsync(id, ct);
         if (tenant == null || tenant.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
+
+        if (
+            request.RowVersion is { Length: > 0 }
+            && tenant.RowVersion is { Length: > 0 }
+            && !tenant.RowVersion.SequenceEqual(request.RowVersion)
+        )
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
+                    ? "The tenant record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
         }
 
         // Validate Data Scope
@@ -68,6 +117,49 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
             }
         }
 
+        var isInternalTenant = tenant.IsInternal;
+
+        if (isInternalTenant && !request.IsActive)
+        {
+            if (_guardianService is not null)
+            {
+                var guardResult = await _guardianService.ValidateTenantDeactivation(
+                    tenant.Id,
+                    request.IsActive,
+                    ct
+                );
+                if (guardResult.IsFailure)
+                    return guardResult;
+            }
+
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["tenant.internalDeactivateForbidden"]);
+        }
+
+        var normalizedCountryCode = request.CountryCode?.Trim().ToUpperInvariant();
+        var normalizedTimeZone = request.TimeZone?.Trim();
+
+        if (isInternalTenant)
+        {
+            var currentCountryCode = tenant.CountryCode?.Trim().ToUpperInvariant();
+            var countryChanged =
+                normalizedCountryCode is not null
+                && !string.Equals(
+                    normalizedCountryCode,
+                    currentCountryCode,
+                    StringComparison.Ordinal
+                );
+
+            var currentTimeZone = tenant.TimeZone?.Trim();
+            var timeZoneChanged =
+                normalizedTimeZone is not null
+                && !string.Equals(normalizedTimeZone, currentTimeZone, StringComparison.Ordinal);
+
+            if (countryChanged || timeZoneChanged)
+            {
+                return Error.Forbidden(ErrorCodes.Forbidden, _l["tenant.internalLocaleImmutable"]);
+            }
+        }
+
         // GAP-M5 FIX: Track whether IsActive is being turned OFF so we can invalidate the
         // permission cache immediately after saving. Without this, deactivated-tenant admins
         // can keep making API requests until their current permission cache entries expire
@@ -77,18 +169,38 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         tenant.Name = request.Name;
         tenant.Description = request.Description;
         tenant.Address = request.Address;
-        if (request.CountryCode is not null)
-            tenant.CountryCode = request.CountryCode.ToUpperInvariant();
-        if (request.TimeZone is not null)
-            tenant.TimeZone = request.TimeZone;
+        if (normalizedCountryCode is not null)
+            tenant.CountryCode = normalizedCountryCode;
+        if (normalizedTimeZone is not null)
+            tenant.TimeZone = normalizedTimeZone;
         tenant.IsActive = request.IsActive;
+        tenant.AdvanceRowVersion();
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
+                    ? "The tenant record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
 
         // GAP-M5: If the tenant was deactivated, evict all cached permissions so that
         // in-flight requests with existing tokens are rejected on their NEXT API call.
         // JWT tokens themselves remain valid until expiry, but the permission cache
         // check ensures they return 403 on any permission-gated endpoint.
+        if (wasActive != request.IsActive)
+        {
+            _catalogInvalidator?.InvalidateTenantActivity();
+        }
+
         if (wasActive && !request.IsActive)
         {
             _permissionCache.InvalidateAll();

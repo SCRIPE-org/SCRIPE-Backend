@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Billing.CreateBillingPortal;
 /// <summary>
 /// Validator for CreateBillingPortalCommand.
 /// </summary>
-public sealed class CreateBillingPortalCommandValidator : AbstractValidator<CreateBillingPortalCommand>
+public sealed class CreateBillingPortalCommandValidator
+    : AbstractValidator<CreateBillingPortalCommand>
 {
     public CreateBillingPortalCommandValidator()
     {

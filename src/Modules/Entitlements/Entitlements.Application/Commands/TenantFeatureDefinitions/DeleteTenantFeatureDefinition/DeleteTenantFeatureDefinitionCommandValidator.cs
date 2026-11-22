@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.TenantFeatureDefinitions.DeleteTenan
 /// <summary>
 /// Validator for DeleteTenantFeatureDefinitionCommand.
 /// </summary>
-public sealed class DeleteTenantFeatureDefinitionCommandValidator : AbstractValidator<DeleteTenantFeatureDefinitionCommand>
+public sealed class DeleteTenantFeatureDefinitionCommandValidator
+    : AbstractValidator<DeleteTenantFeatureDefinitionCommand>
 {
     public DeleteTenantFeatureDefinitionCommandValidator()
     {

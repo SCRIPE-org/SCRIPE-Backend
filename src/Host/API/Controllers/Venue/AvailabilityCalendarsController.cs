@@ -1,15 +1,15 @@
 ﻿using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using Venue.Application.Commands;
-using Venue.Application.DTOs;
-using Venue.Application.Queries;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Venue.Application.Commands;
+using Venue.Application.DTOs;
+using Venue.Application.Queries;
 
 namespace API.Controllers;
 
@@ -25,10 +25,11 @@ namespace API.Controllers;
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
-public class AvailabilityCalendarsController : ControllerBase
+public sealed class AvailabilityCalendarsController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>Initializes a new instance of <see cref="AvailabilityCalendarsController"/>.</summary>
     public AvailabilityCalendarsController(ISender mediator)
     {
         _mediator = mediator;
@@ -39,22 +40,24 @@ public class AvailabilityCalendarsController : ControllerBase
     /// </summary>
     [HttpGet]
     [PermissionRequired("availability-calendars.view")]
-    [ProducesResponseType(typeof(PagedResult<AvailabilityCalendarListResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(PagedResult<AvailabilityCalendarListResponse>),
+        StatusCodes.Status200OK
+    )]
     public async Task<IActionResult> GetAvailabilityCalendars(
-                [FromQuery] int page = 1,
-                [FromQuery] int pageSize = 20,
-                [FromQuery] string? resourceId = null,
-                CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? resourceId = null,
+        CancellationToken ct = default
+    )
     {
-        // P5.3: Cap pageSize to prevent abuse
-        pageSize = Math.Min(pageSize, 100);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
 
         var query = new GetAvailabilityCalendarsQuery(page, pageSize, resourceId);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-        ? Ok(result.Value)
-        : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -64,14 +67,15 @@ public class AvailabilityCalendarsController : ControllerBase
     [PermissionRequired("availability-calendars.view")]
     [ProducesResponseType(typeof(AvailabilityCalendarResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetAvailabilityCalendar(string id, CancellationToken ct = default)
+    public async Task<IActionResult> GetAvailabilityCalendar(
+        string id,
+        CancellationToken ct = default
+    )
     {
         var query = new GetAvailabilityCalendarByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-        ? Ok(result.Value)
-        : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -85,15 +89,16 @@ public class AvailabilityCalendarsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DefineAvailability(
-          [FromBody] DefineAvailabilityRequest request,
-          CancellationToken ct = default)
+        [FromBody] DefineAvailabilityRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new DefineAvailabilityCommand(
-        request.ResourceId,
-        request.TimeZoneId,
-        request.EffectiveFrom,
-        request.EffectiveTo,
-        request.Windows
+            request.ResourceId,
+            request.TimeZoneId,
+            request.EffectiveFrom,
+            request.EffectiveTo,
+            request.Windows
         );
 
         var result = await _mediator.Send(command, ct);
@@ -103,23 +108,36 @@ public class AvailabilityCalendarsController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return Created($"/api/v1/availability-calendars/{result.Value}", new { id = result.Value });
+        return this.ToIdempotentCreatedResult(
+            result,
+            $"/api/v1/availability-calendars/{result.Value}",
+            new { id = result.Value }
+        );
     }
 
     /// <summary>Replace an availability calendar's complete recurring pattern.</summary>
     [HttpPut("{id}")]
     [PermissionRequired("availability-calendars.update")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ReplaceAvailability(
-        string id, [FromBody] ReplaceAvailabilityCalendarRequest request, CancellationToken ct = default)
+        string id,
+        [FromBody] ReplaceAvailabilityCalendarRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new ReplaceAvailabilityCalendarCommand(
-            id, request.TimeZoneId, request.EffectiveFrom, request.EffectiveTo,
-            request.Windows, request.ExpectedVersion);
+            id,
+            request.TimeZoneId,
+            request.EffectiveFrom,
+            request.EffectiveTo,
+            request.Windows,
+            request.ExpectedVersion,
+            request.RowVersion
+        );
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 }

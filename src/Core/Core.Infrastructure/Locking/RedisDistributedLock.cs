@@ -99,7 +99,8 @@ public class RedisDistributedLock : IDistributedLock
         RedisKey lockKey,
         RedisValue lockValue,
         TimeSpan expiry,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
 

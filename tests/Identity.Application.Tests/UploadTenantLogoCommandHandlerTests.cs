@@ -2,13 +2,13 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 using Xunit;
 
@@ -28,7 +28,10 @@ public sealed class UploadTenantLogoCommandHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
-    private readonly IMediaFileRegistrar _mediaFileRegistrar = Substitute.For<IMediaFileRegistrar>();
+    private readonly IMediaFileRegistrar _mediaFileRegistrar =
+        Substitute.For<IMediaFileRegistrar>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IDataScopeService _dataScopeService = Substitute.For<IDataScopeService>();
     private readonly UploadTenantLogoCommandHandler _handler;
 
     public UploadTenantLogoCommandHandlerTests()
@@ -39,7 +42,10 @@ public sealed class UploadTenantLogoCommandHandlerTests
             _idEncryption,
             _unitOfWork,
             _localizer,
-            _mediaFileRegistrar);
+            _mediaFileRegistrar,
+            _currentUser,
+            _dataScopeService
+        );
     }
 
     [Fact]
@@ -47,24 +53,46 @@ public sealed class UploadTenantLogoCommandHandlerTests
     {
         // Arrange
         var tenantId = Guid.NewGuid();
-        var tenant = new Tenant { Id = tenantId, Code = "ACME", Name = "Acme" };
+        var tenant = new Tenant
+        {
+            Id = tenantId,
+            Code = "../outside",
+            Name = "Acme",
+        };
         _idEncryption.TryDecrypt("encrypted-tenant-id").Returns(tenantId);
-        _tenantRepository.GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>())
+        _currentUser.HasPermission("tenants.update").Returns(true);
+        _currentUser.CanAccessTenant(tenantId).Returns(true);
+        _dataScopeService
+            .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
+        _tenantRepository
+            .GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(tenant);
 
-        const string logoUrl = "/api/files/tenant-logos/ACME_logo.png";
-        _fileService.SaveFileAsync(
-                Arg.Any<Stream>(), "logo.png", "tenant-logo",
-                Arg.Any<string?>(), Arg.Any<CancellationToken>())
+        string logoUrl = $"/api/files/tenant-logos/{tenantId:N}_logo.png";
+        _fileService
+            .SaveFileAsync(
+                Arg.Any<Stream>(),
+                "logo.png",
+                "tenant-logo",
+                Arg.Is<string?>(name => name == $"{tenantId:N}_logo.png"),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(logoUrl);
         _fileService.GetContentType(Arg.Any<string>()).Returns("image/png");
 
         MediaFileRegistration? captured = null;
         await _mediaFileRegistrar.RegisterAsync(
-            Arg.Do<MediaFileRegistration>(r => captured = r), Arg.Any<CancellationToken>());
+            Arg.Do<MediaFileRegistration>(r => captured = r),
+            Arg.Any<CancellationToken>()
+        );
 
         var command = new UploadTenantLogoCommand(
-            "encrypted-tenant-id", new MemoryStream(new byte[] { 1, 2, 3 }), "logo.png", 3);
+            "encrypted-tenant-id",
+            new MemoryStream(new byte[] { 1, 2, 3 }),
+            "logo.png",
+            3
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -75,11 +103,48 @@ public sealed class UploadTenantLogoCommandHandlerTests
         tenant.Settings.Should().NotBeNull();
         tenant.Settings!.LogoUrl.Should().Be(logoUrl);
 
-        captured.Should().NotBeNull("the saved logo must be registered so CanAccessFileQuery can find it");
+        captured.Should().NotBeNull();
         captured!.PublicUrl.Should().Be(logoUrl);
-        captured.TenantId.Should().BeNull(
-            "a tenant logo is displayed on that tenant's public, unauthenticated login page by " +
-            "design — BaseDbContext's tenant filter only lets an anonymous caller (no TenantId) " +
-            "see a null-TenantId row, so this must stay null rather than tenant.Id");
+        captured.FileName.Should().Be($"{tenantId:N}_logo.png");
+        captured.FileName.Should().NotContain("..");
+        captured
+            .TenantId.Should()
+            .BeNull(
+                "a tenant logo is displayed on that tenant's public, unauthenticated login page by "
+                    + "design — BaseDbContext's tenant filter only lets an anonymous caller (no TenantId) "
+                    + "see a null-TenantId row, so this must stay null rather than tenant.Id"
+            );
+    }
+
+    [Fact]
+    public async Task Handle_RejectsTenantlessCallerBeforeReadingTenantOrSavingFile()
+    {
+        var tenantId = Guid.NewGuid();
+        _idEncryption.TryDecrypt("encrypted-tenant-id").Returns(tenantId);
+        _currentUser.HasPermission("tenants.update").Returns(true);
+        _currentUser.CanAccessTenant(tenantId).Returns(false);
+
+        var command = new UploadTenantLogoCommand(
+            "encrypted-tenant-id",
+            new MemoryStream(new byte[] { 1, 2, 3 }),
+            "logo.png",
+            3
+        );
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        await _tenantRepository
+            .DidNotReceive()
+            .GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>());
+        await _fileService
+            .DidNotReceive()
+            .SaveFileAsync(
+                Arg.Any<Stream>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 }

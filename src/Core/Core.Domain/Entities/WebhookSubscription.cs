@@ -21,7 +21,8 @@ public class WebhookSubscription : AuditableEntity<Guid>
     /// The scoping rule for this webhook subscription.
     /// Replaces the legacy IncludeChildren and PlatformEventsOnly flags.
     /// </summary>
-    public Core.Domain.Enums.WebhookScope Scope { get; set; } = Core.Domain.Enums.WebhookScope.TenantOnly;
+    public Core.Domain.Enums.WebhookScope Scope { get; set; } =
+        Core.Domain.Enums.WebhookScope.TenantOnly;
 
     /// <summary>
     /// Computed: Is this a system-scoped webhook?

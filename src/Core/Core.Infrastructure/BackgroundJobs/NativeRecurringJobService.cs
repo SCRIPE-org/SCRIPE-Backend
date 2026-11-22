@@ -1,5 +1,5 @@
-using System.Reflection;
 using System.Linq;
+using System.Reflection;
 using Core.Application.Abstractions;
 using Core.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Configuration;
@@ -33,7 +33,9 @@ public sealed partial class NativeRecurringJobService : BackgroundService
     private readonly ILogger<NativeRecurringJobService> _logger;
     private readonly IDistributedLock _distributedLock;
     private readonly TimeSpan _tickInterval;
-    private readonly Dictionary<string, DateTime> _lastRunOccurrences = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DateTime> _lastRunOccurrences = new(
+        StringComparer.OrdinalIgnoreCase
+    );
 
     public NativeRecurringJobService(
         IServiceProvider serviceProvider,
@@ -80,7 +82,9 @@ public sealed partial class NativeRecurringJobService : BackgroundService
 
         if (!isMonolith)
         {
-            var servicesSection = _configuration.GetSection($"Architecture:ServerRoles:{rawModuleName}:Services");
+            var servicesSection = _configuration.GetSection(
+                $"Architecture:ServerRoles:{rawModuleName}:Services"
+            );
             if (servicesSection.Exists())
             {
                 activeServices.AddRange(servicesSection.GetChildren().Select(s => s.Value!));
@@ -88,8 +92,10 @@ public sealed partial class NativeRecurringJobService : BackgroundService
             else
             {
                 activeServices.Add(rawModuleName);
-                if (string.Equals(rawModuleName, "Identity", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(rawModuleName, "Auth", StringComparison.OrdinalIgnoreCase))
+                if (
+                    string.Equals(rawModuleName, "Identity", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(rawModuleName, "Auth", StringComparison.OrdinalIgnoreCase)
+                )
                 {
                     activeServices.Add("Identity");
                     activeServices.Add("Entitlements");
@@ -112,7 +118,9 @@ public sealed partial class NativeRecurringJobService : BackgroundService
 
                 if (ownership != null && !isMonolith)
                 {
-                    var isOwned = ownership.AllowedModules.Any(m => activeServices.Contains(m, StringComparer.OrdinalIgnoreCase));
+                    var isOwned = ownership.AllowedModules.Any(m =>
+                        activeServices.Contains(m, StringComparer.OrdinalIgnoreCase)
+                    );
                     if (!isOwned)
                     {
                         continue; // Skip job not owned by this server role / microservice
@@ -139,7 +147,11 @@ public sealed partial class NativeRecurringJobService : BackgroundService
 
                 // Acquire distributed lock to ensure single execution in multi-replica environments
                 var lockKey = $"job:{job.JobId}:lock";
-                await using var lockHandle = await _distributedLock.TryAcquireAsync(lockKey, TimeSpan.FromMinutes(10), ct);
+                await using var lockHandle = await _distributedLock.TryAcquireAsync(
+                    lockKey,
+                    TimeSpan.FromMinutes(10),
+                    ct
+                );
                 if (lockHandle != null)
                 {
                     await job.ExecuteAsync(ct);
@@ -148,7 +160,10 @@ public sealed partial class NativeRecurringJobService : BackgroundService
                 }
                 else
                 {
-                    _logger.LogDebug("[NativeJobService] Job {JobId} is already running on another instance. Skipping.", job.JobId);
+                    _logger.LogDebug(
+                        "[NativeJobService] Job {JobId} is already running on another instance. Skipping.",
+                        job.JobId
+                    );
                 }
             }
             catch (Exception ex)
@@ -194,16 +209,25 @@ public sealed partial class NativeRecurringJobService : BackgroundService
 
     #region LoggerMessages
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "[NativeJobService] Started — checking recurring jobs every {Interval}s")]
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[NativeJobService] Started — checking recurring jobs every {Interval}s"
+    )]
     private static partial void LogStarted(ILogger logger, double interval);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "[NativeJobService] Stopped")]
     private static partial void LogStopped(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "[NativeJobService] Executing job: {JobId}")]
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[NativeJobService] Executing job: {JobId}"
+    )]
     private static partial void LogExecutingJob(ILogger logger, string jobId);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "[NativeJobService] Completed job: {JobId}")]
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[NativeJobService] Completed job: {JobId}"
+    )]
     private static partial void LogCompletedJob(ILogger logger, string jobId);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "[NativeJobService] Job {JobId} failed")]

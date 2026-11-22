@@ -1,5 +1,5 @@
-﻿using Core.Infrastructure.Persistence;
-using CatalogPricing.Domain.Interfaces;
+﻿using CatalogPricing.Domain.Interfaces;
+using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace CatalogPricing.Infrastructure.Persistence.Repositories;

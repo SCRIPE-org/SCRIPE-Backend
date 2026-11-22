@@ -24,7 +24,8 @@ public record AppUnpublishedEvent(Guid AppListingId, string? Reason) : DomainEve
 /// <summary>
 /// Represents the AppPurchasedEvent type.
 /// </summary>
-public record AppPurchasedEvent(Guid PurchaseId, Guid AppListingId, Guid TenantId, decimal Amount) : DomainEvent;
+public record AppPurchasedEvent(Guid PurchaseId, Guid AppListingId, Guid TenantId, decimal Amount)
+    : DomainEvent;
 
 /// <summary>Raised when a new app submission is created for review.</summary>
 /// <param name="SubmissionId">The submission record ID.</param>
@@ -49,7 +50,8 @@ public record SubmissionApprovedEvent(Guid SubmissionId, Guid AppListingId) : Do
 /// <summary>
 /// Represents the SubmissionRejectedEvent type.
 /// </summary>
-public record SubmissionRejectedEvent(Guid SubmissionId, Guid AppListingId, string Feedback) : DomainEvent;
+public record SubmissionRejectedEvent(Guid SubmissionId, Guid AppListingId, string Feedback)
+    : DomainEvent;
 
 /// <summary>Raised when a developer payout is processed.</summary>
 /// <param name="PayoutId">The payout record ID.</param>
@@ -58,7 +60,8 @@ public record SubmissionRejectedEvent(Guid SubmissionId, Guid AppListingId, stri
 /// <summary>
 /// Represents the PayoutProcessedEvent type.
 /// </summary>
-public record PayoutProcessedEvent(Guid PayoutId, Guid DeveloperProfileId, decimal Amount) : DomainEvent;
+public record PayoutProcessedEvent(Guid PayoutId, Guid DeveloperProfileId, decimal Amount)
+    : DomainEvent;
 
 /// <summary>Raised when a developer profile is verified by a platform admin.</summary>
 /// <param name="DeveloperProfileId">The verified developer profile ID.</param>
@@ -75,7 +78,8 @@ public record DeveloperVerifiedEvent(Guid DeveloperProfileId) : DomainEvent;
 /// <summary>
 /// Represents the ReviewCreatedEvent type.
 /// </summary>
-public record ReviewCreatedEvent(Guid ReviewId, Guid AppListingId, Guid TenantId, int Rating) : DomainEvent;
+public record ReviewCreatedEvent(Guid ReviewId, Guid AppListingId, Guid TenantId, int Rating)
+    : DomainEvent;
 
 /// <summary>Raised when an app review is deleted (moderated or by user).</summary>
 /// <param name="ReviewId">The deleted review ID.</param>

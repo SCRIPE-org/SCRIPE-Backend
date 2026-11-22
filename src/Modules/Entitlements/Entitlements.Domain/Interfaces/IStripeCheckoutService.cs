@@ -30,7 +30,8 @@ public interface IStripeCheckoutService
         string successUrl,
         string cancelUrl,
         string pendingSessionId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>Result returned by <see cref="IStripeCheckoutService.CreateCheckoutSessionAsync"/>.</summary>

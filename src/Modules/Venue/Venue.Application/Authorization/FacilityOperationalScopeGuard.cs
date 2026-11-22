@@ -19,12 +19,16 @@ public class FacilityOperationalScopeGuard
     private readonly IOperationalScopeAccessResolver _scope;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="FacilityOperationalScopeGuard"/>.
+    /// </summary>
     public FacilityOperationalScopeGuard(
         ICurrentUser currentUser,
         IVenueProfileRepository venues,
         IFacilityRepository facilities,
         IOperationalScopeAccessResolver scope,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _currentUser = currentUser;
         _venues = venues;
@@ -33,12 +37,29 @@ public class FacilityOperationalScopeGuard
         _l = localizer;
     }
 
-    public virtual async Task<Result> EnsureCanAccessSiteAsync(Guid tenantId, Guid siteId, CancellationToken ct = default)
-        => await IsAllowedAsync(tenantId, new OperationalScopeTarget(siteId, Guid.Empty, Guid.Empty), ct)
+    /// <summary>
+    /// Verifies that the current user can access the specified tenant site.
+    /// </summary>
+    public virtual async Task<Result> EnsureCanAccessSiteAsync(
+        Guid tenantId,
+        Guid siteId,
+        CancellationToken ct = default
+    ) =>
+        await IsAllowedAsync(
+            tenantId,
+            new OperationalScopeTarget(siteId, Guid.Empty, Guid.Empty),
+            ct
+        )
             ? Result.Success()
             : NotFound("venueProfile");
 
-    public virtual async Task<Result> EnsureCanAccessAsync(VenueProfile venue, CancellationToken ct = default)
+    /// <summary>
+    /// Verifies that the current user can access the specified venue profile.
+    /// </summary>
+    public virtual async Task<Result> EnsureCanAccessAsync(
+        VenueProfile venue,
+        CancellationToken ct = default
+    )
     {
         if (!IsInCurrentTenant(venue.TenantId))
             return NotFound("venueProfile");
@@ -46,7 +67,13 @@ public class FacilityOperationalScopeGuard
         return await EnsureCanAccessSiteAsync(venue.TenantId!.Value, venue.SiteId, ct);
     }
 
-    public virtual async Task<Result> EnsureCanAccessAsync(Facility facility, CancellationToken ct = default)
+    /// <summary>
+    /// Verifies that the current user can access the specified facility.
+    /// </summary>
+    public virtual async Task<Result> EnsureCanAccessAsync(
+        Facility facility,
+        CancellationToken ct = default
+    )
     {
         if (!IsInCurrentTenant(facility.TenantId))
             return NotFound("facility");
@@ -56,14 +83,21 @@ public class FacilityOperationalScopeGuard
             return NotFound("facility");
 
         return await IsAllowedAsync(
-                facility.TenantId!.Value,
-                new OperationalScopeTarget(venue.SiteId, facility.Id, Guid.Empty),
-                ct)
+            facility.TenantId!.Value,
+            new OperationalScopeTarget(venue.SiteId, facility.Id, Guid.Empty),
+            ct
+        )
             ? Result.Success()
             : NotFound("facility");
     }
 
-    public virtual async Task<Result> EnsureCanAccessAsync(FacilityResourceProfile profile, CancellationToken ct = default)
+    /// <summary>
+    /// Verifies that the current user can access the specified facility resource profile.
+    /// </summary>
+    public virtual async Task<Result> EnsureCanAccessAsync(
+        FacilityResourceProfile profile,
+        CancellationToken ct = default
+    )
     {
         if (!IsInCurrentTenant(profile.TenantId))
             return NotFound("facilityResourceProfile");
@@ -77,18 +111,25 @@ public class FacilityOperationalScopeGuard
             return NotFound("facilityResourceProfile");
 
         return await IsAllowedAsync(
-                profile.TenantId!.Value,
-                new OperationalScopeTarget(venue.SiteId, facility.Id, profile.Id),
-                ct)
+            profile.TenantId!.Value,
+            new OperationalScopeTarget(venue.SiteId, facility.Id, profile.Id),
+            ct
+        )
             ? Result.Success()
             : NotFound("facilityResourceProfile");
     }
 
     private bool IsInCurrentTenant(Guid? tenantId) =>
-        tenantId.HasValue && _currentUser.EffectiveTenantId.HasValue && _currentUser.EffectiveTenantId.Value == tenantId.Value;
+        tenantId.HasValue
+        && _currentUser.EffectiveTenantId.HasValue
+        && _currentUser.EffectiveTenantId.Value == tenantId.Value;
 
-    private Task<bool> IsAllowedAsync(Guid tenantId, OperationalScopeTarget target, CancellationToken ct) =>
-        _scope.CanAccessAsync(tenantId, target, ct);
+    private Task<bool> IsAllowedAsync(
+        Guid tenantId,
+        OperationalScopeTarget target,
+        CancellationToken ct
+    ) => _scope.CanAccessAsync(tenantId, target, ct);
 
-    private Result NotFound(string entity) => Error.NotFound(ErrorCodes.NotFound, _l.NotFound(entity));
+    private Result NotFound(string entity) =>
+        Error.NotFound(ErrorCodes.NotFound, _l.NotFound(entity));
 }

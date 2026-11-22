@@ -1,12 +1,12 @@
-using Entitlements.Application.Commands.Billing.ProcessPayPalWebhook;
 using API.Extensions;
-using Core.Infrastructure.Architecture;
-
+using Asp.Versioning;
 using AstraFlow.Mediator;
+using Core.Application.Common;
+using Core.Infrastructure.Architecture;
+using Entitlements.Application.Commands.Billing.ProcessPayPalWebhook;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
-using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -26,6 +26,7 @@ namespace API.Controllers;
 /// - CHECKOUT.ORDER.APPROVED → one-time order approved
 /// </summary>
 [ApiController]
+[ApiVersion("1.0")]
 [Route("api/paypal-webhooks")]
 [BelongsToModule("Entitlements")]
 [EnableRateLimiting("webhook")]
@@ -42,6 +43,7 @@ public class PayPalWebhooksController : ControllerBase
     /// Receives and processes PayPal webhook events.
     /// </summary>
     [HttpPost]
+    [RequestSizeLimit(1_048_576)]
     public async Task<IActionResult> HandleWebhook()
     {
         // Read raw body
@@ -51,11 +53,14 @@ public class PayPalWebhooksController : ControllerBase
         // Collect PayPal signature headers into a JSON object for the gateway
         var headers = new Dictionary<string, string>
         {
-            ["transmission_id"] = HttpContext.Request.Headers["PAYPAL-TRANSMISSION-ID"].FirstOrDefault() ?? "",
-            ["transmission_time"] = HttpContext.Request.Headers["PAYPAL-TRANSMISSION-TIME"].FirstOrDefault() ?? "",
+            ["transmission_id"] =
+                HttpContext.Request.Headers["PAYPAL-TRANSMISSION-ID"].FirstOrDefault() ?? "",
+            ["transmission_time"] =
+                HttpContext.Request.Headers["PAYPAL-TRANSMISSION-TIME"].FirstOrDefault() ?? "",
             ["cert_url"] = HttpContext.Request.Headers["PAYPAL-CERT-URL"].FirstOrDefault() ?? "",
             ["auth_algo"] = HttpContext.Request.Headers["PAYPAL-AUTH-ALGO"].FirstOrDefault() ?? "",
-            ["transmission_sig"] = HttpContext.Request.Headers["PAYPAL-TRANSMISSION-SIG"].FirstOrDefault() ?? "",
+            ["transmission_sig"] =
+                HttpContext.Request.Headers["PAYPAL-TRANSMISSION-SIG"].FirstOrDefault() ?? "",
         };
 
         var isMissingSignature = false;
@@ -70,13 +75,12 @@ public class PayPalWebhooksController : ControllerBase
 
         if (isMissingSignature)
         {
-            return BadRequest(new { error = "Missing PayPal webhook signature headers" });
+            return this.BadRequestError("Missing PayPal webhook signature headers");
         }
 
         var signatureJson = System.Text.Json.JsonSerializer.Serialize(headers);
 
-        var result = await _mediator.Send(
-            new ProcessPayPalWebhookCommand(payload, signatureJson));
+        var result = await _mediator.Send(new ProcessPayPalWebhookCommand(payload, signatureJson));
 
         if (result.IsSuccess)
             return Ok(new { received = true });

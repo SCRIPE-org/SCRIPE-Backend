@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
 using Venue.Domain.Entities;
@@ -14,7 +14,8 @@ namespace Venue.Application.Commands;
 /// <c>Draft</c> at the trusted write boundary (never trusts a client's stale view), transitions it
 /// to <c>Requested</c>, and writes the <see cref="BookingRequest"/> satellite row.
 /// </summary>
-public sealed class RequestBookingCommandHandler : IRequestHandler<RequestBookingCommand, Result<string>>
+public sealed class RequestBookingCommandHandler
+    : IRequestHandler<RequestBookingCommand, Result<string>>
 {
     private const string CreatePermission = "booking-requests.create";
 
@@ -28,6 +29,9 @@ public sealed class RequestBookingCommandHandler : IRequestHandler<RequestBookin
     private readonly ISchedulableResourceRepository _resources;
     private readonly VenueOperationalScopeGuard _scope;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="RequestBookingCommandHandler"/>.
+    /// </summary>
     public RequestBookingCommandHandler(
         IReservationRepository reservationRepository,
         IBookingRequestRepository bookingRequestRepository,
@@ -37,7 +41,8 @@ public sealed class RequestBookingCommandHandler : IRequestHandler<RequestBookin
         ILocalizer localizer,
         ICurrentUser currentUser,
         ISchedulableResourceRepository resources,
-        VenueOperationalScopeGuard scope)
+        VenueOperationalScopeGuard scope
+    )
     {
         _reservationRepository = reservationRepository;
         _bookingRequestRepository = bookingRequestRepository;
@@ -50,6 +55,9 @@ public sealed class RequestBookingCommandHandler : IRequestHandler<RequestBookin
         _scope = scope;
     }
 
+    /// <summary>
+    /// Transitions a draft reservation to Requested and persists the associated booking request record.
+    /// </summary>
     public async Task<Result<string>> Handle(RequestBookingCommand request, CancellationToken ct)
     {
         var tenantId = _currentUser.EffectiveTenantId;
@@ -66,7 +74,10 @@ public sealed class RequestBookingCommandHandler : IRequestHandler<RequestBookin
         var reservationId = _idEncryption.TryDecrypt(request.ReservationId);
         if (!reservationId.HasValue)
         {
-            return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("reservation") }]);
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("reservation") }]
+            );
         }
 
         var reservation = await _reservationRepository.GetByIdAsync(reservationId.Value, ct);
@@ -76,8 +87,11 @@ public sealed class RequestBookingCommandHandler : IRequestHandler<RequestBookin
         }
 
         var resource = await _resources.GetByIdAsync(reservation.ResourceId, ct);
-        if (resource is null || resource.IsDeleted
-            || !(await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess)
+        if (
+            resource is null
+            || resource.IsDeleted
+            || !(await _scope.EnsureCanAccessAsync(resource, ct)).IsSuccess
+        )
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("reservation"));
 
         // VEN-05: ask the lifecycle matrix rather than hardcoding "must be Draft". Equivalent today
@@ -97,7 +111,11 @@ public sealed class RequestBookingCommandHandler : IRequestHandler<RequestBookin
             // legal; the status predicate establishes that this request, rather than a concurrent
             // lifecycle command, won the right to persist it.
             var transitioned = await _reservationRepository.TryTransitionStatusAsync(
-                reservation.Id, fromStatus, ReservationStatus.Requested, ct);
+                reservation.Id,
+                fromStatus,
+                ReservationStatus.Requested,
+                ct
+            );
 
             if (transitioned == 0)
             {
@@ -117,18 +135,21 @@ public sealed class RequestBookingCommandHandler : IRequestHandler<RequestBookin
             };
             await _bookingRequestRepository.AddAsync(bookingRequest, ct);
 
-            await _historyRepository.AddAsync(new BookingStatusHistory
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId.Value,
-                ReservationId = reservation.Id,
-                FromStatus = fromStatus,
-                ToStatus = ReservationStatus.Requested,
-                TransitionCode = "T02",
-                ActorId = _currentUser.Id,
-                ActorType = "Staff",
-                CorrelationId = Guid.NewGuid(),
-            }, ct);
+            await _historyRepository.AddAsync(
+                new BookingStatusHistory
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId.Value,
+                    ReservationId = reservation.Id,
+                    FromStatus = fromStatus,
+                    ToStatus = ReservationStatus.Requested,
+                    TransitionCode = "T02",
+                    ActorId = _currentUser.Id,
+                    ActorType = "Staff",
+                    CorrelationId = Guid.NewGuid(),
+                },
+                ct
+            );
 
             // Flushes the request, T02 history and tracked aggregate state atomically with the CAS.
             await _unitOfWork.CommitTransactionAsync(ct);

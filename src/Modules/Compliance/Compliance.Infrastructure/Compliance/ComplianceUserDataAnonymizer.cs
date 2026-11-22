@@ -1,5 +1,5 @@
-using Core.Application.Abstractions.Compliance;
 using Compliance.Infrastructure.Persistence;
+using Core.Application.Abstractions.Compliance;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -19,7 +19,11 @@ public class ComplianceUserDataAnonymizer(
     public string ModuleName => "Compliance";
 
     public async Task<AnonymizationResult> AnonymizeUserDataAsync(
-        Guid subjectId, SubjectType subjectType, string anonymizedToken, CancellationToken ct = default)
+        Guid subjectId,
+        SubjectType subjectType,
+        string anonymizedToken,
+        CancellationToken ct = default
+    )
     {
         var fieldsAnonymized = 0;
         var domainSubjectType = (global::Compliance.Domain.Enums.SubjectType)subjectType;
@@ -27,36 +31,55 @@ public class ComplianceUserDataAnonymizer(
         try
         {
             // 1. Anonymize DataSubjectRequests
-            var dsrsUpdated = await context.DataSubjectRequests
-                .IgnoreQueryFilters()
-                .Where(d => d.SubjectId == subjectId && d.SubjectType == domainSubjectType && !d.SubjectEmail.StartsWith("ANONYMIZED-"))
-                .ExecuteUpdateAsync(s => s
-                    .SetProperty(d => d.SubjectEmail, $"{anonymizedToken}@anonymized.invalid")
-                    .SetProperty(d => d.RequesterNotes, "ANONYMIZED"),
-                    ct);
+            var dsrsUpdated = await context
+                .DataSubjectRequests.IgnoreQueryFilters()
+                .Where(d =>
+                    d.SubjectId == subjectId
+                    && d.SubjectType == domainSubjectType
+                    && !d.SubjectEmail.StartsWith("ANONYMIZED-")
+                )
+                .ExecuteUpdateAsync(
+                    s =>
+                        s.SetProperty(d => d.SubjectEmail, $"{anonymizedToken}@anonymized.invalid")
+                            .SetProperty(d => d.RequesterNotes, "ANONYMIZED"),
+                    ct
+                );
 
             fieldsAnonymized += dsrsUpdated * 2;
 
             // 2. Anonymize ConsentRecords
-            var consentsUpdated = await context.ConsentRecords
-                .IgnoreQueryFilters()
-                .Where(c => c.SubjectId == subjectId && c.SubjectType == domainSubjectType && c.IpAddress != null && !c.IpAddress.StartsWith("ANONYMIZED"))
-                .ExecuteUpdateAsync(s => s
-                    .SetProperty(c => c.IpAddress, "ANONYMIZED")
-                    .SetProperty(c => c.UserAgent, "ANONYMIZED"),
-                    ct);
+            var consentsUpdated = await context
+                .ConsentRecords.IgnoreQueryFilters()
+                .Where(c =>
+                    c.SubjectId == subjectId
+                    && c.SubjectType == domainSubjectType
+                    && c.IpAddress != null
+                    && !c.IpAddress.StartsWith("ANONYMIZED")
+                )
+                .ExecuteUpdateAsync(
+                    s =>
+                        s.SetProperty(c => c.IpAddress, "ANONYMIZED")
+                            .SetProperty(c => c.UserAgent, "ANONYMIZED"),
+                    ct
+                );
 
             fieldsAnonymized += consentsUpdated * 2;
 
             logger.LogInformation(
                 "[Compliance] Anonymized {Count} PII fields for subject {SubjectId}",
-                fieldsAnonymized, subjectId);
+                fieldsAnonymized,
+                subjectId
+            );
 
             return new AnonymizationResult(ModuleName, fieldsAnonymized, Success: true);
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "[Compliance] Anonymization failed for subject {SubjectId}", subjectId);
+            logger.LogError(
+                ex,
+                "[Compliance] Anonymization failed for subject {SubjectId}",
+                subjectId
+            );
             return new AnonymizationResult(ModuleName, 0, Success: false, Error: ex.Message);
         }
     }
@@ -79,7 +102,8 @@ public class ComplianceUserDataAnonymizer(
     public static bool OwnsCategory(
         string category,
         out global::Compliance.Domain.Enums.RetentionCategory parsed,
-        out string? declineReason)
+        out string? declineReason
+    )
     {
         if (!Enum.TryParse(category, ignoreCase: false, out parsed))
         {
@@ -87,8 +111,13 @@ public class ComplianceUserDataAnonymizer(
             return false;
         }
 
-        if (parsed is not (global::Compliance.Domain.Enums.RetentionCategory.ConsentRecords
-            or global::Compliance.Domain.Enums.RetentionCategory.DsrRecords))
+        if (
+            parsed
+            is not (
+                global::Compliance.Domain.Enums.RetentionCategory.ConsentRecords
+                or global::Compliance.Domain.Enums.RetentionCategory.DsrRecords
+            )
+        )
         {
             declineReason = $"Compliance holds no data for category '{parsed}'.";
             return false;
@@ -110,7 +139,13 @@ public class ComplianceUserDataAnonymizer(
     /// along; only the guards were unreachable.
     /// </para>
     /// </summary>
-    public async Task<RetentionEnforcementOutcome> EnforceRetentionPolicyAsync(Guid tenantId, string category, int retentionDays, string expiryAction, CancellationToken ct = default)
+    public async Task<RetentionEnforcementOutcome> EnforceRetentionPolicyAsync(
+        Guid tenantId,
+        string category,
+        int retentionDays,
+        string expiryAction,
+        CancellationToken ct = default
+    )
     {
         var cutoffDate = DateTime.UtcNow.AddDays(-retentionDays);
         var recordsProcessed = 0;
@@ -128,13 +163,20 @@ public class ComplianceUserDataAnonymizer(
             {
                 if (expiryAction.Equals("Anonymize", StringComparison.OrdinalIgnoreCase))
                 {
-                    var consentsUpdated = await context.ConsentRecords
-                        .IgnoreQueryFilters()
-                        .Where(c => c.TenantId == tenantId && c.RecordedAt < cutoffDate && c.IpAddress != null && !c.IpAddress.StartsWith("ANONYMIZED"))
-                        .ExecuteUpdateAsync(s => s
-                            .SetProperty(c => c.IpAddress, "ANONYMIZED")
-                            .SetProperty(c => c.UserAgent, "ANONYMIZED"),
-                            ct);
+                    var consentsUpdated = await context
+                        .ConsentRecords.IgnoreQueryFilters()
+                        .Where(c =>
+                            c.TenantId == tenantId
+                            && c.RecordedAt < cutoffDate
+                            && c.IpAddress != null
+                            && !c.IpAddress.StartsWith("ANONYMIZED")
+                        )
+                        .ExecuteUpdateAsync(
+                            s =>
+                                s.SetProperty(c => c.IpAddress, "ANONYMIZED")
+                                    .SetProperty(c => c.UserAgent, "ANONYMIZED"),
+                            ct
+                        );
 
                     recordsProcessed += consentsUpdated;
                 }
@@ -144,13 +186,22 @@ public class ComplianceUserDataAnonymizer(
                 if (expiryAction.Equals("Anonymize", StringComparison.OrdinalIgnoreCase))
                 {
                     // For DSRs, we look at the CreatedAt
-                    var dsrsUpdated = await context.DataSubjectRequests
-                        .IgnoreQueryFilters()
-                        .Where(d => d.TenantId == tenantId && d.CreatedAt < cutoffDate && !d.SubjectEmail.StartsWith("ANONYMIZED-"))
-                        .ExecuteUpdateAsync(s => s
-                            .SetProperty(d => d.SubjectEmail, $"ANONYMIZED-{Guid.NewGuid():N}@anonymized.invalid")
-                            .SetProperty(d => d.RequesterNotes, "ANONYMIZED"),
-                            ct);
+                    var dsrsUpdated = await context
+                        .DataSubjectRequests.IgnoreQueryFilters()
+                        .Where(d =>
+                            d.TenantId == tenantId
+                            && d.CreatedAt < cutoffDate
+                            && !d.SubjectEmail.StartsWith("ANONYMIZED-")
+                        )
+                        .ExecuteUpdateAsync(
+                            s =>
+                                s.SetProperty(
+                                        d => d.SubjectEmail,
+                                        $"ANONYMIZED-{Guid.NewGuid():N}@anonymized.invalid"
+                                    )
+                                    .SetProperty(d => d.RequesterNotes, "ANONYMIZED"),
+                            ct
+                        );
 
                     recordsProcessed += dsrsUpdated;
                 }
@@ -162,7 +213,11 @@ public class ComplianceUserDataAnonymizer(
             // Processed outcome reported a failed enforcement as a successful one: RetentionEnforcementJob
             // only marks an execution unsuccessful when an anonymizer THROWS, so a swallowed database
             // failure produced a green execution row claiming the retention obligation was met.
-            logger.LogError(ex, "[Compliance] Retention enforcement failed for category {Category}", category);
+            logger.LogError(
+                ex,
+                "[Compliance] Retention enforcement failed for category {Category}",
+                category
+            );
             throw;
         }
 

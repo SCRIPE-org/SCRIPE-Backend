@@ -20,7 +20,8 @@ public sealed class DeleteSignupTrustMarkCommandHandler
     public DeleteSignupTrustMarkCommandHandler(
         ISignupTrustMarkRepository repo,
         IEntitlementsUnitOfWork unitOfWork,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _repo = repo;
         _unitOfWork = unitOfWork;
@@ -39,8 +40,10 @@ public sealed class DeleteSignupTrustMarkCommandHandler
             return Error.NotFound("trust_mark_not_found", "Trust mark not found.");
 
         if (mark.IsSystem)
-            return Error.Conflict("trust_mark_system_protected",
-                "System trust marks cannot be deleted.");
+            return Error.Conflict(
+                "trust_mark_system_protected",
+                "System trust marks cannot be deleted."
+            );
 
         mark.IsDeleted = true;
         mark.IsActive = false;

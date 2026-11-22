@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.SignupContent.UpdateSignupTrustMark;
 /// <summary>
 /// Validator for UpdateSignupTrustMarkCommand.
 /// </summary>
-public sealed class UpdateSignupTrustMarkCommandValidator : AbstractValidator<UpdateSignupTrustMarkCommand>
+public sealed class UpdateSignupTrustMarkCommandValidator
+    : AbstractValidator<UpdateSignupTrustMarkCommand>
 {
     public UpdateSignupTrustMarkCommandValidator()
     {

@@ -37,77 +37,73 @@ public static class ReservationLifecycle
     /// own <see cref="BookingStatusHistory"/> row without passing through
     /// <see cref="Reservation.TransitionTo"/>.
     /// </summary>
-    private static readonly FrozenDictionary<ReservationStatus, FrozenSet<ReservationStatus>> AllowedTransitions =
-        new Dictionary<ReservationStatus, FrozenSet<ReservationStatus>>
-        {
-            // T02 Requested · T04 Held (walk-in fast path) · T13 Cancelled
-            [ReservationStatus.Draft] = FrozenSet.ToFrozenSet(
-            [
-                ReservationStatus.Requested,
-                ReservationStatus.Held,
-                ReservationStatus.Cancelled,
-            ]),
+    private static readonly FrozenDictionary<
+        ReservationStatus,
+        FrozenSet<ReservationStatus>
+    > AllowedTransitions = new Dictionary<ReservationStatus, FrozenSet<ReservationStatus>>
+    {
+        // T02 Requested · T04 Held (walk-in fast path) · T13 Cancelled
+        [ReservationStatus.Draft] = FrozenSet.ToFrozenSet([
+            ReservationStatus.Requested,
+            ReservationStatus.Held,
+            ReservationStatus.Cancelled,
+        ]),
 
-            // T03 Held · T07 Rejected · T13 Cancelled
-            [ReservationStatus.Requested] = FrozenSet.ToFrozenSet(
-            [
-                ReservationStatus.Held,
-                ReservationStatus.Rejected,
-                ReservationStatus.Cancelled,
-            ]),
+        // T03 Held · T07 Rejected · T13 Cancelled
+        [ReservationStatus.Requested] = FrozenSet.ToFrozenSet([
+            ReservationStatus.Held,
+            ReservationStatus.Rejected,
+            ReservationStatus.Cancelled,
+        ]),
 
-            // T05 PendingApproval · T06 Confirmed · T07 Rejected · T08 Expired · T13 Cancelled
-            [ReservationStatus.Held] = FrozenSet.ToFrozenSet(
-            [
-                ReservationStatus.PendingApproval,
-                ReservationStatus.Confirmed,
-                ReservationStatus.Rejected,
-                ReservationStatus.Expired,
-                ReservationStatus.Cancelled,
-            ]),
+        // T05 PendingApproval · T06 Confirmed · T07 Rejected · T08 Expired · T13 Cancelled
+        [ReservationStatus.Held] = FrozenSet.ToFrozenSet([
+            ReservationStatus.PendingApproval,
+            ReservationStatus.Confirmed,
+            ReservationStatus.Rejected,
+            ReservationStatus.Expired,
+            ReservationStatus.Cancelled,
+        ]),
 
-            // T06 Confirmed · T07 Rejected · T13 Cancelled
-            [ReservationStatus.PendingApproval] = FrozenSet.ToFrozenSet(
-            [
-                ReservationStatus.Confirmed,
-                ReservationStatus.Rejected,
-                ReservationStatus.Cancelled,
-            ]),
+        // T06 Confirmed · T07 Rejected · T13 Cancelled
+        [ReservationStatus.PendingApproval] = FrozenSet.ToFrozenSet([
+            ReservationStatus.Confirmed,
+            ReservationStatus.Rejected,
+            ReservationStatus.Cancelled,
+        ]),
 
-            // T09 CheckedIn · T11 PartiallyFulfilled · T12 NoShow · T13 Cancelled.
-            // Never back to Held or PendingApproval — D-01 footnote 1.
-            [ReservationStatus.Confirmed] = FrozenSet.ToFrozenSet(
-            [
-                ReservationStatus.CheckedIn,
-                ReservationStatus.PartiallyFulfilled,
-                ReservationStatus.NoShow,
-                ReservationStatus.Cancelled,
-            ]),
+        // T09 CheckedIn · T11 PartiallyFulfilled · T12 NoShow · T13 Cancelled.
+        // Never back to Held or PendingApproval — D-01 footnote 1.
+        [ReservationStatus.Confirmed] = FrozenSet.ToFrozenSet([
+            ReservationStatus.CheckedIn,
+            ReservationStatus.PartiallyFulfilled,
+            ReservationStatus.NoShow,
+            ReservationStatus.Cancelled,
+        ]),
 
-            // T10 Completed · T11 PartiallyFulfilled · T17 Cancelled.
-            // The Cancelled edge is T17 only — the separately-authorized administrative correction.
-            // The 2026-07-27 amendment removed the generic CheckedIn -> Cancelled, so a routine
-            // T13 cancel must never reach here; enforcing that distinction is the command's job
-            // (permission + mandatory reason), since the matrix can only say the edge exists.
-            [ReservationStatus.CheckedIn] = FrozenSet.ToFrozenSet(
-            [
-                ReservationStatus.Completed,
-                ReservationStatus.PartiallyFulfilled,
-                ReservationStatus.Cancelled,
-            ]),
+        // T10 Completed · T11 PartiallyFulfilled · T17 Cancelled.
+        // The Cancelled edge is T17 only — the separately-authorized administrative correction.
+        // The 2026-07-27 amendment removed the generic CheckedIn -> Cancelled, so a routine
+        // T13 cancel must never reach here; enforcing that distinction is the command's job
+        // (permission + mandatory reason), since the matrix can only say the edge exists.
+        [ReservationStatus.CheckedIn] = FrozenSet.ToFrozenSet([
+            ReservationStatus.Completed,
+            ReservationStatus.PartiallyFulfilled,
+            ReservationStatus.Cancelled,
+        ]),
 
-            // T16 only — D-01 footnote 3. Semi-terminal: a no-show is correctable to CheckedIn on
-            // late arrival (EC-030) and nothing else.
-            [ReservationStatus.NoShow] = FrozenSet.ToFrozenSet([ReservationStatus.CheckedIn]),
+        // T16 only — D-01 footnote 3. Semi-terminal: a no-show is correctable to CheckedIn on
+        // late arrival (EC-030) and nothing else.
+        [ReservationStatus.NoShow] = FrozenSet.ToFrozenSet([ReservationStatus.CheckedIn]),
 
-            // Terminal — D-01: "Terminal states: Rejected, Expired, Cancelled, Completed,
-            // PartiallyFulfilled."
-            [ReservationStatus.Completed] = FrozenSet<ReservationStatus>.Empty,
-            [ReservationStatus.PartiallyFulfilled] = FrozenSet<ReservationStatus>.Empty,
-            [ReservationStatus.Cancelled] = FrozenSet<ReservationStatus>.Empty,
-            [ReservationStatus.Rejected] = FrozenSet<ReservationStatus>.Empty,
-            [ReservationStatus.Expired] = FrozenSet<ReservationStatus>.Empty,
-        }.ToFrozenDictionary();
+        // Terminal — D-01: "Terminal states: Rejected, Expired, Cancelled, Completed,
+        // PartiallyFulfilled."
+        [ReservationStatus.Completed] = FrozenSet<ReservationStatus>.Empty,
+        [ReservationStatus.PartiallyFulfilled] = FrozenSet<ReservationStatus>.Empty,
+        [ReservationStatus.Cancelled] = FrozenSet<ReservationStatus>.Empty,
+        [ReservationStatus.Rejected] = FrozenSet<ReservationStatus>.Empty,
+        [ReservationStatus.Expired] = FrozenSet<ReservationStatus>.Empty,
+    }.ToFrozenDictionary();
 
     /// <summary>
     /// The states reachable in one transition from <paramref name="from"/>; empty for a terminal
@@ -121,8 +117,9 @@ public static class ReservationLifecycle
             : throw new ArgumentOutOfRangeException(
                 nameof(from),
                 from,
-                $"{nameof(ReservationStatus)}.{from} has no entry in the lifecycle matrix. Add its " +
-                $"allowed transitions to {nameof(ReservationLifecycle)} per Decision Register D-01.");
+                $"{nameof(ReservationStatus)}.{from} has no entry in the lifecycle matrix. Add its "
+                    + $"allowed transitions to {nameof(ReservationLifecycle)} per Decision Register D-01."
+            );
 
     /// <summary>True when <paramref name="from"/> -&gt; <paramref name="to"/> is a legal transition.</summary>
     public static bool IsAllowed(ReservationStatus from, ReservationStatus to) =>

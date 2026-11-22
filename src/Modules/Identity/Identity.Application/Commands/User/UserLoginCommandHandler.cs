@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
@@ -12,10 +12,11 @@ using Microsoft.Extensions.Options;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="UserLogin"/> command.
+/// Executes the business operations for processing the <see cref="UserLoginCommand"/> command.
 /// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class UserLoginCommandHandler : IRequestHandler<UserLoginCommand, Result<TokenResponse>>
+public sealed class UserLoginCommandHandler
+    : IRequestHandler<UserLoginCommand, Result<TokenResponse>>
 {
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
@@ -25,6 +26,9 @@ public sealed class UserLoginCommandHandler : IRequestHandler<UserLoginCommand, 
     private readonly SecurityOptions _securityOptions;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="UserLoginCommandHandler"/> class.
+    /// </summary>
     public UserLoginCommandHandler(
         IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
@@ -44,6 +48,9 @@ public sealed class UserLoginCommandHandler : IRequestHandler<UserLoginCommand, 
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the user login operation.
+    /// </summary>
     public async Task<Result<TokenResponse>> Handle(UserLoginCommand request, CancellationToken ct)
     {
         var user = await _userRepository.GetByUsernameOrEmailAsync(request.Username, ct);
@@ -64,7 +71,12 @@ public sealed class UserLoginCommandHandler : IRequestHandler<UserLoginCommand, 
             );
         }
 
-        // Check tenant suspension FIRST (before IsActive)
+        // Check tenant deactivation, soft-delete, and suspension FIRST (before IsActive)
+        if (user.Tenant != null && (!user.Tenant.IsActive || user.Tenant.IsDeleted))
+        {
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"]);
+        }
+
         // Suspension deactivates users, so show the real reason
         if (user.Tenant != null && user.Tenant.IsSuspended)
         {
@@ -81,11 +93,19 @@ public sealed class UserLoginCommandHandler : IRequestHandler<UserLoginCommand, 
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         }
 
+        if (!user.IsAccountActivated)
+        {
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
+        }
+
         // Verify password
         if (!user.VerifyPassword(request.Password, _passwordHasher.Verify))
         {
             // Record failed attempt
-            user.RecordFailedAttempt(_securityOptions.MaxFailedAttempts, _securityOptions.LockoutMinutes);
+            user.RecordFailedAttempt(
+                _securityOptions.MaxFailedAttempts,
+                _securityOptions.LockoutMinutes
+            );
             await _unitOfWork.SaveChangesAsync(ct);
 
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
@@ -112,7 +132,9 @@ public sealed class UserLoginCommandHandler : IRequestHandler<UserLoginCommand, 
             UserId = user.Id,
             Token = refreshTokenValue,
             CreatedAt = DateTime.UtcNow,
-            ExpiresAt = request.StaySignedIn ? DateTime.UtcNow.AddDays(7) : DateTime.UtcNow.AddHours(24),
+            ExpiresAt = request.StaySignedIn
+                ? DateTime.UtcNow.AddDays(7)
+                : DateTime.UtcNow.AddHours(24),
             StaySignedIn = request.StaySignedIn,
             DeviceInfo = request.DeviceInfo,
             IpAddress = request.IpAddress,

@@ -1,8 +1,8 @@
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Admin;
 using Identity.Domain.Interfaces;
@@ -12,7 +12,8 @@ namespace Identity.Application.Queries.Admin;
 /// <summary>
 /// Handler for get admin by ID query
 /// </summary>
-public sealed class GetAdminByIdQueryHandler : IRequestHandler<GetAdminByIdQuery, Result<AdminResponse>>
+public sealed class GetAdminByIdQueryHandler
+    : IRequestHandler<GetAdminByIdQuery, Result<AdminResponse>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -20,6 +21,14 @@ public sealed class GetAdminByIdQueryHandler : IRequestHandler<GetAdminByIdQuery
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetAdminByIdQueryHandler"/>.
+    /// </summary>
+    /// <param name="adminRepository">Repository for querying administrator entities.</param>
+    /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
+    /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
+    /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
+    /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
     public GetAdminByIdQueryHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
@@ -35,6 +44,12 @@ public sealed class GetAdminByIdQueryHandler : IRequestHandler<GetAdminByIdQuery
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetAdminByIdQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<AdminResponse>> Handle(GetAdminByIdQuery request, CancellationToken ct)
     {
         var id = _idEncryption.TryDecrypt(request.EncryptedId);
@@ -68,7 +83,8 @@ public sealed class GetAdminByIdQueryHandler : IRequestHandler<GetAdminByIdQuery
             // Case: Target Admin has a Tenant
             if (
                 admin.AdminRoles.Any(ar =>
-                    ar.TenantId.HasValue && !accessibleTenantIds.Contains(ar.TenantId.GetValueOrDefault())
+                    ar.TenantId.HasValue
+                    && !accessibleTenantIds.Contains(ar.TenantId.GetValueOrDefault())
                 )
             )
             {
@@ -88,7 +104,7 @@ public sealed class GetAdminByIdQueryHandler : IRequestHandler<GetAdminByIdQuery
                     .ToList();
 
                 // If admin has no tenant roles (Global only) AND I am restricted -> Hidden
-                if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
+                if (adminTenantIds.Count == 0)
                 {
                     return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
                 }
@@ -124,7 +140,9 @@ public sealed class GetAdminByIdQueryHandler : IRequestHandler<GetAdminByIdQuery
         {
             var visibleRoles = admin
                 .AdminRoles.Where(ar =>
-                    !ar.IsDeleted && ar.TenantId.HasValue && accessibleTenantIds.Contains(ar.TenantId.Value)
+                    !ar.IsDeleted
+                    && ar.TenantId.HasValue
+                    && accessibleTenantIds.Contains(ar.TenantId.Value)
                 )
                 .ToList();
 

@@ -22,9 +22,17 @@ internal static class ConflictEngineTestFixtures
         new(resourceId, new[] { new TimeInterval(Utc(0, 0), Utc(0, 0, day: 2)) });
 
     public static CapacityPolicy Exclusive() =>
-        new() { AllocationMode = ResourceAllocationMode.SingleUnit, MaxConcurrentUsage = 1, OverbookingAllowed = false };
+        new()
+        {
+            AllocationMode = ResourceAllocationMode.SingleUnit,
+            MaxConcurrentUsage = 1,
+            OverbookingAllowed = false,
+        };
 
-    public static CapacityPolicy SharedCapacity(int maxConcurrentUsage, bool overbookingAllowed = false) =>
+    public static CapacityPolicy SharedCapacity(
+        int maxConcurrentUsage,
+        bool overbookingAllowed = false
+    ) =>
         new()
         {
             AllocationMode = ResourceAllocationMode.PooledUnits,

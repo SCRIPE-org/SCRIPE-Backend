@@ -13,7 +13,10 @@ namespace Identity.Domain.Entities;
 /// </summary>
 public class RoleMenuItem : AuditableEntity<Guid>
 {
+    /// <summary>Identifier of the role whose menu visibility is configured.</summary>
     public Guid RoleId { get; set; }
+
+    /// <summary>Identifier of the target menu item.</summary>
     public Guid MenuItemId { get; set; }
 
     /// <summary>
@@ -22,6 +25,9 @@ public class RoleMenuItem : AuditableEntity<Guid>
     public bool IsVisible { get; set; }
 
     // Navigation properties
+    /// <summary>Navigation property to the associated role.</summary>
     public virtual Role Role { get; set; } = null!;
+
+    /// <summary>Navigation property to the associated menu item.</summary>
     public virtual MenuItem MenuItem { get; set; } = null!;
 }

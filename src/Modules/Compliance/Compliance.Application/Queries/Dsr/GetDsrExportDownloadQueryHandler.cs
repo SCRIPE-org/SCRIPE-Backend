@@ -17,7 +17,9 @@ public sealed class GetDsrExportDownloadQueryHandler(
 ) : IRequestHandler<GetDsrExportDownloadQuery, Result<ReportFileDownload>>
 {
     public async Task<Result<ReportFileDownload>> Handle(
-        GetDsrExportDownloadQuery request, CancellationToken ct)
+        GetDsrExportDownloadQuery request,
+        CancellationToken ct
+    )
     {
         var dsr = await dsrRepo.GetByIdAsync(request.DsrId, ct);
         if (dsr is null)
@@ -41,10 +43,18 @@ public sealed class GetDsrExportDownloadQueryHandler(
             // ready yet (still processing) or has already expired (DsrExportCleanupJob nulls
             // this after the retention window) -- same 409 convention as report downloads.
             return Result.Failure<ReportFileDownload>(
-                Error.Conflict("Export is not available. It may still be processing, or the download window has expired."));
+                Error.Conflict(
+                    "Export is not available. It may still be processing, or the download window has expired."
+                )
+            );
 
         var fileName = $"dsr-export-{dsr.Id}-{dsr.ExportGeneratedAt:yyyyMMdd}.json";
-        return Result.Success(new ReportFileDownload(
-            Encoding.UTF8.GetBytes(dsr.ExportDataJson), "application/json", fileName));
+        return Result.Success(
+            new ReportFileDownload(
+                Encoding.UTF8.GetBytes(dsr.ExportDataJson),
+                "application/json",
+                fileName
+            )
+        );
     }
 }

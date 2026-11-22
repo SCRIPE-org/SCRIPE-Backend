@@ -1,8 +1,9 @@
+using AstraFlow.Mapper;
+using AstraFlow.Testing;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Infrastructure.Services;
-using AstraFlow.Mapper;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
 using Hrms.Application.Queries;
@@ -33,16 +34,11 @@ namespace Hrms.Application.Tests;
 public sealed class HrmsMalformedIdTests
 {
     private readonly IIdEncryptionService _realIdEncryption = new IdEncryptionService(
-        Options.Create(new IdEncryptionOptions()));
+        Options.Create(new IdEncryptionOptions())
+    );
 
     public static TheoryData<string> BadIds() =>
-        new()
-        {
-            "not-a-valid-encrypted-payload!!",
-            "undefined",
-            "",
-            "AAAA",
-        };
+        new() { "not-a-valid-encrypted-payload!!", "undefined", "", "AAAA" };
 
     private static ILocalizer Localizer()
     {
@@ -58,11 +54,19 @@ public sealed class HrmsMalformedIdTests
     public async Task GetStaffMemberById_ReturnsInvalidId_NotThrow(string badId)
     {
         var handler = new GetStaffMemberByIdQueryHandler(
-            Substitute.For<IStaffMemberRepository>(), _realIdEncryption, Substitute.For<IMapper>(), Localizer());
+            Substitute.For<IStaffMemberRepository>(),
+            _realIdEncryption,
+            new SecureIdMapper(new TestSecureIdCodec()),
+            Localizer()
+        );
 
-        var act = async () => await handler.Handle(new GetStaffMemberByIdQuery(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new GetStaffMemberByIdQuery(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
-        var result = await handler.Handle(new GetStaffMemberByIdQuery(badId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetStaffMemberByIdQuery(badId),
+            CancellationToken.None
+        );
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
     }
@@ -73,8 +77,13 @@ public sealed class HrmsMalformedIdTests
     {
         var unitOfWork = Substitute.For<IHrmsUnitOfWork>();
         var handler = new UpdateStaffMemberCommandHandler(
-            Substitute.For<IStaffMemberRepository>(), _realIdEncryption, unitOfWork,
-            Substitute.For<IAdminReader>(), Substitute.For<IUserReader>(), Localizer());
+            Substitute.For<IStaffMemberRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Substitute.For<IAdminReader>(),
+            Substitute.For<IUserReader>(),
+            Localizer()
+        );
         var command = new UpdateStaffMemberCommand(badId, null, "First", "Last", null, null, true);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
@@ -91,11 +100,19 @@ public sealed class HrmsMalformedIdTests
     {
         var unitOfWork = Substitute.For<IHrmsUnitOfWork>();
         var handler = new DeleteStaffMemberCommandHandler(
-            Substitute.For<IStaffMemberRepository>(), _realIdEncryption, unitOfWork, Localizer());
+            Substitute.For<IStaffMemberRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Localizer()
+        );
 
-        var act = async () => await handler.Handle(new DeleteStaffMemberCommand(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new DeleteStaffMemberCommand(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
-        var result = await handler.Handle(new DeleteStaffMemberCommand(badId), CancellationToken.None);
+        var result = await handler.Handle(
+            new DeleteStaffMemberCommand(badId),
+            CancellationToken.None
+        );
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -108,11 +125,19 @@ public sealed class HrmsMalformedIdTests
     public async Task GetCertificationById_ReturnsInvalidId_NotThrow(string badId)
     {
         var handler = new GetCertificationByIdQueryHandler(
-            Substitute.For<ICertificationRepository>(), _realIdEncryption, Substitute.For<IMapper>(), Localizer());
+            Substitute.For<ICertificationRepository>(),
+            _realIdEncryption,
+            new SecureIdMapper(new TestSecureIdCodec()),
+            Localizer()
+        );
 
-        var act = async () => await handler.Handle(new GetCertificationByIdQuery(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new GetCertificationByIdQuery(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
-        var result = await handler.Handle(new GetCertificationByIdQuery(badId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetCertificationByIdQuery(badId),
+            CancellationToken.None
+        );
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
     }
@@ -123,9 +148,21 @@ public sealed class HrmsMalformedIdTests
     {
         var unitOfWork = Substitute.For<IHrmsUnitOfWork>();
         var handler = new UpdateCertificationCommandHandler(
-            Substitute.For<ICertificationRepository>(), _realIdEncryption, unitOfWork,
-            Substitute.For<IStaffReader>(), Localizer(), Substitute.For<ICurrentUser>());
-        var command = new UpdateCertificationCommand(badId, "staff-encrypted-id", "Name", null, DateTime.UtcNow, null);
+            Substitute.For<ICertificationRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Substitute.For<IStaffReader>(),
+            Localizer(),
+            Substitute.For<ICurrentUser>()
+        );
+        var command = new UpdateCertificationCommand(
+            badId,
+            "staff-encrypted-id",
+            "Name",
+            null,
+            DateTime.UtcNow,
+            null
+        );
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
         await act.Should().NotThrowAsync();
@@ -141,11 +178,19 @@ public sealed class HrmsMalformedIdTests
     {
         var unitOfWork = Substitute.For<IHrmsUnitOfWork>();
         var handler = new DeleteCertificationCommandHandler(
-            Substitute.For<ICertificationRepository>(), _realIdEncryption, unitOfWork, Localizer());
+            Substitute.For<ICertificationRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Localizer()
+        );
 
-        var act = async () => await handler.Handle(new DeleteCertificationCommand(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new DeleteCertificationCommand(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
-        var result = await handler.Handle(new DeleteCertificationCommand(badId), CancellationToken.None);
+        var result = await handler.Handle(
+            new DeleteCertificationCommand(badId),
+            CancellationToken.None
+        );
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -158,11 +203,19 @@ public sealed class HrmsMalformedIdTests
     public async Task GetEmploymentRecordById_ReturnsInvalidId_NotThrow(string badId)
     {
         var handler = new GetEmploymentRecordByIdQueryHandler(
-            Substitute.For<IEmploymentRecordRepository>(), _realIdEncryption, Substitute.For<IMapper>(), Localizer());
+            Substitute.For<IEmploymentRecordRepository>(),
+            _realIdEncryption,
+            new SecureIdMapper(new TestSecureIdCodec()),
+            Localizer()
+        );
 
-        var act = async () => await handler.Handle(new GetEmploymentRecordByIdQuery(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new GetEmploymentRecordByIdQuery(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
-        var result = await handler.Handle(new GetEmploymentRecordByIdQuery(badId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetEmploymentRecordByIdQuery(badId),
+            CancellationToken.None
+        );
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
     }
@@ -173,9 +226,20 @@ public sealed class HrmsMalformedIdTests
     {
         var unitOfWork = Substitute.For<IHrmsUnitOfWork>();
         var handler = new UpdateEmploymentRecordCommandHandler(
-            Substitute.For<IEmploymentRecordRepository>(), _realIdEncryption, unitOfWork,
-            Substitute.For<IStaffReader>(), Localizer(), Substitute.For<ICurrentUser>());
-        var command = new UpdateEmploymentRecordCommand(badId, "staff-encrypted-id", "FullTime", DateTime.UtcNow, null);
+            Substitute.For<IEmploymentRecordRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Substitute.For<IStaffReader>(),
+            Localizer(),
+            Substitute.For<ICurrentUser>()
+        );
+        var command = new UpdateEmploymentRecordCommand(
+            badId,
+            "staff-encrypted-id",
+            "FullTime",
+            DateTime.UtcNow,
+            null
+        );
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
         await act.Should().NotThrowAsync();
@@ -191,11 +255,19 @@ public sealed class HrmsMalformedIdTests
     {
         var unitOfWork = Substitute.For<IHrmsUnitOfWork>();
         var handler = new DeleteEmploymentRecordCommandHandler(
-            Substitute.For<IEmploymentRecordRepository>(), _realIdEncryption, unitOfWork, Localizer());
+            Substitute.For<IEmploymentRecordRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Localizer()
+        );
 
-        var act = async () => await handler.Handle(new DeleteEmploymentRecordCommand(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new DeleteEmploymentRecordCommand(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
-        var result = await handler.Handle(new DeleteEmploymentRecordCommand(badId), CancellationToken.None);
+        var result = await handler.Handle(
+            new DeleteEmploymentRecordCommand(badId),
+            CancellationToken.None
+        );
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -208,11 +280,19 @@ public sealed class HrmsMalformedIdTests
     public async Task GetQualificationById_ReturnsInvalidId_NotThrow(string badId)
     {
         var handler = new GetQualificationByIdQueryHandler(
-            Substitute.For<IQualificationRepository>(), _realIdEncryption, Substitute.For<IMapper>(), Localizer());
+            Substitute.For<IQualificationRepository>(),
+            _realIdEncryption,
+            new SecureIdMapper(new TestSecureIdCodec()),
+            Localizer()
+        );
 
-        var act = async () => await handler.Handle(new GetQualificationByIdQuery(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new GetQualificationByIdQuery(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
-        var result = await handler.Handle(new GetQualificationByIdQuery(badId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetQualificationByIdQuery(badId),
+            CancellationToken.None
+        );
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
     }
@@ -223,9 +303,20 @@ public sealed class HrmsMalformedIdTests
     {
         var unitOfWork = Substitute.For<IHrmsUnitOfWork>();
         var handler = new UpdateQualificationCommandHandler(
-            Substitute.For<IQualificationRepository>(), _realIdEncryption, unitOfWork,
-            Substitute.For<IStaffReader>(), Localizer(), Substitute.For<ICurrentUser>());
-        var command = new UpdateQualificationCommand(badId, "staff-encrypted-id", "Title", null, null);
+            Substitute.For<IQualificationRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Substitute.For<IStaffReader>(),
+            Localizer(),
+            Substitute.For<ICurrentUser>()
+        );
+        var command = new UpdateQualificationCommand(
+            badId,
+            "staff-encrypted-id",
+            "Title",
+            null,
+            null
+        );
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
         await act.Should().NotThrowAsync();
@@ -241,11 +332,19 @@ public sealed class HrmsMalformedIdTests
     {
         var unitOfWork = Substitute.For<IHrmsUnitOfWork>();
         var handler = new DeleteQualificationCommandHandler(
-            Substitute.For<IQualificationRepository>(), _realIdEncryption, unitOfWork, Localizer());
+            Substitute.For<IQualificationRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Localizer()
+        );
 
-        var act = async () => await handler.Handle(new DeleteQualificationCommand(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new DeleteQualificationCommand(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
-        var result = await handler.Handle(new DeleteQualificationCommand(badId), CancellationToken.None);
+        var result = await handler.Handle(
+            new DeleteQualificationCommand(badId),
+            CancellationToken.None
+        );
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -258,11 +357,19 @@ public sealed class HrmsMalformedIdTests
     public async Task GetStaffAssignmentById_ReturnsInvalidId_NotThrow(string badId)
     {
         var handler = new GetStaffAssignmentByIdQueryHandler(
-            Substitute.For<IStaffAssignmentRepository>(), _realIdEncryption, Substitute.For<IMapper>(), Localizer());
+            Substitute.For<IStaffAssignmentRepository>(),
+            _realIdEncryption,
+            new SecureIdMapper(new TestSecureIdCodec()),
+            Localizer()
+        );
 
-        var act = async () => await handler.Handle(new GetStaffAssignmentByIdQuery(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new GetStaffAssignmentByIdQuery(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
-        var result = await handler.Handle(new GetStaffAssignmentByIdQuery(badId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetStaffAssignmentByIdQuery(badId),
+            CancellationToken.None
+        );
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
     }
@@ -273,11 +380,23 @@ public sealed class HrmsMalformedIdTests
     {
         var unitOfWork = Substitute.For<IHrmsUnitOfWork>();
         var handler = new UpdateStaffAssignmentCommandHandler(
-            Substitute.For<IStaffAssignmentRepository>(), _realIdEncryption, unitOfWork,
-            Substitute.For<IStaffReader>(), Substitute.For<IEntityTypeRegistry>(),
-            Substitute.For<IEntityExistenceRegistry>(), Localizer(), Substitute.For<ICurrentUser>());
+            Substitute.For<IStaffAssignmentRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Substitute.For<IStaffReader>(),
+            Substitute.For<IEntityTypeRegistry>(),
+            Substitute.For<IEntityExistenceRegistry>(),
+            Localizer(),
+            Substitute.For<ICurrentUser>()
+        );
         var command = new UpdateStaffAssignmentCommand(
-            badId, "staff-encrypted-id", "org-unit-encrypted-id", "Primary", DateTime.UtcNow, null);
+            badId,
+            "staff-encrypted-id",
+            "org-unit-encrypted-id",
+            "Primary",
+            DateTime.UtcNow,
+            null
+        );
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
         await act.Should().NotThrowAsync();
@@ -293,11 +412,19 @@ public sealed class HrmsMalformedIdTests
     {
         var unitOfWork = Substitute.For<IHrmsUnitOfWork>();
         var handler = new DeleteStaffAssignmentCommandHandler(
-            Substitute.For<IStaffAssignmentRepository>(), _realIdEncryption, unitOfWork, Localizer());
+            Substitute.For<IStaffAssignmentRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Localizer()
+        );
 
-        var act = async () => await handler.Handle(new DeleteStaffAssignmentCommand(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new DeleteStaffAssignmentCommand(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
-        var result = await handler.Handle(new DeleteStaffAssignmentCommand(badId), CancellationToken.None);
+        var result = await handler.Handle(
+            new DeleteStaffAssignmentCommand(badId),
+            CancellationToken.None
+        );
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -310,11 +437,19 @@ public sealed class HrmsMalformedIdTests
     public async Task GetStaffAvailabilityById_ReturnsInvalidId_NotThrow(string badId)
     {
         var handler = new GetStaffAvailabilityByIdQueryHandler(
-            Substitute.For<IStaffAvailabilityRepository>(), _realIdEncryption, Substitute.For<IMapper>(), Localizer());
+            Substitute.For<IStaffAvailabilityRepository>(),
+            _realIdEncryption,
+            new SecureIdMapper(new TestSecureIdCodec()),
+            Localizer()
+        );
 
-        var act = async () => await handler.Handle(new GetStaffAvailabilityByIdQuery(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new GetStaffAvailabilityByIdQuery(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
-        var result = await handler.Handle(new GetStaffAvailabilityByIdQuery(badId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetStaffAvailabilityByIdQuery(badId),
+            CancellationToken.None
+        );
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
     }
@@ -325,9 +460,21 @@ public sealed class HrmsMalformedIdTests
     {
         var unitOfWork = Substitute.For<IHrmsUnitOfWork>();
         var handler = new UpdateStaffAvailabilityCommandHandler(
-            Substitute.For<IStaffAvailabilityRepository>(), _realIdEncryption, unitOfWork,
-            Substitute.For<IStaffReader>(), Localizer(), Substitute.For<ICurrentUser>());
-        var command = new UpdateStaffAvailabilityCommand(badId, "staff-encrypted-id", 1, "09:00", "17:00", true);
+            Substitute.For<IStaffAvailabilityRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Substitute.For<IStaffReader>(),
+            Localizer(),
+            Substitute.For<ICurrentUser>()
+        );
+        var command = new UpdateStaffAvailabilityCommand(
+            badId,
+            "staff-encrypted-id",
+            1,
+            "09:00",
+            "17:00",
+            true
+        );
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
         await act.Should().NotThrowAsync();
@@ -343,11 +490,19 @@ public sealed class HrmsMalformedIdTests
     {
         var unitOfWork = Substitute.For<IHrmsUnitOfWork>();
         var handler = new DeleteStaffAvailabilityCommandHandler(
-            Substitute.For<IStaffAvailabilityRepository>(), _realIdEncryption, unitOfWork, Localizer());
+            Substitute.For<IStaffAvailabilityRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Localizer()
+        );
 
-        var act = async () => await handler.Handle(new DeleteStaffAvailabilityCommand(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new DeleteStaffAvailabilityCommand(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
-        var result = await handler.Handle(new DeleteStaffAvailabilityCommand(badId), CancellationToken.None);
+        var result = await handler.Handle(
+            new DeleteStaffAvailabilityCommand(badId),
+            CancellationToken.None
+        );
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -360,11 +515,19 @@ public sealed class HrmsMalformedIdTests
     public async Task GetStaffCompetencyById_ReturnsInvalidId_NotThrow(string badId)
     {
         var handler = new GetStaffCompetencyByIdQueryHandler(
-            Substitute.For<IStaffCompetencyRepository>(), _realIdEncryption, Substitute.For<IMapper>(), Localizer());
+            Substitute.For<IStaffCompetencyRepository>(),
+            _realIdEncryption,
+            new SecureIdMapper(new TestSecureIdCodec()),
+            Localizer()
+        );
 
-        var act = async () => await handler.Handle(new GetStaffCompetencyByIdQuery(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new GetStaffCompetencyByIdQuery(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
-        var result = await handler.Handle(new GetStaffCompetencyByIdQuery(badId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetStaffCompetencyByIdQuery(badId),
+            CancellationToken.None
+        );
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
     }
@@ -375,9 +538,19 @@ public sealed class HrmsMalformedIdTests
     {
         var unitOfWork = Substitute.For<IHrmsUnitOfWork>();
         var handler = new UpdateStaffCompetencyCommandHandler(
-            Substitute.For<IStaffCompetencyRepository>(), _realIdEncryption, unitOfWork,
-            Substitute.For<IStaffReader>(), Localizer(), Substitute.For<ICurrentUser>());
-        var command = new UpdateStaffCompetencyCommand(badId, "staff-encrypted-id", "Coaching", "Advanced");
+            Substitute.For<IStaffCompetencyRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Substitute.For<IStaffReader>(),
+            Localizer(),
+            Substitute.For<ICurrentUser>()
+        );
+        var command = new UpdateStaffCompetencyCommand(
+            badId,
+            "staff-encrypted-id",
+            "Coaching",
+            "Advanced"
+        );
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
         await act.Should().NotThrowAsync();
@@ -393,11 +566,19 @@ public sealed class HrmsMalformedIdTests
     {
         var unitOfWork = Substitute.For<IHrmsUnitOfWork>();
         var handler = new DeleteStaffCompetencyCommandHandler(
-            Substitute.For<IStaffCompetencyRepository>(), _realIdEncryption, unitOfWork, Localizer());
+            Substitute.For<IStaffCompetencyRepository>(),
+            _realIdEncryption,
+            unitOfWork,
+            Localizer()
+        );
 
-        var act = async () => await handler.Handle(new DeleteStaffCompetencyCommand(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new DeleteStaffCompetencyCommand(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
-        var result = await handler.Handle(new DeleteStaffCompetencyCommand(badId), CancellationToken.None);
+        var result = await handler.Handle(
+            new DeleteStaffCompetencyCommand(badId),
+            CancellationToken.None
+        );
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());

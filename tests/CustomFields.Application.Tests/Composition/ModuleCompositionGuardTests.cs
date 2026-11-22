@@ -53,17 +53,21 @@ public sealed class ModuleCompositionGuardTests
     {
         using var moduleName = new EnvironmentVariableScope("MODULE_NAME", RoleName);
         var builder = WebApplication.CreateBuilder();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            [$"Architecture:ServerRoles:{RoleName}:Services:0"] = "CustomFields",
-            [$"Architecture:ServerRoles:{RoleName}:Services:1"] = "Identity",
-        });
+        builder.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                [$"Architecture:ServerRoles:{RoleName}:Services:0"] = "CustomFields",
+                [$"Architecture:ServerRoles:{RoleName}:Services:1"] = "Identity",
+            }
+        );
 
         var act = () => builder.RegisterModules();
 
-        var message = act.Should().Throw<InvalidOperationException>(
-                "a role that loads CustomFields without Media must fail at startup, not on the first " +
-                "custom-field request")
+        var message = act.Should()
+            .Throw<InvalidOperationException>(
+                "a role that loads CustomFields without Media must fail at startup, not on the first "
+                    + "custom-field request"
+            )
             .Which.Message;
 
         // The message has to be actionable by whoever hits it at 3am, so assert on the parts that make
@@ -91,18 +95,28 @@ public sealed class ModuleCompositionGuardTests
     [InlineData("CustomFields")]
     [InlineData("Identity")]
     [InlineData("Auth")]
-    public void DynamicModuleNameFallback_ActivatesMedia_ForEveryRoleThatActivatesCustomFields(string role)
+    public void DynamicModuleNameFallback_ActivatesMedia_ForEveryRoleThatActivatesCustomFields(
+        string role
+    )
     {
         var emptyConfiguration = new ConfigurationBuilder().Build();
 
         var moduleName = new DynamicModuleName(role, emptyConfiguration);
 
-        moduleName.Equals("CustomFields", StringComparison.OrdinalIgnoreCase).Should().BeTrue(
-            $"the {role} role's fallback is expected to activate CustomFields -- if this ever stops " +
-            "being true, this test is guarding the wrong role list");
-        moduleName.Equals("Media", StringComparison.OrdinalIgnoreCase).Should().BeTrue(
-            $"the {role} role activates CustomFields, whose File/Image handlers require Media's " +
-            "IMediaFileOwnershipReader, so the same fallback must activate Media");
+        moduleName
+            .Equals("CustomFields", StringComparison.OrdinalIgnoreCase)
+            .Should()
+            .BeTrue(
+                $"the {role} role's fallback is expected to activate CustomFields -- if this ever stops "
+                    + "being true, this test is guarding the wrong role list"
+            );
+        moduleName
+            .Equals("Media", StringComparison.OrdinalIgnoreCase)
+            .Should()
+            .BeTrue(
+                $"the {role} role activates CustomFields, whose File/Image handlers require Media's "
+                    + "IMediaFileOwnershipReader, so the same fallback must activate Media"
+            );
     }
 
     /// <summary>

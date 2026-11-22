@@ -16,7 +16,11 @@ public interface IAppPurchaseRepository : IRepository<AppPurchase, Guid>
     /// <param name="appListingId">The listing being checked.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The existing purchase record, or null if not purchased.</returns>
-    Task<AppPurchase?> GetByTenantAndListingAsync(Guid tenantId, Guid appListingId, CancellationToken ct = default);
+    Task<AppPurchase?> GetByTenantAndListingAsync(
+        Guid tenantId,
+        Guid appListingId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Returns a paginated list of purchase records, optionally filtered by tenant.
@@ -26,5 +30,10 @@ public interface IAppPurchaseRepository : IRepository<AppPurchase, Guid>
     /// <param name="tenantId">Optional tenant filter (null = all tenants).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A tuple of matching purchases and total count for pagination.</returns>
-    Task<(List<AppPurchase> Items, int Total)> GetPagedAsync(int page, int pageSize, Guid? tenantId, CancellationToken ct = default);
+    Task<(List<AppPurchase> Items, int Total)> GetPagedAsync(
+        int page,
+        int pageSize,
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
 }

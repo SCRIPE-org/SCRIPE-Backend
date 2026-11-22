@@ -16,16 +16,13 @@ public class PartyRoleConfiguration : IEntityTypeConfiguration<PartyRole>
         // Tenant-scoped query index (global tenant filter runs on every read)
         builder.HasIndex(e => e.TenantId);
 
-        builder.Property(e => e.PartyId)
-            .IsRequired();
-        builder.HasOne(e => e.PartyNavigation)
+        builder.Property(e => e.PartyId).IsRequired();
+        builder
+            .HasOne(e => e.PartyNavigation)
             .WithMany()
             .HasForeignKey(e => e.PartyId)
             .OnDelete(DeleteBehavior.Cascade);
-        builder.Property(e => e.RoleType)
-            .IsRequired();
-        builder.Property(e => e.ValidFrom)
-            .IsRequired();
-
+        builder.Property(e => e.RoleType).IsRequired();
+        builder.Property(e => e.ValidFrom).IsRequired();
     }
 }

@@ -14,7 +14,8 @@ public static class DependencyInjection
     /// Add OrganizationCore Application services.
     /// </summary>
     public static IServiceCollection AddOrganizationCoreApplication(
-        this IServiceCollection services)
+        this IServiceCollection services
+    )
     {
         // NOTE: All IObjectMappingRule implementations in this assembly are
         // auto-discovered by AddAstraFlowMapper via assembly scanning.

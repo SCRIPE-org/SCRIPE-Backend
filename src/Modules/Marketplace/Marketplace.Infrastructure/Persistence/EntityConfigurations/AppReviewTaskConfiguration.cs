@@ -19,7 +19,8 @@ public class AppReviewTaskConfiguration : IEntityTypeConfiguration<AppReviewTask
         builder.Property(x => x.Feedback).HasMaxLength(4000);
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(50);
 
-        builder.HasOne(x => x.AppSubmission)
+        builder
+            .HasOne(x => x.AppSubmission)
             .WithOne(x => x.ReviewTask)
             .HasForeignKey<AppReviewTask>(x => x.AppSubmissionId)
             .OnDelete(DeleteBehavior.Cascade);

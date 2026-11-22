@@ -1,5 +1,5 @@
-﻿using Core.Infrastructure.Database;
-using Compliance.Infrastructure.Persistence;
+﻿using Compliance.Infrastructure.Persistence;
+using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;
@@ -9,21 +9,24 @@ namespace Compliance.Infrastructure;
 /// <summary>
 /// Base Design-time factory for Compliance Module DbContexts.
 /// </summary>
-public abstract class BaseComplianceDbContextFactory<TContext> : IDesignTimeDbContextFactory<TContext>
-            where TContext : DbContext
+public abstract class BaseComplianceDbContextFactory<TContext>
+    : IDesignTimeDbContextFactory<TContext>
+    where TContext : DbContext
 {
     protected abstract string ProviderName { get; }
 
     public TContext CreateDbContext(string[] args)
     {
-        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
-        var isLocalOrDev = !environment.Equals("Production", StringComparison.OrdinalIgnoreCase) &&
-                           !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
+        var environment =
+            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
+        var isLocalOrDev =
+            !environment.Equals("Production", StringComparison.OrdinalIgnoreCase)
+            && !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
 
         var hostDir = FindHostDirectory();
         var builder = new ConfigurationBuilder()
             .SetBasePath(hostDir)
-            .AddJsonFile("appsettings.json", optional: false)
+            .AddJsonFile("appsettings.json", optional: true)
             .AddJsonFile($"appsettings.{environment}.json", optional: true);
 
         if (isLocalOrDev)
@@ -39,8 +42,10 @@ public abstract class BaseComplianceDbContextFactory<TContext> : IDesignTimeDbCo
 
             if (hasDevEnv || hasLocalEnv)
             {
-                if (hasDevEnv) builder.LoadDotEnvFile(hostDir, devEnvFile);
-                if (hasLocalEnv) builder.LoadDotEnvFile(hostDir, ".env.local");
+                if (hasDevEnv)
+                    builder.LoadDotEnvFile(hostDir, devEnvFile);
+                if (hasLocalEnv)
+                    builder.LoadDotEnvFile(hostDir, ".env.local");
             }
             else
             {
@@ -49,7 +54,8 @@ public abstract class BaseComplianceDbContextFactory<TContext> : IDesignTimeDbCo
         }
         else
         {
-            builder.LoadDotEnvFile(hostDir, ".env")
+            builder
+                .LoadDotEnvFile(hostDir, ".env")
                 .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
         }
 
@@ -60,7 +66,8 @@ public abstract class BaseComplianceDbContextFactory<TContext> : IDesignTimeDbCo
 
         if (string.IsNullOrEmpty(databaseOptions.ConnectionString))
         {
-            databaseOptions.ConnectionString = configuration.GetConnectionString("DefaultConnection") ?? "";
+            databaseOptions.ConnectionString =
+                configuration.GetConnectionString("DefaultConnection") ?? "";
         }
 
         var connectionString = databaseOptions.GetConnectionString("Compliance");
@@ -71,7 +78,7 @@ public abstract class BaseComplianceDbContextFactory<TContext> : IDesignTimeDbCo
             {
                 "Oracle" => "Data Source=localhost;User Id=dummy;Password=dummy",
                 "PostgreSql" => "Host=localhost;Database=dummy",
-                _ => "Server=localhost;Database=dummy"
+                _ => "Server=localhost;Database=dummy",
             };
         }
 
@@ -89,12 +96,19 @@ public abstract class BaseComplianceDbContextFactory<TContext> : IDesignTimeDbCo
 
         ConfigureOptions(optionsBuilder, connectionString);
 
-        return (TContext)Activator.CreateInstance(typeof(TContext), optionsBuilder.Options, resolvedOptions,
-        null)!;
+        return (TContext)
+            Activator.CreateInstance(
+                typeof(TContext),
+                optionsBuilder.Options,
+                resolvedOptions,
+                null
+            )!;
     }
 
-    protected abstract void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string
-    connectionString);
+    protected abstract void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    );
 
     private static string FindHostDirectory()
     {
@@ -127,50 +141,63 @@ public abstract class BaseComplianceDbContextFactory<TContext> : IDesignTimeDbCo
 /// <summary>
 /// Defines utility methods and parameters for the Sql Server Compliance Db Context Factory component within the identity, billing, or system layers.
 /// </summary>
-public class SqlServerComplianceDbContextFactory : BaseComplianceDbContextFactory
-<SqlServerComplianceDbContext>
+public class SqlServerComplianceDbContextFactory
+    : BaseComplianceDbContextFactory<SqlServerComplianceDbContext>
 {
     protected override string ProviderName => DatabaseProvider.SqlServer.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string
-    connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseSqlServer(connectionString, o =>
-        o.MigrationsAssembly(typeof(SqlServerComplianceDbContext).Assembly.GetName().Name));
+        optionsBuilder.UseSqlServer(
+            connectionString,
+            o => o.MigrationsAssembly(typeof(SqlServerComplianceDbContext).Assembly.GetName().Name)
+        );
     }
 }
 
 /// <summary>
 /// Defines utility methods and parameters for the Oracle Compliance Db Context Factory component within the identity, billing, or system layers.
 /// </summary>
-public class OracleComplianceDbContextFactory : BaseComplianceDbContextFactory
-<OracleComplianceDbContext>
+public class OracleComplianceDbContextFactory
+    : BaseComplianceDbContextFactory<OracleComplianceDbContext>
 {
     protected override string ProviderName => DatabaseProvider.Oracle.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string
-    connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseOracle(connectionString, o =>
-        {
-            o.MigrationsAssembly(typeof(OracleComplianceDbContext).Assembly.GetName().Name);
-            o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
-        });
+        optionsBuilder.UseOracle(
+            connectionString,
+            o =>
+            {
+                o.MigrationsAssembly(typeof(OracleComplianceDbContext).Assembly.GetName().Name);
+                o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
+            }
+        );
     }
 }
 
 /// <summary>
 /// Defines utility methods and parameters for the Postgre Sql Compliance Db Context Factory component within the identity, billing, or system layers.
 /// </summary>
-public class PostgreSqlComplianceDbContextFactory :
-BaseComplianceDbContextFactory<PostgreSqlComplianceDbContext>
+public class PostgreSqlComplianceDbContextFactory
+    : BaseComplianceDbContextFactory<PostgreSqlComplianceDbContext>
 {
     protected override string ProviderName => DatabaseProvider.PostgreSql.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder,
-    string connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseNpgsql(connectionString, o =>
-        o.MigrationsAssembly(typeof(PostgreSqlComplianceDbContext).Assembly.GetName().Name));
+        optionsBuilder.UseNpgsql(
+            connectionString,
+            o => o.MigrationsAssembly(typeof(PostgreSqlComplianceDbContext).Assembly.GetName().Name)
+        );
     }
 }

@@ -10,4 +10,5 @@ public sealed record GetPartyContactLookupQuery(
     PartyType Type,
     int Page = 1,
     int PageSize = 20,
-    string? Search = null) : IQuery<Result<PagedResult<PartyContactLookupResponse>>>;
+    string? Search = null
+) : IQuery<Result<PagedResult<PartyContactLookupResponse>>>;

@@ -1,12 +1,12 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
-using NSubstitute;
-using Hrms.Application.Commands;
 using Hrms.Application.Abstractions;
+using Hrms.Application.Commands;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
+using NSubstitute;
 
 namespace Hrms.Application.Tests.Commands;
 
@@ -14,7 +14,8 @@ using Entity = Hrms.Domain.Entities.EmploymentRecord;
 
 public sealed class UpdateEmploymentRecordCommandHandlerTests
 {
-    private readonly IEmploymentRecordRepository _repository = Substitute.For<IEmploymentRecordRepository>();
+    private readonly IEmploymentRecordRepository _repository =
+        Substitute.For<IEmploymentRecordRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
@@ -24,7 +25,14 @@ public sealed class UpdateEmploymentRecordCommandHandlerTests
 
     public UpdateEmploymentRecordCommandHandlerTests()
     {
-        _handler = new UpdateEmploymentRecordCommandHandler(_repository, _idEncryption, _unitOfWork, _staffReader, _l, _currentUser);
+        _handler = new UpdateEmploymentRecordCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _staffReader,
+            _l,
+            _currentUser
+        );
     }
 
     [Fact]
@@ -46,7 +54,13 @@ public sealed class UpdateEmploymentRecordCommandHandlerTests
         _idEncryption.TryDecrypt("stf_2").Returns(Guid.NewGuid());
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
-        var command = new UpdateEmploymentRecordCommand("enc-id", "stf_2", "PartTime", new DateTime(2024, 6, 1), new DateTime(2025, 6, 1));
+        var command = new UpdateEmploymentRecordCommand(
+            "enc-id",
+            "stf_2",
+            "PartTime",
+            new DateTime(2024, 6, 1),
+            new DateTime(2025, 6, 1)
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -64,7 +78,13 @@ public sealed class UpdateEmploymentRecordCommandHandlerTests
     {
         // Arrange
         _idEncryption.TryDecrypt("bad").Returns(Guid.Empty);
-        var command = new UpdateEmploymentRecordCommand("bad", "stf_1", "FullTime", new DateTime(2024, 1, 15), null);
+        var command = new UpdateEmploymentRecordCommand(
+            "bad",
+            "stf_1",
+            "FullTime",
+            new DateTime(2024, 1, 15),
+            null
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -85,7 +105,13 @@ public sealed class UpdateEmploymentRecordCommandHandlerTests
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("nf");
 
-        var command = new UpdateEmploymentRecordCommand("enc-id", "stf_1", "FullTime", new DateTime(2024, 1, 15), null);
+        var command = new UpdateEmploymentRecordCommand(
+            "enc-id",
+            "stf_1",
+            "FullTime",
+            new DateTime(2024, 1, 15),
+            null
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -114,7 +140,13 @@ public sealed class UpdateEmploymentRecordCommandHandlerTests
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
         _idEncryption.TryDecrypt("not-a-real-token").Returns((Guid?)null);
 
-        var command = new UpdateEmploymentRecordCommand("enc-id", "not-a-real-token", "PartTime", new DateTime(2024, 6, 1), null);
+        var command = new UpdateEmploymentRecordCommand(
+            "enc-id",
+            "not-a-real-token",
+            "PartTime",
+            new DateTime(2024, 6, 1),
+            null
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -122,7 +154,9 @@ public sealed class UpdateEmploymentRecordCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-        existing.StaffMemberId.Should().Be("stf_1", "a failed validation must not mutate the entity");
+        existing
+            .StaffMemberId.Should()
+            .Be("stf_1", "a failed validation must not mutate the entity");
         await _staffReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -147,11 +181,20 @@ public sealed class UpdateEmploymentRecordCommandHandlerTests
         _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
         _idEncryption.TryDecrypt("stf_foreign").Returns(foreignStaffId);
-        _staffReader.GetByIdAsync(tenantId, foreignStaffId, Arg.Any<CancellationToken>())
-            .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced staff member was not found."));
+        _staffReader
+            .GetByIdAsync(tenantId, foreignStaffId, Arg.Any<CancellationToken>())
+            .Returns(
+                Error.NotFound(ErrorCodes.NotFound, "The referenced staff member was not found.")
+            );
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var command = new UpdateEmploymentRecordCommand("enc-id", "stf_foreign", "PartTime", new DateTime(2024, 6, 1), null);
+        var command = new UpdateEmploymentRecordCommand(
+            "enc-id",
+            "stf_foreign",
+            "PartTime",
+            new DateTime(2024, 6, 1),
+            null
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -159,7 +202,9 @@ public sealed class UpdateEmploymentRecordCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        existing.StaffMemberId.Should().Be("stf_1", "a failed validation must not mutate the entity");
+        existing
+            .StaffMemberId.Should()
+            .Be("stf_1", "a failed validation must not mutate the entity");
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

@@ -6,7 +6,7 @@ namespace Entitlements.Domain.Entities;
 
 /// <summary>
 /// Promotional pricing for tenant plans — Tier 2 mirror of <see cref="EditionPromotion"/>.
-/// 
+///
 /// Tenants can create promo codes for their own plans to drive user acquisition.
 /// Supports percentage and fixed-amount discounts, with optional cycle restriction,
 /// max redemptions, validity windows, and stackability.

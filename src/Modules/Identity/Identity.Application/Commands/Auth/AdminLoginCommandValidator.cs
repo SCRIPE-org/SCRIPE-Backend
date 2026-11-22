@@ -8,6 +8,9 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed class AdminLoginCommandValidator : AbstractValidator<AdminLoginCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AdminLoginCommandValidator"/> class.
+    /// </summary>
     public AdminLoginCommandValidator()
     {
         RuleFor(v => v.Identifier).NotEmpty();

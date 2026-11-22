@@ -1,4 +1,4 @@
-﻿using AstraFlow.Mediator;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Identity.Application.DTOs.IdentityContext;
@@ -17,11 +17,19 @@ public sealed class GetScopeGrantsQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetScopeGrantsQueryHandler"/>.
+    /// </summary>
+    /// <param name="scopeGrants">Repository for querying explicit permission scope grants.</param>
+    /// <param name="permissions">Repository for querying permission definitions.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
     public GetScopeGrantsQueryHandler(
         IScopeGrantRepository scopeGrants,
         IPermissionRepository permissions,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _scopeGrants = scopeGrants;
         _permissions = permissions;
@@ -29,8 +37,16 @@ public sealed class GetScopeGrantsQueryHandler
         _idEncryption = idEncryption;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetScopeGrantsQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<IReadOnlyList<ScopeGrantResponse>>> Handle(
-        GetScopeGrantsQuery request, CancellationToken ct)
+        GetScopeGrantsQuery request,
+        CancellationToken ct
+    )
     {
         if (!_currentUser.Id.HasValue)
         {
@@ -44,8 +60,9 @@ public sealed class GetScopeGrantsQueryHandler
         }
 
         var permissionIds = grants.Select(g => g.PermissionId).Distinct().ToList();
-        var permissions = (await _permissions.GetByIdsAsync(permissionIds, ct))
-            .ToDictionary(p => p.Id);
+        var permissions = (await _permissions.GetByIdsAsync(permissionIds, ct)).ToDictionary(p =>
+            p.Id
+        );
 
         return grants
             .Select(g =>
@@ -59,7 +76,8 @@ public sealed class GetScopeGrantsQueryHandler
                     g.Reason,
                     g.GrantedAt,
                     g.ExpiresAt,
-                    g.IsRevoked);
+                    g.IsRevoked
+                );
             })
             .ToList();
     }

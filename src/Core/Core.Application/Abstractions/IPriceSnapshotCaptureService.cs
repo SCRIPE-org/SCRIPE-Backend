@@ -16,7 +16,8 @@ public sealed record PriceSnapshotCaptureRequest(
     DateTime RequestedStartUtc,
     DateTime RequestedEndUtc,
     string IdempotencyKey,
-    Guid? ActorId);
+    Guid? ActorId
+);
 
 /// <summary>
 /// Represents the PriceSnapshotCaptureResult type.
@@ -36,7 +37,8 @@ public sealed record ConfirmedPriceSnapshotSummary(
     Guid PayerPartyId,
     string CurrencyCode,
     decimal GrandTotal,
-    bool IsBound);
+    bool IsBound
+);
 
 /// <summary>
 /// Stable, neutral classification for immutable commercial lines. This belongs to the Core
@@ -60,7 +62,8 @@ public sealed record ConfirmedPriceSnapshotLine(
     string Description,
     CommercialSnapshotLineKind Kind,
     decimal Amount,
-    int SortOrder);
+    int SortOrder
+);
 
 /// <summary>
 /// Full immutable snapshot fact required to materialize a Finance receivable. It is intentionally
@@ -72,7 +75,8 @@ public sealed record ConfirmedPriceSnapshotDetail(
     decimal DiscountAmount,
     decimal TaxAmount,
     decimal RoundingAdjustment,
-    IReadOnlyList<ConfirmedPriceSnapshotLine> Lines);
+    IReadOnlyList<ConfirmedPriceSnapshotLine> Lines
+);
 
 /// <summary>
 /// Represents the IPriceSnapshotCaptureService type.
@@ -81,14 +85,16 @@ public interface IPriceSnapshotCaptureService
 {
     Task<Result<PriceSnapshotCaptureResult>> CapturePendingAsync(
         PriceSnapshotCaptureRequest request,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<Result> MarkBoundAsync(
         Guid tenantId,
         Guid priceSnapshotId,
         Guid reservationId,
         Guid? actorId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>
@@ -99,10 +105,12 @@ public interface IPriceSnapshotFinanceReader
     Task<Result<ConfirmedPriceSnapshotSummary>> GetConfirmedAsync(
         Guid tenantId,
         Guid priceSnapshotId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<Result<ConfirmedPriceSnapshotDetail>> GetConfirmedDetailAsync(
         Guid tenantId,
         Guid priceSnapshotId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

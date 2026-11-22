@@ -1,4 +1,3 @@
-
 using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
 using Core.Domain.Enums;
@@ -20,10 +19,8 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
     public override string JobId => "webhook-retry";
     public override string CronExpression => "* * * * *";
 
-    public WebhookRetryJob(
-        IServiceScopeFactory scopeFactory,
-        ILogger<WebhookRetryJob> logger
-    ) : base(logger)
+    public WebhookRetryJob(IServiceScopeFactory scopeFactory, ILogger<WebhookRetryJob> logger)
+        : base(logger)
     {
         _scopeFactory = scopeFactory;
     }
@@ -72,7 +69,8 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
         IWebhookDeliveryEngine engine,
         IUnitOfWork uow,
         Core.Domain.Entities.WebhookDeliveryLog log,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         // This job runs with no ambient tenant (CurrentTenantId resolves to null), so the
         // ordinary filtered GetByIdAsync would collapse to "TenantId == null" and silently
@@ -107,7 +105,8 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
             log.EventDeliveryId,
             nextAttempt,
             log.EventTenantId,
-            ct);
+            ct
+        );
 
         log.AttemptNumber = nextAttempt;
         log.HttpStatusCode = result.HttpStatusCode;
@@ -131,7 +130,8 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
                 incrementTotal: false,
                 incrementSuccess: true,
                 incrementFailed: false,
-                ct);
+                ct
+            );
         }
         else if (nextAttempt >= log.MaxAttempts)
         {
@@ -140,16 +140,18 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
 
             sub.ConsecutiveFailures++;
             sub.LastDeliveryAt = DateTime.UtcNow;
-            sub.LastDeliveryStatus = result.HttpStatusCode > 0
-                ? $"HTTP {result.HttpStatusCode}"
-                : result.ErrorMessage ?? "Unknown error";
+            sub.LastDeliveryStatus =
+                result.HttpStatusCode > 0
+                    ? $"HTTP {result.HttpStatusCode}"
+                    : result.ErrorMessage ?? "Unknown error";
 
             await repo.IncrementStatsAtomicAsync(
                 sub.Id,
                 incrementTotal: false,
                 incrementSuccess: false,
                 incrementFailed: true,
-                ct);
+                ct
+            );
 
             if (sub.ConsecutiveFailures >= sub.MaxConsecutiveFailures)
             {
@@ -166,9 +168,10 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
             log.NextRetryAt = DateTime.UtcNow + WebhookService.GetRetryDelay(nextAttempt);
 
             sub.LastDeliveryAt = DateTime.UtcNow;
-            sub.LastDeliveryStatus = result.HttpStatusCode > 0
-                ? $"HTTP {result.HttpStatusCode} (retrying)"
-                : $"{result.ErrorMessage ?? "Error"} (retrying)";
+            sub.LastDeliveryStatus =
+                result.HttpStatusCode > 0
+                    ? $"HTTP {result.HttpStatusCode} (retrying)"
+                    : $"{result.ErrorMessage ?? "Error"} (retrying)";
 
             LogRetryScheduled(Logger, sub.Id, nextAttempt, log.MaxAttempts, log.NextRetryAt);
         }
@@ -180,23 +183,64 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
 
     #region LoggerMessages
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "[{JobId}] Processing {Count} due retries")]
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[{JobId}] Processing {Count} due retries"
+    )]
     private static partial void LogProcessingRetries(ILogger logger, string jobId, int count);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "[{JobId}] Error processing retry for log {LogId}")]
-    private static partial void LogRetryError(ILogger logger, Exception ex, string jobId, Guid logId);
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "[{JobId}] Error processing retry for log {LogId}"
+    )]
+    private static partial void LogRetryError(
+        ILogger logger,
+        Exception ex,
+        string jobId,
+        Guid logId
+    );
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "[{JobId}] Processed {Processed} retries: {Success} delivered, {DL} dead-lettered")]
-    private static partial void LogRetrySummary(ILogger logger, string jobId, int processed, int success, int dl);
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[{JobId}] Processed {Processed} retries: {Success} delivered, {DL} dead-lettered"
+    )]
+    private static partial void LogRetrySummary(
+        ILogger logger,
+        string jobId,
+        int processed,
+        int success,
+        int dl
+    );
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Webhook {SubId} auto-disabled after {Failures} consecutive failures")]
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Webhook {SubId} auto-disabled after {Failures} consecutive failures"
+    )]
     private static partial void LogAutoDisabled(ILogger logger, Guid subId, int failures);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Webhook delivery dead-lettered: {SubId} to {Url} ({EventType}) after {Attempts} attempts")]
-    private static partial void LogDeadLettered(ILogger logger, Guid subId, string url, string eventType, int attempts);
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Webhook delivery dead-lettered: {SubId} to {Url} ({EventType}) after {Attempts} attempts"
+    )]
+    private static partial void LogDeadLettered(
+        ILogger logger,
+        Guid subId,
+        string url,
+        string eventType,
+        int attempts
+    );
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Webhook retry scheduled: {SubId} attempt {Attempt}/{Max} at {NextRetry}")]
-    private static partial void LogRetryScheduled(ILogger logger, Guid subId, int attempt, int max, DateTime? nextRetry);
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Webhook retry scheduled: {SubId} attempt {Attempt}/{Max} at {NextRetry}"
+    )]
+    private static partial void LogRetryScheduled(
+        ILogger logger,
+        Guid subId,
+        int attempt,
+        int max,
+        DateTime? nextRetry
+    );
 
     #endregion
 }

@@ -1,8 +1,8 @@
-using System.Reflection;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using Core.Application.Localization;
 using Microsoft.Extensions.Localization;
 
@@ -23,7 +23,8 @@ public sealed class ScripeLocalizer : ILocalizer
     private readonly IStringLocalizer _shared;
     private readonly IStringLocalizer? _module;
     private readonly JsonStringLocalizerFactory? _factory;
-    private static readonly ConcurrentDictionary<string, IStringLocalizer> _moduleLocalizers = new();
+    private static readonly ConcurrentDictionary<string, IStringLocalizer> _moduleLocalizers =
+        new();
     private static List<Assembly>? _applicationAssemblies;
     private static readonly object _assemblyLock = new();
 
@@ -33,7 +34,8 @@ public sealed class ScripeLocalizer : ILocalizer
         {
             lock (_assemblyLock)
             {
-                _applicationAssemblies ??= AppDomain.CurrentDomain.GetAssemblies()
+                _applicationAssemblies ??= AppDomain
+                    .CurrentDomain.GetAssemblies()
                     .Where(a => a.GetName().Name?.EndsWith(".Application") == true)
                     .ToList();
             }
@@ -75,7 +77,11 @@ public sealed class ScripeLocalizer : ILocalizer
     /// <summary>
     /// Create a localizer with module-specific resources, shared fallback, and factory support.
     /// </summary>
-    public ScripeLocalizer(IStringLocalizer module, IStringLocalizer shared, JsonStringLocalizerFactory factory)
+    public ScripeLocalizer(
+        IStringLocalizer module,
+        IStringLocalizer shared,
+        JsonStringLocalizerFactory factory
+    )
     {
         _module = module;
         _shared = shared;
@@ -107,12 +113,24 @@ public sealed class ScripeLocalizer : ILocalizer
                 foreach (var assembly in assemblies)
                 {
                     var assemblyName = assembly.GetName().Name!;
-                    if (_module != null && assemblyName.Equals(_module.GetType().Assembly.GetName().Name, StringComparison.OrdinalIgnoreCase))
+                    if (
+                        _module != null
+                        && assemblyName.Equals(
+                            _module.GetType().Assembly.GetName().Name,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
                         continue;
 
-                    var localizer = _moduleLocalizers.GetOrAdd(assemblyName, name => _factory.CreateModuleLocalizer(name));
+                    var localizer = _moduleLocalizers.GetOrAdd(
+                        assemblyName,
+                        name => _factory.CreateModuleLocalizer(name)
+                    );
 
-                    if (localizer is JsonStringLocalizer jsonLocalizer && jsonLocalizer.ContainsKey(key))
+                    if (
+                        localizer is JsonStringLocalizer jsonLocalizer
+                        && jsonLocalizer.ContainsKey(key)
+                    )
                     {
                         var result = jsonLocalizer[key];
                         return result.Value;
@@ -149,12 +167,24 @@ public sealed class ScripeLocalizer : ILocalizer
                 foreach (var assembly in assemblies)
                 {
                     var assemblyName = assembly.GetName().Name!;
-                    if (_module != null && assemblyName.Equals(_module.GetType().Assembly.GetName().Name, StringComparison.OrdinalIgnoreCase))
+                    if (
+                        _module != null
+                        && assemblyName.Equals(
+                            _module.GetType().Assembly.GetName().Name,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
                         continue;
 
-                    var localizer = _moduleLocalizers.GetOrAdd(assemblyName, name => _factory.CreateModuleLocalizer(name));
+                    var localizer = _moduleLocalizers.GetOrAdd(
+                        assemblyName,
+                        name => _factory.CreateModuleLocalizer(name)
+                    );
 
-                    if (localizer is JsonStringLocalizer jsonLocalizer && jsonLocalizer.ContainsKey(key))
+                    if (
+                        localizer is JsonStringLocalizer jsonLocalizer
+                        && jsonLocalizer.ContainsKey(key)
+                    )
                     {
                         var result = jsonLocalizer[key, args];
                         return result.Value;

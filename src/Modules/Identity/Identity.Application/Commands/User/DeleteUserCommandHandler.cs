@@ -1,9 +1,9 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.User;
@@ -19,6 +19,9 @@ public sealed class DeleteUserCommandHandler : IRequestHandler<DeleteUserCommand
     private readonly IDataScopeService _dataScopeService;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DeleteUserCommandHandler"/> class.
+    /// </summary>
     public DeleteUserCommandHandler(
         IUserRepository userRepository,
         IIdEncryptionService idEncryption,
@@ -34,6 +37,9 @@ public sealed class DeleteUserCommandHandler : IRequestHandler<DeleteUserCommand
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the delete user operation.
+    /// </summary>
     public async Task<Result> Handle(DeleteUserCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);

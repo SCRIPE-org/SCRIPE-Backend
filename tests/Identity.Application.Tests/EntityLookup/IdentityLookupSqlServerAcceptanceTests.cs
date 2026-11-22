@@ -61,7 +61,8 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
             PasswordHash = "synthetic-test-hash",
         };
         var restrictions = Substitute.For<IRestrictedFieldsResolver>();
-        restrictions.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        restrictions
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
         try
@@ -71,9 +72,10 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                 await migrationContext.Database.MigrateAsync();
                 await migrationContext.Database.OpenConnectionAsync();
                 output.WriteLine(
-                    $"Provider={migrationContext.Database.ProviderName}; " +
-                    $"ServerVersion={migrationContext.Database.GetDbConnection().ServerVersion}; " +
-                    $"Database={migrationContext.Database.GetDbConnection().Database}");
+                    $"Provider={migrationContext.Database.ProviderName}; "
+                        + $"ServerVersion={migrationContext.Database.GetDbConnection().ServerVersion}; "
+                        + $"Database={migrationContext.Database.GetDbConnection().Database}"
+                );
             }
 
             await using (var context = CreateContext(connectionString, currentUser))
@@ -83,30 +85,64 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                 context.Admins.Add(admin);
                 await context.SaveChangesAsync();
 
-                var userProvider = new IdentityUserLookupProvider(new UserRepository(context), restrictions);
-                var adminProvider = new IdentityAdminLookupProvider(new AdminRepository(context, currentUser), restrictions);
+                var userProvider = new IdentityUserLookupProvider(
+                    new UserRepository(context),
+                    restrictions
+                );
+                var adminProvider = new IdentityAdminLookupProvider(
+                    new AdminRepository(context, currentUser),
+                    restrictions
+                );
                 var scope = EntityLookupScope.ForTenants([tenantId]);
                 var query = $"sf-search-{suffix}@bücher.test";
 
                 var userPage = await userProvider.SearchAsync(
-                    new EntityLookupRequest(IdentityUserLookupProvider.UserKey, query, 1, 10), scope, default);
+                    new EntityLookupRequest(IdentityUserLookupProvider.UserKey, query, 1, 10),
+                    scope,
+                    default
+                );
                 var adminPage = await adminProvider.SearchAsync(
-                    new EntityLookupRequest(IdentityAdminLookupProvider.AdminKey, query, 1, 10), scope, default);
+                    new EntityLookupRequest(IdentityAdminLookupProvider.AdminKey, query, 1, 10),
+                    scope,
+                    default
+                );
 
                 Assert.Equal(1, userPage.TotalCount);
                 Assert.Equal(user.Id, Assert.Single(userPage.Items).Item.Id);
                 Assert.Equal(1, adminPage.TotalCount);
                 Assert.Equal(admin.Id, Assert.Single(adminPage.Items).Item.Id);
 
-                restrictions.GetRestrictedFieldsAsync("users", Arg.Any<CancellationToken>())
-                    .Returns(Task.FromResult(new HashSet<string>([nameof(User.Email)], StringComparer.OrdinalIgnoreCase)));
-                restrictions.GetRestrictedFieldsAsync("admins", Arg.Any<CancellationToken>())
-                    .Returns(Task.FromResult(new HashSet<string>([nameof(Admin.Email)], StringComparer.OrdinalIgnoreCase)));
+                restrictions
+                    .GetRestrictedFieldsAsync("users", Arg.Any<CancellationToken>())
+                    .Returns(
+                        Task.FromResult(
+                            new HashSet<string>(
+                                [nameof(User.Email)],
+                                StringComparer.OrdinalIgnoreCase
+                            )
+                        )
+                    );
+                restrictions
+                    .GetRestrictedFieldsAsync("admins", Arg.Any<CancellationToken>())
+                    .Returns(
+                        Task.FromResult(
+                            new HashSet<string>(
+                                [nameof(Admin.Email)],
+                                StringComparer.OrdinalIgnoreCase
+                            )
+                        )
+                    );
 
                 var hiddenUserPage = await userProvider.SearchAsync(
-                    new EntityLookupRequest(IdentityUserLookupProvider.UserKey, query, 1, 10), scope, default);
+                    new EntityLookupRequest(IdentityUserLookupProvider.UserKey, query, 1, 10),
+                    scope,
+                    default
+                );
                 var hiddenAdminPage = await adminProvider.SearchAsync(
-                    new EntityLookupRequest(IdentityAdminLookupProvider.AdminKey, query, 1, 10), scope, default);
+                    new EntityLookupRequest(IdentityAdminLookupProvider.AdminKey, query, 1, 10),
+                    scope,
+                    default
+                );
                 Assert.Empty(hiddenUserPage.Items);
                 Assert.Equal(0, hiddenUserPage.TotalCount);
                 Assert.Empty(hiddenAdminPage.Items);
@@ -115,9 +151,15 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
 
             await using (var migrationContext = CreateContext(connectionString, currentUser))
             {
-                var appliedMigrations = (await migrationContext.Database.GetAppliedMigrationsAsync()).ToArray();
+                var appliedMigrations = (
+                    await migrationContext.Database.GetAppliedMigrationsAsync()
+                ).ToArray();
                 Assert.True(appliedMigrations.Length >= 2);
-                Assert.EndsWith("_IdentityEnforceModuleSchema", appliedMigrations[^1], StringComparison.Ordinal);
+                Assert.EndsWith(
+                    "_IdentityEnforceModuleSchema",
+                    appliedMigrations[^1],
+                    StringComparison.Ordinal
+                );
 
                 var migrator = migrationContext.GetService<IMigrator>();
                 await migrator.MigrateAsync(appliedMigrations[^2]);
@@ -126,10 +168,12 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
 
             await using (var verificationContext = CreateContext(connectionString, currentUser))
             {
-                var persistedUser = await verificationContext.Users.IgnoreQueryFilters()
+                var persistedUser = await verificationContext
+                    .Users.IgnoreQueryFilters()
                     .AsNoTracking()
                     .SingleAsync(row => row.Id == user.Id);
-                var persistedAdmin = await verificationContext.Admins.IgnoreQueryFilters()
+                var persistedAdmin = await verificationContext
+                    .Admins.IgnoreQueryFilters()
                     .AsNoTracking()
                     .SingleAsync(row => row.Id == admin.Id);
                 Assert.Equal(user.Email, persistedUser.Email);
@@ -139,25 +183,41 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
         finally
         {
             await using var cleanup = CreateContext(connectionString, currentUser);
-            await cleanup.Users.IgnoreQueryFilters().Where(row => row.Id == user.Id).ExecuteDeleteAsync();
-            await cleanup.Admins.IgnoreQueryFilters().Where(row => row.Id == admin.Id).ExecuteDeleteAsync();
-            await cleanup.Tenants.IgnoreQueryFilters().Where(row => row.Id == tenant.Id).ExecuteDeleteAsync();
+            await cleanup
+                .Users.IgnoreQueryFilters()
+                .Where(row => row.Id == user.Id)
+                .ExecuteDeleteAsync();
+            await cleanup
+                .Admins.IgnoreQueryFilters()
+                .Where(row => row.Id == admin.Id)
+                .ExecuteDeleteAsync();
+            await cleanup
+                .Tenants.IgnoreQueryFilters()
+                .Where(row => row.Id == tenant.Id)
+                .ExecuteDeleteAsync();
         }
     }
 
-    private static SqlServerIdentityDbContext CreateContext(string connectionString, ICurrentUser currentUser)
+    private static SqlServerIdentityDbContext CreateContext(
+        string connectionString,
+        ICurrentUser currentUser
+    )
     {
         var options = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
             .UseSqlServer(connectionString)
             .Options;
 
-        return new SqlServerIdentityDbContext(options, new DatabaseOptions
-        {
-            Mode = "Single",
-            Provider = "SqlServer",
-            ConnectionString = connectionString,
-            EnableRetryOnFailure = false,
-        }, currentUser);
+        return new SqlServerIdentityDbContext(
+            options,
+            new DatabaseOptions
+            {
+                Mode = "Single",
+                Provider = "SqlServer",
+                ConnectionString = connectionString,
+                EnableRetryOnFailure = false,
+            },
+            currentUser
+        );
     }
 
     private static string RequireApprovedConnection()
@@ -166,19 +226,25 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
         if (string.IsNullOrWhiteSpace(connectionString))
         {
             throw new InvalidOperationException(
-                $"Set {ConnectionVariable} to the approved SQL Server LocalDB scratch database.");
+                $"Set {ConnectionVariable} to the approved SQL Server LocalDB scratch database."
+            );
         }
 
         var parsed = new SqlConnectionStringBuilder(connectionString);
         var isLocalDb = parsed.DataSource.Contains("(localdb)", StringComparison.OrdinalIgnoreCase);
-        var usesIntegratedAuth = parsed.IntegratedSecurity &&
-                                 string.IsNullOrWhiteSpace(parsed.UserID) &&
-                                 string.IsNullOrWhiteSpace(parsed.Password);
-        if (!isLocalDb || !usesIntegratedAuth ||
-            !string.Equals(parsed.InitialCatalog, ApprovedDatabase, StringComparison.Ordinal))
+        var usesIntegratedAuth =
+            parsed.IntegratedSecurity
+            && string.IsNullOrWhiteSpace(parsed.UserID)
+            && string.IsNullOrWhiteSpace(parsed.Password);
+        if (
+            !isLocalDb
+            || !usesIntegratedAuth
+            || !string.Equals(parsed.InitialCatalog, ApprovedDatabase, StringComparison.Ordinal)
+        )
         {
             throw new InvalidOperationException(
-                "Identity SQL Server acceptance requires the exact dedicated LocalDB scratch database and integrated authentication.");
+                "Identity SQL Server acceptance requires the exact dedicated LocalDB scratch database and integrated authentication."
+            );
         }
 
         return connectionString;
@@ -189,10 +255,16 @@ public sealed class IdentitySqlServerFactAttribute : FactAttribute
 {
     public IdentitySqlServerFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(
-                IdentityLookupSqlServerAcceptanceTests.ConnectionVariable)))
+        if (
+            string.IsNullOrWhiteSpace(
+                Environment.GetEnvironmentVariable(
+                    IdentityLookupSqlServerAcceptanceTests.ConnectionVariable
+                )
+            )
+        )
         {
-            Skip = "Set the approved Identity SQL Server LocalDB scratch database to run this acceptance test.";
+            Skip =
+                "Set the approved Identity SQL Server LocalDB scratch database to run this acceptance test.";
         }
     }
 }

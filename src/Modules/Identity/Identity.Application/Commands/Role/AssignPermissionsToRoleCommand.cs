@@ -1,7 +1,8 @@
-using Core.Application.Caching;
 using AstraFlow.Mediator;
-using Identity.Application.DTOs.Role;
+using Core.Application.Caching;
 using Core.Application.Common;
+using Core.Application.Idempotency;
+using Identity.Application.DTOs.Role;
 
 namespace Identity.Application.Commands.Role;
 
@@ -11,7 +12,16 @@ namespace Identity.Application.Commands.Role;
 public sealed record AssignPermissionsToRoleCommand(
     string RoleId,
     IReadOnlyList<PermissionAssignment> Permissions
-) : ICommand<bool>, IInvalidatesCache
+) : ICommand<bool>, IInvalidatesCache, IIdempotentCommand
 {
-    public string[] CachePrefixesToInvalidate => ["Roles:", "Permissions:"];
+    /// <summary>
+    /// Gets or sets the idempotency key for deduplicating retried requests.
+    /// </summary>
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
+    /// <summary>
+    /// Gets the cache key prefixes invalidated when this command completes.
+    /// </summary>
+    public string[] CachePrefixesToInvalidate =>
+        ["Roles:", "Permissions:", "AuthorizedNavigation:"];
 }

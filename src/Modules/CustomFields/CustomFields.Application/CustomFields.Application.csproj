@@ -1,5 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
-
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -16,9 +15,22 @@
     <!-- Needed for DbUpdateException, caught by CreateCustomFieldCommandHandler to
          translate a concurrent unique-constraint race into a typed Conflict result.
          Same pattern already used by Identity.Application.csproj. -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.13" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.14" />
     <ProjectReference Include="..\CustomFields.Domain\CustomFields.Domain.csproj" />
     <ProjectReference Include="..\..\..\Core\Core.Application\Core.Application.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference
+      Include="AstraFlow.Generators"
+      OutputItemType="Analyzer"
+      ReferenceOutputAssembly="false"
+      PrivateAssets="all"
+    />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="AstraFlow.Mediator" />
+    <PackageReference Include="AstraFlow.Mapper" />
+    <PackageReference Include="AstraFlow.Analyzers" PrivateAssets="all" />
+  </ItemGroup>
 </Project>

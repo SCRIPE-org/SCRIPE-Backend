@@ -1,5 +1,5 @@
-using Core.Infrastructure.BackgroundJobs;
 using CatalogPricing.Infrastructure.Persistence;
+using Core.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -22,10 +22,9 @@ public class CatalogPricingSoftDeleteCleanupJob : SoftDeleteCleanupJob<CatalogPr
     public CatalogPricingSoftDeleteCleanupJob(
         CatalogPricingDbContext context,
         IOptions<SoftDeleteCleanupOptions> options,
-        ILogger<CatalogPricingSoftDeleteCleanupJob> logger)
-        : base(context, options, logger)
-    {
-    }
+        ILogger<CatalogPricingSoftDeleteCleanupJob> logger
+    )
+        : base(context, options, logger) { }
 
     public override string JobId => "catalog-pricing-soft-delete-cleanup";
 

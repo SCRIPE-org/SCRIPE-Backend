@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text.RegularExpressions;
 using Core.Application.Emails;
 using static Core.Application.Emails.ScripeEmailTheme;
@@ -9,19 +9,13 @@ namespace Communication.Infrastructure.Services;
 /// Thread-safe singleton/scoped service that renders SCRIPE's transactional email templates
 /// with full dark/light adaptive styling, RTL support, and plain-text alternatives.
 /// </summary>
-public sealed class ScripeEmailTemplateService : IScripeEmailTemplateService
+public sealed partial class ScripeEmailTemplateService : IScripeEmailTemplateService
 {
-    private static readonly Regex HeadRx = new(
-        "<head[\\s\\S]*?</head>",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled
-    );
-    private static readonly Regex CommentRx = new("<!--[\\s\\S]*?-->", RegexOptions.Compiled);
-    private static readonly Regex BlockBreakRx = new(
-        "</(p|div|tr|table|h1|h2|h3|li)>|<br\\s*/?>",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled
-    );
-    private static readonly Regex TagRx = new("<[^>]+>", RegexOptions.Compiled);
-    private static readonly Regex BlankRunRx = new(@"[ \t]*\n[ \t]*(\n[ \t]*)+", RegexOptions.Compiled);
+    private static readonly Regex HeadRx = MyRegex();
+    private static readonly Regex CommentRx = MyRegex1();
+    private static readonly Regex BlockBreakRx = MyRegex2();
+    private static readonly Regex TagRx = MyRegex3();
+    private static readonly Regex BlankRunRx = MyRegex4();
 
     public string BuildPlainTextAlternative(string html)
     {
@@ -36,6 +30,13 @@ public sealed class ScripeEmailTemplateService : IScripeEmailTemplateService
         return BlankRunRx.Replace(decoded, "\n\n").Trim();
     }
 
+    /// <summary>
+    /// Renders a named transactional email template, sanitizing the resulting subject line against CR/LF injection.
+    /// </summary>
+    /// <param name="templateName">Template identifier.</param>
+    /// <param name="templateData">Key-value substitution data for the template.</param>
+    /// <param name="logoUrl">Optional platform or tenant logo URL.</param>
+    /// <returns>A tuple containing the sanitized subject, rendered HTML body, and plain-text alternative.</returns>
     public (string Subject, string HtmlBody, string PlainTextBody) Render(
         string templateName,
         IDictionary<string, string> templateData,
@@ -43,8 +44,9 @@ public sealed class ScripeEmailTemplateService : IScripeEmailTemplateService
     )
     {
         var (subject, htmlBody) = GetTemplate(templateName, templateData, logoUrl);
+        var safeSubject = EmailHeaderSanitizer.Sanitize(subject);
         var plainText = BuildPlainTextAlternative(htmlBody);
-        return (subject, htmlBody, plainText);
+        return (safeSubject, htmlBody, plainText);
     }
 
     private (string Subject, string Body) GetTemplate(
@@ -186,21 +188,27 @@ public sealed class ScripeEmailTemplateService : IScripeEmailTemplateService
                 + P(intro)
                 + CodeBox(code)
                 + Callout(expiryNote)
-                + Muted("Sent by SCRIPE Security. Never share this code — our team will never ask for it."),
+                + Muted(
+                    "Sent by SCRIPE Security. Never share this code — our team will never ask for it."
+                ),
             logoUrl,
             preheader: preheader
         );
 
-    private static (string Subject, string Body) BuildMagicLinkTemplate(IDictionary<string, string> data, string? logoUrl)
+    private static (string Subject, string Body) BuildMagicLinkTemplate(
+        IDictionary<string, string> data,
+        string? logoUrl
+    )
     {
         var userName = data.TryGetValue("UserName", out var name) ? name : "User";
         var magicLinkUrl = data.TryGetValue("MagicLinkUrl", out var url) ? url : "#";
         var expiryMinutes = data.TryGetValue("ExpiryMinutes", out var exp) ? exp : "10";
         var workspaceCount = data.TryGetValue("WorkspaceCount", out var count) ? count : "1";
 
-        var workspaceText = int.TryParse(workspaceCount, out var wc) && wc > 1
-            ? $"access your {wc} workspaces"
-            : "sign in to your workspace";
+        var workspaceText =
+            int.TryParse(workspaceCount, out var wc) && wc > 1
+                ? $"access your {wc} workspaces"
+                : "sign in to your workspace";
 
         return (
             "Your magic sign-in link ✨ — SCRIPE",
@@ -208,18 +216,27 @@ public sealed class ScripeEmailTemplateService : IScripeEmailTemplateService
                 "Sign in with a tap ✨",
                 "Instant passwordless authentication",
                 P($"Hi {Strong(userName)},")
-                    + P($"We received a request to sign in to SCRIPE with a magic link. Click the button below to {workspaceText} instantly — no password needed.")
+                    + P(
+                        $"We received a request to sign in to SCRIPE with a magic link. Click the button below to {workspaceText} instantly — no password needed."
+                    )
                     + Button(magicLinkUrl, "Sign In Instantly")
                     + LinkFallback(magicLinkUrl)
-                    + Callout($"⏳ This link expires in <strong>{expiryMinutes} minutes</strong> and can only be used once.")
-                    + Muted("Didn't request this link? You can safely ignore this email — no one can sign in without it."),
+                    + Callout(
+                        $"⏳ This link expires in <strong>{expiryMinutes} minutes</strong> and can only be used once."
+                    )
+                    + Muted(
+                        "Didn't request this link? You can safely ignore this email — no one can sign in without it."
+                    ),
                 logoUrl,
                 preheader: "Your one-tap sign-in link is inside."
             )
         );
     }
 
-    private static (string Subject, string Body) BuildPaymentLinkTemplate(IDictionary<string, string> data, string? logoUrl)
+    private static (string Subject, string Body) BuildPaymentLinkTemplate(
+        IDictionary<string, string> data,
+        string? logoUrl
+    )
     {
         var tenantName = data.TryGetValue("TenantName", out var tn) ? tn : "Your Organization";
         var editionName = data.TryGetValue("EditionName", out var en) ? en : "Subscription";
@@ -233,7 +250,9 @@ public sealed class ScripeEmailTemplateService : IScripeEmailTemplateService
             Page(
                 "One step from launch 💳",
                 "Complete your payment to activate your subscription",
-                P($"Hi,<br/>A subscription to {Em(editionName)} has been set up for {Strong(tenantName)}. Complete the payment below to activate your plan:")
+                P(
+                    $"Hi,<br/>A subscription to {Em(editionName)} has been set up for {Strong(tenantName)}. Complete the payment below to activate your plan:"
+                )
                     + Card(
                         Rows(
                             Row("Plan", editionName),
@@ -288,7 +307,10 @@ public sealed class ScripeEmailTemplateService : IScripeEmailTemplateService
         );
     }
 
-    private static (string Subject, string Body) BuildWelcomeSelfServiceTemplate(IDictionary<string, string> data, string? logoUrl)
+    private static (string Subject, string Body) BuildWelcomeSelfServiceTemplate(
+        IDictionary<string, string> data,
+        string? logoUrl
+    )
     {
         var tenantName = data.TryGetValue("TenantName", out var tn) ? tn : "Your Workspace";
         var adminName = data.TryGetValue("AdminName", out var an) ? an : "there";
@@ -302,7 +324,9 @@ public sealed class ScripeEmailTemplateService : IScripeEmailTemplateService
                 $"Welcome to SCRIPE! 🎉",
                 "Your workspace is live — let's get started",
                 P($"Hi {Strong(adminName)},")
-                    + P($"Your workspace {Em(tenantName)} is ready. You're on the {Em(editionName)} plan — no credit card required.")
+                    + P(
+                        $"Your workspace {Em(tenantName)} is ready. You're on the {Em(editionName)} plan — no credit card required."
+                    )
                     + Card(
                         Rows(
                             Row("Workspace", tenantName),
@@ -325,7 +349,10 @@ public sealed class ScripeEmailTemplateService : IScripeEmailTemplateService
         );
     }
 
-    private static (string Subject, string Body) BuildSignupCheckoutCreatedTemplate(IDictionary<string, string> data, string? logoUrl)
+    private static (string Subject, string Body) BuildSignupCheckoutCreatedTemplate(
+        IDictionary<string, string> data,
+        string? logoUrl
+    )
     {
         var adminName = data.TryGetValue("AdminName", out var an) ? an : "there";
         var tenantName = data.TryGetValue("TenantName", out var tn) ? tn : "Your Workspace";
@@ -341,7 +368,9 @@ public sealed class ScripeEmailTemplateService : IScripeEmailTemplateService
                 "You're almost there! 💳",
                 "One step away from your workspace",
                 P($"Hi {Strong(adminName)},")
-                    + P($"Your workspace {Em(tenantName)} has been created. Complete the payment below to activate your {Em(editionName)} subscription:")
+                    + P(
+                        $"Your workspace {Em(tenantName)} has been created. Complete the payment below to activate your {Em(editionName)} subscription:"
+                    )
                     + Card(
                         Rows(
                             Row("Workspace", tenantName),
@@ -353,7 +382,10 @@ public sealed class ScripeEmailTemplateService : IScripeEmailTemplateService
                     )
                     + Button(checkoutUrl, "Complete Payment →", EmailTone.Brand)
                     + LinkFallback(checkoutUrl)
-                    + Callout("⏳ Your checkout link is valid for 24 hours. If it expires, you can return to the signup page to generate a new one.", EmailTone.Warning)
+                    + Callout(
+                        "⏳ Your checkout link is valid for 24 hours. If it expires, you can return to the signup page to generate a new one.",
+                        EmailTone.Warning
+                    )
                     + Muted("Questions about your order? Contact our sales team."),
                 logoUrl,
                 preheader: $"Complete your {editionName} payment to activate your SCRIPE workspace."
@@ -361,7 +393,10 @@ public sealed class ScripeEmailTemplateService : IScripeEmailTemplateService
         );
     }
 
-    private static (string Subject, string Body) BuildSignupCheckoutCompletedTemplate(IDictionary<string, string> data, string? logoUrl)
+    private static (string Subject, string Body) BuildSignupCheckoutCompletedTemplate(
+        IDictionary<string, string> data,
+        string? logoUrl
+    )
     {
         var adminName = data.TryGetValue("AdminName", out var an) ? an : "there";
         var tenantName = data.TryGetValue("TenantName", out var tn) ? tn : "Your Workspace";
@@ -375,7 +410,9 @@ public sealed class ScripeEmailTemplateService : IScripeEmailTemplateService
                 "You're in! Your workspace is live 🚀",
                 "Payment confirmed — everything is ready",
                 P($"Hi {Strong(adminName)},")
-                    + P($"Great news! Your payment was confirmed and your {Em(editionName)} workspace {Em(tenantName)} is now fully active.")
+                    + P(
+                        $"Great news! Your payment was confirmed and your {Em(editionName)} workspace {Em(tenantName)} is now fully active."
+                    )
                     + Card(
                         Rows(
                             Row("Workspace", tenantName),
@@ -398,7 +435,10 @@ public sealed class ScripeEmailTemplateService : IScripeEmailTemplateService
         );
     }
 
-    private static (string Subject, string Body) BuildSignupContactSalesTemplate(IDictionary<string, string> data, string? logoUrl)
+    private static (string Subject, string Body) BuildSignupContactSalesTemplate(
+        IDictionary<string, string> data,
+        string? logoUrl
+    )
     {
         var adminName = data.TryGetValue("AdminName", out var an) ? an : "there";
         var tenantName = data.TryGetValue("TenantName", out var tn) ? tn : "Your Organization";
@@ -411,7 +451,9 @@ public sealed class ScripeEmailTemplateService : IScripeEmailTemplateService
                 "We'll be in touch soon! 📬",
                 "Our sales team has your request",
                 P($"Hi {Strong(adminName)},")
-                    + P($"Thanks for your interest in {Em(editionName)} for {Em(tenantName)}. Our sales team will reach out to {Em(email)} within 1–2 business days to discuss your requirements.")
+                    + P(
+                        $"Thanks for your interest in {Em(editionName)} for {Em(tenantName)}. Our sales team will reach out to {Em(email)} within 1–2 business days to discuss your requirements."
+                    )
                     + Card(
                         Rows(
                             Row("Organization", tenantName),
@@ -420,8 +462,13 @@ public sealed class ScripeEmailTemplateService : IScripeEmailTemplateService
                         ),
                         "Request Summary"
                     )
-                    + Callout("While you wait, your workspace has been created and will be activated once your plan is confirmed. You can check your signup status at any time.", EmailTone.Info)
-                    + Muted("Didn't submit this request? Please contact us immediately so we can verify your account."),
+                    + Callout(
+                        "While you wait, your workspace has been created and will be activated once your plan is confirmed. You can check your signup status at any time.",
+                        EmailTone.Info
+                    )
+                    + Muted(
+                        "Didn't submit this request? Please contact us immediately so we can verify your account."
+                    ),
                 logoUrl,
                 preheader: $"We received your {editionName} request for {tenantName} — we'll be in touch soon."
             )
@@ -443,18 +490,27 @@ public sealed class ScripeEmailTemplateService : IScripeEmailTemplateService
                 "Reset your password",
                 "A secure one-click reset link",
                 P($"Hi {Strong(userName)},")
-                    + P("We received a request to reset your SCRIPE password. Click the button below to choose a new one:")
+                    + P(
+                        "We received a request to reset your SCRIPE password. Click the button below to choose a new one:"
+                    )
                     + Button(resetLink, "Reset My Password")
                     + LinkFallback(resetLink)
-                    + Callout($"⏳ This link expires in <strong>{expiryMinutes} minutes</strong> and can only be used once.")
-                    + Muted("Didn't request a reset? You can safely ignore this email — your password will not change."),
+                    + Callout(
+                        $"⏳ This link expires in <strong>{expiryMinutes} minutes</strong> and can only be used once."
+                    )
+                    + Muted(
+                        "Didn't request a reset? You can safely ignore this email — your password will not change."
+                    ),
                 logoUrl,
                 preheader: "Your secure password reset link is inside."
             )
         );
     }
 
-    private static (string Subject, string Body) BuildPasswordChangedTemplate(IDictionary<string, string> data, string? logoUrl)
+    private static (string Subject, string Body) BuildPasswordChangedTemplate(
+        IDictionary<string, string> data,
+        string? logoUrl
+    )
     {
         var userName = data.TryGetValue("UserName", out var name) ? name : "User";
 
@@ -469,14 +525,19 @@ public sealed class ScripeEmailTemplateService : IScripeEmailTemplateService
                         "If this wasn't you, contact support immediately — your account may be compromised.",
                         EmailTone.Danger
                     )
-                    + Muted("Sent by SCRIPE Security. This is a security notification, not a promotional message."),
+                    + Muted(
+                        "Sent by SCRIPE Security. This is a security notification, not a promotional message."
+                    ),
                 logoUrl,
                 preheader: "Your SCRIPE account password was just changed."
             )
         );
     }
 
-    private static (string Subject, string Body) BuildSecurityAlertTemplate(IDictionary<string, string> data, string? logoUrl)
+    private static (string Subject, string Body) BuildSecurityAlertTemplate(
+        IDictionary<string, string> data,
+        string? logoUrl
+    )
     {
         var userName = data.TryGetValue("UserName", out var name) ? name : "User";
         var alertReason = data.TryGetValue("AlertReason", out var reason)
@@ -494,7 +555,9 @@ public sealed class ScripeEmailTemplateService : IScripeEmailTemplateService
                         "If you don't recognize this activity, contact support immediately and reset your password.",
                         EmailTone.Warning
                     )
-                    + Muted("Sent by SCRIPE Security. Never share your password or verification codes with anyone."),
+                    + Muted(
+                        "Sent by SCRIPE Security. Never share your password or verification codes with anyone."
+                    ),
                 logoUrl,
                 preheader: "A security notification about your SCRIPE account."
             )
@@ -517,14 +580,41 @@ public sealed class ScripeEmailTemplateService : IScripeEmailTemplateService
                 $"Welcome to {tenantName} 🚀",
                 "Your administrator account is ready to be activated",
                 P($"Hi {Strong(username)},")
-                    + P("An administrator account has been created for you. Click the button below to set your password and activate your account:")
+                    + P(
+                        "An administrator account has been created for you. Click the button below to set your password and activate your account:"
+                    )
                     + Button(setupUrl, "Activate My Account →")
                     + LinkFallback(setupUrl)
-                    + Callout($"⏳ This link expires in <strong>{expiryHours} hours</strong>. If it expires, your administrator can resend the invitation.")
+                    + Callout(
+                        $"⏳ This link expires in <strong>{expiryHours} hours</strong>. If it expires, your administrator can resend the invitation."
+                    )
                     + Muted("If you didn't expect this email, you can safely ignore it."),
                 logoUrl,
                 preheader: $"Activate your {tenantName} administrator account."
             )
         );
     }
+
+    [GeneratedRegex(
+        "<head[\\s\\S]*?</head>",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex MyRegex();
+
+    [GeneratedRegex("<!--[\\s\\S]*?-->", RegexOptions.Compiled)]
+    private static partial Regex MyRegex1();
+
+    [GeneratedRegex(
+        "</(p|div|tr|table|h1|h2|h3|li)>|<br\\s*/?>",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex MyRegex2();
+
+    [GeneratedRegex("<[^>]+>", RegexOptions.Compiled)]
+    private static partial Regex MyRegex3();
+
+    [GeneratedRegex(@"[ \t]*\n[ \t]*(\n[ \t]*)+", RegexOptions.Compiled)]
+    private static partial Regex MyRegex4();
 }

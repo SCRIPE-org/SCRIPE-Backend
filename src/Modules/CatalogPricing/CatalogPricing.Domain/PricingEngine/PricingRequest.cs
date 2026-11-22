@@ -49,7 +49,8 @@ public sealed record PricingRequest
         int quantity,
         TimeInterval interval,
         string currencyCode,
-        DateTime asOfUtc)
+        DateTime asOfUtc
+    )
     {
         if (quantity <= 0)
             throw new ArgumentOutOfRangeException(nameof(quantity), "Quantity must be positive.");

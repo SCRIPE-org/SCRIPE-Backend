@@ -1,10 +1,10 @@
 // FILE-EXCEPTION: file length
-using Entitlements.Application.Queries.Billing.GetInvoicePdf;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
+using Entitlements.Application.Queries.Billing.GetInvoicePdf;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using QuestPDF.Fluent;
@@ -19,9 +19,9 @@ namespace Entitlements.Application.Queries.Billing.GetInvoicePdf;
 public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQuery, Result<byte[]>>
 {
     // ── Brand palette ──
-    private const string BrandPrimary = "#6366F1";   // Indigo
-    private const string BrandDark = "#312E81";       // Deep indigo
-    private const string BrandAccent = "#8B5CF6";     // Violet
+    private const string BrandPrimary = "#6366F1"; // Indigo
+    private const string BrandDark = "#312E81"; // Deep indigo
+    private const string BrandAccent = "#8B5CF6"; // Violet
     private const string TextPrimary = "#111827";
     private const string TextSecondary = "#6B7280";
     private const string TextMuted = "#9CA3AF";
@@ -45,7 +45,8 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
         IInvoiceRepository invoiceRepo,
         ITenantInfoResolver tenantInfoResolver,
         IIdEncryptionService idEncryption,
-        IPermissionChecker permissionChecker)
+        IPermissionChecker permissionChecker
+    )
     {
         _invoiceRepo = invoiceRepo;
         _tenantInfoResolver = tenantInfoResolver;
@@ -74,20 +75,23 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
         var tenantName = tenantInfo?.Name ?? "Customer";
         var tenantDomain = tenantInfo?.Code ?? "";
 
-        var pdfBytes = Document.Create(container =>
-        {
-            container.Page(page =>
+        var pdfBytes = Document
+            .Create(container =>
             {
-                page.Size(PageSizes.A4);
-                page.Margin(0);
-                page.PageColor(Colors.White);
-                page.DefaultTextStyle(x => x.FontSize(10).FontColor(TextPrimary));
+                container.Page(page =>
+                {
+                    page.Size(PageSizes.A4);
+                    page.Margin(0);
+                    page.PageColor(Colors.White);
+                    page.DefaultTextStyle(x => x.FontSize(10).FontColor(TextPrimary));
 
-                page.Header().Element(c => ComposeHeader(c, invoice, tenantName));
-                page.Content().Element(c => ComposeContent(c, invoice, tenantName, tenantDomain));
-                page.Footer().Element(ComposeFooter);
-            });
-        }).GeneratePdf();
+                    page.Header().Element(c => ComposeHeader(c, invoice, tenantName));
+                    page.Content()
+                        .Element(c => ComposeContent(c, invoice, tenantName, tenantDomain));
+                    page.Footer().Element(ComposeFooter);
+                });
+            })
+            .GeneratePdf();
 
         return pdfBytes;
     }
@@ -97,200 +101,412 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
     // ═══════════════════════════════════════════════════════════════
     private static void ComposeHeader(IContainer container, Invoice invoice, string tenantName)
     {
-        container.Background(BrandDark).Padding(30).Row(row =>
-        {
-            // Left: Brand & invoice number
-            row.RelativeItem().Column(column =>
+        container
+            .Background(BrandDark)
+            .Padding(30)
+            .Row(row =>
             {
-                column.Item().Text("SCRIPE").FontSize(24).Bold().FontColor(Colors.White);
-                column.Item().PaddingTop(2).Text("Billing Engine").FontSize(10).FontColor(BrandAccent);
-                column.Item().PaddingTop(16).Text($"Invoice #{invoice.InvoiceNumber}")
-                    .FontSize(16).SemiBold().FontColor(Colors.White);
-                column.Item().PaddingTop(4).Text($"Issued to {tenantName}")
-                    .FontSize(10).FontColor(TextMuted);
-            });
-
-            // Right: Status badge + date
-            row.ConstantItem(140).AlignRight().AlignTop().Column(column =>
-            {
-                // Status badge
-                var (statusColor, statusBgColor) = GetStatusColors(invoice.Status.ToString());
-                column.Item()
-                    .Background(statusBgColor)
-                    .Border(0)
-                    .Padding(6)
-                    .PaddingHorizontal(14)
-                    .AlignCenter()
-                    .Text(invoice.Status.ToString().ToUpperInvariant())
-                    .FontSize(11).Bold().FontColor(statusColor);
-
-                column.Item().PaddingTop(12).AlignRight().Text(text =>
-                {
-                    text.Span("Date: ").FontColor(TextMuted).FontSize(9);
-                    text.Span($"{invoice.CreatedAt:MMM dd, yyyy}").FontColor(Colors.White).FontSize(9);
-                });
-                column.Item().PaddingTop(3).AlignRight().Text(text =>
-                {
-                    text.Span("Due: ").FontColor(TextMuted).FontSize(9);
-                    text.Span($"{invoice.DueDate:MMM dd, yyyy}").FontColor(Colors.White).FontSize(9);
-                });
-                if (invoice.PaidAt.HasValue)
-                {
-                    column.Item().PaddingTop(3).AlignRight().Text(text =>
+                // Left: Brand & invoice number
+                row.RelativeItem()
+                    .Column(column =>
                     {
-                        text.Span("Paid: ").FontColor(TextMuted).FontSize(9);
-                        text.Span($"{invoice.PaidAt.Value:MMM dd, yyyy}").FontColor(SuccessGreen).FontSize(9);
+                        column.Item().Text("SCRIPE").FontSize(24).Bold().FontColor(Colors.White);
+                        column
+                            .Item()
+                            .PaddingTop(2)
+                            .Text("Billing Engine")
+                            .FontSize(10)
+                            .FontColor(BrandAccent);
+                        column
+                            .Item()
+                            .PaddingTop(16)
+                            .Text($"Invoice #{invoice.InvoiceNumber}")
+                            .FontSize(16)
+                            .SemiBold()
+                            .FontColor(Colors.White);
+                        column
+                            .Item()
+                            .PaddingTop(4)
+                            .Text($"Issued to {tenantName}")
+                            .FontSize(10)
+                            .FontColor(TextMuted);
                     });
-                }
+
+                // Right: Status badge + date
+                row.ConstantItem(140)
+                    .AlignRight()
+                    .AlignTop()
+                    .Column(column =>
+                    {
+                        // Status badge
+                        var (statusColor, statusBgColor) = GetStatusColors(
+                            invoice.Status.ToString()
+                        );
+                        column
+                            .Item()
+                            .Background(statusBgColor)
+                            .Border(0)
+                            .Padding(6)
+                            .PaddingHorizontal(14)
+                            .AlignCenter()
+                            .Text(invoice.Status.ToString().ToUpperInvariant())
+                            .FontSize(11)
+                            .Bold()
+                            .FontColor(statusColor);
+
+                        column
+                            .Item()
+                            .PaddingTop(12)
+                            .AlignRight()
+                            .Text(text =>
+                            {
+                                text.Span("Date: ").FontColor(TextMuted).FontSize(9);
+                                text.Span($"{invoice.CreatedAt:MMM dd, yyyy}")
+                                    .FontColor(Colors.White)
+                                    .FontSize(9);
+                            });
+                        column
+                            .Item()
+                            .PaddingTop(3)
+                            .AlignRight()
+                            .Text(text =>
+                            {
+                                text.Span("Due: ").FontColor(TextMuted).FontSize(9);
+                                text.Span($"{invoice.DueDate:MMM dd, yyyy}")
+                                    .FontColor(Colors.White)
+                                    .FontSize(9);
+                            });
+                        if (invoice.PaidAt.HasValue)
+                        {
+                            column
+                                .Item()
+                                .PaddingTop(3)
+                                .AlignRight()
+                                .Text(text =>
+                                {
+                                    text.Span("Paid: ").FontColor(TextMuted).FontSize(9);
+                                    text.Span($"{invoice.PaidAt.Value:MMM dd, yyyy}")
+                                        .FontColor(SuccessGreen)
+                                        .FontSize(9);
+                                });
+                        }
+                    });
             });
-        });
     }
 
     // ═══════════════════════════════════════════════════════════════
     //  CONTENT — Bill to, line items table, totals, notes
     // ═══════════════════════════════════════════════════════════════
-    private static void ComposeContent(IContainer container, Invoice invoice, string tenantName, string tenantDomain)
+    private static void ComposeContent(
+        IContainer container,
+        Invoice invoice,
+        string tenantName,
+        string tenantDomain
+    )
     {
-        container.Padding(30).Column(column =>
-        {
-            column.Spacing(8);
-
-            // ── Bill To / Invoice Details side-by-side ──
-            column.Item().Row(row =>
+        container
+            .Padding(30)
+            .Column(column =>
             {
-                // Bill To
-                row.RelativeItem().Background(BgLight).Border(1).BorderColor(BorderColor).Padding(16).Column(col =>
-                {
-                    col.Item().Text("BILL TO").FontSize(8).Bold().FontColor(BrandPrimary).LetterSpacing(1);
-                    col.Item().PaddingTop(6).Text(tenantName).FontSize(12).SemiBold();
-                    if (!string.IsNullOrWhiteSpace(tenantDomain))
-                        col.Item().PaddingTop(2).Text(tenantDomain).FontSize(9).FontColor(TextSecondary);
-                });
+                column.Spacing(8);
 
-                row.ConstantItem(20); // spacer
-
-                // Invoice details
-                row.RelativeItem().Background(BgLight).Border(1).BorderColor(BorderColor).Padding(16).Column(col =>
-                {
-                    col.Item().Text("INVOICE DETAILS").FontSize(8).Bold().FontColor(BrandPrimary).LetterSpacing(1);
-                    col.Item().PaddingTop(6).Row(r =>
+                // ── Bill To / Invoice Details side-by-side ──
+                column
+                    .Item()
+                    .Row(row =>
                     {
-                        r.RelativeItem().Text("Invoice #").FontSize(9).FontColor(TextSecondary);
-                        r.RelativeItem().AlignRight().Text(invoice.InvoiceNumber).FontSize(9).SemiBold();
+                        // Bill To
+                        row.RelativeItem()
+                            .Background(BgLight)
+                            .Border(1)
+                            .BorderColor(BorderColor)
+                            .Padding(16)
+                            .Column(col =>
+                            {
+                                col.Item()
+                                    .Text("BILL TO")
+                                    .FontSize(8)
+                                    .Bold()
+                                    .FontColor(BrandPrimary)
+                                    .LetterSpacing(1);
+                                col.Item().PaddingTop(6).Text(tenantName).FontSize(12).SemiBold();
+                                if (!string.IsNullOrWhiteSpace(tenantDomain))
+                                    col.Item()
+                                        .PaddingTop(2)
+                                        .Text(tenantDomain)
+                                        .FontSize(9)
+                                        .FontColor(TextSecondary);
+                            });
+
+                        row.ConstantItem(20); // spacer
+
+                        // Invoice details
+                        row.RelativeItem()
+                            .Background(BgLight)
+                            .Border(1)
+                            .BorderColor(BorderColor)
+                            .Padding(16)
+                            .Column(col =>
+                            {
+                                col.Item()
+                                    .Text("INVOICE DETAILS")
+                                    .FontSize(8)
+                                    .Bold()
+                                    .FontColor(BrandPrimary)
+                                    .LetterSpacing(1);
+                                col.Item()
+                                    .PaddingTop(6)
+                                    .Row(r =>
+                                    {
+                                        r.RelativeItem()
+                                            .Text("Invoice #")
+                                            .FontSize(9)
+                                            .FontColor(TextSecondary);
+                                        r.RelativeItem()
+                                            .AlignRight()
+                                            .Text(invoice.InvoiceNumber)
+                                            .FontSize(9)
+                                            .SemiBold();
+                                    });
+                                col.Item()
+                                    .PaddingTop(3)
+                                    .Row(r =>
+                                    {
+                                        r.RelativeItem()
+                                            .Text("Billing Cycle")
+                                            .FontSize(9)
+                                            .FontColor(TextSecondary);
+                                        r.RelativeItem()
+                                            .AlignRight()
+                                            .Text(invoice.BillingCycle.ToString())
+                                            .FontSize(9)
+                                            .SemiBold();
+                                    });
+                                col.Item()
+                                    .PaddingTop(3)
+                                    .Row(r =>
+                                    {
+                                        r.RelativeItem()
+                                            .Text("Currency")
+                                            .FontSize(9)
+                                            .FontColor(TextSecondary);
+                                        r.RelativeItem()
+                                            .AlignRight()
+                                            .Text(invoice.Currency.ToString())
+                                            .FontSize(9)
+                                            .SemiBold();
+                                    });
+                            });
                     });
-                    col.Item().PaddingTop(3).Row(r =>
+
+                column.Item().PaddingTop(12);
+
+                // ── Line Items Table ──
+                column
+                    .Item()
+                    .Table(table =>
                     {
-                        r.RelativeItem().Text("Billing Cycle").FontSize(9).FontColor(TextSecondary);
-                        r.RelativeItem().AlignRight().Text(invoice.BillingCycle.ToString()).FontSize(9).SemiBold();
+                        table.ColumnsDefinition(columns =>
+                        {
+                            columns.ConstantColumn(35); // #
+                            columns.RelativeColumn(4); // Description
+                            columns.RelativeColumn(); // Qty
+                            columns.RelativeColumn(1.2f); // Unit Price
+                            columns.RelativeColumn(1.2f); // Total
+                        });
+
+                        // Table Header
+                        table.Header(header =>
+                        {
+                            header
+                                .Cell()
+                                .Background(BrandDark)
+                                .Padding(8)
+                                .Text("#")
+                                .FontSize(9)
+                                .Bold()
+                                .FontColor(Colors.White);
+                            header
+                                .Cell()
+                                .Background(BrandDark)
+                                .Padding(8)
+                                .Text("Description")
+                                .FontSize(9)
+                                .Bold()
+                                .FontColor(Colors.White);
+                            header
+                                .Cell()
+                                .Background(BrandDark)
+                                .Padding(8)
+                                .AlignRight()
+                                .Text("Qty")
+                                .FontSize(9)
+                                .Bold()
+                                .FontColor(Colors.White);
+                            header
+                                .Cell()
+                                .Background(BrandDark)
+                                .Padding(8)
+                                .AlignRight()
+                                .Text("Unit Price")
+                                .FontSize(9)
+                                .Bold()
+                                .FontColor(Colors.White);
+                            header
+                                .Cell()
+                                .Background(BrandDark)
+                                .Padding(8)
+                                .AlignRight()
+                                .Text("Total")
+                                .FontSize(9)
+                                .Bold()
+                                .FontColor(Colors.White);
+                        });
+
+                        // Table Body
+                        if (invoice.LineItems is { Count: > 0 })
+                        {
+                            var idx = 1;
+                            foreach (var item in invoice.LineItems)
+                            {
+                                var isEven = idx % 2 == 0;
+                                BodyCell(table, $"{idx}", isEven);
+                                BodyCell(table, item.Description, isEven);
+                                BodyCellRight(table, item.Quantity.ToString(), isEven);
+                                BodyCellRight(table, $"{item.UnitPrice:N2}", isEven);
+                                BodyCellRight(table, $"{item.Total:N2}", isEven, true);
+                                idx++;
+                            }
+                        }
+                        else
+                        {
+                            // Fallback single row
+                            BodyCell(table, "1", false);
+                            BodyCell(table, "Subscription", false);
+                            BodyCellRight(table, "1", false);
+                            BodyCellRight(table, $"{invoice.Total:N2}", false);
+                            BodyCellRight(table, $"{invoice.Total:N2}", false, true);
+                        }
                     });
-                    col.Item().PaddingTop(3).Row(r =>
+
+                column.Item().PaddingTop(10);
+
+                // ── Totals Section (right-aligned) ──
+                column
+                    .Item()
+                    .AlignRight()
+                    .Width(240)
+                    .Column(totalsCol =>
                     {
-                        r.RelativeItem().Text("Currency").FontSize(9).FontColor(TextSecondary);
-                        r.RelativeItem().AlignRight().Text(invoice.Currency.ToString()).FontSize(9).SemiBold();
+                        // Subtotal
+                        TotalRow(totalsCol, "Subtotal", $"{invoice.SubTotal:N2}", false);
+
+                        if (invoice.DiscountAmount > 0)
+                            TotalRow(
+                                totalsCol,
+                                "Discount",
+                                $"-{invoice.DiscountAmount:N2}",
+                                false,
+                                DangerRed
+                            );
+
+                        if (invoice.TaxAmount > 0)
+                            TotalRow(totalsCol, "Tax", $"{invoice.TaxAmount:N2}", false);
+
+                        // Divider
+                        totalsCol
+                            .Item()
+                            .PaddingVertical(4)
+                            .LineHorizontal(1)
+                            .LineColor(BorderColor);
+
+                        // Grand total
+                        totalsCol
+                            .Item()
+                            .Background(BrandDark)
+                            .Padding(10)
+                            .Row(r =>
+                            {
+                                r.RelativeItem()
+                                    .Text($"TOTAL ({invoice.Currency})")
+                                    .FontSize(11)
+                                    .Bold()
+                                    .FontColor(Colors.White);
+                                r.ConstantItem(100)
+                                    .AlignRight()
+                                    .Text($"{invoice.Total:N2}")
+                                    .FontSize(14)
+                                    .Bold()
+                                    .FontColor(Colors.White);
+                            });
                     });
-                });
-            });
 
-            column.Item().PaddingTop(12);
-
-            // ── Line Items Table ──
-            column.Item().Table(table =>
-            {
-                table.ColumnsDefinition(columns =>
+                // ── Notes ──
+                if (!string.IsNullOrWhiteSpace(invoice.Notes))
                 {
-                    columns.ConstantColumn(35);   // #
-                    columns.RelativeColumn(4);     // Description
-                    columns.RelativeColumn();      // Qty
-                    columns.RelativeColumn(1.2f);  // Unit Price
-                    columns.RelativeColumn(1.2f);  // Total
-                });
-
-                // Table Header
-                table.Header(header =>
-                {
-                    header.Cell().Background(BrandDark).Padding(8).Text("#").FontSize(9).Bold().FontColor(Colors.White);
-                    header.Cell().Background(BrandDark).Padding(8).Text("Description").FontSize(9).Bold().FontColor(Colors.White);
-                    header.Cell().Background(BrandDark).Padding(8).AlignRight().Text("Qty").FontSize(9).Bold().FontColor(Colors.White);
-                    header.Cell().Background(BrandDark).Padding(8).AlignRight().Text("Unit Price").FontSize(9).Bold().FontColor(Colors.White);
-                    header.Cell().Background(BrandDark).Padding(8).AlignRight().Text("Total").FontSize(9).Bold().FontColor(Colors.White);
-                });
-
-                // Table Body
-                if (invoice.LineItems is { Count: > 0 })
-                {
-                    var idx = 1;
-                    foreach (var item in invoice.LineItems)
-                    {
-                        var isEven = idx % 2 == 0;
-                        BodyCell(table, $"{idx}", isEven);
-                        BodyCell(table, item.Description, isEven);
-                        BodyCellRight(table, item.Quantity.ToString(), isEven);
-                        BodyCellRight(table, $"{item.UnitPrice:N2}", isEven);
-                        BodyCellRight(table, $"{item.Total:N2}", isEven, true);
-                        idx++;
-                    }
+                    column
+                        .Item()
+                        .PaddingTop(20)
+                        .Background(BgLight)
+                        .Border(1)
+                        .BorderColor(BorderColor)
+                        .Padding(14)
+                        .Column(notesCol =>
+                        {
+                            notesCol
+                                .Item()
+                                .Text("NOTES")
+                                .FontSize(8)
+                                .Bold()
+                                .FontColor(BrandPrimary)
+                                .LetterSpacing(1);
+                            notesCol
+                                .Item()
+                                .PaddingTop(5)
+                                .Text(invoice.Notes)
+                                .FontSize(9)
+                                .FontColor(TextSecondary);
+                        });
                 }
-                else
+
+                // ── Payment confirmation banner (if paid) ──
+                if (invoice.Status == Entitlements.Domain.Entities.InvoiceStatus.Paid)
                 {
-                    // Fallback single row
-                    BodyCell(table, "1", false);
-                    BodyCell(table, "Subscription", false);
-                    BodyCellRight(table, "1", false);
-                    BodyCellRight(table, $"{invoice.Total:N2}", false);
-                    BodyCellRight(table, $"{invoice.Total:N2}", false, true);
+                    column
+                        .Item()
+                        .PaddingTop(20)
+                        .Background("#F0FDF4")
+                        .Border(1)
+                        .BorderColor("#BBF7D0")
+                        .Padding(14)
+                        .Row(r =>
+                        {
+                            r.ConstantItem(24)
+                                .AlignMiddle()
+                                .Text("✓")
+                                .FontSize(16)
+                                .FontColor(SuccessGreen);
+                            r.RelativeItem()
+                                .AlignMiddle()
+                                .PaddingLeft(8)
+                                .Column(c =>
+                                {
+                                    c.Item()
+                                        .Text("Payment Received")
+                                        .FontSize(11)
+                                        .SemiBold()
+                                        .FontColor("#065F46");
+                                    c.Item()
+                                        .PaddingTop(2)
+                                        .Text(
+                                            $"Paid on {invoice.PaidAt:MMM dd, yyyy}. Thank you for your business."
+                                        )
+                                        .FontSize(9)
+                                        .FontColor("#166534");
+                                });
+                        });
                 }
             });
-
-            column.Item().PaddingTop(10);
-
-            // ── Totals Section (right-aligned) ──
-            column.Item().AlignRight().Width(240).Column(totalsCol =>
-            {
-                // Subtotal
-                TotalRow(totalsCol, "Subtotal", $"{invoice.SubTotal:N2}", false);
-
-                if (invoice.DiscountAmount > 0)
-                    TotalRow(totalsCol, "Discount", $"-{invoice.DiscountAmount:N2}", false, DangerRed);
-
-                if (invoice.TaxAmount > 0)
-                    TotalRow(totalsCol, "Tax", $"{invoice.TaxAmount:N2}", false);
-
-                // Divider
-                totalsCol.Item().PaddingVertical(4).LineHorizontal(1).LineColor(BorderColor);
-
-                // Grand total
-                totalsCol.Item().Background(BrandDark).Padding(10).Row(r =>
-                {
-                    r.RelativeItem().Text($"TOTAL ({invoice.Currency})").FontSize(11).Bold().FontColor(Colors.White);
-                    r.ConstantItem(100).AlignRight().Text($"{invoice.Total:N2}").FontSize(14).Bold().FontColor(Colors.White);
-                });
-            });
-
-            // ── Notes ──
-            if (!string.IsNullOrWhiteSpace(invoice.Notes))
-            {
-                column.Item().PaddingTop(20).Background(BgLight).Border(1).BorderColor(BorderColor).Padding(14).Column(notesCol =>
-                {
-                    notesCol.Item().Text("NOTES").FontSize(8).Bold().FontColor(BrandPrimary).LetterSpacing(1);
-                    notesCol.Item().PaddingTop(5).Text(invoice.Notes).FontSize(9).FontColor(TextSecondary);
-                });
-            }
-
-            // ── Payment confirmation banner (if paid) ──
-            if (invoice.Status == Entitlements.Domain.Entities.InvoiceStatus.Paid)
-            {
-                column.Item().PaddingTop(20).Background("#F0FDF4").Border(1).BorderColor("#BBF7D0").Padding(14).Row(r =>
-                {
-                    r.ConstantItem(24).AlignMiddle().Text("✓").FontSize(16).FontColor(SuccessGreen);
-                    r.RelativeItem().AlignMiddle().PaddingLeft(8).Column(c =>
-                    {
-                        c.Item().Text("Payment Received").FontSize(11).SemiBold().FontColor("#065F46");
-                        c.Item().PaddingTop(2).Text($"Paid on {invoice.PaidAt:MMM dd, yyyy}. Thank you for your business.")
-                            .FontSize(9).FontColor("#166534");
-                    });
-                });
-            }
-        });
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -298,22 +514,38 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
     // ═══════════════════════════════════════════════════════════════
     private static void ComposeFooter(IContainer container)
     {
-        container.BorderTop(1).BorderColor(BorderColor).Padding(16).PaddingHorizontal(30).Row(row =>
-        {
-            row.RelativeItem().Column(col =>
+        container
+            .BorderTop(1)
+            .BorderColor(BorderColor)
+            .Padding(16)
+            .PaddingHorizontal(30)
+            .Row(row =>
             {
-                col.Item().Text("SCRIPE Billing Engine").FontSize(8).SemiBold().FontColor(BrandPrimary);
-                col.Item().PaddingTop(2).Text("This is a system-generated invoice. No signature required.")
-                    .FontSize(7).FontColor(TextMuted);
+                row.RelativeItem()
+                    .Column(col =>
+                    {
+                        col.Item()
+                            .Text("SCRIPE Billing Engine")
+                            .FontSize(8)
+                            .SemiBold()
+                            .FontColor(BrandPrimary);
+                        col.Item()
+                            .PaddingTop(2)
+                            .Text("This is a system-generated invoice. No signature required.")
+                            .FontSize(7)
+                            .FontColor(TextMuted);
+                    });
+                row.ConstantItem(100)
+                    .AlignRight()
+                    .AlignBottom()
+                    .Text(text =>
+                    {
+                        text.Span("Page ").FontSize(8).FontColor(TextMuted);
+                        text.CurrentPageNumber().FontSize(8).FontColor(TextSecondary);
+                        text.Span(" / ").FontSize(8).FontColor(TextMuted);
+                        text.TotalPages().FontSize(8).FontColor(TextSecondary);
+                    });
             });
-            row.ConstantItem(100).AlignRight().AlignBottom().Text(text =>
-            {
-                text.Span("Page ").FontSize(8).FontColor(TextMuted);
-                text.CurrentPageNumber().FontSize(8).FontColor(TextSecondary);
-                text.Span(" / ").FontSize(8).FontColor(TextMuted);
-                text.TotalPages().FontSize(8).FontColor(TextSecondary);
-            });
-        });
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -328,42 +560,66 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
         styled.Text(text).FontSize(9).FontColor(TextPrimary);
     }
 
-    private static void BodyCellRight(TableDescriptor table, string text, bool isEven, bool bold = false)
+    private static void BodyCellRight(
+        TableDescriptor table,
+        string text,
+        bool isEven,
+        bool bold = false
+    )
     {
         var cell = table.Cell();
         var styled = isEven
-            ? cell.Background(BgLight).BorderBottom(1).BorderColor(BorderColor).Padding(8).AlignRight()
+            ? cell.Background(BgLight)
+                .BorderBottom(1)
+                .BorderColor(BorderColor)
+                .Padding(8)
+                .AlignRight()
             : cell.BorderBottom(1).BorderColor(BorderColor).Padding(8).AlignRight();
         var textStyled = styled.Text(text).FontSize(9).FontColor(TextPrimary);
-        if (bold) textStyled.SemiBold();
+        if (bold)
+            textStyled.SemiBold();
     }
 
     // ═══════════════════════════════════════════════════════════════
     //  TOTAL ROW HELPER
     // ═══════════════════════════════════════════════════════════════
-    private static void TotalRow(ColumnDescriptor col, string label, string value, bool bold, string? valueColor = null)
+    private static void TotalRow(
+        ColumnDescriptor col,
+        string label,
+        string value,
+        bool bold,
+        string? valueColor = null
+    )
     {
-        col.Item().PaddingVertical(3).Row(r =>
-        {
-            var labelText = r.RelativeItem().Text(label).FontSize(10).FontColor(TextSecondary);
-            if (bold) labelText.SemiBold();
+        col.Item()
+            .PaddingVertical(3)
+            .Row(r =>
+            {
+                var labelText = r.RelativeItem().Text(label).FontSize(10).FontColor(TextSecondary);
+                if (bold)
+                    labelText.SemiBold();
 
-            var valueText = r.ConstantItem(100).AlignRight().Text(value).FontSize(10)
-                .FontColor(valueColor ?? TextPrimary);
-            if (bold) valueText.SemiBold();
-        });
+                var valueText = r.ConstantItem(100)
+                    .AlignRight()
+                    .Text(value)
+                    .FontSize(10)
+                    .FontColor(valueColor ?? TextPrimary);
+                if (bold)
+                    valueText.SemiBold();
+            });
     }
 
     // ═══════════════════════════════════════════════════════════════
     //  STATUS COLOR RESOLVER
     // ═══════════════════════════════════════════════════════════════
-    private static (string textColor, string bgColor) GetStatusColors(string status) => status switch
-    {
-        "Paid" => ("#065F46", "#D1FAE5"),
-        "Overdue" => ("#991B1B", "#FEE2E2"),
-        "Void" => ("#374151", "#E5E7EB"),
-        "Refunded" => ("#1E40AF", "#DBEAFE"),
-        "Draft" => ("#6B7280", "#F3F4F6"),
-        _ => ("#92400E", "#FEF3C7"), // Pending
-    };
+    private static (string textColor, string bgColor) GetStatusColors(string status) =>
+        status switch
+        {
+            "Paid" => ("#065F46", "#D1FAE5"),
+            "Overdue" => ("#991B1B", "#FEE2E2"),
+            "Void" => ("#374151", "#E5E7EB"),
+            "Refunded" => ("#1E40AF", "#DBEAFE"),
+            "Draft" => ("#6B7280", "#F3F4F6"),
+            _ => ("#92400E", "#FEF3C7"), // Pending
+        };
 }

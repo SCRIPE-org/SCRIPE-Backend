@@ -14,7 +14,8 @@ public static class StripeWebhookAuditSummary
 {
     public static string Build(
         WebhookVerificationResult verification,
-        params (string Key, string? Value)[] extras)
+        params (string Key, string? Value)[] extras
+    )
     {
         var parts = new List<string>
         {
@@ -22,10 +23,20 @@ public static class StripeWebhookAuditSummary
             Pair("event_type", verification.EventType),
         };
 
-        AppendMetadata(parts, verification.Metadata, "checkout_session_id", "stripe_checkout_session_id");
+        AppendMetadata(
+            parts,
+            verification.Metadata,
+            "checkout_session_id",
+            "stripe_checkout_session_id"
+        );
         AppendMetadata(parts, verification.Metadata, "payment_status", "stripe_payment_status");
         AppendMetadata(parts, verification.Metadata, "session_mode", "stripe_session_mode");
-        AppendMetadata(parts, verification.Metadata, "payment_intent_id", "stripe_payment_intent_id");
+        AppendMetadata(
+            parts,
+            verification.Metadata,
+            "payment_intent_id",
+            "stripe_payment_intent_id"
+        );
         AppendMetadata(parts, verification.Metadata, "subscription_id", "stripe_subscription_id");
         AppendMetadata(parts, verification.Metadata, "invoice_id", "stripe_invoice_id");
         AppendMetadata(parts, verification.Metadata, "customer_id", "stripe_customer_id");
@@ -46,7 +57,8 @@ public static class StripeWebhookAuditSummary
         ICollection<string> parts,
         IReadOnlyDictionary<string, string> metadata,
         string outputKey,
-        string metadataKey)
+        string metadataKey
+    )
     {
         if (metadata.TryGetValue(metadataKey, out var value))
             Append(parts, outputKey, value);

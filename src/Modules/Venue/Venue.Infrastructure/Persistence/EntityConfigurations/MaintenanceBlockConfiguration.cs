@@ -9,6 +9,10 @@ namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 /// </summary>
 public class MaintenanceBlockConfiguration : IEntityTypeConfiguration<MaintenanceBlock>
 {
+    /// <summary>
+    /// Configures the database schema and indexes for <see cref="MaintenanceBlock"/>.
+    /// </summary>
+    /// <param name="builder">Entity type builder for <see cref="MaintenanceBlock"/>.</param>
     public void Configure(EntityTypeBuilder<MaintenanceBlock> builder)
     {
         builder.ToTable("MaintenanceBlocks");
@@ -19,7 +23,8 @@ public class MaintenanceBlockConfiguration : IEntityTypeConfiguration<Maintenanc
         builder.HasIndex(e => e.TenantId);
 
         builder.Property(e => e.ResourceId).IsRequired();
-        builder.HasOne<SchedulableResource>()
+        builder
+            .HasOne<SchedulableResource>()
             .WithMany()
             .HasForeignKey(e => e.ResourceId)
             .OnDelete(DeleteBehavior.Restrict);
@@ -28,13 +33,16 @@ public class MaintenanceBlockConfiguration : IEntityTypeConfiguration<Maintenanc
         builder.Property(e => e.EndUtc).IsRequired();
         builder.Property(e => e.TimeZoneId).IsRequired().HasMaxLength(100);
         builder.Property(e => e.HardBlock).IsRequired();
-        builder.Property(e => e.Version)
-            .IsRequired()
-            .HasDefaultValue(1L)
-            .IsConcurrencyToken();
+        builder.Property(e => e.Version).IsRequired().HasDefaultValue(1L).IsConcurrencyToken();
         builder.Property(e => e.Reason).IsRequired().HasMaxLength(500);
 
         // Test/Security/Migration Matrix §5.4: Index TenantId+ResourceId+StartUtc+EndUtc.
-        builder.HasIndex(e => new { e.TenantId, e.ResourceId, e.StartUtc, e.EndUtc });
+        builder.HasIndex(e => new
+        {
+            e.TenantId,
+            e.ResourceId,
+            e.StartUtc,
+            e.EndUtc,
+        });
     }
 }

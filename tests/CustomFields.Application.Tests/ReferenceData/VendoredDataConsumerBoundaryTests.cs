@@ -28,7 +28,10 @@ public class VendoredDataConsumerBoundaryTests
     {
         foreach (var code in ValidatorPresets.SupportedPostalCodeCountries)
         {
-            Iso3166.IsAssignedAlpha2(code).Should().BeTrue($"{code} is a postal-code preset country");
+            Iso3166
+                .IsAssignedAlpha2(code)
+                .Should()
+                .BeTrue($"{code} is a postal-code preset country");
         }
     }
 
@@ -62,8 +65,7 @@ public class VendoredDataConsumerBoundaryTests
     public void ThePostalCodeSetIsStillTheCuratedSevenRatherThanTheWholeCatalog()
     {
         ValidatorPresets.SupportedPostalCodeCountries.Should().HaveCount(7);
-        ValidatorPresets.SupportedPostalCodeCountries.Count
-            .Should().BeLessThan(Iso3166.All.Count);
+        ValidatorPresets.SupportedPostalCodeCountries.Count.Should().BeLessThan(Iso3166.All.Count);
     }
 
     /// <summary>

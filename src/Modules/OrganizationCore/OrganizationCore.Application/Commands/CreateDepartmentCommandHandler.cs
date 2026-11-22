@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Domain.Entities;
@@ -12,7 +12,8 @@ namespace OrganizationCore.Application.Commands;
 /// <summary>
 /// Handler for CreateDepartmentCommand
 /// </summary>
-public sealed class CreateDepartmentCommandHandler : IRequestHandler<CreateDepartmentCommand, Result<string>>
+public sealed class CreateDepartmentCommandHandler
+    : IRequestHandler<CreateDepartmentCommand, Result<string>>
 {
     private readonly IDepartmentRepository _repository;
     private readonly IBranchRepository _branchRepository;
@@ -29,7 +30,8 @@ public sealed class CreateDepartmentCommandHandler : IRequestHandler<CreateDepar
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        IFeatureChecker featureChecker)
+        IFeatureChecker featureChecker
+    )
     {
         _repository = repository;
         _branchRepository = branchRepository;
@@ -53,16 +55,27 @@ public sealed class CreateDepartmentCommandHandler : IRequestHandler<CreateDepar
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["entity.invalidId", new { entity = _l.Entity("branch") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("branch") }]
+            );
         }
 
-        var maxDepts = await _featureChecker.GetLimitAsync(tenantId.Value, "OrganizationCore.Departments.MaxPerTenant", ct);
+        var maxDepts = await _featureChecker.GetLimitAsync(
+            tenantId.Value,
+            "OrganizationCore.Departments.MaxPerTenant",
+            ct
+        );
         if (maxDepts >= 0)
         {
-            var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
+            var currentCount = await _repository.CountAsync(
+                x => x.TenantId == tenantId && !x.IsDeleted,
+                ct
+            );
             if (currentCount >= maxDepts)
             {
-                return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum departments limit reached ({maxDepts}).");
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    $"Maximum departments limit reached ({maxDepts})."
+                );
             }
         }
 
@@ -83,7 +96,8 @@ public sealed class CreateDepartmentCommandHandler : IRequestHandler<CreateDepar
             {
                 return Error.Validation(
                     ErrorCodes.InvalidFormat,
-                    _l["entity.invalidId", new { entity = _l.Entity("department") }]);
+                    _l["entity.invalidId", new { entity = _l.Entity("department") }]
+                );
             }
 
             var parent = await _repository.GetByIdAsync(parentDepartmentId.Value, ct);

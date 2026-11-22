@@ -19,7 +19,8 @@ public class AppScreenshotConfiguration : IEntityTypeConfiguration<AppScreenshot
         builder.Property(x => x.ImageUrl).HasMaxLength(1000).IsRequired();
         builder.Property(x => x.Caption).HasMaxLength(200);
 
-        builder.HasOne(x => x.AppListing)
+        builder
+            .HasOne(x => x.AppListing)
             .WithMany(x => x.Screenshots)
             .HasForeignKey(x => x.AppListingId)
             .OnDelete(DeleteBehavior.Cascade);

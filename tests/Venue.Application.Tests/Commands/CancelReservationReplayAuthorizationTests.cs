@@ -26,18 +26,43 @@ public sealed class CancelReservationReplayAuthorizationTests
         var reservationId = Guid.NewGuid();
         var resourceId = Guid.NewGuid();
         var reservations = Substitute.For<IReservationRepository>();
-        reservations.GetByIdAsync(reservationId, Arg.Any<CancellationToken>())
-            .Returns(new Reservation { Id = reservationId, TenantId = tenantId, ResourceId = resourceId });
+        reservations
+            .GetByIdAsync(reservationId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Reservation
+                {
+                    Id = reservationId,
+                    TenantId = tenantId,
+                    ResourceId = resourceId,
+                }
+            );
         var resources = Substitute.For<ISchedulableResourceRepository>();
-        resources.GetByIdAsync(resourceId, Arg.Any<CancellationToken>())
-            .Returns(new SchedulableResource { Id = resourceId, TenantId = tenantId, FacilityResourceProfileId = Guid.NewGuid() });
+        resources
+            .GetByIdAsync(resourceId, Arg.Any<CancellationToken>())
+            .Returns(
+                new SchedulableResource
+                {
+                    Id = resourceId,
+                    TenantId = tenantId,
+                    FacilityResourceProfileId = Guid.NewGuid(),
+                }
+            );
         var idempotency = Substitute.For<IBookingIdempotencyRecordRepository>();
-        idempotency.GetAsync(OperationName, IdempotencyKey, Arg.Any<CancellationToken>())
-            .Returns(BookingIdempotencyRecordMapper.ToRecord(
-                tenantId,
-                OperationName,
-                IdempotencyKey,
-                Result.Success(new ReservationLifecycleActionResult(EncryptedReservationId, ReservationStatus.Cancelled.ToString()))));
+        idempotency
+            .GetAsync(OperationName, IdempotencyKey, Arg.Any<CancellationToken>())
+            .Returns(
+                BookingIdempotencyRecordMapper.ToRecord(
+                    tenantId,
+                    OperationName,
+                    IdempotencyKey,
+                    Result.Success(
+                        new ReservationLifecycleActionResult(
+                            EncryptedReservationId,
+                            ReservationStatus.Cancelled.ToString()
+                        )
+                    )
+                )
+            );
         var ids = Substitute.For<IIdEncryptionService>();
         ids.TryDecrypt(EncryptedReservationId).Returns(reservationId);
         var currentUser = Substitute.For<ICurrentUser>();
@@ -60,17 +85,31 @@ public sealed class CancelReservationReplayAuthorizationTests
             currentUser,
             Substitute.For<ILogger<CancelReservationCommandHandler>>(),
             resources,
-            VenueOperationalScopeGuardTestDouble.Deny());
+            VenueOperationalScopeGuardTestDouble.Deny()
+        );
 
         var result = await handler.Handle(
-            new CancelReservationCommand(EncryptedReservationId, IdempotencyKey, "customer request"),
-            CancellationToken.None);
+            new CancelReservationCommand(
+                EncryptedReservationId,
+                IdempotencyKey,
+                "customer request"
+            ),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await idempotency.DidNotReceive().GetAsync(OperationName, IdempotencyKey, Arg.Any<CancellationToken>());
-        await reservations.DidNotReceive().TryTransitionStatusAsync(
-            Arg.Any<Guid>(), Arg.Any<ReservationStatus>(), Arg.Any<ReservationStatus>(), Arg.Any<CancellationToken>());
+        await idempotency
+            .DidNotReceive()
+            .GetAsync(OperationName, IdempotencyKey, Arg.Any<CancellationToken>());
+        await reservations
+            .DidNotReceive()
+            .TryTransitionStatusAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<ReservationStatus>(),
+                Arg.Any<ReservationStatus>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -92,19 +131,34 @@ public sealed class CancelReservationReplayAuthorizationTests
 
         var reservations = Substitute.For<IReservationRepository>();
         reservations.GetByIdAsync(reservationId, Arg.Any<CancellationToken>()).Returns(reservation);
-        reservations.TryTransitionStatusAsync(
-                reservationId, ReservationStatus.Draft, ReservationStatus.Cancelled, Arg.Any<CancellationToken>())
+        reservations
+            .TryTransitionStatusAsync(
+                reservationId,
+                ReservationStatus.Draft,
+                ReservationStatus.Cancelled,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(1);
 
         var resources = Substitute.For<ISchedulableResourceRepository>();
-        resources.GetByIdAsync(resourceId, Arg.Any<CancellationToken>())
-            .Returns(new SchedulableResource { Id = resourceId, TenantId = tenantId, FacilityResourceProfileId = Guid.NewGuid() });
+        resources
+            .GetByIdAsync(resourceId, Arg.Any<CancellationToken>())
+            .Returns(
+                new SchedulableResource
+                {
+                    Id = resourceId,
+                    TenantId = tenantId,
+                    FacilityResourceProfileId = Guid.NewGuid(),
+                }
+            );
 
         BookingIdempotencyRecord? savedReceipt = null;
         var idempotency = Substitute.For<IBookingIdempotencyRecordRepository>();
-        idempotency.GetAsync(OperationName, IdempotencyKey, Arg.Any<CancellationToken>())
+        idempotency
+            .GetAsync(OperationName, IdempotencyKey, Arg.Any<CancellationToken>())
             .Returns(_ => savedReceipt);
-        idempotency.AddAsync(Arg.Any<BookingIdempotencyRecord>(), Arg.Any<CancellationToken>())
+        idempotency
+            .AddAsync(Arg.Any<BookingIdempotencyRecord>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 savedReceipt = call.Arg<BookingIdempotencyRecord>();
@@ -122,7 +176,8 @@ public sealed class CancelReservationReplayAuthorizationTests
         localizer[Arg.Any<string>()].Returns("localized");
 
         var history = Substitute.For<IBookingStatusHistoryRepository>();
-        history.AddAsync(Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>())
+        history
+            .AddAsync(Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult(call.Arg<BookingStatusHistory>()));
 
         var handler = new CancelReservationCommandHandler(
@@ -139,21 +194,40 @@ public sealed class CancelReservationReplayAuthorizationTests
             currentUser,
             Substitute.For<ILogger<CancelReservationCommandHandler>>(),
             resources,
-            VenueOperationalScopeGuardTestDouble.Allow());
+            VenueOperationalScopeGuardTestDouble.Allow()
+        );
 
         var first = await handler.Handle(
-            new CancelReservationCommand(EncryptedReservationId, IdempotencyKey, "customer request"),
-            CancellationToken.None);
+            new CancelReservationCommand(
+                EncryptedReservationId,
+                IdempotencyKey,
+                "customer request"
+            ),
+            CancellationToken.None
+        );
         var retry = await handler.Handle(
-            new CancelReservationCommand(EncryptedReservationId, IdempotencyKey, "operator request"),
-            CancellationToken.None);
+            new CancelReservationCommand(
+                EncryptedReservationId,
+                IdempotencyKey,
+                "operator request"
+            ),
+            CancellationToken.None
+        );
 
         first.IsSuccess.Should().BeTrue();
         retry.IsSuccess.Should().BeFalse();
         retry.Error.Code.Should().Be(ErrorCodes.OperationConflict);
         savedReceipt.Should().NotBeNull();
-        await history.Received(1).AddAsync(Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>());
-        await reservations.Received(1).TryTransitionStatusAsync(
-            reservationId, ReservationStatus.Draft, ReservationStatus.Cancelled, Arg.Any<CancellationToken>());
+        await history
+            .Received(1)
+            .AddAsync(Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>());
+        await reservations
+            .Received(1)
+            .TryTransitionStatusAsync(
+                reservationId,
+                ReservationStatus.Draft,
+                ReservationStatus.Cancelled,
+                Arg.Any<CancellationToken>()
+            );
     }
 }

@@ -5,7 +5,8 @@ namespace Hrms.Application.Commands;
 /// <summary>
 /// Validator for CreateStaffAssignmentCommand.
 /// </summary>
-public sealed class CreateStaffAssignmentCommandValidator : AbstractValidator<CreateStaffAssignmentCommand>
+public sealed class CreateStaffAssignmentCommandValidator
+    : AbstractValidator<CreateStaffAssignmentCommand>
 {
     public CreateStaffAssignmentCommandValidator()
     {

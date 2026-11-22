@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Plugins.Application.Abstractions;
-using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
@@ -23,9 +23,11 @@ public sealed class UnsubscribePluginWebhookCommandHandler(
         // SetPluginDataCommandHandler, etc.). Previously this was the one handler in the
         // module that distinguished missing-vs-wrong-tenant via a different error code
         // (Forbidden vs NotFound), creating a narrow existence oracle.
-        if (subscription is null
+        if (
+            subscription is null
             || subscription.TenantId != request.TenantId
-            || subscription.PluginInstallationId != request.CallerInstallationId)
+            || subscription.PluginInstallationId != request.CallerInstallationId
+        )
             return Result.Failure(Error.NotFound("Subscription not found"));
 
         subscriptionRepo.Delete(subscription);

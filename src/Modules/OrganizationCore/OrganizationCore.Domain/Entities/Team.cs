@@ -20,8 +20,7 @@ public class Team : AggregateRoot<Guid>, ITenantAwareEntity
 {
     public Guid? TenantId { get; set; }
 
-    public string Name { get; set; } =
-    null!;
+    public string Name { get; set; } = null!;
     public Guid DepartmentId { get; set; }
     public virtual Department DepartmentNavigation { get; set; } = null!;
 
@@ -32,6 +31,12 @@ public class Team : AggregateRoot<Guid>, ITenantAwareEntity
     /// <c>PartyKernel.Domain.Entities.PartyPerson.RaiseDeletedEvent</c> for the ordering rationale.
     /// </summary>
     public void RaiseDeletedEvent(bool wasSoftDeleted = true) =>
-        AddDomainEvent(new Core.Domain.Events.EntityDeletedEvent(
-            "organization.team", Id, TenantId, wasSoftDeleted));
+        AddDomainEvent(
+            new Core.Domain.Events.EntityDeletedEvent(
+                "organization.team",
+                Id,
+                TenantId,
+                wasSoftDeleted
+            )
+        );
 }

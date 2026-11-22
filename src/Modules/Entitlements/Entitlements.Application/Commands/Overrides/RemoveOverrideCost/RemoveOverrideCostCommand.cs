@@ -1,10 +1,11 @@
-﻿using Entitlements.Application.Commands.Overrides.RemoveOverrideCost;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
-using Core.Domain.Enums;
-using Entitlements.Domain.Entities;
 using Core.Application.Common;
+using Core.Application.Idempotency;
+using Core.Domain.Enums;
+using Entitlements.Application.Commands.Overrides.RemoveOverrideCost;
+using Entitlements.Domain.Entities;
 
 namespace Entitlements.Application.Commands.Overrides.RemoveOverrideCost;
 
@@ -12,7 +13,11 @@ namespace Entitlements.Application.Commands.Overrides.RemoveOverrideCost;
 /// <summary>
 /// Represents the RemoveOverrideCostCommand type.
 /// </summary>
-public sealed record RemoveOverrideCostCommand(string OverrideId) : ICommand, IInvalidatesCache
+public sealed record RemoveOverrideCostCommand(string OverrideId)
+    : ICommand,
+        IInvalidatesCache,
+        IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Pricing:"];
 }

@@ -15,6 +15,7 @@ namespace CustomFields.Application.Tests.ValueTypes;
 public sealed class LongTextValueTypeHandlerTests
 {
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+
     private LongTextValueTypeHandler CreateHandler() => new(_localizer);
 
     [Fact]
@@ -62,7 +63,11 @@ public sealed class LongTextValueTypeHandlerTests
     [Fact]
     public void Validate_Rejects_AStringOf10001Characters()
     {
-        var definition = new CustomField { ValueType = CustomFieldValueType.LongText, Key = "notes" };
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.LongText,
+            Key = "notes",
+        };
         _localizer["customFields.values.longTextTooLong", Arg.Any<object>()].Returns("Too long");
         var value = new string('a', 10_001);
 
@@ -74,7 +79,11 @@ public sealed class LongTextValueTypeHandlerTests
     [Fact]
     public void Validate_Rejection_CarriesTheFieldKey_AndTheMaxLengthErrorCode()
     {
-        var definition = new CustomField { ValueType = CustomFieldValueType.LongText, Key = "notes" };
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.LongText,
+            Key = "notes",
+        };
         _localizer["customFields.values.longTextTooLong", Arg.Any<object>()].Returns("Too long");
         var value = new string('a', 10_001);
 
@@ -82,10 +91,13 @@ public sealed class LongTextValueTypeHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error!.Code.Should().Be(ErrorCodes.MaxLength);
-        _ = _localizer.Received(1)["customFields.values.longTextTooLong",
+        _ = _localizer.Received(1)[
+            "customFields.values.longTextTooLong",
             Arg.Is<object>(a =>
-                (string)a.GetType().GetProperty("key")!.GetValue(a)! == "notes" &&
-                (int)a.GetType().GetProperty("max")!.GetValue(a)! == 10_000)];
+                (string)a.GetType().GetProperty("key")!.GetValue(a)! == "notes"
+                && (int)a.GetType().GetProperty("max")!.GetValue(a)! == 10_000
+            )
+        ];
     }
 
     // Unlike Text (which never touches the two other Wave 3.1 columns),
@@ -95,12 +107,31 @@ public sealed class LongTextValueTypeHandlerTests
     [Fact]
     public void Write_ShouldSetLongTextColumnOnly()
     {
-        string? text = "sentinel"; decimal? number = 1; bool? boolean = true; DateTime? date = DateTime.UtcNow;
-        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "sentinel"; string? longText = null; string? currencyCode = "sentinel";
+        string? text = "sentinel";
+        decimal? number = 1;
+        bool? boolean = true;
+        DateTime? date = DateTime.UtcNow;
+        DateOnly? dateOnly = new(2020, 1, 1);
+        string? timeZoneId = "sentinel";
+        string? longText = null;
+        string? currencyCode = "sentinel";
 
-        CreateHandler().Write("a long note", new ValueColumnWriter(
-            v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v, _ => { }, _ => { }));
+        CreateHandler()
+            .Write(
+                "a long note",
+                new ValueColumnWriter(
+                    v => text = v,
+                    v => number = v,
+                    v => boolean = v,
+                    v => date = v,
+                    v => dateOnly = v,
+                    v => timeZoneId = v,
+                    v => longText = v,
+                    v => currencyCode = v,
+                    _ => { },
+                    _ => { }
+                )
+            );
 
         text.Should().BeNull();
         number.Should().BeNull();
@@ -115,8 +146,23 @@ public sealed class LongTextValueTypeHandlerTests
     [Fact]
     public void Project_ShouldReturnLongTextColumn()
     {
-        CreateHandler().Project(new ValueColumnReader(null, null, null, null, null, null, "a long note", null, null, null))
-            .Should().Be("a long note");
+        CreateHandler()
+            .Project(
+                new ValueColumnReader(
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    "a long note",
+                    null,
+                    null,
+                    null
+                )
+            )
+            .Should()
+            .Be("a long note");
     }
 
     [Fact]

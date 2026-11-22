@@ -2,13 +2,13 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 using Xunit;
 
@@ -32,7 +32,8 @@ public sealed class UpdateAdminAvatarCommandHandlerTests
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IAuditService _auditService = Substitute.For<IAuditService>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
-    private readonly IMediaFileRegistrar _mediaFileRegistrar = Substitute.For<IMediaFileRegistrar>();
+    private readonly IMediaFileRegistrar _mediaFileRegistrar =
+        Substitute.For<IMediaFileRegistrar>();
     private readonly UpdateAdminAvatarCommandHandler _handler;
 
     public UpdateAdminAvatarCommandHandlerTests()
@@ -43,7 +44,8 @@ public sealed class UpdateAdminAvatarCommandHandlerTests
             _unitOfWork,
             _auditService,
             _localizer,
-            _mediaFileRegistrar);
+            _mediaFileRegistrar
+        );
     }
 
     [Fact]
@@ -52,21 +54,38 @@ public sealed class UpdateAdminAvatarCommandHandlerTests
         // Arrange
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new Admin { Id = adminId, Username = "jdoe", TenantId = tenantId };
+        var admin = new Admin
+        {
+            Id = adminId,
+            Username = "jdoe",
+            TenantId = tenantId,
+        };
         _adminRepository.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
 
         const string imageUrl = "/api/files/profile-images/jdoe.webp?v=1735689600";
-        _imageService.ProcessAndSaveAsync(
-                Arg.Any<Stream>(), "avatar.png", "jdoe", "profile-image",
-                256, 2 * 1024 * 1024, Arg.Any<CancellationToken>())
+        _imageService
+            .ProcessAndSaveAsync(
+                Arg.Any<Stream>(),
+                "avatar.png",
+                "jdoe",
+                "profile-image",
+                256,
+                2 * 1024 * 1024,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(imageUrl);
 
         MediaFileRegistration? captured = null;
         await _mediaFileRegistrar.RegisterAsync(
-            Arg.Do<MediaFileRegistration>(r => captured = r), Arg.Any<CancellationToken>());
+            Arg.Do<MediaFileRegistration>(r => captured = r),
+            Arg.Any<CancellationToken>()
+        );
 
         var command = new UpdateAdminAvatarCommand(
-            adminId, new MemoryStream(new byte[] { 1, 2, 3 }), "avatar.png");
+            adminId,
+            new MemoryStream(new byte[] { 1, 2, 3 }),
+            "avatar.png"
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -75,11 +94,21 @@ public sealed class UpdateAdminAvatarCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         admin.ProfileImageUrl.Should().Be(imageUrl);
 
-        captured.Should().NotBeNull("the saved avatar must be registered so CanAccessFileQuery can find it");
-        captured!.PublicUrl.Should().Be(imageUrl, "including the '?v=' cache-buster — that is exactly " +
-            "what's stored on the admin record and what a caller will pass back as FilePath");
-        captured.TenantId.Should().Be(tenantId, "an avatar is never anonymously/cross-tenant visible, " +
-            "unlike a tenant branding logo — it must stay scoped to the admin's own tenant");
+        captured.Should().NotBeNull();
+        captured!
+            .PublicUrl.Should()
+            .Be(
+                imageUrl,
+                "including the '?v=' cache-buster — that is exactly "
+                    + "what's stored on the admin record and what a caller will pass back as FilePath"
+            );
+        captured
+            .TenantId.Should()
+            .Be(
+                tenantId,
+                "an avatar is never anonymously/cross-tenant visible, "
+                    + "unlike a tenant branding logo — it must stay scoped to the admin's own tenant"
+            );
     }
 
     [Fact]
@@ -87,21 +116,38 @@ public sealed class UpdateAdminAvatarCommandHandlerTests
     {
         // Arrange — a tenant-less global/system admin uploading their own avatar.
         var adminId = Guid.NewGuid();
-        var admin = new Admin { Id = adminId, Username = "root", TenantId = null };
+        var admin = new Admin
+        {
+            Id = adminId,
+            Username = "root",
+            TenantId = null,
+        };
         _adminRepository.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
 
         const string imageUrl = "/api/files/profile-images/root.webp?v=1735689600";
-        _imageService.ProcessAndSaveAsync(
-                Arg.Any<Stream>(), "avatar.png", "root", "profile-image",
-                256, 2 * 1024 * 1024, Arg.Any<CancellationToken>())
+        _imageService
+            .ProcessAndSaveAsync(
+                Arg.Any<Stream>(),
+                "avatar.png",
+                "root",
+                "profile-image",
+                256,
+                2 * 1024 * 1024,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(imageUrl);
 
         MediaFileRegistration? captured = null;
         await _mediaFileRegistrar.RegisterAsync(
-            Arg.Do<MediaFileRegistration>(r => captured = r), Arg.Any<CancellationToken>());
+            Arg.Do<MediaFileRegistration>(r => captured = r),
+            Arg.Any<CancellationToken>()
+        );
 
         var command = new UpdateAdminAvatarCommand(
-            adminId, new MemoryStream(new byte[] { 1, 2, 3 }), "avatar.png");
+            adminId,
+            new MemoryStream(new byte[] { 1, 2, 3 }),
+            "avatar.png"
+        );
 
         // Act
         await _handler.Handle(command, CancellationToken.None);

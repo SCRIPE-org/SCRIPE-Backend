@@ -57,23 +57,34 @@ public sealed class CustomFieldReferenceTargetOwnershipDriftTests
     private static IEntityTypeRegistry BuildEntityTypes()
     {
         var registry = new Core.Application.Services.EntityTypeRegistry();
-        registry.Register(OwnerEntityTypeKey, "PartyKernel", "Party Person", "الشخص", "party-people");
+        registry.Register(
+            OwnerEntityTypeKey,
+            "PartyKernel",
+            "Party Person",
+            "الشخص",
+            "party-people"
+        );
         registry.Register(StaffKey, "Hrms", "Staff Member", "الموظف", "staff-members");
         registry.Register(UserKey, "Identity", "User", "المستخدم", "users");
         registry.Register(ThemeKey, "Identity", "Theme", "السمة", "themes");
         return registry;
     }
 
-    private static IValueTypeHandlerRegistry BuildValueTypes(ILocalizer l, IEntityTypeRegistry entityTypes)
+    private static IValueTypeHandlerRegistry BuildValueTypes(
+        ILocalizer l,
+        IEntityTypeRegistry entityTypes
+    )
     {
         var ids = Substitute.For<IIdEncryptionService>();
         var authorizer = Substitute.For<IEntityReadAuthorizer>();
-        return new ValueTypeHandlerRegistry(new IValueTypeHandler[]
-        {
-            new TextValueTypeHandler(l, NullLogger<TextValueTypeHandler>.Instance),
-            new EntityReferenceValueTypeHandler(l, entityTypes, ids, authorizer),
-            new UserReferenceValueTypeHandler(l, entityTypes, ids, authorizer),
-        });
+        return new ValueTypeHandlerRegistry(
+            new IValueTypeHandler[]
+            {
+                new TextValueTypeHandler(l, NullLogger<TextValueTypeHandler>.Instance),
+                new EntityReferenceValueTypeHandler(l, entityTypes, ids, authorizer),
+                new UserReferenceValueTypeHandler(l, entityTypes, ids, authorizer),
+            }
+        );
     }
 
     private static ILocalizer BuildLocalizer()
@@ -116,7 +127,9 @@ public sealed class CustomFieldReferenceTargetOwnershipDriftTests
     }
 
     private static async Task<(Result<string> Result, Entity? Persisted)> RunCreateAsync(
-        CustomFieldValueType valueType, string? submittedTarget)
+        CustomFieldValueType valueType,
+        string? submittedTarget
+    )
     {
         var l = BuildLocalizer();
         var entityTypes = BuildEntityTypes();
@@ -129,7 +142,8 @@ public sealed class CustomFieldReferenceTargetOwnershipDriftTests
         // Unlimited (-1) so the quota check never short-circuits before the gate this test pins --
         // same convention the sibling drift-test files use.
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        featureChecker
+            .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(-1);
 
         var handler = new CreateCustomFieldCommandHandler(
@@ -148,17 +162,31 @@ public sealed class CustomFieldReferenceTargetOwnershipDriftTests
             valueTypes,
             Substitute.For<IFieldGroupRepository>(),
             Substitute.For<IFieldRestrictionQuery>(),
-            CustomFieldScopePolicyTestDouble.AllowManagement());
+            CustomFieldScopePolicyTestDouble.AllowManagement()
+        );
 
         var command = new CreateCustomFieldCommand(
-            OwnerEntityTypeKey, FieldKey, "Line Manager", null, null, null, valueType, false, null, 0,
-            ReferenceTargetEntityTypeKey: submittedTarget);
+            OwnerEntityTypeKey,
+            FieldKey,
+            "Line Manager",
+            null,
+            null,
+            null,
+            valueType,
+            false,
+            null,
+            0,
+            ReferenceTargetEntityTypeKey: submittedTarget
+        );
 
         return (await handler.Handle(command, CancellationToken.None), persisted);
     }
 
     private static async Task<(Result Result, Entity Entity)> RunUpdateAsync(
-        CustomFieldValueType valueType, string? submittedTarget, string? existingTarget = null)
+        CustomFieldValueType valueType,
+        string? submittedTarget,
+        string? existingTarget = null
+    )
     {
         var l = BuildLocalizer();
         var entityTypes = BuildEntityTypes();
@@ -195,13 +223,23 @@ public sealed class CustomFieldReferenceTargetOwnershipDriftTests
             entityTypes,
             Substitute.For<IFieldRestrictionQuery>(),
             Substitute.For<IFieldVisibilityRuleLoader>(),
-            CustomFieldScopePolicyTestDouble.AllowManagement());
+            CustomFieldScopePolicyTestDouble.AllowManagement()
+        );
 
         // Deliberately: UpdateCustomFieldCommand has NO ValueType parameter. The handler must derive
         // the value type it gates against from the entity loaded above.
         var command = new UpdateCustomFieldCommand(
-            "encrypted-id", "Line Manager", null, null, null, false, null, 0, true,
-            ReferenceTargetEntityTypeKey: submittedTarget);
+            "encrypted-id",
+            "Line Manager",
+            null,
+            null,
+            null,
+            false,
+            null,
+            0,
+            true,
+            ReferenceTargetEntityTypeKey: submittedTarget
+        );
 
         return (await handler.Handle(command, CancellationToken.None), existing);
     }
@@ -251,8 +289,14 @@ public sealed class CustomFieldReferenceTargetOwnershipDriftTests
         // and then assigns the raw request string still passes every refusal test above -- and stores a
         // pin whose later comparison against a value's resolved key depends on the casing an admin's
         // client happened to send.
-        var create = await RunCreateAsync(CustomFieldValueType.EntityReference, "  HRMS.Staff-Member  ");
-        var update = await RunUpdateAsync(CustomFieldValueType.EntityReference, "  HRMS.Staff-Member  ");
+        var create = await RunCreateAsync(
+            CustomFieldValueType.EntityReference,
+            "  HRMS.Staff-Member  "
+        );
+        var update = await RunUpdateAsync(
+            CustomFieldValueType.EntityReference,
+            "  HRMS.Staff-Member  "
+        );
 
         create.Result.IsSuccess.Should().BeTrue();
         create.Persisted!.ReferenceTargetEntityTypeKey.Should().Be(StaffKey);
@@ -297,7 +341,10 @@ public sealed class CustomFieldReferenceTargetOwnershipDriftTests
         // incidental -- and it is exactly why CustomFieldResponse returns the current pin: an edit form
         // that could not read it back would silently unpin the field on any unrelated save.
         var update = await RunUpdateAsync(
-            CustomFieldValueType.EntityReference, submittedTarget: null, existingTarget: StaffKey);
+            CustomFieldValueType.EntityReference,
+            submittedTarget: null,
+            existingTarget: StaffKey
+        );
 
         update.Result.IsSuccess.Should().BeTrue();
         update.Entity.ReferenceTargetEntityTypeKey.Should().BeNull();
@@ -311,7 +358,10 @@ public sealed class CustomFieldReferenceTargetOwnershipDriftTests
         // Refusing would mean an admin could never correct a mis-pinned field without deleting real
         // data first.
         var update = await RunUpdateAsync(
-            CustomFieldValueType.EntityReference, submittedTarget: UserKey, existingTarget: StaffKey);
+            CustomFieldValueType.EntityReference,
+            submittedTarget: UserKey,
+            existingTarget: StaffKey
+        );
 
         update.Result.IsSuccess.Should().BeTrue();
         update.Entity.ReferenceTargetEntityTypeKey.Should().Be(UserKey);

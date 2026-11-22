@@ -15,6 +15,13 @@ public class MessageTemplateConfiguration : IEntityTypeConfiguration<MessageTemp
 
         builder.Property(t => t.Key).IsRequired().HasMaxLength(100);
 
-        builder.HasIndex(t => new { t.Key, t.Language, t.TenantId }).IsUnique();
+        builder
+            .HasIndex(t => new
+            {
+                t.Key,
+                t.Language,
+                t.TenantId,
+            })
+            .IsUnique();
     }
 }

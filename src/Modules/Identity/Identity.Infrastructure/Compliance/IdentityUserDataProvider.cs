@@ -15,45 +15,62 @@ public class IdentityUserDataProvider(
 ) : IUserDataProvider
 {
     private readonly ILogger<IdentityUserDataProvider> _logger = logger;
+
+    /// <inheritdoc />
     public string ModuleName => "Identity";
 
+    /// <inheritdoc />
     public async Task<UserDataExportSection> ExportUserDataAsync(
-        Guid subjectId, SubjectType subjectType, CancellationToken ct = default)
+        Guid subjectId,
+        SubjectType subjectType,
+        CancellationToken ct = default
+    )
     {
         var data = new Dictionary<string, object?>();
 
         if (subjectType == SubjectType.Admin)
         {
-            var admin = await context.Admins
-                .AsNoTracking()
-                .FirstOrDefaultAsync(a => a.Id == subjectId, ct);
+            var admin = await context
+                .Admins.AsNoTracking()
+                .Where(a => a.Id == subjectId)
+                .Select(a => new
+                {
+                    id = a.Id,
+                    firstName = a.FirstName,
+                    lastName = a.LastName,
+                    email = a.Email,
+                    phoneNumber = a.PhoneNumber,
+                    createdAt = a.CreatedAt,
+                })
+                .FirstOrDefaultAsync(ct);
 
             if (admin is not null)
-            {
-                data["profile"] = new
-                {
-                    id = admin.Id,
-                    firstName = admin.FirstName,
-                    lastName = admin.LastName,
-                    email = admin.Email,
-                    phoneNumber = admin.PhoneNumber,
-                    createdAt = admin.CreatedAt,
-                };
-            }
+                data["profile"] = admin;
 
-            var refreshTokens = await context.RefreshTokens
-                .AsNoTracking()
+            var refreshTokens = await context
+                .RefreshTokens.AsNoTracking()
                 .Where(t => t.AdminId == subjectId)
-                .Select(t => new { t.CreatedAt, t.ExpiresAt, t.IpAddress, IsRevoked = t.RevokedAt != null })
+                .Select(t => new
+                {
+                    t.CreatedAt,
+                    t.ExpiresAt,
+                    t.IpAddress,
+                    IsRevoked = t.RevokedAt != null,
+                })
                 .ToListAsync(ct);
 
             if (refreshTokens.Count > 0)
                 data["loginHistory"] = refreshTokens;
 
-            var externalLogins = await context.ExternalLogins
-                .AsNoTracking()
+            var externalLogins = await context
+                .ExternalLogins.AsNoTracking()
                 .Where(e => e.AdminId == subjectId)
-                .Select(e => new { Provider = e.ProviderName, e.Email, CreatedAt = e.LinkedAt })
+                .Select(e => new
+                {
+                    Provider = e.ProviderName,
+                    e.Email,
+                    CreatedAt = e.LinkedAt,
+                })
                 .ToListAsync(ct);
 
             if (externalLogins.Count > 0)
@@ -61,22 +78,22 @@ public class IdentityUserDataProvider(
         }
         else
         {
-            var user = await context.Users
-                .AsNoTracking()
-                .FirstOrDefaultAsync(u => u.Id == subjectId, ct);
+            var user = await context
+                .Users.AsNoTracking()
+                .Where(u => u.Id == subjectId)
+                .Select(u => new
+                {
+                    id = u.Id,
+                    firstName = u.FirstName,
+                    lastName = u.LastName,
+                    email = u.Email,
+                    phoneNumber = u.PhoneNumber,
+                    createdAt = u.CreatedAt,
+                })
+                .FirstOrDefaultAsync(ct);
 
             if (user is not null)
-            {
-                data["profile"] = new
-                {
-                    id = user.Id,
-                    firstName = user.FirstName,
-                    lastName = user.LastName,
-                    email = user.Email,
-                    phoneNumber = user.PhoneNumber,
-                    createdAt = user.CreatedAt,
-                };
-            }
+                data["profile"] = user;
         }
 
         return new UserDataExportSection(ModuleName, data);

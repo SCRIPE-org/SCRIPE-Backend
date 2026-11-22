@@ -11,7 +11,8 @@ public record PluginCatalogInfo(
     string? Description,
     string Publisher,
     string TrustTier,
-    DateTime CreatedAt);
+    DateTime CreatedAt
+);
 
 /// <summary>
 /// Cross-module DTO representing a specific plugin version details.
@@ -23,4 +24,5 @@ public record PluginVersionInfo(
     string MinPlatformVersion,
     string? ReleaseNotes,
     bool IsActive,
-    DateTime PublishedAt);
+    DateTime PublishedAt
+);

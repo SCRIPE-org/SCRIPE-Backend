@@ -1,9 +1,10 @@
-﻿using Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
-using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Core.Application.Idempotency;
+using Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
+using Entitlements.Application.DTOs;
 
 namespace Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
 
@@ -17,8 +18,10 @@ public sealed record PublishEditionVersionCommand(
     string RolloutStrategy,
     DateTime? ScheduledAt,
     int? CanaryPercentage
-) : ICommand, IInvalidatesCache, IWebhookEmitter
+) : ICommand, IInvalidatesCache, IWebhookEmitter, IIdempotentCommand
 {
-    public string[] CachePrefixesToInvalidate => ["Editions:", "EditionVersions:"];
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+    public string[] CachePrefixesToInvalidate =>
+        ["Editions:", "EditionVersions:", "AuthorizedNavigation:"];
     public string WebhookEventType => "edition_version.published";
 }

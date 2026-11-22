@@ -20,7 +20,10 @@ public class AppSubmissionRepository : Repository<AppSubmission, Guid>, IAppSubm
     /// Loads a submission with its associated listing and review task for the admin detail view.
     /// Uses tracked context to allow mutation (approve/reject).
     /// </summary>
-    public async Task<AppSubmission?> GetByIdWithDetailsAsync(Guid id, CancellationToken ct = default)
+    public async Task<AppSubmission?> GetByIdWithDetailsAsync(
+        Guid id,
+        CancellationToken ct = default
+    )
     {
         return await AsQueryable()
             .Include(s => s.AppListing)
@@ -32,12 +35,16 @@ public class AppSubmissionRepository : Repository<AppSubmission, Guid>, IAppSubm
     /// Checks for an existing pending (Submitted) submission for the given listing.
     /// Used to prevent duplicate submissions before a review cycle completes.
     /// </summary>
-    public async Task<AppSubmission?> GetPendingByListingAsync(Guid appListingId, CancellationToken ct = default)
+    public async Task<AppSubmission?> GetPendingByListingAsync(
+        Guid appListingId,
+        CancellationToken ct = default
+    )
     {
         return await AsNoTracking()
-            .FirstOrDefaultAsync(s =>
-                s.AppListingId == appListingId &&
-                s.Status == SubmissionStatus.Submitted, ct);
+            .FirstOrDefaultAsync(
+                s => s.AppListingId == appListingId && s.Status == SubmissionStatus.Submitted,
+                ct
+            );
     }
 
     /// <summary>
@@ -45,7 +52,11 @@ public class AppSubmissionRepository : Repository<AppSubmission, Guid>, IAppSubm
     /// Optionally filters by submission status. Sorted by submission date descending.
     /// </summary>
     public async Task<(List<AppSubmission> Items, int Total)> GetPagedAsync(
-        int page, int pageSize, SubmissionStatus? status, CancellationToken ct = default)
+        int page,
+        int pageSize,
+        SubmissionStatus? status,
+        CancellationToken ct = default
+    )
     {
         var query = AsNoTracking()
             .Include(s => s.AppListing)

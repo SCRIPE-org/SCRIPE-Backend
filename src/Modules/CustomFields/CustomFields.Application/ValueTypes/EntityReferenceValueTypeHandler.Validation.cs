@@ -41,7 +41,8 @@ public partial class EntityReferenceValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.referenceIncomplete", new { key = definition.Key }]);
+                _l["customFields.values.referenceIncomplete", new { key = definition.Key }]
+            );
         }
 
         // 2. Registered. An unregistered key has no permission resource behind it, so there would be
@@ -54,7 +55,11 @@ public partial class EntityReferenceValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.UnknownEntityType,
-                _l["customFields.values.referenceUnknownEntityType", new { value = entityTypeKey, key = definition.Key }]);
+                _l[
+                    "customFields.values.referenceUnknownEntityType",
+                    new { value = entityTypeKey, key = definition.Key }
+                ]
+            );
         }
 
         // 3. Allowed as a target for THIS reference type. Always true here; UserReference overrides it
@@ -64,8 +69,11 @@ public partial class EntityReferenceValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.referenceTargetTypeNotAllowed",
-                    new { key = definition.Key, allowed = AllowedTargetTypeDescription }]);
+                _l[
+                    "customFields.values.referenceTargetTypeNotAllowed",
+                    new { key = definition.Key, allowed = AllowedTargetTypeDescription }
+                ]
+            );
         }
 
         // 4. Agrees with the DEFINITION's pin, when there is one. An admin who pinned this field to
@@ -92,13 +100,23 @@ public partial class EntityReferenceValueTypeHandler
         //    stored row the day an admin re-points the field -- destroying the one property that keeps
         //    a historical reference readable, and the reason FieldVersionId exists at all.
         var pinnedTargetKey = definition.ReferenceTargetEntityTypeKey?.Trim();
-        if (!string.IsNullOrWhiteSpace(pinnedTargetKey)
-            && !string.Equals(entityType.Key, pinnedTargetKey, StringComparison.OrdinalIgnoreCase))
+        if (
+            !string.IsNullOrWhiteSpace(pinnedTargetKey)
+            && !string.Equals(entityType.Key, pinnedTargetKey, StringComparison.OrdinalIgnoreCase)
+        )
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.referenceTargetTypeMismatch",
-                    new { key = definition.Key, expected = pinnedTargetKey, actual = entityType.Key }]);
+                _l[
+                    "customFields.values.referenceTargetTypeMismatch",
+                    new
+                    {
+                        key = definition.Key,
+                        expected = pinnedTargetKey,
+                        actual = entityType.Key,
+                    }
+                ]
+            );
         }
 
         // 5. Decryptable.
@@ -109,7 +127,8 @@ public partial class EntityReferenceValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.InvalidId,
-                _l["customFields.values.referenceInvalidId", new { key = definition.Key }]);
+                _l["customFields.values.referenceInvalidId", new { key = definition.Key }]
+            );
         }
 
         return (object?)new EntityReferenceValue(entityType.Key, entityId.Value);
@@ -156,7 +175,8 @@ public partial class EntityReferenceValueTypeHandler
         object? validatedScalar,
         CustomField definition,
         ReferenceOwnerContext owner,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (validatedScalar is not EntityReferenceValue reference)
         {
@@ -164,14 +184,16 @@ public partial class EntityReferenceValueTypeHandler
             // closed: never treat an unrecognized shape as an authorized reference.
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.referenceIncomplete", new { key = definition.Key }]);
+                _l["customFields.values.referenceIncomplete", new { key = definition.Key }]
+            );
         }
 
         if (!await _readAuthorizer.CanReadAsync(reference.EntityTypeKey, reference.EntityId, ct))
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                _l["customFields.values.referenceTargetNotReadable", new { key = definition.Key }]);
+                _l["customFields.values.referenceTargetNotReadable", new { key = definition.Key }]
+            );
         }
 
         return validatedScalar;
@@ -236,15 +258,19 @@ public partial class EntityReferenceValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.UnknownEntityType,
-                _l["customFields.referenceTargetUnknownEntityType", new { value = submitted }]);
+                _l["customFields.referenceTargetUnknownEntityType", new { value = submitted }]
+            );
         }
 
         if (!IsAllowedTargetType(entityType))
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.referenceTargetTypeNotAllowed",
-                    new { valueType = Type, allowed = AllowedTargetTypeDescription }]);
+                _l[
+                    "customFields.referenceTargetTypeNotAllowed",
+                    new { valueType = Type, allowed = AllowedTargetTypeDescription }
+                ]
+            );
         }
 
         // The REGISTRY's key, never the admin's string -- so the pin a value is later compared against

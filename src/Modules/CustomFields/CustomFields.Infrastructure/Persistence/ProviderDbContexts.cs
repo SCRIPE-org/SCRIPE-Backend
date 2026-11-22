@@ -12,10 +12,9 @@ public sealed class SqlServerCustomFieldsDbContext : CustomFieldsDbContext
     public SqlServerCustomFieldsDbContext(
         DbContextOptions<SqlServerCustomFieldsDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }
 
 /// <summary>
@@ -26,10 +25,9 @@ public sealed class OracleCustomFieldsDbContext : CustomFieldsDbContext
     public OracleCustomFieldsDbContext(
         DbContextOptions<OracleCustomFieldsDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }
 
 /// <summary>
@@ -40,8 +38,7 @@ public sealed class PostgreSqlCustomFieldsDbContext : CustomFieldsDbContext
     public PostgreSqlCustomFieldsDbContext(
         DbContextOptions<PostgreSqlCustomFieldsDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }

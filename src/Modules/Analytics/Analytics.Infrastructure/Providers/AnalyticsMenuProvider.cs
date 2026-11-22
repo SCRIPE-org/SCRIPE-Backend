@@ -19,7 +19,7 @@ namespace Analytics.Infrastructure.Providers;
 /// The real "Analytics.Access" edition feature flag (see AnalyticsFeatureProvider,
 /// actively enforced by EditionSeeder + AnalyticsQueries) moved from the
 /// workspace level down to this group's MenuItemDefinition.FeatureFlag — the
-/// admin workspace itself is not feature-gated, but GetMyMenuQueryHandler still
+/// admin workspace itself is not feature-gated, but GetAuthorizedNavigationQueryHandler still
 /// enforces per-item FeatureFlag (IsVisible), so entitlement gating is preserved.
 ///
 /// MENU SMART-SYNC: The MenuItemSeeder uses Slug as the natural sync key.
@@ -30,16 +30,17 @@ public sealed class AnalyticsMenuProvider : IModuleMenuProvider
 {
     public string ModuleName => "Analytics";
 
-    public WorkspaceDefinition Workspace => new(
-        Key: "admin",
-        NameEn: "Administration",
-        NameAr: "الإدارة",
-        Icon: "ShieldCheck",
-        SortOrder: 1,
-        ColorHue: 270,
-        ColorChroma: 0.22,
-        HomeRoute: "/overview"
-    );
+    public WorkspaceDefinition Workspace =>
+        new(
+            Key: "admin",
+            NameEn: "Administration",
+            NameAr: "الإدارة",
+            Icon: "ShieldCheck",
+            SortOrder: 1,
+            ColorHue: 270,
+            ColorChroma: 0.22,
+            HomeRoute: "/overview"
+        );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>
@@ -54,13 +55,19 @@ public sealed class AnalyticsMenuProvider : IModuleMenuProvider
                 NameAr: "التحليلات",
                 Icon: "TrendingUp",
                 SortOrder: 3,
-                FeatureFlag: "Analytics.Access",
+                FeatureFlag: "Analytics.Enabled",
                 Children: new List<MenuItemDefinition>
                 {
-                    new(Slug: "analytics-events", NameEn: "Event Stream",
+                    new(
+                        Slug: "analytics-events",
+                        NameEn: "Event Stream",
                         NameAr: "تدفق الأحداث",
-                        Route: "/analytics/events", Icon: "Activity", SortOrder: 1,
-                        Resource: "analytics-events"),
+                        Route: "/analytics/events",
+                        Icon: "Activity",
+                        SortOrder: 1,
+                        Resource: "analytics-events",
+                        FeatureFlag: "Analytics.Enabled"
+                    ),
                 }.AsReadOnly()
             ),
         }.AsReadOnly();

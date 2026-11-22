@@ -54,7 +54,10 @@ public sealed class CustomFieldsUserDataProvider(
         + "those modules and are not resolvable from here.";
 
     public async Task<UserDataExportSection> ExportUserDataAsync(
-        Guid subjectId, SubjectType subjectType, CancellationToken ct = default)
+        Guid subjectId,
+        SubjectType subjectType,
+        CancellationToken ct = default
+    )
     {
         var data = new Dictionary<string, object?>
         {
@@ -115,14 +118,21 @@ public sealed class CustomFieldsUserDataProvider(
             .Distinct()
             .ToList();
 
-        var labels = definitionIds.Count == 0
-            ? []
-            : await context
-                .CustomFields.AsNoTracking()
-                .IgnoreQueryFilters()
-                .Where(f => definitionIds.Contains(f.Id))
-                .Select(f => new { f.Id, f.Key, f.LabelEn, f.LabelAr })
-                .ToListAsync(ct);
+        var labels =
+            definitionIds.Count == 0
+                ? []
+                : await context
+                    .CustomFields.AsNoTracking()
+                    .IgnoreQueryFilters()
+                    .Where(f => definitionIds.Contains(f.Id))
+                    .Select(f => new
+                    {
+                        f.Id,
+                        f.Key,
+                        f.LabelEn,
+                        f.LabelAr,
+                    })
+                    .ToListAsync(ct);
 
         data["values"] = values;
         data["legacyValues"] = legacyValues;
@@ -130,7 +140,11 @@ public sealed class CustomFieldsUserDataProvider(
 
         logger.LogInformation(
             "[CustomFields] Exported {Count} custom-field values ({Legacy} legacy) for subject {SubjectId} ({SubjectType})",
-            values.Count, legacyValues.Count, subjectId, subjectType);
+            values.Count,
+            legacyValues.Count,
+            subjectId,
+            subjectType
+        );
 
         return new UserDataExportSection(ModuleName, data);
     }

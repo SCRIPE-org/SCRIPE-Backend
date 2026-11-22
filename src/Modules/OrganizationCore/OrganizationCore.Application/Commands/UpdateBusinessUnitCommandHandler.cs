@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Application.Validation;
@@ -12,7 +12,8 @@ namespace OrganizationCore.Application.Commands;
 /// <summary>
 /// Handler for UpdateBusinessUnitCommand
 /// </summary>
-public sealed class UpdateBusinessUnitCommandHandler : IRequestHandler<UpdateBusinessUnitCommand, Result>
+public sealed class UpdateBusinessUnitCommandHandler
+    : IRequestHandler<UpdateBusinessUnitCommand, Result>
 {
     private readonly IBusinessUnitRepository _repository;
     private readonly ILegalEntityRepository _legalEntityRepository;
@@ -27,7 +28,8 @@ public sealed class UpdateBusinessUnitCommandHandler : IRequestHandler<UpdateBus
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _legalEntityRepository = legalEntityRepository;
@@ -44,7 +46,8 @@ public sealed class UpdateBusinessUnitCommandHandler : IRequestHandler<UpdateBus
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("businessUnit") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("businessUnit") }]
+            );
         }
         var id = decrypted.Value;
 
@@ -63,14 +66,16 @@ public sealed class UpdateBusinessUnitCommandHandler : IRequestHandler<UpdateBus
             {
                 return Error.Forbidden(
                     ErrorCodes.TenantAccessDenied,
-                    _l["entity.accessDenied", new { entity = _l.Entity("businessUnit") }]);
+                    _l["entity.accessDenied", new { entity = _l.Entity("businessUnit") }]
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
         {
             return Error.Forbidden(
                 ErrorCodes.TenantAccessDenied,
-                _l["entity.accessDenied", new { entity = _l.Entity("businessUnit") }]);
+                _l["entity.accessDenied", new { entity = _l.Entity("businessUnit") }]
+            );
         }
 
         var legalEntityId = _idEncryption.TryDecrypt(request.LegalEntityId);
@@ -78,7 +83,8 @@ public sealed class UpdateBusinessUnitCommandHandler : IRequestHandler<UpdateBus
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["entity.invalidId", new { entity = _l.Entity("legalEntity") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("legalEntity") }]
+            );
         }
 
         var legalEntity = await _legalEntityRepository.GetByIdAsync(legalEntityId.Value, ct);
@@ -95,7 +101,8 @@ public sealed class UpdateBusinessUnitCommandHandler : IRequestHandler<UpdateBus
             {
                 return Error.Validation(
                     ErrorCodes.InvalidFormat,
-                    _l["entity.invalidId", new { entity = _l.Entity("businessUnit") }]);
+                    _l["entity.invalidId", new { entity = _l.Entity("businessUnit") }]
+                );
             }
 
             var parent = await _repository.GetByIdAsync(parentBusinessUnitId.Value, ct);
@@ -114,7 +121,10 @@ public sealed class UpdateBusinessUnitCommandHandler : IRequestHandler<UpdateBus
             var ancestorIds = await _repository.GetAncestorIdsAsync(parentBusinessUnitId.Value, ct);
             if (CompositionCycleGuard.WouldCreateCycle(id, parentBusinessUnitId.Value, ancestorIds))
             {
-                return Error.Validation(ErrorCodes.CompositionCycle, _l["businessUnit.compositionCycle"]);
+                return Error.Validation(
+                    ErrorCodes.CompositionCycle,
+                    _l["businessUnit.compositionCycle"]
+                );
             }
         }
 

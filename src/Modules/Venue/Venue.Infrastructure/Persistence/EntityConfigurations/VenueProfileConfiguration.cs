@@ -9,6 +9,10 @@ namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 /// </summary>
 public class VenueProfileConfiguration : IEntityTypeConfiguration<VenueProfile>
 {
+    /// <summary>
+    /// Configures the database schema and unique constraints for <see cref="VenueProfile"/>.
+    /// </summary>
+    /// <param name="builder">Entity type builder for <see cref="VenueProfile"/>.</param>
     public void Configure(EntityTypeBuilder<VenueProfile> builder)
     {
         builder.ToTable("VenueProfiles");

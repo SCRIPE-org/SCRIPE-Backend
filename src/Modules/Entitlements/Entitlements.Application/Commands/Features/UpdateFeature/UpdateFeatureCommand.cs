@@ -1,8 +1,9 @@
-﻿using Entitlements.Application.Commands.Features.UpdateFeature;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
+using Entitlements.Application.Commands.Features.UpdateFeature;
 
 namespace Entitlements.Application.Commands.Features.UpdateFeature;
 
@@ -34,8 +35,9 @@ public sealed record UpdateFeatureCommand(
     int SortOrder,
     bool IsMarketingOnly,
     bool IsVisibleInUI
-) : ICommand, IInvalidatesCache, IWebhookEmitter, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IWebhookEmitter, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["Features:"];

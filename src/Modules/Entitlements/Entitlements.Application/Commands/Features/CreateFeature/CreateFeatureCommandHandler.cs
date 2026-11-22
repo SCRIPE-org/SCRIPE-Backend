@@ -1,10 +1,10 @@
-using Entitlements.Application.Commands.Features.CreateFeature;
-using Entitlements.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
+using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Features.CreateFeature;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Entity = Entitlements.Domain.Entities.Feature;
@@ -14,7 +14,8 @@ namespace Entitlements.Application.Commands.Features.CreateFeature;
 /// <summary>
 /// Handler for CreateFeatureCommand
 /// </summary>
-public sealed class CreateFeatureCommandHandler : IRequestHandler<CreateFeatureCommand, Result<string>>
+public sealed class CreateFeatureCommandHandler
+    : IRequestHandler<CreateFeatureCommand, Result<string>>
 {
     private readonly IFeatureRepository _repository;
     private readonly IIdEncryptionService _idEncryption;

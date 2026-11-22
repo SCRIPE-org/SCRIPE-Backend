@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.EditionVersions.PublishEditionVersio
 /// <summary>
 /// Validator for PublishEditionVersionCommand.
 /// </summary>
-public sealed class PublishEditionVersionCommandValidator : AbstractValidator<PublishEditionVersionCommand>
+public sealed class PublishEditionVersionCommandValidator
+    : AbstractValidator<PublishEditionVersionCommand>
 {
     public PublishEditionVersionCommandValidator()
     {

@@ -1,10 +1,11 @@
-using Entitlements.Application.Commands.Pricing.ChangeCurrency;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Pricing.ChangeCurrency;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -23,6 +24,8 @@ public sealed class ChangeCurrencyCommandHandler : IRequestHandler<ChangeCurrenc
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ILogger<ChangeCurrencyCommandHandler> _logger;
+    private readonly IEditionRepository? _editionRepo;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public ChangeCurrencyCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -30,7 +33,9 @@ public sealed class ChangeCurrencyCommandHandler : IRequestHandler<ChangeCurrenc
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ILogger<ChangeCurrencyCommandHandler> logger
+        ILogger<ChangeCurrencyCommandHandler> logger,
+        IEditionRepository? editionRepo = null,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -39,6 +44,8 @@ public sealed class ChangeCurrencyCommandHandler : IRequestHandler<ChangeCurrenc
         _unitOfWork = unitOfWork;
         _l = localizer;
         _logger = logger;
+        _editionRepo = editionRepo;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result> Handle(ChangeCurrencyCommand request, CancellationToken ct)
@@ -48,9 +55,22 @@ public sealed class ChangeCurrencyCommandHandler : IRequestHandler<ChangeCurrenc
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant ID.");
         var tenantId = decryptedTenantId.Value;
 
+        if (await InternalProtectionGuard.IsInternalTenantAsync(tenantId, _tenantInfoResolver, ct))
+            return InternalProtectionGuard.ForbiddenInternalSubscription(_l);
+
         var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
         if (subscription == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
+
+        if (
+            await InternalProtectionGuard.IsInternalSubscriptionAsync(
+                subscription,
+                _tenantInfoResolver,
+                _editionRepo,
+                ct
+            )
+        )
+            return InternalProtectionGuard.ForbiddenInternalSubscription(_l);
 
         if (subscription.Currency == request.NewCurrency)
             return Error.Validation(
@@ -83,8 +103,14 @@ public sealed class ChangeCurrencyCommandHandler : IRequestHandler<ChangeCurrenc
         if (tracked.PromotionDiscount > 0)
         {
             tracked.TotalAmount = Math.Max(0, tracked.TotalAmount - tracked.PromotionDiscount);
-            tracked.TotalAmountUsd = Math.Max(0, Math.Round(
-                pricing.TotalAmountUsd - (tracked.PromotionDiscount * tracked.ExchangeRateToUsd), 2));
+            tracked.TotalAmountUsd = Math.Max(
+                0,
+                Math.Round(
+                    pricing.TotalAmountUsd
+                        - (tracked.PromotionDiscount * tracked.ExchangeRateToUsd),
+                    2
+                )
+            );
         }
 
         await _unitOfWork.SaveChangesAsync(ct);

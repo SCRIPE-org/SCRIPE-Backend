@@ -19,9 +19,11 @@ public class AppPricingRepository : Repository<AppPricing, Guid>, IAppPricingRep
     /// Retrieves the pricing record for the specified app listing.
     /// Returns null if the listing uses the default free pricing (no pricing row).
     /// </summary>
-    public async Task<AppPricing?> GetByListingIdAsync(Guid appListingId, CancellationToken ct = default)
+    public async Task<AppPricing?> GetByListingIdAsync(
+        Guid appListingId,
+        CancellationToken ct = default
+    )
     {
-        return await AsNoTracking()
-            .FirstOrDefaultAsync(p => p.AppListingId == appListingId, ct);
+        return await AsNoTracking().FirstOrDefaultAsync(p => p.AppListingId == appListingId, ct);
     }
 }

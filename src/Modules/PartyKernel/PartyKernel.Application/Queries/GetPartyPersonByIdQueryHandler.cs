@@ -1,9 +1,10 @@
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
 using PartyKernel.Application.DTOs;
+using PartyKernel.Application.Mapping;
 using PartyKernel.Domain.Interfaces;
 
 namespace PartyKernel.Application.Queries;
@@ -15,28 +16,31 @@ public sealed class GetPartyPersonByIdQueryHandler
     : IRequestHandler<GetPartyPersonByIdQuery, Result<PartyPersonResponse>>
 {
     private readonly IPartyPersonRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
 
     public GetPartyPersonByIdQueryHandler(
         IPartyPersonRepository repository,
-        IMapper mapper,
-        ILocalizer localizer)
+        SecureIdMapper ids,
+        ILocalizer localizer
+    )
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
         _l = localizer;
     }
 
     public async Task<Result<PartyPersonResponse>> Handle(
         GetPartyPersonByIdQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (request.Id == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("partyPerson") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("partyPerson") }]
+            );
         }
         var id = request.Id;
 
@@ -46,6 +50,6 @@ public sealed class GetPartyPersonByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("partyPerson"));
         }
 
-        return _mapper.Map<PartyPersonResponse>(entity);
+        return entity.ToResponse(_ids);
     }
 }

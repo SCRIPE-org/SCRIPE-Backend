@@ -25,7 +25,8 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
         Guid OwnerId,
         IReadOnlyList<CustomField> Definitions,
         IReadOnlySet<string> RestrictedKeys,
-        bool CanViewSensitive);
+        bool CanViewSensitive
+    );
 
     /// <summary>
     /// Encapsulates the security, permission, entity existence, and input validation
@@ -53,7 +54,8 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
             ICustomFieldRepository definitions,
             ICustomFieldRestrictionResolver restrictions,
             ILocalizer localizer,
-            ITenantEncryptionKeyRepository? tenantKeys = null)
+            ITenantEncryptionKeyRepository? tenantKeys = null
+        )
         {
             _entityTypes = entityTypes;
             _currentUser = currentUser;
@@ -73,19 +75,24 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
         /// <returns>A validated context result, or a validation/authorization failure.</returns>
         public async Task<Result<SaveCustomFieldValuesValidatedContext>> ValidateAsync(
             SaveEntityCustomFieldValuesCommand request,
-            CancellationToken ct)
+            CancellationToken ct
+        )
         {
             var entityType = _entityTypes.Get(request.EntityTypeKey);
             if (entityType is null)
             {
                 return Error.Validation(
                     ErrorCodes.InvalidFormat,
-                    _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]);
+                    _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]
+                );
             }
 
             if (!_currentUser.HasPermission($"{entityType.PermissionResource}.update"))
             {
-                return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.values.forbiddenUpdate"]);
+                return Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    _l["customFields.values.forbiddenUpdate"]
+                );
             }
 
             var decrypted = _idEncryption.TryDecrypt(request.OwnerId);
@@ -93,30 +100,39 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
             {
                 return Error.NotFound(
                     ErrorCodes.InvalidId,
-                    _l["customFields.values.invalidOwnerId"]);
+                    _l["customFields.values.invalidOwnerId"]
+                );
             }
             var ownerId = decrypted.Value;
 
             var tenantId = _currentUser.EffectiveTenantId;
             if (!await _existence.ExistsAsync(request.EntityTypeKey, ownerId, tenantId, ct))
             {
-                var entityDisplayName = _currentUser.Language == "ar" && !string.IsNullOrEmpty(entityType.DisplayNameAr)
-                    ? entityType.DisplayNameAr
-                    : entityType.DisplayNameEn;
+                var entityDisplayName =
+                    _currentUser.Language == "ar" && !string.IsNullOrEmpty(entityType.DisplayNameAr)
+                        ? entityType.DisplayNameAr
+                        : entityType.DisplayNameEn;
                 return Error.NotFound(
                     ErrorCodes.NotFound,
-                    _l["customFields.values.recordNotFound", new { entityType = entityDisplayName }]);
+                    _l["customFields.values.recordNotFound", new { entityType = entityDisplayName }]
+                );
             }
 
-            var definitions = await _definitions.GetActiveByEntityTypeAsync(request.EntityTypeKey, ct);
+            var definitions = await _definitions.GetActiveByEntityTypeAsync(
+                request.EntityTypeKey,
+                ct
+            );
             var definitionsByKey = definitions.ToDictionary(d => d.Key, StringComparer.Ordinal);
 
-            var unknownKeys = request.Values.Keys.Where(k => !definitionsByKey.ContainsKey(k)).ToList();
+            var unknownKeys = request
+                .Values.Keys.Where(k => !definitionsByKey.ContainsKey(k))
+                .ToList();
             if (unknownKeys.Count > 0)
             {
                 return Error.Validation(
                     ErrorCodes.InvalidFormat,
-                    _l["customFields.unknownKey", new { keys = string.Join(", ", unknownKeys) }]);
+                    _l["customFields.unknownKey", new { keys = string.Join(", ", unknownKeys) }]
+                );
             }
 
             var restrictedKeys = _restrictions.GetRestrictedKeys(entityType.PermissionResource);
@@ -132,15 +148,21 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
                         _l[
                             "customFields.values.forbiddenRestrictedFields",
                             new { keys = string.Join(", ", restrictedIncomingKeys) }
-                        ]);
+                        ]
+                    );
                 }
             }
 
-            var canViewSensitive = _currentUser.IsSystemProtectedAdmin || _currentUser.HasPermission("custom-fields.view-sensitive");
+            var canViewSensitive =
+                _currentUser.IsSystemProtectedAdmin
+                || _currentUser.HasPermission("custom-fields.view-sensitive");
             if (!canViewSensitive)
             {
-                var sensitiveIncomingKeys = request.Values.Keys
-                    .Where(k => definitionsByKey.TryGetValue(k, out var def) && def.Sensitivity >= FieldSensitivity.Confidential)
+                var sensitiveIncomingKeys = request
+                    .Values.Keys.Where(k =>
+                        definitionsByKey.TryGetValue(k, out var def)
+                        && def.Sensitivity >= FieldSensitivity.Confidential
+                    )
                     .ToList();
                 if (sensitiveIncomingKeys.Count > 0)
                 {
@@ -149,17 +171,23 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
                         _l[
                             "customFields.values.forbiddenRestrictedFields",
                             new { keys = string.Join(", ", sensitiveIncomingKeys) }
-                        ]);
+                        ]
+                    );
                 }
             }
 
-            var sensitiveDefinitions = definitionsByKey.Values
-                .Where(def => def.Sensitivity >= FieldSensitivity.Confidential && request.Values.ContainsKey(def.Key))
+            var sensitiveDefinitions = definitionsByKey
+                .Values.Where(def =>
+                    def.Sensitivity >= FieldSensitivity.Confidential
+                    && request.Values.ContainsKey(def.Key)
+                )
                 .ToList();
 
             if (sensitiveDefinitions.Count > 0 && _tenantKeys != null)
             {
-                var targetTenantId = tenantId ?? sensitiveDefinitions.FirstOrDefault(d => d.TenantId.HasValue)?.TenantId;
+                var targetTenantId =
+                    tenantId
+                    ?? sensitiveDefinitions.FirstOrDefault(d => d.TenantId.HasValue)?.TenantId;
                 if (targetTenantId.HasValue)
                 {
                     var tenantKey = await _tenantKeys.GetByTenantIdAsync(targetTenantId.Value, ct);
@@ -167,7 +195,11 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
                     {
                         return Error.Validation(
                             "CUSTOM_FIELDS_ENCRYPTION_KEY_REQUIRED",
-                            _l["customFields.encryptionKeyRequired", "Tenant encryption key must be initialized and active before saving confidential or secret custom field values."]);
+                            _l[
+                                "customFields.encryptionKeyRequired",
+                                "Tenant encryption key must be initialized and active before saving confidential or secret custom field values."
+                            ]
+                        );
                     }
                 }
             }
@@ -177,8 +209,8 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
                 ownerId,
                 definitions,
                 restrictedKeys,
-                canViewSensitive);
+                canViewSensitive
+            );
         }
     }
 }
-

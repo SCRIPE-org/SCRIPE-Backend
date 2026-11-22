@@ -1,7 +1,8 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.SignupContent.UpdateSignupWelcomeContent;
 
@@ -27,8 +28,9 @@ public sealed record UpdateSignupWelcomeContentCommand(
     int TrustedByCount,
     string TrustedByLabelEn,
     string TrustedByLabelAr
-) : ICommand, IInvalidatesCache, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["SignupWelcomeContent:"];

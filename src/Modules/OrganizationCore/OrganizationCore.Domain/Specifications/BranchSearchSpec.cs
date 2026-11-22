@@ -23,7 +23,8 @@ public sealed class BranchSearchSpec : Specification<Branch>
         string legacyNormalizedSearch,
         int profileVersion,
         int previousProfileVersion,
-        string legacySearch)
+        string legacySearch
+    )
     {
         _search = normalizedSearch;
         _previousNormalizedSearch = previousNormalizedSearch;
@@ -34,17 +35,28 @@ public sealed class BranchSearchSpec : Specification<Branch>
     }
 
     public override Expression<Func<Branch, bool>> ToExpression() =>
-          e => (e.SearchProfileVersion == _profileVersion &&
-                e.NormalizedSearchName != null &&
-                e.NormalizedSearchName.Contains(_search)) ||
-               (e.SearchProfileVersion == _previousProfileVersion &&
-                e.NormalizedSearchName != null &&
-                e.NormalizedSearchName.Contains(_previousNormalizedSearch)) ||
-               (e.SearchProfileVersion == 1 &&
-                e.NormalizedSearchName != null &&
-                e.NormalizedSearchName.Contains(_legacyNormalizedSearch)) ||
-               ((e.SearchProfileVersion != _profileVersion && e.SearchProfileVersion != _previousProfileVersion &&
-                 e.SearchProfileVersion != 1 ||
-                 e.NormalizedSearchName == null) &&
-                e.Name.ToLower().Contains(_legacySearch));
+        e =>
+            (
+                e.SearchProfileVersion == _profileVersion
+                && e.NormalizedSearchName != null
+                && e.NormalizedSearchName.Contains(_search)
+            )
+            || (
+                e.SearchProfileVersion == _previousProfileVersion
+                && e.NormalizedSearchName != null
+                && e.NormalizedSearchName.Contains(_previousNormalizedSearch)
+            )
+            || (
+                e.SearchProfileVersion == 1
+                && e.NormalizedSearchName != null
+                && e.NormalizedSearchName.Contains(_legacyNormalizedSearch)
+            )
+            || (
+                (
+                    e.SearchProfileVersion != _profileVersion
+                        && e.SearchProfileVersion != _previousProfileVersion
+                        && e.SearchProfileVersion != 1
+                    || e.NormalizedSearchName == null
+                ) && e.Name.ToLower().Contains(_legacySearch)
+            );
 }

@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Application.VisibilityRules;
@@ -19,7 +19,8 @@ namespace CustomFields.Application.Commands;
 /// definition's value: present in the body -> validated and set; absent -> any
 /// existing row is nulled in place, never deleted (see design doc §5.3).
 /// </summary>
-public sealed partial class SaveEntityCustomFieldValuesCommandHandler : IRequestHandler<SaveEntityCustomFieldValuesCommand, Result>
+public sealed partial class SaveEntityCustomFieldValuesCommandHandler
+    : IRequestHandler<SaveEntityCustomFieldValuesCommand, Result>
 {
     private readonly ICustomFieldValueRepository _values;
     private readonly ICurrentUser _currentUser;
@@ -54,7 +55,8 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler : IRequest
         IFieldVisibilityRuleLoader visibilityRules,
         IFieldVisibilityEvaluator visibility,
         IFieldEncryptionService? fieldEncryption = null,
-        ITenantEncryptionKeyRepository? tenantKeys = null)
+        ITenantEncryptionKeyRepository? tenantKeys = null
+    )
     {
         _values = values;
         _currentUser = currentUser;
@@ -66,15 +68,38 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler : IRequest
         _tenantKeys = tenantKeys;
 
         _validator = new SaveCustomFieldValuesValidator(
-            entityTypes, currentUser, idEncryption, existence, definitions, restrictions, localizer, tenantKeys);
+            entityTypes,
+            currentUser,
+            idEncryption,
+            existence,
+            definitions,
+            restrictions,
+            localizer,
+            tenantKeys
+        );
         _contextLoader = new SaveCustomFieldValuesContextLoader(
-            fieldVersions, fieldOptions, values, entityFieldValues, entityFieldValueOptions,
-            visibilityRules, visibility, registry, logger);
+            fieldVersions,
+            fieldOptions,
+            values,
+            entityFieldValues,
+            entityFieldValueOptions,
+            visibilityRules,
+            visibility,
+            registry,
+            logger
+        );
         _synchronizer = new EntityFieldValueSynchronizer(
-            entityFieldValues, entityFieldValueOptions, registry, fieldEncryption);
+            entityFieldValues,
+            entityFieldValueOptions,
+            registry,
+            fieldEncryption
+        );
     }
 
-    public async Task<Result> Handle(SaveEntityCustomFieldValuesCommand request, CancellationToken ct)
+    public async Task<Result> Handle(
+        SaveEntityCustomFieldValuesCommand request,
+        CancellationToken ct
+    )
     {
         var validationResult = await _validator.ValidateAsync(request, ct);
         if (validationResult.IsFailure)
@@ -82,10 +107,16 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler : IRequest
             return validationResult.Error;
         }
 
-        var (entityType, ownerId, definitions, restrictedKeys, canViewSensitive) = validationResult.Value;
+        var (entityType, ownerId, definitions, restrictedKeys, canViewSensitive) =
+            validationResult.Value;
 
         var loadedContext = await _contextLoader.LoadAsync(
-            request.EntityTypeKey, ownerId, definitions, request, ct);
+            request.EntityTypeKey,
+            ownerId,
+            definitions,
+            request,
+            ct
+        );
 
         var processResult = await ProcessDefinitionsAsync(
             request,
@@ -95,7 +126,8 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler : IRequest
             restrictedKeys,
             canViewSensitive,
             loadedContext,
-            ct);
+            ct
+        );
 
         if (processResult.IsFailure)
         {
@@ -108,21 +140,35 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler : IRequest
     private async Task<Result> SaveChangesWithConflictHandlingAsync(
         Guid ownerId,
         string entityTypeKey,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         try
         {
             await _unitOfWork.SaveChangesAsync(ct);
         }
         catch (DbUpdateException dbEx)
-            when (dbEx.InnerException?.Message.Contains("UNIQUE", StringComparison.OrdinalIgnoreCase) == true
-               || dbEx.InnerException?.Message.Contains("duplicate", StringComparison.OrdinalIgnoreCase) == true
-               || dbEx.InnerException?.Message.Contains("unique constraint", StringComparison.OrdinalIgnoreCase) == true)
+            when (dbEx.InnerException?.Message.Contains(
+                    "UNIQUE",
+                    StringComparison.OrdinalIgnoreCase
+                ) == true
+                || dbEx.InnerException?.Message.Contains(
+                    "duplicate",
+                    StringComparison.OrdinalIgnoreCase
+                ) == true
+                || dbEx.InnerException?.Message.Contains(
+                    "unique constraint",
+                    StringComparison.OrdinalIgnoreCase
+                ) == true
+            )
         {
             _logger.LogWarning(
                 dbEx,
                 "Custom field value save hit a unique-constraint conflict for owner {OwnerId} in entity type {EntityTypeKey} -- treating as a benign concurrent-edit race (D17). Inner exception: {InnerExceptionMessage}",
-                ownerId, entityTypeKey, dbEx.InnerException?.Message);
+                ownerId,
+                entityTypeKey,
+                dbEx.InnerException?.Message
+            );
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("customFieldValue"));
         }
 

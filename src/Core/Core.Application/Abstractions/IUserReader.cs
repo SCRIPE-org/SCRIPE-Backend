@@ -19,5 +19,9 @@ public sealed record UserSummary(Guid UserId, Guid TenantId, string Username, st
 /// </summary>
 public interface IUserReader
 {
-    Task<Result<UserSummary>> GetByIdAsync(Guid tenantId, Guid userId, CancellationToken ct = default);
+    Task<Result<UserSummary>> GetByIdAsync(
+        Guid tenantId,
+        Guid userId,
+        CancellationToken ct = default
+    );
 }

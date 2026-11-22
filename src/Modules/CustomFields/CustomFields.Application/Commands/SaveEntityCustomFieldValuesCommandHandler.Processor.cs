@@ -26,7 +26,8 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
         IReadOnlySet<string> restrictedKeys,
         bool canViewSensitive,
         SaveCustomFieldValuesLoadedContext loadedContext,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var versionsByDefinitionId = loadedContext.VersionsByDefinitionId;
         var optionsByVersionId = loadedContext.OptionsByVersionId;
@@ -51,7 +52,8 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
             {
                 return Error.Validation(
                     ErrorCodes.InvalidFormat,
-                    _l["customFields.values.unsupportedType", new { key = definition.Key }]);
+                    _l["customFields.values.unsupportedType", new { key = definition.Key }]
+                );
             }
 
             var hasIncomingValue = request.Values.TryGetValue(definition.Key, out var raw);
@@ -63,7 +65,8 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
                 {
                     return Error.Validation(
                         ErrorCodes.InvalidFormat,
-                        _l["customFields.values.unsupportedType", new { key = definition.Key }]);
+                        _l["customFields.values.unsupportedType", new { key = definition.Key }]
+                    );
                 }
                 scalar = extracted;
             }
@@ -72,7 +75,8 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
             {
                 return Error.Validation(
                     ErrorCodes.Required,
-                    _l["customFields.values.required", new { key = definition.Key }]);
+                    _l["customFields.values.required", new { key = definition.Key }]
+                );
             }
 
             if (hiddenKeys.Contains(definition.Key))
@@ -84,7 +88,8 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
                             + "{EntityTypeKey}; the field is hidden for this record's current state "
                             + "and its stored value is preserved unchanged.",
                         definition.Key,
-                        request.EntityTypeKey);
+                        request.EntityTypeKey
+                    );
                 }
 
                 continue;
@@ -121,7 +126,8 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
                         validatedScalar,
                         definition,
                         new ReferenceOwnerContext(entityType.Key, ownerId),
-                        ct);
+                        ct
+                    );
                     if (authorized.IsFailure)
                     {
                         return authorized.Error;
@@ -142,29 +148,53 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
                 if (_tenantKeys != null && targetTenantId != Guid.Empty)
                 {
                     var tKey = await _tenantKeys.GetByTenantIdAsync(targetTenantId, ct);
-                    if (tKey != null && tKey.Status == EncryptionKeyStatus.Active && !string.IsNullOrEmpty(tKey.EncryptedTenantSecret))
+                    if (
+                        tKey != null
+                        && tKey.Status == EncryptionKeyStatus.Active
+                        && !string.IsNullOrEmpty(tKey.EncryptedTenantSecret)
+                    )
                     {
                         tenantCode = tKey.TenantCode;
                         tenantVersion = tKey.ActiveVersion;
-                        tenantSecret = _fieldEncryption.DecryptTenantSecret(tKey.EncryptedTenantSecret);
+                        tenantSecret = _fieldEncryption.DecryptTenantSecret(
+                            tKey.EncryptedTenantSecret
+                        );
                     }
                     else
                     {
                         return Error.Validation(
                             "CUSTOM_FIELDS_ENCRYPTION_KEY_REQUIRED",
-                            _l["customFields.encryptionKeyRequired", "Tenant encryption key must be initialized and active before encrypting confidential or secret values."]);
+                            _l[
+                                "customFields.encryptionKeyRequired",
+                                "Tenant encryption key must be initialized and active before encrypting confidential or secret values."
+                            ]
+                        );
                     }
                 }
 
                 if (row.ValueText != null)
                 {
                     row.ValueText = _fieldEncryption.Encrypt(
-                        row.ValueText, targetTenantId, tenantCode, ownerId, definition.Id, tenantVersion, tenantSecret);
+                        row.ValueText,
+                        targetTenantId,
+                        tenantCode,
+                        ownerId,
+                        definition.Id,
+                        tenantVersion,
+                        tenantSecret
+                    );
                 }
                 if (row.ValueLongText != null)
                 {
                     row.ValueLongText = _fieldEncryption.Encrypt(
-                        row.ValueLongText, targetTenantId, tenantCode, ownerId, definition.Id, tenantVersion, tenantSecret);
+                        row.ValueLongText,
+                        targetTenantId,
+                        tenantCode,
+                        ownerId,
+                        definition.Id,
+                        tenantVersion,
+                        tenantSecret
+                    );
                 }
             }
 
@@ -176,8 +206,16 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
             if (versionsByDefinitionId.TryGetValue(definition.Id, out var version))
             {
                 await _synchronizer.SyncDualWriteAsync(
-                    definition, row, version, validatedScalar, optionsByVersionId,
-                    existingEntityFieldValueIds, existingChildOptionsByEfvId, handler, ct);
+                    definition,
+                    row,
+                    version,
+                    validatedScalar,
+                    optionsByVersionId,
+                    existingEntityFieldValueIds,
+                    existingChildOptionsByEfvId,
+                    handler,
+                    ct
+                );
             }
         }
 

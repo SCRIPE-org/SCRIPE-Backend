@@ -15,7 +15,8 @@ public sealed record PlatformOptionSetItemSpec(
     string Key,
     string LabelEn,
     string? LabelAr,
-    int SortOrder);
+    int SortOrder
+);
 
 /// <summary>One desired platform option set, before it meets the database.</summary>
 /// <param name="StableKey">
@@ -37,7 +38,8 @@ public sealed record PlatformOptionSetSpec(
     string LabelEn,
     string? LabelAr,
     string Description,
-    IReadOnlyList<PlatformOptionSetItemSpec> Items);
+    IReadOnlyList<PlatformOptionSetItemSpec> Items
+);
 
 /// <summary>
 /// Projects the vendored reference-data catalogs in <c>Core.Domain.ReferenceData</c> into the
@@ -95,55 +97,65 @@ public static class PlatformOptionSetCatalog
     /// second naming scheme that no renderer reads.
     /// </para>
     /// </summary>
-    public static PlatformOptionSetSpec Countries() => new(
-        CountriesStableKey,
-        "Countries (ISO 3166-1)",
-        "الدول (ISO 3166-1)",
-        "Countries and territories with an officially-assigned ISO 3166-1 code. Keyed by alpha-2. "
-            + ReferenceDataProvenance.CldrStamp,
-        Iso3166.All
-            .OrderBy(c => c.NameEn, StringComparer.Ordinal)
-            .Select((c, i) => new PlatformOptionSetItemSpec(c.Alpha2, c.NameEn, c.NameAr, i))
-            .ToList());
+    public static PlatformOptionSetSpec Countries() =>
+        new(
+            CountriesStableKey,
+            "Countries (ISO 3166-1)",
+            "الدول (ISO 3166-1)",
+            "Countries and territories with an officially-assigned ISO 3166-1 code. Keyed by alpha-2. "
+                + ReferenceDataProvenance.CldrStamp,
+            Iso3166
+                .All.OrderBy(c => c.NameEn, StringComparer.Ordinal)
+                .Select((c, i) => new PlatformOptionSetItemSpec(c.Alpha2, c.NameEn, c.NameAr, i))
+                .ToList()
+        );
 
     /// <summary>
     /// Currencies in current use as legal tender, ordered by code -- currency pickers are read by
     /// code, and "AED, AFN, ALL" is what a user scans for.
     /// </summary>
-    public static PlatformOptionSetSpec Currencies() => new(
-        CurrenciesStableKey,
-        "Currencies (ISO 4217)",
-        "العملات (ISO 4217)",
-        "Currencies in current use as legal tender. Fund codes, precious metals and the XTS/XXX "
-            + "placeholders are excluded. Keyed by alpha code. "
-            + ReferenceDataProvenance.CldrStamp,
-        Iso4217.All
-            .OrderBy(c => c.Code, StringComparer.Ordinal)
-            .Select((c, i) => new PlatformOptionSetItemSpec(
-                c.Code,
-                // The code in the label, not only in the key: a currency select whose rows read
-                // "Egyptian Pound" forces the reader to already know which of the pounds that is.
-                $"{c.Code} — {c.NameEn}",
-                c.NameAr is null ? null : $"{c.Code} — {c.NameAr}",
-                i))
-            .ToList());
+    public static PlatformOptionSetSpec Currencies() =>
+        new(
+            CurrenciesStableKey,
+            "Currencies (ISO 4217)",
+            "العملات (ISO 4217)",
+            "Currencies in current use as legal tender. Fund codes, precious metals and the XTS/XXX "
+                + "placeholders are excluded. Keyed by alpha code. "
+                + ReferenceDataProvenance.CldrStamp,
+            Iso4217
+                .All.OrderBy(c => c.Code, StringComparer.Ordinal)
+                .Select(
+                    (c, i) =>
+                        new PlatformOptionSetItemSpec(
+                            c.Code,
+                            // The code in the label, not only in the key: a currency select whose rows read
+                            // "Egyptian Pound" forces the reader to already know which of the pounds that is.
+                            $"{c.Code} — {c.NameEn}",
+                            c.NameAr is null ? null : $"{c.Code} — {c.NameAr}",
+                            i
+                        )
+                )
+                .ToList()
+        );
 
     /// <summary>
     /// Languages, ordered by English name. What Wave 3.5 calls "locale": see
     /// <see cref="Bcp47"/> for why the primary-language subtag layer is the only part of BCP 47
     /// that can be a select at all.
     /// </summary>
-    public static PlatformOptionSetSpec Languages() => new(
-        LanguagesStableKey,
-        "Languages (BCP 47)",
-        "اللغات (BCP 47)",
-        "Non-deprecated two-letter BCP 47 primary-language subtags. Region-qualified tags such as "
-            + "en-GB are compositions and are not enumerated. Keyed by subtag. "
-            + ReferenceDataProvenance.IanaStamp,
-        Bcp47.AllLanguages
-            .OrderBy(l => l.NameEn, StringComparer.Ordinal)
-            .Select((l, i) => new PlatformOptionSetItemSpec(l.Subtag, l.NameEn, l.NameAr, i))
-            .ToList());
+    public static PlatformOptionSetSpec Languages() =>
+        new(
+            LanguagesStableKey,
+            "Languages (BCP 47)",
+            "اللغات (BCP 47)",
+            "Non-deprecated two-letter BCP 47 primary-language subtags. Region-qualified tags such as "
+                + "en-GB are compositions and are not enumerated. Keyed by subtag. "
+                + ReferenceDataProvenance.IanaStamp,
+            Bcp47
+                .AllLanguages.OrderBy(l => l.NameEn, StringComparer.Ordinal)
+                .Select((l, i) => new PlatformOptionSetItemSpec(l.Subtag, l.NameEn, l.NameAr, i))
+                .ToList()
+        );
 
     /// <summary>Every platform option set this seeder owns, in seed order.</summary>
     public static IReadOnlyList<PlatformOptionSetSpec> All() =>

@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -15,7 +15,8 @@ namespace Identity.Application.Commands.Admin;
 /// sets the password directly and chooses whether the admin must change it on next login,
 /// instead of waiting for the admin to click the emailed setup link.
 /// </summary>
-public sealed class ManualSetupAdminCommandHandler : IRequestHandler<ManualSetupAdminCommand, Result>
+public sealed class ManualSetupAdminCommandHandler
+    : IRequestHandler<ManualSetupAdminCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -26,8 +27,12 @@ public sealed class ManualSetupAdminCommandHandler : IRequestHandler<ManualSetup
     private readonly IAuditService _auditService;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAccountRevocationCache _revocationCache;
+    private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ManualSetupAdminCommandHandler"/> class.
+    /// </summary>
     public ManualSetupAdminCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
@@ -38,6 +43,7 @@ public sealed class ManualSetupAdminCommandHandler : IRequestHandler<ManualSetup
         IAuditService auditService,
         IRefreshTokenRepository refreshTokenRepository,
         IAccountRevocationCache revocationCache,
+        IAuditHubSubscriptionRegistry auditHubSubscriptions,
         ILocalizer localizer
     )
     {
@@ -50,9 +56,13 @@ public sealed class ManualSetupAdminCommandHandler : IRequestHandler<ManualSetup
         _auditService = auditService;
         _refreshTokenRepository = refreshTokenRepository;
         _revocationCache = revocationCache;
+        _auditHubSubscriptions = auditHubSubscriptions;
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the manual setup admin operation.
+    /// </summary>
     public async Task<Result> Handle(ManualSetupAdminCommand request, CancellationToken ct)
     {
         if (request.NewPassword != request.ConfirmPassword)
@@ -91,38 +101,16 @@ public sealed class ManualSetupAdminCommandHandler : IRequestHandler<ManualSetup
 
         // Validate Data Scope
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "admins.update",
+            "admins.reset_password",
             ct
         );
-        if (accessibleTenantIds != null)
+        if (!AdminMutationScopeGuard.CanMutateAccount(admin, accessibleTenantIds))
         {
-            var adminTenantIds = admin
-                .AdminRoles.Where(ar => ar.TenantId.HasValue)
-                .Select(ar => ar.TenantId.GetValueOrDefault())
-                .ToList();
-
-            if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-            }
-
-            if (
-                adminTenantIds.Count > 0
-                && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid))
-            )
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-            }
-
-            if (admin.AdminRoles.All(ar => !ar.TenantId.HasValue) && accessibleTenantIds.Any())
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-            }
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
         // Validate password against tenant policy
-        var tenantId = admin.AdminRoles
-            .FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+        var tenantId = admin.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
         var passwordResult = await _passwordValidator.ValidateAsync(
             request.NewPassword,
             tenantId,
@@ -171,13 +159,19 @@ public sealed class ManualSetupAdminCommandHandler : IRequestHandler<ManualSetup
         admin.AdminRoles = [];
         _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);
+        _auditHubSubscriptions.RequestAdminRevocation(admin.Id);
 
-        _revocationCache.MarkRevoked(admin.Id);
+        await _revocationCache.MarkRevokedAsync(admin.Id, ct);
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.ManualAccountSetup,
             System.Text.Json.JsonSerializer.Serialize(
-                new { AdminId = id, Username = admin.Username, request.MustChangePassword }
+                new
+                {
+                    AdminId = id,
+                    Username = admin.Username,
+                    request.MustChangePassword,
+                }
             ),
             ct
         );

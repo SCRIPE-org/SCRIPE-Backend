@@ -40,7 +40,8 @@ public sealed class UnbindOptionSetCommandHandler
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _fieldVersions = fieldVersions;
         _fieldOptions = fieldOptions;
@@ -51,21 +52,29 @@ public sealed class UnbindOptionSetCommandHandler
     }
 
     public async Task<Result<OptionSetBindingResult>> Handle(
-        UnbindOptionSetCommand request, CancellationToken ct)
+        UnbindOptionSetCommand request,
+        CancellationToken ct
+    )
     {
         var decrypted = _enc.TryDecrypt(request.FieldVersionId);
         if (decrypted is null || decrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity(OptionSetRefusals.FieldVersionEntity) }]);
+                _l[
+                    "entity.invalidId",
+                    new { entity = _l.Entity(OptionSetRefusals.FieldVersionEntity) }
+                ]
+            );
         }
 
         var fieldVersion = await _fieldVersions.GetByIdAsync(decrypted.Value, ct);
         if (fieldVersion is null || fieldVersion.IsDeleted)
         {
             return Error.NotFound(
-                ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.FieldVersionEntity));
+                ErrorCodes.NotFound,
+                _l.NotFound(OptionSetRefusals.FieldVersionEntity)
+            );
         }
 
         // A tenant principal unbinds only its OWN fields.
@@ -74,19 +83,25 @@ public sealed class UnbindOptionSetCommandHandler
             if (fieldVersion.TenantId != _currentUser.TenantId)
             {
                 return Error.NotFound(
-                    ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.FieldVersionEntity));
+                    ErrorCodes.NotFound,
+                    _l.NotFound(OptionSetRefusals.FieldVersionEntity)
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
         {
             return Error.NotFound(
-                ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.FieldVersionEntity));
+                ErrorCodes.NotFound,
+                _l.NotFound(OptionSetRefusals.FieldVersionEntity)
+            );
         }
 
         if (!fieldVersion.OptionSetVersionId.HasValue)
         {
             return Error.Conflict(
-                ErrorCodes.OperationConflict, _l["customFields.optionSets.notBound"]);
+                ErrorCodes.OperationConflict,
+                _l["customFields.optionSets.notBound"]
+            );
         }
 
         // Draft lock, same narrow shape as OptionSetBindingApplier's: unbinding a DRAFT field version
@@ -94,11 +109,16 @@ public sealed class UnbindOptionSetCommandHandler
         // sibling is open would be silently discarded the moment that draft publishes.
         if (fieldVersion.Status == CustomFields.Domain.Enums.FieldVersionStatus.Published)
         {
-            var siblings = await _fieldVersions.GetByDefinitionIdsAsync([fieldVersion.FieldDefinitionId], ct);
+            var siblings = await _fieldVersions.GetByDefinitionIdsAsync(
+                [fieldVersion.FieldDefinitionId],
+                ct
+            );
             if (siblings.Any(v => v.Status == CustomFields.Domain.Enums.FieldVersionStatus.Draft))
             {
                 return Error.Conflict(
-                    ErrorCodes.OperationConflict, _l["customFields.versions.editBlockedByOpenDraft"]);
+                    ErrorCodes.OperationConflict,
+                    _l["customFields.versions.editBlockedByOpenDraft"]
+                );
             }
         }
 

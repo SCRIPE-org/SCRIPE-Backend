@@ -1,8 +1,9 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using System.Text;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Domain.Abstractions;
 using Integrations.Application.Abstractions;
 using Integrations.Domain.Entities;
@@ -21,8 +22,9 @@ public record CreateApiKeyCommand(
     int? RateLimitPerMinute = null,
     int? MonthlyQuota = null,
     string? IpWhitelist = null
-) : ICommand<CreateApiKeyResult>, IRequireFeature
+) : ICommand<CreateApiKeyResult>, IRequireFeature, IIdempotentCommand, IContainsSecretsInResponse
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Integrations.Enabled";
 }
 

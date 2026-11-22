@@ -38,7 +38,7 @@ public sealed class PluginsMenuProvider : IModuleMenuProvider
             SortOrder: 8,
             ColorHue: 250,
             ColorChroma: 0.20,
-            HomeRoute: "/plugins/catalog",          // Tenant context: browse & install
+            HomeRoute: "/plugins/catalog", // Tenant context: browse & install
             PlatformHomeRoute: "/plugins/definitions" // Platform context: registry management
         );
 
@@ -92,7 +92,6 @@ public sealed class PluginsMenuProvider : IModuleMenuProvider
                     ),
                 }.AsReadOnly()
             ),
-
             // ── GROUP: Platform Operations (visible in platform admin context) ──
             new(
                 Slug: "plugins-platform-group",

@@ -16,6 +16,9 @@ public sealed class FinanceAuditRedactionMetadataTests
     {
         var property = typeof(PaymentReceipt).GetProperty(propertyName);
         Assert.NotNull(property);
-        Assert.True(property!.IsDefined(typeof(AuditRedactedAttribute), true), $"PaymentReceipt.{propertyName}");
+        Assert.True(
+            property!.IsDefined(typeof(AuditRedactedAttribute), true),
+            $"PaymentReceipt.{propertyName}"
+        );
     }
 }

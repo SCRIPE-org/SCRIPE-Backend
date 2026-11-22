@@ -15,5 +15,5 @@ public sealed class StaffAvailabilitySearchSpec : Specification<StaffAvailabilit
     public StaffAvailabilitySearchSpec(string search) => _search = search.ToLowerInvariant();
 
     public override Expression<Func<StaffAvailability, bool>> ToExpression() =>
-          e => e.StaffMemberId.ToLower().Contains(_search);
+        e => e.StaffMemberId.ToLower().Contains(_search);
 }

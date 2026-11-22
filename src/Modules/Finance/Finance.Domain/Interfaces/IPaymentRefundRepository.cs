@@ -8,7 +8,17 @@ namespace Finance.Domain.Interfaces;
 /// </summary>
 public interface IPaymentRefundRepository : IRepository<PaymentRefund, Guid>
 {
-    Task<PaymentRefund?> GetByIdempotencyKeyAsync(string idempotencyKey, CancellationToken ct = default);
-    Task<decimal> GetTotalByPaymentAndInvoiceAsync(Guid paymentId, Guid invoiceId, CancellationToken ct = default);
-    Task<IReadOnlyList<PaymentRefund>> GetByRecordedPaymentIdAsync(Guid paymentId, CancellationToken ct = default);
+    Task<PaymentRefund?> GetByIdempotencyKeyAsync(
+        string idempotencyKey,
+        CancellationToken ct = default
+    );
+    Task<decimal> GetTotalByPaymentAndInvoiceAsync(
+        Guid paymentId,
+        Guid invoiceId,
+        CancellationToken ct = default
+    );
+    Task<IReadOnlyList<PaymentRefund>> GetByRecordedPaymentIdAsync(
+        Guid paymentId,
+        CancellationToken ct = default
+    );
 }

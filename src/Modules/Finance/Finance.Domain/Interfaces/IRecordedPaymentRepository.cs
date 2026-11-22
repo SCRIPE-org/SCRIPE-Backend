@@ -10,7 +10,10 @@ public interface IRecordedPaymentRepository : IRepository<RecordedPayment, Guid>
 {
     Task<bool> PaymentNumberExistsAsync(string paymentNumber, CancellationToken ct = default);
 
-    Task<RecordedPayment?> GetByIdempotencyKeyAsync(string idempotencyKey, CancellationToken ct = default);
+    Task<RecordedPayment?> GetByIdempotencyKeyAsync(
+        string idempotencyKey,
+        CancellationToken ct = default
+    );
 
     Task<(IReadOnlyList<RecordedPayment> Items, int TotalCount)> GetPagedAsync(
         int page,
@@ -18,7 +21,10 @@ public interface IRecordedPaymentRepository : IRepository<RecordedPayment, Guid>
         Guid? reservationId = null,
         Guid? payerPartyId = null,
         IReadOnlyCollection<Guid>? accessibleFacilityResourceProfileIds = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
-    Task<IReadOnlyList<Guid>> GetDistinctFacilityResourceProfileIdsAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<Guid>> GetDistinctFacilityResourceProfileIdsAsync(
+        CancellationToken ct = default
+    );
 }

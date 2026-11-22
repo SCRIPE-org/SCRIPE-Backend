@@ -9,32 +9,25 @@ using Microsoft.IdentityModel.Tokens;
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// Defines utility methods and parameters for the Jwt Options component within the identity, billing, or system layers.
-/// </summary>
-public class JwtOptions
-{
-    public const string SectionName = "Jwt";
-    public string Secret { get; set; } = string.Empty;
-    public string Issuer { get; set; } = "SCRIPE"; // Overridden from appsettings Jwt:Issuer
-    public string Audience { get; set; } = "SCRIPE"; // Overridden from appsettings Jwt:Audience
-    public int ExpiryMinutes { get; set; } = 60;
-    public int RefreshExpiryDays { get; set; } = 7;
-}
-
-/// <summary>
-/// Defines utility methods and parameters for the Jwt Service component within the identity, billing, or system layers.
+/// Issues and validates HMAC-SHA256 JWT access tokens and cryptographic refresh tokens.
 /// </summary>
 public sealed class JwtService : IJwtService
 {
     private readonly JwtOptions _options;
     private readonly SymmetricSecurityKey _key;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="JwtService"/> class.
+    /// </summary>
+    /// <param name="options">Bound JWT signing and lifetime configuration options.</param>
     public JwtService(IOptions<JwtOptions> options)
     {
         _options = options.Value;
         if (string.IsNullOrWhiteSpace(_options.Secret))
         {
-            throw new InvalidOperationException("Jwt:Secret must be configured and cannot be empty.");
+            throw new InvalidOperationException(
+                "Jwt:Secret must be configured and cannot be empty."
+            );
         }
         _key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.Secret));
     }
@@ -49,7 +42,8 @@ public sealed class JwtService : IJwtService
         string username,
         Guid? tenantId,
         string? hierarchyPath = null,
-        bool mustChangePassword = false
+        bool mustChangePassword = false,
+        Guid? impersonatorAdminId = null
     )
     {
         var claims = new List<Claim>
@@ -59,6 +53,11 @@ public sealed class JwtService : IJwtService
             new(ClaimTypes.Name, username),
             new("admin", "true"),
         };
+
+        if (impersonatorAdminId.HasValue && impersonatorAdminId.Value != Guid.Empty)
+        {
+            claims.Add(new Claim("imp", impersonatorAdminId.Value.ToString("D")));
+        }
 
         if (tenantId.HasValue)
         {
@@ -84,6 +83,13 @@ public sealed class JwtService : IJwtService
         return GenerateToken(claims);
     }
 
+    /// <summary>
+    /// Generates a signed JWT access token for a standard end user.
+    /// </summary>
+    /// <param name="userId">Unique identifier of the user.</param>
+    /// <param name="username">Authenticated username claim value.</param>
+    /// <param name="tenantId">Optional tenant identifier claim.</param>
+    /// <returns>A serialized JWT access token string.</returns>
     public string GenerateUserToken(Guid userId, string username, Guid? tenantId = null)
     {
         var claims = new List<Claim>
@@ -102,6 +108,10 @@ public sealed class JwtService : IJwtService
         return GenerateToken(claims);
     }
 
+    /// <summary>
+    /// Generates a cryptographically secure random refresh token encoded as Base64.
+    /// </summary>
+    /// <returns>A 512-bit random Base64 refresh token string.</returns>
     public string GenerateRefreshToken()
     {
         var randomBytes = new byte[64];
@@ -110,6 +120,11 @@ public sealed class JwtService : IJwtService
         return Convert.ToBase64String(randomBytes);
     }
 
+    /// <summary>
+    /// Validates a JWT access token's signature, issuer, audience, and lifetime.
+    /// </summary>
+    /// <param name="token">Serialized JWT access token string.</param>
+    /// <returns>Validation result containing validity flag, parsed user ID, and username when valid.</returns>
     public (bool isValid, Guid? userId, string? username) ValidateToken(string token)
     {
         try
@@ -152,24 +167,31 @@ public sealed class JwtService : IJwtService
     private string GenerateToken(IEnumerable<Claim> claims)
     {
         var credentials = new SigningCredentials(_key, SecurityAlgorithms.HmacSha256);
+        var issuedAt = DateTimeOffset.UtcNow;
 
-        // Explicit iat claim (rather than relying on the library's implicit default) so the
-        // account-revocation check in Core.Infrastructure's JwtBearerEvents.OnTokenValidated has
-        // an unambiguous "this token was issued at exactly this instant" value to compare a
-        // revocation timestamp against.
-        var allClaims = claims.Append(
-            new Claim(
-                JwtRegisteredClaimNames.Iat,
-                DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(),
-                ClaimValueTypes.Integer64
+        // Keep standard NumericDate seconds for JWT interoperability and add signed millisecond
+        // precision for the account-wide revocation cutoff.
+        var allClaims = claims
+            .Append(
+                new Claim(
+                    JwtRegisteredClaimNames.Iat,
+                    issuedAt.ToUnixTimeSeconds().ToString(),
+                    ClaimValueTypes.Integer64
+                )
             )
-        );
+            .Append(
+                new Claim(
+                    "scripe_iat_ms",
+                    issuedAt.ToUnixTimeMilliseconds().ToString(),
+                    ClaimValueTypes.Integer64
+                )
+            );
 
         var token = new JwtSecurityToken(
             issuer: _options.Issuer,
             audience: _options.Audience,
             claims: allClaims,
-            expires: DateTime.UtcNow.AddMinutes(_options.ExpiryMinutes),
+            expires: issuedAt.UtcDateTime.AddMinutes(_options.ExpiryMinutes),
             signingCredentials: credentials
         );
 

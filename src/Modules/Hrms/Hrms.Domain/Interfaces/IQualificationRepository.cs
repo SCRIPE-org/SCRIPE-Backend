@@ -12,10 +12,11 @@ public interface IQualificationRepository : IRepository<Qualification, Guid>
     /// Get paginated list of qualifications with optional search
     /// </summary>
     Task<(IReadOnlyList<Qualification> Items, int TotalCount)> GetPagedAsync(
-          int page,
-          int pageSize,
-          string? search = null,
-          string? sortBy = null,
-          string? sortDirection = null,
-          CancellationToken ct = default);
+        int page,
+        int pageSize,
+        string? search = null,
+        string? sortBy = null,
+        string? sortDirection = null,
+        CancellationToken ct = default
+    );
 }

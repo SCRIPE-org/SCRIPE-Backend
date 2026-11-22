@@ -11,8 +11,7 @@ namespace Media.Infrastructure.Migrations.Oracle
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.EnsureSchema(
-                name: "MEDIA");
+            migrationBuilder.EnsureSchema(name: "MEDIA");
 
             migrationBuilder.CreateTable(
                 name: "INBOX_MESSAGES",
@@ -20,13 +19,18 @@ namespace Media.Infrastructure.Migrations.Oracle
                 columns: table => new
                 {
                     EVENT_ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    HANDLER_NAME = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: false),
-                    PROCESSED_ON = table.Column<DateTime>(type: "TIMESTAMP", nullable: false)
+                    HANDLER_NAME = table.Column<string>(
+                        type: "VARCHAR2(500)",
+                        maxLength: 500,
+                        nullable: false
+                    ),
+                    PROCESSED_ON = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_INBOX_MESSAGES", x => new { x.EVENT_ID, x.HANDLER_NAME });
-                });
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "MEDIA_FOLDERS",
@@ -34,18 +38,26 @@ namespace Media.Infrastructure.Migrations.Oracle
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    NAME = table.Column<string>(type: "VARCHAR2(200)", maxLength: 200, nullable: false),
+                    NAME = table.Column<string>(
+                        type: "VARCHAR2(200)",
+                        maxLength: 200,
+                        nullable: false
+                    ),
                     PARENT_FOLDER_ID = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     TENANT_ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     IS_DELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     IS_ACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     DELETED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    NOTES = table.Column<string>(
+                        type: "VARCHAR2(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CREATED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     CREATED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     MODIFIED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
-                    MODIFIED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true)
+                    MODIFIED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -56,8 +68,10 @@ namespace Media.Infrastructure.Migrations.Oracle
                         principalSchema: "MEDIA",
                         principalTable: "MEDIA_FOLDERS",
                         principalColumn: "ID",
-                        onDelete: ReferentialAction.Restrict);
-                });
+                        onDelete: ReferentialAction.Restrict
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "MEDIAS",
@@ -65,23 +79,36 @@ namespace Media.Infrastructure.Migrations.Oracle
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    NAME = table.Column<string>(type: "VARCHAR2(200)", maxLength: 200, nullable: false),
-                    DESCRIPTION = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    NAME = table.Column<string>(
+                        type: "VARCHAR2(200)",
+                        maxLength: 200,
+                        nullable: false
+                    ),
+                    DESCRIPTION = table.Column<string>(
+                        type: "VARCHAR2(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     TENANT_ID = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     IS_DELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     IS_ACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     DELETED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    NOTES = table.Column<string>(
+                        type: "VARCHAR2(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CREATED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     CREATED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     MODIFIED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
-                    MODIFIED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true)
+                    MODIFIED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_MEDIAS", x => x.ID);
-                });
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "OUTBOX_MESSAGES",
@@ -89,17 +116,22 @@ namespace Media.Infrastructure.Migrations.Oracle
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    TYPE = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: false),
+                    TYPE = table.Column<string>(
+                        type: "VARCHAR2(500)",
+                        maxLength: 500,
+                        nullable: false
+                    ),
                     CONTENT = table.Column<string>(type: "CLOB", nullable: false),
                     OCCURRED_ON = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     PROCESSED_ON = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     RETRY_COUNT = table.Column<int>(type: "NUMBER(10)", nullable: false),
-                    ERROR = table.Column<string>(type: "CLOB", nullable: true)
+                    ERROR = table.Column<string>(type: "CLOB", nullable: true),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_OUTBOX_MESSAGES", x => x.ID);
-                });
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "MEDIA_FILES",
@@ -107,25 +139,53 @@ namespace Media.Infrastructure.Migrations.Oracle
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    NAME = table.Column<string>(type: "VARCHAR2(200)", maxLength: 200, nullable: false),
-                    FILE_NAME = table.Column<string>(type: "VARCHAR2(255)", maxLength: 255, nullable: false),
-                    CONTENT_TYPE = table.Column<string>(type: "VARCHAR2(100)", maxLength: 100, nullable: false),
+                    NAME = table.Column<string>(
+                        type: "VARCHAR2(200)",
+                        maxLength: 200,
+                        nullable: false
+                    ),
+                    FILE_NAME = table.Column<string>(
+                        type: "VARCHAR2(255)",
+                        maxLength: 255,
+                        nullable: false
+                    ),
+                    CONTENT_TYPE = table.Column<string>(
+                        type: "VARCHAR2(100)",
+                        maxLength: 100,
+                        nullable: false
+                    ),
                     SIZE = table.Column<long>(type: "NUMBER(19)", nullable: false),
-                    STORAGE_PATH = table.Column<string>(type: "VARCHAR2(1024)", maxLength: 1024, nullable: false),
-                    PUBLIC_URL = table.Column<string>(type: "VARCHAR2(2048)", maxLength: 2048, nullable: false),
+                    STORAGE_PATH = table.Column<string>(
+                        type: "VARCHAR2(1024)",
+                        maxLength: 1024,
+                        nullable: false
+                    ),
+                    PUBLIC_URL = table.Column<string>(
+                        type: "VARCHAR2(2048)",
+                        maxLength: 2048,
+                        nullable: false
+                    ),
                     FOLDER_ID = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    OWNER_ENTITY_TYPE_KEY = table.Column<string>(type: "VARCHAR2(100)", maxLength: 100, nullable: true),
+                    OWNER_ENTITY_TYPE_KEY = table.Column<string>(
+                        type: "VARCHAR2(100)",
+                        maxLength: 100,
+                        nullable: true
+                    ),
                     OWNER_ENTITY_ID = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     TENANT_ID = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     IS_DELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     IS_ACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     DELETED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    NOTES = table.Column<string>(
+                        type: "VARCHAR2(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CREATED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     CREATED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     MODIFIED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
-                    MODIFIED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true)
+                    MODIFIED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -136,8 +196,10 @@ namespace Media.Infrastructure.Migrations.Oracle
                         principalSchema: "MEDIA",
                         principalTable: "MEDIA_FOLDERS",
                         principalColumn: "ID",
-                        onDelete: ReferentialAction.SetNull);
-                });
+                        onDelete: ReferentialAction.SetNull
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "MEDIA_ACCESS_GRANTS",
@@ -153,11 +215,15 @@ namespace Media.Infrastructure.Migrations.Oracle
                     IS_ACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     DELETED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    NOTES = table.Column<string>(
+                        type: "VARCHAR2(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CREATED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     CREATED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     MODIFIED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
-                    MODIFIED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true)
+                    MODIFIED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -168,102 +234,103 @@ namespace Media.Infrastructure.Migrations.Oracle
                         principalSchema: "MEDIA",
                         principalTable: "MEDIA_FILES",
                         principalColumn: "ID",
-                        onDelete: ReferentialAction.Cascade);
-                });
+                        onDelete: ReferentialAction.Cascade
+                    );
+                }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_MEDIA_InboxMessages_ProcessedOn",
                 schema: "MEDIA",
                 table: "INBOX_MESSAGES",
-                column: "PROCESSED_ON");
+                column: "PROCESSED_ON"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_MEDIA_ACCESS_GRANTS_GRANTED_TO_USER_ID_MEDIA_FILE_ID",
                 schema: "MEDIA",
                 table: "MEDIA_ACCESS_GRANTS",
-                columns: new[] { "GRANTED_TO_USER_ID", "MEDIA_FILE_ID" });
+                columns: new[] { "GRANTED_TO_USER_ID", "MEDIA_FILE_ID" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_MEDIA_ACCESS_GRANTS_MEDIA_FILE_ID",
                 schema: "MEDIA",
                 table: "MEDIA_ACCESS_GRANTS",
-                column: "MEDIA_FILE_ID");
+                column: "MEDIA_FILE_ID"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_MEDIA_ACCESS_GRANTS_TENANT_ID",
                 schema: "MEDIA",
                 table: "MEDIA_ACCESS_GRANTS",
-                column: "TENANT_ID");
+                column: "TENANT_ID"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_MEDIA_FILES_FOLDER_ID",
                 schema: "MEDIA",
                 table: "MEDIA_FILES",
-                column: "FOLDER_ID");
+                column: "FOLDER_ID"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_MEDIA_FILES_OWNER_ENTITY_TYPE_KEY_OWNER_ENTITY_ID",
                 schema: "MEDIA",
                 table: "MEDIA_FILES",
-                columns: new[] { "OWNER_ENTITY_TYPE_KEY", "OWNER_ENTITY_ID" });
+                columns: new[] { "OWNER_ENTITY_TYPE_KEY", "OWNER_ENTITY_ID" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_MEDIA_FILES_TENANT_ID",
                 schema: "MEDIA",
                 table: "MEDIA_FILES",
-                column: "TENANT_ID");
+                column: "TENANT_ID"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_MEDIA_FOLDERS_PARENT_FOLDER_ID",
                 schema: "MEDIA",
                 table: "MEDIA_FOLDERS",
-                column: "PARENT_FOLDER_ID");
+                column: "PARENT_FOLDER_ID"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_MEDIA_FOLDERS_TENANT_ID",
                 schema: "MEDIA",
                 table: "MEDIA_FOLDERS",
-                column: "TENANT_ID");
+                column: "TENANT_ID"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_MEDIAS_TENANT_ID",
                 schema: "MEDIA",
                 table: "MEDIAS",
-                column: "TENANT_ID");
+                column: "TENANT_ID"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_MEDIA_OutboxMessages_ProcessedOn",
                 schema: "MEDIA",
                 table: "OUTBOX_MESSAGES",
-                column: "PROCESSED_ON");
+                column: "PROCESSED_ON"
+            );
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(
-                name: "INBOX_MESSAGES",
-                schema: "MEDIA");
+            migrationBuilder.DropTable(name: "INBOX_MESSAGES", schema: "MEDIA");
 
-            migrationBuilder.DropTable(
-                name: "MEDIA_ACCESS_GRANTS",
-                schema: "MEDIA");
+            migrationBuilder.DropTable(name: "MEDIA_ACCESS_GRANTS", schema: "MEDIA");
 
-            migrationBuilder.DropTable(
-                name: "MEDIAS",
-                schema: "MEDIA");
+            migrationBuilder.DropTable(name: "MEDIAS", schema: "MEDIA");
 
-            migrationBuilder.DropTable(
-                name: "OUTBOX_MESSAGES",
-                schema: "MEDIA");
+            migrationBuilder.DropTable(name: "OUTBOX_MESSAGES", schema: "MEDIA");
 
-            migrationBuilder.DropTable(
-                name: "MEDIA_FILES",
-                schema: "MEDIA");
+            migrationBuilder.DropTable(name: "MEDIA_FILES", schema: "MEDIA");
 
-            migrationBuilder.DropTable(
-                name: "MEDIA_FOLDERS",
-                schema: "MEDIA");
+            migrationBuilder.DropTable(name: "MEDIA_FOLDERS", schema: "MEDIA");
         }
     }
 }

@@ -27,7 +27,8 @@ public class AppListingConfiguration : IEntityTypeConfiguration<AppListing>
 
         builder.HasIndex(x => x.PluginId).IsUnique();
 
-        builder.HasOne(x => x.DeveloperProfile)
+        builder
+            .HasOne(x => x.DeveloperProfile)
             .WithMany(x => x.AppListings)
             .HasForeignKey(x => x.DeveloperProfileId)
             .OnDelete(DeleteBehavior.Restrict);

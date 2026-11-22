@@ -1,16 +1,19 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Handler for SendPhoneVerificationCommand.
+/// Handler for <see cref="SendPhoneVerificationCommand"/>.
+/// Always returns a uniform <see cref="OtpSendResponse"/> (<c>Sent = true</c>) across unknown,
+/// already-verified, cooldown-suppressed, and eligible phone numbers to prevent account enumeration.
 /// </summary>
 public sealed class SendPhoneVerificationCommandHandler
     : IRequestHandler<SendPhoneVerificationCommand, Result<OtpSendResponse>>
@@ -18,41 +21,42 @@ public sealed class SendPhoneVerificationCommandHandler
     private readonly IOtpService _otpService;
     private readonly ISmsSender _smsSender;
     private readonly IUserRepository _userRepository;
-    private readonly ILocalizer _l;
+    private readonly ILogger<SendPhoneVerificationCommandHandler>? _logger;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SendPhoneVerificationCommandHandler"/> class.
+    /// </summary>
     public SendPhoneVerificationCommandHandler(
         IOtpService otpService,
         ISmsSender smsSender,
         IUserRepository userRepository,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ILogger<SendPhoneVerificationCommandHandler>? logger = null
     )
     {
         _otpService = otpService;
         _smsSender = smsSender;
         _userRepository = userRepository;
-        _l = localizer;
+        _ = localizer;
+        _logger = logger;
     }
 
+    /// <summary>
+    /// Handles the send phone verification operation.
+    /// </summary>
     public async Task<Result<OtpSendResponse>> Handle(
         SendPhoneVerificationCommand request,
         CancellationToken ct
     )
     {
-        // Check if user exists
+        // Uniform anti-enumeration response across missing, inactive, or already-verified phones
         var user = await _userRepository.GetByPhoneNumberAsync(request.PhoneNumber, ct);
-        if (user is null)
+        if (user is null || user.IsDeleted || !user.IsActive || user.IsPhoneVerified)
         {
-            // Don't reveal whether phone exists
             return new OtpSendResponse(true, null, null);
         }
 
-        // Check if already verified
-        if (user.IsPhoneVerified)
-        {
-            return new OtpSendResponse(false, _l["verification.phoneAlreadyVerified"], null);
-        }
-
-        // Check rate limiting
+        // Enforce per-recipient OTP cooldown silently (IP phone-otp-send limiter handles 429 uniformly)
         var canSend = await _otpService.CanSendOtpAsync(
             request.PhoneNumber,
             OtpPurpose.PhoneVerification,
@@ -61,10 +65,9 @@ public sealed class SendPhoneVerificationCommandHandler
 
         if (!canSend.CanSend)
         {
-            return new OtpSendResponse(false, canSend.Message, canSend.RetryAfterSeconds);
+            return new OtpSendResponse(true, null, null);
         }
 
-        // Generate OTP
         var code = await _otpService.GenerateOtpAsync(
             user.Id,
             null,
@@ -74,12 +77,21 @@ public sealed class SendPhoneVerificationCommandHandler
             ct
         );
 
-        // Send SMS
-        await _smsSender.SendSmsAsync(
-            request.PhoneNumber,
-            $"Your verification code is: {code}",
-            ct
-        );
+        try
+        {
+            await _smsSender.SendSmsAsync(
+                request.PhoneNumber,
+                $"Your verification code is: {code}",
+                ct
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(
+                ex,
+                "Failed to dispatch verification SMS; returning uniform response to avoid enumeration"
+            );
+        }
 
         return new OtpSendResponse(true, null, null);
     }

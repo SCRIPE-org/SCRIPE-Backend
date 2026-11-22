@@ -9,7 +9,8 @@
     "alreadyExists": "{entity} already exists",
     "createSuccess": "{entity} created successfully",
     "updateSuccess": "{entity} updated successfully",
-    "deleteSuccess": "{entity} deleted successfully"
+    "deleteSuccess": "{entity} deleted successfully",
+    "concurrencyConflict": "The record was modified by another operation. Please refresh and retry."
   },
   "workspace": {
     "keyAlreadyExists": "Workspace with key '{key}' already exists",
@@ -22,5 +23,48 @@
     "notOwner": "You can only delete presets you own.",
     "emptyTheme": "This preset has no theme data to apply.",
     "notVisible": "This preset is not available to your tenant."
+  },
+  "auth": {
+    "invalidTenantId": "Invalid tenant identifier.",
+    "invalidOtp": "Invalid or expired verification code.",
+    "impersonationWriteForbidden": "Personal preferences and pinned workspaces cannot be modified while impersonating another administrator.",
+    "magicLink": {
+      "invalidOrExpired": "This sign-in link is invalid or has expired."
+    }
+  },
+  "qrLogin": {
+    "invalidSessionId": "Invalid QR login session identifier.",
+    "sessionNotFound": "QR login session not found or has expired.",
+    "invalidState": "This QR login session can no longer be updated.",
+    "approverUnavailable": "Approving administrator account is unavailable.",
+    "tenantMismatch": "You cannot approve or reject a QR login session belonging to a different workspace."
+  },
+  "signup": {
+    "subdomainInvalidFormat": "Subdomain must be 3 to 30 lowercase letters, numbers, or hyphens, and cannot start, end, or repeat hyphens.",
+    "subdomainReserved": "The subdomain '{subdomain}' is reserved and cannot be used."
+  },
+  "tenant": {
+    "reservedCode": "The tenant code '{code}' is reserved and cannot be used.",
+    "internalDeleteForbidden": "Internal company workspaces cannot be deleted.",
+    "internalDeactivateForbidden": "Internal company workspaces cannot be deactivated.",
+    "internalRollbackForbidden": "Internal company workspaces cannot be rolled back.",
+    "internalPermissionsProtected": "Internal company workspace permissions are managed by the platform internal edition and cannot be overwritten directly.",
+    "internalDomainProtected": "Primary and auto-generated domains of an internal company workspace cannot be removed.",
+    "internalLocaleImmutable": "Country code and time zone of an internal company workspace are fixed and cannot be modified."
+  },
+  "menu": {
+    "systemSlugImmutable": "The slug of a built-in system menu item cannot be modified.",
+    "invalidSlugFormat": "Custom menu item slug must contain 1 to 100 lowercase ASCII letters, digits, hyphens, or underscores."
+  },
+  "role": {
+    "invalidLandingTarget": "Invalid or inaccessible startup landing target.",
+    "landingEnforcedRequiresTarget": "Enforced landing requires a specific overview, workspace, or menu target.",
+    "landingTargetContextMismatch": "The selected startup landing target is not available in this role's context."
+  },
+  "account": {
+    "invalidStartupTarget": "The selected startup destination is invalid or unavailable in your current context.",
+    "startupPreferencesTooLarge": "Startup preferences exceed the maximum 4000-byte storage limit.",
+    "workspaceEntryEnforcedByRole": "This workspace's start page is enforced by an assigned role and cannot be overridden personally.",
+    "invalidWorkspaceEntryTarget": "The selected workspace start page is invalid or unavailable in your current context."
   }
 }

@@ -8,7 +8,15 @@
 /// </summary>
 public static class CompositionCycleGuard
 {
-    public static bool WouldCreateCycle(Guid resourceId, Guid proposedParentId, IReadOnlyList<Guid> proposedParentAncestorIds)
+    /// <summary>
+    /// Determines whether assigning <paramref name="proposedParentId"/> as the parent of
+    /// <paramref name="resourceId"/> would introduce a cycle.
+    /// </summary>
+    public static bool WouldCreateCycle(
+        Guid resourceId,
+        Guid proposedParentId,
+        IReadOnlyList<Guid> proposedParentAncestorIds
+    )
     {
         if (proposedParentId == resourceId)
         {

@@ -9,8 +9,15 @@ namespace Core.Application.Abstractions;
 public interface IScopeGrantResolver
 {
     /// <summary>
-    /// Returns the active (non-revoked, non-expired) granted scope for this admin+permission,
-    /// or null if no grant exists. Takes priority over RolePermission.ScopeOverride when present.
+    /// Returns the active (non-revoked, non-expired) grant for this admin+permission,
+    /// including its expiry, or null if no grant exists. Takes priority over
+    /// RolePermission.ScopeOverride when present.
     /// </summary>
-    Task<string?> GetActiveGrantScopeAsync(Guid adminId, string permissionCode, CancellationToken ct = default);
+    Task<ActiveScopeGrant?> GetActiveGrantAsync(
+        Guid adminId,
+        string permissionCode,
+        CancellationToken ct = default
+    );
 }
+
+public sealed record ActiveScopeGrant(string Scope, DateTime? ExpiresAt);

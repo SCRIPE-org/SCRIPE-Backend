@@ -17,7 +17,8 @@ namespace CustomFields.Infrastructure.Persistence.Configurations;
 /// (20260815235140_AddFieldDefinitionVersioningEntities.cs:279), and two distinct truncated
 /// names colliding is a PostgreSql-only migration failure.
 /// </summary>
-public sealed class EntityFieldValueOptionConfiguration : IEntityTypeConfiguration<EntityFieldValueOption>
+public sealed class EntityFieldValueOptionConfiguration
+    : IEntityTypeConfiguration<EntityFieldValueOption>
 {
     public void Configure(EntityTypeBuilder<EntityFieldValueOption> builder)
     {
@@ -32,7 +33,8 @@ public sealed class EntityFieldValueOptionConfiguration : IEntityTypeConfigurati
         // it also preserves DeleteCustomFieldCommandHandler's existing purge route, which
         // already depends on the FieldVersion -> EntityFieldValue cascade reaching everything
         // hanging off a deleted definition.
-        builder.HasOne(o => o.EntityFieldValueNavigation)
+        builder
+            .HasOne(o => o.EntityFieldValueNavigation)
             .WithMany()
             .HasForeignKey(o => o.EntityFieldValueId)
             .HasConstraintName("FK_EntityFieldValueOptions_EntityFieldValueId")
@@ -55,7 +57,8 @@ public sealed class EntityFieldValueOptionConfiguration : IEntityTypeConfigurati
         // sweep ever reaches a FieldOption with live child rows, this FK now raises a real
         // violation instead of silently cascading away value history -- the correct failure
         // mode for a required reference, per R1.
-        builder.HasOne(o => o.FieldOptionNavigation)
+        builder
+            .HasOne(o => o.FieldOptionNavigation)
             .WithMany()
             .HasForeignKey(o => o.FieldOptionId)
             .HasConstraintName("FK_EntityFieldValueOptions_FieldOptionId")
@@ -64,17 +67,18 @@ public sealed class EntityFieldValueOptionConfiguration : IEntityTypeConfigurati
 
         // One row per (parent value, selected option) -- also the app-level dedupe guard
         // against writing the same option twice for one MultiSelect value.
-        builder.HasIndex(o => new { o.EntityFieldValueId, o.FieldOptionId })
+        builder
+            .HasIndex(o => new { o.EntityFieldValueId, o.FieldOptionId })
             .IsUnique()
             .HasDatabaseName("IX_EntityFieldValueOptions_EntityFieldValueId_FieldOptionId");
 
         // Supports "is this option in use" checks, same reasoning as
         // EntityFieldValueConfiguration's non-unique ValueOptionId index.
-        builder.HasIndex(o => o.FieldOptionId)
+        builder
+            .HasIndex(o => o.FieldOptionId)
             .HasDatabaseName("IX_EntityFieldValueOptions_FieldOptionId");
 
         // Tenant-scoped query index (global tenant filter runs on every read).
-        builder.HasIndex(o => o.TenantId)
-            .HasDatabaseName("IX_EntityFieldValueOptions_TenantId");
+        builder.HasIndex(o => o.TenantId).HasDatabaseName("IX_EntityFieldValueOptions_TenantId");
     }
 }

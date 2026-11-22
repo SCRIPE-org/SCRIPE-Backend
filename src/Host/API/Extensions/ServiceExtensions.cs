@@ -1,4 +1,3 @@
-﻿
 using System.Text.Json.Serialization;
 using API.Serialization;
 using Asp.Versioning;
@@ -18,30 +17,42 @@ public static class ServiceExtensions
     )
     {
         // Configure Serilog with enrichment + optional Loki sink
-        builder.Host.UseSerilog((context, loggerConfig) =>
-        {
-            loggerConfig
-                .ReadFrom.Configuration(context.Configuration)
-                .Enrich.FromLogContext()
-                .Enrich.WithMachineName()
-                .Enrich.WithEnvironmentName()
-                .Enrich.WithProperty("Application", "SCRIPE");
-
-            // Loki sink — opt-in via configuration
-            var lokiUrl = context.Configuration["Loki:Url"];
-            if (!string.IsNullOrEmpty(lokiUrl))
+        builder.Host.UseSerilog(
+            (context, loggerConfig) =>
             {
-                loggerConfig.WriteTo.GrafanaLoki(
-                    lokiUrl,
-                    labels:
-                    [
-                        new LokiLabel { Key = "app", Value = "scripe" },
-                        new LokiLabel { Key = "environment", Value = context.HostingEnvironment.EnvironmentName },
-                    ],
-                    propertiesAsLabels: ["Application", "CorrelationId", "TenantId", "ModuleTag"]
-                );
+                loggerConfig
+                    .ReadFrom.Configuration(context.Configuration)
+                    .Enrich.FromLogContext()
+                    .Enrich.WithMachineName()
+                    .Enrich.WithEnvironmentName()
+                    .Enrich.WithProperty("Application", "SCRIPE");
+
+                // Loki sink — opt-in via configuration
+                var lokiUrl = context.Configuration["Loki:Url"];
+                if (!string.IsNullOrEmpty(lokiUrl))
+                {
+                    loggerConfig.WriteTo.GrafanaLoki(
+                        lokiUrl,
+                        labels:
+                        [
+                            new LokiLabel { Key = "app", Value = "scripe" },
+                            new LokiLabel
+                            {
+                                Key = "environment",
+                                Value = context.HostingEnvironment.EnvironmentName,
+                            },
+                        ],
+                        propertiesAsLabels:
+                        [
+                            "Application",
+                            "CorrelationId",
+                            "TenantId",
+                            "ModuleTag",
+                        ]
+                    );
+                }
             }
-        });
+        );
 
         // Add basic API services — serialize enums as strings (e.g. "User" not 0),
         // and ALL response properties as camelCase (the frontend TypeScript contracts are camelCase
@@ -53,6 +64,7 @@ public static class ServiceExtensions
             .AddControllers(options =>
             {
                 options.Filters.Add<API.Filters.RestrictedFieldsAuthorizationFilter>();
+                options.Filters.Add<API.Filters.IdempotencyResultFilter>();
                 options.Filters.Add<Core.Infrastructure.Security.InternalServiceOnlyFilter>();
                 options.Conventions.Add(
                     new Microsoft.AspNetCore.Mvc.ApplicationModels.RouteTokenTransformerConvention(
@@ -66,9 +78,14 @@ public static class ServiceExtensions
                 // own CamelCase attribute only covers the explicitly-listed hot-path DTOs; this
                 // policy is the fallback for every other response type the source generator does not
                 // own.
-                options.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
+                options.JsonSerializerOptions.PropertyNamingPolicy = System
+                    .Text
+                    .Json
+                    .JsonNamingPolicy
+                    .CamelCase;
                 options.JsonSerializerOptions.Converters.Add(
-                    new CustomFields.Application.DTOs.CustomFieldScopeJsonConverter());
+                    new CustomFields.Application.DTOs.CustomFieldScopeJsonConverter()
+                );
                 options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
                 // P1.9: Register source-generated serialization metadata for hot DTOs
                 options.JsonSerializerOptions.TypeInfoResolverChain.Insert(
@@ -81,7 +98,9 @@ public static class ServiceExtensions
         // - Monolith (no env var): all controllers load
         // - Gateway: no controllers (YARP proxy only)
         // - Identity/Inventory/Orders: only that module's controllers (or mapped ServerRoles)
-        mvcBuilder.PartManager.FeatureProviders.Add(new ModuleControllerFeatureProvider(builder.Configuration));
+        mvcBuilder.PartManager.FeatureProviders.Add(
+            new ModuleControllerFeatureProvider(builder.Configuration)
+        );
         services.AddEndpointsApiExplorer();
 
         // API Versioning

@@ -21,13 +21,17 @@ public class HttpPermissionReader : IPermissionReader
         _httpClient = httpClient;
     }
 
-    public async Task<IReadOnlyList<Guid>> GetPermissionIdsByModuleAsync(string requiredModule, CancellationToken ct = default)
+    public async Task<IReadOnlyList<Guid>> GetPermissionIdsByModuleAsync(
+        string requiredModule,
+        CancellationToken ct = default
+    )
     {
         try
         {
             var response = await _httpClient.GetFromJsonAsync<List<Guid>>(
                 $"api/v1/Permissions/internal/by-module/{Uri.EscapeDataString(requiredModule)}",
-                ct);
+                ct
+            );
             return response ?? new List<Guid>();
         }
         catch
@@ -36,18 +40,24 @@ public class HttpPermissionReader : IPermissionReader
         }
     }
 
-    public async Task<IReadOnlyList<Guid>> GetPermissionIdsByModulesAsync(IEnumerable<string> requiredModules, CancellationToken ct = default)
+    public async Task<IReadOnlyList<Guid>> GetPermissionIdsByModulesAsync(
+        IEnumerable<string> requiredModules,
+        CancellationToken ct = default
+    )
     {
         try
         {
             var response = await _httpClient.PostAsJsonAsync(
                 "api/v1/Permissions/internal/by-modules",
                 requiredModules,
-                ct);
+                ct
+            );
 
             if (response.IsSuccessStatusCode)
             {
-                var result = await response.Content.ReadFromJsonAsync<List<Guid>>(cancellationToken: ct);
+                var result = await response.Content.ReadFromJsonAsync<List<Guid>>(
+                    cancellationToken: ct
+                );
                 return result ?? new List<Guid>();
             }
         }

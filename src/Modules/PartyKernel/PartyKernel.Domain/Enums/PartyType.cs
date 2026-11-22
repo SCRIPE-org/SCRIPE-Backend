@@ -6,5 +6,5 @@
 public enum PartyType
 {
     Person = 0,
-    Organization = 1
+    Organization = 1,
 }

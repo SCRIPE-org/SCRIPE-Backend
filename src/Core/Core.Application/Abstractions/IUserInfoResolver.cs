@@ -23,7 +23,10 @@ public interface IUserInfoResolver
     /// Returns a dictionary keyed by UserId; missing users are omitted.
     /// Optimized for N+1 avoidance in paginated list queries.
     /// </summary>
-    Task<Dictionary<Guid, UserBasicInfo>> GetByIdsAsync(IEnumerable<Guid> userIds, CancellationToken ct = default);
+    Task<Dictionary<Guid, UserBasicInfo>> GetByIdsAsync(
+        IEnumerable<Guid> userIds,
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>
@@ -31,7 +34,4 @@ public interface IUserInfoResolver
 /// cross-module consumers (subscriptions, billing, audit) actually need.
 /// No sensitive data (password hashes, tokens, etc.) is exposed.
 /// </summary>
-public record UserBasicInfo(
-    string Name,
-    string Email
-);
+public record UserBasicInfo(string Name, string Email);

@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -13,7 +13,8 @@ namespace Identity.Application.Commands.Admin;
 /// <summary>
 /// Handler for ChangeAdminPasswordCommand
 /// </summary>
-public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAdminPasswordCommand, Result>
+public sealed class ChangeAdminPasswordCommandHandler
+    : IRequestHandler<ChangeAdminPasswordCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -24,11 +25,16 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
     private readonly IAuditService _auditService;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAccountRevocationCache _revocationCache;
+    private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions;
     private readonly IEmailSender _emailSender;
     private readonly ILogger<ChangeAdminPasswordCommandHandler> _logger;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly INotificationService? _notificationService;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ChangeAdminPasswordCommandHandler"/> class.
+    /// </summary>
     public ChangeAdminPasswordCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
@@ -39,10 +45,12 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
         IAuditService auditService,
         IRefreshTokenRepository refreshTokenRepository,
         IAccountRevocationCache revocationCache,
+        IAuditHubSubscriptionRegistry auditHubSubscriptions,
         IEmailSender emailSender,
         ILogger<ChangeAdminPasswordCommandHandler> logger,
         ILocalizer localizer,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        INotificationService? notificationService = null
     )
     {
         _adminRepository = adminRepository;
@@ -58,8 +66,13 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
         _logger = logger;
         _l = localizer;
         _currentUser = currentUser;
+        _auditHubSubscriptions = auditHubSubscriptions;
+        _notificationService = notificationService;
     }
 
+    /// <summary>
+    /// Handles the change admin password operation.
+    /// </summary>
     public async Task<Result> Handle(ChangeAdminPasswordCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.AdminId);
@@ -179,12 +192,13 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
         admin.AdminRoles = [];
         _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);
+        _auditHubSubscriptions.RequestAdminRevocation(admin.Id);
 
         // Revoking the refresh token alone doesn't touch any access token this admin's other
         // devices already hold — it would otherwise stay valid for its full remaining lifetime.
         // Mark the account so the next request with that token is rejected outright, mirroring
         // AdminResetPasswordWithOtpCommandHandler / ResetPasswordWithOtpCommandHandler.
-        _revocationCache.MarkRevoked(admin.Id);
+        await _revocationCache.MarkRevokedAsync(admin.Id, ct);
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.PasswordChanged,
@@ -199,19 +213,47 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
         // other password-change paths.
         try
         {
-            await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
-                admin.Email,
-                "PasswordChanged",
-                new Dictionary<string, string>
-                {
-                    { "UserName", admin.FirstName ?? admin.Username }
-                },
-                ct
-            );
+            await _emailSender
+                .ForRole(EmailSenderRole.Auth)
+                .SendTemplatedEmailAsync(
+                    admin.Email,
+                    "PasswordChanged",
+                    new Dictionary<string, string>
+                    {
+                        { "UserName", admin.FirstName ?? admin.Username },
+                    },
+                    ct
+                );
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to send admin password-changed notification email");
+        }
+
+        if (_notificationService is not null)
+        {
+            try
+            {
+                await _notificationService.SendAsync(
+                    "Administrative Password Rotated",
+                    "Your enterprise administrative password was changed and all prior sessions were revoked.",
+                    Core.Domain.Enums.NotificationType.Warning,
+                    Core.Domain.Enums.NotificationTarget.User,
+                    userId: admin.Id,
+                    tenantId: _currentUser.TenantId,
+                    category: Core.Domain.Enums.NotificationCategory.Security,
+                    actionUrl: "/account/security",
+                    ct: ct
+                );
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Post-commit password rotation notification failed for admin {AdminId}.",
+                    admin.Id
+                );
+            }
         }
 
         return Result.Success();

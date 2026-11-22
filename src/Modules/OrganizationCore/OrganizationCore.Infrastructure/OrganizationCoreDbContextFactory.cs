@@ -1,29 +1,32 @@
 ﻿using Core.Infrastructure.Database;
-using OrganizationCore.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;
+using OrganizationCore.Infrastructure.Persistence;
 
 namespace OrganizationCore.Infrastructure;
 
 /// <summary>
 /// Base Design-time factory for OrganizationCore Module DbContexts.
 /// </summary>
-public abstract class BaseOrganizationCoreDbContextFactory<TContext> : IDesignTimeDbContextFactory<TContext>
-            where TContext : DbContext
+public abstract class BaseOrganizationCoreDbContextFactory<TContext>
+    : IDesignTimeDbContextFactory<TContext>
+    where TContext : DbContext
 {
     protected abstract string ProviderName { get; }
 
     public TContext CreateDbContext(string[] args)
     {
-        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
-        var isLocalOrDev = !environment.Equals("Production", StringComparison.OrdinalIgnoreCase) &&
-                           !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
+        var environment =
+            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
+        var isLocalOrDev =
+            !environment.Equals("Production", StringComparison.OrdinalIgnoreCase)
+            && !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
 
         var hostDir = FindHostDirectory();
         var builder = new ConfigurationBuilder()
             .SetBasePath(hostDir)
-            .AddJsonFile("appsettings.json", optional: false)
+            .AddJsonFile("appsettings.json", optional: true)
             .AddJsonFile($"appsettings.{environment}.json", optional: true);
 
         if (isLocalOrDev)
@@ -36,8 +39,10 @@ public abstract class BaseOrganizationCoreDbContextFactory<TContext> : IDesignTi
 
             if (hasDevEnv || hasLocalEnv)
             {
-                if (hasDevEnv) builder.LoadDotEnvFile(hostDir, devEnvFile);
-                if (hasLocalEnv) builder.LoadDotEnvFile(hostDir, ".env.local");
+                if (hasDevEnv)
+                    builder.LoadDotEnvFile(hostDir, devEnvFile);
+                if (hasLocalEnv)
+                    builder.LoadDotEnvFile(hostDir, ".env.local");
             }
             else
             {
@@ -46,7 +51,8 @@ public abstract class BaseOrganizationCoreDbContextFactory<TContext> : IDesignTi
         }
         else
         {
-            builder.LoadDotEnvFile(hostDir, ".env")
+            builder
+                .LoadDotEnvFile(hostDir, ".env")
                 .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
         }
 
@@ -57,7 +63,8 @@ public abstract class BaseOrganizationCoreDbContextFactory<TContext> : IDesignTi
 
         if (string.IsNullOrEmpty(databaseOptions.ConnectionString))
         {
-            databaseOptions.ConnectionString = configuration.GetConnectionString("DefaultConnection") ?? "";
+            databaseOptions.ConnectionString =
+                configuration.GetConnectionString("DefaultConnection") ?? "";
         }
 
         var connectionString = databaseOptions.GetConnectionString("OrganizationCore");
@@ -68,7 +75,7 @@ public abstract class BaseOrganizationCoreDbContextFactory<TContext> : IDesignTi
             {
                 "Oracle" => "Data Source=localhost;User Id=dummy;Password=dummy",
                 "PostgreSql" => "Host=localhost;Database=dummy",
-                _ => "Server=localhost;Database=dummy"
+                _ => "Server=localhost;Database=dummy",
             };
         }
 
@@ -86,12 +93,19 @@ public abstract class BaseOrganizationCoreDbContextFactory<TContext> : IDesignTi
 
         ConfigureOptions(optionsBuilder, connectionString);
 
-        return (TContext)Activator.CreateInstance(typeof(TContext), optionsBuilder.Options, resolvedOptions,
-        null)!;
+        return (TContext)
+            Activator.CreateInstance(
+                typeof(TContext),
+                optionsBuilder.Options,
+                resolvedOptions,
+                null
+            )!;
     }
 
-    protected abstract void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string
-    connectionString);
+    protected abstract void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    );
 
     private static string FindHostDirectory()
     {
@@ -124,50 +138,71 @@ public abstract class BaseOrganizationCoreDbContextFactory<TContext> : IDesignTi
 /// <summary>
 /// Represents the SqlServerOrganizationCoreDbContextFactory type.
 /// </summary>
-public class SqlServerOrganizationCoreDbContextFactory : BaseOrganizationCoreDbContextFactory
-<SqlServerOrganizationCoreDbContext>
+public class SqlServerOrganizationCoreDbContextFactory
+    : BaseOrganizationCoreDbContextFactory<SqlServerOrganizationCoreDbContext>
 {
     protected override string ProviderName => DatabaseProvider.SqlServer.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string
-    connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseSqlServer(connectionString, o =>
-        o.MigrationsAssembly(typeof(SqlServerOrganizationCoreDbContext).Assembly.GetName().Name));
+        optionsBuilder.UseSqlServer(
+            connectionString,
+            o =>
+                o.MigrationsAssembly(
+                    typeof(SqlServerOrganizationCoreDbContext).Assembly.GetName().Name
+                )
+        );
     }
 }
 
 /// <summary>
 /// Represents the OracleOrganizationCoreDbContextFactory type.
 /// </summary>
-public class OracleOrganizationCoreDbContextFactory : BaseOrganizationCoreDbContextFactory
-<OracleOrganizationCoreDbContext>
+public class OracleOrganizationCoreDbContextFactory
+    : BaseOrganizationCoreDbContextFactory<OracleOrganizationCoreDbContext>
 {
     protected override string ProviderName => DatabaseProvider.Oracle.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string
-    connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseOracle(connectionString, o =>
-        {
-            o.MigrationsAssembly(typeof(OracleOrganizationCoreDbContext).Assembly.GetName().Name);
-            o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
-        });
+        optionsBuilder.UseOracle(
+            connectionString,
+            o =>
+            {
+                o.MigrationsAssembly(
+                    typeof(OracleOrganizationCoreDbContext).Assembly.GetName().Name
+                );
+                o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
+            }
+        );
     }
 }
 
 /// <summary>
 /// Represents the PostgreSqlOrganizationCoreDbContextFactory type.
 /// </summary>
-public class PostgreSqlOrganizationCoreDbContextFactory :
-BaseOrganizationCoreDbContextFactory<PostgreSqlOrganizationCoreDbContext>
+public class PostgreSqlOrganizationCoreDbContextFactory
+    : BaseOrganizationCoreDbContextFactory<PostgreSqlOrganizationCoreDbContext>
 {
     protected override string ProviderName => DatabaseProvider.PostgreSql.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder,
-    string connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseNpgsql(connectionString, o =>
-        o.MigrationsAssembly(typeof(PostgreSqlOrganizationCoreDbContext).Assembly.GetName().Name));
+        optionsBuilder.UseNpgsql(
+            connectionString,
+            o =>
+                o.MigrationsAssembly(
+                    typeof(PostgreSqlOrganizationCoreDbContext).Assembly.GetName().Name
+                )
+        );
     }
 }

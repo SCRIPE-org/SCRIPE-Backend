@@ -1,11 +1,12 @@
-
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Identity.Application.Commands.Passkey;
 using Identity.Application.DTOs.Auth;
-using AstraFlow.Mediator;
+using Identity.Application.Queries.Passkey;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -32,10 +33,13 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth/passkeys")]
 [BelongsToModule("Auth")]
-public class PasskeyController : ControllerBase
+public sealed class PasskeyController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="PasskeyController"/>.
+    /// </summary>
     public PasskeyController(ISender mediator) => _mediator = mediator;
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -46,45 +50,53 @@ public class PasskeyController : ControllerBase
     /// Begin passkey registration. Returns options for navigator.credentials.create().
     /// </summary>
     [HttpPost("registration/begin")]
-    [Authorize]
+    [AdminOnly]
     [ProducesResponseType(typeof(PasskeyRegistrationOptions), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> BeginRegistration(
         [FromBody] BeginPasskeyRegistrationRequest? body,
-        CancellationToken ct)
+        [FromHeader(Name = "X-Sudo-Token")] string? sudoToken = null,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(
-            new BeginPasskeyRegistrationCommand(body?.DeviceName),
-            ct);
+            new BeginPasskeyRegistrationCommand(body?.DeviceName, body?.Mode, sudoToken),
+            ct
+        );
 
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        return Ok(result.Value);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
     /// Complete passkey registration. Verifies attestation and stores credential.
     /// </summary>
     [HttpPost("registration/complete")]
-    [Authorize]
+    [AdminOnly]
     [ProducesResponseType(typeof(PasskeyRegistrationResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CompleteRegistration(
         [FromBody] CompletePasskeyRegistrationRequest body,
-        CancellationToken ct)
+        [FromHeader(Name = "X-Sudo-Token")] string? sudoToken = null,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(
             new CompletePasskeyRegistrationCommand(
                 body.AttestationObjectBase64,
                 body.ClientDataJsonBase64,
                 body.DeviceName,
-                body.Transports),
-            ct);
+                body.Transports,
+                body.ClientExtensionResults,
+                body.ChallengeToken,
+                body.AttestationMode,
+                body.CredentialIdBase64,
+                sudoToken
+            ),
+            ct
+        );
 
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        return Ok(result.Value);
+        return this.ToIdempotentOkResult(result);
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -100,16 +112,15 @@ public class PasskeyController : ControllerBase
     [ProducesResponseType(typeof(PasskeyAuthenticationOptions), StatusCodes.Status200OK)]
     public async Task<IActionResult> BeginAuthentication(
         [FromBody] BeginPasskeyAuthenticationRequest body,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var result = await _mediator.Send(
             new BeginPasskeyAuthenticationCommand(body.Identifier, body.TenantId),
-            ct);
+            ct
+        );
 
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        return Ok(result.Value);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -124,7 +135,8 @@ public class PasskeyController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> VerifyAuthentication(
         [FromBody] VerifyPasskeyAuthenticationRequest body,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
 
@@ -137,13 +149,73 @@ public class PasskeyController : ControllerBase
                 body.UserHandleBase64,
                 body.TenantId,
                 body.DeviceInfo,
-                ip),
-            ct);
+                ip,
+                body.ClientExtensionResults,
+                body.ChallengeToken
+            ),
+            ct
+        );
 
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
+    }
 
-        return Ok(result.Value);
+    // ═══════════════════════════════════════════════════════════════════════
+    // Step-up Biometric Sudo Mode
+    // ═══════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Begin an authenticated Sudo passkey assertion ceremony strictly bound to the
+    /// caller's administrator identity and the <c>sudo</c> ceremony type.
+    /// </summary>
+    [HttpPost("sudo/begin")]
+    [AdminOnly]
+    [EnableRateLimiting("passkey-auth")]
+    [ProducesResponseType(typeof(PasskeyAuthenticationOptions), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> BeginSudoChallenge(CancellationToken ct)
+    {
+        var result = await _mediator.Send(
+            new Identity.Application.Commands.Auth.BeginSudoPasskeyCommand(),
+            ct
+        );
+        return this.ToIdempotentOkResult(result);
+    }
+
+    /// <summary>
+    /// Biometric Sudo Mode step-up verification.
+    /// Re-authenticates the current user using WebAuthn user verification (biometrics)
+    /// to issue a short-lived sudo mode authorization ticket.
+    /// </summary>
+    [HttpPost("sudo-verify")]
+    [AdminOnly]
+    [EnableRateLimiting("passkey-auth")]
+    [ProducesResponseType(typeof(SudoVerifyResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> SudoVerify(
+        [FromBody] BiometricSudoVerifyRequest body,
+        CancellationToken ct
+    )
+    {
+        var result = await _mediator.Send(
+            new BiometricSudoVerifyCommand(
+                body.CredentialIdBase64,
+                body.AuthenticatorDataBase64,
+                body.ClientDataJsonBase64,
+                body.SignatureBase64,
+                body.ClientExtensionResults,
+                body.ChallengeToken,
+                body.UserHandleBase64
+            ),
+            ct
+        );
+
+        if (result.IsSuccess && HttpContext is not null)
+        {
+            Response.SetSudoCookie(HttpContext, result.Value.SudoToken, result.Value.ExpiresAt);
+        }
+
+        return this.ToIdempotentOkResult(result);
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -154,52 +226,58 @@ public class PasskeyController : ControllerBase
     /// List all passkeys for the authenticated admin.
     /// </summary>
     [HttpGet]
-    [Authorize]
-    [ProducesResponseType(typeof(List<PasskeyListResponse>), StatusCodes.Status200OK)]
+    [AdminOnly]
+    [ProducesResponseType(typeof(IReadOnlyList<PasskeyListResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> ListPasskeys(CancellationToken ct)
     {
-        // ListPasskeysQuery : IQuery<List<PasskeyListResponse>> returns the list
-        // directly (not Result-wrapped) -- Ok(result) here is correct as-is.
         var result = await _mediator.Send(new ListPasskeysQuery(), ct);
-        return Ok(result);
+
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
+
+        return Ok(result.Value);
     }
 
     /// <summary>
     /// Remove a passkey.
     /// </summary>
     [HttpDelete("{id}")]
-    [Authorize]
+    [AdminOnly]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> RemovePasskey(Guid id, CancellationToken ct)
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> RemovePasskey(
+        string id,
+        [FromHeader(Name = "X-Sudo-Token")] string? sudoToken,
+        CancellationToken ct
+    )
     {
-        var result = await _mediator.Send(new RemovePasskeyCommand(id), ct);
+        var result = await _mediator.Send(new RemovePasskeyCommand(id, sudoToken), ct);
 
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        return Ok();
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
     /// Rename a passkey.
     /// </summary>
     [HttpPatch("{id}/name")]
-    [Authorize]
+    [AdminOnly]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RenamePasskey(
-        Guid id,
+        string id,
         [FromBody] RenamePasskeyRequest body,
-        CancellationToken ct)
+        [FromHeader(Name = "X-Sudo-Token")] string? sudoToken,
+        CancellationToken ct
+    )
     {
         var result = await _mediator.Send(
-            new RenamePasskeyCommand(id, body.NewName),
-            ct);
+            new RenamePasskeyCommand(id, body.NewName, sudoToken),
+            ct
+        );
 
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        return Ok();
+        return this.ToIdempotentOkResult(result);
     }
 }

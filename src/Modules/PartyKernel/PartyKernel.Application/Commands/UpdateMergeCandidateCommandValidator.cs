@@ -5,7 +5,8 @@ namespace PartyKernel.Application.Commands;
 /// <summary>
 /// Validator for UpdateMergeCandidateCommand.
 /// </summary>
-public sealed class UpdateMergeCandidateCommandValidator : AbstractValidator<UpdateMergeCandidateCommand>
+public sealed class UpdateMergeCandidateCommandValidator
+    : AbstractValidator<UpdateMergeCandidateCommand>
 {
     public UpdateMergeCandidateCommandValidator()
     {

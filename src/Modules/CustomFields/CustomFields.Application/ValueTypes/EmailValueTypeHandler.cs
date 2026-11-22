@@ -42,12 +42,14 @@ public sealed class EmailValueTypeHandler : IValueTypeHandler
     /// badge variants are not required to be unique (DateTime reused Date's
     /// "warning", MultiSelect reused Select's "default").
     /// </summary>
-    public ValueTypeDescriptor Descriptor => new(
-        LabelKey: "customField.valueTypes.email",
-        BadgeVariant: "secondary",
-        HasPlaceholder: true,
-        HasOptions: false,
-        FieldConfigType: "email");
+    public ValueTypeDescriptor Descriptor =>
+        new(
+            LabelKey: "customField.valueTypes.email",
+            BadgeVariant: "secondary",
+            HasPlaceholder: true,
+            HasOptions: false,
+            FieldConfigType: "email"
+        );
 
     public (object?, bool) Parse(object? raw) => ValueTypeParsing.ExtractScalar(raw);
 
@@ -92,15 +94,19 @@ public sealed class EmailValueTypeHandler : IValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.MaxLength,
-                _l["customFields.values.emailTooLong",
-                    new { key = definition.Key, max = MaxEmailLength }]);
+                _l[
+                    "customFields.values.emailTooLong",
+                    new { key = definition.Key, max = MaxEmailLength }
+                ]
+            );
         }
 
         if (!IsValidEmail(trimmed))
         {
             return Error.Validation(
                 ErrorCodes.InvalidEmail,
-                _l["customFields.values.emailInvalid", new { key = definition.Key }]);
+                _l["customFields.values.emailInvalid", new { key = definition.Key }]
+            );
         }
 
         return trimmed;

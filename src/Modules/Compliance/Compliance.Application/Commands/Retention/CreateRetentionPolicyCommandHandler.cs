@@ -72,7 +72,10 @@ public sealed class CreateRetentionPolicyCommandHandler(
                         x => x.TenantId == tenantId && !x.IsDeleted,
                         cancellationToken
                     );
-                    var currentCount = policies.Select(x => x.RegulationProfileId).Distinct().Count();
+                    var currentCount = policies
+                        .Select(x => x.RegulationProfileId)
+                        .Distinct()
+                        .Count();
 
                     if (currentCount >= maxRegulations)
                     {

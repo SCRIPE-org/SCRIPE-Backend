@@ -18,7 +18,8 @@ public class AppReviewReplyConfiguration : IEntityTypeConfiguration<AppReviewRep
 
         builder.Property(x => x.Content).HasMaxLength(2000).IsRequired();
 
-        builder.HasOne(x => x.AppReview)
+        builder
+            .HasOne(x => x.AppReview)
             .WithOne(x => x.Reply)
             .HasForeignKey<AppReviewReply>(x => x.AppReviewId)
             .OnDelete(DeleteBehavior.Cascade);

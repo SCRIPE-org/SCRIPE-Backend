@@ -26,7 +26,8 @@ public sealed class FieldVersionConfiguration : IEntityTypeConfiguration<FieldVe
 
         // Same module and DbContext, so a real FK is legal here -- same
         // Cascade convention as CustomFieldValueConfiguration's FK to CustomField.
-        builder.HasOne(v => v.FieldDefinitionNavigation)
+        builder
+            .HasOne(v => v.FieldDefinitionNavigation)
             .WithMany()
             .HasForeignKey(v => v.FieldDefinitionId)
             .OnDelete(DeleteBehavior.Cascade)
@@ -38,7 +39,8 @@ public sealed class FieldVersionConfiguration : IEntityTypeConfiguration<FieldVe
         // Server error 1785 that EntityFieldValueOptionConfiguration documents at length. Deleting a
         // set version that fields are still bound to is refused by the database, which is the
         // correct outcome -- unbinding is an explicit admin action, not a side effect.
-        builder.HasOne<OptionSetVersion>()
+        builder
+            .HasOne<OptionSetVersion>()
             .WithMany()
             .HasForeignKey(v => v.OptionSetVersionId)
             .OnDelete(DeleteBehavior.NoAction);

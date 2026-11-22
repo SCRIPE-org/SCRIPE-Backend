@@ -5,8 +5,8 @@ using System.Threading.Tasks;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Domain.Enums;
 using Core.Application.Helpers;
+using Core.Domain.Enums;
 using Entitlements.Application.Commands.Subscriptions.AssignEditionSelfService;
 using Entitlements.Application.Commands.Subscriptions.CancelPendingSignupCheckout;
 using Identity.Application.Commands.Signup;
@@ -48,11 +48,15 @@ public sealed class ChangePlanSagaCommandHandler(
 ) : IRequestHandler<ChangePlanSagaCommand, Result<ChangePlanSagaResult>>
 {
     public async Task<Result<ChangePlanSagaResult>> Handle(
-        ChangePlanSagaCommand command, CancellationToken ct)
+        ChangePlanSagaCommand command,
+        CancellationToken ct
+    )
     {
         // â”€â”€ 1. Reset the Identity session â”€â”€
         var prepareResult = await mediator.Send(
-            new PrepareChangePlanCommand(command.SignupRef), ct);
+            new PrepareChangePlanCommand(command.SignupRef),
+            ct
+        );
 
         if (!prepareResult.IsSuccess)
             return Result.Failure<ChangePlanSagaResult>(prepareResult.Error);
@@ -60,11 +64,18 @@ public sealed class ChangePlanSagaCommandHandler(
         var prep = prepareResult.Value;
 
         // â”€â”€ 2. Cancel old Entitlements sub + Stripe session (best-effort) â”€â”€
-        if (!string.IsNullOrEmpty(prep.SubscriptionId) || !string.IsNullOrEmpty(prep.OldCheckoutSessionId))
+        if (
+            !string.IsNullOrEmpty(prep.SubscriptionId)
+            || !string.IsNullOrEmpty(prep.OldCheckoutSessionId)
+        )
         {
             await mediator.Send(
-                new CancelPendingSignupCheckoutCommand(prep.SubscriptionId, prep.OldCheckoutSessionId),
-                ct);
+                new CancelPendingSignupCheckoutCommand(
+                    prep.SubscriptionId,
+                    prep.OldCheckoutSessionId
+                ),
+                ct
+            );
         }
 
         // â”€â”€ 3. Resolve country code and checkout mode for the new edition â”€â”€
@@ -85,29 +96,48 @@ public sealed class ChangePlanSagaCommandHandler(
         var expectedCurrency = CountryCurrencyMap.Resolve(country);
         var currency = expectedCurrency.ToString();
 
-        if (!string.IsNullOrWhiteSpace(command.SubmittedCurrency) && !string.Equals(command.SubmittedCurrency, currency, StringComparison.OrdinalIgnoreCase))
+        if (
+            !string.IsNullOrWhiteSpace(command.SubmittedCurrency)
+            && !string.Equals(
+                command.SubmittedCurrency,
+                currency,
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
         {
-            logger.LogWarning("ChangePlanSaga: Currency mismatch. Submitted: {Submitted}, Locked: {Locked} for Country: {Country}. Enforcing locked currency.", command.SubmittedCurrency, currency, country);
+            logger.LogWarning(
+                "ChangePlanSaga: Currency mismatch. Submitted: {Submitted}, Locked: {Locked} for Country: {Country}. Enforcing locked currency.",
+                command.SubmittedCurrency,
+                currency,
+                country
+            );
         }
 
         try
         {
             var editions = await editionProvider.GetPublicEditionsAsync(null, currency, "en", ct);
             var matchingEdition = editions?.FirstOrDefault(e =>
-                e.Id.Equals(command.NewEditionId, StringComparison.OrdinalIgnoreCase));
+                e.Id.Equals(command.NewEditionId, StringComparison.OrdinalIgnoreCase)
+            );
             if (matchingEdition != null)
                 checkoutMode = matchingEdition.CheckoutMode?.ToLowerInvariant() ?? "checkout";
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex,
+            logger.LogWarning(
+                ex,
                 "ChangePlanSaga: failed to resolve checkout mode for edition {EditionId}; defaulting to 'checkout'",
-                command.NewEditionId);
+                command.NewEditionId
+            );
         }
 
         if (checkoutMode is "free" or "contact-sales")
             return Result.Failure<ChangePlanSagaResult>(
-                Error.Validation("invalid_edition", "This edition cannot be selected via change-plan. Use register or contact-sales."));
+                Error.Validation(
+                    "invalid_edition",
+                    "This edition cannot be selected via change-plan. Use register or contact-sales."
+                )
+            );
 
         // â”€â”€ 4. Create new Entitlements subscription + Stripe session â”€â”€
         var assignResult = await mediator.Send(
@@ -118,25 +148,38 @@ public sealed class ChangePlanSagaCommandHandler(
                 BillingCycle: command.BillingCycle,
                 CheckoutMode: checkoutMode,
                 CustomerEmail: prep.CustomerEmail
-            ), ct);
+            ),
+            ct
+        );
 
         if (!assignResult.IsSuccess)
         {
             logger.LogError(
                 "ChangePlanSaga: edition assignment failed for tenant {TenantId}: {Error}",
-                prep.TenantId, assignResult.Error.Message);
+                prep.TenantId,
+                assignResult.Error.Message
+            );
             return Result.Failure<ChangePlanSagaResult>(
-                Error.Problem("checkout_init_failed", "Unable to initialize checkout. Please try again in a few moments."));
+                Error.Problem(
+                    "checkout_init_failed",
+                    "Unable to initialize checkout. Please try again in a few moments."
+                )
+            );
         }
 
         var assign = assignResult.Value;
-        if (string.IsNullOrEmpty(assign.CheckoutUrl) || string.IsNullOrEmpty(assign.CheckoutSessionId))
+        if (
+            string.IsNullOrEmpty(assign.CheckoutUrl)
+            || string.IsNullOrEmpty(assign.CheckoutSessionId)
+        )
         {
             logger.LogError(
                 "ChangePlanSaga: assign succeeded but returned no checkout URL for tenant {TenantId}.",
-                prep.TenantId);
+                prep.TenantId
+            );
             return Result.Failure<ChangePlanSagaResult>(
-                Error.Problem("checkout_init_failed", "Unable to initialize checkout."));
+                Error.Problem("checkout_init_failed", "Unable to initialize checkout.")
+            );
         }
 
         // â”€â”€ 5. Attach new checkout to the SignupSession â”€â”€
@@ -147,21 +190,33 @@ public sealed class ChangePlanSagaCommandHandler(
                 SubscriptionId: assign.SubscriptionId,
                 BillingCycle: command.BillingCycle,
                 Currency: currency
-            ), ct);
+            ),
+            ct
+        );
 
         if (!attachResult.IsSuccess)
         {
             logger.LogError(
                 "ChangePlanSaga: failed to attach checkout {SessionId} to session: {Error}",
-                assign.CheckoutSessionId, attachResult.Error.Message);
+                assign.CheckoutSessionId,
+                attachResult.Error.Message
+            );
 
             // Compensate: cancel the just-created subscription + session
             await mediator.Send(
-                new CancelPendingSignupCheckoutCommand(assign.SubscriptionId, assign.CheckoutSessionId),
-                ct);
+                new CancelPendingSignupCheckoutCommand(
+                    assign.SubscriptionId,
+                    assign.CheckoutSessionId
+                ),
+                ct
+            );
 
             return Result.Failure<ChangePlanSagaResult>(
-                Error.Problem("checkout_init_failed", "Unable to complete plan change. Please try again."));
+                Error.Problem(
+                    "checkout_init_failed",
+                    "Unable to complete plan change. Please try again."
+                )
+            );
         }
 
         return Result<ChangePlanSagaResult>.Success(new ChangePlanSagaResult(assign.CheckoutUrl));

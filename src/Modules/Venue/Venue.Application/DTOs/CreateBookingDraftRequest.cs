@@ -1,11 +1,8 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Venue.Application.DTOs;
 
-/// <summary>Request DTO for T01; the optional key preserves legacy clients while enabling durable replay for keyed callers.</summary>
-/// <summary>
-/// Represents the CreateBookingDraftRequest type.
-/// </summary>
+/// <summary>Request DTO for T01 reservation draft creation.</summary>
 public sealed record CreateBookingDraftRequest(
     [Required] string ResourceId,
     [Required] string CustomerPartyId,
@@ -13,6 +10,5 @@ public sealed record CreateBookingDraftRequest(
     string? PayerPartyId,
     DateTime RequestedStartUtc,
     DateTime RequestedEndUtc,
-    int Quantity,
-    string? IdempotencyKey = null
+    int Quantity
 );

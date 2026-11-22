@@ -1,8 +1,9 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Application.Features.Html;
+using Core.Application.Idempotency;
+using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
@@ -28,8 +29,9 @@ public sealed record SendBulkEmailCommand(
     List<string>? Cc = null,
     List<string>? Bcc = null,
     string? SignatureHtml = null
-) : ICommand<List<string>>, IRequireFeature
+) : ICommand<List<string>>, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Communication.BulkEmails.Enabled";
 }
 

@@ -1,8 +1,8 @@
-﻿using Entitlements.Application.Queries.Subscriptions.GetDowngradeImpact;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Queries.Subscriptions.GetDowngradeImpact;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Subscriptions.GetDowngradeImpact;
@@ -34,9 +34,12 @@ public sealed class GetDowngradeImpactQueryHandler
         var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
         var decryptedEditionId = _idEncryption.TryDecrypt(request.TargetEditionId);
 
-        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty ||
-
-            decryptedEditionId is null || decryptedEditionId == Guid.Empty)
+        if (
+            decryptedTenantId is null
+            || decryptedTenantId == Guid.Empty
+            || decryptedEditionId is null
+            || decryptedEditionId == Guid.Empty
+        )
             return Error.NotFound("ENTITY_INVALID_ID", "Invalid tenant or edition ID.");
 
         var tenantId = decryptedTenantId.Value;

@@ -68,7 +68,9 @@ public static class OptionResolution
     /// above returning null in that same race).
     /// </summary>
     public static IReadOnlyList<(Guid FieldOptionId, string Label)> ResolveMany(
-        IReadOnlyList<FieldOption> candidateOptions, IReadOnlyList<string> labels)
+        IReadOnlyList<FieldOption> candidateOptions,
+        IReadOnlyList<string> labels
+    )
     {
         var results = new List<(Guid, string)>(labels.Count);
         foreach (var label in labels)

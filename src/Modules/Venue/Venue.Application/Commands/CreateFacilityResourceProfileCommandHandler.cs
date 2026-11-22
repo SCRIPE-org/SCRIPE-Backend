@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
 using Venue.Application.Validation;
@@ -11,10 +11,7 @@ namespace Venue.Application.Commands;
 
 using Entity = Venue.Domain.Entities.FacilityResourceProfile;
 
-/// <summary>Handler for CreateFacilityResourceProfileCommand.</summary>
-/// <summary>
-/// Represents the CreateFacilityResourceProfileCommandHandler type.
-/// </summary>
+/// <summary>Handler for <see cref="CreateFacilityResourceProfileCommand"/>.</summary>
 public sealed class CreateFacilityResourceProfileCommandHandler
     : IRequestHandler<CreateFacilityResourceProfileCommand, Result<string>>
 {
@@ -27,6 +24,9 @@ public sealed class CreateFacilityResourceProfileCommandHandler
     private readonly IDistributedLock _distributedLock;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="CreateFacilityResourceProfileCommandHandler"/>.
+    /// </summary>
     public CreateFacilityResourceProfileCommandHandler(
         IFacilityResourceProfileRepository repository,
         IFacilityRepository facilityRepository,
@@ -35,7 +35,8 @@ public sealed class CreateFacilityResourceProfileCommandHandler
         ILocalizer localizer,
         ICurrentUser currentUser,
         IDistributedLock distributedLock,
-        FacilityOperationalScopeGuard scopeGuard)
+        FacilityOperationalScopeGuard scopeGuard
+    )
     {
         _repository = repository;
         _facilityRepository = facilityRepository;
@@ -47,7 +48,13 @@ public sealed class CreateFacilityResourceProfileCommandHandler
         _scopeGuard = scopeGuard;
     }
 
-    public async Task<Result<string>> Handle(CreateFacilityResourceProfileCommand request, CancellationToken ct)
+    /// <summary>
+    /// Creates a facility resource profile under the specified facility and returns its encrypted identifier.
+    /// </summary>
+    public async Task<Result<string>> Handle(
+        CreateFacilityResourceProfileCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue)
@@ -58,7 +65,10 @@ public sealed class CreateFacilityResourceProfileCommandHandler
         var facilityId = _idEncryption.TryDecrypt(request.FacilityId);
         if (!facilityId.HasValue)
         {
-            return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("facility") }]);
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("facility") }]
+            );
         }
 
         var facility = await _facilityRepository.GetByIdAsync(facilityId.Value, ct);
@@ -74,14 +84,23 @@ public sealed class CreateFacilityResourceProfileCommandHandler
         // Validate the payload before taking the lock — no reason to hold a distributed lock
         // across avoidable work when the request is already invalid.
         var policyResult = FacilityResourceProfileValidation.BuildOperatingPolicy(
-            request.TimeZoneId, request.Days, request.OpensAt, request.ClosesAt,
-            request.SetupBufferMinutes, request.CleanupBufferMinutes, _l);
+            request.TimeZoneId,
+            request.Days,
+            request.OpensAt,
+            request.ClosesAt,
+            request.SetupBufferMinutes,
+            request.CleanupBufferMinutes,
+            _l
+        );
         if (!policyResult.IsSuccess)
         {
             return policyResult.Error;
         }
 
-        var usageTypesResult = FacilityResourceProfileValidation.BuildUsageTypes(request.UsageTypes, _l);
+        var usageTypesResult = FacilityResourceProfileValidation.BuildUsageTypes(
+            request.UsageTypes,
+            _l
+        );
         if (!usageTypesResult.IsSuccess)
         {
             return usageTypesResult.Error;
@@ -100,18 +119,25 @@ public sealed class CreateFacilityResourceProfileCommandHandler
                 $"facility-resource-profile-code:{facilityId.Value}",
                 expiry: TimeSpan.FromSeconds(10),
                 waitTimeout: TimeSpan.FromSeconds(5),
-                ct);
+                ct
+            );
         }
         catch (TimeoutException)
         {
-            return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["facilityResourceProfile.codeCheckBusy"]);
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                _l["facilityResourceProfile.codeCheckBusy"]
+            );
         }
 
         await using (codeLock)
         {
             if (await _repository.CodeExistsAsync(facilityId.Value, request.Code, null, ct))
             {
-                return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("facilityResourceProfile"));
+                return Error.Conflict(
+                    ErrorCodes.AlreadyExists,
+                    _l.AlreadyExists("facilityResourceProfile")
+                );
             }
 
             var entity = new Entity

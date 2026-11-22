@@ -1,6 +1,7 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
+using Core.Application.Idempotency;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
@@ -14,7 +15,10 @@ namespace Core.Application.Features.Email.Commands;
 /// <summary>
 /// Cancel a pending email — only emails with Pending status can be cancelled.
 /// </summary>
-public sealed record CancelEmailCommand(string EmailId) : ICommand<bool>;
+public sealed record CancelEmailCommand(string EmailId) : ICommand<bool>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Handler
@@ -46,7 +50,10 @@ public sealed class CancelEmailCommandHandler : IRequestHandler<CancelEmailComma
         _logger = logger;
     }
 
-    public async Task<Result<bool>> Handle(CancelEmailCommand request, CancellationToken cancellationToken)
+    public async Task<Result<bool>> Handle(
+        CancelEmailCommand request,
+        CancellationToken cancellationToken
+    )
     {
         var decryptedId = _idEncryption.TryDecrypt(request.EmailId);
         if (decryptedId is null)

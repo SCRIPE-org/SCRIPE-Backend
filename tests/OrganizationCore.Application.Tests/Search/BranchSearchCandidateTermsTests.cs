@@ -10,21 +10,28 @@ public sealed class BranchSearchCandidateTermsTests
     [InlineData("abcde", "abxde")]
     public void Candidate_index_retains_terms_shared_by_an_accepted_short_typo(
         string query,
-        string candidate)
+        string candidate
+    )
     {
         Assert.True(MultilingualSearchNormalizer.TryNormalize(query, out var normalizedQuery));
-        Assert.True(MultilingualSearchNormalizer.TryNormalize(candidate, out var normalizedCandidate));
-        Assert.True(MultilingualSearchMatcher.TryScore(
-            normalizedQuery.Tokens,
-            normalizedCandidate.Tokens,
-            out _));
+        Assert.True(
+            MultilingualSearchNormalizer.TryNormalize(candidate, out var normalizedCandidate)
+        );
+        Assert.True(
+            MultilingualSearchMatcher.TryScore(
+                normalizedQuery.Tokens,
+                normalizedCandidate.Tokens,
+                out _
+            )
+        );
 
         var persistedTerms = BranchSearchCandidateTerms.BuildIndexTerms(normalizedCandidate.Tokens);
         var queryTerms = BranchSearchCandidateTerms.BuildQueryTerms(normalizedQuery.Tokens);
 
         Assert.Contains(
             persistedTerms.Intersect(queryTerms, StringComparer.Ordinal),
-            term => term.Length == 2);
+            term => term.Length == 2
+        );
         Assert.Contains(BranchSearchCandidateTerms.CurrentIndexMarker, persistedTerms);
     }
 
@@ -53,11 +60,17 @@ public sealed class BranchSearchCandidateTermsTests
     {
         var profileTerms = BranchSearchCandidateTerms.BuildVersionedIndexTerms("कि");
 
-        Assert.Contains(profileTerms, profile =>
-            profile.ProfileVersion == MultilingualSearchNormalizer.CurrentProfileVersion &&
-            profile.Terms.Contains("कि", StringComparer.Ordinal));
-        Assert.Contains(profileTerms, profile =>
-            profile.ProfileVersion == MultilingualSearchNormalizer.PreviousProfileVersion &&
-            profile.Terms.Contains("क", StringComparer.Ordinal));
+        Assert.Contains(
+            profileTerms,
+            profile =>
+                profile.ProfileVersion == MultilingualSearchNormalizer.CurrentProfileVersion
+                && profile.Terms.Contains("कि", StringComparer.Ordinal)
+        );
+        Assert.Contains(
+            profileTerms,
+            profile =>
+                profile.ProfileVersion == MultilingualSearchNormalizer.PreviousProfileVersion
+                && profile.Terms.Contains("क", StringComparer.Ordinal)
+        );
     }
 }

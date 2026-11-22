@@ -4,22 +4,23 @@ using System.Globalization;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using Core.Application.Emails;
 using Core.Application.Events;
+using Core.Application.Idempotency;
 using Core.Domain.Enums;
 using Core.Domain.Events;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
+using Entitlements.Application.Constants;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 using static Core.Application.Emails.ScripeEmailTheme;
-using Entitlements.Application.Constants;
 
 namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook.SubHandlers;
 
@@ -29,6 +30,9 @@ namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook.SubHand
 /// Command payload record used to execute state changes for process checkout async payment failed command.
 /// Capsulates parameters passed from the controller layer down to mediator handlers.
 /// </summary>
+[NaturallyIdempotent(
+    "Natural idempotency: Stripe webhook event handler with deduplication and state verification"
+)]
 public sealed record ProcessCheckoutAsyncPaymentFailedCommand(
     WebhookVerificationResult Verification
 ) : ICommand;
@@ -49,7 +53,8 @@ public sealed class ProcessCheckoutAsyncPaymentFailedCommandHandler
         IPendingSignupSessionRepository pendingSignupSessionRepo,
         IEntitlementsUnitOfWork unitOfWork,
         IStripeWebhookHelper helper,
-        ILogger<ProcessCheckoutAsyncPaymentFailedCommandHandler> logger)
+        ILogger<ProcessCheckoutAsyncPaymentFailedCommandHandler> logger
+    )
     {
         _pendingSignupSessionRepo = pendingSignupSessionRepo;
         _unitOfWork = unitOfWork;
@@ -57,15 +62,20 @@ public sealed class ProcessCheckoutAsyncPaymentFailedCommandHandler
         _logger = logger;
     }
 
-    public async Task<Result> Handle(ProcessCheckoutAsyncPaymentFailedCommand request, CancellationToken ct)
+    public async Task<Result> Handle(
+        ProcessCheckoutAsyncPaymentFailedCommand request,
+        CancellationToken ct
+    )
     {
         var verification = request.Verification;
         if (!_helper.TryGetPendingSignupSessionId(verification, out var pendingSessionId))
             return Result.Success();
 
         var pendingSession = await _pendingSignupSessionRepo.GetByIdAsync(pendingSessionId, ct);
-        if (pendingSession is null ||
-            string.Equals(pendingSession.Status, "Completed", StringComparison.OrdinalIgnoreCase))
+        if (
+            pendingSession is null
+            || string.Equals(pendingSession.Status, "Completed", StringComparison.OrdinalIgnoreCase)
+        )
             return Result.Success();
 
         pendingSession.Status = "Failed";
@@ -75,7 +85,8 @@ public sealed class ProcessCheckoutAsyncPaymentFailedCommandHandler
 
         _logger.LogWarning(
             "Direct signup async payment failed. PendingSessionId={PendingSessionId}",
-            pendingSessionId);
+            pendingSessionId
+        );
 
         return Result.Success();
     }
@@ -87,9 +98,11 @@ public sealed class ProcessCheckoutAsyncPaymentFailedCommandHandler
 /// Command payload record used to execute state changes for process checkout expired command.
 /// Capsulates parameters passed from the controller layer down to mediator handlers.
 /// </summary>
-public sealed record ProcessCheckoutExpiredCommand(
-    WebhookVerificationResult Verification
-) : ICommand;
+[NaturallyIdempotent(
+    "Natural idempotency: Stripe webhook event handler with deduplication and state verification"
+)]
+public sealed record ProcessCheckoutExpiredCommand(WebhookVerificationResult Verification)
+    : ICommand;
 
 /// <summary>
 /// Executes the business operations for processing the <see cref="ProcessCheckoutExpired"/> command.
@@ -111,7 +124,8 @@ public sealed class ProcessCheckoutExpiredCommandHandler
         IEntitlementsUnitOfWork unitOfWork,
         IPublisher publisher,
         IStripeWebhookHelper helper,
-        ILogger<ProcessCheckoutExpiredCommandHandler> logger)
+        ILogger<ProcessCheckoutExpiredCommandHandler> logger
+    )
     {
         _subscriptionRepo = subscriptionRepo;
         _pendingSignupSessionRepo = pendingSignupSessionRepo;
@@ -124,15 +138,23 @@ public sealed class ProcessCheckoutExpiredCommandHandler
     public async Task<Result> Handle(ProcessCheckoutExpiredCommand request, CancellationToken ct)
     {
         var verification = request.Verification;
-        var expiredSessionId = verification.Metadata.GetValueOrDefault("stripe_checkout_session_id");
+        var expiredSessionId = verification.Metadata.GetValueOrDefault(
+            "stripe_checkout_session_id"
+        );
         if (string.IsNullOrEmpty(expiredSessionId))
             return Result.Success();
 
         if (_helper.TryGetPendingSignupSessionId(verification, out var pendingSessionId))
         {
             var pendingSession = await _pendingSignupSessionRepo.GetByIdAsync(pendingSessionId, ct);
-            if (pendingSession != null &&
-                !string.Equals(pendingSession.Status, "Completed", StringComparison.OrdinalIgnoreCase))
+            if (
+                pendingSession != null
+                && !string.Equals(
+                    pendingSession.Status,
+                    "Completed",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
             {
                 pendingSession.Status = "Expired";
                 pendingSession.Notes = "Stripe checkout session expired before payment completion.";
@@ -142,20 +164,30 @@ public sealed class ProcessCheckoutExpiredCommandHandler
 
             _logger.LogInformation(
                 "Direct signup checkout expired. PendingSessionId={PendingSessionId}, StripeSessionId={StripeSessionId}",
-                pendingSessionId, expiredSessionId);
+                pendingSessionId,
+                expiredSessionId
+            );
 
             return Result.Success();
         }
 
         var stripePrefix = "scripe"; // default metric prefix
         var subscriptionKey = StripeMetadataKeys.SubscriptionId(stripePrefix);
-        if (verification.Metadata.TryGetValue(subscriptionKey, out var subIdStr) &&
-            Guid.TryParse(subIdStr, out var subscriptionId))
+        if (
+            verification.Metadata.TryGetValue(subscriptionKey, out var subIdStr)
+            && Guid.TryParse(subIdStr, out var subscriptionId)
+        )
         {
             var subscription = await _subscriptionRepo.GetByIdAsync(subscriptionId, ct);
-            if (subscription != null &&
-                subscription.Status == SubscriptionStatus.PendingPayment &&
-                string.Equals(subscription.GatewayCheckoutSessionId, expiredSessionId, StringComparison.Ordinal))
+            if (
+                subscription != null
+                && subscription.Status == SubscriptionStatus.PendingPayment
+                && string.Equals(
+                    subscription.GatewayCheckoutSessionId,
+                    expiredSessionId,
+                    StringComparison.Ordinal
+                )
+            )
             {
                 subscription.GatewayCheckoutSessionId = null;
                 await _unitOfWork.SaveChangesAsync(ct);
@@ -165,7 +197,9 @@ public sealed class ProcessCheckoutExpiredCommandHandler
         await _publisher.Publish(new SignupCheckoutExpiredEvent(expiredSessionId), ct);
 
         _logger.LogInformation(
-            "checkout.session.expired processed for session {SessionId}", expiredSessionId);
+            "checkout.session.expired processed for session {SessionId}",
+            expiredSessionId
+        );
 
         return Result.Success();
     }
@@ -177,9 +211,10 @@ public sealed class ProcessCheckoutExpiredCommandHandler
 /// Command payload record used to execute state changes for process invoice paid command.
 /// Capsulates parameters passed from the controller layer down to mediator handlers.
 /// </summary>
-public sealed record ProcessInvoicePaidCommand(
-    WebhookVerificationResult Verification
-) : ICommand;
+[NaturallyIdempotent(
+    "Natural idempotency: Stripe webhook event handler with deduplication and state verification"
+)]
+public sealed record ProcessInvoicePaidCommand(WebhookVerificationResult Verification) : ICommand;
 
 /// <summary>
 /// Executes the business operations for processing the <see cref="ProcessInvoicePaid"/> command.
@@ -203,7 +238,8 @@ public sealed class ProcessInvoicePaidCommandHandler
         IEntitlementsUnitOfWork unitOfWork,
         IPublisher publisher,
         IFeatureCache featureCache,
-        ILogger<ProcessInvoicePaidCommandHandler> logger)
+        ILogger<ProcessInvoicePaidCommandHandler> logger
+    )
     {
         _subscriptionRepo = subscriptionRepo;
         _invoiceRepo = invoiceRepo;
@@ -217,21 +253,24 @@ public sealed class ProcessInvoicePaidCommandHandler
     public async Task<Result> Handle(ProcessInvoicePaidCommand request, CancellationToken ct)
     {
         var verification = request.Verification;
-        var stripeInvoiceId = verification.Metadata.GetValueOrDefault("stripe_invoice_id")
-                              ?? verification.EventId;
+        var stripeInvoiceId =
+            verification.Metadata.GetValueOrDefault("stripe_invoice_id") ?? verification.EventId;
 
         var existing = await _invoiceRepo.GetByStripeInvoiceIdAsync(stripeInvoiceId, ct);
         if (existing != null)
         {
             _logger.LogInformation(
                 "invoice.paid for Stripe invoice {StripeInvoiceId} already processed, skipping",
-                stripeInvoiceId);
+                stripeInvoiceId
+            );
             return Result.Success();
         }
 
         TenantSubscription? subscription = null;
-        if (verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId) &&
-            !string.IsNullOrEmpty(stripeSubId))
+        if (
+            verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId)
+            && !string.IsNullOrEmpty(stripeSubId)
+        )
         {
             subscription = await _subscriptionRepo.GetByGatewaySubscriptionIdAsync(stripeSubId, ct);
         }
@@ -240,7 +279,8 @@ public sealed class ProcessInvoicePaidCommandHandler
         {
             _logger.LogWarning(
                 "No subscription found for invoice.paid (EventId: {EventId})",
-                verification.EventId);
+                verification.EventId
+            );
             return Result.Success();
         }
 
@@ -252,21 +292,36 @@ public sealed class ProcessInvoicePaidCommandHandler
             subscription.GracePeriodEndsAt = null;
             _logger.LogInformation(
                 "Subscription {SubscriptionId} restored from PastDue → Active after payment (Tenant: {TenantId})",
-                subscription.Id, subscription.TenantId);
+                subscription.Id,
+                subscription.TenantId
+            );
         }
 
         decimal? stripeAmountPaid = null;
-        if (verification.Metadata.TryGetValue("amount_paid", out var amountPaidValue) &&
-            decimal.TryParse(amountPaidValue, out var parsedAmountPaid))
+        if (
+            verification.Metadata.TryGetValue("amount_paid", out var amountPaidValue)
+            && decimal.TryParse(amountPaidValue, out var parsedAmountPaid)
+        )
         {
             stripeAmountPaid = parsedAmountPaid;
         }
 
-        var invoice = await _helper.CreateInvoiceAsync(subscription, InvoiceStatus.Paid, stripeInvoiceId, ct, stripeAmountPaid);
+        var invoice = await _helper.CreateInvoiceAsync(
+            subscription,
+            InvoiceStatus.Paid,
+            stripeInvoiceId,
+            ct,
+            stripeAmountPaid
+        );
         invoice.PaidAt = DateTime.UtcNow;
 
-        await _helper.CreateTransactionAsync(invoice, subscription.TenantId,
-            TransactionStatus.Succeeded, verification, ct);
+        await _helper.CreateTransactionAsync(
+            invoice,
+            subscription.TenantId,
+            TransactionStatus.Succeeded,
+            verification,
+            ct
+        );
 
         await _unitOfWork.SaveChangesAsync(ct);
 
@@ -276,7 +331,9 @@ public sealed class ProcessInvoicePaidCommandHandler
                     InvoiceId: invoice.Id,
                     TenantId: subscription.TenantId,
                     Amount: invoice.Total,
-                    GatewayTransactionId: verification.Metadata.GetValueOrDefault("stripe_transaction_id"),
+                    GatewayTransactionId: verification.Metadata.GetValueOrDefault(
+                        "stripe_transaction_id"
+                    ),
                     InvoiceNumber: invoice.InvoiceNumber
                 )
             ),
@@ -299,9 +356,10 @@ public sealed class ProcessInvoicePaidCommandHandler
 /// Command payload record used to execute state changes for process payment failed command.
 /// Capsulates parameters passed from the controller layer down to mediator handlers.
 /// </summary>
-public sealed record ProcessPaymentFailedCommand(
-    WebhookVerificationResult Verification
-) : ICommand;
+[NaturallyIdempotent(
+    "Natural idempotency: Stripe webhook event handler with deduplication and state verification"
+)]
+public sealed record ProcessPaymentFailedCommand(WebhookVerificationResult Verification) : ICommand;
 
 /// <summary>
 /// Executes the business operations for processing the <see cref="ProcessPaymentFailed"/> command.
@@ -325,7 +383,8 @@ public sealed class ProcessPaymentFailedCommandHandler
         IEditionRepository editionRepo,
         IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
-        ILogger<ProcessPaymentFailedCommandHandler> _logger)
+        ILogger<ProcessPaymentFailedCommandHandler> _logger
+    )
     {
         _subscriptionRepo = subscriptionRepo;
         _invoiceRepo = invoiceRepo;
@@ -340,8 +399,10 @@ public sealed class ProcessPaymentFailedCommandHandler
     {
         var verification = request.Verification;
         TenantSubscription? subscription = null;
-        if (verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId) &&
-            !string.IsNullOrEmpty(stripeSubId))
+        if (
+            verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId)
+            && !string.IsNullOrEmpty(stripeSubId)
+        )
         {
             subscription = await _subscriptionRepo.GetByGatewaySubscriptionIdAsync(stripeSubId, ct);
         }
@@ -350,26 +411,42 @@ public sealed class ProcessPaymentFailedCommandHandler
         {
             _logger.LogWarning(
                 "No subscription found for invoice.payment_failed (EventId: {EventId})",
-                verification.EventId);
+                verification.EventId
+            );
             return Result.Success();
         }
 
         var existingTransaction = await _invoiceRepo.GetByStripeInvoiceIdAsync(
-            verification.Metadata.GetValueOrDefault("stripe_invoice_id") ?? verification.EventId, ct);
+            verification.Metadata.GetValueOrDefault("stripe_invoice_id") ?? verification.EventId,
+            ct
+        );
         if (existingTransaction != null)
         {
             _logger.LogInformation(
                 "Duplicate invoice.payment_failed event skipped (EventId: {EventId})",
-                verification.EventId);
+                verification.EventId
+            );
             return Result.Success();
         }
 
         var stripeInvoiceId = verification.Metadata.GetValueOrDefault("stripe_invoice_id");
-        var invoice = await _helper.CreateInvoiceAsync(subscription, InvoiceStatus.Pending, stripeInvoiceId, ct);
+        var invoice = await _helper.CreateInvoiceAsync(
+            subscription,
+            InvoiceStatus.Pending,
+            stripeInvoiceId,
+            ct
+        );
 
-        var failureReason = verification.Metadata.GetValueOrDefault("failure_reason") ?? "Payment failed";
-        await _helper.CreateTransactionAsync(invoice, subscription.TenantId,
-            TransactionStatus.Failed, verification, ct, failureReason);
+        var failureReason =
+            verification.Metadata.GetValueOrDefault("failure_reason") ?? "Payment failed";
+        await _helper.CreateTransactionAsync(
+            invoice,
+            subscription.TenantId,
+            TransactionStatus.Failed,
+            verification,
+            ct,
+            failureReason
+        );
 
         if (subscription.Status == SubscriptionStatus.Active)
         {
@@ -381,7 +458,11 @@ public sealed class ProcessPaymentFailedCommandHandler
 
             _logger.LogWarning(
                 "Subscription {SubscriptionId} → PastDue (Tenant: {TenantId}, Grace: {GraceDays}d until: {GraceEnd})",
-                subscription.Id, subscription.TenantId, graceDays, subscription.GracePeriodEndsAt);
+                subscription.Id,
+                subscription.TenantId,
+                graceDays,
+                subscription.GracePeriodEndsAt
+            );
         }
 
         await _unitOfWork.SaveChangesAsync(ct);
@@ -399,9 +480,11 @@ public sealed class ProcessPaymentFailedCommandHandler
 /// Command payload record used to execute state changes for process subscription deleted command.
 /// Capsulates parameters passed from the controller layer down to mediator handlers.
 /// </summary>
-public sealed record ProcessSubscriptionDeletedCommand(
-    WebhookVerificationResult Verification
-) : ICommand;
+[NaturallyIdempotent(
+    "Natural idempotency: Stripe webhook event handler with deduplication and state verification"
+)]
+public sealed record ProcessSubscriptionDeletedCommand(WebhookVerificationResult Verification)
+    : ICommand;
 
 /// <summary>
 /// Executes the business operations for processing the <see cref="ProcessSubscriptionDeleted"/> command.
@@ -421,7 +504,8 @@ public sealed class ProcessSubscriptionDeletedCommandHandler
         IEntitlementsUnitOfWork unitOfWork,
         IStripeWebhookHelper helper,
         IFeatureCache featureCache,
-        ILogger<ProcessSubscriptionDeletedCommandHandler> logger)
+        ILogger<ProcessSubscriptionDeletedCommandHandler> logger
+    )
     {
         _subscriptionRepo = subscriptionRepo;
         _unitOfWork = unitOfWork;
@@ -430,11 +514,16 @@ public sealed class ProcessSubscriptionDeletedCommandHandler
         _logger = logger;
     }
 
-    public async Task<Result> Handle(ProcessSubscriptionDeletedCommand request, CancellationToken ct)
+    public async Task<Result> Handle(
+        ProcessSubscriptionDeletedCommand request,
+        CancellationToken ct
+    )
     {
         var verification = request.Verification;
-        if (!verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId) ||
-            string.IsNullOrEmpty(stripeSubId))
+        if (
+            !verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId)
+            || string.IsNullOrEmpty(stripeSubId)
+        )
             return Result.Success();
 
         var subscription = await _subscriptionRepo.GetByGatewaySubscriptionIdAsync(stripeSubId, ct);
@@ -448,7 +537,9 @@ public sealed class ProcessSubscriptionDeletedCommandHandler
 
         _logger.LogInformation(
             "Subscription {SubscriptionId} canceled via Stripe webhook (Tenant: {TenantId})",
-            subscription.Id, subscription.TenantId);
+            subscription.Id,
+            subscription.TenantId
+        );
 
         _featureCache.InvalidateTenant(subscription.TenantId);
         await _helper.PublishSubscriptionChangedAsync(subscription, "Canceled", ct);
@@ -463,9 +554,11 @@ public sealed class ProcessSubscriptionDeletedCommandHandler
 /// Command payload record used to execute state changes for process subscription updated command.
 /// Capsulates parameters passed from the controller layer down to mediator handlers.
 /// </summary>
-public sealed record ProcessSubscriptionUpdatedCommand(
-    WebhookVerificationResult Verification
-) : ICommand;
+[NaturallyIdempotent(
+    "Natural idempotency: Stripe webhook event handler with deduplication and state verification"
+)]
+public sealed record ProcessSubscriptionUpdatedCommand(WebhookVerificationResult Verification)
+    : ICommand;
 
 /// <summary>
 /// Executes the business operations for processing the <see cref="ProcessSubscriptionUpdated"/> command.
@@ -487,7 +580,8 @@ public sealed class ProcessSubscriptionUpdatedCommandHandler
         IStripeWebhookHelper helper,
         IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
-        ILogger<ProcessSubscriptionUpdatedCommandHandler> logger)
+        ILogger<ProcessSubscriptionUpdatedCommandHandler> logger
+    )
     {
         _subscriptionRepo = subscriptionRepo;
         _transactionRepo = transactionRepo;
@@ -497,20 +591,33 @@ public sealed class ProcessSubscriptionUpdatedCommandHandler
         _logger = logger;
     }
 
-    public async Task<Result> Handle(ProcessSubscriptionUpdatedCommand request, CancellationToken ct)
+    public async Task<Result> Handle(
+        ProcessSubscriptionUpdatedCommand request,
+        CancellationToken ct
+    )
     {
         var verification = request.Verification;
-        var existingTx = await _transactionRepo.GetByGatewayTransactionIdAsync(verification.EventId, ct);
+        var existingTx = await _transactionRepo.GetByGatewayTransactionIdAsync(
+            verification.EventId,
+            ct
+        );
         if (existingTx != null)
         {
-            _logger.LogInformation("Duplicate subscription.updated event {EventId}, skipping", verification.EventId);
+            _logger.LogInformation(
+                "Duplicate subscription.updated event {EventId}, skipping",
+                verification.EventId
+            );
             return Result.Success();
         }
 
-        if (!verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId)
-            || string.IsNullOrEmpty(stripeSubId))
+        if (
+            !verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId)
+            || string.IsNullOrEmpty(stripeSubId)
+        )
         {
-            _logger.LogWarning("subscription.updated: no stripe_subscription_id in metadata, skipping");
+            _logger.LogWarning(
+                "subscription.updated: no stripe_subscription_id in metadata, skipping"
+            );
             return Result.Success();
         }
 
@@ -519,7 +626,8 @@ public sealed class ProcessSubscriptionUpdatedCommandHandler
         {
             _logger.LogWarning(
                 "subscription.updated: No local subscription found for Stripe sub {StripeSubId}",
-                stripeSubId);
+                stripeSubId
+            );
             return Result.Success();
         }
 
@@ -549,7 +657,11 @@ public sealed class ProcessSubscriptionUpdatedCommandHandler
                 break;
 
             case "active":
-                if (subscription.Status is SubscriptionStatus.PastDue or SubscriptionStatus.Suspended)
+                if (
+                    subscription.Status
+                    is SubscriptionStatus.PastDue
+                        or SubscriptionStatus.Suspended
+                )
                 {
                     subscription.Status = SubscriptionStatus.Active;
                     subscription.IsActive = true;
@@ -563,7 +675,9 @@ public sealed class ProcessSubscriptionUpdatedCommandHandler
                     statusChanged = true;
                     _logger.LogInformation(
                         "Subscription {SubId} trial converted to Active (Tenant: {TenantId})",
-                        subscription.Id, subscription.TenantId);
+                        subscription.Id,
+                        subscription.TenantId
+                    );
                 }
                 break;
 
@@ -579,13 +693,16 @@ public sealed class ProcessSubscriptionUpdatedCommandHandler
             case "canceling":
                 _logger.LogInformation(
                     "Subscription {SubId} set to cancel at period end",
-                    subscription.Id);
+                    subscription.Id
+                );
                 break;
 
             default:
                 _logger.LogDebug(
                     "subscription.updated: Unhandled Stripe status '{Status}' for sub {SubId}",
-                    stripeStatus, subscription.Id);
+                    stripeStatus,
+                    subscription.Id
+                );
                 break;
         }
 
@@ -596,11 +713,18 @@ public sealed class ProcessSubscriptionUpdatedCommandHandler
 
             _logger.LogInformation(
                 "Subscription {SubId} status synced: {OldStatus} → {NewStatus}",
-                subscription.Id, previousStatus, subscription.Status);
+                subscription.Id,
+                previousStatus,
+                subscription.Status
+            );
 
             if (subscription.Status is SubscriptionStatus.Suspended or SubscriptionStatus.PastDue)
             {
-                await _helper.PublishSubscriptionChangedAsync(subscription, subscription.Status.ToString(), ct);
+                await _helper.PublishSubscriptionChangedAsync(
+                    subscription,
+                    subscription.Status.ToString(),
+                    ct
+                );
             }
         }
 
@@ -614,9 +738,10 @@ public sealed class ProcessSubscriptionUpdatedCommandHandler
 /// Command payload record used to execute state changes for process trial will end command.
 /// Capsulates parameters passed from the controller layer down to mediator handlers.
 /// </summary>
-public sealed record ProcessTrialWillEndCommand(
-    WebhookVerificationResult Verification
-) : ICommand;
+[NaturallyIdempotent(
+    "Natural idempotency: Stripe webhook event handler with deduplication and state verification"
+)]
+public sealed record ProcessTrialWillEndCommand(WebhookVerificationResult Verification) : ICommand;
 
 /// <summary>
 /// Executes the business operations for processing the <see cref="ProcessTrialWillEnd"/> command.
@@ -642,7 +767,8 @@ public sealed class ProcessTrialWillEndCommandHandler
         ITenantUrlResolver urlResolver,
         IEmailSender emailSender,
         IEntitlementsUnitOfWork unitOfWork,
-        ILogger<ProcessTrialWillEndCommandHandler> logger)
+        ILogger<ProcessTrialWillEndCommandHandler> logger
+    )
     {
         _subscriptionRepo = subscriptionRepo;
         _dunningRepo = dunningRepo;
@@ -657,15 +783,19 @@ public sealed class ProcessTrialWillEndCommandHandler
     public async Task<Result> Handle(ProcessTrialWillEndCommand request, CancellationToken ct)
     {
         var verification = request.Verification;
-        if (!verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId) ||
-            string.IsNullOrEmpty(stripeSubId))
+        if (
+            !verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId)
+            || string.IsNullOrEmpty(stripeSubId)
+        )
             return Result.Success();
 
         var subscription = await _subscriptionRepo.GetByGatewaySubscriptionIdAsync(stripeSubId, ct);
         if (subscription == null)
         {
             _logger.LogWarning(
-                "trial_will_end: no local subscription for Stripe sub {StripeSubId}", stripeSubId);
+                "trial_will_end: no local subscription for Stripe sub {StripeSubId}",
+                stripeSubId
+            );
             return Result.Success();
         }
 
@@ -680,12 +810,17 @@ public sealed class ProcessTrialWillEndCommandHandler
             if (tenantInfo == null || contact == null || string.IsNullOrWhiteSpace(contact.Email))
                 return Result.Success();
 
-            var editionName = subscription.Edition?.DisplayNameEn ?? subscription.Edition?.Name ?? "Your Plan";
+            var editionName =
+                subscription.Edition?.DisplayNameEn ?? subscription.Edition?.Name ?? "Your Plan";
             var chargeDate = subscription.TrialEndsAt ?? DateTime.UtcNow.AddDays(3);
             var cycleLabel = subscription.Type == SubscriptionType.Yearly ? "year" : "month";
             var price = $"{subscription.TotalAmount:N2} {subscription.Currency}";
             var billingUrl = await _urlResolver.GetTenantUrlAsync(
-                subscription.TenantId, tenantInfo.Code, "entitlements/billing-hub", ct);
+                subscription.TenantId,
+                tenantInfo.Code,
+                "entitlements/billing-hub",
+                ct
+            );
 
             var safeContactName = Html(contact.DisplayName);
             var safeTenantName = Html(tenantInfo.Name);
@@ -694,14 +829,23 @@ public sealed class ProcessTrialWillEndCommandHandler
             var logoUrl = ScripeEmailTheme.LogoUrl(_urlResolver.GetPlatformUrl(""));
             var content =
                 P($"Hi {Strong(safeContactName)},")
-                + P($"Your free trial of {Em(safeEditionName)} for {Strong(safeTenantName)} ends in 3 days.")
+                + P(
+                    $"Your free trial of {Em(safeEditionName)} for {Strong(safeTenantName)} ends in 3 days."
+                )
                 + Card(
                     Rows(
                         Row("First charge", $"{price} / {cycleLabel}"),
-                        Row("Charge date", chargeDate.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture), isLast: true)
+                        Row(
+                            "Charge date",
+                            chargeDate.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture),
+                            isLast: true
+                        )
                     ),
-                    "What happens next")
-                + P("If you keep your subscription, no action is needed — everything continues seamlessly.")
+                    "What happens next"
+                )
+                + P(
+                    "If you keep your subscription, no action is needed — everything continues seamlessly."
+                )
                 + Button(billingUrl, "Manage subscription →")
                 + Muted("You can cancel anytime before the charge date and you won't be billed.");
 
@@ -710,33 +854,45 @@ public sealed class ProcessTrialWillEndCommandHandler
                 $"Then {price}/{cycleLabel} — cancel anytime before",
                 content,
                 logoUrl,
-                preheader: $"Your {safeEditionName} trial ends {chargeDate:MMMM d} — then {price}/{cycleLabel}.");
+                preheader: $"Your {safeEditionName} trial ends {chargeDate:MMMM d} — then {price}/{cycleLabel}."
+            );
 
-            await _emailSender.ForRole(EmailSenderRole.Billing).SendEmailAsync(
-                contact.Email,
-                $"Your {editionName} trial ends in 3 days",
-                body,
-                ct);
+            await _emailSender
+                .ForRole(EmailSenderRole.Billing)
+                .SendEmailAsync(
+                    contact.Email,
+                    $"Your {editionName} trial ends in 3 days",
+                    body,
+                    ct
+                );
 
-            await _dunningRepo.AddAsync(new DunningNotification
-            {
-                Id = Guid.NewGuid(),
-                SubscriptionId = subscription.Id,
-                TenantId = subscription.TenantId,
-                Stage = "TrialWillEnd",
-                SentAt = DateTime.UtcNow,
-                SentToEmail = contact.Email
-            }, ct);
+            await _dunningRepo.AddAsync(
+                new DunningNotification
+                {
+                    Id = Guid.NewGuid(),
+                    SubscriptionId = subscription.Id,
+                    TenantId = subscription.TenantId,
+                    Stage = "TrialWillEnd",
+                    SentAt = DateTime.UtcNow,
+                    SentToEmail = contact.Email,
+                },
+                ct
+            );
             await _unitOfWork.SaveChangesAsync(ct);
 
             _logger.LogInformation(
                 "Trial-will-end reminder sent for Subscription {SubId} (Tenant: {TenantId})",
-                subscription.Id, subscription.TenantId);
+                subscription.Id,
+                subscription.TenantId
+            );
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex,
-                "Failed to send trial-will-end reminder for Stripe sub {StripeSubId}", stripeSubId);
+            _logger.LogWarning(
+                ex,
+                "Failed to send trial-will-end reminder for Stripe sub {StripeSubId}",
+                stripeSubId
+            );
         }
 
         return Result.Success();
@@ -752,9 +908,11 @@ public sealed class ProcessTrialWillEndCommandHandler
 /// Command payload record used to execute state changes for process charge refunded command.
 /// Capsulates parameters passed from the controller layer down to mediator handlers.
 /// </summary>
-public sealed record ProcessChargeRefundedCommand(
-    WebhookVerificationResult Verification
-) : ICommand;
+[NaturallyIdempotent(
+    "Natural idempotency: Stripe webhook event handler with deduplication and state verification"
+)]
+public sealed record ProcessChargeRefundedCommand(WebhookVerificationResult Verification)
+    : ICommand;
 
 /// <summary>
 /// Executes the business operations for processing the <see cref="ProcessChargeRefunded"/> command.
@@ -772,7 +930,8 @@ public sealed class ProcessChargeRefundedCommandHandler
         ISubscriptionRepository subscriptionRepo,
         IPaymentTransactionRepository transactionRepo,
         IEntitlementsUnitOfWork unitOfWork,
-        ILogger<ProcessChargeRefundedCommandHandler> logger)
+        ILogger<ProcessChargeRefundedCommandHandler> logger
+    )
     {
         _subscriptionRepo = subscriptionRepo;
         _transactionRepo = transactionRepo;
@@ -783,25 +942,33 @@ public sealed class ProcessChargeRefundedCommandHandler
     public async Task<Result> Handle(ProcessChargeRefundedCommand request, CancellationToken ct)
     {
         var verification = request.Verification;
-        var existingTx = await _transactionRepo.GetByGatewayTransactionIdAsync(verification.EventId, ct);
+        var existingTx = await _transactionRepo.GetByGatewayTransactionIdAsync(
+            verification.EventId,
+            ct
+        );
         if (existingTx != null)
         {
             _logger.LogInformation(
                 "Duplicate charge.refunded event skipped (EventId: {EventId})",
-                verification.EventId);
+                verification.EventId
+            );
             return Result.Success();
         }
 
         TenantSubscription? subscription = null;
-        if (verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId) &&
-            !string.IsNullOrEmpty(stripeSubId))
+        if (
+            verification.Metadata.TryGetValue("stripe_subscription_id", out var stripeSubId)
+            && !string.IsNullOrEmpty(stripeSubId)
+        )
         {
             subscription = await _subscriptionRepo.GetByGatewaySubscriptionIdAsync(stripeSubId, ct);
         }
 
         var refundAmount = 0m;
-        if (verification.Metadata.TryGetValue("amount_refunded", out var amountStr) &&
-            decimal.TryParse(amountStr, out var parsedAmount))
+        if (
+            verification.Metadata.TryGetValue("amount_refunded", out var amountStr)
+            && decimal.TryParse(amountStr, out var parsedAmount)
+        )
         {
             refundAmount = parsedAmount;
         }
@@ -809,9 +976,13 @@ public sealed class ProcessChargeRefundedCommandHandler
         var tenantId = subscription?.TenantId ?? Guid.Empty;
         var currencyStr = verification.Metadata.GetValueOrDefault("currency") ?? "usd";
         _ = Enum.TryParse<Currency>(currencyStr, ignoreCase: true, out var parsedCurrency);
-        if (parsedCurrency == 0) parsedCurrency = Currency.USD;
+        if (parsedCurrency == 0)
+            parsedCurrency = Currency.USD;
         var gatewayTransactionId = StripeWebhookTransactionIds.Resolve(verification);
-        if (await _transactionRepo.GetByGatewayTransactionIdAsync(gatewayTransactionId, ct) is not null)
+        if (
+            await _transactionRepo.GetByGatewayTransactionIdAsync(gatewayTransactionId, ct)
+            is not null
+        )
             return Result.Success();
 
         var tx = new PaymentTransaction
@@ -828,7 +999,8 @@ public sealed class ProcessChargeRefundedCommandHandler
             FailureReason = null,
             GatewayResponse = StripeWebhookAuditSummary.Build(
                 verification,
-                ("refund_amount", StripeWebhookAuditSummary.Decimal(refundAmount))),
+                ("refund_amount", StripeWebhookAuditSummary.Decimal(refundAmount))
+            ),
             ProcessedAt = DateTime.UtcNow,
         };
 
@@ -837,7 +1009,10 @@ public sealed class ProcessChargeRefundedCommandHandler
 
         _logger.LogInformation(
             "charge.refunded processed: {Amount} refunded (Tenant: {TenantId}, EventId: {EventId})",
-            refundAmount, tenantId, verification.EventId);
+            refundAmount,
+            tenantId,
+            verification.EventId
+        );
 
         return Result.Success();
     }
@@ -849,9 +1024,11 @@ public sealed class ProcessChargeRefundedCommandHandler
 /// Command payload record used to execute state changes for process payment intent succeeded command.
 /// Capsulates parameters passed from the controller layer down to mediator handlers.
 /// </summary>
-public sealed record ProcessPaymentIntentSucceededCommand(
-    WebhookVerificationResult Verification
-) : ICommand;
+[NaturallyIdempotent(
+    "Natural idempotency: Stripe webhook event handler with deduplication and state verification"
+)]
+public sealed record ProcessPaymentIntentSucceededCommand(WebhookVerificationResult Verification)
+    : ICommand;
 
 /// <summary>
 /// Executes the business operations for processing the <see cref="ProcessPaymentIntentSucceeded"/> command.
@@ -873,7 +1050,8 @@ public sealed class ProcessPaymentIntentSucceededCommandHandler
         IEntitlementsUnitOfWork unitOfWork,
         IPublisher publisher,
         IIdEncryptionService enc,
-        ILogger<ProcessPaymentIntentSucceededCommandHandler> logger)
+        ILogger<ProcessPaymentIntentSucceededCommandHandler> logger
+    )
     {
         _transactionRepo = transactionRepo;
         _userSubRepo = userSubRepo;
@@ -883,34 +1061,53 @@ public sealed class ProcessPaymentIntentSucceededCommandHandler
         _logger = logger;
     }
 
-    public async Task<Result> Handle(ProcessPaymentIntentSucceededCommand request, CancellationToken ct)
+    public async Task<Result> Handle(
+        ProcessPaymentIntentSucceededCommand request,
+        CancellationToken ct
+    )
     {
         var verification = request.Verification;
-        var existingTx = await _transactionRepo.GetByGatewayTransactionIdAsync(verification.EventId, ct);
+        var existingTx = await _transactionRepo.GetByGatewayTransactionIdAsync(
+            verification.EventId,
+            ct
+        );
         if (existingTx != null)
         {
             _logger.LogInformation(
                 "Duplicate payment_intent.succeeded event skipped (EventId: {EventId})",
-                verification.EventId);
+                verification.EventId
+            );
             return Result.Success();
         }
 
         var amount = 0m;
-        if (verification.Metadata.TryGetValue("amount_received", out var amountReceivedValue) &&
-            decimal.TryParse(amountReceivedValue, out var parsedAmountReceived))
+        if (
+            verification.Metadata.TryGetValue("amount_received", out var amountReceivedValue)
+            && decimal.TryParse(amountReceivedValue, out var parsedAmountReceived)
+        )
         {
             amount = parsedAmountReceived;
         }
 
         var parsedPiCurrency = Currency.USD;
         var piCurrencyValue = verification.Metadata.GetValueOrDefault("currency") ?? "usd";
-        if (Enum.TryParse<Currency>(piCurrencyValue, ignoreCase: true, out var parsedPi) && parsedPi != 0)
+        if (
+            Enum.TryParse<Currency>(piCurrencyValue, ignoreCase: true, out var parsedPi)
+            && parsedPi != 0
+        )
             parsedPiCurrency = parsedPi;
 
-        var paymentIntentId = verification.Metadata.GetValueOrDefault("stripe_payment_intent_id") ?? "";
+        var paymentIntentId =
+            verification.Metadata.GetValueOrDefault("stripe_payment_intent_id") ?? "";
 
-        var gatewayTransactionId = StripeWebhookTransactionIds.Resolve(verification, paymentIntentId);
-        if (await _transactionRepo.GetByGatewayTransactionIdAsync(gatewayTransactionId, ct) is not null)
+        var gatewayTransactionId = StripeWebhookTransactionIds.Resolve(
+            verification,
+            paymentIntentId
+        );
+        if (
+            await _transactionRepo.GetByGatewayTransactionIdAsync(gatewayTransactionId, ct)
+            is not null
+        )
             return Result.Success();
 
         var tx = new PaymentTransaction
@@ -927,15 +1124,18 @@ public sealed class ProcessPaymentIntentSucceededCommandHandler
             GatewayResponse = StripeWebhookAuditSummary.Build(
                 verification,
                 ("payment_intent_id", paymentIntentId),
-                ("amount_received", StripeWebhookAuditSummary.Decimal(amount))),
+                ("amount_received", StripeWebhookAuditSummary.Decimal(amount))
+            ),
             ProcessedAt = DateTime.UtcNow,
         };
 
         await _transactionRepo.AddAsync(tx, ct);
 
         const string userSubKey = "scr_user_sub_id";
-        if (verification.Metadata.TryGetValue(userSubKey, out var userSubIdStr) &&
-            !string.IsNullOrWhiteSpace(userSubIdStr))
+        if (
+            verification.Metadata.TryGetValue(userSubKey, out var userSubIdStr)
+            && !string.IsNullOrWhiteSpace(userSubIdStr)
+        )
         {
             var userSubId = _enc.TryDecrypt(userSubIdStr) ?? Guid.Empty;
 
@@ -943,7 +1143,8 @@ public sealed class ProcessPaymentIntentSucceededCommandHandler
             {
                 _logger.LogWarning(
                     "Failed to decrypt/parse scr_user_sub_id '{EncryptedValue}' — skipping activation",
-                    userSubIdStr);
+                    userSubIdStr
+                );
                 userSubId = Guid.Empty;
             }
 
@@ -955,10 +1156,14 @@ public sealed class ProcessPaymentIntentSucceededCommandHandler
                     userSub.Status = UserSubscriptionStatus.Active;
                     userSub.PaymentMethod = "stripe_connect";
                     userSub.ExternalPaymentId = !string.IsNullOrEmpty(paymentIntentId)
-                        ? paymentIntentId : verification.EventId;
+                        ? paymentIntentId
+                        : verification.EventId;
                     userSub.StartedAt = DateTime.UtcNow;
 
-                    var billingCycle = verification.Metadata.GetValueOrDefault("scripeBillingCycle", "Monthly");
+                    var billingCycle = verification.Metadata.GetValueOrDefault(
+                        "scripeBillingCycle",
+                        "Monthly"
+                    );
                     userSub.ExpiresAt = billingCycle.ToLowerInvariant() switch
                     {
                         "monthly" => DateTime.UtcNow.AddMonths(1),
@@ -971,7 +1176,11 @@ public sealed class ProcessPaymentIntentSucceededCommandHandler
 
                     _logger.LogInformation(
                         "UserSubscription {Id} activated for User {UserId} — PI: {PaymentIntentId}, Cycle: {BillingCycle}",
-                        userSub.Id, userSub.UserId, paymentIntentId, billingCycle);
+                        userSub.Id,
+                        userSub.UserId,
+                        paymentIntentId,
+                        billingCycle
+                    );
 
                     await _publisher.Publish(
                         new DomainEventNotification<UserSubscriptionActivatedByPaymentEvent>(
@@ -985,13 +1194,16 @@ public sealed class ProcessPaymentIntentSucceededCommandHandler
                                 Currency: parsedPiCurrency.ToString(),
                                 BillingCycle: billingCycle
                             )
-                        ), ct);
+                        ),
+                        ct
+                    );
                 }
                 else
                 {
                     _logger.LogWarning(
                         "UserSubscription {Id} not found or not in PendingPayment status — skipping activation",
-                        userSubId);
+                        userSubId
+                    );
                 }
             }
         }
@@ -1000,7 +1212,10 @@ public sealed class ProcessPaymentIntentSucceededCommandHandler
 
         _logger.LogInformation(
             "payment_intent.succeeded recorded: {Amount} {Currency} (EventId: {EventId})",
-            amount, parsedPiCurrency, verification.EventId);
+            amount,
+            parsedPiCurrency,
+            verification.EventId
+        );
 
         return Result.Success();
     }

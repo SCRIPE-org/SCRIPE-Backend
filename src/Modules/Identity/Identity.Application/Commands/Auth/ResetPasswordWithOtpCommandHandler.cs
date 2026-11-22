@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Enums;
@@ -25,7 +25,11 @@ public sealed class ResetPasswordWithOtpCommandHandler
     private readonly IEmailSender _emailSender;
     private readonly ILogger<ResetPasswordWithOtpCommandHandler> _logger;
     private readonly ILocalizer _l;
+    private readonly ITenantPasswordValidator? _passwordValidator;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ResetPasswordWithOtpCommandHandler"/> class.
+    /// </summary>
     public ResetPasswordWithOtpCommandHandler(
         IOtpService otpService,
         IUserRepository userRepository,
@@ -35,7 +39,8 @@ public sealed class ResetPasswordWithOtpCommandHandler
         IAccountRevocationCache revocationCache,
         IEmailSender emailSender,
         ILogger<ResetPasswordWithOtpCommandHandler> logger,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ITenantPasswordValidator? passwordValidator = null
     )
     {
         _otpService = otpService;
@@ -47,8 +52,12 @@ public sealed class ResetPasswordWithOtpCommandHandler
         _emailSender = emailSender;
         _logger = logger;
         _l = localizer;
+        _passwordValidator = passwordValidator;
     }
 
+    /// <summary>
+    /// Handles the reset password with otp operation.
+    /// </summary>
     public async Task<Result> Handle(ResetPasswordWithOtpCommand request, CancellationToken ct)
     {
         // Verify OTP
@@ -73,7 +82,20 @@ public sealed class ResetPasswordWithOtpCommandHandler
             return Result.Failure(Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user")));
         }
 
-        // Update password
+        if (_passwordValidator is not null)
+        {
+            var policyResult = await _passwordValidator.ValidateAsync(
+                request.NewPassword,
+                user.TenantId,
+                ct
+            );
+            if (policyResult.IsFailure)
+            {
+                return policyResult.Error;
+            }
+        }
+
+        // Update password and explicitly attach modified AsNoTracking() user entity
         user.PasswordHash = _passwordHasher.Hash(request.NewPassword);
 
         // Invalidate all password reset OTPs
@@ -82,6 +104,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
         // Reset failed login attempts
         user.FailedLoginAttempts = 0;
         user.LockoutEnd = null;
+        _userRepository.Update(user);
 
         // OWASP ASVS V3.3.3: invalidate ALL active sessions after a successful password
         // reset — mirrors AdminResetPasswordWithOtpCommandHandler. Password reset is the
@@ -99,22 +122,24 @@ public sealed class ResetPasswordWithOtpCommandHandler
         // devices already hold — it would otherwise stay valid for its full remaining
         // lifetime. Mark the account so the next request with that token is rejected
         // outright, mirroring RevokeSessionCommandHandler's use of the same cache.
-        _revocationCache.MarkRevoked(user.Id);
+        await _revocationCache.MarkRevokedAsync(user.Id, ct);
 
         // Notify the account owner a password change happened. A failed notification must
         // never fail the reset itself — same non-blocking try/catch used across this codebase's
         // other password-change paths.
         try
         {
-            await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
-                request.Email,
-                "PasswordChanged",
-                new Dictionary<string, string>
-                {
-                    { "UserName", user.FirstName ?? user.Username }
-                },
-                ct
-            );
+            await _emailSender
+                .ForRole(EmailSenderRole.Auth)
+                .SendTemplatedEmailAsync(
+                    request.Email,
+                    "PasswordChanged",
+                    new Dictionary<string, string>
+                    {
+                        { "UserName", user.FirstName ?? user.Username },
+                    },
+                    ct
+                );
         }
         catch (Exception ex)
         {

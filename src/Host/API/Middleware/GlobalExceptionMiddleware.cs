@@ -1,4 +1,3 @@
-
 using System.Net;
 using System.Text.Json;
 using Core.Application.Common;
@@ -12,6 +11,7 @@ namespace API.Middleware;
 /// </summary>
 public class GlobalExceptionMiddleware
 {
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly RequestDelegate _next;
     private readonly ILogger<GlobalExceptionMiddleware> _logger;
     private readonly IHostEnvironment _env;
@@ -82,7 +82,7 @@ public class GlobalExceptionMiddleware
         };
 
         context.Response.StatusCode = response.StatusCode;
-        await context.Response.WriteAsync(JsonSerializer.Serialize(response));
+        await context.Response.WriteAsync(JsonSerializer.Serialize(response, JsonOptions));
     }
 
     /// <summary>

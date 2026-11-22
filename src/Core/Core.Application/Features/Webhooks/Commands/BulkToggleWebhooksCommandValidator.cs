@@ -5,7 +5,8 @@ namespace Core.Application.Features.Webhooks.Commands;
 /// <summary>
 /// Validator for BulkToggleWebhooksCommand.
 /// </summary>
-public sealed class BulkToggleWebhooksCommandValidator : AbstractValidator<BulkToggleWebhooksCommand>
+public sealed class BulkToggleWebhooksCommandValidator
+    : AbstractValidator<BulkToggleWebhooksCommand>
 {
     public BulkToggleWebhooksCommandValidator()
     {

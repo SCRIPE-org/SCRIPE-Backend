@@ -1,4 +1,3 @@
-
 using Entitlements.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -18,7 +17,12 @@ public class TenantSubscriptionConfiguration : IEntityTypeConfiguration<TenantSu
         builder.Property(s => s.Status).HasConversion<string>().HasMaxLength(50);
 
         builder.HasIndex(s => s.TenantId);
-        builder.HasIndex(s => new { s.TenantId, s.Type, s.Status });
+        builder.HasIndex(s => new
+        {
+            s.TenantId,
+            s.Type,
+            s.Status,
+        });
         builder.HasIndex(s => s.EditionId);
         builder.HasIndex(s => s.IsDeleted);
         builder.HasIndex(s => s.TrialEndsAt);
@@ -39,15 +43,24 @@ public class TenantSubscriptionConfiguration : IEntityTypeConfiguration<TenantSu
         // Pricing fields
         builder.Property(s => s.Currency).HasConversion<string>().HasMaxLength(10);
         builder.Property(s => s.BaseAmount).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
-        builder.Property(s => s.AdjustmentAmount).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+        builder
+            .Property(s => s.AdjustmentAmount)
+            .HasPrecision(18, 2)
+            .HasColumnType("decimal(18,2)");
         builder.Property(s => s.TotalAmount).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
         builder.Property(s => s.TotalAmountUsd).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
-        builder.Property(s => s.ExchangeRateToUsd).HasPrecision(18, 6).HasColumnType("decimal(18,6)");
+        builder
+            .Property(s => s.ExchangeRateToUsd)
+            .HasPrecision(18, 6)
+            .HasColumnType("decimal(18,6)");
 
         // Promotion tracking
         builder.Property(s => s.AppliedPromoCode).HasMaxLength(50);
         builder.Property(s => s.AppliedPromotionName).HasMaxLength(200);
-        builder.Property(s => s.PromotionDiscount).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+        builder
+            .Property(s => s.PromotionDiscount)
+            .HasPrecision(18, 2)
+            .HasColumnType("decimal(18,2)");
 
         // Payment gateway integration
         builder.Property(s => s.GatewayCustomerId).HasMaxLength(255);

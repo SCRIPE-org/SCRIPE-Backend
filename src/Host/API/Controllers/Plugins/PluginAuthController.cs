@@ -1,6 +1,6 @@
-
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Plugins.Application.Commands.Auth.ExchangePluginToken;
 using Plugins.Application.DTOs;
-using AstraFlow.Mediator;
 
 namespace API.Controllers.Plugins;
 
@@ -22,10 +21,8 @@ namespace API.Controllers.Plugins;
 [AllowAnonymous]
 [BelongsToModule("Plugins")]
 [EnableRateLimiting("per-user")]
-public class PluginAuthController(
-    ISender mediator,
-    IIdEncryptionService idEncryption
-) : ControllerBase
+public class PluginAuthController(ISender mediator, IIdEncryptionService idEncryption)
+    : ControllerBase
 {
     /// <summary>
     /// Exchange a plugin API key for a short-lived, signed access token.
@@ -34,11 +31,14 @@ public class PluginAuthController(
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> Exchange([FromBody] TokenExchangeRequest request, CancellationToken ct)
+    public async Task<IActionResult> Exchange(
+        [FromBody] TokenExchangeRequest request,
+        CancellationToken ct
+    )
     {
         var installationIdOpt = idEncryption.TryDecrypt(request.InstallationId);
         if (installationIdOpt == null)
-            return BadRequest(new { error = "Invalid installation ID format." });
+            return this.BadRequestError("Invalid installation ID format.");
 
         var installationId = installationIdOpt.Value;
 

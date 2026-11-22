@@ -20,7 +20,8 @@ public sealed class GetMigrationSessionProgressQueryHandler
     public GetMigrationSessionProgressQueryHandler(
         IMigrationSessionRepository sessionRepo,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _sessionRepo = sessionRepo;
         _idEncryption = idEncryption;
@@ -29,23 +30,31 @@ public sealed class GetMigrationSessionProgressQueryHandler
 
     public async Task<Result<MigrationSessionDto>> Handle(
         GetMigrationSessionProgressQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var sessionId = _idEncryption.TryDecrypt(request.SessionId);
         if (sessionId is null || sessionId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["customFields.invalidSessionId", "Invalid session identifier."]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["customFields.invalidSessionId", "Invalid session identifier."]
+            );
         }
 
         var session = await _sessionRepo.GetByIdAsync(sessionId.Value, ct);
         if (session is null)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l["customFields.sessionNotFound", "Migration session not found."]);
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["customFields.sessionNotFound", "Migration session not found."]
+            );
         }
 
-        var pct = session.TotalRecords > 0
-            ? Math.Round((double)session.ProcessedRecords / session.TotalRecords * 100, 2)
-            : 0.0;
+        var pct =
+            session.TotalRecords > 0
+                ? Math.Round((double)session.ProcessedRecords / session.TotalRecords * 100, 2)
+                : 0.0;
 
         return new MigrationSessionDto(
             Id: _idEncryption.Encrypt(session.Id),
@@ -60,6 +69,7 @@ public sealed class GetMigrationSessionProgressQueryHandler
             StartedAt: session.StartedAt,
             CompletedAt: session.CompletedAt,
             ErrorMessage: session.ErrorMessage,
-            ProgressPercentage: pct);
+            ProgressPercentage: pct
+        );
     }
 }

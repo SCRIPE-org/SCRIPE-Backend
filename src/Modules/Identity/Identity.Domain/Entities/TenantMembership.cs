@@ -13,6 +13,7 @@ namespace Identity.Domain.Entities;
 /// </summary>
 public class TenantMembership : AuditableEntity<Guid>
 {
+    /// <summary>Identifier of the administrator granted cross-tenant membership.</summary>
     public Guid AdminId { get; set; }
 
     /// <summary>
@@ -31,13 +32,19 @@ public class TenantMembership : AuditableEntity<Guid>
     [MaxLength(50)]
     public string? EffectiveRoleCode { get; set; }
 
+    /// <summary>UTC timestamp when membership was granted.</summary>
     public DateTime GrantedAt { get; set; }
 
+    /// <summary>Optional UTC expiration timestamp of the membership grant.</summary>
     public DateTime? ExpiresAt { get; set; }
 
+    /// <summary>Identifier of the administrator who granted this membership.</summary>
     public Guid GrantedByAdminId { get; set; }
 
     // Navigation
+    /// <summary>Navigation property to the member administrator.</summary>
     public virtual Admin Admin { get; set; } = null!;
+
+    /// <summary>Navigation property to the granted member tenant.</summary>
     public virtual Tenant MemberTenant { get; set; } = null!;
 }

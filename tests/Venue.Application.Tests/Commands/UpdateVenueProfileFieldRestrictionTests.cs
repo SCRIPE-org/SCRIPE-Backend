@@ -1,13 +1,13 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
+using NSubstitute;
+using TestCommon.Helpers;
 using Venue.Application.Abstractions;
 using Venue.Application.Commands;
 using Venue.Domain.Interfaces;
-using NSubstitute;
-using TestCommon.Helpers;
 using Xunit;
 
 namespace Venue.Application.Tests.Commands;
@@ -31,7 +31,8 @@ using Entity = Venue.Domain.Entities.VenueProfile;
 /// </summary>
 public sealed class UpdateVenueProfileFieldRestrictionTests
 {
-    private readonly IVenueProfileRepository _repository = Substitute.For<IVenueProfileRepository>();
+    private readonly IVenueProfileRepository _repository =
+        Substitute.For<IVenueProfileRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IVenueUnitOfWork _unitOfWork = Substitute.For<IVenueUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
@@ -39,7 +40,10 @@ public sealed class UpdateVenueProfileFieldRestrictionTests
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateVenueProfileCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateVenueProfileCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateVenueProfileCommand,
+        Result
+    > _behavior;
     private readonly Entity _entity;
 
     private readonly Guid _id = Guid.NewGuid();
@@ -61,10 +65,20 @@ public sealed class UpdateVenueProfileFieldRestrictionTests
             Description = OriginalDescription,
         };
         _repository.GetByIdAsync(_id, Arg.Any<CancellationToken>()).Returns(_entity);
-        _repository.CodeExistsAsync(Arg.Any<string>(), _id, Arg.Any<CancellationToken>()).Returns(false);
-        _repository.NameExistsAsync(Arg.Any<string>(), _id, Arg.Any<CancellationToken>()).Returns(false);
+        _repository
+            .CodeExistsAsync(Arg.Any<string>(), _id, Arg.Any<CancellationToken>())
+            .Returns(false);
+        _repository
+            .NameExistsAsync(Arg.Any<string>(), _id, Arg.Any<CancellationToken>())
+            .Returns(false);
 
-        _handler = new UpdateVenueProfileCommandHandler(_repository, _idEncryption, _unitOfWork, _localizer, FacilityOperationalScopeGuardTestDouble.Allow());
+        _handler = new UpdateVenueProfileCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _localizer,
+            FacilityOperationalScopeGuardTestDouble.Allow()
+        );
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateVenueProfileCommand, Result>(
             _restrictedFieldsResolver,
@@ -80,12 +94,15 @@ public sealed class UpdateVenueProfileFieldRestrictionTests
             .Returns(Task.FromResult(set));
     }
 
-    private Task<Result> RunThroughBehavior(UpdateVenueProfileCommand command) =>
-        _behavior.Handle(
+    private Task<Result> RunThroughBehavior(UpdateVenueProfileCommand command)
+    {
+        command.RowVersion ??= _entity.RowVersion;
+        return _behavior.Handle(
             command,
             () => _handler.Handle(command, CancellationToken.None),
             CancellationToken.None
         );
+    }
 
     // (b) Description NOT restricted, real value sent -> unchanged behavior, update succeeds.
     [Fact]
@@ -93,7 +110,13 @@ public sealed class UpdateVenueProfileFieldRestrictionTests
     {
         SetRestrictedFields("venueprofiles"); // nothing restricted
 
-        var command = new UpdateVenueProfileCommand(EncryptedId, "MAIN", "New Name", "New description", true);
+        var command = new UpdateVenueProfileCommand(
+            EncryptedId,
+            "MAIN",
+            "New Name",
+            "New description",
+            true
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -108,7 +131,13 @@ public sealed class UpdateVenueProfileFieldRestrictionTests
     {
         SetRestrictedFields("venueprofiles", "Description");
 
-        var command = new UpdateVenueProfileCommand(EncryptedId, "MAIN", "New Name", "Attacker description", true);
+        var command = new UpdateVenueProfileCommand(
+            EncryptedId,
+            "MAIN",
+            "New Name",
+            "Attacker description",
+            true
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -133,7 +162,13 @@ public sealed class UpdateVenueProfileFieldRestrictionTests
             .GetRestrictedFieldsAsync("venueprofiles", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
-        var command = new UpdateVenueProfileCommand(EncryptedId, "MAIN", "New Name", "New description", true);
+        var command = new UpdateVenueProfileCommand(
+            EncryptedId,
+            "MAIN",
+            "New Name",
+            "New description",
+            true
+        );
 
         var result = await RunThroughBehavior(command);
 

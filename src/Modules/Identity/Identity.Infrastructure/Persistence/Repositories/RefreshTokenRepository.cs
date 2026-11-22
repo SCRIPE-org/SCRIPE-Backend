@@ -16,12 +16,16 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
 {
     private readonly IdentityDbContext _context;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="RefreshTokenRepository"/>.
+    /// </summary>
     public RefreshTokenRepository(IdentityDbContext context)
         : base(context)
     {
         _context = context;
     }
 
+    /// <inheritdoc />
     public async Task<RefreshToken?> GetByTokenAsync(string token, CancellationToken ct = default)
     {
         var hashedToken = HashToken(token);
@@ -30,6 +34,34 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
             .FirstOrDefaultAsync(ct);
     }
 
+    /// <inheritdoc />
+    public async Task<bool> TryRevokeAsync(
+        Guid tokenId,
+        string reason,
+        string? replacedByToken = null,
+        CancellationToken ct = default
+    )
+    {
+        var now = DateTime.UtcNow;
+        var hashedReplacement = replacedByToken is null ? null : HashToken(replacedByToken);
+        var changed = await _context
+            .RefreshTokens.Where(token =>
+                token.Id == tokenId && token.RevokedAt == null && token.ExpiresAt > now
+            )
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(token => token.RevokedAt, now)
+                        .SetProperty(token => token.RevokedReason, reason)
+                        .SetProperty(token => token.ReplacedByToken, hashedReplacement)
+                        .SetProperty(token => token.ModifiedAt, now),
+                ct
+            );
+
+        return changed == 1;
+    }
+
+    /// <inheritdoc />
     public async Task RevokeAllForUserAsync(
         Guid userId,
         string? reason = null,
@@ -46,6 +78,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
         }
     }
 
+    /// <inheritdoc />
     public async Task RevokeAllForAdminAsync(
         Guid adminId,
         string? reason = null,
@@ -62,6 +95,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
         }
     }
 
+    /// <inheritdoc />
     public async Task CleanupExpiredAsync(CancellationToken ct = default)
     {
         var cutoff = DateTime.UtcNow.AddDays(-30);
@@ -72,6 +106,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
         DeleteRange(expired);
     }
 
+    /// <inheritdoc />
     public async Task<List<RefreshToken>> GetActiveByAdminIdAsync(
         Guid adminId,
         CancellationToken ct = default
@@ -83,6 +118,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task RevokeAllExceptAsync(
         Guid adminId,
         string exceptToken,
@@ -104,8 +140,14 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
 
     private static string HashToken(string token)
     {
-        if (string.IsNullOrWhiteSpace(token)) return token;
-        if (token.Length == 64 && token.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
+        if (string.IsNullOrWhiteSpace(token))
+            return token;
+        if (
+            token.Length == 64
+            && token.All(c =>
+                (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+            )
+        )
         {
             return token.ToLowerInvariant();
         }

@@ -1,7 +1,7 @@
-using Entitlements.Application.Queries.Analytics.GetTenantHealthScores;
-using Core.Application.Common;
 using AstraFlow.Mediator;
+using Core.Application.Common;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Analytics.GetTenantHealthScores;
 
 namespace Entitlements.Application.Queries.Analytics.GetTenantHealthScores;
 

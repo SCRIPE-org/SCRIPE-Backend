@@ -25,21 +25,17 @@ public interface ITenantPasswordValidator
     /// <param name="tenantId">The tenant ID</param>
     /// <param name="ct">Cancellation token</param>
     /// <returns>True if password has expired</returns>
-    Task<bool> IsPasswordExpiredAsync(DateTime? passwordLastChanged, Guid? tenantId, CancellationToken ct = default);
+    Task<bool> IsPasswordExpiredAsync(
+        DateTime? passwordLastChanged,
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Gets the effective password policy details for a tenant.
     /// </summary>
-    Task<TenantPasswordPolicyDto> GetPasswordPolicyAsync(Guid? tenantId, CancellationToken ct = default);
+    Task<TenantPasswordPolicyDto> GetPasswordPolicyAsync(
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
 }
-
-/// <summary>
-/// Defines utility methods and parameters for the Tenant Password Policy Dto component within the identity, billing, or system layers.
-/// </summary>
-public sealed record TenantPasswordPolicyDto(
-    int MinLength,
-    bool RequireUppercase,
-    bool RequireNumber,
-    bool RequireSpecial
-);
-

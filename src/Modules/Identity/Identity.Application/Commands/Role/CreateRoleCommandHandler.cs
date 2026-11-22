@@ -1,9 +1,10 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -23,7 +24,11 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly LandingTargetValidator? _landingTargetValidator;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateRoleCommandHandler"/> class.
+    /// </summary>
     public CreateRoleCommandHandler(
         IRoleRepository roleRepository,
         IAdminRepository adminRepository,
@@ -33,7 +38,8 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
         ITenantQuotaService quotaService,
         IDataScopeService dataScopeService,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        LandingTargetValidator? landingTargetValidator = null
     )
     {
         _roleRepository = roleRepository;
@@ -45,8 +51,12 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
         _dataScopeService = dataScopeService;
         _currentUser = currentUser;
         _l = localizer;
+        _landingTargetValidator = landingTargetValidator;
     }
 
+    /// <summary>
+    /// Handles the create role operation.
+    /// </summary>
     public async Task<Result<string>> Handle(CreateRoleCommand request, CancellationToken ct)
     {
         // NOTE: code prefix logic is applied AFTER tenantId validation below
@@ -123,6 +133,11 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
             }
         }
 
+        if (!_currentUser.HasPermissionForTenant("roles.create", tenantId))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
+
         // ===== BUILD TENANT CODE PREFIX =====
         string prefix = "System";
         if (tenantId.HasValue)
@@ -133,45 +148,71 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
         }
         var code = $"{prefix}_{request.Code}".ToUpperInvariant();
 
-        // Check for duplicate code AFTER prefix is applied
-        if (await _roleRepository.CodeExistsAsync(code, null, ct))
+        // Check for duplicate code AFTER prefix is applied, scoped explicitly to target tenantId
+        if (await _roleRepository.CodeExistsAsync(code, tenantId, excludeId: null, ct))
         {
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("role"));
         }
 
+        var landingResult = _landingTargetValidator is not null
+            ? await _landingTargetValidator.ValidateForRoleAsync(
+                request.DefaultLandingTarget,
+                request.IsLandingEnforced,
+                tenantId,
+                rolePermissionCodes: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+                isSystemRole: false,
+                ct
+            )
+            : LandingTargetValidator.ValidateSyntaxAndEnforcementOnly(
+                request.DefaultLandingTarget,
+                request.IsLandingEnforced,
+                _l
+            );
+        if (landingResult.IsFailure)
+            return landingResult.Error;
+        var normalizedLandingTarget = landingResult.Value;
+
         // ===== QUOTA CHECK + CREATE (Transaction with execution strategy support) =====
-        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<string>>(async (cancellationToken) =>
-        {
-            // Check role quota inside transaction
-            if (tenantId.HasValue)
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<string>>(
+            async (cancellationToken) =>
             {
-                var quotaResult = await _quotaService.CanCreateRoleAsync(tenantId.Value, cancellationToken);
-                if (quotaResult.IsFailure)
+                // Check role quota inside transaction
+                if (tenantId.HasValue)
                 {
-                    return Error.Validation(quotaResult.Error.Message);
+                    var quotaResult = await _quotaService.CanCreateRoleAsync(
+                        tenantId.Value,
+                        cancellationToken
+                    );
+                    if (quotaResult.IsFailure)
+                    {
+                        return Error.Validation(quotaResult.Error.Message);
+                    }
                 }
-            }
 
-            var role = new Identity.Domain.Entities.Role
-            {
-                Id = Guid.NewGuid(),
-                NameEn = request.NameEn,
-                NameAr = request.NameAr,
-                Code = code,
-                DescriptionEn = request.DescriptionEn,
-                DescriptionAr = request.DescriptionAr,
-                TenantId = tenantId,
-                Priority = request.Priority,
-                IsActive = true,
-                IsSystem = false,
-                CreatedAt = DateTime.UtcNow,
-            };
+                var role = new Identity.Domain.Entities.Role
+                {
+                    Id = Guid.NewGuid(),
+                    NameEn = request.NameEn,
+                    NameAr = request.NameAr,
+                    Code = code,
+                    DescriptionEn = request.DescriptionEn,
+                    DescriptionAr = request.DescriptionAr,
+                    TenantId = tenantId,
+                    Priority = request.Priority,
+                    DefaultLandingTarget = normalizedLandingTarget,
+                    IsLandingEnforced = request.IsLandingEnforced,
+                    IsActive = true,
+                    IsSystem = false,
+                    CreatedAt = DateTime.UtcNow,
+                };
 
-            await _roleRepository.AddAsync(role, cancellationToken);
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+                await _roleRepository.AddAsync(role, cancellationToken);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-            return _idEncryption.Encrypt(role.Id);
-        }, ct);
+                return _idEncryption.Encrypt(role.Id);
+            },
+            ct
+        );
 
         if (txResult.IsFailure)
             return txResult;

@@ -23,7 +23,8 @@ internal sealed record ReconciliationComparisonResult(
     List<Guid> ScalarMismatches,
     List<Guid> JoinKeyMismatches,
     List<Guid> MultiSelectChildLabelMismatches,
-    List<Guid> MultiSelectChildTenantMismatches);
+    List<Guid> MultiSelectChildTenantMismatches
+);
 
 /// <summary>
 /// Encapsulates the per-row scalar, join-key, and option-label comparison logic
@@ -56,7 +57,8 @@ internal sealed class ReconciliationComparisonEngine
         IReadOnlyDictionary<Guid, EntityFieldValue> targetById,
         IReadOnlyDictionary<Guid, CustomFieldValueType> valueTypeByVersionId,
         IReadOnlyDictionary<Guid, string> targetOptionLabels,
-        IReadOnlyDictionary<Guid, List<EntityFieldValueOption>> childOptionsByParentId)
+        IReadOnlyDictionary<Guid, List<EntityFieldValueOption>> childOptionsByParentId
+    )
     {
         var selectWithNonBlankSource = 0;
         var selectWithResolvedOptionId = 0;
@@ -70,8 +72,13 @@ internal sealed class ReconciliationComparisonEngine
         {
             var target = targetById[source.Id];
 
-            var hasValueType = valueTypeByVersionId.TryGetValue(target.FieldVersionId, out var valueType);
-            var isSelect = target.ValueOptionId is not null || (hasValueType && _registry.OwnsOptions(valueType));
+            var hasValueType = valueTypeByVersionId.TryGetValue(
+                target.FieldVersionId,
+                out var valueType
+            );
+            var isSelect =
+                target.ValueOptionId is not null
+                || (hasValueType && _registry.OwnsOptions(valueType));
             var isMultiSelect = hasValueType && valueType == CustomFieldValueType.MultiSelect;
 
             var scalarsMatch = source.ToReader() == target.ToReader();
@@ -80,7 +87,8 @@ internal sealed class ReconciliationComparisonEngine
                 scalarMismatches.Add(source.Id);
             }
 
-            var joinKeysMatch = target.FieldDefinitionId == source.CustomFieldId
+            var joinKeysMatch =
+                target.FieldDefinitionId == source.CustomFieldId
                 && target.OwnerEntityId == source.OwnerEntityId
                 && target.EntityTypeKey == source.EntityTypeKey
                 && target.TenantId == source.TenantId;
@@ -103,7 +111,11 @@ internal sealed class ReconciliationComparisonEngine
 
                 var sourceLabels = CustomFieldOptionsParser.ParseOptions(source.ValueText);
                 var childLabels = children
-                    .Select(c => targetOptionLabels.TryGetValue(c.FieldOptionId, out var label) ? label : string.Empty)
+                    .Select(c =>
+                        targetOptionLabels.TryGetValue(c.FieldOptionId, out var label)
+                            ? label
+                            : string.Empty
+                    )
                     .ToArray();
 
                 if (!childLabels.SequenceEqual(sourceLabels, StringComparer.Ordinal))
@@ -123,8 +135,10 @@ internal sealed class ReconciliationComparisonEngine
             {
                 selectWithResolvedOptionId++;
 
-                if (targetOptionLabels.TryGetValue(optionId, out var label)
-                    && !string.Equals(label, source.ValueText, StringComparison.Ordinal))
+                if (
+                    targetOptionLabels.TryGetValue(optionId, out var label)
+                    && !string.Equals(label, source.ValueText, StringComparison.Ordinal)
+                )
                 {
                     labelMismatches.Add(source.Id);
                 }
@@ -138,6 +152,7 @@ internal sealed class ReconciliationComparisonEngine
             scalarMismatches,
             joinKeyMismatches,
             multiSelectChildLabelMismatches,
-            multiSelectChildTenantMismatches);
+            multiSelectChildTenantMismatches
+        );
     }
 }

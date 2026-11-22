@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace OrganizationCore.Application.Commands;
 
@@ -8,12 +9,13 @@ namespace OrganizationCore.Application.Commands;
 /// Create a new legalEntity
 /// </summary>
 public sealed record CreateLegalEntityCommand(
-string Name,
-string? RegistrationNumber,
-string Country,
-string? DefaultTimeZone
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+    string Name,
+    string? RegistrationNumber,
+    string Country,
+    string? DefaultTimeZone
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["LegalEntities:"];
 }
@@ -27,8 +29,10 @@ public sealed record UpdateLegalEntityCommand(
     string? RegistrationNumber,
     string Country,
     string? DefaultTimeZone
-) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -54,8 +58,13 @@ public sealed record UpdateLegalEntityCommand(
 /// <summary>
 /// Delete a legalEntity (soft delete)
 /// </summary>
-public sealed record DeleteLegalEntityCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteLegalEntityCommand(string Id)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["LegalEntities:"];
 }

@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
 
@@ -17,21 +17,38 @@ public sealed class GetTenantSettingsQueryHandler
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
+    private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetTenantSettingsQueryHandler"/>.
+    /// </summary>
+    /// <param name="tenantRepository">Repository for querying tenant aggregates and hierarchy relationships.</param>
+    /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
+    /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
     public GetTenantSettingsQueryHandler(
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
+        ICurrentUser currentUser,
         ILocalizer localizer
     )
     {
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
         _dataScopeService = dataScopeService;
+        _currentUser = currentUser;
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetTenantSettingsQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<TenantSettingsResponse>> Handle(
         GetTenantSettingsQuery request,
         CancellationToken ct
@@ -47,8 +64,13 @@ public sealed class GetTenantSettingsQueryHandler
         }
         var tenantId = tenantIdDecrypted.Value;
 
+        if (!_currentUser.HasPermission("tenants.view") || !_currentUser.CanAccessTenant(tenantId))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
+
         // Verify tenant exists
-        var tenant = await _tenantRepository.GetByIdAsync(tenantId, ["Settings"], ct);
+        var tenant = await _tenantRepository.GetByIdWithSettingsAsync(tenantId, ct);
         if (tenant == null || tenant.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
@@ -68,7 +90,9 @@ public sealed class GetTenantSettingsQueryHandler
         var settings = tenant.Settings;
         return new TenantSettingsResponse
         {
-            VenueOperatorScopeMode = settings?.VenueOperatorScopeMode ?? Identity.Domain.Enums.VenueOperatorScopeMode.TenantWide,
+            VenueOperatorScopeMode =
+                settings?.VenueOperatorScopeMode
+                ?? Identity.Domain.Enums.VenueOperatorScopeMode.TenantWide,
             MaxAdmins = settings?.MaxAdmins ?? -1,
             MaxRoles = settings?.MaxRoles ?? -1,
             MaxSubTenants = settings?.MaxSubTenants ?? -1,

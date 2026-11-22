@@ -24,7 +24,8 @@ public interface IEntityFieldValueOptionRepository : IRepository<Entity, Guid>
     /// </summary>
     Task<IReadOnlyList<Entity>> GetByEntityFieldValueIdsAsync(
         IReadOnlyCollection<Guid> entityFieldValueIds,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Selected option ids for a set of value rows, across all tenants, keyed by value id and in
@@ -38,5 +39,7 @@ public interface IEntityFieldValueOptionRepository : IRepository<Entity, Guid>
     /// </para>
     /// </summary>
     Task<IReadOnlyDictionary<Guid, IReadOnlyList<Guid>>> GetOptionIdsByValueIdsIgnoringTenantAsync(
-        IReadOnlyCollection<Guid> entityFieldValueIds, CancellationToken ct = default);
+        IReadOnlyCollection<Guid> entityFieldValueIds,
+        CancellationToken ct = default
+    );
 }

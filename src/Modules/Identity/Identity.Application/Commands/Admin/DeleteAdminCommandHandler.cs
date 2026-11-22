@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -22,6 +22,9 @@ public sealed class DeleteAdminCommandHandler : IRequestHandler<DeleteAdminComma
     private readonly ITenantQuotaService _quotaService;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DeleteAdminCommandHandler"/> class.
+    /// </summary>
     public DeleteAdminCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
@@ -43,6 +46,9 @@ public sealed class DeleteAdminCommandHandler : IRequestHandler<DeleteAdminComma
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the delete admin operation.
+    /// </summary>
     public async Task<Result> Handle(DeleteAdminCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);
@@ -55,8 +61,8 @@ public sealed class DeleteAdminCommandHandler : IRequestHandler<DeleteAdminComma
         }
         var id = idDecrypted.Value;
 
-        var admin = await _adminRepository.GetWithRolesAsync(id, ct);
-        if (admin == null)
+        var scopedAdmin = await _adminRepository.GetWithRolesAsync(id, ct);
+        if (scopedAdmin == null)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
@@ -66,30 +72,9 @@ public sealed class DeleteAdminCommandHandler : IRequestHandler<DeleteAdminComma
             "admins.delete",
             ct
         );
-        if (accessibleTenantIds != null)
+        if (!AdminMutationScopeGuard.CanMutateAccount(scopedAdmin, accessibleTenantIds))
         {
-            var adminTenantIds = admin
-                .AdminRoles.Where(ar => ar.TenantId.HasValue)
-                .Select(ar => ar.TenantId.GetValueOrDefault())
-                .ToList();
-
-            if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-            }
-
-            if (
-                adminTenantIds.Count > 0
-                && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid))
-            )
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-            }
-
-            if (admin.AdminRoles.All(ar => !ar.TenantId.HasValue) && accessibleTenantIds.Any())
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-            }
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
         // Guardian validation: block deletion of protected or last super admin
@@ -100,16 +85,32 @@ public sealed class DeleteAdminCommandHandler : IRequestHandler<DeleteAdminComma
         }
 
         // Store tenant ID before delete for flag recalculation
-        var tenantId = admin.TenantId;
+        var tenantId = scopedAdmin.TenantId;
+
+        // Re-load as a clean tracked entity (GetWithRolesAsync is AsNoTracking and projects
+        // shared Tenant/Role references across multiple AdminRoles, which triggers EF Core
+        // duplicate-key tracking exceptions on DbSet.Remove).
+        var entityToDelete = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(id, ct);
+        if (entityToDelete == null)
+        {
+            scopedAdmin.Tenant = null;
+            scopedAdmin.AdminRoles.Clear();
+            scopedAdmin.AdminUserGroups.Clear();
+            entityToDelete = scopedAdmin;
+        }
+        else if (entityToDelete.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        }
 
         // Raised BEFORE Delete and inside the same unit of work, so the
         // "identity.admin deleted" record reaches the outbox in the same transaction as the delete
         // itself — see User.RaiseDeletedEvent. Placed after the guardian check deliberately: a
         // deletion the guardian refuses has already returned above, so no event is ever recorded for
         // a delete that did not happen.
-        admin.RaiseDeletedEvent();
+        entityToDelete.RaiseDeletedEvent();
 
-        _adminRepository.Delete(admin);
+        _adminRepository.Delete(entityToDelete);
         await _unitOfWork.SaveChangesAsync(ct);
 
         // Immediately revoke cached permissions for the deleted admin

@@ -5,7 +5,8 @@ namespace Hrms.Application.Commands;
 /// <summary>
 /// Validator for DeleteEmploymentRecordCommand.
 /// </summary>
-public sealed class DeleteEmploymentRecordCommandValidator : AbstractValidator<DeleteEmploymentRecordCommand>
+public sealed class DeleteEmploymentRecordCommandValidator
+    : AbstractValidator<DeleteEmploymentRecordCommand>
 {
     public DeleteEmploymentRecordCommandValidator()
     {

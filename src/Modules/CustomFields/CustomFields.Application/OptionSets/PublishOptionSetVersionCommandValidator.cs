@@ -5,7 +5,8 @@ namespace CustomFields.Application.OptionSets;
 /// <summary>
 /// Validator for PublishOptionSetVersionCommand.
 /// </summary>
-public sealed class PublishOptionSetVersionCommandValidator : AbstractValidator<PublishOptionSetVersionCommand>
+public sealed class PublishOptionSetVersionCommandValidator
+    : AbstractValidator<PublishOptionSetVersionCommand>
 {
     public PublishOptionSetVersionCommandValidator()
     {

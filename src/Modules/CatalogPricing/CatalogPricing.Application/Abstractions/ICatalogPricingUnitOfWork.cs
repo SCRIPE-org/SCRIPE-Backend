@@ -6,6 +6,4 @@ namespace CatalogPricing.Application.Abstractions;
 /// Module-specific Unit of Work to prevent DI collisions in multi-database architectures.
 /// Ensures that CatalogPricing module handlers strictly commit transactions to the CatalogPricingDbContext.
 /// </summary>
-public interface ICatalogPricingUnitOfWork : IUnitOfWork
-{
-}
+public interface ICatalogPricingUnitOfWork : IUnitOfWork { }

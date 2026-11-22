@@ -19,7 +19,10 @@ public sealed class RegisterDeveloperProfileCommandHandler(
 ) : IRequestHandler<RegisterDeveloperProfileCommand, Result<Guid>>
 {
     /// <summary>Validates uniqueness then creates the developer profile.</summary>
-    public async Task<Result<Guid>> Handle(RegisterDeveloperProfileCommand request, CancellationToken ct)
+    public async Task<Result<Guid>> Handle(
+        RegisterDeveloperProfileCommand request,
+        CancellationToken ct
+    )
     {
         // Security: TenantId must never be trusted from the request body -- always derive it
         // from the caller's authenticated session. A client-supplied TenantId would let any
@@ -27,13 +30,17 @@ public sealed class RegisterDeveloperProfileCommandHandler(
         // could permanently block that victim tenant's own later registration (their genuine
         // attempt would find the spoofed row and be rejected below as a duplicate).
         if (!currentUser.TenantId.HasValue)
-            return Result.Failure<Guid>(Error.Forbidden("A tenant context is required to register a developer profile."));
+            return Result.Failure<Guid>(
+                Error.Forbidden("A tenant context is required to register a developer profile.")
+            );
 
         var tenantId = currentUser.TenantId.Value;
 
         var existing = await repo.GetByTenantIdAsync(tenantId, ct);
         if (existing is not null)
-            return Result.Failure<Guid>(Error.Conflict("A developer profile already exists for this tenant"));
+            return Result.Failure<Guid>(
+                Error.Conflict("A developer profile already exists for this tenant")
+            );
 
         var profile = new DeveloperProfile
         {
@@ -44,7 +51,7 @@ public sealed class RegisterDeveloperProfileCommandHandler(
             SupportEmail = request.SupportEmail,
             Bio = request.Bio,
             IsVerified = false,
-            StripeConnectAccountId = string.Empty
+            StripeConnectAccountId = string.Empty,
         };
 
         await repo.AddAsync(profile, ct);
@@ -62,7 +69,10 @@ public sealed class UpdateDeveloperProfileCommandHandler(
 ) : IRequestHandler<UpdateDeveloperProfileCommand, Result<bool>>
 {
     /// <summary>Loads the profile by ID, applies field updates, and persists.</summary>
-    public async Task<Result<bool>> Handle(UpdateDeveloperProfileCommand request, CancellationToken ct)
+    public async Task<Result<bool>> Handle(
+        UpdateDeveloperProfileCommand request,
+        CancellationToken ct
+    )
     {
         var profile = await repo.GetByIdAsync(request.Id, ct);
         if (profile is null)
@@ -152,7 +162,7 @@ public sealed class CreateAppListingCommandHandler(
             AverageRating = 0,
             ReviewCount = 0,
             TotalInstalls = 0,
-            ActiveInstalls = 0
+            ActiveInstalls = 0,
         };
 
         await listingRepo.AddAsync(listing, ct);
@@ -161,7 +171,10 @@ public sealed class CreateAppListingCommandHandler(
         if (request.CategoryIds is { Count: > 0 })
         {
             var requestedCategoryIds = request.CategoryIds.Distinct().ToList();
-            var existingCategoryIds = await categoryRepo.GetExistingIdsAsync(requestedCategoryIds, ct);
+            var existingCategoryIds = await categoryRepo.GetExistingIdsAsync(
+                requestedCategoryIds,
+                ct
+            );
             var existingCategoryIdSet = existingCategoryIds.ToHashSet();
 
             foreach (var categoryId in requestedCategoryIds)
@@ -172,7 +185,7 @@ public sealed class CreateAppListingCommandHandler(
                     {
                         Id = Guid.NewGuid(),
                         AppListingId = listing.Id,
-                        AppCategoryId = categoryId
+                        AppCategoryId = categoryId,
                     };
                     await listingRepo.AddCategoryMappingAsync(mapping, ct);
                 }
@@ -201,7 +214,12 @@ public sealed class UpdateAppListingCommandHandler(
         if (listing is null)
             return Result.Failure<bool>(Error.NotFound("App listing not found"));
 
-        var ownershipError = await AppListingOwnershipGuard.VerifyAsync(listing, currentUser, devRepo, ct);
+        var ownershipError = await AppListingOwnershipGuard.VerifyAsync(
+            listing,
+            currentUser,
+            devRepo,
+            ct
+        );
         if (ownershipError is not null)
             return Result.Failure<bool>(ownershipError);
 
@@ -236,7 +254,12 @@ public sealed class PublishAppListingCommandHandler(
         if (listing is null)
             return Result.Failure<bool>(Error.NotFound("App listing not found"));
 
-        var ownershipError = await AppListingOwnershipGuard.VerifyAsync(listing, currentUser, devRepo, ct);
+        var ownershipError = await AppListingOwnershipGuard.VerifyAsync(
+            listing,
+            currentUser,
+            devRepo,
+            ct
+        );
         if (ownershipError is not null)
             return Result.Failure<bool>(ownershipError);
 
@@ -247,7 +270,10 @@ public sealed class PublishAppListingCommandHandler(
         repo.Update(listing);
         await uow.SaveChangesAsync(ct);
 
-        await eventPublisher.PublishAsync(new AppPublishedEvent(listing.Id, listing.DeveloperProfileId), ct);
+        await eventPublisher.PublishAsync(
+            new AppPublishedEvent(listing.Id, listing.DeveloperProfileId),
+            ct
+        );
 
         return Result.Success(true);
     }
@@ -271,7 +297,12 @@ public sealed class UnpublishAppListingCommandHandler(
         if (listing is null)
             return Result.Failure<bool>(Error.NotFound("App listing not found"));
 
-        var ownershipError = await AppListingOwnershipGuard.VerifyAsync(listing, currentUser, devRepo, ct);
+        var ownershipError = await AppListingOwnershipGuard.VerifyAsync(
+            listing,
+            currentUser,
+            devRepo,
+            ct
+        );
         if (ownershipError is not null)
             return Result.Failure<bool>(ownershipError);
 
@@ -300,7 +331,12 @@ public sealed class FeatureAppListingCommandHandler(
         if (listing is null)
             return Result.Failure<bool>(Error.NotFound("App listing not found"));
 
-        var ownershipError = await AppListingOwnershipGuard.VerifyAsync(listing, currentUser, devRepo, ct);
+        var ownershipError = await AppListingOwnershipGuard.VerifyAsync(
+            listing,
+            currentUser,
+            devRepo,
+            ct
+        );
         if (ownershipError is not null)
             return Result.Failure<bool>(ownershipError);
 
@@ -329,7 +365,12 @@ public sealed class DeleteAppListingCommandHandler(
         if (listing is null)
             return Result.Failure<bool>(Error.NotFound("App listing not found"));
 
-        var ownershipError = await AppListingOwnershipGuard.VerifyAsync(listing, currentUser, devRepo, ct);
+        var ownershipError = await AppListingOwnershipGuard.VerifyAsync(
+            listing,
+            currentUser,
+            devRepo,
+            ct
+        );
         if (ownershipError is not null)
             return Result.Failure<bool>(ownershipError);
 
@@ -363,7 +404,12 @@ public sealed class SetAppPricingCommandHandler(
         if (listing is null)
             return Result.Failure<Guid>(Error.NotFound("App listing not found"));
 
-        var ownershipError = await AppListingOwnershipGuard.VerifyAsync(listing, currentUser, devRepo, ct);
+        var ownershipError = await AppListingOwnershipGuard.VerifyAsync(
+            listing,
+            currentUser,
+            devRepo,
+            ct
+        );
         if (ownershipError is not null)
             return Result.Failure<Guid>(ownershipError);
 
@@ -392,7 +438,7 @@ public sealed class SetAppPricingCommandHandler(
             Model = request.Model,
             Price = request.Price,
             Currency = request.Currency,
-            TrialDays = request.TrialDays
+            TrialDays = request.TrialDays,
         };
 
         await pricingRepo.AddAsync(pricing, ct);
@@ -419,7 +465,9 @@ public sealed class CreateAppCategoryCommandHandler(
     {
         var existingBySlug = await repo.GetBySlugAsync(request.Slug, ct);
         if (existingBySlug is not null)
-            return Result.Failure<Guid>(Error.Conflict($"A category with slug '{request.Slug}' already exists"));
+            return Result.Failure<Guid>(
+                Error.Conflict($"A category with slug '{request.Slug}' already exists")
+            );
 
         var category = new AppCategory
         {
@@ -429,7 +477,7 @@ public sealed class CreateAppCategoryCommandHandler(
             Slug = request.Slug,
             Icon = request.Icon,
             Description = request.Description,
-            SortOrder = request.SortOrder
+            SortOrder = request.SortOrder,
         };
 
         await repo.AddAsync(category, ct);
@@ -458,7 +506,9 @@ public sealed class UpdateAppCategoryCommandHandler(
         {
             var existingSlug = await repo.GetBySlugAsync(request.Slug, ct);
             if (existingSlug is not null)
-                return Result.Failure<bool>(Error.Conflict($"Category with slug '{request.Slug}' already exists"));
+                return Result.Failure<bool>(
+                    Error.Conflict($"Category with slug '{request.Slug}' already exists")
+                );
         }
 
         category.NameEn = request.NameEn;
@@ -521,17 +571,25 @@ public sealed class SubmitAppForReviewCommandHandler(
         if (listing is null)
             return Result.Failure<Guid>(Error.NotFound("App listing not found"));
 
-        var existingPending = await submissionRepo.GetPendingByListingAsync(request.AppListingId, ct);
+        var existingPending = await submissionRepo.GetPendingByListingAsync(
+            request.AppListingId,
+            ct
+        );
         if (existingPending is not null)
-            return Result.Failure<Guid>(Error.Conflict("A submission is already pending review for this listing"));
+            return Result.Failure<Guid>(
+                Error.Conflict("A submission is already pending review for this listing")
+            );
 
         // G4: Security scan — reject submissions with malicious manifest content
         if (!string.IsNullOrWhiteSpace(request.ManifestJson))
         {
             var scanResult = await securityScanner.ScanManifestAsync(request.ManifestJson, ct);
             if (!scanResult.IsSafe)
-                return Result.Failure<Guid>(Error.Validation(
-                    $"Submission rejected by security scan. Violations: {string.Join("; ", scanResult.Violations)}"));
+                return Result.Failure<Guid>(
+                    Error.Validation(
+                        $"Submission rejected by security scan. Violations: {string.Join("; ", scanResult.Violations)}"
+                    )
+                );
         }
 
         var submission = new AppSubmission
@@ -540,7 +598,7 @@ public sealed class SubmitAppForReviewCommandHandler(
             AppListingId = request.AppListingId,
             PluginVersionId = request.PluginVersionId,
             Status = SubmissionStatus.Submitted,
-            SubmittedAt = DateTime.UtcNow
+            SubmittedAt = DateTime.UtcNow,
         };
 
         await submissionRepo.AddAsync(submission, ct);
@@ -550,13 +608,16 @@ public sealed class SubmitAppForReviewCommandHandler(
             Id = Guid.NewGuid(),
             AppSubmissionId = submission.Id,
             Status = ReviewTaskStatus.Pending,
-            Feedback = string.Empty
+            Feedback = string.Empty,
         };
 
         await reviewTaskRepo.AddAsync(reviewTask, ct);
         await uow.SaveChangesAsync(ct);
 
-        await eventPublisher.PublishAsync(new SubmissionCreatedEvent(submission.Id, submission.AppListingId), ct);
+        await eventPublisher.PublishAsync(
+            new SubmissionCreatedEvent(submission.Id, submission.AppListingId),
+            ct
+        );
 
         return Result.Success(submission.Id);
     }
@@ -604,7 +665,10 @@ public sealed class ApproveSubmissionCommandHandler(
 
         await uow.SaveChangesAsync(ct);
 
-        await eventPublisher.PublishAsync(new SubmissionApprovedEvent(submission.Id, submission.AppListingId), ct);
+        await eventPublisher.PublishAsync(
+            new SubmissionApprovedEvent(submission.Id, submission.AppListingId),
+            ct
+        );
 
         return Result.Success(true);
     }
@@ -628,8 +692,11 @@ public sealed class RejectSubmissionCommandHandler(
             return Result.Failure<bool>(Error.NotFound("Submission not found"));
 
         if (submission.Status != SubmissionStatus.Submitted)
-            return Result.Failure<bool>(Error.Validation(
-                $"Can only reject submissions in 'Submitted' status (current: {submission.Status})"));
+            return Result.Failure<bool>(
+                Error.Validation(
+                    $"Can only reject submissions in 'Submitted' status (current: {submission.Status})"
+                )
+            );
 
         submission.Status = SubmissionStatus.Rejected;
         submission.ReviewedAt = DateTime.UtcNow;
@@ -644,7 +711,10 @@ public sealed class RejectSubmissionCommandHandler(
 
         await uow.SaveChangesAsync(ct);
 
-        await eventPublisher.PublishAsync(new SubmissionRejectedEvent(submission.Id, submission.AppListingId, request.Feedback), ct);
+        await eventPublisher.PublishAsync(
+            new SubmissionRejectedEvent(submission.Id, submission.AppListingId, request.Feedback),
+            ct
+        );
 
         return Result.Success(true);
     }
@@ -668,8 +738,11 @@ public sealed class RequestRevisionsCommandHandler(
             return Result.Failure<bool>(Error.NotFound("Submission not found"));
 
         if (submission.Status != SubmissionStatus.Submitted)
-            return Result.Failure<bool>(Error.Validation(
-                $"Can only request revisions on submissions in 'Submitted' status (current: {submission.Status})"));
+            return Result.Failure<bool>(
+                Error.Validation(
+                    $"Can only request revisions on submissions in 'Submitted' status (current: {submission.Status})"
+                )
+            );
 
         submission.Status = SubmissionStatus.RevisionsRequested;
         submission.ReviewedAt = DateTime.UtcNow;
@@ -709,7 +782,9 @@ public sealed class CreateAppReviewCommandHandler(
         // derive them from the caller's authenticated session. Otherwise any caller could post
         // a review attributed to any tenant/user id of their choosing.
         if (!currentUser.TenantId.HasValue || !currentUser.Id.HasValue)
-            return Result.Failure<Guid>(Error.Forbidden("An authenticated tenant user is required to post a review."));
+            return Result.Failure<Guid>(
+                Error.Forbidden("An authenticated tenant user is required to post a review.")
+            );
 
         var tenantId = currentUser.TenantId.Value;
         var userId = currentUser.Id.Value;
@@ -733,7 +808,7 @@ public sealed class CreateAppReviewCommandHandler(
             UserId = userId,
             Rating = request.Rating,
             Title = request.Title,
-            Content = request.Content
+            Content = request.Content,
         };
 
         await reviewRepo.AddAsync(review, ct);
@@ -742,14 +817,20 @@ public sealed class CreateAppReviewCommandHandler(
         // CalculateRatingAsync includes it in the aggregate query.
         await uow.SaveChangesAsync(ct);
 
-        var (avgRating, reviewCount) = await reviewRepo.CalculateRatingAsync(request.AppListingId, ct);
+        var (avgRating, reviewCount) = await reviewRepo.CalculateRatingAsync(
+            request.AppListingId,
+            ct
+        );
         listing.AverageRating = avgRating;
         listing.ReviewCount = reviewCount;
         listingRepo.Update(listing);
 
         await uow.SaveChangesAsync(ct);
 
-        await eventPublisher.PublishAsync(new ReviewCreatedEvent(review.Id, review.AppListingId, review.TenantId, review.Rating), ct);
+        await eventPublisher.PublishAsync(
+            new ReviewCreatedEvent(review.Id, review.AppListingId, review.TenantId, review.Rating),
+            ct
+        );
 
         return Result.Success(review.Id);
     }
@@ -819,7 +900,9 @@ public sealed class PurchaseAppCommandHandler(
         // server-derived from AppPricing below (safe); only purchase/install ATTRIBUTION --
         // who gets credited for the purchase -- was at risk of being spoofed.
         if (!currentUser.TenantId.HasValue)
-            return Result.Failure<Guid>(Error.Forbidden("A tenant context is required to purchase an app."));
+            return Result.Failure<Guid>(
+                Error.Forbidden("A tenant context is required to purchase an app.")
+            );
 
         var tenantId = currentUser.TenantId.Value;
 
@@ -830,9 +913,15 @@ public sealed class PurchaseAppCommandHandler(
         if (!listing.IsPublished)
             return Result.Failure<Guid>(Error.Validation("App listing is not published"));
 
-        var existing = await purchaseRepo.GetByTenantAndListingAsync(tenantId, request.AppListingId, ct);
+        var existing = await purchaseRepo.GetByTenantAndListingAsync(
+            tenantId,
+            request.AppListingId,
+            ct
+        );
         if (existing is not null)
-            return Result.Failure<Guid>(Error.Conflict("This app has already been purchased by this tenant"));
+            return Result.Failure<Guid>(
+                Error.Conflict("This app has already been purchased by this tenant")
+            );
 
         var pricing = await pricingRepo.GetByListingIdAsync(request.AppListingId, ct);
 
@@ -844,7 +933,7 @@ public sealed class PurchaseAppCommandHandler(
             PurchaseDate = DateTime.UtcNow,
             AmountPaid = pricing?.Price ?? 0,
             Currency = pricing?.Currency ?? "USD",
-            Status = "Completed"
+            Status = "Completed",
         };
 
         await purchaseRepo.AddAsync(purchase, ct);
@@ -855,7 +944,15 @@ public sealed class PurchaseAppCommandHandler(
 
         await uow.SaveChangesAsync(ct);
 
-        await eventPublisher.PublishAsync(new AppPurchasedEvent(purchase.Id, purchase.AppListingId, purchase.TenantId, purchase.AmountPaid), ct);
+        await eventPublisher.PublishAsync(
+            new AppPurchasedEvent(
+                purchase.Id,
+                purchase.AppListingId,
+                purchase.TenantId,
+                purchase.AmountPaid
+            ),
+            ct
+        );
 
         return Result.Success(purchase.Id);
     }

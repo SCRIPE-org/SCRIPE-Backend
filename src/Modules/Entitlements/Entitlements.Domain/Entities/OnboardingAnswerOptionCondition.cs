@@ -45,7 +45,10 @@ public class OnboardingAnswerOptionCondition : AuditableEntity<Guid>
         get =>
             string.IsNullOrEmpty(MatchValuesRaw)
                 ? Array.Empty<string>()
-                : MatchValuesRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                : MatchValuesRaw.Split(
+                    ',',
+                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                );
         set => MatchValuesRaw = value is null ? string.Empty : string.Join(',', value);
     }
 
@@ -72,5 +75,5 @@ public enum ConditionMatchMode
     /// The option is visible if the user's selected values intersect the condition's
     /// <see cref="OnboardingAnswerOptionCondition.MatchValues"/> (any-of / OR semantics).
     /// </summary>
-    AnyOf = 0
+    AnyOf = 0,
 }

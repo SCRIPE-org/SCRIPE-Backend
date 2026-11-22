@@ -3,10 +3,10 @@ using Core.Application.Abstractions;
 using Core.Application.Services;
 using Core.Infrastructure.Database;
 using Identity.Application.Services;
+using Identity.Application.Tests.Persistence;
 using Identity.Domain.Entities;
 using Identity.Infrastructure.Persistence;
 using Identity.Infrastructure.Persistence.Repositories;
-using Identity.Application.Tests.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using NSubstitute;
@@ -67,7 +67,8 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
             PasswordHash = "synthetic-test-hash",
         };
         var restrictions = Substitute.For<IRestrictedFieldsResolver>();
-        restrictions.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        restrictions
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
         try
@@ -77,9 +78,10 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
                 await migrationContext.Database.MigrateAsync();
                 await migrationContext.Database.OpenConnectionAsync();
                 _output.WriteLine(
-                    $"Provider={migrationContext.Database.ProviderName}; " +
-                    $"ServerVersion={migrationContext.Database.GetDbConnection().ServerVersion}; " +
-                    $"Database={migrationContext.Database.GetDbConnection().Database}");
+                    $"Provider={migrationContext.Database.ProviderName}; "
+                        + $"ServerVersion={migrationContext.Database.GetDbConnection().ServerVersion}; "
+                        + $"Database={migrationContext.Database.GetDbConnection().Database}"
+                );
             }
 
             await using (var context = CreateContext(connectionString, currentUser))
@@ -89,29 +91,63 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
                 context.Admins.Add(admin);
                 await context.SaveChangesAsync();
 
-                var userProvider = new IdentityUserLookupProvider(new UserRepository(context), restrictions);
-                var adminProvider = new IdentityAdminLookupProvider(new AdminRepository(context, currentUser), restrictions);
+                var userProvider = new IdentityUserLookupProvider(
+                    new UserRepository(context),
+                    restrictions
+                );
+                var adminProvider = new IdentityAdminLookupProvider(
+                    new AdminRepository(context, currentUser),
+                    restrictions
+                );
                 var scope = EntityLookupScope.ForTenants([tenantId]);
 
                 var userPage = await userProvider.SearchAsync(
-                    new EntityLookupRequest(IdentityUserLookupProvider.UserKey, query, 1, 10), scope, default);
+                    new EntityLookupRequest(IdentityUserLookupProvider.UserKey, query, 1, 10),
+                    scope,
+                    default
+                );
                 var adminPage = await adminProvider.SearchAsync(
-                    new EntityLookupRequest(IdentityAdminLookupProvider.AdminKey, query, 1, 10), scope, default);
+                    new EntityLookupRequest(IdentityAdminLookupProvider.AdminKey, query, 1, 10),
+                    scope,
+                    default
+                );
 
                 Assert.Equal(1, userPage.TotalCount);
                 Assert.Equal(user.Id, Assert.Single(userPage.Items).Item.Id);
                 Assert.Equal(1, adminPage.TotalCount);
                 Assert.Equal(admin.Id, Assert.Single(adminPage.Items).Item.Id);
 
-                restrictions.GetRestrictedFieldsAsync("users", Arg.Any<CancellationToken>())
-                    .Returns(Task.FromResult(new HashSet<string>([nameof(User.Email)], StringComparer.OrdinalIgnoreCase)));
-                restrictions.GetRestrictedFieldsAsync("admins", Arg.Any<CancellationToken>())
-                    .Returns(Task.FromResult(new HashSet<string>([nameof(Admin.Email)], StringComparer.OrdinalIgnoreCase)));
+                restrictions
+                    .GetRestrictedFieldsAsync("users", Arg.Any<CancellationToken>())
+                    .Returns(
+                        Task.FromResult(
+                            new HashSet<string>(
+                                [nameof(User.Email)],
+                                StringComparer.OrdinalIgnoreCase
+                            )
+                        )
+                    );
+                restrictions
+                    .GetRestrictedFieldsAsync("admins", Arg.Any<CancellationToken>())
+                    .Returns(
+                        Task.FromResult(
+                            new HashSet<string>(
+                                [nameof(Admin.Email)],
+                                StringComparer.OrdinalIgnoreCase
+                            )
+                        )
+                    );
 
                 var hiddenUserPage = await userProvider.SearchAsync(
-                    new EntityLookupRequest(IdentityUserLookupProvider.UserKey, query, 1, 10), scope, default);
+                    new EntityLookupRequest(IdentityUserLookupProvider.UserKey, query, 1, 10),
+                    scope,
+                    default
+                );
                 var hiddenAdminPage = await adminProvider.SearchAsync(
-                    new EntityLookupRequest(IdentityAdminLookupProvider.AdminKey, query, 1, 10), scope, default);
+                    new EntityLookupRequest(IdentityAdminLookupProvider.AdminKey, query, 1, 10),
+                    scope,
+                    default
+                );
 
                 Assert.Empty(hiddenUserPage.Items);
                 Assert.Equal(0, hiddenUserPage.TotalCount);
@@ -119,9 +155,17 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
                 Assert.Equal(0, hiddenAdminPage.TotalCount);
 
                 var resolvedUser = await userProvider.ResolveAsync(
-                    IdentityUserLookupProvider.UserKey, user.Id, scope, default);
+                    IdentityUserLookupProvider.UserKey,
+                    user.Id,
+                    scope,
+                    default
+                );
                 var resolvedAdmin = await adminProvider.ResolveAsync(
-                    IdentityAdminLookupProvider.AdminKey, admin.Id, scope, default);
+                    IdentityAdminLookupProvider.AdminKey,
+                    admin.Id,
+                    scope,
+                    default
+                );
                 Assert.Equal(user.Id, resolvedUser?.Item.Id);
                 Assert.Equal(user.Username, resolvedUser?.Item.Secondary);
                 Assert.Equal(admin.Id, resolvedAdmin?.Item.Id);
@@ -131,25 +175,41 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
         finally
         {
             await using var cleanup = CreateContext(connectionString, currentUser);
-            await cleanup.Users.IgnoreQueryFilters().Where(row => row.Id == user.Id).ExecuteDeleteAsync();
-            await cleanup.Admins.IgnoreQueryFilters().Where(row => row.Id == admin.Id).ExecuteDeleteAsync();
-            await cleanup.Tenants.IgnoreQueryFilters().Where(row => row.Id == tenant.Id).ExecuteDeleteAsync();
+            await cleanup
+                .Users.IgnoreQueryFilters()
+                .Where(row => row.Id == user.Id)
+                .ExecuteDeleteAsync();
+            await cleanup
+                .Admins.IgnoreQueryFilters()
+                .Where(row => row.Id == admin.Id)
+                .ExecuteDeleteAsync();
+            await cleanup
+                .Tenants.IgnoreQueryFilters()
+                .Where(row => row.Id == tenant.Id)
+                .ExecuteDeleteAsync();
         }
     }
 
-    private static PostgreSqlIdentityDbContext CreateContext(string connectionString, ICurrentUser currentUser)
+    private static PostgreSqlIdentityDbContext CreateContext(
+        string connectionString,
+        ICurrentUser currentUser
+    )
     {
         var options = new DbContextOptionsBuilder<PostgreSqlIdentityDbContext>()
             .UseNpgsql(connectionString)
             .Options;
 
-        return new PostgreSqlIdentityDbContext(options, new DatabaseOptions
-        {
-            Mode = "Single",
-            Provider = "PostgreSql",
-            ConnectionString = connectionString,
-            EnableRetryOnFailure = false,
-        }, currentUser);
+        return new PostgreSqlIdentityDbContext(
+            options,
+            new DatabaseOptions
+            {
+                Mode = "Single",
+                Provider = "PostgreSql",
+                ConnectionString = connectionString,
+                EnableRetryOnFailure = false,
+            },
+            currentUser
+        );
     }
 
     private static string RequireApprovedConnection()
@@ -158,16 +218,22 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
         if (string.IsNullOrWhiteSpace(connectionString))
         {
             throw new InvalidOperationException(
-                $"Set {ConnectionVariable} to the approved loopback PostgreSQL scratch database.");
+                $"Set {ConnectionVariable} to the approved loopback PostgreSQL scratch database."
+            );
         }
 
         var parsed = new NpgsqlConnectionStringBuilder(connectionString);
-        var isLoopback = string.Equals(parsed.Host, "localhost", StringComparison.OrdinalIgnoreCase) ||
-                         (IPAddress.TryParse(parsed.Host, out var address) && IPAddress.IsLoopback(address));
-        if (!isLoopback || !string.Equals(parsed.Database, ApprovedDatabase, StringComparison.Ordinal))
+        var isLoopback =
+            string.Equals(parsed.Host, "localhost", StringComparison.OrdinalIgnoreCase)
+            || (IPAddress.TryParse(parsed.Host, out var address) && IPAddress.IsLoopback(address));
+        if (
+            !isLoopback
+            || !string.Equals(parsed.Database, ApprovedDatabase, StringComparison.Ordinal)
+        )
         {
             throw new InvalidOperationException(
-                "Identity lookup acceptance requires the exact approved loopback scratch database.");
+                "Identity lookup acceptance requires the exact approved loopback scratch database."
+            );
         }
 
         return connectionString;

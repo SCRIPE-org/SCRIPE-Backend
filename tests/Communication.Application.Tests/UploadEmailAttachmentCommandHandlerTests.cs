@@ -2,9 +2,9 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using AstraFlow.Assertions;
 using Communication.Application.Commands;
 using Core.Application.Abstractions;
-using AwesomeAssertions;
 using NSubstitute;
 using Xunit;
 
@@ -21,13 +21,18 @@ namespace Communication.Application.Tests;
 public sealed class UploadEmailAttachmentCommandHandlerTests
 {
     private readonly IFileService _fileService = Substitute.For<IFileService>();
-    private readonly IMediaFileRegistrar _mediaFileRegistrar = Substitute.For<IMediaFileRegistrar>();
+    private readonly IMediaFileRegistrar _mediaFileRegistrar =
+        Substitute.For<IMediaFileRegistrar>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly UploadEmailAttachmentCommandHandler _handler;
 
     public UploadEmailAttachmentCommandHandlerTests()
     {
-        _handler = new UploadEmailAttachmentCommandHandler(_fileService, _mediaFileRegistrar, _currentUser);
+        _handler = new UploadEmailAttachmentCommandHandler(
+            _fileService,
+            _mediaFileRegistrar,
+            _currentUser
+        );
     }
 
     [Fact]
@@ -39,17 +44,28 @@ public sealed class UploadEmailAttachmentCommandHandlerTests
 
         const string url = "/api/files/email-attachments/abcd1234_invoice.pdf";
         _fileService.GenerateUniqueFileName("invoice.pdf").Returns("abcd1234_invoice.pdf");
-        _fileService.SaveFileAsync(
-                Arg.Any<Stream>(), "invoice.pdf", "email-attachments", "abcd1234_invoice.pdf",
-                Arg.Any<CancellationToken>())
+        _fileService
+            .SaveFileAsync(
+                Arg.Any<Stream>(),
+                "invoice.pdf",
+                "email-attachments",
+                "abcd1234_invoice.pdf",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(url);
 
         MediaFileRegistration? captured = null;
         await _mediaFileRegistrar.RegisterAsync(
-            Arg.Do<MediaFileRegistration>(r => captured = r), Arg.Any<CancellationToken>());
+            Arg.Do<MediaFileRegistration>(r => captured = r),
+            Arg.Any<CancellationToken>()
+        );
 
         var command = new UploadEmailAttachmentCommand(
-            "invoice.pdf", 4096, "application/pdf", new MemoryStream(new byte[] { 1, 2, 3 }));
+            "invoice.pdf",
+            4096,
+            "application/pdf",
+            new MemoryStream(new byte[] { 1, 2, 3 })
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -58,7 +74,7 @@ public sealed class UploadEmailAttachmentCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Url.Should().Be(url);
 
-        captured.Should().NotBeNull("the saved attachment must be registered so CanAccessFileQuery can find it");
+        captured.Should().NotBeNull();
         captured!.PublicUrl.Should().Be(url);
         captured.ContentType.Should().Be("application/pdf");
         captured.Size.Should().Be(4096);

@@ -1,6 +1,7 @@
 using System.Security.Claims;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
+using Core.Application.Constants;
 using Core.Infrastructure.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
@@ -11,10 +12,15 @@ namespace API.UnitTests.Controllers;
 
 public sealed class CurrentUserServiceGuestTenantIsolationTests
 {
-    private readonly IHttpContextAccessor _httpContextAccessor = Substitute.For<IHttpContextAccessor>();
-    private readonly ILogger<CurrentUserService> _logger = Substitute.For<ILogger<CurrentUserService>>();
-    private readonly IIdEncryptionService _idEncryptionService = Substitute.For<IIdEncryptionService>();
-    private readonly IAdminPermissionCache _permissionCache = Substitute.For<IAdminPermissionCache>();
+    private readonly IHttpContextAccessor _httpContextAccessor =
+        Substitute.For<IHttpContextAccessor>();
+    private readonly ILogger<CurrentUserService> _logger = Substitute.For<
+        ILogger<CurrentUserService>
+    >();
+    private readonly IIdEncryptionService _idEncryptionService =
+        Substitute.For<IIdEncryptionService>();
+    private readonly IAdminPermissionCache _permissionCache =
+        Substitute.For<IAdminPermissionCache>();
 
     private readonly Guid _claimTenant = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private readonly Guid _guestTenant = Guid.Parse("22222222-2222-2222-2222-222222222222");
@@ -36,7 +42,12 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         _httpContextAccessor.HttpContext.Returns(context);
 
-        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+        var service = new CurrentUserService(
+            _httpContextAccessor,
+            _logger,
+            _idEncryptionService,
+            _permissionCache
+        );
 
         // Act
         var result = service.TenantId;
@@ -51,7 +62,7 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         // Arrange
         var context = new DefaultHttpContext();
         context.Items["GuestTenantId"] = _guestTenant;
-        context.Request.Headers["X-Tenant-Context"] = "enc_tenant_333";
+        context.Items[TenantContextRequestItemKeys.ValidatedTenantId] = _contextTenant;
 
         var adminId = Guid.NewGuid();
         var claims = new[]
@@ -63,24 +74,68 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         _httpContextAccessor.HttpContext.Returns(context);
 
-        _idEncryptionService.TryDecrypt("enc_tenant_333").Returns(_contextTenant);
-
         // Grant drill_down permission
-        var cachedPerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "tenants.drill_down" };
-        _permissionCache.TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>>()!)
+        var cachedPerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "tenants.drill_down",
+        };
+        _permissionCache
+            .TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>>()!)
             .Returns(x =>
             {
                 x[1] = cachedPerms;
                 return true;
             });
 
-        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+        var service = new CurrentUserService(
+            _httpContextAccessor,
+            _logger,
+            _idEncryptionService,
+            _permissionCache
+        );
 
         // Act
         var result = service.TenantId;
 
         // Assert: Drill-down tenant takes highest priority
         result.Should().Be(_contextTenant);
+    }
+
+    [Fact]
+    public void ContextTenantId_WhenTenantlessProtectedAdminSuppliesOnlyClientHeader_ReturnsNull()
+    {
+        var context = new DefaultHttpContext();
+        var adminId = Guid.NewGuid();
+        context.Request.Headers["X-Tenant-Context"] = "enc_platform_target";
+        context.User = new ClaimsPrincipal(
+            new ClaimsIdentity(
+                new[]
+                {
+                    new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+                    new Claim("admin", "true"),
+                },
+                "Bearer"
+            )
+        );
+        _httpContextAccessor.HttpContext.Returns(context);
+        _permissionCache
+            .TryGetCachedIsSystemProtectedAdmin(adminId, out Arg.Any<bool>())
+            .Returns(call =>
+            {
+                call[1] = true;
+                return true;
+            });
+        _idEncryptionService.TryDecrypt("enc_platform_target").Returns(_contextTenant);
+
+        var service = new CurrentUserService(
+            _httpContextAccessor,
+            Substitute.For<ILogger<CurrentUserService>>(),
+            _idEncryptionService,
+            _permissionCache
+        );
+
+        service.ContextTenantId.Should().BeNull();
+        _idEncryptionService.DidNotReceiveWithAnyArgs().TryDecrypt(default!);
     }
 
     [Fact]
@@ -92,7 +147,12 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         context.User = new ClaimsPrincipal(new ClaimsIdentity()); // Not authenticated
         _httpContextAccessor.HttpContext.Returns(context);
 
-        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+        var service = new CurrentUserService(
+            _httpContextAccessor,
+            _logger,
+            _idEncryptionService,
+            _permissionCache
+        );
 
         // Act
         var result = service.TenantId;
@@ -109,7 +169,12 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         context.User = new ClaimsPrincipal(new ClaimsIdentity());
         _httpContextAccessor.HttpContext.Returns(context);
 
-        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+        var service = new CurrentUserService(
+            _httpContextAccessor,
+            _logger,
+            _idEncryptionService,
+            _permissionCache
+        );
 
         // Act
         var result = service.TenantId;
@@ -136,20 +201,27 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
 
         // Configure default tenant in cache (which an implicit fallback would have picked up)
         var firstTenant = Guid.Parse("99999999-9999-9999-9999-999999999999");
-        _permissionCache.TryGetCachedDefaultTenantId(out Arg.Any<Guid?>())
+        _permissionCache
+            .TryGetCachedDefaultTenantId(out Arg.Any<Guid?>())
             .Returns(x =>
             {
                 x[0] = firstTenant;
                 return true;
             });
-        _permissionCache.TryGetCachedRoles(adminId, out Arg.Any<IReadOnlyList<string>>()!)
+        _permissionCache
+            .TryGetCachedRoles(adminId, out Arg.Any<IReadOnlyList<string>>()!)
             .Returns(x =>
             {
                 x[1] = new List<string> { "SUPER_ADMIN" };
                 return true;
             });
 
-        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+        var service = new CurrentUserService(
+            _httpContextAccessor,
+            _logger,
+            _idEncryptionService,
+            _permissionCache
+        );
 
         // Act
         var result = service.TenantId;
@@ -175,7 +247,12 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         _httpContextAccessor.HttpContext.Returns(context);
 
-        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+        var service = new CurrentUserService(
+            _httpContextAccessor,
+            _logger,
+            _idEncryptionService,
+            _permissionCache
+        );
 
         // Act
         var result = service.TenantId;
@@ -203,14 +280,20 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
 
         // Permissions do NOT include tenants.drill_down
         var cachedPerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "venue.view" };
-        _permissionCache.TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>>()!)
+        _permissionCache
+            .TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>>()!)
             .Returns(x =>
             {
                 x[1] = cachedPerms;
                 return true;
             });
 
-        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+        var service = new CurrentUserService(
+            _httpContextAccessor,
+            _logger,
+            _idEncryptionService,
+            _permissionCache
+        );
 
         // Act
         var result = service.TenantId;
@@ -237,8 +320,12 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         _httpContextAccessor.HttpContext.Returns(context);
 
-        var cachedPerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "tenants.drill_down" };
-        _permissionCache.TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>>()!)
+        var cachedPerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "tenants.drill_down",
+        };
+        _permissionCache
+            .TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>>()!)
             .Returns(x =>
             {
                 x[1] = cachedPerms;
@@ -248,7 +335,12 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         // Decryption fails / returns null
         _idEncryptionService.TryDecrypt("corrupted_or_tampered_token").Returns((Guid?)null);
 
-        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+        var service = new CurrentUserService(
+            _httpContextAccessor,
+            _logger,
+            _idEncryptionService,
+            _permissionCache
+        );
 
         // Act
         var result = service.TenantId;
@@ -272,7 +364,12 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         _httpContextAccessor.HttpContext.Returns(context);
 
-        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+        var service = new CurrentUserService(
+            _httpContextAccessor,
+            _logger,
+            _idEncryptionService,
+            _permissionCache
+        );
 
         // Act
         var canAccess = service.CanAccessTenant(Guid.NewGuid());
@@ -290,7 +387,12 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         context.User = new ClaimsPrincipal(new ClaimsIdentity());
         _httpContextAccessor.HttpContext.Returns(context);
 
-        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+        var service = new CurrentUserService(
+            _httpContextAccessor,
+            _logger,
+            _idEncryptionService,
+            _permissionCache
+        );
 
         // Act
         var canAccess = service.CanAccessTenant(Guid.NewGuid());
@@ -307,7 +409,12 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         context.User = new ClaimsPrincipal(new ClaimsIdentity());
         _httpContextAccessor.HttpContext.Returns(context);
 
-        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+        var service = new CurrentUserService(
+            _httpContextAccessor,
+            _logger,
+            _idEncryptionService,
+            _permissionCache
+        );
 
         // Act
         var canAccess = service.CanAccessTenant(_claimTenant);
@@ -331,20 +438,61 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         _httpContextAccessor.HttpContext.Returns(context);
 
-        _permissionCache.TryGetCachedIsSystemProtectedAdmin(adminId, out Arg.Any<bool>())
+        _permissionCache
+            .TryGetCachedIsSystemProtectedAdmin(adminId, out Arg.Any<bool>())
             .Returns(x =>
             {
                 x[1] = false;
                 return true;
             });
 
-        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+        var service = new CurrentUserService(
+            _httpContextAccessor,
+            _logger,
+            _idEncryptionService,
+            _permissionCache
+        );
 
         // Act
         var canAccess = service.CanAccessTenant(null);
 
         // Assert: System-level access denied to regular admin
         canAccess.Should().BeFalse();
+    }
+
+    [Fact]
+    public void CanAccessTenant_WhenSystemProtectedAdminTargetsTenant_ReturnsTrue()
+    {
+        var context = new DefaultHttpContext();
+        var adminId = Guid.NewGuid();
+        context.User = new ClaimsPrincipal(
+            new ClaimsIdentity(
+                new[]
+                {
+                    new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+                    new Claim("admin", "true"),
+                },
+                "Bearer"
+            )
+        );
+        _httpContextAccessor.HttpContext.Returns(context);
+
+        _permissionCache
+            .TryGetCachedIsSystemProtectedAdmin(adminId, out Arg.Any<bool>())
+            .Returns(x =>
+            {
+                x[1] = true;
+                return true;
+            });
+
+        var service = new CurrentUserService(
+            _httpContextAccessor,
+            _logger,
+            _idEncryptionService,
+            _permissionCache
+        );
+
+        service.CanAccessTenant(_claimTenant).Should().BeTrue();
     }
 
     [Fact]
@@ -363,15 +511,24 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         _httpContextAccessor.HttpContext.Returns(context);
 
-        var cachedPerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "venue.booking.create" };
-        _permissionCache.TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>>()!)
+        var cachedPerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "venue.booking.create",
+        };
+        _permissionCache
+            .TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>>()!)
             .Returns(x =>
             {
                 x[1] = cachedPerms;
                 return true;
             });
 
-        var service = new CurrentUserService(_httpContextAccessor, _logger, _idEncryptionService, _permissionCache);
+        var service = new CurrentUserService(
+            _httpContextAccessor,
+            _logger,
+            _idEncryptionService,
+            _permissionCache
+        );
 
         // Act
         var hasPermission = service.HasPermissionForTenant("venue.booking.create", otherTenant);

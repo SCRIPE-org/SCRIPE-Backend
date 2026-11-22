@@ -18,7 +18,8 @@ public class DeploymentModeValidator : IHostedService
     public DeploymentModeValidator(
         IConfiguration configuration,
         IOptions<ArchitectureOptions> archOptions,
-        ILogger<DeploymentModeValidator> logger)
+        ILogger<DeploymentModeValidator> logger
+    )
     {
         _configuration = configuration;
         _archOptions = archOptions;
@@ -30,7 +31,8 @@ public class DeploymentModeValidator : IHostedService
         var mode = _archOptions.Value.GetEffectiveMode(_configuration);
         var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "Monolith";
 
-        _logger.LogInformation(@"
+        _logger.LogInformation(
+            @"
  ══════════════════════════════════════════════════════════════════════════
   SCRIPE PLATFORM RUNTIME ARCHITECTURE
  ══════════════════════════════════════════════════════════════════════════
@@ -42,7 +44,8 @@ public class DeploymentModeValidator : IHostedService
             mode.ToString().ToUpperInvariant(),
             moduleName,
             _configuration["EventBus:Provider"] ?? "InProcess",
-            _configuration["Database:Mode"] ?? "Single");
+            _configuration["Database:Mode"] ?? "Single"
+        );
 
         // Validate Gateway Configuration
         if (mode == ArchitectureMode.Gateway)
@@ -51,8 +54,9 @@ public class DeploymentModeValidator : IHostedService
             if (!servicesSection.Exists() || !servicesSection.GetChildren().Any())
             {
                 throw new InvalidOperationException(
-                    "FATAL: Gateway mode requires 'ServiceDiscovery:Services' to be configured with downstream routing targets. " +
-                    "Please check your appsettings or environment variables.");
+                    "FATAL: Gateway mode requires 'ServiceDiscovery:Services' to be configured with downstream routing targets. "
+                        + "Please check your appsettings or environment variables."
+                );
             }
         }
 
@@ -63,9 +67,10 @@ public class DeploymentModeValidator : IHostedService
             if (string.Equals(eventBusProvider, "InProcess", StringComparison.OrdinalIgnoreCase))
             {
                 _logger.LogWarning(
-                    "WARNING: Running in MICROSERVICE mode but using 'InProcess' EventBus. " +
-                    "Cross-service integration events will not be delivered across processes. " +
-                    "Ensure this is intentional for local development only!");
+                    "WARNING: Running in MICROSERVICE mode but using 'InProcess' EventBus. "
+                        + "Cross-service integration events will not be delivered across processes. "
+                        + "Ensure this is intentional for local development only!"
+                );
             }
         }
 

@@ -25,8 +25,9 @@ public sealed class ListingsByCategorySpec : Specification<AppListing>
             Query.Where(l => l.IsPublished && l.WithdrawalReason == null);
         }
 
-        Query.OrderByDescending(l => l.IsFeatured)
-             .ThenByDescending(l => l.AverageRating)
-             .ThenByDescending(l => l.TotalInstalls);
+        Query
+            .OrderByDescending(l => l.IsFeatured)
+            .ThenByDescending(l => l.AverageRating)
+            .ThenByDescending(l => l.TotalInstalls);
     }
 }

@@ -20,25 +20,40 @@ public sealed class CreateTaxCategoryCommandHandler(
     ICurrentUser currentUser,
     IIdEncryptionService ids,
     ILocalizer localizer,
-    ILogger<CreateTaxCategoryCommandHandler> logger)
-    : IRequestHandler<CreateTaxCategoryCommand, Result<TaxCategoryResponse>>
+    ILogger<CreateTaxCategoryCommandHandler> logger
+) : IRequestHandler<CreateTaxCategoryCommand, Result<TaxCategoryResponse>>
 {
     private const string Permission = "catalog-pricing.apply-discount-tax.manage";
 
-    public async Task<Result<TaxCategoryResponse>> Handle(CreateTaxCategoryCommand request, CancellationToken ct)
+    public async Task<Result<TaxCategoryResponse>> Handle(
+        CreateTaxCategoryCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = currentUser.EffectiveTenantId;
         if (!tenantId.HasValue)
-            return Error.Unauthorized(ErrorCodes.NotAuthenticated, localizer["pricing.tenantRequired"]);
+            return Error.Unauthorized(
+                ErrorCodes.NotAuthenticated,
+                localizer["pricing.tenantRequired"]
+            );
         if (!currentUser.HasPermission(Permission))
             return Error.Forbidden(ErrorCodes.Forbidden, localizer["pricing.taxPermissionDenied"]);
 
         var name = request.Name?.Trim();
         var code = request.Code?.Trim().ToUpperInvariant();
-        if (string.IsNullOrWhiteSpace(name) || name.Length > 200 || string.IsNullOrWhiteSpace(code) ||
-            code.Length > 50 || request.RatePercentage < 0m || request.RatePercentage > 1m)
+        if (
+            string.IsNullOrWhiteSpace(name)
+            || name.Length > 200
+            || string.IsNullOrWhiteSpace(code)
+            || code.Length > 50
+            || request.RatePercentage < 0m
+            || request.RatePercentage > 1m
+        )
         {
-            return Error.Validation(ErrorCodes.ValidationFailed, localizer["pricing.taxInputInvalid"]);
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                localizer["pricing.taxInputInvalid"]
+            );
         }
 
         if (await taxes.CodeExistsAsync(code, ct))
@@ -64,11 +79,22 @@ public sealed class CreateTaxCategoryCommandHandler(
             return Error.Conflict(ErrorCodes.AlreadyExists, localizer["pricing.taxCodeExists"]);
         }
 
-        logger.LogInformation("Tax category created. TenantId={TenantId} TaxCategoryId={TaxCategoryId} ActorId={ActorId}",
-            tenantId.Value, tax.Id, currentUser.Id);
+        logger.LogInformation(
+            "Tax category created. TenantId={TenantId} TaxCategoryId={TaxCategoryId} ActorId={ActorId}",
+            tenantId.Value,
+            tax.Id,
+            currentUser.Id
+        );
         return ToResponse(tax, ids);
     }
 
-    internal static TaxCategoryResponse ToResponse(TaxCategory tax, IIdEncryptionService ids) => new(
-        ids.Encrypt(tax.Id), tax.Name, tax.Code, tax.RatePercentage, tax.IsInclusive, tax.Status);
+    internal static TaxCategoryResponse ToResponse(TaxCategory tax, IIdEncryptionService ids) =>
+        new(
+            ids.Encrypt(tax.Id),
+            tax.Name,
+            tax.Code,
+            tax.RatePercentage,
+            tax.IsInclusive,
+            tax.Status
+        );
 }

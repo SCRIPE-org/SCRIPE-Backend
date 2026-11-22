@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
@@ -10,10 +10,11 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="RegisterUser"/> command.
+/// Executes the business operations for processing the <see cref="RegisterUserCommand"/> command.
 /// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, Result<TokenResponse>>
+public sealed class RegisterUserCommandHandler
+    : IRequestHandler<RegisterUserCommand, Result<TokenResponse>>
 {
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
@@ -24,6 +25,9 @@ public sealed class RegisterUserCommandHandler : IRequestHandler<RegisterUserCom
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RegisterUserCommandHandler"/> class.
+    /// </summary>
     public RegisterUserCommandHandler(
         IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
@@ -45,11 +49,32 @@ public sealed class RegisterUserCommandHandler : IRequestHandler<RegisterUserCom
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the register user operation.
+    /// </summary>
     public async Task<Result<TokenResponse>> Handle(
         RegisterUserCommand request,
         CancellationToken ct
     )
     {
+        var tenantCode = request.TenantCode?.Trim() ?? string.Empty;
+        var tenant = string.IsNullOrEmpty(tenantCode)
+            ? null
+            : await _tenantRepository.GetByCodeAsync(tenantCode, ct);
+        if (
+            tenant == null
+            || tenant.IsDeleted
+            || !tenant.IsActive
+            || tenant.IsSuspended
+            || tenant.IsInternal
+        )
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+            );
+        }
+
         if (await _userRepository.UsernameExistsAsync(request.Username, null, ct))
         {
             return Error.Conflict(
@@ -66,15 +91,6 @@ public sealed class RegisterUserCommandHandler : IRequestHandler<RegisterUserCom
             return Error.Conflict(
                 ErrorCodes.AlreadyExists,
                 _l["validation.unique", new { field = _l["fields.email"] }]
-            );
-        }
-
-        var tenant = await _tenantRepository.GetByCodeAsync(request.TenantCode, ct);
-        if (tenant == null)
-        {
-            return Error.Validation(
-                ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
             );
         }
 

@@ -15,10 +15,14 @@ public static class GeoIpApplicationHelper
         string? xCountryCodeHeader,
         string? debugCountryHeaderOrQuery,
         GeoIpOptions options,
-        bool originVerified)
+        bool originVerified
+    )
     {
         // 0. Debug override
-        if (options.AllowDebugCountryOverride && !string.IsNullOrWhiteSpace(debugCountryHeaderOrQuery))
+        if (
+            options.AllowDebugCountryOverride
+            && !string.IsNullOrWhiteSpace(debugCountryHeaderOrQuery)
+        )
         {
             if (IsValidCountry(debugCountryHeaderOrQuery))
                 return debugCountryHeaderOrQuery.ToUpperInvariant();

@@ -11,17 +11,22 @@ using Venue.Application.Queries;
 
 namespace API.Controllers;
 
+/// <summary>Exposes live resource availability search over resolved calendar and block schedules.</summary>
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/availability")]
 [BelongsToModule("Venue")]
 [Authorize]
 [AdminOnly]
+[EnableRateLimiting("per-user")]
 public sealed class AvailabilityController : ControllerBase
 {
     private readonly ISender _mediator;
+
+    /// <summary>Initializes a new instance of <see cref="AvailabilityController"/>.</summary>
     public AvailabilityController(ISender mediator) => _mediator = mediator;
 
+    /// <summary>Evaluates whether a schedulable resource can satisfy the requested local interval and quantity.</summary>
     [HttpGet("search")]
     [PermissionRequired("availability-search.view")]
     [ProducesResponseType(typeof(AvailabilitySearchResponse), StatusCodes.Status200OK)]
@@ -31,10 +36,13 @@ public sealed class AvailabilityController : ControllerBase
         [FromQuery] DateTime startLocal,
         [FromQuery] DateTime endLocal,
         [FromQuery] int quantity = 1,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(
-            new SearchAvailabilityQuery(resourceId, timeZoneId, startLocal, endLocal, quantity), ct);
+            new SearchAvailabilityQuery(resourceId, timeZoneId, startLocal, endLocal, quantity),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

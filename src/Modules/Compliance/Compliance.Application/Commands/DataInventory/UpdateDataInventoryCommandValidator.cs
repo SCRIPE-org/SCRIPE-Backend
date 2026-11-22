@@ -5,7 +5,8 @@ namespace Compliance.Application.Commands.DataInventory;
 /// <summary>
 /// Validator for UpdateDataInventoryCommand.
 /// </summary>
-public sealed class UpdateDataInventoryCommandValidator : AbstractValidator<UpdateDataInventoryCommand>
+public sealed class UpdateDataInventoryCommandValidator
+    : AbstractValidator<UpdateDataInventoryCommand>
 {
     public UpdateDataInventoryCommandValidator()
     {

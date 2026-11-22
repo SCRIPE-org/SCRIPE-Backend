@@ -10,10 +10,16 @@ namespace Entitlements.Application.Services;
 /// </summary>
 public sealed class ConditionMatcherService : IConditionMatcher
 {
-    private static readonly JsonSerializerOptions _opts = new() { PropertyNameCaseInsensitive = true };
+    private static readonly JsonSerializerOptions _opts = new()
+    {
+        PropertyNameCaseInsensitive = true,
+    };
 
     /// <inheritdoc />
-    public bool Matches(string conditionJson, IReadOnlyDictionary<string, IReadOnlyList<string>> answers)
+    public bool Matches(
+        string conditionJson,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> answers
+    )
     {
         if (string.IsNullOrWhiteSpace(conditionJson))
             return true;
@@ -21,7 +27,10 @@ public sealed class ConditionMatcherService : IConditionMatcher
         Dictionary<string, JsonElement>? conditions;
         try
         {
-            conditions = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(conditionJson, _opts);
+            conditions = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(
+                conditionJson,
+                _opts
+            );
         }
         catch
         {
@@ -46,13 +55,15 @@ public sealed class ConditionMatcherService : IConditionMatcher
             else if (expected.ValueKind == JsonValueKind.Array)
             {
                 // Membership: at least one expected value must appear in actual answers
-                var expectedValues = expected.EnumerateArray()
+                var expectedValues = expected
+                    .EnumerateArray()
                     .Where(e => e.ValueKind == JsonValueKind.String)
                     .Select(e => e.GetString()!)
                     .ToList();
 
                 var hasMatch = expectedValues.Any(ev =>
-                    actual.Contains(ev, StringComparer.OrdinalIgnoreCase));
+                    actual.Contains(ev, StringComparer.OrdinalIgnoreCase)
+                );
 
                 if (!hasMatch)
                     return false;

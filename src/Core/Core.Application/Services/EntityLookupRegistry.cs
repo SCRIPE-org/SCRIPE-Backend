@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.DataExchange;
 using Core.Application.Localization;
 using Microsoft.Extensions.Logging;
 
@@ -28,7 +29,8 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
         IEntityTypeRegistry entityTypes,
         ICurrentUser currentUser,
         IDataScopeService dataScope,
-        ILogger<EntityLookupRegistry> logger)
+        ILogger<EntityLookupRegistry> logger
+    )
     {
         _providers = providers;
         _entityTypes = entityTypes;
@@ -38,7 +40,9 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
     }
 
     public async Task<Result<PagedResult<EntityLookupItem>>> SearchAsync(
-        EntityLookupRequest request, CancellationToken ct)
+        EntityLookupRequest request,
+        CancellationToken ct
+    )
     {
         // Normalize paging before it reaches a module provider. PagedResult clamps response metadata,
         // but doing that after the query is too late: providers commonly calculate Skip offsets from
@@ -47,18 +51,21 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
         var pageSize = Math.Clamp(request.PageSize, 1, PagedResult<EntityLookupItem>.MaxPageSize);
         if ((long)(normalizedPage - 1) * pageSize > int.MaxValue)
         {
-            return Result.Failure<PagedResult<EntityLookupItem>>(Error.Validation(
-                ErrorCodes.ValidationFailed,
-                "The requested page is too large."));
+            return Result.Failure<PagedResult<EntityLookupItem>>(
+                Error.Validation(ErrorCodes.ValidationFailed, "The requested page is too large.")
+            );
         }
 
         request = request with { Page = normalizedPage, PageSize = pageSize };
 
         if (request.Search is { Length: > EntityLookupRequest.MaxSearchLength })
         {
-            return Result.Failure<PagedResult<EntityLookupItem>>(Error.Validation(
-                ErrorCodes.ValidationFailed,
-                $"Search text cannot exceed {EntityLookupRequest.MaxSearchLength} characters."));
+            return Result.Failure<PagedResult<EntityLookupItem>>(
+                Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    $"Search text cannot exceed {EntityLookupRequest.MaxSearchLength} characters."
+                )
+            );
         }
 
         // Registered, permitted, provider-backed, in-scope -- the identical four gates ResolveAsync
@@ -68,7 +75,10 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
         // ErrorCodes.UnknownEntityType rather than the generic ErrorCodes.NotFound, so a caller can
         // tell "no such entity type in this deployment" from "no such row", which is precisely the
         // distinction ResolveAsync's contract turns on.
-        var (entityType, provider, scope, failure) = await ResolveGatesAsync(request.EntityTypeKey, ct);
+        var (entityType, provider, scope, failure) = await ResolveGatesAsync(
+            request.EntityTypeKey,
+            ct
+        );
         if (failure is not null)
         {
             return Result.Failure<PagedResult<EntityLookupItem>>(failure);
@@ -78,18 +88,29 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
         {
             _logger.LogError(
                 "Entity lookup provider for {EntityTypeKey} has not opted into query-level scope enforcement.",
-                entityType!.Key);
+                entityType!.Key
+            );
 
-            return Result.Failure<PagedResult<EntityLookupItem>>(Error.Problem(
-                ErrorCodes.LookupScopeUnavailable,
-                "This lookup is temporarily unavailable."));
+            return Result.Failure<PagedResult<EntityLookupItem>>(
+                Error.Problem(
+                    ErrorCodes.LookupScopeUnavailable,
+                    "This lookup is temporarily unavailable."
+                )
+            );
         }
 
         // Tenant scoping and soft-delete filtering are ALSO applied inside the provider, by the owning
         // module's own repository, which is the only place that can get the module's own filters right.
         // The explicit provider opt-in above prevents a page or aggregate count from being queried
         // before that authorization predicate is applied.
-        var page = await provider.SearchAsync(request with { EntityTypeKey = entityType!.Key }, scope!, ct);
+        var page = await provider.SearchAsync(
+            request with
+            {
+                EntityTypeKey = entityType!.Key,
+            },
+            scope!,
+            ct
+        );
 
         return ApplyScopeToPage(page, scope!, entityType.Key, ScopePermissionFor(entityType));
     }
@@ -113,12 +134,16 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
     /// </para>
     /// </summary>
     public async Task<Result<EntityLookupItem>> ResolveAsync(
-        string entityTypeKey, Guid entityId, CancellationToken ct)
+        string entityTypeKey,
+        Guid entityId,
+        CancellationToken ct
+    )
     {
         if (entityId == Guid.Empty)
         {
             return Result.Failure<EntityLookupItem>(
-                Error.Validation(ErrorCodes.Required, "A record id is required."));
+                Error.Validation(ErrorCodes.Required, "A record id is required.")
+            );
         }
 
         var (entityType, provider, scope, failure) = await ResolveGatesAsync(entityTypeKey, ct);
@@ -131,11 +156,15 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
         {
             _logger.LogError(
                 "Entity lookup provider for {EntityTypeKey} has not opted into field-safe resolution.",
-                entityType!.Key);
+                entityType!.Key
+            );
 
-            return Result.Failure<EntityLookupItem>(Error.Problem(
-                ErrorCodes.LookupScopeUnavailable,
-                "This lookup is temporarily unavailable."));
+            return Result.Failure<EntityLookupItem>(
+                Error.Problem(
+                    ErrorCodes.LookupScopeUnavailable,
+                    "This lookup is temporarily unavailable."
+                )
+            );
         }
 
         var row = await provider.ResolveAsync(entityType!.Key, entityId, scope!, ct);
@@ -148,9 +177,11 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
             // being asked for by a tenant admin -- either a real reference to a record that tenant
             // should never have been able to pick, or a provider that failed to report its tenant.
             _logger.LogWarning(
-                "Entity lookup resolve for {EntityTypeKey} dropped a row outside the caller's scope " +
-                "for permission {Permission}.",
-                entityType.Key, ScopePermissionFor(entityType));
+                "Entity lookup resolve for {EntityTypeKey} dropped a row outside the caller's scope "
+                    + "for permission {Permission}.",
+                entityType.Key,
+                ScopePermissionFor(entityType)
+            );
 
             row = null;
         }
@@ -160,9 +191,84 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
         // the first three apart either -- and if the fourth were distinguishable, a caller could test
         // whether a given id belongs to the platform rather than to them.
         return row is null
-            ? Result.Failure<EntityLookupItem>(Error.NotFound(
-                ErrorCodes.NotFound, $"No '{entityType.Key}' record was found for this reference."))
+            ? Result.Failure<EntityLookupItem>(
+                Error.NotFound(
+                    ErrorCodes.NotFound,
+                    $"No '{entityType.Key}' record was found for this reference."
+                )
+            )
             : Result.Success(row.Item);
+    }
+
+    public async Task<
+        Result<IReadOnlyDictionary<string, EntityLookupItem>>
+    > ResolveByNaturalKeysBatchAsync(
+        string entityTypeKey,
+        IReadOnlyList<string> naturalKeys,
+        CancellationToken ct = default
+    )
+    {
+        var (entityType, provider, scope, failure) = await ResolveGatesAsync(entityTypeKey, ct);
+        if (failure is not null)
+        {
+            return Result.Failure<IReadOnlyDictionary<string, EntityLookupItem>>(failure);
+        }
+
+        if (!provider!.EnforcesScopeInSearchQuery || !provider.EnforcesFieldVisibilityForResolution)
+        {
+            return Result.Failure<IReadOnlyDictionary<string, EntityLookupItem>>(
+                Error.Problem(
+                    ErrorCodes.LookupScopeUnavailable,
+                    "This lookup is temporarily unavailable for batch resolution."
+                )
+            );
+        }
+
+        var sanitizedKeys = new List<string>();
+        foreach (var rawKey in naturalKeys)
+        {
+            var normalized = rawKey?.Trim();
+            if (string.IsNullOrEmpty(normalized))
+                continue;
+
+            // Block raw internal GUID probing as a natural lookup key
+            if (SpreadsheetValueNormalizer.LooksLikeRawGuid(normalized))
+            {
+                return Result.Failure<IReadOnlyDictionary<string, EntityLookupItem>>(
+                    Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        $"Lookup key '{normalized}' for '{entityType!.Key}' cannot be a raw internal GUID; supply a natural code, email, or name."
+                    )
+                );
+            }
+
+            sanitizedKeys.Add(normalized);
+        }
+
+        var distinctKeys = sanitizedKeys.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var resolved = new Dictionary<string, EntityLookupItem>(StringComparer.OrdinalIgnoreCase);
+
+        // Partition IN (...) queries into <= 200-key batches (safe for Oracle 1,000 IN limit & SQL Server 2,100 params)
+        foreach (var chunk in distinctKeys.Chunk(200))
+        {
+            ct.ThrowIfCancellationRequested();
+            var batchResult = await provider.ResolveByNaturalKeysBatchAsync(
+                entityType!.Key,
+                chunk,
+                scope!,
+                ct
+            );
+
+            foreach (var (key, row) in batchResult)
+            {
+                if (scope!.Permits(row.TenantId))
+                {
+                    resolved[key] = row.Item;
+                }
+            }
+        }
+
+        return Result.Success<IReadOnlyDictionary<string, EntityLookupItem>>(resolved);
     }
 
     /// <summary>
@@ -180,7 +286,8 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
         PagedResult<EntityLookupRow> page,
         EntityLookupScope scope,
         string entityTypeKey,
-        string permission)
+        string permission
+    )
     {
         var permitted = new List<EntityLookupItem>(page.Items.Count);
         var dropped = 0;
@@ -200,17 +307,30 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
         if (dropped > 0)
         {
             _logger.LogError(
-                "Entity lookup provider for {EntityTypeKey} returned {DroppedCount} rows outside " +
-                "the resolved scope for permission {Permission}; the page was rejected.",
-                entityTypeKey, dropped, permission);
+                "Entity lookup provider for {EntityTypeKey} returned {DroppedCount} rows outside "
+                    + "the resolved scope for permission {Permission}; the page was rejected.",
+                entityTypeKey,
+                dropped,
+                permission
+            );
 
-            return Result.Failure<PagedResult<EntityLookupItem>>(Error.Problem(
-                ErrorCodes.LookupScopeUnavailable,
-                "This lookup is temporarily unavailable."));
+            return Result.Failure<PagedResult<EntityLookupItem>>(
+                Error.Problem(
+                    ErrorCodes.LookupScopeUnavailable,
+                    "This lookup is temporarily unavailable."
+                )
+            );
         }
 
-        return Result.Success(new PagedResult<EntityLookupItem>(
-            permitted, page.TotalCount, page.PageNumber, page.PageSize, page.MayHaveMoreResults));
+        return Result.Success(
+            new PagedResult<EntityLookupItem>(
+                permitted,
+                page.TotalCount,
+                page.PageNumber,
+                page.PageSize,
+                page.MayHaveMoreResults
+            )
+        );
     }
 
     /// <summary>
@@ -220,14 +340,21 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
     /// it. Ordered cheapest-first, so a caller without the permission never causes the provider set to
     /// be scanned, let alone a scope-grant lookup or a database read.
     /// </summary>
-    private async Task<(EntityTypeItem? EntityType, IEntityLookupProvider? Provider,
-        EntityLookupScope? Scope, Error? Failure)> ResolveGatesAsync(
-        string entityTypeKey, CancellationToken ct)
+    private async Task<(
+        EntityTypeItem? EntityType,
+        IEntityLookupProvider? Provider,
+        EntityLookupScope? Scope,
+        Error? Failure
+    )> ResolveGatesAsync(string entityTypeKey, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(entityTypeKey))
         {
-            return (null, null, null,
-                Error.Validation(ErrorCodes.Required, "An entity type key is required."));
+            return (
+                null,
+                null,
+                null,
+                Error.Validation(ErrorCodes.Required, "An entity type key is required.")
+            );
         }
 
         // 1. Registered? An unregistered key has no known permission resource, so there is no
@@ -235,8 +362,15 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
         var entityType = _entityTypes.Get(entityTypeKey);
         if (entityType is null)
         {
-            return (null, null, null, Error.NotFound(
-                ErrorCodes.UnknownEntityType, $"Entity type '{entityTypeKey}' is not registered."));
+            return (
+                null,
+                null,
+                null,
+                Error.NotFound(
+                    ErrorCodes.UnknownEntityType,
+                    $"Entity type '{entityTypeKey}' is not registered."
+                )
+            );
         }
 
         // 2. Permitted? This is the whole point of routing a picker through here: the caller is held
@@ -250,10 +384,16 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
             // an attack, and the admin's report will be "the dropdown is empty".
             _logger.LogInformation(
                 "Entity lookup denied for {EntityTypeKey}: caller lacks {Permission}.",
-                entityType.Key, permission);
+                entityType.Key,
+                permission
+            );
 
-            return (entityType, null, null, Error.Forbidden(
-                ErrorCodes.Forbidden, $"Permission '{permission}' is required."));
+            return (
+                entityType,
+                null,
+                null,
+                Error.Forbidden(ErrorCodes.Forbidden, $"Permission '{permission}' is required.")
+            );
         }
 
         // 3. Backed by a live provider? In split-deployment mode the owning module may not be
@@ -268,15 +408,23 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
         if (provider is null)
         {
             _logger.LogWarning(
-                "Entity type {EntityTypeKey} is registered but no IEntityLookupProvider handles it. " +
-                "The owning module ({OwningModule}) is either not composed into this host or has not " +
-                "registered a provider.",
-                entityType.Key, entityType.OwningModule);
+                "Entity type {EntityTypeKey} is registered but no IEntityLookupProvider handles it. "
+                    + "The owning module ({OwningModule}) is either not composed into this host or has not "
+                    + "registered a provider.",
+                entityType.Key,
+                entityType.OwningModule
+            );
 
-            return (entityType, null, null, Error.Problem(
-                ErrorCodes.ModuleDependencyUnavailable,
-                $"Lookup for '{entityType.Key}' is unavailable because the owning module " +
-                $"({entityType.OwningModule}) is not available."));
+            return (
+                entityType,
+                null,
+                null,
+                Error.Problem(
+                    ErrorCodes.ModuleDependencyUnavailable,
+                    $"Lookup for '{entityType.Key}' is unavailable because the owning module "
+                        + $"({entityType.OwningModule}) is not available."
+                )
+            );
         }
 
         // 4. In scope? Holding {resource}.view is not the same as holding it over every row of that
@@ -341,7 +489,10 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
     /// </list>
     /// </summary>
     private async Task<(EntityLookupScope? Scope, Error? Failure)> ResolveScopeAsync(
-        EntityTypeItem entityType, string permission, CancellationToken ct)
+        EntityTypeItem entityType,
+        string permission,
+        CancellationToken ct
+    )
     {
         // TWO CALLS, AND THE COST IS DELIBERATE. GetAccessibleTenantIdsAsync resolves the effective
         // scope again internally, so asking for the scope name first means the permission row and any
@@ -360,15 +511,22 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
         if (string.Equals(effectiveScope, DataScope.Own, StringComparison.Ordinal))
         {
             _logger.LogInformation(
-                "Entity lookup denied for {EntityTypeKey}: {Permission} is scoped to '{Scope}', which " +
-                "a record lookup cannot express.",
-                entityType.Key, permission, effectiveScope);
+                "Entity lookup denied for {EntityTypeKey}: {Permission} is scoped to '{Scope}', which "
+                    + "a record lookup cannot express.",
+                entityType.Key,
+                permission,
+                effectiveScope
+            );
 
-            return (null, Error.Forbidden(
-                ErrorCodes.Forbidden,
-                $"Permission '{permission}' is granted at '{DataScope.Own}' scope, which cannot be " +
-                $"applied to a record lookup. A tenant-level scope is required to browse " +
-                $"'{entityType.Key}' records."));
+            return (
+                null,
+                Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    $"Permission '{permission}' is granted at '{DataScope.Own}' scope, which cannot be "
+                        + $"applied to a record lookup. A tenant-level scope is required to browse "
+                        + $"'{entityType.Key}' records."
+                )
+            );
         }
 
         var accessibleTenantIds = await _dataScope.GetAccessibleTenantIdsAsync(permission, ct);
@@ -384,14 +542,21 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
         if (accessibleTenantIds.Count == 0)
         {
             _logger.LogInformation(
-                "Entity lookup denied for {EntityTypeKey}: {Permission} resolves to '{Scope}' with no " +
-                "accessible tenant.",
-                entityType.Key, permission, effectiveScope);
+                "Entity lookup denied for {EntityTypeKey}: {Permission} resolves to '{Scope}' with no "
+                    + "accessible tenant.",
+                entityType.Key,
+                permission,
+                effectiveScope
+            );
 
-            return (null, Error.Forbidden(
-                ErrorCodes.Forbidden,
-                $"Permission '{permission}' resolves to no accessible tenant, so no " +
-                $"'{entityType.Key}' records can be browsed."));
+            return (
+                null,
+                Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    $"Permission '{permission}' resolves to no accessible tenant, so no "
+                        + $"'{entityType.Key}' records can be browsed."
+                )
+            );
         }
 
         return (EntityLookupScope.ForTenants(accessibleTenantIds), null);
@@ -399,7 +564,8 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
 
     public IReadOnlyList<EntityTypeItem> GetAvailableTypes()
     {
-        return _entityTypes.GetAll()
+        return _entityTypes
+            .GetAll()
             .Where(t => Resolve(t.Key) is not null)
             .Where(t => _currentUser.HasPermission(ScopePermissionFor(t)))
             .ToList();
@@ -416,5 +582,6 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
 
     private IEntityLookupProvider? Resolve(string entityTypeKey) =>
         _providers.FirstOrDefault(p =>
-            p.HandledKeys.Contains(entityTypeKey, StringComparer.OrdinalIgnoreCase));
+            p.HandledKeys.Contains(entityTypeKey, StringComparer.OrdinalIgnoreCase)
+        );
 }

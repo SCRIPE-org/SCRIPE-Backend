@@ -109,10 +109,9 @@ public sealed class UserReferenceValueTypeHandler : EntityReferenceValueTypeHand
         ILocalizer localizer,
         IEntityTypeRegistry entityTypes,
         IIdEncryptionService idEncryption,
-        IEntityReadAuthorizer readAuthorizer)
-        : base(localizer, entityTypes, idEncryption, readAuthorizer)
-    {
-    }
+        IEntityReadAuthorizer readAuthorizer
+    )
+        : base(localizer, entityTypes, idEncryption, readAuthorizer) { }
 
     public override CustomFieldValueType Type => CustomFieldValueType.UserReference;
 
@@ -125,12 +124,14 @@ public sealed class UserReferenceValueTypeHandler : EntityReferenceValueTypeHand
     /// so the two types differ in what the admin catalog CALLS them, and in what they will offer,
     /// not in the control that draws them.
     /// </summary>
-    public override ValueTypeDescriptor Descriptor => new(
-        LabelKey: "customField.valueTypes.userReference",
-        BadgeVariant: "default",
-        HasPlaceholder: true,
-        HasOptions: false,
-        FieldConfigType: "server-select");
+    public override ValueTypeDescriptor Descriptor =>
+        new(
+            LabelKey: "customField.valueTypes.userReference",
+            BadgeVariant: "default",
+            HasPlaceholder: true,
+            HasOptions: false,
+            FieldConfigType: "server-select"
+        );
 
     /// <inheritdoc />
     protected override bool IsAllowedTargetType(EntityTypeItem entityType) =>
@@ -150,5 +151,4 @@ public sealed class UserReferenceValueTypeHandler : EntityReferenceValueTypeHand
     /// </summary>
     protected override string? ImplicitTargetEntityTypeKey =>
         AllowedTargetKeys.Count == 1 ? AllowedTargetKeys[0] : null;
-
 }

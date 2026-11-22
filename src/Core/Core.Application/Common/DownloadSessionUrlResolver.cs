@@ -23,22 +23,29 @@ public static class DownloadSessionUrlResolver
         string? filePath,
         TimeSpan expiration,
         ILogger logger,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (string.IsNullOrWhiteSpace(filePath))
         {
             return filePath;
         }
 
-        if (filePath.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-            || filePath.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        if (
+            filePath.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || filePath.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+        )
         {
             return filePath;
         }
 
         try
         {
-            var sessionId = await downloadService.CreateDownloadSessionAsync(filePath, expiration, ct);
+            var sessionId = await downloadService.CreateDownloadSessionAsync(
+                filePath,
+                expiration,
+                ct
+            );
             return $"/api/v1/downloads/session/{sessionId}";
         }
         catch (Exception ex)
@@ -46,7 +53,8 @@ public static class DownloadSessionUrlResolver
             logger.LogWarning(
                 ex,
                 "Failed to mint an anonymous download session for {FilePath} — returning the raw path instead.",
-                filePath);
+                filePath
+            );
             return filePath;
         }
     }

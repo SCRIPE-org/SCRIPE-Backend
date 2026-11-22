@@ -9,7 +9,8 @@ namespace Entitlements.Application.Queries.Onboarding.Questions.GetOnboardingQue
 /// Query to retrieve full details of a single OnboardingQuestion by encrypted ID.
 /// </summary>
 public sealed record GetOnboardingQuestionByIdQuery(string Id)
-    : IQuery<Result<AdminOnboardingQuestionResponse>>, ICacheable
+    : IQuery<Result<AdminOnboardingQuestionResponse>>,
+        ICacheable
 {
     public string CacheKey => $"OnboardingQuestions:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);

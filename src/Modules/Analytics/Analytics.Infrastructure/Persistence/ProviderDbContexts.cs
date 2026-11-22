@@ -12,10 +12,9 @@ public sealed class SqlServerAnalyticsDbContext : AnalyticsDbContext
     public SqlServerAnalyticsDbContext(
         DbContextOptions<SqlServerAnalyticsDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }
 
 /// <summary>
@@ -26,10 +25,9 @@ public sealed class OracleAnalyticsDbContext : AnalyticsDbContext
     public OracleAnalyticsDbContext(
         DbContextOptions<OracleAnalyticsDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }
 
 /// <summary>
@@ -40,8 +38,7 @@ public sealed class PostgreSqlAnalyticsDbContext : AnalyticsDbContext
     public PostgreSqlAnalyticsDbContext(
         DbContextOptions<PostgreSqlAnalyticsDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }

@@ -1,7 +1,7 @@
+using AstraFlow.Assertions;
 using CustomFields.Application.Tests.TestSupport;
 using CustomFields.Domain.Entities;
 using CustomFields.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 
 namespace CustomFields.Application.Tests.Repositories;
 
@@ -74,7 +74,10 @@ public class FieldGroupRepositoryTests
         // entity type excluded. SortOrder ascending first (ownGroupA/B share
         // SortOrder=0 and sort by LabelEn next: Alpha before Zeta), globalGroup
         // (SortOrder=1) last.
-        result.Select(g => g.Id).Should().ContainInOrder(ownGroupB.Id, ownGroupA.Id, globalGroup.Id);
+        result
+            .Select(g => g.Id)
+            .Should()
+            .ContainInOrder(ownGroupB.Id, ownGroupA.Id, globalGroup.Id);
         result.Should().NotContain(g => g.Id == otherTenantGroup.Id);
         result.Should().NotContain(g => g.Id == otherEntityTypeGroup.Id);
     }

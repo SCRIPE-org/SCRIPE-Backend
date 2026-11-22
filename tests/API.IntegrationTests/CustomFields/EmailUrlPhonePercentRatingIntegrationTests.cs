@@ -1,4 +1,5 @@
 using API.Controllers;
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -15,13 +16,12 @@ using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using CustomFields.Infrastructure.Persistence;
 using CustomFields.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using Xunit;
 using TestCommon.Authorization;
+using Xunit;
 
 namespace API.IntegrationTests.CustomFields;
 
@@ -100,9 +100,8 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
 {
     private const string EntityTypeKey = "party.person";
 
-    public EmailUrlPhonePercentRatingIntegrationTests(TestWebApplicationFactory factory) : base(factory)
-    {
-    }
+    public EmailUrlPhonePercentRatingIntegrationTests(TestWebApplicationFactory factory)
+        : base(factory) { }
 
     // ==================================================================
     // Proof 1: round-trip through a real database, on BOTH tables, for all five types.
@@ -124,8 +123,19 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
         // pins the EXACT casing.
         const string submitted = "User.Name+Tag@Example.COM";
 
-        var fieldId = await CreateFieldAsync(tenantId, currentUser, "contact_email", "Contact Email", CustomFieldValueType.Email);
-        var saveResult = await SaveValuesAsync(tenantId, currentUser, ownerId, new Dictionary<string, object?> { ["contact_email"] = submitted });
+        var fieldId = await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "contact_email",
+            "Contact Email",
+            CustomFieldValueType.Email
+        );
+        var saveResult = await SaveValuesAsync(
+            tenantId,
+            currentUser,
+            ownerId,
+            new Dictionary<string, object?> { ["contact_email"] = submitted }
+        );
         saveResult.IsSuccess.Should().BeTrue();
 
         var (oldRow, newRow) = await GetRawPairAsync(fieldId, ownerId);
@@ -147,8 +157,19 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
         var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
-        var fieldId = await CreateFieldAsync(tenantId, currentUser, "satisfaction_rating", "Satisfaction", CustomFieldValueType.Rating);
-        var saveResult = await SaveValuesAsync(tenantId, currentUser, ownerId, new Dictionary<string, object?> { ["satisfaction_rating"] = 4 });
+        var fieldId = await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "satisfaction_rating",
+            "Satisfaction",
+            CustomFieldValueType.Rating
+        );
+        var saveResult = await SaveValuesAsync(
+            tenantId,
+            currentUser,
+            ownerId,
+            new Dictionary<string, object?> { ["satisfaction_rating"] = 4 }
+        );
         saveResult.IsSuccess.Should().BeTrue();
 
         var (oldRow, newRow) = await GetRawPairAsync(fieldId, ownerId);
@@ -168,8 +189,19 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
         // 42.5, not a whole number -- Batch 2's own decision that Percent, unlike Rating,
         // ALLOWS decimals (a completion rate/discount/score is meaningful as a fraction of a
         // percent). ValueNumber's HasPrecision(18, 6) gives six decimal places of headroom.
-        var fieldId = await CreateFieldAsync(tenantId, currentUser, "completion_percent", "Completion", CustomFieldValueType.Percent);
-        var saveResult = await SaveValuesAsync(tenantId, currentUser, ownerId, new Dictionary<string, object?> { ["completion_percent"] = 42.5m });
+        var fieldId = await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "completion_percent",
+            "Completion",
+            CustomFieldValueType.Percent
+        );
+        var saveResult = await SaveValuesAsync(
+            tenantId,
+            currentUser,
+            ownerId,
+            new Dictionary<string, object?> { ["completion_percent"] = 42.5m }
+        );
         saveResult.IsSuccess.Should().BeTrue();
 
         var (oldRow, newRow) = await GetRawPairAsync(fieldId, ownerId);
@@ -192,17 +224,30 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
         var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
-        var fieldId = await CreateFieldAsync(tenantId, currentUser, "discount_percent", "Discount", CustomFieldValueType.Percent);
-        var saveResult = await SaveValuesAsync(tenantId, currentUser, ownerId, new Dictionary<string, object?> { ["discount_percent"] = 25 });
+        var fieldId = await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "discount_percent",
+            "Discount",
+            CustomFieldValueType.Percent
+        );
+        var saveResult = await SaveValuesAsync(
+            tenantId,
+            currentUser,
+            ownerId,
+            new Dictionary<string, object?> { ["discount_percent"] = 25 }
+        );
         saveResult.IsSuccess.Should().BeTrue();
 
         // Fresh context, reading the raw ValueNumber column directly -- the same discipline
         // GetRawPairAsync uses, inlined here so this test's ONE claim (25, never 0.25) is not
         // buried inside a more general round-trip helper a future edit could weaken.
         await using var readContext = CreateCustomFieldsContext(null);
-        var oldRow = await readContext.CustomFieldValues.IgnoreQueryFilters()
+        var oldRow = await readContext
+            .CustomFieldValues.IgnoreQueryFilters()
             .SingleAsync(v => v.CustomFieldId == fieldId && v.OwnerEntityId == ownerId);
-        var newRow = await readContext.EntityFieldValues.IgnoreQueryFilters()
+        var newRow = await readContext
+            .EntityFieldValues.IgnoreQueryFilters()
             .SingleAsync(v => v.FieldDefinitionId == fieldId && v.OwnerEntityId == ownerId);
 
         oldRow.ValueNumber.Should().Be(25m);
@@ -223,7 +268,9 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     [InlineData("data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==")]
     [InlineData("vbscript:msgbox(1)")]
     [InlineData("file:///etc/passwd")]
-    public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_ForEveryDangerousUrlScheme(string dangerousUrl)
+    public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_ForEveryDangerousUrlScheme(
+        string dangerousUrl
+    )
     {
         var tenantId = Guid.NewGuid();
         var currentUser = ValuesEditor(tenantId);
@@ -234,13 +281,26 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
         // scheme not being in AllowedSchemes. A stored javascript:/data:/vbscript:/file: value
         // later rendered by SCRIPE-Frontend as a live <a href> would be stored XSS -- see
         // UrlValueTypeHandler's own class doc comment.
-        await CreateFieldAsync(tenantId, currentUser, "website_url", "Website", CustomFieldValueType.Url);
+        await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "website_url",
+            "Website",
+            CustomFieldValueType.Url
+        );
         var controller = BuildCustomFieldValuesController(tenantId, currentUser);
 
-        var request = new SaveCustomFieldValuesRequest(new Dictionary<string, object?> { ["website_url"] = dangerousUrl });
-        var actionResult = await controller.SaveValues(EntityTypeKey, ownerId.ToString(), request, CancellationToken.None);
+        var request = new SaveCustomFieldValuesRequest(
+            new Dictionary<string, object?> { ["website_url"] = dangerousUrl }
+        );
+        var actionResult = await controller.SaveValues(
+            EntityTypeKey,
+            ownerId.ToString(),
+            request,
+            CancellationToken.None
+        );
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         ((ErrorResponse)objectResult.Value!).ErrorCode.Should().Be(ErrorCodes.InvalidFormat);
     }
@@ -248,7 +308,9 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     [Theory]
     [InlineData("ftp://files.example.com/report.csv")]
     [InlineData("mailto:someone@example.com")]
-    public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_ForUrlSchemesThatAreMerelyNotAllowed_ProvingAnAllowlistNotADenylist(string notAllowedUrl)
+    public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_ForUrlSchemesThatAreMerelyNotAllowed_ProvingAnAllowlistNotADenylist(
+        string notAllowedUrl
+    )
     {
         var tenantId = Guid.NewGuid();
         var currentUser = ValuesEditor(tenantId);
@@ -259,13 +321,26 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
         // implementation had instead hardcoded a denylist of the four remembered dangerous
         // strings, both of these would incorrectly succeed. This is what distinguishes an
         // allowlist from a denylist as a matter of observable behaviour, not just naming.
-        await CreateFieldAsync(tenantId, currentUser, "reference_url", "Reference", CustomFieldValueType.Url);
+        await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "reference_url",
+            "Reference",
+            CustomFieldValueType.Url
+        );
         var controller = BuildCustomFieldValuesController(tenantId, currentUser);
 
-        var request = new SaveCustomFieldValuesRequest(new Dictionary<string, object?> { ["reference_url"] = notAllowedUrl });
-        var actionResult = await controller.SaveValues(EntityTypeKey, ownerId.ToString(), request, CancellationToken.None);
+        var request = new SaveCustomFieldValuesRequest(
+            new Dictionary<string, object?> { ["reference_url"] = notAllowedUrl }
+        );
+        var actionResult = await controller.SaveValues(
+            EntityTypeKey,
+            ownerId.ToString(),
+            request,
+            CancellationToken.None
+        );
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         ((ErrorResponse)objectResult.Value!).ErrorCode.Should().Be(ErrorCodes.InvalidFormat);
     }
@@ -273,7 +348,9 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     [Theory]
     [InlineData("http://companysite.example.com")]
     [InlineData("https://secure.example.org/path?query=value#fragment")]
-    public async Task Save_ShouldSucceed_ForBothHttpAndHttpsUrlSchemes_AndRoundTripExactly(string allowedUrl)
+    public async Task Save_ShouldSucceed_ForBothHttpAndHttpsUrlSchemes_AndRoundTripExactly(
+        string allowedUrl
+    )
     {
         var tenantId = Guid.NewGuid();
         var currentUser = ValuesEditor(tenantId);
@@ -284,8 +361,19 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
         // http:// company site -- R4's stated reason UrlValueTypeHandler does NOT reuse that
         // policy. Both schemes must succeed, and the stored value must be the exact submitted
         // string (never Uri-normalized), so this also serves as Url's round-trip proof.
-        var fieldId = await CreateFieldAsync(tenantId, currentUser, "company_url", "Company Url", CustomFieldValueType.Url);
-        var saveResult = await SaveValuesAsync(tenantId, currentUser, ownerId, new Dictionary<string, object?> { ["company_url"] = allowedUrl });
+        var fieldId = await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "company_url",
+            "Company Url",
+            CustomFieldValueType.Url
+        );
+        var saveResult = await SaveValuesAsync(
+            tenantId,
+            currentUser,
+            ownerId,
+            new Dictionary<string, object?> { ["company_url"] = allowedUrl }
+        );
         saveResult.IsSuccess.Should().BeTrue();
 
         var (oldRow, newRow) = await GetRawPairAsync(fieldId, ownerId);
@@ -302,25 +390,40 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
 
     [Theory]
     [InlineData("3.5")] // fractional -- R2's real divergence from NumberValueTypeHandler, which allows any decimal.
-    [InlineData("0")]   // out of range low -- and NOT "unrated": 0 was explicitly submitted, so IsEmpty(0) is false and Validate runs.
-    [InlineData("6")]   // out of range high -- one past MaxRating.
-    public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_NotA500_ForFractionalAndOutOfRangeRatings(string invalidRating)
+    [InlineData("0")] // out of range low -- and NOT "unrated": 0 was explicitly submitted, so IsEmpty(0) is false and Validate runs.
+    [InlineData("6")] // out of range high -- one past MaxRating.
+    public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_NotA500_ForFractionalAndOutOfRangeRatings(
+        string invalidRating
+    )
     {
         var tenantId = Guid.NewGuid();
         var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
-        await CreateFieldAsync(tenantId, currentUser, "quality_rating", "Quality", CustomFieldValueType.Rating);
+        await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "quality_rating",
+            "Quality",
+            CustomFieldValueType.Rating
+        );
         var controller = BuildCustomFieldValuesController(tenantId, currentUser);
 
         // Submitted as a string (the same shape a JSON body would deserialize a numeric-looking
         // field into if the client sent it quoted) -- RatingValueTypeHandler's own TryToDecimal
         // parses the string case via decimal.TryParse, so this exercises that branch rather than
         // only the pass-through-CLR-decimal branch the round-trip tests above use.
-        var request = new SaveCustomFieldValuesRequest(new Dictionary<string, object?> { ["quality_rating"] = invalidRating });
-        var actionResult = await controller.SaveValues(EntityTypeKey, ownerId.ToString(), request, CancellationToken.None);
+        var request = new SaveCustomFieldValuesRequest(
+            new Dictionary<string, object?> { ["quality_rating"] = invalidRating }
+        );
+        var actionResult = await controller.SaveValues(
+            EntityTypeKey,
+            ownerId.ToString(),
+            request,
+            CancellationToken.None
+        );
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         ((ErrorResponse)objectResult.Value!).ErrorCode.Should().Be(ErrorCodes.Range);
     }
@@ -339,8 +442,19 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
         // SaveEntityCustomFieldValuesCommandHandler.Handle that never reaches the handler at
         // all when there's no existing row) -- null is the more informative case because it
         // actually exercises RatingValueTypeHandler.IsEmpty for real.
-        var fieldId = await CreateFieldAsync(tenantId, currentUser, "optional_rating", "Optional Rating", CustomFieldValueType.Rating);
-        var saveResult = await SaveValuesAsync(tenantId, currentUser, ownerId, new Dictionary<string, object?> { ["optional_rating"] = null });
+        var fieldId = await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "optional_rating",
+            "Optional Rating",
+            CustomFieldValueType.Rating
+        );
+        var saveResult = await SaveValuesAsync(
+            tenantId,
+            currentUser,
+            ownerId,
+            new Dictionary<string, object?> { ["optional_rating"] = null }
+        );
         saveResult.IsSuccess.Should().BeTrue();
 
         var (oldRow, newRow) = await GetRawPairAsync(fieldId, ownerId);
@@ -359,16 +473,29 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
         var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
-        await CreateFieldAsync(tenantId, currentUser, "over_range_percent", "Over-Range Percent", CustomFieldValueType.Percent);
+        await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "over_range_percent",
+            "Over-Range Percent",
+            CustomFieldValueType.Percent
+        );
         var controller = BuildCustomFieldValuesController(tenantId, currentUser);
 
         // 150 is well outside PD-2's own 0-100 range -- proving Percent's rejection path also
         // maps cleanly to 422 through the real pipeline, the same discipline every other type in
         // this file is held to (proof 6).
-        var request = new SaveCustomFieldValuesRequest(new Dictionary<string, object?> { ["over_range_percent"] = 150 });
-        var actionResult = await controller.SaveValues(EntityTypeKey, ownerId.ToString(), request, CancellationToken.None);
+        var request = new SaveCustomFieldValuesRequest(
+            new Dictionary<string, object?> { ["over_range_percent"] = 150 }
+        );
+        var actionResult = await controller.SaveValues(
+            EntityTypeKey,
+            ownerId.ToString(),
+            request,
+            CancellationToken.None
+        );
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         ((ErrorResponse)objectResult.Value!).ErrorCode.Should().Be(ErrorCodes.Range);
     }
@@ -391,8 +518,19 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
         // total -- comfortably inside the [8, 15] digit window.
         const string submitted = "+201001234567";
 
-        var fieldId = await CreateFieldAsync(tenantId, currentUser, "mobile_phone", "Mobile", CustomFieldValueType.Phone);
-        var saveResult = await SaveValuesAsync(tenantId, currentUser, ownerId, new Dictionary<string, object?> { ["mobile_phone"] = submitted });
+        var fieldId = await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "mobile_phone",
+            "Mobile",
+            CustomFieldValueType.Phone
+        );
+        var saveResult = await SaveValuesAsync(
+            tenantId,
+            currentUser,
+            ownerId,
+            new Dictionary<string, object?> { ["mobile_phone"] = submitted }
+        );
         saveResult.IsSuccess.Should().BeTrue();
 
         var (oldRow, newRow) = await GetRawPairAsync(fieldId, ownerId);
@@ -402,24 +540,39 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     }
 
     [Theory]
-    [InlineData("201001234567")]     // missing the leading '+' -- not E.164 at all.
-    [InlineData("+0100123456")]      // first digit after '+' is '0' -- E.164 forbids that position being zero.
-    [InlineData("+2010012A4567")]    // a non-digit character among the digits.
-    [InlineData("+2010012")]         // only 7 digits after '+' -- one below the 8-digit floor.
+    [InlineData("201001234567")] // missing the leading '+' -- not E.164 at all.
+    [InlineData("+0100123456")] // first digit after '+' is '0' -- E.164 forbids that position being zero.
+    [InlineData("+2010012A4567")] // a non-digit character among the digits.
+    [InlineData("+2010012")] // only 7 digits after '+' -- one below the 8-digit floor.
     [InlineData("+201001234567890123")] // 18 digits after '+' -- above the 15-digit ceiling.
-    public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_NotA500_ForMalformedE164PhoneShapes(string malformedPhone)
+    public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_NotA500_ForMalformedE164PhoneShapes(
+        string malformedPhone
+    )
     {
         var tenantId = Guid.NewGuid();
         var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
-        await CreateFieldAsync(tenantId, currentUser, "malformed_phone", "Phone", CustomFieldValueType.Phone);
+        await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "malformed_phone",
+            "Phone",
+            CustomFieldValueType.Phone
+        );
         var controller = BuildCustomFieldValuesController(tenantId, currentUser);
 
-        var request = new SaveCustomFieldValuesRequest(new Dictionary<string, object?> { ["malformed_phone"] = malformedPhone });
-        var actionResult = await controller.SaveValues(EntityTypeKey, ownerId.ToString(), request, CancellationToken.None);
+        var request = new SaveCustomFieldValuesRequest(
+            new Dictionary<string, object?> { ["malformed_phone"] = malformedPhone }
+        );
+        var actionResult = await controller.SaveValues(
+            EntityTypeKey,
+            ownerId.ToString(),
+            request,
+            CancellationToken.None
+        );
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         ((ErrorResponse)objectResult.Value!).ErrorCode.Should().Be(ErrorCodes.InvalidFormat);
     }
@@ -447,9 +600,19 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
         // review, not something to smuggle in as a bug fix.
         const string shapeValidButUnassigned = "+10000000000";
 
-        var fieldId = await CreateFieldAsync(tenantId, currentUser, "unassigned_phone", "Phone", CustomFieldValueType.Phone);
+        var fieldId = await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "unassigned_phone",
+            "Phone",
+            CustomFieldValueType.Phone
+        );
         var saveResult = await SaveValuesAsync(
-            tenantId, currentUser, ownerId, new Dictionary<string, object?> { ["unassigned_phone"] = shapeValidButUnassigned });
+            tenantId,
+            currentUser,
+            ownerId,
+            new Dictionary<string, object?> { ["unassigned_phone"] = shapeValidButUnassigned }
+        );
 
         saveResult.IsSuccess.Should().BeTrue();
 
@@ -469,19 +632,34 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     [Theory]
     [InlineData("not-an-email-at-all")]
     [InlineData("Display Name <valid@example.com>")]
-    public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_NotA500_ForMalformedOrDisplayNameWrappedEmails(string invalidEmail)
+    public async Task SaveValues_ShouldReturn422_ThroughTheRealHttpPipeline_NotA500_ForMalformedOrDisplayNameWrappedEmails(
+        string invalidEmail
+    )
     {
         var tenantId = Guid.NewGuid();
         var currentUser = ValuesEditor(tenantId);
         var ownerId = Guid.NewGuid();
 
-        await CreateFieldAsync(tenantId, currentUser, "invalid_email", "Email", CustomFieldValueType.Email);
+        await CreateFieldAsync(
+            tenantId,
+            currentUser,
+            "invalid_email",
+            "Email",
+            CustomFieldValueType.Email
+        );
         var controller = BuildCustomFieldValuesController(tenantId, currentUser);
 
-        var request = new SaveCustomFieldValuesRequest(new Dictionary<string, object?> { ["invalid_email"] = invalidEmail });
-        var actionResult = await controller.SaveValues(EntityTypeKey, ownerId.ToString(), request, CancellationToken.None);
+        var request = new SaveCustomFieldValuesRequest(
+            new Dictionary<string, object?> { ["invalid_email"] = invalidEmail }
+        );
+        var actionResult = await controller.SaveValues(
+            EntityTypeKey,
+            ownerId.ToString(),
+            request,
+            CancellationToken.None
+        );
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         ((ErrorResponse)objectResult.Value!).ErrorCode.Should().Be(ErrorCodes.InvalidEmail);
     }
@@ -496,15 +674,33 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     /// mint it) and returns the new field's raw Id.
     /// </summary>
     private async Task<Guid> CreateFieldAsync(
-        Guid tenantId, ICurrentUser currentUser, string key, string labelEn,
-        CustomFieldValueType valueType, bool isRequired = false)
+        Guid tenantId,
+        ICurrentUser currentUser,
+        string key,
+        string labelEn,
+        CustomFieldValueType valueType,
+        bool isRequired = false
+    )
     {
         await using var context = CreateCustomFieldsContext(tenantId);
         var handler = BuildCreateHandler(context, currentUser);
 
         var result = await handler.Handle(
-            new CreateCustomFieldCommand(EntityTypeKey, key, labelEn, null, null, null, valueType, isRequired, null, 0, false),
-            CancellationToken.None);
+            new CreateCustomFieldCommand(
+                EntityTypeKey,
+                key,
+                labelEn,
+                null,
+                null,
+                null,
+                valueType,
+                isRequired,
+                null,
+                0,
+                false
+            ),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         return Guid.Parse(result.Value);
@@ -517,14 +713,19 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     /// assert IsSuccess themselves).
     /// </summary>
     private async Task<Result> SaveValuesAsync(
-        Guid tenantId, ICurrentUser currentUser, Guid ownerId, Dictionary<string, object?> values)
+        Guid tenantId,
+        ICurrentUser currentUser,
+        Guid ownerId,
+        Dictionary<string, object?> values
+    )
     {
         await using var context = CreateCustomFieldsContext(tenantId);
         var handler = BuildSaveHandler(context, currentUser);
 
         return await handler.Handle(
             new SaveEntityCustomFieldValuesCommand(EntityTypeKey, ownerId.ToString(), values),
-            CancellationToken.None);
+            CancellationToken.None
+        );
     }
 
     /// <summary>
@@ -533,12 +734,17 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     /// call wrote through, same fresh-context-read discipline as every other file in this
     /// directory.
     /// </summary>
-    private async Task<(CustomFieldValue Old, EntityFieldValue New)> GetRawPairAsync(Guid fieldId, Guid ownerId)
+    private async Task<(CustomFieldValue Old, EntityFieldValue New)> GetRawPairAsync(
+        Guid fieldId,
+        Guid ownerId
+    )
     {
         await using var context = CreateCustomFieldsContext(null);
-        var oldRow = await context.CustomFieldValues.IgnoreQueryFilters()
+        var oldRow = await context
+            .CustomFieldValues.IgnoreQueryFilters()
             .SingleAsync(v => v.CustomFieldId == fieldId && v.OwnerEntityId == ownerId);
-        var newRow = await context.EntityFieldValues.IgnoreQueryFilters()
+        var newRow = await context
+            .EntityFieldValues.IgnoreQueryFilters()
             .SingleAsync(v => v.FieldDefinitionId == fieldId && v.OwnerEntityId == ownerId);
         return (oldRow, newRow);
     }
@@ -552,7 +758,10 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     // this file's rejection proofs need (matching NewValueTypesIntegrationTests.cs' own trim).
     // ------------------------------------------------------------------
 
-    private CustomFieldValuesController BuildCustomFieldValuesController(Guid tenantId, ICurrentUser currentUser)
+    private CustomFieldValuesController BuildCustomFieldValuesController(
+        Guid tenantId,
+        ICurrentUser currentUser
+    )
     {
         var sender = new RealHandlerSender(() => CreateCustomFieldsContext(tenantId), currentUser);
         return new CustomFieldValuesController(sender);
@@ -563,37 +772,48 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
         private readonly Func<PostgreSqlCustomFieldsDbContext> _contextFactory;
         private readonly ICurrentUser _currentUser;
 
-        public RealHandlerSender(Func<PostgreSqlCustomFieldsDbContext> contextFactory, ICurrentUser currentUser)
+        public RealHandlerSender(
+            Func<PostgreSqlCustomFieldsDbContext> contextFactory,
+            ICurrentUser currentUser
+        )
         {
             _contextFactory = contextFactory;
             _currentUser = currentUser;
         }
 
-        public async Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken)
+        public async Task<TResponse> Send<TResponse>(
+            IRequest<TResponse> request,
+            CancellationToken cancellationToken
+        )
         {
             switch (request)
             {
                 case SaveEntityCustomFieldValuesCommand saveCommand:
-                    {
-                        await using var context = _contextFactory();
-                        var handler = BuildSaveHandler(context, _currentUser);
-                        var result = await handler.Handle(saveCommand, cancellationToken);
-                        return (TResponse)(object)result;
-                    }
+                {
+                    await using var context = _contextFactory();
+                    var handler = BuildSaveHandler(context, _currentUser);
+                    var result = await handler.Handle(saveCommand, cancellationToken);
+                    return (TResponse)(object)result;
+                }
                 default:
                     // This fixture is deliberately scoped to exactly the one command type this
                     // file's rejection proofs need (SaveValues) -- anything else reaching here is
                     // a test-authoring bug, not a runtime scenario this file exercises.
                     throw new NotSupportedException(
-                        $"{nameof(RealHandlerSender)} (test fixture) does not wire up {request.GetType().Name}.");
+                        $"{nameof(RealHandlerSender)} (test fixture) does not wire up {request.GetType().Name}."
+                    );
             }
         }
 
         public Task Send(IRequest request, CancellationToken cancellationToken) =>
-            throw new NotSupportedException($"{nameof(RealHandlerSender)} (test fixture) is not used for this overload.");
+            throw new NotSupportedException(
+                $"{nameof(RealHandlerSender)} (test fixture) is not used for this overload."
+            );
 
         public Task<object?> Send(object request, CancellationToken cancellationToken) =>
-            throw new NotSupportedException($"{nameof(RealHandlerSender)} (test fixture) is not used for this overload.");
+            throw new NotSupportedException(
+                $"{nameof(RealHandlerSender)} (test fixture) is not used for this overload."
+            );
     }
 
     // ------------------------------------------------------------------
@@ -603,7 +823,9 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     // ------------------------------------------------------------------
 
     private static CreateCustomFieldCommandHandler BuildCreateHandler(
-        PostgreSqlCustomFieldsDbContext context, ICurrentUser currentUser)
+        PostgreSqlCustomFieldsDbContext context,
+        ICurrentUser currentUser
+    )
     {
         var registry = BuildValueTypeHandlerRegistry();
         return new CreateCustomFieldCommandHandler(
@@ -620,11 +842,14 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
             registry,
             new FieldGroupRepository(context),
             new FakeFieldRestrictionQuery(),
-            new NonScopeIntegrationTestPolicy(currentUser));
+            new NonScopeIntegrationTestPolicy(currentUser)
+        );
     }
 
     private static SaveEntityCustomFieldValuesCommandHandler BuildSaveHandler(
-        PostgreSqlCustomFieldsDbContext context, ICurrentUser currentUser)
+        PostgreSqlCustomFieldsDbContext context,
+        ICurrentUser currentUser
+    )
     {
         return new SaveEntityCustomFieldValuesCommandHandler(
             new CustomFieldRepository(context),
@@ -641,10 +866,16 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
             new EntityFieldValueOptionRepository(context),
             BuildValueTypeHandlerRegistry(),
             NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance,
-            new CustomFieldRestrictionResolver(currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            new CustomFieldRestrictionResolver(
+                currentUser,
+                NullLogger<CustomFieldRestrictionResolver>.Instance
+            ),
             new FieldVisibilityRuleLoader(
-                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
-            new FieldVisibilityEvaluator());
+                new FieldVersionRepository(context),
+                new FieldVisibilityRuleRepository(context)
+            ),
+            new FieldVisibilityEvaluator()
+        );
     }
 
     /// <summary>
@@ -656,22 +887,24 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     private static IValueTypeHandlerRegistry BuildValueTypeHandlerRegistry()
     {
         var localizer = new PassthroughLocalizer();
-        return new ValueTypeHandlerRegistry(new IValueTypeHandler[]
-        {
-            new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance),
-            new NumberValueTypeHandler(localizer),
-            new BooleanValueTypeHandler(localizer),
-            new DateValueTypeHandler(localizer),
-            new SelectValueTypeHandler(localizer),
-            new LongTextValueTypeHandler(localizer),
-            new DateTimeValueTypeHandler(localizer),
-            new MultiSelectValueTypeHandler(localizer),
-            new EmailValueTypeHandler(localizer),
-            new UrlValueTypeHandler(localizer),
-            new PhoneValueTypeHandler(localizer),
-            new PercentValueTypeHandler(localizer),
-            new RatingValueTypeHandler(localizer),
-        });
+        return new ValueTypeHandlerRegistry(
+            new IValueTypeHandler[]
+            {
+                new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance),
+                new NumberValueTypeHandler(localizer),
+                new BooleanValueTypeHandler(localizer),
+                new DateValueTypeHandler(localizer),
+                new SelectValueTypeHandler(localizer),
+                new LongTextValueTypeHandler(localizer),
+                new DateTimeValueTypeHandler(localizer),
+                new MultiSelectValueTypeHandler(localizer),
+                new EmailValueTypeHandler(localizer),
+                new UrlValueTypeHandler(localizer),
+                new PhoneValueTypeHandler(localizer),
+                new PercentValueTypeHandler(localizer),
+                new RatingValueTypeHandler(localizer),
+            }
+        );
     }
 
     /// <summary>
@@ -681,7 +914,8 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     /// built with IsGlobal false.
     /// </summary>
     private static FakeCurrentUser ValuesEditor(Guid? tenantId) =>
-        FakeCurrentUser.Authenticated()
+        FakeCurrentUser
+            .Authenticated()
             .WithUsername("email-url-phone-percent-rating-integration-test")
             .ForTenant(tenantId)
             .WithPermissions("party-people.update");
@@ -694,8 +928,13 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
 
         return new PostgreSqlCustomFieldsDbContext(
             options,
-            new DatabaseOptions { Provider = "PostgreSql", ConnectionString = Factory.ConnectionString },
-            ValuesEditor(tenantId));
+            new DatabaseOptions
+            {
+                Provider = "PostgreSql",
+                ConnectionString = Factory.ConnectionString,
+            },
+            ValuesEditor(tenantId)
+        );
     }
 
     // ------------------------------------------------------------------
@@ -708,15 +947,25 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     {
         public string this[string key] => key;
         public string this[string key, object args] => key;
+
         public string Entity(string entityName) => entityName;
+
         public string NotFound(string entityName) => $"{entityName} not found";
+
         public string AlreadyExists(string entityName) => $"{entityName} already exists";
+
         public string Required(string fieldName) => $"{fieldName} is required";
+
         public string InvalidFormat(string fieldName) => $"{fieldName} format is invalid";
+
         public string CreateSuccess(string entityName) => $"{entityName} created successfully";
+
         public string UpdateSuccess(string entityName) => $"{entityName} updated successfully";
+
         public string DeleteSuccess(string entityName) => $"{entityName} deleted successfully";
+
         public string Plural(string key, int count, object? args = null) => key;
+
         public string CurrentLanguage => "en";
     }
 
@@ -725,12 +974,18 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     private sealed class FakeIdEncryptionService : IIdEncryptionService
     {
         public string Encrypt(Guid id) => id.ToString();
+
         public Guid Decrypt(string encryptedId) => Guid.Parse(encryptedId);
-        public Guid? TryDecrypt(string encryptedId) => Guid.TryParse(encryptedId, out var id) ? id : null;
+
+        public Guid? TryDecrypt(string encryptedId) =>
+            Guid.TryParse(encryptedId, out var id) ? id : null;
 
         public string EncryptInt(int id) => id.ToString();
+
         public int DecryptInt(string encryptedId) => int.Parse(encryptedId);
+
         public string EncryptString(string plainText) => plainText;
+
         public string DecryptString(string encryptedText) => encryptedText;
     }
 
@@ -738,12 +993,22 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     /// directory's other files' own fixture.</summary>
     private sealed class FakeEntityTypeRegistry : IEntityTypeRegistry
     {
-        private static readonly EntityTypeItem PartyPerson =
-            new(EntityTypeKey, "PartyKernel", "Party Person", "الشخص", "party-people");
+        private static readonly EntityTypeItem PartyPerson = new(
+            EntityTypeKey,
+            "PartyKernel",
+            "Party Person",
+            "الشخص",
+            "party-people"
+        );
 
         public void Register(
-            string key, string owningModule, string displayNameEn, string displayNameAr,
-            string permissionResource, bool hasFrontendScreen = true)
+            string key,
+            string owningModule,
+            string displayNameEn,
+            string displayNameAr,
+            string permissionResource,
+            bool hasFrontendScreen = true
+        )
         {
             // No-op: this fake's one entry is fixed at construction; nothing under test calls Register.
         }
@@ -763,19 +1028,26 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
         // construct a command with IsRequired: true -- those must keep succeeding,
         // which "nothing is restricted anywhere" is the correct default for.
         public Task<IReadOnlySet<string>> GetFieldsRestrictedByAnyoneAsync(
-            string permissionResource, CancellationToken ct) =>
-            Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
+            string permissionResource,
+            CancellationToken ct
+        ) => Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
     }
 
     /// <summary>Unlimited for every tenant/feature -- matches this directory's own convention for
     /// this exact fake (GetLimitAsync returning -1).</summary>
     private sealed class FakeFeatureChecker : IFeatureChecker
     {
-        public Task<bool> IsEnabledAsync(Guid tenantId, string featureName, CancellationToken ct = default) =>
-            Task.FromResult(true);
+        public Task<bool> IsEnabledAsync(
+            Guid tenantId,
+            string featureName,
+            CancellationToken ct = default
+        ) => Task.FromResult(true);
 
-        public Task<int> GetLimitAsync(Guid tenantId, string featureName, CancellationToken ct = default) =>
-            Task.FromResult(-1);
+        public Task<int> GetLimitAsync(
+            Guid tenantId,
+            string featureName,
+            CancellationToken ct = default
+        ) => Task.FromResult(-1);
 
         public Task<int> GetTenantTierLevelAsync(Guid tenantId, CancellationToken ct = default) =>
             Task.FromResult(0);
@@ -789,11 +1061,18 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
         // is never the reason a value-type test fails.
         public bool CanAnswerFor(string entityTypeKey) => true;
 
-        public Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct) =>
-            Task.FromResult(true);
+        public Task<bool> ExistsAsync(
+            string entityTypeKey,
+            Guid entityId,
+            Guid? tenantId,
+            CancellationToken ct
+        ) => Task.FromResult(true);
 
         public Task<IReadOnlySet<Guid>> ExistsBatchAsync(
-            string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct) =>
-            Task.FromResult<IReadOnlySet<Guid>>(entityIds.ToHashSet());
+            string entityTypeKey,
+            IReadOnlyCollection<Guid> entityIds,
+            Guid? tenantId,
+            CancellationToken ct
+        ) => Task.FromResult<IReadOnlySet<Guid>>(entityIds.ToHashSet());
     }
 }

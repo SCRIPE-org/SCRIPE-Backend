@@ -12,7 +12,8 @@ public interface IOptionSetVersionRepository : IRepository<OptionSetVersion, Gui
     /// <summary>Every non-deleted version of one set, newest version number first.</summary>
     Task<IReadOnlyList<OptionSetVersion>> GetBySetIdAsync(
         Guid optionSetId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Every non-deleted version of MANY sets, loaded once. What an admin list screen uses to show
@@ -20,7 +21,8 @@ public interface IOptionSetVersionRepository : IRepository<OptionSetVersion, Gui
     /// </summary>
     Task<IReadOnlyList<OptionSetVersion>> GetBySetIdsAsync(
         IReadOnlyCollection<Guid> optionSetIds,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Every version of one set currently carrying <c>Published</c>, TRACKED so the publish handler
@@ -36,7 +38,8 @@ public interface IOptionSetVersionRepository : IRepository<OptionSetVersion, Gui
     /// </summary>
     Task<IReadOnlyList<OptionSetVersion>> GetPublishedBySetIdAsync(
         Guid optionSetId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// The highest version number ever assigned to this set, INCLUDING soft-deleted versions, or 0
@@ -71,5 +74,6 @@ public interface IOptionSetVersionRepository : IRepository<OptionSetVersion, Gui
     /// </summary>
     Task<int> CountBoundFieldVersionsIgnoringTenantAsync(
         Guid optionSetId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

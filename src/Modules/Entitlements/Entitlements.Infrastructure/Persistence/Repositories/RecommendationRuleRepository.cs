@@ -1,4 +1,3 @@
-
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Entities;
@@ -10,14 +9,17 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// Defines utility methods and parameters for the Recommendation Rule Repository component within the identity, billing, or system layers.
 /// </summary>
-public class RecommendationRuleRepository : Repository<RecommendationRule, Guid>, IRecommendationRuleRepository
+public class RecommendationRuleRepository
+    : Repository<RecommendationRule, Guid>,
+        IRecommendationRuleRepository
 {
     public RecommendationRuleRepository(EntitlementsDbContext context)
         : base(context) { }
 
     public async Task<IReadOnlyList<RecommendationRule>> GetRulesForScoringAsync(
         Guid? categoryId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         return await AsNoTracking()
             .Where(new NotDeletedSpec<RecommendationRule>())
@@ -33,7 +35,8 @@ public class RecommendationRuleRepository : Repository<RecommendationRule, Guid>
         string? search = null,
         Guid? categoryId = null,
         bool includeInactive = false,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var query = AsNoTracking().Where(new NotDeletedSpec<RecommendationRule>());
 
@@ -49,7 +52,8 @@ public class RecommendationRuleRepository : Repository<RecommendationRule, Guid>
             query = query.Where(r =>
                 EF.Functions.Like(r.Name, pattern)
                 || EF.Functions.Like(r.ReasonEn, pattern)
-                || EF.Functions.Like(r.ReasonAr, pattern));
+                || EF.Functions.Like(r.ReasonAr, pattern)
+            );
         }
 
         var totalCount = await query.CountAsync(ct);
@@ -64,13 +68,18 @@ public class RecommendationRuleRepository : Repository<RecommendationRule, Guid>
         return (items, totalCount);
     }
 
-    public async Task<bool> NameExistsAsync(string name, Guid? excludeId = null, CancellationToken ct = default)
+    public async Task<bool> NameExistsAsync(
+        string name,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    )
     {
         return await AsNoTracking()
             .AnyAsync(
-                r => r.Name == name
-                && !r.IsDeleted
-                && (!excludeId.HasValue || r.Id != excludeId.Value),
+                r =>
+                    r.Name == name
+                    && !r.IsDeleted
+                    && (!excludeId.HasValue || r.Id != excludeId.Value),
                 ct
             );
     }

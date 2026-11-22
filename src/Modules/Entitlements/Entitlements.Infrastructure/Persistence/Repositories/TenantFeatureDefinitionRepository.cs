@@ -1,4 +1,3 @@
-
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -13,7 +12,9 @@ using Entity = TenantFeatureDefinition;
 /// TenantFeatureDefinition repository implementation.
 /// All queries exclude soft-deleted rows via the global query filter applied in BaseDbContext.
 /// </summary>
-public sealed class TenantFeatureDefinitionRepository : Repository<Entity, Guid>, ITenantFeatureDefinitionRepository
+public sealed class TenantFeatureDefinitionRepository
+    : Repository<Entity, Guid>,
+        ITenantFeatureDefinitionRepository
 {
     public TenantFeatureDefinitionRepository(EntitlementsDbContext context)
         : base(context) { }
@@ -34,10 +35,10 @@ public sealed class TenantFeatureDefinitionRepository : Repository<Entity, Guid>
             // L-10: Use EF.Functions.Like for index-friendly, cross-DB case-insensitive search
             var pattern = $"%{search}%";
             query = query.Where(f =>
-                EF.Functions.Like(f.Key, pattern) ||
-                (f.DisplayNameEn != null && EF.Functions.Like(f.DisplayNameEn, pattern)) ||
-                (f.DisplayNameAr != null && EF.Functions.Like(f.DisplayNameAr, pattern)) ||
-                (f.Description != null && EF.Functions.Like(f.Description, pattern))
+                EF.Functions.Like(f.Key, pattern)
+                || (f.DisplayNameEn != null && EF.Functions.Like(f.DisplayNameEn, pattern))
+                || (f.DisplayNameAr != null && EF.Functions.Like(f.DisplayNameAr, pattern))
+                || (f.Description != null && EF.Functions.Like(f.Description, pattern))
             );
         }
 
@@ -82,17 +83,22 @@ public sealed class TenantFeatureDefinitionRepository : Repository<Entity, Guid>
         // soft-deleted rows too — matching here avoids a DbUpdateException on insert when a
         // key collides with a soft-deleted definition.
         return await AsNoTracking()
-            .AnyAsync(f =>
-                f.TenantId == tenantId &&
-                f.Key == key &&
-                (!excludeId.HasValue || f.Id != excludeId.Value),
+            .AnyAsync(
+                f =>
+                    f.TenantId == tenantId
+                    && f.Key == key
+                    && (!excludeId.HasValue || f.Id != excludeId.Value),
                 ct
             );
     }
 
-    public async Task<bool> IsReferencedByPlansAsync(Guid definitionId, CancellationToken ct = default)
+    public async Task<bool> IsReferencedByPlansAsync(
+        Guid definitionId,
+        CancellationToken ct = default
+    )
     {
-        return await Context.Set<TenantPlanFeature>()
+        return await Context
+            .Set<TenantPlanFeature>()
             .AnyAsync(pf => pf.TenantFeatureDefinitionId == definitionId, ct);
     }
 }

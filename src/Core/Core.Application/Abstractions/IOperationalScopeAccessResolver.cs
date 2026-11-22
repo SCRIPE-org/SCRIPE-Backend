@@ -13,20 +13,24 @@ public interface IOperationalScopeAccessResolver
     Task<bool> CanAccessAsync(
         Guid tenantId,
         OperationalScopeTarget target,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<IReadOnlyCollection<Guid>> GetAccessibleResourceIdsAsync(
         Guid tenantId,
         IReadOnlyCollection<OperationalScopeTarget> targets,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<IReadOnlyCollection<Guid>> GetAccessibleFacilityIdsAsync(
         Guid tenantId,
         IReadOnlyCollection<OperationalScopeTarget> targets,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<IReadOnlyCollection<Guid>> GetAccessibleSiteIdsAsync(
         Guid tenantId,
         IReadOnlyCollection<OperationalScopeTarget> targets,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

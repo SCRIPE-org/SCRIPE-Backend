@@ -1,7 +1,11 @@
+using System.Text;
 using System.Text.Json;
+using System.Xml;
+using System.Xml.Linq;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Media.Application.Abstractions;
@@ -14,8 +18,11 @@ namespace Media.Application.Commands;
 /// Command to upload a single chunk of a file.
 /// </summary>
 public record UploadChunkCommand(Guid SessionId, int ChunkIndex, byte[] ChunkData)
-    : ICommand<UploadChunkResult>, IRequireFeature
+    : ICommand<UploadChunkResult>,
+        IRequireFeature,
+        IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Media.Enabled";
 }
 
@@ -32,27 +39,101 @@ public sealed class UploadChunkCommandHandler(
     IMediaUnitOfWork unitOfWork,
     IFeatureChecker featureChecker,
     IMediaStorageUsageReader storageUsageReader,
-    ICurrentUser currentUser)
-    : IRequestHandler<UploadChunkCommand, Result<UploadChunkResult>>
+    ICurrentUser currentUser
+) : IRequestHandler<UploadChunkCommand, Result<UploadChunkResult>>
 {
     private const long BytesPerMegabyte = 1024L * 1024L;
+    private const int MaxAllowedChunks = 1000;
+
+    private static readonly HashSet<string> AllowedExtensions = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        ".jpg",
+        ".jpeg",
+        ".png",
+        ".gif",
+        ".webp",
+        ".svg",
+        ".ico",
+        ".mp4",
+        ".webm",
+        ".mov",
+        ".ogg",
+        ".pdf",
+        ".doc",
+        ".docx",
+        ".xls",
+        ".xlsx",
+        ".pptx",
+    };
+
+    private static readonly Dictionary<string, string> CanonicalContentTypes = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        [".jpg"] = "image/jpeg",
+        [".jpeg"] = "image/jpeg",
+        [".png"] = "image/png",
+        [".gif"] = "image/gif",
+        [".webp"] = "image/webp",
+        [".svg"] = "image/svg+xml",
+        [".ico"] = "image/x-icon",
+        [".mp4"] = "video/mp4",
+        [".webm"] = "video/webm",
+        [".mov"] = "video/quicktime",
+        [".ogg"] = "audio/ogg",
+        [".pdf"] = "application/pdf",
+        [".doc"] = "application/msword",
+        [".docx"] = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        [".xls"] = "application/vnd.ms-excel",
+        [".xlsx"] = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        [".pptx"] = "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    };
+
+    private static readonly Dictionary<string, byte[][]> MagicBytes = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        ["jpg"] = [new byte[] { 0xFF, 0xD8, 0xFF }],
+        ["jpeg"] = [new byte[] { 0xFF, 0xD8, 0xFF }],
+        ["png"] = [new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }],
+        ["gif"] =
+        [
+            new byte[] { 0x47, 0x49, 0x46, 0x38, 0x37, 0x61 },
+            new byte[] { 0x47, 0x49, 0x46, 0x38, 0x39, 0x61 },
+        ],
+        ["pdf"] = [new byte[] { 0x25, 0x50, 0x44, 0x46 }],
+        ["webp"] = [new byte[] { 0x52, 0x49, 0x46, 0x46 }],
+        ["ico"] = [new byte[] { 0x00, 0x00, 0x01, 0x00 }],
+        ["webm"] = [new byte[] { 0x1A, 0x45, 0xDF, 0xA3 }],
+        ["ogg"] = [new byte[] { 0x4F, 0x67, 0x67, 0x53 }],
+        ["docx"] = [new byte[] { 0x50, 0x4B, 0x03, 0x04 }],
+        ["xlsx"] = [new byte[] { 0x50, 0x4B, 0x03, 0x04 }],
+        ["pptx"] = [new byte[] { 0x50, 0x4B, 0x03, 0x04 }],
+        ["doc"] = [new byte[] { 0xD0, 0xCF, 0x11, 0xE0 }],
+        ["xls"] = [new byte[] { 0xD0, 0xCF, 0x11, 0xE0 }],
+    };
 
     public async Task<Result<UploadChunkResult>> Handle(
         UploadChunkCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var tenantId = currentUser.EffectiveTenantId;
         if (!tenantId.HasValue)
         {
             return Result.Failure<UploadChunkResult>(
-                Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required."));
+                Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.")
+            );
         }
 
         var tempDir = Path.Combine(
             Directory.GetCurrentDirectory(),
             "wwwroot",
             "temp",
-            request.SessionId.ToString());
+            request.SessionId.ToString()
+        );
         var metadataPath = Path.Combine(tempDir, "metadata.json");
 
         if (!Directory.Exists(tempDir) || !File.Exists(metadataPath))
@@ -73,21 +154,54 @@ public sealed class UploadChunkCommandHandler(
                 return SessionNotFound();
             }
 
+            if (metadata.TotalChunks <= 0 || metadata.TotalChunks > MaxAllowedChunks)
+            {
+                return Result.Failure<UploadChunkResult>(
+                    Error.Validation(
+                        ErrorCodes.Range,
+                        $"The total chunk count must be between 1 and {MaxAllowedChunks}."
+                    )
+                );
+            }
+
+            var initialSanitizedName = string.Concat(
+                metadata.Name.Split(Path.GetInvalidFileNameChars())
+            );
+            var initialExtension = Path.GetExtension(initialSanitizedName);
+            if (
+                string.IsNullOrWhiteSpace(initialExtension)
+                || !AllowedExtensions.Contains(initialExtension)
+            )
+            {
+                return Result.Failure<UploadChunkResult>(
+                    Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        "The file extension is missing or not allowed."
+                    )
+                );
+            }
+
             if (request.ChunkIndex < 0 || request.ChunkIndex >= metadata.TotalChunks)
             {
                 return Result.Failure<UploadChunkResult>(
-                    Error.Validation(ErrorCodes.Range, "The chunk index is outside the upload session range."));
+                    Error.Validation(
+                        ErrorCodes.Range,
+                        "The chunk index is outside the upload session range."
+                    )
+                );
             }
 
             if (request.ChunkData.Length == 0)
             {
                 return Result.Failure<UploadChunkResult>(
-                    Error.Validation(ErrorCodes.Required, "Chunk data is required."));
+                    Error.Validation(ErrorCodes.Required, "Chunk data is required.")
+                );
             }
 
             long bytesInOtherChunks = 0;
             for (var index = 0; index < metadata.TotalChunks; index++)
             {
+                ct.ThrowIfCancellationRequested();
                 if (index == request.ChunkIndex)
                 {
                     continue;
@@ -105,7 +219,9 @@ public sealed class UploadChunkCommandHandler(
                 return Result.Failure<UploadChunkResult>(
                     Error.Validation(
                         ErrorCodes.FileTooLarge,
-                        "The uploaded chunks exceed the file size declared for this session."));
+                        "The uploaded chunks exceed the file size declared for this session."
+                    )
+                );
             }
 
             var chunkPath = Path.Combine(tempDir, $"chunk_{request.ChunkIndex}");
@@ -114,10 +230,13 @@ public sealed class UploadChunkCommandHandler(
             long uploadedBytes = 0;
             for (var index = 0; index < metadata.TotalChunks; index++)
             {
+                ct.ThrowIfCancellationRequested();
                 var path = Path.Combine(tempDir, $"chunk_{index}");
                 if (!File.Exists(path))
                 {
-                    return Result<UploadChunkResult>.Success(new UploadChunkResult(false, null, null));
+                    return Result<UploadChunkResult>.Success(
+                        new UploadChunkResult(false, null, null)
+                    );
                 }
 
                 uploadedBytes += new FileInfo(path).Length;
@@ -128,7 +247,9 @@ public sealed class UploadChunkCommandHandler(
                 return Result.Failure<UploadChunkResult>(
                     Error.Validation(
                         ErrorCodes.ValidationFailed,
-                        "The uploaded byte count does not match the file size declared for this session."));
+                        "The uploaded byte count does not match the file size declared for this session."
+                    )
+                );
             }
 
             var quotaError = await CheckCompletionQuotasAsync(metadata, ct);
@@ -142,24 +263,29 @@ public sealed class UploadChunkCommandHandler(
                 Directory.GetCurrentDirectory(),
                 "wwwroot",
                 "uploads",
-                metadata.TenantId.ToString());
+                metadata.TenantId.ToString()
+            );
             Directory.CreateDirectory(uploadDir);
 
-            var sanitizedName = string.Concat(metadata.Name.Split(Path.GetInvalidFileNameChars()));
-            var extension = Path.GetExtension(sanitizedName);
+            var sanitizedName = initialSanitizedName;
+            var extension = initialExtension;
             var finalFileName = $"{fileId}{extension}";
             finalFilePath = Path.Combine(uploadDir, finalFileName);
 
-            await using (var outputStream = new FileStream(
-                finalFilePath,
-                FileMode.CreateNew,
-                FileAccess.Write,
-                FileShare.None,
-                4096,
-                useAsync: true))
+            await using (
+                var outputStream = new FileStream(
+                    finalFilePath,
+                    FileMode.CreateNew,
+                    FileAccess.Write,
+                    FileShare.None,
+                    4096,
+                    useAsync: true
+                )
+            )
             {
                 for (var index = 0; index < metadata.TotalChunks; index++)
                 {
+                    ct.ThrowIfCancellationRequested();
                     var path = Path.Combine(tempDir, $"chunk_{index}");
                     await using var inputStream = new FileStream(
                         path,
@@ -167,20 +293,76 @@ public sealed class UploadChunkCommandHandler(
                         FileAccess.Read,
                         FileShare.Read,
                         4096,
-                        useAsync: true);
+                        useAsync: true
+                    );
                     await inputStream.CopyToAsync(outputStream, ct);
                 }
             }
+
+            if (extension.Equals(".svg", StringComparison.OrdinalIgnoreCase))
+            {
+                string sanitizedSvg;
+                try
+                {
+                    var rawSvg = await File.ReadAllTextAsync(finalFilePath, Encoding.UTF8, ct);
+                    sanitizedSvg = SanitizeSvgContent(rawSvg);
+                }
+                catch (XmlException)
+                {
+                    TryDeleteFile(finalFilePath);
+                    return Result.Failure<UploadChunkResult>(
+                        Error.Validation(
+                            ErrorCodes.ValidationFailed,
+                            "SVG content could not be parsed as XML and was rejected."
+                        )
+                    );
+                }
+
+                var sanitizedBytes = Encoding.UTF8.GetBytes(sanitizedSvg);
+                await File.WriteAllBytesAsync(finalFilePath, sanitizedBytes, ct);
+                uploadedBytes = sanitizedBytes.LongLength;
+            }
+            else
+            {
+                await using var validationStream = new FileStream(
+                    finalFilePath,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.Read,
+                    4096,
+                    useAsync: true
+                );
+                if (!ValidateMagicBytes(validationStream, extension.TrimStart('.')))
+                {
+                    await validationStream.DisposeAsync();
+                    TryDeleteFile(finalFilePath);
+                    return Result.Failure<UploadChunkResult>(
+                        Error.Validation(
+                            ErrorCodes.ValidationFailed,
+                            "The uploaded file content does not match its declared extension."
+                        )
+                    );
+                }
+            }
+
+            var canonicalContentType = CanonicalContentTypes.TryGetValue(
+                extension,
+                out var resolvedContentType
+            )
+                ? resolvedContentType
+                : "application/octet-stream";
 
             var mediaFile = new MediaFile
             {
                 Id = fileId,
                 Name = metadata.Name,
                 FileName = finalFileName,
-                ContentType = metadata.ContentType,
+                ContentType = canonicalContentType,
                 Size = uploadedBytes,
-                StoragePath = finalFilePath,
-                PublicUrl = $"/uploads/{metadata.TenantId}/{finalFileName}",
+                StoragePath = finalFilePath.Replace('\\', '/'),
+                PublicUrl = MediaFilePathNormalizer.Normalize(
+                    $"/uploads/{metadata.TenantId}/{finalFileName}"
+                ),
                 FolderId = metadata.FolderId,
                 TenantId = metadata.TenantId,
 
@@ -192,7 +374,7 @@ public sealed class UploadChunkCommandHandler(
                 OwnerEntityTypeKey = metadata.OwnerEntityTypeKey,
                 OwnerEntityId = metadata.OwnerEntityId,
 
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = DateTime.UtcNow,
             };
 
             await repository.AddAsync(mediaFile, ct);
@@ -207,7 +389,8 @@ public sealed class UploadChunkCommandHandler(
                 mediaFile.Size,
                 mediaFile.PublicUrl,
                 mediaFile.FolderId,
-                mediaFile.CreatedAt);
+                mediaFile.CreatedAt
+            );
 
             return Result<UploadChunkResult>.Success(new UploadChunkResult(true, fileId, response));
         }
@@ -215,30 +398,35 @@ public sealed class UploadChunkCommandHandler(
         {
             TryDeleteFile(finalFilePath);
             return Result.Failure<UploadChunkResult>(
-                Error.Problem(ErrorCodes.FileUploadFailed, "Unable to process the uploaded chunk."));
+                Error.Problem(ErrorCodes.FileUploadFailed, "Unable to process the uploaded chunk.")
+            );
         }
     }
 
     private async Task<Error?> CheckCompletionQuotasAsync(
         UploadSessionMetadata metadata,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var maxFileSizeMb = await featureChecker.GetLimitAsync(
             metadata.TenantId,
             "Media.MaxFileSizeMB",
-            ct);
+            ct
+        );
 
         if (maxFileSizeMb >= 0 && metadata.Size > maxFileSizeMb * BytesPerMegabyte)
         {
             return Error.Validation(
                 ErrorCodes.FileTooLarge,
-                $"The file exceeds the edition limit of {maxFileSizeMb} MB.");
+                $"The file exceeds the edition limit of {maxFileSizeMb} MB."
+            );
         }
 
         var maxStorageMb = await featureChecker.GetLimitAsync(
             metadata.TenantId,
             "Media.MaxStorageMB",
-            ct);
+            ct
+        );
 
         if (maxStorageMb < 0)
         {
@@ -250,14 +438,16 @@ public sealed class UploadChunkCommandHandler(
         return usedBytes > maxStorageBytes - metadata.Size
             ? Error.Validation(
                 ErrorCodes.QuotaExceeded,
-                $"The upload would exceed the edition storage limit of {maxStorageMb} MB.")
+                $"The upload would exceed the edition storage limit of {maxStorageMb} MB."
+            )
             : null;
     }
 
     private static Result<UploadChunkResult> SessionNotFound()
     {
         return Result.Failure<UploadChunkResult>(
-            Error.NotFound(ErrorCodes.NotFound, "Upload session not found or expired."));
+            Error.NotFound(ErrorCodes.NotFound, "Upload session not found or expired.")
+        );
     }
 
     private static void TryDeleteFile(string? path)
@@ -273,6 +463,107 @@ public sealed class UploadChunkCommandHandler(
         {
             // Best-effort cleanup; storage reconciliation can remove an orphan if necessary.
         }
+    }
+
+    private static bool ValidateMagicBytes(Stream stream, string extension)
+    {
+        if (!MagicBytes.TryGetValue(extension, out var signatures))
+        {
+            return true;
+        }
+
+        var maxLen = signatures.Max(s => s.Length);
+        var header = new byte[maxLen];
+        var bytesRead = stream.Read(header, 0, maxLen);
+
+        return signatures.Any(sig =>
+            bytesRead >= sig.Length && sig.SequenceEqual(header.Take(sig.Length))
+        );
+    }
+
+    private static string SanitizeSvgContent(string svgContent)
+    {
+        var readerSettings = new XmlReaderSettings
+        {
+            DtdProcessing = DtdProcessing.Prohibit,
+            XmlResolver = null,
+        };
+        using var xmlReader = XmlReader.Create(new StringReader(svgContent), readerSettings);
+        var doc = XDocument.Load(xmlReader);
+
+        var dangerousElements = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "script",
+            "foreignObject",
+            "iframe",
+            "embed",
+            "object",
+            "applet",
+            "meta",
+            "link",
+            "base",
+            "set",
+            "animate",
+            "animateMotion",
+            "animateTransform",
+            "use",
+            "style",
+            "handler",
+            "listener",
+        };
+
+        doc.Descendants().Where(e => dangerousElements.Contains(e.Name.LocalName)).Remove();
+
+        foreach (var el in doc.Descendants())
+        {
+            var dangerousAttrs = el.Attributes()
+                .Where(a =>
+                {
+                    if (a.Name.LocalName.StartsWith("on", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+
+                    var normalized = new string(
+                        a.Value.Where(c => !char.IsWhiteSpace(c) && !char.IsControl(c)).ToArray()
+                    );
+
+                    if (
+                        normalized.StartsWith("javascript:", StringComparison.OrdinalIgnoreCase)
+                        || normalized.StartsWith("vbscript:", StringComparison.OrdinalIgnoreCase)
+                        || normalized.StartsWith("data:", StringComparison.OrdinalIgnoreCase)
+                    )
+                    {
+                        return true;
+                    }
+
+                    if (
+                        string.Equals(
+                            a.Name.LocalName,
+                            "attributeName",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                        && (
+                            normalized.StartsWith("on", StringComparison.OrdinalIgnoreCase)
+                            || normalized.Contains("href", StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(normalized, "src", StringComparison.OrdinalIgnoreCase)
+                        )
+                    )
+                    {
+                        return true;
+                    }
+
+                    return false;
+                })
+                .ToList();
+
+            foreach (var attr in dangerousAttrs)
+            {
+                attr.Remove();
+            }
+        }
+
+        return doc.ToString();
     }
 
     private static void TryDeleteDirectory(string path)

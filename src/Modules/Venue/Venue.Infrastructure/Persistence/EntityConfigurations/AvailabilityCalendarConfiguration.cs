@@ -9,6 +9,10 @@ namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 /// </summary>
 public class AvailabilityCalendarConfiguration : IEntityTypeConfiguration<AvailabilityCalendar>
 {
+    /// <summary>
+    /// Configures the database schema, indexes, and navigation relationships for <see cref="AvailabilityCalendar"/>.
+    /// </summary>
+    /// <param name="builder">Entity type builder for <see cref="AvailabilityCalendar"/>.</param>
     public void Configure(EntityTypeBuilder<AvailabilityCalendar> builder)
     {
         builder.ToTable("AvailabilityCalendars");

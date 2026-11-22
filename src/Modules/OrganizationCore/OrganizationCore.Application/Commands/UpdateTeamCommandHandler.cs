@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Domain.Interfaces;
@@ -26,7 +26,8 @@ public sealed class UpdateTeamCommandHandler : IRequestHandler<UpdateTeamCommand
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _departmentRepository = departmentRepository;
@@ -43,7 +44,8 @@ public sealed class UpdateTeamCommandHandler : IRequestHandler<UpdateTeamCommand
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("team") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("team") }]
+            );
         }
         var id = decrypted.Value;
 
@@ -62,14 +64,16 @@ public sealed class UpdateTeamCommandHandler : IRequestHandler<UpdateTeamCommand
             {
                 return Error.Forbidden(
                     ErrorCodes.TenantAccessDenied,
-                    _l["entity.accessDenied", new { entity = _l.Entity("team") }]);
+                    _l["entity.accessDenied", new { entity = _l.Entity("team") }]
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
         {
             return Error.Forbidden(
                 ErrorCodes.TenantAccessDenied,
-                _l["entity.accessDenied", new { entity = _l.Entity("team") }]);
+                _l["entity.accessDenied", new { entity = _l.Entity("team") }]
+            );
         }
 
         var departmentId = _idEncryption.TryDecrypt(request.DepartmentId);
@@ -77,7 +81,8 @@ public sealed class UpdateTeamCommandHandler : IRequestHandler<UpdateTeamCommand
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["entity.invalidId", new { entity = _l.Entity("department") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("department") }]
+            );
         }
 
         var department = await _departmentRepository.GetByIdAsync(departmentId.Value, ct);

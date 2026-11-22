@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
@@ -20,12 +20,16 @@ public sealed class UpdateTenantDomainCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UpdateTenantDomainCommandHandler"/>.
+    /// </summary>
     public UpdateTenantDomainCommandHandler(
         ITenantDomainRepository domainRepo,
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
-        ILocalizer l)
+        ILocalizer l
+    )
     {
         _domainRepo = domainRepo;
         _unitOfWork = unitOfWork;
@@ -34,13 +38,22 @@ public sealed class UpdateTenantDomainCommandHandler
         _l = l;
     }
 
+    /// <summary>
+    /// Updates configuration (such as redirect settings) for an existing tenant domain.
+    /// </summary>
     public async Task<Result<TenantDomainResponse>> Handle(
-        UpdateTenantDomainCommand request, CancellationToken ct)
+        UpdateTenantDomainCommand request,
+        CancellationToken ct
+    )
     {
         var tenantIdDecrypted = _idEncryption.TryDecrypt(request.TenantId);
         var domainIdDecrypted = _idEncryption.TryDecrypt(request.DomainId);
-        if (tenantIdDecrypted is null || tenantIdDecrypted == Guid.Empty ||
-            domainIdDecrypted is null || domainIdDecrypted == Guid.Empty)
+        if (
+            tenantIdDecrypted is null
+            || tenantIdDecrypted == Guid.Empty
+            || domainIdDecrypted is null
+            || domainIdDecrypted == Guid.Empty
+        )
         {
             return Error.NotFound(ErrorCodes.InvalidId, _l.NotFound("domain"));
         }
@@ -61,8 +74,29 @@ public sealed class UpdateTenantDomainCommandHandler
         if (domain == null || domain.TenantId != tenantId)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("domain"));
 
+        if (
+            domain.RowVersion is { Length: > 0 }
+            && (
+                request.RowVersion is not { Length: > 0 }
+                || !domain.RowVersion.SequenceEqual(request.RowVersion)
+            )
+        )
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
+                    ? "The domain record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
+
         if (domain.Type == "auto")
-            return Error.Validation(ErrorCodes.ValidationFailed, _l["domain.autoDomainCannotRedirect"]);
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["domain.autoDomainCannotRedirect"]
+            );
 
         // Normalize and validate redirect target if provided
         if (!string.IsNullOrWhiteSpace(request.RedirectTo))
@@ -80,22 +114,40 @@ public sealed class UpdateTenantDomainCommandHandler
             redirectTo = redirectTo.Trim().TrimEnd('.');
 
             if (redirectTo.Equals(domain.Domain, StringComparison.OrdinalIgnoreCase))
-                return Error.Validation(ErrorCodes.ValidationFailed, _l["domain.cannotRedirectToSelf"]);
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["domain.cannotRedirectToSelf"]
+                );
 
             if (!Identity.Domain.Entities.TenantDomain.IsValidDomain(redirectTo))
-                return Error.Validation(ErrorCodes.ValidationFailed, _l["domain.invalidRedirectDomain"]);
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["domain.invalidRedirectDomain"]
+                );
 
             // Circular redirect guard
             var existingTarget = await _domainRepo.GetByDomainAsync(redirectTo, ct: ct);
-            if (existingTarget != null && !string.IsNullOrWhiteSpace(existingTarget.RedirectTo) &&
-                existingTarget.RedirectTo.Equals(domain.Domain, StringComparison.OrdinalIgnoreCase))
+            if (
+                existingTarget != null
+                && !string.IsNullOrWhiteSpace(existingTarget.RedirectTo)
+                && existingTarget.RedirectTo.Equals(
+                    domain.Domain,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
             {
-                return Error.Validation(ErrorCodes.ValidationFailed, _l["domain.circularRedirectDetected"]);
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["domain.circularRedirectDetected"]
+                );
             }
 
             domain.RedirectTo = redirectTo;
-            domain.RedirectStatusCode = request.RedirectStatusCode.HasValue &&
-                Identity.Domain.Entities.TenantDomain.IsValidRedirectStatusCode(request.RedirectStatusCode)
+            domain.RedirectStatusCode =
+                request.RedirectStatusCode.HasValue
+                && Identity.Domain.Entities.TenantDomain.IsValidRedirectStatusCode(
+                    request.RedirectStatusCode
+                )
                     ? request.RedirectStatusCode.Value
                     : 308;
         }
@@ -107,7 +159,22 @@ public sealed class UpdateTenantDomainCommandHandler
         }
 
         _domainRepo.Update(domain);
-        await _unitOfWork.SaveChangesAsync(ct);
+        domain.AdvanceRowVersion();
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
+                    ? "The domain record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
 
         return new TenantDomainResponse(
             _idEncryption.Encrypt(domain.Id),

@@ -5,8 +5,12 @@ namespace Venue.Application.Commands;
 /// <summary>
 /// Validator for CreateVenueProfileCommand.
 /// </summary>
-public sealed class CreateVenueProfileCommandValidator : AbstractValidator<CreateVenueProfileCommand>
+public sealed class CreateVenueProfileCommandValidator
+    : AbstractValidator<CreateVenueProfileCommand>
 {
+    /// <summary>
+    /// Initializes validation rules for <see cref="CreateVenueProfileCommand"/>.
+    /// </summary>
     public CreateVenueProfileCommandValidator()
     {
         RuleFor(v => v.SiteId).NotEmpty();

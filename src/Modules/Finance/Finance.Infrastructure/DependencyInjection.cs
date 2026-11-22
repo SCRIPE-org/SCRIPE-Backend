@@ -1,5 +1,5 @@
-using Core.Domain.Abstractions;
 using Core.Application.Abstractions.Seeding;
+using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.BackgroundJobs;
@@ -9,10 +9,10 @@ using Finance.Application;
 using Finance.Application.Abstractions;
 using Finance.Domain.Interfaces;
 using Finance.Infrastructure.BackgroundJobs;
-using Finance.Infrastructure.Providers;
 using Finance.Infrastructure.Persistence;
 using Finance.Infrastructure.Persistence.Repositories;
 using Finance.Infrastructure.Persistence.Seeding;
+using Finance.Infrastructure.Providers;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -30,7 +30,8 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddFinanceModule(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration
+    )
     {
         // Register Application services (mapping rules)
         services.AddFinanceApplication();
@@ -46,24 +47,34 @@ public static class DependencyInjection
         // Register Finance context in the outbox processing registry
         services.AddOutboxProcessing<FinanceDbContext>();
 
+        // Register Finance context for durable idempotency receipts
+        services.AddModuleReceiptContext<FinanceDbContext>("Finance");
+
         // Register UnitOfWork for Finance context
         services.AddScoped<IFinanceUnitOfWork, FinanceUnitOfWork>();
 
         // Register repositories
         services.AddScoped<ICustomerInvoiceRepository, CustomerInvoiceRepository>();
         services.AddScoped<ICustomerInvoiceLineRepository, CustomerInvoiceLineRepository>();
-        services.AddScoped<ICustomerInvoiceAdjustmentRepository, CustomerInvoiceAdjustmentRepository>();
+        services.AddScoped<
+            ICustomerInvoiceAdjustmentRepository,
+            CustomerInvoiceAdjustmentRepository
+        >();
         services.AddScoped<IRecordedPaymentRepository, RecordedPaymentRepository>();
         services.AddScoped<IPaymentAllocationRepository, PaymentAllocationRepository>();
         services.AddScoped<IPaymentReceiptRepository, PaymentReceiptRepository>();
         services.AddScoped<IPaymentRefundRepository, PaymentRefundRepository>();
         services.AddScoped<IFinanceAnalyticsRepository, FinanceAnalyticsRepository>();
-        services.AddScoped<Core.Application.Abstractions.IFinanceReservationSummaryReader, Finance.Infrastructure.CrossModule.FinanceReservationSummaryReader>();
+        services.AddScoped<
+            Core.Application.Abstractions.IFinanceReservationSummaryReader,
+            Finance.Infrastructure.Services.FinanceReservationSummaryReader
+        >();
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<FinanceSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<FinanceSoftDeleteCleanupJob>());
+            sp.GetRequiredService<FinanceSoftDeleteCleanupJob>()
+        );
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new FinanceModuleRegistration());

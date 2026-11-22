@@ -1,8 +1,8 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using AstraFlow.Mediator;
 using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -11,9 +11,10 @@ namespace Identity.Application.Commands.Auth;
 
 /// <summary>
 /// Resends the account setup email to a tenant admin.
-/// Validates hierarchy permissions, enforces cooldowns & rate limits, and dispatches fresh credentials setup.
+/// Validates hierarchy permissions, enforces cooldowns &amp; rate limits, and dispatches fresh credentials setup.
 /// </summary>
-public sealed class ResendAccountSetupEmailCommandHandler : IRequestHandler<ResendAccountSetupEmailCommand, Result>
+public sealed class ResendAccountSetupEmailCommandHandler
+    : IRequestHandler<ResendAccountSetupEmailCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -22,6 +23,9 @@ public sealed class ResendAccountSetupEmailCommandHandler : IRequestHandler<Rese
     private readonly IAccountSetupService _accountSetupService;
     private readonly ILogger<ResendAccountSetupEmailCommandHandler> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ResendAccountSetupEmailCommandHandler"/> class.
+    /// </summary>
     public ResendAccountSetupEmailCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
@@ -39,20 +43,25 @@ public sealed class ResendAccountSetupEmailCommandHandler : IRequestHandler<Rese
         _logger = logger;
     }
 
+    /// <summary>
+    /// Handles the resend account setup email operation.
+    /// </summary>
     public async Task<Result> Handle(ResendAccountSetupEmailCommand request, CancellationToken ct)
     {
         // === 1. DECRYPT AND VALIDATE ADMIN ID ===
         if (string.IsNullOrWhiteSpace(request.AdminId))
         {
             return Result.Failure(
-                Error.Validation(ErrorCodes.ValidationFailed, "Admin ID is required"));
+                Error.Validation(ErrorCodes.ValidationFailed, "Admin ID is required")
+            );
         }
 
         var decryptedAdminId = _idEncryption.TryDecrypt(request.AdminId);
         if (decryptedAdminId is null)
         {
             return Result.Failure(
-                Error.Validation(ErrorCodes.ValidationFailed, "Invalid admin ID"));
+                Error.Validation(ErrorCodes.ValidationFailed, "Invalid admin ID")
+            );
         }
         var adminId = decryptedAdminId.Value;
 
@@ -60,8 +69,7 @@ public sealed class ResendAccountSetupEmailCommandHandler : IRequestHandler<Rese
         var admin = await _adminRepository.GetByIdForAccountSetupAsync(adminId, ct);
         if (admin == null)
         {
-            return Result.Failure(
-                Error.NotFound(ErrorCodes.NotFound, "Admin not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.NotFound, "Admin not found"));
         }
 
         // === 3. HIERARCHY & AUTHORIZATION SCOPE CHECK ===
@@ -72,7 +80,11 @@ public sealed class ResendAccountSetupEmailCommandHandler : IRequestHandler<Rese
             if (!admin.TenantId.HasValue)
             {
                 return Result.Failure(
-                    Error.Forbidden(ErrorCodes.Forbidden, "Tenant administrators cannot resend setup for platform administrators."));
+                    Error.Forbidden(
+                        ErrorCodes.Forbidden,
+                        "Tenant administrators cannot resend setup for platform administrators."
+                    )
+                );
             }
 
             var isAllowed = await _tenantHierarchyService.IsDescendantOrSameAsync(
@@ -85,10 +97,17 @@ public sealed class ResendAccountSetupEmailCommandHandler : IRequestHandler<Rese
             {
                 _logger.LogWarning(
                     "Security: Tenant {CallerTenantId} attempted unauthorized resend for admin {TargetAdminId} in tenant {TargetTenantId}",
-                    _currentUser.TenantId.Value, admin.Id, admin.TenantId.Value);
+                    _currentUser.TenantId.Value,
+                    admin.Id,
+                    admin.TenantId.Value
+                );
 
                 return Result.Failure(
-                    Error.Forbidden(ErrorCodes.Forbidden, "You do not have permission to manage administrators for this tenant."));
+                    Error.Forbidden(
+                        ErrorCodes.Forbidden,
+                        "You do not have permission to manage administrators for this tenant."
+                    )
+                );
             }
         }
 
@@ -98,12 +117,16 @@ public sealed class ResendAccountSetupEmailCommandHandler : IRequestHandler<Rese
         if (!resendResult.Success)
         {
             return Result.Failure(
-                Error.Validation(ErrorCodes.RateLimitExceeded, resendResult.Message));
+                Error.Validation(ErrorCodes.RateLimitExceeded, resendResult.Message)
+            );
         }
 
         _logger.LogInformation(
             "Successfully resent account setup email for admin {AdminId} ({Email}) by caller {CallerId}",
-            admin.Id, admin.Email, _currentUser.Id);
+            admin.Id,
+            admin.Email,
+            _currentUser.Id
+        );
 
         return Result.Success();
     }

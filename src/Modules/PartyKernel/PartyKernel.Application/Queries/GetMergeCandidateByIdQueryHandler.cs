@@ -1,9 +1,10 @@
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
 using PartyKernel.Application.DTOs;
+using PartyKernel.Application.Mapping;
 using PartyKernel.Domain.Interfaces;
 
 namespace PartyKernel.Application.Queries;
@@ -15,28 +16,31 @@ public sealed class GetMergeCandidateByIdQueryHandler
     : IRequestHandler<GetMergeCandidateByIdQuery, Result<MergeCandidateResponse>>
 {
     private readonly IMergeCandidateRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
 
     public GetMergeCandidateByIdQueryHandler(
         IMergeCandidateRepository repository,
-        IMapper mapper,
-        ILocalizer localizer)
+        SecureIdMapper ids,
+        ILocalizer localizer
+    )
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
         _l = localizer;
     }
 
     public async Task<Result<MergeCandidateResponse>> Handle(
         GetMergeCandidateByIdQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (request.Id == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("mergeCandidate") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("mergeCandidate") }]
+            );
         }
         var id = request.Id;
 
@@ -46,6 +50,6 @@ public sealed class GetMergeCandidateByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("mergeCandidate"));
         }
 
-        return _mapper.Map<MergeCandidateResponse>(entity);
+        return entity.ToResponse(_ids);
     }
 }

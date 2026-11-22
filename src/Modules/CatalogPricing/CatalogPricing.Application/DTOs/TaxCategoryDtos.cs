@@ -9,7 +9,8 @@ public sealed record CreateTaxCategoryRequest(
     string Name,
     string Code,
     decimal RatePercentage,
-    bool IsInclusive);
+    bool IsInclusive
+);
 
 /// <summary>
 /// Represents the TaxCategoryResponse type.
@@ -20,4 +21,5 @@ public sealed record TaxCategoryResponse(
     string Code,
     decimal RatePercentage,
     bool IsInclusive,
-    TaxCategoryStatus Status);
+    TaxCategoryStatus Status
+);

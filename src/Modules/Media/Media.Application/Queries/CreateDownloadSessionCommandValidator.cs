@@ -5,7 +5,8 @@ namespace Media.Application.Queries;
 /// <summary>
 /// Validator for CreateDownloadSessionCommand.
 /// </summary>
-public sealed class CreateDownloadSessionCommandValidator : AbstractValidator<CreateDownloadSessionCommand>
+public sealed class CreateDownloadSessionCommandValidator
+    : AbstractValidator<CreateDownloadSessionCommand>
 {
     public CreateDownloadSessionCommandValidator()
     {

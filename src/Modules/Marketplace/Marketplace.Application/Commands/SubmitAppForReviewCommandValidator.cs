@@ -5,7 +5,8 @@ namespace Marketplace.Application.Commands;
 /// <summary>
 /// Validator for SubmitAppForReviewCommand.
 /// </summary>
-public sealed class SubmitAppForReviewCommandValidator : AbstractValidator<SubmitAppForReviewCommand>
+public sealed class SubmitAppForReviewCommandValidator
+    : AbstractValidator<SubmitAppForReviewCommand>
 {
     public SubmitAppForReviewCommandValidator()
     {

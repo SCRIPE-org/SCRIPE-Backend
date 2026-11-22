@@ -14,5 +14,6 @@ public sealed record IdentityProviderListResponse(
     int DisplayOrder,
     string? IconUrl,
     string? ButtonColor,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    bool TrustIdpMfa = false
 );

@@ -22,9 +22,9 @@ public class PartyPersonConfiguration : IEntityTypeConfiguration<PartyPerson>
         builder.HasIndex(e => e.TenantId);
 
         builder.HasIndex(e => e.PartyId).IsUnique();
-        builder.Property(e => e.PartyId)
-            .IsRequired();
-        builder.HasOne(e => e.PartyNavigation)
+        builder.Property(e => e.PartyId).IsRequired();
+        builder
+            .HasOne(e => e.PartyNavigation)
             .WithMany()
             .HasForeignKey(e => e.PartyId)
             .OnDelete(DeleteBehavior.Cascade);
@@ -34,7 +34,5 @@ public class PartyPersonConfiguration : IEntityTypeConfiguration<PartyPerson>
         builder.Property(e => e.FamilyName).HasMaxLength(150);
         builder.Property(e => e.FirstName).HasMaxLength(150);
         builder.Property(e => e.LastName).HasMaxLength(150);
-
-
     }
 }

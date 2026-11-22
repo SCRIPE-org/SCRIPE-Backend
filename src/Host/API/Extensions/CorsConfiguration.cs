@@ -1,5 +1,3 @@
-
-
 namespace API.Extensions;
 
 /// <summary>
@@ -44,21 +42,17 @@ public static class CorsConfiguration
 
         services.AddCors(options =>
         {
-            // Development policy: Allow configured origins with credentials
-            // Uses Cors:AllowedOrigins from appsettings.json; falls back to localhost defaults
+            // Development policy: allow configured origins plus http(s)://localhost:3000 and http(s)://*.localhost:3000
+            // for local multi-tenant subdomain routing.
             options.AddPolicy(
                 "Development",
                 builder =>
                     builder
-                        .WithOrigins(
-                            corsSettings.AllowedOrigins?.Length > 0
-                                ? corsSettings.AllowedOrigins
-                                : [
-                                    "http://localhost:3000",
-                                    "https://localhost:3000",
-                                    "http://localhost:3001",
-                                    "https://localhost:3001",
-                                ]
+                        .SetIsOriginAllowed(origin =>
+                            API.Security.CorsOriginValidator.IsDevelopmentOriginAllowed(
+                                origin,
+                                corsSettings.AllowedOrigins
+                            )
                         )
                         .AllowAnyMethod()
                         .AllowAnyHeader()
@@ -82,7 +76,11 @@ public static class CorsConfiguration
                             // https://admin.scripe.org.evil.com and https://evil-admin.scripe.org.
                             // See API.Security.CorsOriginValidator (unit-tested).
                             .SetIsOriginAllowed(origin =>
-                                API.Security.CorsOriginValidator.IsAllowed(origin, corsSettings.AllowedOrigins))
+                                API.Security.CorsOriginValidator.IsAllowed(
+                                    origin,
+                                    corsSettings.AllowedOrigins
+                                )
+                            )
                             .AllowAnyMethod()
                             .AllowAnyHeader()
                             // P1.10: Cache preflight for 1 hour

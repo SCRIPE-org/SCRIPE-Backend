@@ -38,7 +38,8 @@ public static class ConflictEvaluator
         IReadOnlyList<CapacityPolicy> policies,
         AvailabilityProjection availability,
         IReadOnlyList<ActiveAllocation> active,
-        AllocationRequest request)
+        AllocationRequest request
+    )
     {
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(policies);
@@ -48,10 +49,14 @@ public static class ConflictEvaluator
 
         if (graph.ResourceId != request.ResourceId)
             throw new ArgumentException(
-                "ResourceGraph.ResourceId must match AllocationRequest.ResourceId.", nameof(graph));
+                "ResourceGraph.ResourceId must match AllocationRequest.ResourceId.",
+                nameof(graph)
+            );
         if (availability.ResourceId != request.ResourceId)
             throw new ArgumentException(
-                "AvailabilityProjection.ResourceId must match AllocationRequest.ResourceId.", nameof(availability));
+                "AvailabilityProjection.ResourceId must match AllocationRequest.ResourceId.",
+                nameof(availability)
+            );
 
         var effectiveInterval = request.EffectiveInterval;
 
@@ -65,7 +70,8 @@ public static class ConflictEvaluator
                 request.ResourceId,
                 effectiveInterval,
                 ConflictReasonCode.AvailabilityNotOpen,
-                $"Resource {request.ResourceId} has no open availability window covering {effectiveInterval}.");
+                $"Resource {request.ResourceId} has no open availability window covering {effectiveInterval}."
+            );
         }
 
         // Slice B is leaf-only, and CapacityPolicy (as shipped) carries no ResourceId of its
@@ -79,23 +85,36 @@ public static class ConflictEvaluator
                 request.ResourceId,
                 effectiveInterval,
                 ConflictReasonCode.CapacityPolicyMissing,
-                $"No capacity policy was supplied for resource {request.ResourceId}.");
+                $"No capacity policy was supplied for resource {request.ResourceId}."
+            );
         }
 
         // Active allocations are already-normalized commitments — buffers were baked in when
         // each was originally written (D-10) — so only the incoming request is expanded here.
         // Overlap is always exact-interval (TimeInterval.Overlaps), never bucket equality (D-18).
         var overlapping = active
-            .Where(a => a.ResourceId == request.ResourceId && a.Interval.Overlaps(effectiveInterval))
+            .Where(a =>
+                a.ResourceId == request.ResourceId && a.Interval.Overlaps(effectiveInterval)
+            )
             .ToList();
 
         return policy.AllocationMode switch
         {
-            ResourceAllocationMode.SingleUnit => EvaluateExclusive(request, effectiveInterval, overlapping),
-            ResourceAllocationMode.PooledUnits => EvaluateSharedCapacity(request, effectiveInterval, overlapping, policy),
+            ResourceAllocationMode.SingleUnit => EvaluateExclusive(
+                request,
+                effectiveInterval,
+                overlapping
+            ),
+            ResourceAllocationMode.PooledUnits => EvaluateSharedCapacity(
+                request,
+                effectiveInterval,
+                overlapping,
+                policy
+            ),
             _ => throw new NotSupportedException(
-                $"ConflictEvaluator.Evaluate does not implement AllocationMode '{policy.AllocationMode}' " +
-                "— Slice B ships SingleUnit/PooledUnits only (Decision Register, 2026-08-07 changelog entry)."),
+                $"ConflictEvaluator.Evaluate does not implement AllocationMode '{policy.AllocationMode}' "
+                    + "— Slice B ships SingleUnit/PooledUnits only (Decision Register, 2026-08-07 changelog entry)."
+            ),
         };
     }
 
@@ -104,7 +123,10 @@ public static class ConflictEvaluator
     /// consulted for the decision — Exclusive is categorically "any overlap loses", not
     /// "shared capacity with a limit of one".</summary>
     private static ConflictEvaluation EvaluateExclusive(
-        AllocationRequest request, TimeInterval effectiveInterval, IReadOnlyList<ActiveAllocation> overlapping)
+        AllocationRequest request,
+        TimeInterval effectiveInterval,
+        IReadOnlyList<ActiveAllocation> overlapping
+    )
     {
         if (overlapping.Count > 0)
         {
@@ -112,11 +134,12 @@ public static class ConflictEvaluator
                 request.ResourceId,
                 effectiveInterval,
                 ConflictReasonCode.ExclusiveOverlap,
-                $"Resource {request.ResourceId} already has {overlapping.Count} overlapping " +
-                "allocation(s) for an exclusive (SingleUnit) resource.",
+                $"Resource {request.ResourceId} already has {overlapping.Count} overlapping "
+                    + "allocation(s) for an exclusive (SingleUnit) resource.",
                 effectiveCapacity: 1,
                 consumedQuantity: overlapping.Count,
-                requestedQuantity: request.Quantity);
+                requestedQuantity: request.Quantity
+            );
         }
 
         return ConflictEvaluation.Allowed(
@@ -125,7 +148,8 @@ public static class ConflictEvaluator
             $"Resource {request.ResourceId} is free for {effectiveInterval}.",
             effectiveCapacity: 1,
             consumedQuantity: 0,
-            requestedQuantity: request.Quantity);
+            requestedQuantity: request.Quantity
+        );
     }
 
     /// <summary>SharedCapacity rule (Architecture Map §6.1): <c>sum(active quantities) +
@@ -138,7 +162,8 @@ public static class ConflictEvaluator
         AllocationRequest request,
         TimeInterval effectiveInterval,
         IReadOnlyList<ActiveAllocation> overlapping,
-        CapacityPolicy policy)
+        CapacityPolicy policy
+    )
     {
         var consumed = overlapping.Sum(a => a.Quantity);
         var projected = consumed + request.Quantity;
@@ -153,7 +178,8 @@ public static class ConflictEvaluator
                 $"Shared capacity exceeded: {consumed} already allocated, {request.Quantity} requested, limit {limit}.",
                 effectiveCapacity: limit,
                 consumedQuantity: consumed,
-                requestedQuantity: request.Quantity);
+                requestedQuantity: request.Quantity
+            );
         }
 
         return ConflictEvaluation.Allowed(
@@ -162,7 +188,8 @@ public static class ConflictEvaluator
             $"Shared capacity available: {consumed} already allocated, {request.Quantity} requested, limit {limit}.",
             effectiveCapacity: limit,
             consumedQuantity: consumed,
-            requestedQuantity: request.Quantity);
+            requestedQuantity: request.Quantity
+        );
     }
 
     /// <summary>
@@ -173,7 +200,10 @@ public static class ConflictEvaluator
     /// [10:00,11:00) do NOT conflict. Both are correct half-open-interval behaviour for two
     /// different questions ("is this continuously open" vs. "do these two bookings collide").
     /// </summary>
-    private static bool IsFullyOpen(TimeInterval requested, IReadOnlyList<TimeInterval> openIntervals)
+    private static bool IsFullyOpen(
+        TimeInterval requested,
+        IReadOnlyList<TimeInterval> openIntervals
+    )
     {
         if (openIntervals.Count == 0)
             return false;
@@ -209,11 +239,17 @@ public static class ConflictEvaluator
     /// index selectivity — never as a correctness shortcut (D-18). <see cref="Evaluate"/> never
     /// calls this; overlap correctness is always exact-interval.
     /// </summary>
-    public static IReadOnlyList<DateTime> DecomposeBuckets(TimeInterval interval, TimeSpan? bucketSize = null)
+    public static IReadOnlyList<DateTime> DecomposeBuckets(
+        TimeInterval interval,
+        TimeSpan? bucketSize = null
+    )
     {
         var size = bucketSize ?? DefaultBucketSize;
         if (size <= TimeSpan.Zero)
-            throw new ArgumentOutOfRangeException(nameof(bucketSize), "Bucket size must be positive.");
+            throw new ArgumentOutOfRangeException(
+                nameof(bucketSize),
+                "Bucket size must be positive."
+            );
 
         var bucketTicks = size.Ticks;
         var flooredStartTicks = interval.StartUtc.Ticks - (interval.StartUtc.Ticks % bucketTicks);
@@ -234,7 +270,10 @@ public static class ConflictEvaluator
     /// partition requests acquire shared buckets without deadlocking each other.
     /// </summary>
     public static IReadOnlyList<ResourceBucketKey> DeriveLockOrder(
-        IEnumerable<Guid> resourceIds, TimeInterval interval, TimeSpan? bucketSize = null)
+        IEnumerable<Guid> resourceIds,
+        TimeInterval interval,
+        TimeSpan? bucketSize = null
+    )
     {
         ArgumentNullException.ThrowIfNull(resourceIds);
 
@@ -242,8 +281,8 @@ public static class ConflictEvaluator
         var keys = new List<ResourceBucketKey>();
 
         foreach (var resourceId in resourceIds)
-            foreach (var bucketStart in buckets)
-                keys.Add(new ResourceBucketKey(resourceId, bucketStart));
+        foreach (var bucketStart in buckets)
+            keys.Add(new ResourceBucketKey(resourceId, bucketStart));
 
         keys.Sort();
         return keys;

@@ -1,12 +1,13 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Application.Events;
 using Core.Domain.Events;
+using Core.Domain.ReferenceData;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using AstraFlow.Mediator;
 using Microsoft.Extensions.Logging;
 
-using Core.Application.Common;
 namespace Identity.Application.Events;
 
 /// <summary>
@@ -61,7 +62,43 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
         {
             // Update cached Edition info and suspension state on the Tenant entity
             var tenant = await _tenantRepository.GetByIdAsync(@event.TenantId, cancellationToken);
-            if (tenant != null)
+            var isInternalTenant = tenant?.IsInternal == true;
+
+            if (isInternalTenant)
+            {
+                if (
+                    @event.IsRevocation
+                    || @event.SubscriptionStatus
+                        is "Suspended"
+                            or "Canceled"
+                            or "Expired"
+                            or "PendingPayment"
+                    || !string.Equals(
+                        @event.EditionName,
+                        InternalTenantConstants.ScripeInternalEditionName,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                {
+                    _logger.LogWarning(
+                        "Ignoring destructive or commercial SubscriptionChangedEvent for internal tenant {TenantId} (Edition: {EditionName}, Status: {Status}, IsRevocation: {IsRevocation}).",
+                        @event.TenantId,
+                        @event.EditionName,
+                        @event.SubscriptionStatus,
+                        @event.IsRevocation
+                    );
+                    return;
+                }
+
+                if (tenant != null)
+                {
+                    tenant.EditionName = InternalTenantConstants.ScripeInternalEditionName;
+                    tenant.EditionEndDate = null;
+                    tenant.IsSuspended = false;
+                    _tenantRepository.Update(tenant);
+                }
+            }
+            else if (tenant != null)
             {
                 tenant.EditionName = @event.EditionName;
                 tenant.EditionEndDate = @event.EndDate;
@@ -77,7 +114,9 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
             {
                 _logger.LogWarning(
                     "Subscription revoked for Tenant {TenantId} (Status: {Status}) — revoking ALL permissions",
-                    @event.TenantId, @event.SubscriptionStatus);
+                    @event.TenantId,
+                    @event.SubscriptionStatus
+                );
 
                 // Sync with empty modules/features = remove everything
                 var revokeResult = await _tenantPermissionManager.SyncPermissionsForModulesAsync(
@@ -90,7 +129,9 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
 
                 _logger.LogInformation(
                     "Revoked permissions for Tenant {TenantId}: Removed {Removed}",
-                    @event.TenantId, revokeResult.Removed);
+                    @event.TenantId,
+                    revokeResult.Removed
+                );
 
                 // Also clear super admin role permissions
                 await SyncSuperAdminRolePermissionsAsync(@event.TenantId, cancellationToken);
@@ -108,11 +149,16 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
                 .ToList();
 
             // Product pack expansion: The unified Venue capability pack includes CatalogPricing and Finance
-            var effectiveFeatures = new Dictionary<string, string>(@event.EffectiveFeatures, StringComparer.OrdinalIgnoreCase);
+            var effectiveFeatures = new Dictionary<string, string>(
+                @event.EffectiveFeatures,
+                StringComparer.OrdinalIgnoreCase
+            );
             if (enabledModules.Contains("Venue"))
             {
-                if (!enabledModules.Contains("CatalogPricing")) enabledModules.Add("CatalogPricing");
-                if (!enabledModules.Contains("Finance")) enabledModules.Add("Finance");
+                if (!enabledModules.Contains("CatalogPricing"))
+                    enabledModules.Add("CatalogPricing");
+                if (!enabledModules.Contains("Finance"))
+                    enabledModules.Add("Finance");
 
                 effectiveFeatures["CatalogPricing.Enabled"] = "true";
                 effectiveFeatures["CatalogPricing.DynamicRules.Enabled"] = "true";

@@ -1,8 +1,9 @@
-using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
@@ -14,19 +15,18 @@ public sealed class GetStaffMembersQueryHandler
     : IRequestHandler<GetStaffMembersQuery, Result<PagedResult<StaffMemberListResponse>>>
 {
     private readonly IStaffMemberRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
-    public GetStaffMembersQueryHandler(
-        IStaffMemberRepository repository,
-        IMapper mapper)
+    public GetStaffMembersQueryHandler(IStaffMemberRepository repository, SecureIdMapper ids)
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<PagedResult<StaffMemberListResponse>>> Handle(
         GetStaffMembersQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var (items, totalCount) = await _repository.GetPagedAsync(
             request.Page,
@@ -34,13 +34,15 @@ public sealed class GetStaffMembersQueryHandler
             request.Search,
             request.SortBy,
             request.SortDirection,
-            ct);
+            ct
+        );
 
-        var dtos = _mapper.Map<List<StaffMemberListResponse>>(items);
+        var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
         return new PagedResult<StaffMemberListResponse>(
             dtos,
             totalCount,
             request.Page,
-            request.PageSize);
+            request.PageSize
+        );
     }
 }

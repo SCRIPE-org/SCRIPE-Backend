@@ -1,4 +1,12 @@
-﻿using Entitlements.Application.Commands.Overrides.RemoveOverrideCost;
+using API.Extensions;
+using Asp.Versioning;
+using AstraFlow.Mediator;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Domain.Enums;
+using Core.Infrastructure.Architecture;
+using Entitlements.Application.Commands.Overrides.RemoveOverrideCost;
 using Entitlements.Application.Commands.Overrides.SetOverrideCost;
 using Entitlements.Application.Commands.Pricing.ChangeCurrency;
 using Entitlements.Application.Commands.Subscriptions.AssignEdition;
@@ -10,27 +18,17 @@ using Entitlements.Application.Commands.Subscriptions.ResumeSubscription;
 using Entitlements.Application.Commands.Subscriptions.ResyncTenantPermissions;
 using Entitlements.Application.Commands.Subscriptions.RevokeSubscription;
 using Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
+using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Receipts.GenerateSubscriptionReceipt;
 using Entitlements.Application.Queries.Subscriptions.ExportSubscriptions;
 using Entitlements.Application.Queries.Subscriptions.GetAllSubscriptions;
 using Entitlements.Application.Queries.Subscriptions.GetDowngradeImpact;
 using Entitlements.Application.Queries.Subscriptions.GetSubscriptionById;
 using Entitlements.Application.Queries.Subscriptions.GetTenantSubscriptions;
-using API.Extensions;
-using Asp.Versioning;
-using Core.Application.Authorization;
-using Core.Application.Localization;
-using Core.Domain.Enums;
-using Core.Infrastructure.Architecture;
-
-using Entitlements.Application.DTOs;
-
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
-using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -85,10 +83,11 @@ public class SubscriptionsController : ControllerBase
         );
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        return Created($"/api/v1/subscriptions/{result.Value}", new { id = result.Value });
+        return this.ToIdempotentCreatedResult(
+            result,
+            result.IsSuccess ? $"/api/v1/subscriptions/{result.Value}" : string.Empty,
+            result.IsSuccess ? new { id = result.Value } : null
+        );
     }
 
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
@@ -144,9 +143,10 @@ public class SubscriptionsController : ControllerBase
         var command = new RenewSubscriptionCommand(tenantId, request.Type);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess
-            ? Ok(new { message = _localizer["subscription.renewSuccess"] })
-            : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(
+            result,
+            new { message = _localizer["subscription.renewSuccess"] }
+        );
     }
 
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
@@ -244,9 +244,10 @@ public class SubscriptionsController : ControllerBase
         );
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess
-            ? Ok(new { message = _localizer["subscription.cancelSuccess"] })
-            : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(
+            result,
+            new { message = _localizer["subscription.cancelSuccess"] }
+        );
     }
 
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
@@ -351,9 +352,7 @@ public class SubscriptionsController : ControllerBase
         var query = new GetAllSubscriptionsQuery();
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Export subscriptions as Excel/CSV/PDF with comprehensive filters.</summary>

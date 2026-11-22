@@ -1,9 +1,9 @@
-using Entitlements.Application.Commands.TenantPlanPromotions.DeleteTenantPlanPromotion;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.TenantPlanPromotions.DeleteTenantPlanPromotion;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -23,16 +23,28 @@ public sealed class DeleteTenantPlanPromotionCommandHandler
     private readonly ILocalizer _l;
 
     public DeleteTenantPlanPromotionCommandHandler(
-        ITenantPlanPromotionRepository promos, IIdEncryptionService enc,
-        IEntitlementsUnitOfWork uow, ILocalizer l)
-    { _promos = promos; _enc = enc; _uow = uow; _l = l; }
+        ITenantPlanPromotionRepository promos,
+        IIdEncryptionService enc,
+        IEntitlementsUnitOfWork uow,
+        ILocalizer l
+    )
+    {
+        _promos = promos;
+        _enc = enc;
+        _uow = uow;
+        _l = l;
+    }
 
     public async Task<Result> Handle(DeleteTenantPlanPromotionCommand request, CancellationToken ct)
     {
         var decryptedId = _enc.TryDecrypt(request.Id);
         var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
-        if (decryptedId is null || decryptedId == Guid.Empty ||
-            decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+        if (
+            decryptedId is null
+            || decryptedId == Guid.Empty
+            || decryptedTenantId is null
+            || decryptedTenantId == Guid.Empty
+        )
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid promotion or tenant ID.");
         var id = decryptedId.Value;
         var tenantId = decryptedTenantId.Value;

@@ -54,7 +54,8 @@ namespace OrganizationCore.Application.Services;
 /// </summary>
 public sealed class OrganizationTeamLookupProvider(
     ITeamRepository teams,
-    IRestrictedFieldsResolver restrictedFields) : IEntityLookupProvider
+    IRestrictedFieldsResolver restrictedFields
+) : IEntityLookupProvider
 {
     public const string TeamKey = "organization.team";
 
@@ -63,7 +64,10 @@ public sealed class OrganizationTeamLookupProvider(
     public bool EnforcesFieldVisibilityForResolution => true;
 
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
-        EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)
+        EntityLookupRequest request,
+        EntityLookupScope scope,
+        CancellationToken ct
+    )
     {
         var restricted = await restrictedFields.GetRestrictedFieldsAsync("teams", ct);
         if (restricted.Contains(nameof(Team.Name)) || restricted.Contains(nameof(Team.IsActive)))
@@ -93,11 +97,17 @@ public sealed class OrganizationTeamLookupProvider(
             request.Search,
             scope.TenantIds,
             scope.AllowsPlatformRows,
-            ct);
+            ct
+        );
 
         var projected = items.Select(Project).ToList();
 
-        return new PagedResult<EntityLookupRow>(projected, totalCount, request.Page, request.PageSize);
+        return new PagedResult<EntityLookupRow>(
+            projected,
+            totalCount,
+            request.Page,
+            request.PageSize
+        );
     }
 
     /// <summary>
@@ -113,7 +123,11 @@ public sealed class OrganizationTeamLookupProvider(
     /// </para>
     /// </summary>
     public async Task<EntityLookupRow?> ResolveAsync(
-        string entityTypeKey, Guid entityId, EntityLookupScope scope, CancellationToken ct)
+        string entityTypeKey,
+        Guid entityId,
+        EntityLookupScope scope,
+        CancellationToken ct
+    )
     {
         var restricted = await restrictedFields.GetRestrictedFieldsAsync("teams", ct);
         if (restricted.Contains(nameof(Team.Name)) || restricted.Contains(nameof(Team.IsActive)))
@@ -139,20 +153,23 @@ public sealed class OrganizationTeamLookupProvider(
     /// property looks affordable -- or to forget the tenant id, which would make every row of that path
     /// invisible to a tenant caller.
     /// </summary>
-    private static EntityLookupRow Project(Team team) => new(
-        new EntityLookupItem(
-            team.Id,
-            BuildDisplayName(team.Name, team.Id),
-            // Null -- see the class comment for why "nothing worth showing" and not "too sensitive to
-            // show" is the reason, and why the branch provider answers differently.
-            Secondary: null,
-            // The entity's own IsActive rather than a hardcoded true. OrganizationCore never sets it
-            // today -- no command touches it and no DTO renders it -- so the two are the same value
-            // right now, which is what makes reading it free of any new disclosure. The difference
-            // appears the day this module grows a deactivate command: a hardcoded true would start
-            // lying in a picker, silently, while a read stays correct.
-            IsActive: team.IsActive),
-        team.TenantId);
+    private static EntityLookupRow Project(Team team) =>
+        new(
+            new EntityLookupItem(
+                team.Id,
+                BuildDisplayName(team.Name, team.Id),
+                // Null -- see the class comment for why "nothing worth showing" and not "too sensitive to
+                // show" is the reason, and why the branch provider answers differently.
+                Secondary: null,
+                // The entity's own IsActive rather than a hardcoded true. OrganizationCore never sets it
+                // today -- no command touches it and no DTO renders it -- so the two are the same value
+                // right now, which is what makes reading it free of any new disclosure. The difference
+                // appears the day this module grows a deactivate command: a hardcoded true would start
+                // lying in a picker, silently, while a read stays correct.
+                IsActive: team.IsActive
+            ),
+            team.TenantId
+        );
 
     /// <summary>
     /// Never returns blank. <c>Team.Name</c> is non-nullable in the model but an empty or

@@ -1,9 +1,10 @@
-﻿using Entitlements.Application.Commands.TenantPlans.CreateTenantPlan;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
-using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Core.Application.Idempotency;
+using Entitlements.Application.Commands.TenantPlans.CreateTenantPlan;
+using Entitlements.Application.DTOs;
 
 namespace Entitlements.Application.Commands.TenantPlans.CreateTenantPlan;
 
@@ -37,8 +38,9 @@ public sealed record CreateTenantPlanCommand(
     int SortOrder,
     IReadOnlyList<UpsertTenantPlanFeatureRequest>? Features,
     IReadOnlyList<UpsertTenantPlanPriceRequest>? Prices
-) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["TenantPlans:"];
     public string RequiredFeatureName => "Entitlements.TenantPlans.Enabled";
     public string WebhookEventType => "tenant_plan.created";

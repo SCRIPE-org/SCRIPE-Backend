@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -8,7 +9,6 @@ using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
-using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -19,13 +19,19 @@ namespace CustomFields.Application.Tests.Commands;
 
 public sealed class BackfillEntityFieldValuesCommandHandlerTests
 {
-    private readonly ICustomFieldValueRepository _customFieldValues = Substitute.For<ICustomFieldValueRepository>();
-    private readonly IFieldDefinitionRepository _fieldDefinitions = Substitute.For<IFieldDefinitionRepository>();
-    private readonly IFieldVersionRepository _fieldVersions = Substitute.For<IFieldVersionRepository>();
-    private readonly IFieldOptionRepository _fieldOptions = Substitute.For<IFieldOptionRepository>();
-    private readonly IEntityFieldValueRepository _entityFieldValues = Substitute.For<IEntityFieldValueRepository>();
+    private readonly ICustomFieldValueRepository _customFieldValues =
+        Substitute.For<ICustomFieldValueRepository>();
+    private readonly IFieldDefinitionRepository _fieldDefinitions =
+        Substitute.For<IFieldDefinitionRepository>();
+    private readonly IFieldVersionRepository _fieldVersions =
+        Substitute.For<IFieldVersionRepository>();
+    private readonly IFieldOptionRepository _fieldOptions =
+        Substitute.For<IFieldOptionRepository>();
+    private readonly IEntityFieldValueRepository _entityFieldValues =
+        Substitute.For<IEntityFieldValueRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly ICustomFieldsUnitOfWork _unitOfWork = Substitute.For<ICustomFieldsUnitOfWork>();
+    private readonly ICustomFieldsUnitOfWork _unitOfWork =
+        Substitute.For<ICustomFieldsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
 
     // Wave 2 Step 2.1 Task 10: real registry + real handlers (not mocked), same
@@ -36,12 +42,16 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
     private readonly IValueTypeHandlerRegistry _registry = new ValueTypeHandlerRegistry(
         new IValueTypeHandler[]
         {
-            new TextValueTypeHandler(Substitute.For<ILocalizer>(), NullLogger<TextValueTypeHandler>.Instance),
+            new TextValueTypeHandler(
+                Substitute.For<ILocalizer>(),
+                NullLogger<TextValueTypeHandler>.Instance
+            ),
             new NumberValueTypeHandler(Substitute.For<ILocalizer>()),
             new BooleanValueTypeHandler(Substitute.For<ILocalizer>()),
             new DateValueTypeHandler(Substitute.For<ILocalizer>()),
             new SelectValueTypeHandler(Substitute.For<ILocalizer>()),
-        });
+        }
+    );
 
     private readonly BackfillEntityFieldValuesCommandHandler _handler;
 
@@ -88,27 +98,39 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
             _currentUser,
             provider.GetRequiredService<IServiceScopeFactory>(),
             NullLogger<BackfillEntityFieldValuesCommandHandler>.Instance,
-            _l);
+            _l
+        );
 
         _currentUser.IsSuperAdmin.Returns(true);
 
         // Safe defaults so every test that doesn't care about a particular lookup
         // doesn't NRE on an unconfigured substitute. Individual tests override
         // whichever of these actually matters for that scenario.
-        _customFieldValues.AsNoTrackingIgnoreFilters()
+        _customFieldValues
+            .AsNoTrackingIgnoreFilters()
             .Returns(new TestAsyncEnumerable<CustomFieldValue>(new List<CustomFieldValue>()));
-        _fieldDefinitions.GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
+        _fieldDefinitions
+            .GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(Array.Empty<Guid>());
-        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVersion>());
-        _fieldOptions.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldOptions
+            .GetByVersionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldOption>());
-        _entityFieldValues.GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
+        _entityFieldValues
+            .GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(Array.Empty<Guid>());
-        _entityFieldValues.AddAsync(Arg.Any<EntityFieldValue>(), Arg.Any<CancellationToken>())
+        _entityFieldValues
+            .AddAsync(Arg.Any<EntityFieldValue>(), Arg.Any<CancellationToken>())
             .Returns(x => Task.FromResult(x.Arg<EntityFieldValue>()));
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(0));
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(0));
     }
 
     private static CustomFieldValue Value(
@@ -118,7 +140,8 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         string? valueText = null,
         decimal? valueNumber = null,
         bool? valueBoolean = null,
-        DateTime? valueDate = null) =>
+        DateTime? valueDate = null
+    ) =>
         new()
         {
             Id = id,
@@ -133,7 +156,11 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         };
 
     private static FieldVersion Version(
-        Guid id, Guid definitionId, CustomFieldValueType type, FieldVersionStatus status = FieldVersionStatus.Published) =>
+        Guid id,
+        Guid definitionId,
+        CustomFieldValueType type,
+        FieldVersionStatus status = FieldVersionStatus.Published
+    ) =>
         new()
         {
             Id = id,
@@ -157,7 +184,10 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
     {
         _currentUser.IsSuperAdmin.Returns(false);
 
-        var result = await _handler.Handle(new BackfillEntityFieldValuesCommand(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new BackfillEntityFieldValuesCommand(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -171,23 +201,40 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         var versionId = Guid.NewGuid();
         var valueId = Guid.NewGuid();
         var source = Value(valueId, definitionId, valueText: "already-there");
-        _customFieldValues.AsNoTrackingIgnoreFilters()
+        _customFieldValues
+            .AsNoTrackingIgnoreFilters()
             .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _fieldDefinitions.GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
+        _fieldDefinitions
+            .GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { definitionId });
-        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.Text) });
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<FieldVersion>
+                {
+                    Version(versionId, definitionId, CustomFieldValueType.Text),
+                }
+            );
         // The idempotency check is keyed by EntityFieldValue.Id == source CustomFieldValue.Id
         // (reused verbatim), NOT by CustomFieldId/OwnerEntityId.
-        _entityFieldValues.GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
+        _entityFieldValues
+            .GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { valueId });
 
-        var result = await _handler.Handle(new BackfillEntityFieldValuesCommand(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new BackfillEntityFieldValuesCommand(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.ValuesSkippedAlreadyMigrated.Should().Be(1);
         result.Value.ValuesCreated.Should().Be(0);
-        await _entityFieldValues.DidNotReceive().AddAsync(Arg.Any<EntityFieldValue>(), Arg.Any<CancellationToken>());
+        await _entityFieldValues
+            .DidNotReceive()
+            .AddAsync(Arg.Any<EntityFieldValue>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -199,16 +246,22 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         var definitionId = Guid.NewGuid();
         var valueId = Guid.NewGuid();
         var source = Value(valueId, definitionId, valueText: "orphaned");
-        _customFieldValues.AsNoTrackingIgnoreFilters()
+        _customFieldValues
+            .AsNoTrackingIgnoreFilters()
             .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
 
-        var result = await _handler.Handle(new BackfillEntityFieldValuesCommand(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new BackfillEntityFieldValuesCommand(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.ValuesSkippedNoDefinitionTwin.Should().Be(1);
         result.Value.ValuesFailed.Should().Be(0);
         result.Value.ValuesCreated.Should().Be(0);
-        await _entityFieldValues.DidNotReceive().AddAsync(Arg.Any<EntityFieldValue>(), Arg.Any<CancellationToken>());
+        await _entityFieldValues
+            .DidNotReceive()
+            .AddAsync(Arg.Any<EntityFieldValue>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -220,24 +273,43 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         var valueId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var source = Value(valueId, definitionId, tenantId: tenantId, valueText: "Medium");
-        _customFieldValues.AsNoTrackingIgnoreFilters()
+        _customFieldValues
+            .AsNoTrackingIgnoreFilters()
             .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _fieldDefinitions.GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
+        _fieldDefinitions
+            .GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { definitionId });
         // Status must be Published -- the handler's versionsByDefinitionId lookup
         // filters to FieldVersionStatus.Published before anything else, so a
         // Draft/Deprecated/Archived version here would silently make this look like
         // "no twin" instead of exercising the Select-resolution path under test.
-        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.Select) });
-        _fieldOptions.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<FieldVersion>
+                {
+                    Version(versionId, definitionId, CustomFieldValueType.Select),
+                }
+            );
+        _fieldOptions
+            .GetByVersionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldOption> { Option(optionId, versionId, "Medium", sortOrder: 1) });
 
         EntityFieldValue? captured = null;
-        _entityFieldValues.AddAsync(Arg.Do<EntityFieldValue>(v => captured = v), Arg.Any<CancellationToken>())
+        _entityFieldValues
+            .AddAsync(Arg.Do<EntityFieldValue>(v => captured = v), Arg.Any<CancellationToken>())
             .Returns(x => Task.FromResult(x.Arg<EntityFieldValue>()));
 
-        var result = await _handler.Handle(new BackfillEntityFieldValuesCommand(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new BackfillEntityFieldValuesCommand(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.ValuesCreated.Should().Be(1);
@@ -266,20 +338,39 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         var versionId = Guid.NewGuid();
         var valueId = Guid.NewGuid();
         var source = Value(valueId, definitionId, valueText: "Discontinued");
-        _customFieldValues.AsNoTrackingIgnoreFilters()
+        _customFieldValues
+            .AsNoTrackingIgnoreFilters()
             .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _fieldDefinitions.GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
+        _fieldDefinitions
+            .GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { definitionId });
-        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.Select) });
-        _fieldOptions.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<FieldVersion>
+                {
+                    Version(versionId, definitionId, CustomFieldValueType.Select),
+                }
+            );
+        _fieldOptions
+            .GetByVersionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldOption> { Option(Guid.NewGuid(), versionId, "Small") });
 
         EntityFieldValue? captured = null;
-        _entityFieldValues.AddAsync(Arg.Do<EntityFieldValue>(v => captured = v), Arg.Any<CancellationToken>())
+        _entityFieldValues
+            .AddAsync(Arg.Do<EntityFieldValue>(v => captured = v), Arg.Any<CancellationToken>())
             .Returns(x => Task.FromResult(x.Arg<EntityFieldValue>()));
 
-        var result = await _handler.Handle(new BackfillEntityFieldValuesCommand(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new BackfillEntityFieldValuesCommand(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.ValuesCreated.Should().Be(1);
@@ -292,7 +383,9 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
     [InlineData(CustomFieldValueType.Number)]
     [InlineData(CustomFieldValueType.Boolean)]
     [InlineData(CustomFieldValueType.Date)]
-    public async Task Handle_ShouldCopyOnlyTheMatchingColumn_ForNonSelectValueTypes(CustomFieldValueType type)
+    public async Task Handle_ShouldCopyOnlyTheMatchingColumn_ForNonSelectValueTypes(
+        CustomFieldValueType type
+    )
     {
         var definitionId = Guid.NewGuid();
         var versionId = Guid.NewGuid();
@@ -303,26 +396,43 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
             definitionId,
             valueNumber: type == CustomFieldValueType.Number ? 42m : null,
             valueBoolean: type == CustomFieldValueType.Boolean ? true : null,
-            valueDate: type == CustomFieldValueType.Date ? expectedDate : null);
-        _customFieldValues.AsNoTrackingIgnoreFilters()
+            valueDate: type == CustomFieldValueType.Date ? expectedDate : null
+        );
+        _customFieldValues
+            .AsNoTrackingIgnoreFilters()
             .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _fieldDefinitions.GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
+        _fieldDefinitions
+            .GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { definitionId });
-        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVersion> { Version(versionId, definitionId, type) });
 
         EntityFieldValue? captured = null;
-        _entityFieldValues.AddAsync(Arg.Do<EntityFieldValue>(v => captured = v), Arg.Any<CancellationToken>())
+        _entityFieldValues
+            .AddAsync(Arg.Do<EntityFieldValue>(v => captured = v), Arg.Any<CancellationToken>())
             .Returns(x => Task.FromResult(x.Arg<EntityFieldValue>()));
 
-        var result = await _handler.Handle(new BackfillEntityFieldValuesCommand(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new BackfillEntityFieldValuesCommand(),
+            CancellationToken.None
+        );
 
         result.Value.ValuesCreated.Should().Be(1);
         captured.Should().NotBeNull();
         captured!.ValueText.Should().BeNull(); // source never set ValueText for these types
-        captured.ValueNumber.Should().Be(type == CustomFieldValueType.Number ? 42m : null);
-        captured.ValueBoolean.Should().Be(type == CustomFieldValueType.Boolean ? true : null);
-        captured.ValueDate.Should().Be(type == CustomFieldValueType.Date ? expectedDate : null);
+        (captured.ValueNumber == (type == CustomFieldValueType.Number ? 42m : (decimal?)null))
+            .Should()
+            .BeTrue();
+        (captured.ValueBoolean == (type == CustomFieldValueType.Boolean ? true : (bool?)null))
+            .Should()
+            .BeTrue();
+        (captured.ValueDate == (type == CustomFieldValueType.Date ? expectedDate : (DateTime?)null))
+            .Should()
+            .BeTrue();
     }
 
     [Fact]
@@ -339,28 +449,52 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         var secondId = Guid.NewGuid();
         var first = Value(firstId, definitionId, valueText: "a");
         var second = Value(secondId, definitionId, valueText: "b");
-        _customFieldValues.AsNoTrackingIgnoreFilters()
+        _customFieldValues
+            .AsNoTrackingIgnoreFilters()
             .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { first, second }));
-        _fieldDefinitions.GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
+        _fieldDefinitions
+            .GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { definitionId });
-        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.Text) });
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<FieldVersion>
+                {
+                    Version(versionId, definitionId, CustomFieldValueType.Text),
+                }
+            );
 
         // Wrapped so a correct implementation (ex.GetBaseException().Message) must
         // drill past "wrapper" down to the real inner message -- a naive ex.Message
         // would surface "wrapper" instead and this assertion would fail.
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
-            .ThrowsAsync(new InvalidOperationException("wrapper", new InvalidOperationException("simulated batch failure")));
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .ThrowsAsync(
+                new InvalidOperationException(
+                    "wrapper",
+                    new InvalidOperationException("simulated batch failure")
+                )
+            );
 
-        var result = await _handler.Handle(new BackfillEntityFieldValuesCommand(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new BackfillEntityFieldValuesCommand(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue(); // batch failures never fail the whole command
         result.Value.ValuesCreated.Should().Be(0);
         result.Value.ValuesFailed.Should().Be(2);
         result.Value.Failures.Should().HaveCount(2);
-        result.Value.Failures.Select(f => f.SourceCustomFieldValueId)
-            .Should().BeEquivalentTo(new[] { firstId, secondId });
-        result.Value.Failures.Should().OnlyContain(f => f.ErrorMessage == "simulated batch failure");
+        result
+            .Value.Failures.Select(f => f.SourceCustomFieldValueId)
+            .Should()
+            .BeEquivalentTo(new[] { firstId, secondId });
+        result
+            .Value.Failures.Should()
+            .OnlyContain(f => f.ErrorMessage == "simulated batch failure");
     }
 
     [Fact]
@@ -378,20 +512,36 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         var versionId = Guid.NewGuid();
         var first = Value(Guid.NewGuid(), definitionId, valueText: "a");
         var second = Value(Guid.NewGuid(), definitionId, valueText: "b");
-        _customFieldValues.AsNoTrackingIgnoreFilters()
+        _customFieldValues
+            .AsNoTrackingIgnoreFilters()
             .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { first, second }));
-        _fieldDefinitions.GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
+        _fieldDefinitions
+            .GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { definitionId });
-        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.Text) });
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<FieldVersion>
+                {
+                    Version(versionId, definitionId, CustomFieldValueType.Text),
+                }
+            );
 
-        var result = await _handler.Handle(new BackfillEntityFieldValuesCommand(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new BackfillEntityFieldValuesCommand(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.SourceValuesScanned.Should().Be(2);
         result.Value.ValuesCreated.Should().Be(2);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _entityFieldValues.Received(2).AddAsync(Arg.Any<EntityFieldValue>(), Arg.Any<CancellationToken>());
+        await _entityFieldValues
+            .Received(2)
+            .AddAsync(Arg.Any<EntityFieldValue>(), Arg.Any<CancellationToken>());
         // Proves the scopesCreated counter itself works in the simple, single-batch case
         // (see the above two-batch test for the case that actually distinguishes it from
         // a regressed shared-scope implementation).
@@ -414,17 +564,32 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         // handler's own fix round found and fixed.
         var definitionId = Guid.NewGuid();
         var versionId = Guid.NewGuid();
-        var sources = Enumerable.Range(0, 501)
+        var sources = Enumerable
+            .Range(0, 501)
             .Select(i => Value(Guid.NewGuid(), definitionId, valueText: $"v{i}"))
             .ToList();
-        _customFieldValues.AsNoTrackingIgnoreFilters()
+        _customFieldValues
+            .AsNoTrackingIgnoreFilters()
             .Returns(new TestAsyncEnumerable<CustomFieldValue>(sources));
-        _fieldDefinitions.GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
+        _fieldDefinitions
+            .GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { definitionId });
-        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<FieldVersion> { Version(versionId, definitionId, CustomFieldValueType.Text) });
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<FieldVersion>
+                {
+                    Version(versionId, definitionId, CustomFieldValueType.Text),
+                }
+            );
 
-        var result = await _handler.Handle(new BackfillEntityFieldValuesCommand(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new BackfillEntityFieldValuesCommand(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.SourceValuesScanned.Should().Be(501);
@@ -444,23 +609,41 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         var versionId = Guid.NewGuid();
         var valueId = Guid.NewGuid();
         var source = Value(valueId, definitionId, valueText: "draft-schema");
-        _customFieldValues.AsNoTrackingIgnoreFilters()
+        _customFieldValues
+            .AsNoTrackingIgnoreFilters()
             .Returns(new TestAsyncEnumerable<CustomFieldValue>(new[] { source }));
-        _fieldDefinitions.GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
+        _fieldDefinitions
+            .GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { definitionId });
-        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<FieldVersion>
-            {
-                Version(versionId, definitionId, CustomFieldValueType.Text, FieldVersionStatus.Draft),
-            });
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<FieldVersion>
+                {
+                    Version(
+                        versionId,
+                        definitionId,
+                        CustomFieldValueType.Text,
+                        FieldVersionStatus.Draft
+                    ),
+                }
+            );
 
-        var result = await _handler.Handle(new BackfillEntityFieldValuesCommand(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new BackfillEntityFieldValuesCommand(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.ValuesSkippedNoDefinitionTwin.Should().Be(1);
         result.Value.ValuesFailed.Should().Be(0);
         result.Value.ValuesCreated.Should().Be(0);
-        await _entityFieldValues.DidNotReceive().AddAsync(Arg.Any<EntityFieldValue>(), Arg.Any<CancellationToken>());
+        await _entityFieldValues
+            .DidNotReceive()
+            .AddAsync(Arg.Any<EntityFieldValue>(), Arg.Any<CancellationToken>());
     }
 }
 
@@ -508,25 +691,27 @@ public class TestAsyncQueryProvider<TEntity> : IAsyncQueryProvider
         var expectedResultType = typeof(TResult).GetGenericArguments()[0];
         var executionResult = typeof(IQueryProvider)
             .GetMethods()
-            .First(method => method.Name == nameof(IQueryProvider.Execute) && method.IsGenericMethod)
+            .First(method =>
+                method.Name == nameof(IQueryProvider.Execute) && method.IsGenericMethod
+            )
             .MakeGenericMethod(expectedResultType)
             .Invoke(_inner, new[] { expression });
 
-        return (TResult)typeof(Task).GetMethod(nameof(Task.FromResult))!
-            .MakeGenericMethod(expectedResultType)
-            .Invoke(null, new[] { executionResult })!;
+        return (TResult)
+            typeof(Task)
+                .GetMethod(nameof(Task.FromResult))!
+                .MakeGenericMethod(expectedResultType)
+                .Invoke(null, new[] { executionResult })!;
     }
 }
 
 public class TestAsyncEnumerable<T> : EnumerableQuery<T>, IAsyncEnumerable<T>, IQueryable<T>
 {
     public TestAsyncEnumerable(IEnumerable<T> enumerable)
-        : base(enumerable)
-    { }
+        : base(enumerable) { }
 
     public TestAsyncEnumerable(Expression expression)
-        : base(expression)
-    { }
+        : base(expression) { }
 
     public IAsyncEnumerator<T> GetAsyncEnumerator(CancellationToken cancellationToken = default)
     {

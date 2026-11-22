@@ -1,4 +1,3 @@
-
 using Entitlements.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -19,7 +18,14 @@ public class EditionPriceConfiguration : IEntityTypeConfiguration<EditionPrice>
         builder.Property(p => p.Amount).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
 
         // Composite unique: one price per edition per currency per billing cycle
-        builder.HasIndex(p => new { p.EditionId, p.Currency, p.BillingCycle }).IsUnique();
+        builder
+            .HasIndex(p => new
+            {
+                p.EditionId,
+                p.Currency,
+                p.BillingCycle,
+            })
+            .IsUnique();
         builder.HasIndex(p => p.EditionId);
         builder.HasIndex(p => p.IsDeleted);
     }

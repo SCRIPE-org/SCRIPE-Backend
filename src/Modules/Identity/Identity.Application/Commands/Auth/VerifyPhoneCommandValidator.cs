@@ -7,6 +7,9 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed class VerifyPhoneCommandValidator : AbstractValidator<VerifyPhoneCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="VerifyPhoneCommandValidator"/> class.
+    /// </summary>
     public VerifyPhoneCommandValidator()
     {
         RuleFor(v => v.PhoneNumber).NotEmpty().MaximumLength(200);

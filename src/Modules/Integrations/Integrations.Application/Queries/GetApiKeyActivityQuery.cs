@@ -1,9 +1,9 @@
 ﻿using AstraFlow.Mediator;
-using Core.Application.Common;
 using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Domain.Abstractions;
 using Integrations.Application.DTOs;
 using Integrations.Domain.Entities;
-using Core.Domain.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Integrations.Application.Queries;
@@ -38,7 +38,8 @@ public sealed class GetApiKeyActivityQueryHandler
     public GetApiKeyActivityQueryHandler(
         IRepository<ApiKey, Guid> keyRepo,
         IRepository<ApiKeyUsageLog, Guid> logRepo,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _keyRepo = keyRepo;
         _logRepo = logRepo;
@@ -46,20 +47,24 @@ public sealed class GetApiKeyActivityQueryHandler
     }
 
     public async Task<Result<PagedResult<ApiKeyActivityEntry>>> Handle(
-        GetApiKeyActivityQuery request, CancellationToken ct)
+        GetApiKeyActivityQuery request,
+        CancellationToken ct
+    )
     {
         var decryptedKeyId = _idEncryption.TryDecrypt(request.KeyId);
         if (decryptedKeyId is null || decryptedKeyId == Guid.Empty)
-            return Result.Failure<PagedResult<ApiKeyActivityEntry>>(Error.NotFound("API key not found."));
+            return Result.Failure<PagedResult<ApiKeyActivityEntry>>(
+                Error.NotFound("API key not found.")
+            );
         var keyId = decryptedKeyId.Value;
 
         var key = await _keyRepo.GetByIdAsync(keyId, ct);
         if (key == null || key.TenantId != request.TenantId)
-            return Result.Failure<PagedResult<ApiKeyActivityEntry>>(Error.NotFound("API key not found."));
+            return Result.Failure<PagedResult<ApiKeyActivityEntry>>(
+                Error.NotFound("API key not found.")
+            );
 
-        var query = _logRepo.AsQueryable()
-            .Where(l => l.ApiKeyId == keyId)
-            .AsNoTracking();
+        var query = _logRepo.AsQueryable().Where(l => l.ApiKeyId == keyId).AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(request.EndpointFilter))
             query = query.Where(l => l.Endpoint.Contains(request.EndpointFilter));
@@ -80,12 +85,24 @@ public sealed class GetApiKeyActivityQueryHandler
             var isDesc = request.SortDesc;
             query = request.SortBy.ToLower() switch
             {
-                "endpoint" => isDesc ? query.OrderByDescending(l => l.Endpoint) : query.OrderBy(l => l.Endpoint),
-                "method" => isDesc ? query.OrderByDescending(l => l.Method) : query.OrderBy(l => l.Method),
-                "status" or "statuscode" => isDesc ? query.OrderByDescending(l => l.StatusCode) : query.OrderBy(l => l.StatusCode),
-                "latency" or "responsetimems" => isDesc ? query.OrderByDescending(l => l.ResponseTimeMs) : query.OrderBy(l => l.ResponseTimeMs),
-                "ipaddress" => isDesc ? query.OrderByDescending(l => l.IpAddress) : query.OrderBy(l => l.IpAddress),
-                _ => isDesc ? query.OrderByDescending(l => l.RequestedAt) : query.OrderBy(l => l.RequestedAt)
+                "endpoint" => isDesc
+                    ? query.OrderByDescending(l => l.Endpoint)
+                    : query.OrderBy(l => l.Endpoint),
+                "method" => isDesc
+                    ? query.OrderByDescending(l => l.Method)
+                    : query.OrderBy(l => l.Method),
+                "status" or "statuscode" => isDesc
+                    ? query.OrderByDescending(l => l.StatusCode)
+                    : query.OrderBy(l => l.StatusCode),
+                "latency" or "responsetimems" => isDesc
+                    ? query.OrderByDescending(l => l.ResponseTimeMs)
+                    : query.OrderBy(l => l.ResponseTimeMs),
+                "ipaddress" => isDesc
+                    ? query.OrderByDescending(l => l.IpAddress)
+                    : query.OrderBy(l => l.IpAddress),
+                _ => isDesc
+                    ? query.OrderByDescending(l => l.RequestedAt)
+                    : query.OrderBy(l => l.RequestedAt),
             };
         }
         else
@@ -98,12 +115,24 @@ public sealed class GetApiKeyActivityQueryHandler
             .Take(request.PageSize)
             .ToListAsync(ct);
 
-        var items = dbItems.Select(l => new ApiKeyActivityEntry(
-            _idEncryption.Encrypt(l.Id), l.Endpoint, l.Method, l.StatusCode,
-            l.ResponseTimeMs, l.IpAddress, l.RequestedAt))
+        var items = dbItems
+            .Select(l => new ApiKeyActivityEntry(
+                _idEncryption.Encrypt(l.Id),
+                l.Endpoint,
+                l.Method,
+                l.StatusCode,
+                l.ResponseTimeMs,
+                l.IpAddress,
+                l.RequestedAt
+            ))
             .ToList();
 
-        var result = new PagedResult<ApiKeyActivityEntry>(items, totalCount, request.Page, request.PageSize);
+        var result = new PagedResult<ApiKeyActivityEntry>(
+            items,
+            totalCount,
+            request.Page,
+            request.PageSize
+        );
         return Result<PagedResult<ApiKeyActivityEntry>>.Success(result);
     }
 }

@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Events;
 using Compliance.Domain.Interfaces;
-using AstraFlow.Mediator;
 
 namespace Compliance.Application.Commands.Consent;
 
@@ -62,9 +62,20 @@ public sealed class RecordConsentCommandHandler(
         // Publish domain event after successful save (webhooks, notifications, analytics)
         // ConsentRecord is Entity<Guid> (not AggregateRoot), so we use IPublisher directly
         if (request.Action == ConsentAction.Granted)
-            await publisher.Publish(new ConsentGrantedEvent(request.TenantId, request.SubjectId, purpose.Key, request.ConsentVersion), ct);
+            await publisher.Publish(
+                new ConsentGrantedEvent(
+                    request.TenantId,
+                    request.SubjectId,
+                    purpose.Key,
+                    request.ConsentVersion
+                ),
+                ct
+            );
         else
-            await publisher.Publish(new ConsentWithdrawnEvent(request.TenantId, request.SubjectId, purpose.Key), ct);
+            await publisher.Publish(
+                new ConsentWithdrawnEvent(request.TenantId, request.SubjectId, purpose.Key),
+                ct
+            );
 
         return Result.Success();
     }

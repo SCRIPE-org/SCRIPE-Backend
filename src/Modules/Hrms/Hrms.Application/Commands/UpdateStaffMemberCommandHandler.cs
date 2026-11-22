@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Hrms.Application.Abstractions;
 using Hrms.Domain.Interfaces;
@@ -11,7 +11,8 @@ namespace Hrms.Application.Commands;
 /// <summary>
 /// Handler for UpdateStaffMemberCommand
 /// </summary>
-public sealed class UpdateStaffMemberCommandHandler : IRequestHandler<UpdateStaffMemberCommand, Result>
+public sealed class UpdateStaffMemberCommandHandler
+    : IRequestHandler<UpdateStaffMemberCommand, Result>
 {
     private readonly IStaffMemberRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -26,7 +27,8 @@ public sealed class UpdateStaffMemberCommandHandler : IRequestHandler<UpdateStaf
         IHrmsUnitOfWork unitOfWork,
         IAdminReader adminReader,
         IUserReader userReader,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -43,7 +45,8 @@ public sealed class UpdateStaffMemberCommandHandler : IRequestHandler<UpdateStaf
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]
+            );
         }
         var id = decrypted.Value;
 
@@ -70,15 +73,24 @@ public sealed class UpdateStaffMemberCommandHandler : IRequestHandler<UpdateStaf
             {
                 return Error.NotFound(
                     ErrorCodes.InvalidId,
-                    _l["entity.invalidId", new { entity = _l.Entity("user") }]);
+                    _l["entity.invalidId", new { entity = _l.Entity("user") }]
+                );
             }
 
             if (entity.TenantId.HasValue)
             {
-                var adminResult = await _adminReader.GetByIdAsync(entity.TenantId.Value, decryptedIdentityUserId.Value, ct);
+                var adminResult = await _adminReader.GetByIdAsync(
+                    entity.TenantId.Value,
+                    decryptedIdentityUserId.Value,
+                    ct
+                );
                 if (adminResult.IsFailure)
                 {
-                    var userResult = await _userReader.GetByIdAsync(entity.TenantId.Value, decryptedIdentityUserId.Value, ct);
+                    var userResult = await _userReader.GetByIdAsync(
+                        entity.TenantId.Value,
+                        decryptedIdentityUserId.Value,
+                        ct
+                    );
                     if (userResult.IsFailure)
                     {
                         return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));

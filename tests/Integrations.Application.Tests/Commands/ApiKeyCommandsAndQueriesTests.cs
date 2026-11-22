@@ -1,40 +1,53 @@
-using AwesomeAssertions;
-using NSubstitute;
+using System.Linq.Expressions;
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
-using Core.Application.Common;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Domain.Abstractions;
-using Integrations.Application.Commands;
-using Integrations.Application.Queries;
-using Integrations.Application.DTOs;
 using Integrations.Application.Abstractions;
+using Integrations.Application.Commands;
+using Integrations.Application.DTOs;
+using Integrations.Application.Queries;
 using Integrations.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
-using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore.Query;
+using NSubstitute;
 
 namespace Integrations.Application.Tests.Commands;
 
 public sealed class ApiKeyCommandsAndQueriesTests
 {
-    private readonly IRepository<ApiKey, Guid> _apiKeyRepo = Substitute.For<IRepository<ApiKey, Guid>>();
-    private readonly IRepository<ApiKeyUsageLog, Guid> _usageLogRepo = Substitute.For<IRepository<ApiKeyUsageLog, Guid>>();
-    private readonly IRepository<ApiKeyDailyStats, Guid> _dailyStatsRepo = Substitute.For<IRepository<ApiKeyDailyStats, Guid>>();
-    private readonly IRepository<ApiKeyScopeChangeLog, Guid> _scopeLogRepo = Substitute.For<IRepository<ApiKeyScopeChangeLog, Guid>>();
-    private readonly IIntegrationsUnitOfWork _unitOfWork = Substitute.For<IIntegrationsUnitOfWork>();
+    private readonly IRepository<ApiKey, Guid> _apiKeyRepo = Substitute.For<
+        IRepository<ApiKey, Guid>
+    >();
+    private readonly IRepository<ApiKeyUsageLog, Guid> _usageLogRepo = Substitute.For<
+        IRepository<ApiKeyUsageLog, Guid>
+    >();
+    private readonly IRepository<ApiKeyDailyStats, Guid> _dailyStatsRepo = Substitute.For<
+        IRepository<ApiKeyDailyStats, Guid>
+    >();
+    private readonly IRepository<ApiKeyScopeChangeLog, Guid> _scopeLogRepo = Substitute.For<
+        IRepository<ApiKeyScopeChangeLog, Guid>
+    >();
+    private readonly IIntegrationsUnitOfWork _unitOfWork =
+        Substitute.For<IIntegrationsUnitOfWork>();
     private readonly ICacheService _cache = Substitute.For<ICacheService>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
 
     public ApiKeyCommandsAndQueriesTests()
     {
-        _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+        _featureChecker
+            .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(x => x.Arg<Guid>().ToString());
-        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(x =>
-        {
-            var s = x.Arg<string>();
-            return Guid.TryParse(s, out var g) ? g : (Guid?)null;
-        });
+        _idEncryption
+            .TryDecrypt(Arg.Any<string>())
+            .Returns(x =>
+            {
+                var s = x.Arg<string>();
+                return Guid.TryParse(s, out var g) ? g : (Guid?)null;
+            });
     }
 
     [Fact]
@@ -42,7 +55,12 @@ public sealed class ApiKeyCommandsAndQueriesTests
     {
         // Arrange
         var command = new CreateApiKeyCommand(Guid.NewGuid(), "Test Key", "apikeys.view", 30);
-        var handler = new CreateApiKeyCommandHandler(_apiKeyRepo, _unitOfWork, _idEncryption, _featureChecker);
+        var handler = new CreateApiKeyCommandHandler(
+            _apiKeyRepo,
+            _unitOfWork,
+            _idEncryption,
+            _featureChecker
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -71,10 +89,18 @@ public sealed class ApiKeyCommandsAndQueriesTests
             MonthlyQuota: 50000,
             IpWhitelist: "192.168.1.5, 10.0.0.0/24"
         );
-        var handler = new CreateApiKeyCommandHandler(_apiKeyRepo, _unitOfWork, _idEncryption, _featureChecker);
+        var handler = new CreateApiKeyCommandHandler(
+            _apiKeyRepo,
+            _unitOfWork,
+            _idEncryption,
+            _featureChecker
+        );
 
         ApiKey? savedApiKey = null;
-        await _apiKeyRepo.AddAsync(Arg.Do<ApiKey>(key => savedApiKey = key), Arg.Any<CancellationToken>());
+        await _apiKeyRepo.AddAsync(
+            Arg.Do<ApiKey>(key => savedApiKey = key),
+            Arg.Any<CancellationToken>()
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -102,17 +128,33 @@ public sealed class ApiKeyCommandsAndQueriesTests
             Name = "Old Name",
             Scopes = "apikeys.view",
             Prefix = "prefix",
-            KeyHash = "hash"
+            KeyHash = "hash",
         };
 
         _apiKeyRepo.GetByIdAsync(keyId, Arg.Any<CancellationToken>()).Returns(existingKey);
 
         var command = new UpdateApiKeyCommand(
-            keyId.ToString(), tenantId, "New Name", "New Desc", "apikeys.view,apikeys.create",
-            200, 15, 5000, 15, 90, "127.0.0.1", "user-123", "User Name"
+            keyId.ToString(),
+            tenantId,
+            "New Name",
+            "New Desc",
+            "apikeys.view,apikeys.create",
+            200,
+            15,
+            5000,
+            15,
+            90,
+            "127.0.0.1",
+            "user-123",
+            "User Name"
         );
 
-        var handler = new UpdateApiKeyCommandHandler(_apiKeyRepo, _scopeLogRepo, _unitOfWork, _idEncryption);
+        var handler = new UpdateApiKeyCommandHandler(
+            _apiKeyRepo,
+            _scopeLogRepo,
+            _unitOfWork,
+            _idEncryption
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -129,13 +171,18 @@ public sealed class ApiKeyCommandsAndQueriesTests
         existingKey.AlertThresholdPercent.Should().Be(90);
         existingKey.IpWhitelist.Should().Be("127.0.0.1");
 
-        await _scopeLogRepo.Received(1).AddAsync(Arg.Is<ApiKeyScopeChangeLog>(l =>
-            l.ApiKeyId == keyId &&
-            l.PreviousScopes == "apikeys.view" &&
-            l.NewScopes == "apikeys.view,apikeys.create" &&
-            l.ChangedByUserId == "user-123" &&
-            l.ChangedByUserName == "User Name"
-        ), Arg.Any<CancellationToken>());
+        await _scopeLogRepo
+            .Received(1)
+            .AddAsync(
+                Arg.Is<ApiKeyScopeChangeLog>(l =>
+                    l.ApiKeyId == keyId
+                    && l.PreviousScopes == "apikeys.view"
+                    && l.NewScopes == "apikeys.view,apikeys.create"
+                    && l.ChangedByUserId == "user-123"
+                    && l.ChangedByUserName == "User Name"
+                ),
+                Arg.Any<CancellationToken>()
+            );
 
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -157,7 +204,7 @@ public sealed class ApiKeyCommandsAndQueriesTests
             Scopes = "apikeys.view",
             Prefix = "prefix",
             KeyHash = "hash",
-            IpWhitelist = "203.0.113.10"
+            IpWhitelist = "203.0.113.10",
         };
 
         _apiKeyRepo.GetByIdAsync(keyId, Arg.Any<CancellationToken>()).Returns(existingKey);
@@ -178,7 +225,12 @@ public sealed class ApiKeyCommandsAndQueriesTests
             ChangedByUserName: "User Name"
         );
 
-        var handler = new UpdateApiKeyCommandHandler(_apiKeyRepo, _scopeLogRepo, _unitOfWork, _idEncryption);
+        var handler = new UpdateApiKeyCommandHandler(
+            _apiKeyRepo,
+            _scopeLogRepo,
+            _unitOfWork,
+            _idEncryption
+        );
 
         // Act
         var result = await handler.Handle(command, CancellationToken.None);
@@ -206,7 +258,7 @@ public sealed class ApiKeyCommandsAndQueriesTests
             Prefix = "old_prefix",
             KeyHash = "old_hash",
             LastUsedAt = DateTime.UtcNow,
-            LastUsedFromIp = "192.168.1.1"
+            LastUsedFromIp = "192.168.1.1",
         };
 
         _apiKeyRepo.GetByIdAsync(keyId, Arg.Any<CancellationToken>()).Returns(existingKey);
@@ -237,12 +289,25 @@ public sealed class ApiKeyCommandsAndQueriesTests
 
         _apiKeyRepo.GetByIdAsync(keyId, Arg.Any<CancellationToken>()).Returns(existingKey);
 
-        _usageLogRepo.AsQueryable().Returns(new TestAsyncEnumerable<ApiKeyUsageLog>(new List<ApiKeyUsageLog>()));
-        _dailyStatsRepo.AsQueryable().Returns(new TestAsyncEnumerable<ApiKeyDailyStats>(new List<ApiKeyDailyStats>()));
-        _scopeLogRepo.AsQueryable().Returns(new TestAsyncEnumerable<ApiKeyScopeChangeLog>(new List<ApiKeyScopeChangeLog>()));
+        _usageLogRepo
+            .AsQueryable()
+            .Returns(new TestAsyncEnumerable<ApiKeyUsageLog>(new List<ApiKeyUsageLog>()));
+        _dailyStatsRepo
+            .AsQueryable()
+            .Returns(new TestAsyncEnumerable<ApiKeyDailyStats>(new List<ApiKeyDailyStats>()));
+        _scopeLogRepo
+            .AsQueryable()
+            .Returns(
+                new TestAsyncEnumerable<ApiKeyScopeChangeLog>(new List<ApiKeyScopeChangeLog>())
+            );
 
         var handler = new DeleteApiKeyCommandHandler(
-            _apiKeyRepo, _usageLogRepo, _dailyStatsRepo, _scopeLogRepo, _unitOfWork, _idEncryption
+            _apiKeyRepo,
+            _usageLogRepo,
+            _dailyStatsRepo,
+            _scopeLogRepo,
+            _unitOfWork,
+            _idEncryption
         );
         var command = new DeleteApiKeyCommand(keyId.ToString(), tenantId);
 
@@ -270,17 +335,24 @@ public sealed class ApiKeyCommandsAndQueriesTests
             TotalHits = 100,
             TotalSuccessHits = 90,
             TotalFailureHits = 10,
-            DailyStats = new List<ApiKeyDailyStats>()
+            DailyStats = new List<ApiKeyDailyStats>(),
         };
 
         _apiKeyRepo.AsQueryable().Returns(new TestAsyncEnumerable<ApiKey>(new[] { existingKey }));
         // NSubstitute defaults unconfigured Task<string> calls to "", not null — stub every key to null
         // first so hits:*:total/success/failure/blocked miss cache and fall back to the DB-persisted
         // ApiKey counters (TotalHits=100, etc.), then override just the quota/rate-limit keys.
-        _cache.GetAsync<string>(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((string?)null);
-        _cache.GetAsync<string>(
-            Arg.Is<string>(k => k.StartsWith("quota:apikey:") || k.StartsWith("ratelimit:apikey:")),
-            Arg.Any<CancellationToken>()).Returns("1500");
+        _cache
+            .GetAsync<string>(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns((string?)null);
+        _cache
+            .GetAsync<string>(
+                Arg.Is<string>(k =>
+                    k.StartsWith("quota:apikey:") || k.StartsWith("ratelimit:apikey:")
+                ),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns("1500");
 
         var handler = new GetApiKeyStatsQueryHandler(_apiKeyRepo, _cache, _idEncryption);
         var query = new GetApiKeyStatsQuery(keyId.ToString(), tenantId);
@@ -331,7 +403,9 @@ public sealed class ApiKeyCommandsAndQueriesTests
             KeyHash = "hash-live",
         };
 
-        _apiKeyRepo.AsQueryable().Returns(new TestAsyncEnumerable<ApiKey>(new[] { revokedKey, liveKey }));
+        _apiKeyRepo
+            .AsQueryable()
+            .Returns(new TestAsyncEnumerable<ApiKey>(new[] { revokedKey, liveKey }));
 
         var handler = new GetApiKeysQueryHandler(_apiKeyRepo, _idEncryption);
         var query = new GetApiKeysQuery(tenantId, 1, 20);
@@ -414,25 +488,27 @@ public class TestAsyncQueryProvider<TEntity> : IAsyncQueryProvider
         var expectedResultType = typeof(TResult).GetGenericArguments()[0];
         var executionResult = typeof(IQueryProvider)
             .GetMethods()
-            .First(method => method.Name == nameof(IQueryProvider.Execute) && method.IsGenericMethod)
+            .First(method =>
+                method.Name == nameof(IQueryProvider.Execute) && method.IsGenericMethod
+            )
             .MakeGenericMethod(expectedResultType)
             .Invoke(_inner, new[] { expression });
 
-        return (TResult)typeof(Task).GetMethod(nameof(Task.FromResult))!
-            .MakeGenericMethod(expectedResultType)
-            .Invoke(null, new[] { executionResult })!;
+        return (TResult)
+            typeof(Task)
+                .GetMethod(nameof(Task.FromResult))!
+                .MakeGenericMethod(expectedResultType)
+                .Invoke(null, new[] { executionResult })!;
     }
 }
 
 public class TestAsyncEnumerable<T> : EnumerableQuery<T>, IAsyncEnumerable<T>, IQueryable<T>
 {
     public TestAsyncEnumerable(IEnumerable<T> enumerable)
-        : base(enumerable)
-    { }
+        : base(enumerable) { }
 
     public TestAsyncEnumerable(Expression expression)
-        : base(expression)
-    { }
+        : base(expression) { }
 
     public IAsyncEnumerator<T> GetAsyncEnumerator(CancellationToken cancellationToken = default)
     {

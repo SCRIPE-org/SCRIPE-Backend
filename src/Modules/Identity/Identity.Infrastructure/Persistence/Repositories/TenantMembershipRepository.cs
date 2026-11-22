@@ -8,27 +8,70 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// EF Core repository for <see cref="TenantMembership"/> — cross-tenant access grants for admins.
 /// </summary>
-public class TenantMembershipRepository : Repository<TenantMembership, Guid>, ITenantMembershipRepository
+public class TenantMembershipRepository
+    : Repository<TenantMembership, Guid>,
+        ITenantMembershipRepository
 {
+    /// <summary>
+    /// Initializes a new instance of <see cref="TenantMembershipRepository"/>.
+    /// </summary>
     public TenantMembershipRepository(IdentityDbContext context)
         : base(context) { }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<TenantMembership>> GetActiveForAdminAsync(
-        Guid adminId, CancellationToken ct = default)
-        => await AsNoTracking()
-            .Where(m => m.AdminId == adminId
-                     && (m.ExpiresAt == null || m.ExpiresAt > DateTime.UtcNow))
+        Guid adminId,
+        CancellationToken ct = default
+    )
+    {
+        var now = DateTime.UtcNow;
+        return await DbSet
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(m =>
+                !m.IsDeleted
+                && m.AdminId == adminId
+                && (m.ExpiresAt == null || m.ExpiresAt > now)
+                && !m.MemberTenant.IsDeleted
+                && m.MemberTenant.IsActive
+                && !m.MemberTenant.IsSuspended
+            )
             .ToListAsync(ct);
+    }
 
+    /// <inheritdoc />
     public async Task<TenantMembership?> GetByAdminAndTenantAsync(
-        Guid adminId, Guid memberTenantId, CancellationToken ct = default)
-        => await AsQueryable()
-            .FirstOrDefaultAsync(m => m.AdminId == adminId && m.MemberTenantId == memberTenantId, ct);
+        Guid adminId,
+        Guid memberTenantId,
+        CancellationToken ct = default
+    ) =>
+        await AsQueryable()
+            .FirstOrDefaultAsync(
+                m => m.AdminId == adminId && m.MemberTenantId == memberTenantId,
+                ct
+            );
 
+    /// <inheritdoc />
     public async Task<bool> ExistsActiveAsync(
-        Guid adminId, Guid memberTenantId, CancellationToken ct = default)
-        => await AsNoTracking()
-            .AnyAsync(m => m.AdminId == adminId
-                        && m.MemberTenantId == memberTenantId
-                        && (m.ExpiresAt == null || m.ExpiresAt > DateTime.UtcNow), ct);
+        Guid adminId,
+        Guid memberTenantId,
+        CancellationToken ct = default
+    )
+    {
+        var now = DateTime.UtcNow;
+        return await DbSet
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .AnyAsync(
+                m =>
+                    !m.IsDeleted
+                    && m.AdminId == adminId
+                    && m.MemberTenantId == memberTenantId
+                    && (m.ExpiresAt == null || m.ExpiresAt > now)
+                    && !m.MemberTenant.IsDeleted
+                    && m.MemberTenant.IsActive
+                    && !m.MemberTenant.IsSuspended,
+                ct
+            );
+    }
 }

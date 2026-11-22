@@ -1,8 +1,7 @@
-
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Role;
 using Identity.Application.DTOs.Role;
@@ -50,9 +49,19 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
         _idEncryption.TryDecrypt(encryptedPermissionId).Returns(permissionId);
         _currentUser.Id.Returns(Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc"));
         _currentUser.Permissions.Returns(new[] { "roles.update" });
-        _roleRepository.GetByIdAsync(roleId, Arg.Any<CancellationToken>())
-            .Returns(new Role { Id = roleId, Code = "TenantAdmin", NameEn = "Tenant Admin", NameAr = "Tenant Admin" });
-        _guardianService.ValidateRolePermissionChange(roleId, Arg.Any<CancellationToken>())
+        _roleRepository
+            .GetByIdAsync(roleId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Role
+                {
+                    Id = roleId,
+                    Code = "TenantAdmin",
+                    NameEn = "Tenant Admin",
+                    NameAr = "Tenant Admin",
+                }
+            );
+        _guardianService
+            .ValidateRolePermissionChange(roleId, Arg.Any<CancellationToken>())
             .Returns(Result.Success());
         _permissionRepository
             .GetByIdsAsync(
@@ -70,9 +79,11 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
                     },
                 }
             );
-        _rolePermissionRepository.GetByRoleIdAsync(roleId, Arg.Any<CancellationToken>())
+        _rolePermissionRepository
+            .GetByRoleIdAsync(roleId, Arg.Any<CancellationToken>())
             .Returns(new List<RolePermission>());
-        _roleRepository.RemoveAllPermissionsDirectAsync(roleId, Arg.Any<CancellationToken>())
+        _roleRepository
+            .RemoveAllPermissionsDirectAsync(roleId, Arg.Any<CancellationToken>())
             .Returns(0);
         _roleRepository
             .AddPermissionsDirectAsync(
@@ -83,9 +94,13 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
             )
             .Returns(Task.CompletedTask);
         _roleAuditService
-            .LogPermissionsChangeAsync(Arg.Any<RolePermissionsAuditEvent>(), Arg.Any<CancellationToken>())
+            .LogPermissionsChangeAsync(
+                Arg.Any<RolePermissionsAuditEvent>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Task.CompletedTask);
-        _cacheService.RemoveByPrefixAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _cacheService
+            .RemoveByPrefixAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
 
         var handler = CreateHandler();
@@ -107,7 +122,8 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
         insertedPermissions.Should().ContainSingle();
         insertedPermissions![0].RoleId.Should().Be(roleId);
         insertedPermissions[0].PermissionId.Should().Be(permissionId);
-        await _permissionRepository.DidNotReceive()
+        await _permissionRepository
+            .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         _permissionCache.Received(1).InvalidateByRole(roleId);
     }
@@ -120,7 +136,13 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
     // configuration before it can be persisted.
 
     private static Role SomeRole(Guid roleId) =>
-        new() { Id = roleId, Code = "TenantAdmin", NameEn = "Tenant Admin", NameAr = "Tenant Admin" };
+        new()
+        {
+            Id = roleId,
+            Code = "TenantAdmin",
+            NameEn = "Tenant Admin",
+            NameAr = "Tenant Admin",
+        };
 
     [Fact]
     public async Task Handle_ShouldReject_WhenARestrictedFieldIsCurrentlyRequired()
@@ -130,13 +152,27 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
         _idEncryption.TryDecrypt("role-token").Returns(roleId);
         _idEncryption.TryDecrypt("permission-token").Returns(permissionId);
         _currentUser.Permissions.Returns(new[] { "party-people.update" });
-        _roleRepository.GetByIdAsync(roleId, Arg.Any<CancellationToken>()).Returns(SomeRole(roleId));
-        _guardianService.ValidateRolePermissionChange(roleId, Arg.Any<CancellationToken>())
+        _roleRepository
+            .GetByIdAsync(roleId, Arg.Any<CancellationToken>())
+            .Returns(SomeRole(roleId));
+        _guardianService
+            .ValidateRolePermissionChange(roleId, Arg.Any<CancellationToken>())
             .Returns(Result.Success());
         _permissionRepository
             .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { new Permission { Id = permissionId, Resource = "party-people", Action = "update" } });
-        _requiredFields.GetRequiredFieldKeysAsync("party-people", Arg.Any<CancellationToken>())
+            .Returns(
+                new[]
+                {
+                    new Permission
+                    {
+                        Id = permissionId,
+                        Resource = "party-people",
+                        Action = "update",
+                    },
+                }
+            );
+        _requiredFields
+            .GetRequiredFieldKeysAsync("party-people", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "salary" });
 
         var handler = CreateHandler();
@@ -153,7 +189,8 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
         // Rejected before step 4's nuke-and-pave -- the role's existing permissions
         // must be untouched.
-        await _roleRepository.DidNotReceive()
+        await _roleRepository
+            .DidNotReceive()
             .RemoveAllPermissionsDirectAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
@@ -165,15 +202,30 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
         _idEncryption.TryDecrypt("role-token").Returns(roleId);
         _idEncryption.TryDecrypt("permission-token").Returns(permissionId);
         _currentUser.Permissions.Returns(new[] { "party-people.update" });
-        _roleRepository.GetByIdAsync(roleId, Arg.Any<CancellationToken>()).Returns(SomeRole(roleId));
-        _guardianService.ValidateRolePermissionChange(roleId, Arg.Any<CancellationToken>())
+        _roleRepository
+            .GetByIdAsync(roleId, Arg.Any<CancellationToken>())
+            .Returns(SomeRole(roleId));
+        _guardianService
+            .ValidateRolePermissionChange(roleId, Arg.Any<CancellationToken>())
             .Returns(Result.Success());
         _permissionRepository
             .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { new Permission { Id = permissionId, Resource = "party-people", Action = "update" } });
-        _rolePermissionRepository.GetByRoleIdAsync(roleId, Arg.Any<CancellationToken>())
+            .Returns(
+                new[]
+                {
+                    new Permission
+                    {
+                        Id = permissionId,
+                        Resource = "party-people",
+                        Action = "update",
+                    },
+                }
+            );
+        _rolePermissionRepository
+            .GetByRoleIdAsync(roleId, Arg.Any<CancellationToken>())
             .Returns(new List<RolePermission>());
-        _requiredFields.GetRequiredFieldKeysAsync("party-people", Arg.Any<CancellationToken>())
+        _requiredFields
+            .GetRequiredFieldKeysAsync("party-people", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "some_other_field" });
 
         var handler = CreateHandler();
@@ -197,13 +249,27 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
         _idEncryption.TryDecrypt("role-token").Returns(roleId);
         _idEncryption.TryDecrypt("permission-token").Returns(permissionId);
         _currentUser.Permissions.Returns(new[] { "party-people.update" });
-        _roleRepository.GetByIdAsync(roleId, Arg.Any<CancellationToken>()).Returns(SomeRole(roleId));
-        _guardianService.ValidateRolePermissionChange(roleId, Arg.Any<CancellationToken>())
+        _roleRepository
+            .GetByIdAsync(roleId, Arg.Any<CancellationToken>())
+            .Returns(SomeRole(roleId));
+        _guardianService
+            .ValidateRolePermissionChange(roleId, Arg.Any<CancellationToken>())
             .Returns(Result.Success());
         _permissionRepository
             .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { new Permission { Id = permissionId, Resource = "party-people", Action = "update" } });
-        _rolePermissionRepository.GetByRoleIdAsync(roleId, Arg.Any<CancellationToken>())
+            .Returns(
+                new[]
+                {
+                    new Permission
+                    {
+                        Id = permissionId,
+                        Resource = "party-people",
+                        Action = "update",
+                    },
+                }
+            );
+        _rolePermissionRepository
+            .GetByRoleIdAsync(roleId, Arg.Any<CancellationToken>())
             .Returns(new List<RolePermission>());
 
         var handler = CreateHandler();
@@ -217,7 +283,8 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        await _requiredFields.DidNotReceiveWithAnyArgs()
+        await _requiredFields
+            .DidNotReceiveWithAnyArgs()
             .GetRequiredFieldKeysAsync(default!, default);
     }
 
@@ -237,17 +304,30 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
             TenantId = tenantId,
             Code = "CustomVenueRole",
             NameEn = "Custom Venue Role",
-            NameAr = "Custom Venue Role"
+            NameAr = "Custom Venue Role",
         };
         _roleRepository.GetByIdAsync(roleId, Arg.Any<CancellationToken>()).Returns(role);
-        _guardianService.ValidateRolePermissionChange(roleId, Arg.Any<CancellationToken>())
+        _guardianService
+            .ValidateRolePermissionChange(roleId, Arg.Any<CancellationToken>())
             .Returns(Result.Success());
         _permissionRepository
             .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { new Permission { Id = permissionId, Resource = "venues", Action = "create", PlatformOnly = false } });
+            .Returns(
+                new[]
+                {
+                    new Permission
+                    {
+                        Id = permissionId,
+                        Resource = "venues",
+                        Action = "create",
+                        PlatformOnly = false,
+                    },
+                }
+            );
 
         // Tenant does NOT have permissionId in its active pool
-        _tenantPermissionRepository.GetPermissionIdsForTenantAsync(tenantId, Arg.Any<CancellationToken>())
+        _tenantPermissionRepository
+            .GetPermissionIdsForTenantAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(new List<Guid>());
 
         var handler = CreateHandler();
@@ -280,19 +360,33 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
             TenantId = tenantId,
             Code = "CustomVenueRole",
             NameEn = "Custom Venue Role",
-            NameAr = "Custom Venue Role"
+            NameAr = "Custom Venue Role",
         };
         _roleRepository.GetByIdAsync(roleId, Arg.Any<CancellationToken>()).Returns(role);
-        _guardianService.ValidateRolePermissionChange(roleId, Arg.Any<CancellationToken>())
+        _guardianService
+            .ValidateRolePermissionChange(roleId, Arg.Any<CancellationToken>())
             .Returns(Result.Success());
         _permissionRepository
             .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { new Permission { Id = permissionId, Resource = "venues", Action = "create", PlatformOnly = false } });
-        _rolePermissionRepository.GetByRoleIdAsync(roleId, Arg.Any<CancellationToken>())
+            .Returns(
+                new[]
+                {
+                    new Permission
+                    {
+                        Id = permissionId,
+                        Resource = "venues",
+                        Action = "create",
+                        PlatformOnly = false,
+                    },
+                }
+            );
+        _rolePermissionRepository
+            .GetByRoleIdAsync(roleId, Arg.Any<CancellationToken>())
             .Returns(new List<RolePermission>());
 
         // Tenant DOES have permissionId in its active pool
-        _tenantPermissionRepository.GetPermissionIdsForTenantAsync(tenantId, Arg.Any<CancellationToken>())
+        _tenantPermissionRepository
+            .GetPermissionIdsForTenantAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { permissionId });
 
         var handler = CreateHandler();
@@ -310,6 +404,9 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
 
     private AssignPermissionsToRoleCommandHandler CreateHandler()
     {
+        _currentUser
+            .HasPermissionForTenant("roles.manage_permissions", Arg.Any<Guid?>())
+            .Returns(true);
         return new AssignPermissionsToRoleCommandHandler(
             _roleRepository,
             _permissionRepository,

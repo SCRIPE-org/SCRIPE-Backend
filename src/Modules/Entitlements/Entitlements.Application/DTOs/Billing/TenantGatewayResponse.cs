@@ -1,4 +1,3 @@
-
 using Core.Domain.Enums;
 
 namespace Entitlements.Application.DTOs.Billing;
@@ -17,4 +16,5 @@ public record TenantGatewayResponse(
     bool IsVerified,
     DateTime? LastVerifiedAt,
     DateTime CreatedAt,
-    DateTime? UpdatedAt);
+    DateTime? UpdatedAt
+);

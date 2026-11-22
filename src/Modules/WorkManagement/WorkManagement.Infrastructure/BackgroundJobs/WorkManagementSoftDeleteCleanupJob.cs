@@ -1,7 +1,7 @@
 using Core.Infrastructure.BackgroundJobs;
-using WorkManagement.Infrastructure.Persistence;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using WorkManagement.Infrastructure.Persistence;
 
 namespace WorkManagement.Infrastructure.BackgroundJobs;
 
@@ -22,10 +22,9 @@ public class WorkManagementSoftDeleteCleanupJob : SoftDeleteCleanupJob<WorkManag
     public WorkManagementSoftDeleteCleanupJob(
         WorkManagementDbContext context,
         IOptions<SoftDeleteCleanupOptions> options,
-        ILogger<WorkManagementSoftDeleteCleanupJob> logger)
-        : base(context, options, logger)
-    {
-    }
+        ILogger<WorkManagementSoftDeleteCleanupJob> logger
+    )
+        : base(context, options, logger) { }
 
     public override string JobId => "work-management-soft-delete-cleanup";
 

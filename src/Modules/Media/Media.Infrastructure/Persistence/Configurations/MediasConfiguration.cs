@@ -1,6 +1,6 @@
+using Media.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Media.Domain.Entities;
 
 namespace Media.Infrastructure.Persistence.Configurations;
 

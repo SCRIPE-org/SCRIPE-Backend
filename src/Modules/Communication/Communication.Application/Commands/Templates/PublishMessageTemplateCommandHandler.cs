@@ -1,10 +1,10 @@
 ﻿using AstraFlow.Mediator;
-using Core.Application.Common;
-using Core.Domain.Abstractions;
-using Core.Application.Features.MessageTemplates.Commands;
+using Communication.Application.Abstractions;
 using Communication.Domain.Entities;
 using Communication.Domain.Interfaces;
-using Communication.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Features.MessageTemplates.Commands;
+using Core.Domain.Abstractions;
 using Microsoft.Extensions.Logging;
 
 namespace Communication.Application.Commands.Templates;
@@ -12,7 +12,8 @@ namespace Communication.Application.Commands.Templates;
 /// <summary>
 /// Represents the PublishMessageTemplateCommandHandler type.
 /// </summary>
-public sealed class PublishMessageTemplateCommandHandler : IRequestHandler<PublishMessageTemplateCommand, Result>
+public sealed class PublishMessageTemplateCommandHandler
+    : IRequestHandler<PublishMessageTemplateCommand, Result>
 {
     private readonly IMessageTemplateRepository _templateRepository;
     private readonly IMessageTemplateVersionRepository _versionRepository;
@@ -25,7 +26,8 @@ public sealed class PublishMessageTemplateCommandHandler : IRequestHandler<Publi
         IMessageTemplateVersionRepository versionRepository,
         ICommunicationUnitOfWork unitOfWork,
         ILogger<PublishMessageTemplateCommandHandler> logger,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _templateRepository = templateRepository;
         _versionRepository = versionRepository;
@@ -77,7 +79,7 @@ public sealed class PublishMessageTemplateCommandHandler : IRequestHandler<Publi
             BodyText = template.Body,
             PublishedAt = DateTime.UtcNow,
             IsImmutable = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
         };
 
         template.Version = newVersionNumber;
@@ -86,7 +88,11 @@ public sealed class PublishMessageTemplateCommandHandler : IRequestHandler<Publi
         await _versionRepository.AddAsync(version, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        _logger.LogInformation("Published template '{Key}' version {Version}", template.Key, newVersionNumber);
+        _logger.LogInformation(
+            "Published template '{Key}' version {Version}",
+            template.Key,
+            newVersionNumber
+        );
 
         return Result.Success();
     }

@@ -34,7 +34,9 @@ public sealed class UserReferenceValueTypeHandlerTests : EntityReferenceValueTyp
         // ones each fail that check for a documented reason -- identity.admin most sharply, because
         // Admin.TenantId is nullable and a super admin sits outside every tenant filter. A one-line
         // addition to this list is exactly the change that must not pass unnoticed.
-        UserReferenceValueTypeHandler.AllowedTargetKeys.Should().BeEquivalentTo(["identity.user"]);
+        UserReferenceValueTypeHandler
+            .AllowedTargetKeys.Should()
+            .BeEquivalentTo(["identity.user"]);
     }
 
     [Fact]
@@ -45,8 +47,8 @@ public sealed class UserReferenceValueTypeHandlerTests : EntityReferenceValueTyp
         // between the two types: a field typed UserReference must not end up holding a staff record.
         var id = System.Guid.NewGuid();
 
-        var result = CreateHandler().Validate(
-            new EntityReferenceInput(StaffKey, "enc:" + id), Definition("assigned_to"));
+        var result = CreateHandler()
+            .Validate(new EntityReferenceInput(StaffKey, "enc:" + id), Definition("assigned_to"));
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
@@ -62,8 +64,11 @@ public sealed class UserReferenceValueTypeHandlerTests : EntityReferenceValueTyp
         // this exact wave as the moment that becomes load-bearing.
         var id = System.Guid.NewGuid();
 
-        var result = CreateHandler().Validate(
-            new EntityReferenceInput("identity.theme", "enc:" + id), Definition("assigned_to"));
+        var result = CreateHandler()
+            .Validate(
+                new EntityReferenceInput("identity.theme", "enc:" + id),
+                Definition("assigned_to")
+            );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
@@ -74,7 +79,11 @@ public sealed class UserReferenceValueTypeHandlerTests : EntityReferenceValueTyp
     {
         var user = CreateHandler().Descriptor;
         var generic = new EntityReferenceValueTypeHandler(
-            Localizer, EntityTypes, IdEncryption, ReadAuthorizer).Descriptor;
+            Localizer,
+            EntityTypes,
+            IdEncryption,
+            ReadAuthorizer
+        ).Descriptor;
 
         user.LabelKey.Should().Be("customField.valueTypes.userReference");
         user.LabelKey.Should().NotBe(generic.LabelKey);

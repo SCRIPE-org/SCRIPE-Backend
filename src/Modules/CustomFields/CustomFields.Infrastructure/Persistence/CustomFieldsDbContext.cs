@@ -15,12 +15,11 @@ public abstract class CustomFieldsDbContext : BaseDbContext
     protected override bool IncludeOutboxInMigrations => true;
 
     public CustomFieldsDbContext(
-    DbContextOptions options,
-    DatabaseOptions databaseOptions,
-    ICurrentUser? currentUser = null)
-    : base(options, databaseOptions, currentUser)
-    {
-    }
+        DbContextOptions options,
+        DatabaseOptions databaseOptions,
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 
     /// <summary>
     /// The logical module name used for schema and connection resolution.
@@ -47,9 +46,12 @@ public abstract class CustomFieldsDbContext : BaseDbContext
     public DbSet<OptionSetVersion> OptionSetVersions => Set<OptionSetVersion>();
     public DbSet<OptionSetItem> OptionSetItems => Set<OptionSetItem>();
     public DbSet<FieldValueSnapshot> FieldValueSnapshots => Set<FieldValueSnapshot>();
-    public DbSet<CustomFieldTenantEncryptionKey> CustomFieldTenantEncryptionKeys => Set<CustomFieldTenantEncryptionKey>();
-    public DbSet<CustomFieldMigrationSession> CustomFieldMigrationSessions => Set<CustomFieldMigrationSession>();
-    public DbSet<CustomFieldEncryptionAuditLog> CustomFieldEncryptionAuditLogs => Set<CustomFieldEncryptionAuditLog>();
+    public DbSet<CustomFieldTenantEncryptionKey> CustomFieldTenantEncryptionKeys =>
+        Set<CustomFieldTenantEncryptionKey>();
+    public DbSet<CustomFieldMigrationSession> CustomFieldMigrationSessions =>
+        Set<CustomFieldMigrationSession>();
+    public DbSet<CustomFieldEncryptionAuditLog> CustomFieldEncryptionAuditLogs =>
+        Set<CustomFieldEncryptionAuditLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -58,37 +60,77 @@ public abstract class CustomFieldsDbContext : BaseDbContext
         // In CustomFields, definition metadata (OptionSets, Groups, Definitions, Versions, Options, VisibilityRules)
         // created by the platform (TenantId == null) are inherited as shared templates across tenants,
         // while tenant-owned rows (TenantId != null) belong strictly to that tenant.
-        modelBuilder.Entity<OptionSet>().HasQueryFilter(s =>
-            (CurrentTenantId == null && s.TenantId == null)
-            || (CurrentTenantId != null && (s.TenantId == CurrentTenantId || s.TenantId == null)));
+        modelBuilder
+            .Entity<OptionSet>()
+            .HasQueryFilter(s =>
+                (CurrentTenantId == null && s.TenantId == null)
+                || (
+                    CurrentTenantId != null && (s.TenantId == CurrentTenantId || s.TenantId == null)
+                )
+            );
 
-        modelBuilder.Entity<OptionSetVersion>().HasQueryFilter(v =>
-            (CurrentTenantId == null && v.TenantId == null)
-            || (CurrentTenantId != null && (v.TenantId == CurrentTenantId || v.TenantId == null)));
+        modelBuilder
+            .Entity<OptionSetVersion>()
+            .HasQueryFilter(v =>
+                (CurrentTenantId == null && v.TenantId == null)
+                || (
+                    CurrentTenantId != null && (v.TenantId == CurrentTenantId || v.TenantId == null)
+                )
+            );
 
-        modelBuilder.Entity<OptionSetItem>().HasQueryFilter(i =>
-            (CurrentTenantId == null && i.TenantId == null)
-            || (CurrentTenantId != null && (i.TenantId == CurrentTenantId || i.TenantId == null)));
+        modelBuilder
+            .Entity<OptionSetItem>()
+            .HasQueryFilter(i =>
+                (CurrentTenantId == null && i.TenantId == null)
+                || (
+                    CurrentTenantId != null && (i.TenantId == CurrentTenantId || i.TenantId == null)
+                )
+            );
 
-        modelBuilder.Entity<FieldGroup>().HasQueryFilter(g =>
-            (CurrentTenantId == null && g.TenantId == null)
-            || (CurrentTenantId != null && (g.TenantId == CurrentTenantId || g.TenantId == null)));
+        modelBuilder
+            .Entity<FieldGroup>()
+            .HasQueryFilter(g =>
+                (CurrentTenantId == null && g.TenantId == null)
+                || (
+                    CurrentTenantId != null && (g.TenantId == CurrentTenantId || g.TenantId == null)
+                )
+            );
 
-        modelBuilder.Entity<FieldDefinition>().HasQueryFilter(d =>
-            (CurrentTenantId == null && d.TenantId == null)
-            || (CurrentTenantId != null && (d.TenantId == CurrentTenantId || d.TenantId == null)));
+        modelBuilder
+            .Entity<FieldDefinition>()
+            .HasQueryFilter(d =>
+                (CurrentTenantId == null && d.TenantId == null)
+                || (
+                    CurrentTenantId != null && (d.TenantId == CurrentTenantId || d.TenantId == null)
+                )
+            );
 
-        modelBuilder.Entity<FieldVersion>().HasQueryFilter(v =>
-            (CurrentTenantId == null && v.TenantId == null)
-            || (CurrentTenantId != null && (v.TenantId == CurrentTenantId || v.TenantId == null)));
+        modelBuilder
+            .Entity<FieldVersion>()
+            .HasQueryFilter(v =>
+                (CurrentTenantId == null && v.TenantId == null)
+                || (
+                    CurrentTenantId != null && (v.TenantId == CurrentTenantId || v.TenantId == null)
+                )
+            );
 
-        modelBuilder.Entity<FieldOption>().HasQueryFilter(o =>
-            (CurrentTenantId == null && o.TenantId == null)
-            || (CurrentTenantId != null && (o.TenantId == CurrentTenantId || o.TenantId == null)));
+        modelBuilder
+            .Entity<FieldOption>()
+            .HasQueryFilter(o =>
+                (CurrentTenantId == null && o.TenantId == null)
+                || (
+                    CurrentTenantId != null && (o.TenantId == CurrentTenantId || o.TenantId == null)
+                )
+            );
 
-        modelBuilder.Entity<FieldVisibilityRule>().HasQueryFilter(r =>
-            (CurrentTenantId == null && r.TenantId == null)
-            || (CurrentTenantId != null && (r.TenantId == CurrentTenantId || r.TenantId == null)));
+        modelBuilder
+            .Entity<FieldVisibilityRule>()
+            .HasQueryFilter(r =>
+                (CurrentTenantId == null && r.TenantId == null)
+                || (
+                    CurrentTenantId != null && (r.TenantId == CurrentTenantId || r.TenantId == null)
+                )
+            );
 
         // Tenant isolation: apply the global TenantId query filter to all tenant-aware
         // entities. CustomField has IsGloballyAvailable, so BaseDbContext automatically applies:
@@ -108,12 +150,14 @@ public abstract class CustomFieldsDbContext : BaseDbContext
         // so it must be application-managed to prevent null constraint violations.
         if (Provider != DatabaseProvider.SqlServer)
         {
-            modelBuilder.Entity<CustomFieldMigrationSession>()
+            modelBuilder
+                .Entity<CustomFieldMigrationSession>()
                 .Property(e => e.RowVersion)
                 .IsConcurrencyToken()
                 .ValueGeneratedNever();
 
-            modelBuilder.Entity<CustomFieldTenantEncryptionKey>()
+            modelBuilder
+                .Entity<CustomFieldTenantEncryptionKey>()
                 .Property(e => e.RowVersion)
                 .IsConcurrencyToken()
                 .ValueGeneratedNever();
@@ -132,19 +176,24 @@ public abstract class CustomFieldsDbContext : BaseDbContext
         {
             DatabaseProvider.SqlServer => (
                 "CK_CustomFields_TenantScope",
-                "[TenantId] IS NULL OR [IsGloballyAvailable] = 0"),
+                "[TenantId] IS NULL OR [IsGloballyAvailable] = 0"
+            ),
             DatabaseProvider.PostgreSql => (
                 "CK_custom_fields_tenant_scope",
-                "\"tenant_id\" IS NULL OR \"is_globally_available\" = FALSE"),
+                "\"tenant_id\" IS NULL OR \"is_globally_available\" = FALSE"
+            ),
             DatabaseProvider.Oracle => (
                 "CK_CUSTOM_FIELDS_TENANT_SCOPE",
-                "\"TENANT_ID\" IS NULL OR \"IS_GLOBALLY_AVAILABLE\" = 0"),
+                "\"TENANT_ID\" IS NULL OR \"IS_GLOBALLY_AVAILABLE\" = 0"
+            ),
             _ => throw new InvalidOperationException(
-                $"Unsupported database provider '{Provider}' for the CustomFields tenant-scope check constraint."),
+                $"Unsupported database provider '{Provider}' for the CustomFields tenant-scope check constraint."
+            ),
         };
 
-        modelBuilder.Entity<CustomField>().ToTable(table =>
-            table.HasCheckConstraint(constraintName, constraintSql));
+        modelBuilder
+            .Entity<CustomField>()
+            .ToTable(table => table.HasCheckConstraint(constraintName, constraintSql));
     }
 
     /// <inheritdoc />
@@ -171,7 +220,8 @@ public abstract class CustomFieldsDbContext : BaseDbContext
             return;
         }
 
-        var entries = ChangeTracker.Entries()
+        var entries = ChangeTracker
+            .Entries()
             .Where(e => e.State is EntityState.Added or EntityState.Modified);
 
         foreach (var entry in entries)

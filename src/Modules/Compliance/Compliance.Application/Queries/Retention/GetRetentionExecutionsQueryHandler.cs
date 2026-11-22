@@ -1,8 +1,8 @@
 using Compliance.Application.DTOs;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
-
 using Core.Application.Common;
+
 namespace Compliance.Application.Queries.Retention;
 
 /// <summary>
@@ -16,7 +16,9 @@ public sealed class GetRetentionExecutionsQueryHandler(
 ) : IRequestHandler<GetRetentionExecutionsQuery, Result<List<RetentionExecutionResponse>>>
 {
     public async Task<Result<List<RetentionExecutionResponse>>> Handle(
-        GetRetentionExecutionsQuery request, CancellationToken ct)
+        GetRetentionExecutionsQuery request,
+        CancellationToken ct
+    )
     {
         var policies = await policyRepo.GetByTenantAsync(request.TenantId, ct);
         var results = new List<RetentionExecutionResponse>();
@@ -24,18 +26,28 @@ public sealed class GetRetentionExecutionsQueryHandler(
         foreach (var policy in policies)
         {
             var execs = await executionRepo.GetByPolicyAsync(
-                policy.Id, request.Page, request.PageSize, ct);
+                policy.Id,
+                request.Page,
+                request.PageSize,
+                ct
+            );
 
-            results.AddRange(execs.Select(e => new RetentionExecutionResponse(
-                enc.Encrypt(e.Id), e.RecordsProcessed, e.RecordsAnonymized,
-                e.RecordsDeleted, e.IsSuccessful, e.ErrorMessage,
-                e.StartedAt, e.CompletedAt
-            )));
+            results.AddRange(
+                execs.Select(e => new RetentionExecutionResponse(
+                    enc.Encrypt(e.Id),
+                    e.RecordsProcessed,
+                    e.RecordsAnonymized,
+                    e.RecordsDeleted,
+                    e.IsSuccessful,
+                    e.ErrorMessage,
+                    e.StartedAt,
+                    e.CompletedAt
+                ))
+            );
         }
 
-        return Result.Success(results
-            .OrderByDescending(e => e.StartedAt)
-            .Take(request.PageSize)
-            .ToList());
+        return Result.Success(
+            results.OrderByDescending(e => e.StartedAt).Take(request.PageSize).ToList()
+        );
     }
 }

@@ -1,13 +1,13 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
-using Core.Application.Helpers;
 using Core.Application.Common;
+using Core.Application.Helpers;
 using Core.Application.Settings;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
-using Entitlements.Application.Constants;
 using Entitlements.Application.Commands.Subscriptions;
+using Entitlements.Application.Constants;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -19,7 +19,10 @@ namespace Entitlements.Application.Commands.Billing.CreateSignupCheckoutSession;
 /// Creates a server-authoritative Stripe Checkout session for direct public signup.
 /// </summary>
 public sealed class CreateSignupCheckoutSessionCommandHandler
-    : IRequestHandler<CreateSignupCheckoutSessionCommand, Result<CreateSignupCheckoutSessionResponse>>
+    : IRequestHandler<
+        CreateSignupCheckoutSessionCommand,
+        Result<CreateSignupCheckoutSessionResponse>
+    >
 {
     private readonly IPendingSignupSessionRepository _sessionRepo;
     private readonly IEditionRepository _editionRepo;
@@ -40,7 +43,8 @@ public sealed class CreateSignupCheckoutSessionCommandHandler
         IEntitlementsUnitOfWork unitOfWork,
         IOptions<SignupSettings> signupSettings,
         IOptions<BrandingSettings> brandingSettings,
-        ILogger<CreateSignupCheckoutSessionCommandHandler> logger)
+        ILogger<CreateSignupCheckoutSessionCommandHandler> logger
+    )
     {
         _sessionRepo = sessionRepo;
         _editionRepo = editionRepo;
@@ -55,46 +59,80 @@ public sealed class CreateSignupCheckoutSessionCommandHandler
 
     public async Task<Result<CreateSignupCheckoutSessionResponse>> Handle(
         CreateSignupCheckoutSessionCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var editionId = _idEncryption.TryDecrypt(request.EditionId);
         if (editionId is null)
-            return Error.Validation("Billing.InvalidEditionId", "The provided edition ID is invalid.");
+            return Error.Validation(
+                "Billing.InvalidEditionId",
+                "The provided edition ID is invalid."
+            );
 
         var edition = await _editionRepo.GetByIdAsync(editionId.Value, ct);
         if (edition is null || edition.IsDeleted || edition.IsRetired || !edition.IsActive)
-            return Error.NotFound("Billing.EditionNotFound", "The selected edition is not available.");
+            return Error.NotFound(
+                "Billing.EditionNotFound",
+                "The selected edition is not available."
+            );
+
+        if (edition.IsInternal)
+            return Error.Forbidden(
+                Core.Application.Localization.ErrorCodes.Forbidden,
+                "Internal company editions are not available for signup checkout."
+            );
 
         if (!edition.IsSelfServiceEnabled || edition.IsContactSalesOnly)
             return Error.Validation(
                 "Billing.SelfServiceUnavailable",
-                "The selected edition is not available for self-service checkout.");
+                "The selected edition is not available for self-service checkout."
+            );
 
-        if (!Enum.TryParse<BillingCycle>(request.BillingCycle, ignoreCase: true, out var billingCycle))
+        if (
+            !Enum.TryParse<BillingCycle>(
+                request.BillingCycle,
+                ignoreCase: true,
+                out var billingCycle
+            )
+        )
             return Error.Validation(
                 "Billing.InvalidBillingCycle",
-                "BillingCycle must be one of: Monthly, Yearly, Lifetime.");
+                "BillingCycle must be one of: Monthly, Yearly, Lifetime."
+            );
 
         var subscriptionType = ToSubscriptionType(billingCycle);
-        var billingError = SubscriptionDateHelper.ValidateBillingTypeAllowed(edition, subscriptionType);
+        var billingError = SubscriptionDateHelper.ValidateBillingTypeAllowed(
+            edition,
+            subscriptionType
+        );
         if (billingError is not null)
             return billingError;
 
         var normalizedCurrency = request.Currency.Trim().ToUpperInvariant();
         if (!Enum.TryParse<Currency>(normalizedCurrency, ignoreCase: true, out var currency))
-            return Error.Validation("Billing.InvalidCurrency", $"Currency '{request.Currency}' is not supported.");
+            return Error.Validation(
+                "Billing.InvalidCurrency",
+                $"Currency '{request.Currency}' is not supported."
+            );
 
-        var editionPrice = await _editionPriceRepo.GetAsync(editionId.Value, currency, billingCycle, ct);
+        var editionPrice = await _editionPriceRepo.GetAsync(
+            editionId.Value,
+            currency,
+            billingCycle,
+            ct
+        );
         if (editionPrice is null)
             return Error.NotFound(
                 "Billing.PriceNotFound",
-                $"No price configured for the selected edition, currency ({normalizedCurrency}), and billing cycle ({billingCycle}).");
+                $"No price configured for the selected edition, currency ({normalizedCurrency}), and billing cycle ({billingCycle})."
+            );
 
         var frontendBaseUrl = NormalizeFrontendBaseUrl(_signupSettings.FrontendBaseUrl);
         if (frontendBaseUrl is null)
             return Error.Problem(
                 "Billing.InvalidFrontendBaseUrl",
-                "Signup frontend URL is not configured correctly.");
+                "Signup frontend URL is not configured correctly."
+            );
 
         var normalizedEmail = request.ContactEmail.Trim().ToLowerInvariant();
         IPaymentGateway gateway;
@@ -104,32 +142,157 @@ public sealed class CreateSignupCheckoutSessionCommandHandler
         }
         catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException)
         {
-            _logger.LogError(ex,
+            _logger.LogError(
+                ex,
                 "Default payment gateway was unavailable for direct signup checkout. Gateway={Gateway}",
-                _gatewayResolver.DefaultGatewayType);
+                _gatewayResolver.DefaultGatewayType
+            );
 
             return Error.Problem(
                 "Billing.PaymentGatewayUnavailable",
-                "Unable to initiate the payment session. Please contact support.");
+                "Unable to initiate the payment session. Please contact support."
+            );
         }
 
-        var session = new PendingSignupSession
+        PendingSignupSession session;
+        var isReplay = false;
+        if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
         {
-            Id = Guid.NewGuid(),
-            SessionId = string.Empty,
-            PaymentGateway = gateway.GatewayName,
-            EditionId = request.EditionId,
-            BillingCycle = billingCycle.ToString(),
-            Currency = normalizedCurrency,
-            ContactEmail = normalizedEmail,
-            CompanyName = request.CompanyName?.Trim(),
-            Status = "Pending",
-            ExpiresAt = DateTime.UtcNow.AddHours(Math.Max(1, _signupSettings.PendingTtlHours)),
-            IsActive = true,
-        };
+            var deterministicSessionId = CreateDeterministicGuid(
+                "signup-checkout",
+                request.IdempotencyKey.Trim()
+            );
+            var existingSession = await _sessionRepo.GetByIdAsync(deterministicSessionId, ct);
+            if (existingSession is not null)
+            {
+                var matchesPayload =
+                    string.Equals(
+                        existingSession.EditionId,
+                        request.EditionId,
+                        StringComparison.Ordinal
+                    )
+                    && string.Equals(
+                        existingSession.BillingCycle,
+                        billingCycle.ToString(),
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    && string.Equals(
+                        existingSession.Currency,
+                        normalizedCurrency,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    && string.Equals(
+                        existingSession.ContactEmail,
+                        normalizedEmail,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    && string.Equals(
+                        existingSession.CompanyName ?? string.Empty,
+                        request.CompanyName?.Trim() ?? string.Empty,
+                        StringComparison.Ordinal
+                    );
 
-        await _sessionRepo.AddAsync(session, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+                if (!matchesPayload)
+                {
+                    return Error.Conflict(
+                        Core.Application.Localization.ErrorCodes.OperationConflict,
+                        "Idempotency-Key has already been used with a different signup checkout payload."
+                    );
+                }
+
+                session = existingSession;
+                isReplay = true;
+            }
+            else
+            {
+                session = new PendingSignupSession
+                {
+                    Id = deterministicSessionId,
+                    SessionId = string.Empty,
+                    PaymentGateway = gateway.GatewayName,
+                    EditionId = request.EditionId,
+                    BillingCycle = billingCycle.ToString(),
+                    Currency = normalizedCurrency,
+                    ContactEmail = normalizedEmail,
+                    CompanyName = request.CompanyName?.Trim(),
+                    Status = "Pending",
+                    ExpiresAt = DateTime.UtcNow.AddHours(
+                        Math.Max(1, _signupSettings.PendingTtlHours)
+                    ),
+                    IsActive = true,
+                };
+
+                await _sessionRepo.AddAsync(session, ct);
+                try
+                {
+                    await _unitOfWork.SaveChangesAsync(ct);
+                }
+                catch (Exception)
+                {
+                    var racedSession = await _sessionRepo.GetByIdAsync(deterministicSessionId, ct);
+                    if (racedSession is null)
+                        throw;
+
+                    var matchesPayload =
+                        string.Equals(
+                            racedSession.EditionId,
+                            request.EditionId,
+                            StringComparison.Ordinal
+                        )
+                        && string.Equals(
+                            racedSession.BillingCycle,
+                            billingCycle.ToString(),
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                        && string.Equals(
+                            racedSession.Currency,
+                            normalizedCurrency,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                        && string.Equals(
+                            racedSession.ContactEmail,
+                            normalizedEmail,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                        && string.Equals(
+                            racedSession.CompanyName ?? string.Empty,
+                            request.CompanyName?.Trim() ?? string.Empty,
+                            StringComparison.Ordinal
+                        );
+
+                    if (!matchesPayload)
+                    {
+                        return Error.Conflict(
+                            Core.Application.Localization.ErrorCodes.OperationConflict,
+                            "Idempotency-Key has already been used with a different signup checkout payload."
+                        );
+                    }
+
+                    session = racedSession;
+                    isReplay = true;
+                }
+            }
+        }
+        else
+        {
+            session = new PendingSignupSession
+            {
+                Id = Guid.NewGuid(),
+                SessionId = string.Empty,
+                PaymentGateway = gateway.GatewayName,
+                EditionId = request.EditionId,
+                BillingCycle = billingCycle.ToString(),
+                Currency = normalizedCurrency,
+                ContactEmail = normalizedEmail,
+                CompanyName = request.CompanyName?.Trim(),
+                Status = "Pending",
+                ExpiresAt = DateTime.UtcNow.AddHours(Math.Max(1, _signupSettings.PendingTtlHours)),
+                IsActive = true,
+            };
+
+            await _sessionRepo.AddAsync(session, ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
 
         CheckoutSessionResult checkoutResult;
         try
@@ -143,14 +306,20 @@ public sealed class CreateSignupCheckoutSessionCommandHandler
                 EditionId = editionId.Value,
                 SubscriptionId = session.Id,
                 EditionName = edition.DisplayNameEn ?? edition.Name,
-                AmountInSmallestUnit = CurrencyHelper.ToSmallestUnit(editionPrice.Amount, normalizedCurrency),
+                AmountInSmallestUnit = CurrencyHelper.ToSmallestUnit(
+                    editionPrice.Amount,
+                    normalizedCurrency
+                ),
                 Currency = normalizedCurrency.ToLowerInvariant(),
                 BillingInterval = ToBillingInterval(billingCycle),
                 CustomerEmail = session.ContactEmail,
                 CustomerName = session.CompanyName ?? session.ContactEmail,
-                SuccessUrl = $"{frontendBaseUrl}/signup/complete?session_id={{CHECKOUT_SESSION_ID}}",
+                SuccessUrl =
+                    $"{frontendBaseUrl}/signup/complete?session_id={{CHECKOUT_SESSION_ID}}",
                 CancelUrl = $"{frontendBaseUrl}/signup",
-                IdempotencyKey = $"direct-signup-{session.Id:N}",
+                IdempotencyKey = !string.IsNullOrWhiteSpace(request.IdempotencyKey)
+                    ? request.IdempotencyKey.Trim()
+                    : $"direct-signup-{session.Id:N}",
                 Metadata = new Dictionary<string, string>
                 {
                     [StripeMetadataKeys.CheckoutFlow(prefix)] = StripeMetadataKeys.DirectSignupFlow,
@@ -171,13 +340,17 @@ public sealed class CreateSignupCheckoutSessionCommandHandler
             _sessionRepo.Update(session);
             await _unitOfWork.SaveChangesAsync(ct);
 
-            _logger.LogError(ex,
+            _logger.LogError(
+                ex,
                 "Failed to create direct signup checkout session. PendingSessionId={PendingSessionId}, Gateway={Gateway}",
-                session.Id, gateway.GatewayName);
+                session.Id,
+                gateway.GatewayName
+            );
 
             return Error.Problem(
                 "Billing.PaymentGatewayError",
-                "Unable to initiate the payment session. Please try again.");
+                "Unable to initiate the payment session. Please try again."
+            );
         }
 
         session.SessionId = checkoutResult.SessionId;
@@ -187,11 +360,17 @@ public sealed class CreateSignupCheckoutSessionCommandHandler
 
         _logger.LogInformation(
             "Direct signup checkout session created. PendingSessionId={PendingSessionId}, Gateway={Gateway}, GatewaySessionId={GatewaySessionId}",
-            session.Id, gateway.GatewayName, checkoutResult.SessionId);
+            session.Id,
+            gateway.GatewayName,
+            checkoutResult.SessionId
+        );
 
-        return new CreateSignupCheckoutSessionResponse(
+        var response = new CreateSignupCheckoutSessionResponse(
             checkoutResult.Url,
-            checkoutResult.SessionId);
+            checkoutResult.SessionId
+        );
+
+        return isReplay ? Result.Replay(response) : response;
     }
 
     private static SubscriptionType ToSubscriptionType(BillingCycle billingCycle) =>
@@ -221,5 +400,18 @@ public sealed class CreateSignupCheckoutSessionCommandHandler
             return null;
 
         return uri.GetLeftPart(UriPartial.Authority).TrimEnd('/');
+    }
+
+    private static Guid CreateDeterministicGuid(string scope, string idempotencyKey)
+    {
+        var input = $"{scope}:{idempotencyKey}";
+        var hash = System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(input)
+        );
+        Span<byte> guidBytes = stackalloc byte[16];
+        hash.AsSpan(0, 16).CopyTo(guidBytes);
+        guidBytes[6] = (byte)((guidBytes[6] & 0x0F) | 0x50);
+        guidBytes[8] = (byte)((guidBytes[8] & 0x3F) | 0x80);
+        return new Guid(guidBytes);
     }
 }

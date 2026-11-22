@@ -1,18 +1,19 @@
-using Entitlements.Application.Commands.EditionCategories.CreateEditionCategory;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
+using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.EditionCategories.CreateEditionCategory;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.EditionCategories.CreateEditionCategory;
 
 /// <summary>
 /// Handler for creating an EditionCategory.
 /// </summary>
-public sealed class CreateEditionCategoryCommandHandler : IRequestHandler<CreateEditionCategoryCommand, Result<string>>
+public sealed class CreateEditionCategoryCommandHandler
+    : IRequestHandler<CreateEditionCategoryCommand, Result<string>>
 {
     private readonly IEditionCategoryRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -23,7 +24,8 @@ public sealed class CreateEditionCategoryCommandHandler : IRequestHandler<Create
         IEditionCategoryRepository repository,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -31,7 +33,10 @@ public sealed class CreateEditionCategoryCommandHandler : IRequestHandler<Create
         _l = localizer;
     }
 
-    public async Task<Result<string>> Handle(CreateEditionCategoryCommand request, CancellationToken ct)
+    public async Task<Result<string>> Handle(
+        CreateEditionCategoryCommand request,
+        CancellationToken ct
+    )
     {
         var slug = request.Name.Trim().ToLowerInvariant();
 
@@ -49,7 +54,7 @@ public sealed class CreateEditionCategoryCommandHandler : IRequestHandler<Create
             Description = request.Description?.Trim(),
             SortOrder = request.SortOrder,
             IsSystem = false,
-            IsActive = true
+            IsActive = true,
         };
 
         await _repository.AddAsync(category, ct);

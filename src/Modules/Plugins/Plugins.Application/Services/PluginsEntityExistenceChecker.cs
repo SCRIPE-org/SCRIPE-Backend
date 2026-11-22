@@ -21,9 +21,15 @@ public sealed class PluginsEntityExistenceChecker(
     IPluginDefinitionRepository definitions
 ) : IEntityExistenceChecker
 {
-    public IReadOnlyList<string> HandledKeys { get; } = ["plugins.installation", "plugins.definition"];
+    public IReadOnlyList<string> HandledKeys { get; } =
+    ["plugins.installation", "plugins.definition"];
 
-    public async Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct)
+    public async Task<bool> ExistsAsync(
+        string entityTypeKey,
+        Guid entityId,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         return entityTypeKey switch
         {
@@ -34,7 +40,11 @@ public sealed class PluginsEntityExistenceChecker(
     }
 
     public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
-        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct)
+        string entityTypeKey,
+        IReadOnlyCollection<Guid> entityIds,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         if (entityIds.Count == 0)
         {
@@ -43,10 +53,14 @@ public sealed class PluginsEntityExistenceChecker(
 
         IReadOnlyList<Guid> found = entityTypeKey switch
         {
-            "plugins.installation" => (await installations.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
+            "plugins.installation" => (
+                await installations.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
             "plugins.definition" => (await definitions.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
+                .Select(e => e.Id)
+                .ToList(),
             _ => [],
         };
 

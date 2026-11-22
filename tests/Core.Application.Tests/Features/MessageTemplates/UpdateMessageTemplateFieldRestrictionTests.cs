@@ -1,3 +1,4 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
@@ -6,7 +7,6 @@ using Core.Application.Features.MessageTemplates.Commands;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
-using AwesomeAssertions;
 using NSubstitute;
 
 namespace Core.Application.Tests.Features.MessageTemplates;
@@ -25,7 +25,8 @@ namespace Core.Application.Tests.Features.MessageTemplates;
 /// </summary>
 public sealed class UpdateMessageTemplateFieldRestrictionTests
 {
-    private readonly IMessageTemplateRepository _repo = Substitute.For<IMessageTemplateRepository>();
+    private readonly IMessageTemplateRepository _repo =
+        Substitute.For<IMessageTemplateRepository>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -55,7 +56,12 @@ public sealed class UpdateMessageTemplateFieldRestrictionTests
         _currentUser.TenantId.Returns((Guid?)null);
         _currentUser.IsSuperAdmin.Returns(true);
 
-        _handler = new UpdateMessageTemplateCommandHandler(_repo, _unitOfWork, _idEncryption, _currentUser);
+        _handler = new UpdateMessageTemplateCommandHandler(
+            _repo,
+            _unitOfWork,
+            _idEncryption,
+            _currentUser
+        );
     }
 
     private static UpdateMessageTemplateCommand BuildCommand() =>
@@ -87,11 +93,14 @@ public sealed class UpdateMessageTemplateFieldRestrictionTests
     [Fact]
     public async Task Handle_NothingRestrictedOnMessageTemplates_BehavesExactlyAsBefore()
     {
-        var resolver = BuildResolver(/* nothing restricted */);
+        var resolver =
+            BuildResolver( /* nothing restricted */
+            );
         var behavior = BuildBehavior(resolver);
         var command = BuildCommand();
 
-        RequestHandlerDelegate<Result> next = () => _handler.Handle(command, CancellationToken.None);
+        RequestHandlerDelegate<Result> next = () =>
+            _handler.Handle(command, CancellationToken.None);
 
         var result = await behavior.Handle(command, next, CancellationToken.None);
 
@@ -135,7 +144,9 @@ public sealed class UpdateMessageTemplateFieldRestrictionTests
         var resolver = BuildResolver();
         resolver
             .GetRestrictedFieldsAsync("admins", Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new HashSet<string>(["Email"], StringComparer.OrdinalIgnoreCase)));
+            .Returns(
+                Task.FromResult(new HashSet<string>(["Email"], StringComparer.OrdinalIgnoreCase))
+            );
         var behavior = BuildBehavior(resolver);
         var command = BuildCommand();
 

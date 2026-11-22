@@ -1,5 +1,5 @@
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
+using AstraFlow.AspNetCore;
+using AstraFlow.OpenTelemetry;
 using Core.Infrastructure;
 using Core.Infrastructure.Observability;
 using Core.Infrastructure.Storage;
@@ -17,9 +17,10 @@ public static class CoreServiceRegistration
     /// </summary>
     public static void RegisterCoreServices(this WebApplicationBuilder builder)
     {
-        // Register API project generated handlers and metadata
-        builder.Services.AddAstraFlowGeneratedMediatorRegistrations();
-        builder.Services.AddAstraFlowGeneratedMapperMetadata();
+        // Generated mediator registrations and mapper metadata are added by
+        // AddCoreApplication after ModuleRegistration supplies this server role's
+        // active assembly markers. That keeps generated registrations complete and
+        // ensures AstraFlow diagnostics snapshots the final registrations.
 
         // Add Services (Serilog, Versioning, Controllers)
         builder.Services.AddInfrastructureServices(builder);
@@ -38,6 +39,18 @@ public static class CoreServiceRegistration
 
         // OpenTelemetry Observability (tracing, metrics, log correlation)
         builder.Services.AddScripeObservability(builder.Configuration);
+        builder.Services.AddAstraFlowOpenTelemetry(options =>
+        {
+            options.Enabled = true;
+            options.IncludeOperationTypeNames = false; // Protects against high-cardinality label explosion
+            options.IncludeExceptionTypeNames = false; // Keep exception type labels out of telemetry cardinality.
+        });
+        builder.Services.AddAstraFlowAspNetCore(options =>
+        {
+            options.DiagnosticsEndpointPath = "/diagnostics/astraflow/summary";
+            options.HealthSummaryPath = "/diagnostics/astraflow/health";
+            options.IncludeDiagnosticsFindings = false;
+        });
         builder.Services.AddCoreInfrastructure(builder.Configuration, builder.Environment);
 
         // Blob Storage Abstraction (Phase 10) — Local, Azure, S3 or MinIO by config

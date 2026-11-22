@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Interfaces;
@@ -11,7 +11,8 @@ namespace PartyKernel.Application.Commands;
 /// <summary>
 /// Handler for DeleteContactPointCommand
 /// </summary>
-public sealed class DeleteContactPointCommandHandler : IRequestHandler<DeleteContactPointCommand, Result>
+public sealed class DeleteContactPointCommandHandler
+    : IRequestHandler<DeleteContactPointCommand, Result>
 {
     private readonly IContactPointRepository _repository;
     private readonly IPartyKernelUnitOfWork _unitOfWork;
@@ -22,7 +23,8 @@ public sealed class DeleteContactPointCommandHandler : IRequestHandler<DeleteCon
         IContactPointRepository repository,
         IPartyKernelUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _unitOfWork = unitOfWork;

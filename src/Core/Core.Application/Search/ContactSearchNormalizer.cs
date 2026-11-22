@@ -16,12 +16,16 @@ public static class ContactSearchNormalizer
 {
     /// <summary>Version of the conservative email search-key rules.</summary>
     public const int CurrentEmailProfileVersion = 1;
+
     /// <summary>Version of the region-scoped phone digit-key rules.</summary>
     public const int CurrentPhoneProfileVersion = 1;
+
     /// <summary>Maximum accepted email input length in UTF-16 code units.</summary>
     public const int MaximumEmailLength = 320;
+
     /// <summary>Maximum accepted phone input length in UTF-16 code units.</summary>
     public const int MaximumPhoneLength = 64;
+
     /// <summary>Maximum decimal digits accepted in one phone search value.</summary>
     public const int MaximumPhoneDigits = 32;
 
@@ -37,8 +41,11 @@ public static class ContactSearchNormalizer
     public static bool TryNormalizeEmail(string? input, out NormalizedSearchEmail normalized)
     {
         normalized = default;
-        if (string.IsNullOrEmpty(input) || input.Length > MaximumEmailLength ||
-            !string.Equals(input, input.Trim(), StringComparison.Ordinal))
+        if (
+            string.IsNullOrEmpty(input)
+            || input.Length > MaximumEmailLength
+            || !string.Equals(input, input.Trim(), StringComparison.Ordinal)
+        )
         {
             return false;
         }
@@ -69,10 +76,20 @@ public static class ContactSearchNormalizer
             return false;
         }
 
-        if (asciiDomain.Length is 0 or > 253 || asciiDomain[^1] == '.' ||
-            asciiDomain.Split('.').Any(label => label.Length is 0 or > 63 ||
-                label[0] == '-' || label[^1] == '-' ||
-                label.Any(character => !char.IsAsciiLetterOrDigit(character) && character != '-')))
+        if (
+            asciiDomain.Length is 0 or > 253
+            || asciiDomain[^1] == '.'
+            || asciiDomain
+                .Split('.')
+                .Any(label =>
+                    label.Length is 0 or > 63
+                    || label[0] == '-'
+                    || label[^1] == '-'
+                    || label.Any(character =>
+                        !char.IsAsciiLetterOrDigit(character) && character != '-'
+                    )
+                )
+        )
         {
             return false;
         }
@@ -80,7 +97,8 @@ public static class ContactSearchNormalizer
         normalized = new NormalizedSearchEmail(
             CurrentEmailProfileVersion,
             localPart + "@" + asciiDomain,
-            localPart + "@" + unicodeDomain);
+            localPart + "@" + unicodeDomain
+        );
         return true;
     }
 
@@ -104,9 +122,11 @@ public static class ContactSearchNormalizer
         if (!string.IsNullOrWhiteSpace(regionCode))
         {
             var candidateRegion = regionCode.Trim();
-            if (candidateRegion.Length != 2 ||
-                !char.IsAsciiLetter(candidateRegion[0]) ||
-                !char.IsAsciiLetter(candidateRegion[1]))
+            if (
+                candidateRegion.Length != 2
+                || !char.IsAsciiLetter(candidateRegion[0])
+                || !char.IsAsciiLetter(candidateRegion[1])
+            )
             {
                 return NormalizedSearchPhone.Invalid;
             }
@@ -149,7 +169,12 @@ public static class ContactSearchNormalizer
                 continue;
             }
 
-            if (rune.Value == '+' && !hasSignificantCharacter && digits.Length == 0 && !hasInternationalPrefix)
+            if (
+                rune.Value == '+'
+                && !hasSignificantCharacter
+                && digits.Length == 0
+                && !hasInternationalPrefix
+            )
             {
                 hasInternationalPrefix = true;
                 continue;
@@ -170,7 +195,8 @@ public static class ContactSearchNormalizer
                 PhoneSearchNormalizationStatus.RegionRequired,
                 null,
                 null,
-                null);
+                null
+            );
         }
 
         var internationalPrefix = hasInternationalPrefix ? "+" : string.Empty;
@@ -179,13 +205,18 @@ public static class ContactSearchNormalizer
             PhoneSearchNormalizationStatus.RegionScopedDigits,
             region,
             $"{region}:{internationalPrefix}{digits}",
-            null);
+            null
+        );
     }
 
     private static bool IsSupportedLocalPart(string localPart)
     {
-        if (localPart.Length is 0 or > 64 || localPart[0] == '.' || localPart[^1] == '.' ||
-            localPart.Contains("..", StringComparison.Ordinal))
+        if (
+            localPart.Length is 0 or > 64
+            || localPart[0] == '.'
+            || localPart[^1] == '.'
+            || localPart.Contains("..", StringComparison.Ordinal)
+        )
         {
             return false;
         }
@@ -193,8 +224,13 @@ public static class ContactSearchNormalizer
         foreach (var rune in localPart.EnumerateRunes())
         {
             var category = Rune.GetUnicodeCategory(rune);
-            if (Rune.IsLetterOrDigit(rune) || category is UnicodeCategory.NonSpacingMark or
-                UnicodeCategory.SpacingCombiningMark || rune.Value is '.' or '_' or '%' or '+' or '-')
+            if (
+                Rune.IsLetterOrDigit(rune)
+                || category
+                    is UnicodeCategory.NonSpacingMark
+                        or UnicodeCategory.SpacingCombiningMark
+                || rune.Value is '.' or '_' or '%' or '+' or '-'
+            )
             {
                 continue;
             }
@@ -213,15 +249,18 @@ public static class ContactSearchNormalizer
 public readonly record struct NormalizedSearchEmail(
     int ProfileVersion,
     string SearchKey,
-    string UnicodeSearchKey);
+    string UnicodeSearchKey
+);
 
 /// <summary>Describes whether a phone value is safe to use as an exact region-scoped search key.</summary>
 public enum PhoneSearchNormalizationStatus
 {
     /// <summary>The input contains unsupported characters or exceeds its size limits.</summary>
     Invalid = 0,
+
     /// <summary>No explicit region was supplied, so the digits cannot be searched safely.</summary>
     RegionRequired = 1,
+
     /// <summary>An explicit region scopes the formatting-only digit key; E.164 remains unverified.</summary>
     RegionScopedDigits = 2,
 }
@@ -237,13 +276,16 @@ public readonly record struct NormalizedSearchPhone(
     PhoneSearchNormalizationStatus Status,
     string? RegionCode,
     string? SearchKey,
-    string? E164)
+    string? E164
+)
 {
     /// <summary>Creates the fail-closed result for unsupported or unbounded phone input.</summary>
-    public static NormalizedSearchPhone Invalid => new(
-        ContactSearchNormalizer.CurrentPhoneProfileVersion,
-        PhoneSearchNormalizationStatus.Invalid,
-        null,
-        null,
-        null);
+    public static NormalizedSearchPhone Invalid =>
+        new(
+            ContactSearchNormalizer.CurrentPhoneProfileVersion,
+            PhoneSearchNormalizationStatus.Invalid,
+            null,
+            null,
+            null
+        );
 }

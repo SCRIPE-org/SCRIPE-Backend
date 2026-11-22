@@ -14,8 +14,7 @@ public static class DependencyInjection
     /// <summary>
     /// Add Media Application services.
     /// </summary>
-    public static IServiceCollection AddMediaApplication(
-        this IServiceCollection services)
+    public static IServiceCollection AddMediaApplication(this IServiceCollection services)
     {
         // ── Entity-Type Registry (cross-module entity-type catalog) ────────────
         services.AddSingleton<IEntityTypeCatalog, MediaEntityTypeCatalog>();

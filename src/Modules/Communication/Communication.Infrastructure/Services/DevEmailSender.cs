@@ -39,6 +39,17 @@ public sealed class DevEmailSender : IEmailSender
         return SendEmailAsync(recipient, subject, body, null, null, null, cancellationToken);
     }
 
+    /// <summary>
+    /// Logs a development email message after sanitizing CR/LF sequences from recipient and subject headers.
+    /// </summary>
+    /// <param name="recipient">Primary recipient email address.</param>
+    /// <param name="subject">Email subject header.</param>
+    /// <param name="body">HTML email body content.</param>
+    /// <param name="cc">Optional CC recipient addresses.</param>
+    /// <param name="bcc">Optional BCC recipient addresses.</param>
+    /// <param name="attachments">Optional binary file attachments.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A completed task.</returns>
     public Task SendEmailAsync(
         string recipient,
         string subject,
@@ -49,10 +60,12 @@ public sealed class DevEmailSender : IEmailSender
         CancellationToken cancellationToken = default
     )
     {
+        var safeRecipient = EmailHeaderSanitizer.SanitizeAddress(recipient);
+        var safeSubject = EmailHeaderSanitizer.Sanitize(subject);
         _logger.LogInformation(
             "[DEV EMAIL] To: {Recipient} | Subject: {Subject} | Role: {Role} | CC: {CcCount}, BCC: {BccCount}, Attachments: {AttCount}",
-            recipient,
-            subject,
+            safeRecipient,
+            safeSubject,
             _role,
             cc?.Count() ?? 0,
             bcc?.Count() ?? 0,

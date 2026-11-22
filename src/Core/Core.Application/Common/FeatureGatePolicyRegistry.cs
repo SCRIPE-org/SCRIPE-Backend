@@ -63,6 +63,7 @@ public static class FeatureGatePolicyRegistry
         "RevokeDeviceCommand",
         "RevokeRefreshTokenCommand",
         "RevokeSessionCommand",
+        "SendAccountDossierVerificationCommand",
         "SendEmailVerificationCommand",
         "SendPhoneVerificationCommand",
         "SendSignupOtpCommand",
@@ -70,12 +71,11 @@ public static class FeatureGatePolicyRegistry
         "SubmitContactSalesLeadCommand",
         "SubmitOnboardingAnswerCommand",
         "SwitchTenantContextCommand",
-        "SyncMyAccountCommand",
+        "SyncCurrentTenantConnectAccountCommand",
         "UpdateDeveloperProfileCommand",
-        "UpdateMyProfileCommand",
+        "UpdateAccountDossierCommand",
         "UserLoginCommand",
         "ValidatePromoCodeCommand",
-        "ValidateSetupTokenQuery",
         "ValidateTenantPromotionCodeCommand",
         "Verify2FACommand",
         "VerifyDeveloperCommand",
@@ -92,8 +92,38 @@ public static class FeatureGatePolicyRegistry
         "RejectQrSessionCommand",
         "RemovePasskeyCommand",
         "RenamePasskeyCommand",
+        "BiometricSudoVerifyCommand",
         "ResendAccountSetupEmailCommand",
-        "GetSetupAccountCustomFieldsQuery"
+        "LinkAdminExternalAccountCommand",
+        "InitiateAdminExternalLoginLinkCommand",
+        "UnlinkAdminExternalAccountCommand",
+        "LinkUserExternalAccountCommand",
+        "UnlinkUserExternalAccountCommand",
+        "UpsertAccountCredentialCommand",
+        "DeleteAccountCredentialCommand",
+        "UpdateAccountSecurityCommand",
+        "UpsertAccountDeviceCommand",
+        "DeleteAccountDeviceCommand",
+        "CreateAccountGovernanceActionCommand",
+        "RevokeAccountDelegationCommand",
+        "CreateInspectorPassCommand",
+        "UpdateAccountPrivacyCommand",
+        "ExportAccountPortabilityArchiveCommand",
+        "UpdateAccountPreferencesCommand",
+        "SetAdminWorkspaceEntryCommand",
+        "ResetAdminWorkspaceEntryCommand",
+        "UpdateAccountAccessibilityCommand",
+        "UpdateAccountAiCopilotCommand",
+        "UpdateAccountNotificationsCommand",
+        "CreateAccountPlanActionCommand",
+        "CreateAccountBillingItemCommand",
+        "CreateAccountIntegrationItemCommand",
+        "DeleteAccountIntegrationItemCommand",
+        "BeginSudoPasskeyCommand",
+        "VerifySudoCommand",
+        "LockSudoCommand",
+        "RollPersonalAccessTokenCommand",
+        "ForceChangePasswordCommand",
     };
 
     // Category D: Provider Webhook / Internal / Subcommands / Queries (Safe & Non-billable)
@@ -108,9 +138,7 @@ public static class FeatureGatePolicyRegistry
         "CancelEmailCommand",
         "ResendEmailCommand",
         "GetDeletedItemsQuery",
-        "CheckQrSessionStatusQuery",
-        "GetTenantDomainsQuery",
-        "GetDashboardPresetsQuery",
+        "CheckQrSessionStatusCommand",
         "ProcessChargeRefundedCommand",
         "ProcessCheckoutAsyncPaymentFailedCommand",
         "ProcessCheckoutExpiredCommand",
@@ -123,7 +151,7 @@ public static class FeatureGatePolicyRegistry
         "ProcessStripeCheckoutCompletedCommand",
         "ProcessSubscriptionDeletedCommand",
         "ProcessSubscriptionUpdatedCommand",
-        "ProcessTrialWillEndCommand"
+        "ProcessTrialWillEndCommand",
     };
 
     // Category E: Platform-Only Administration (System tenant lifecycle, edition, and extension registry commands)
@@ -135,6 +163,14 @@ public static class FeatureGatePolicyRegistry
         "DeleteTenantCommand",
         "ManageTenantSubscriptionCommand",
         "UpdateTenantSettingsCommand",
+        "UpdateCurrentTenantSettingsCommand",
+        "UpdateCurrentAdminSettingsCommand",
+        "UpdateSystemSettingsCommand",
+        "PublishTenantBrandingCommand",
+        "DiscardDraftBrandingCommand",
+        "ToggleSafeModeCommand",
+        "RollbackTenantSettingsCommand",
+        "ResetBrandingToDefaultCommand",
         "UploadTenantLogoCommand",
         "ConvertLeadToTenantCommand",
         "ConfigureTenantGatewayCommand",
@@ -146,7 +182,6 @@ public static class FeatureGatePolicyRegistry
         // regardless of feature flags — gating it could leave a partially-created,
         // subscription-less tenant unrecoverable if the flag were off.
         "RollbackTenantCreationCommand",
-
         // Lead Management (Internal CRM)
         "AddLeadNoteCommand",
         "AssignLeadCommand",
@@ -154,7 +189,6 @@ public static class FeatureGatePolicyRegistry
         "SendLeadEmailCommand",
         "UpdateLeadStatusCommand",
         "UpdateLeadStatusByEncryptedIdCommand",
-        
         // Edition & Billing Management
         "UpsertEditionCommand",
         "RetireEditionCommand",
@@ -174,7 +208,6 @@ public static class FeatureGatePolicyRegistry
         "ChangeCurrencyCommand",
         "SetEditionPricesCommand",
         "DirectApplyEditionFeaturesCommand",
-        
         // Feature Definition Management
         "CreateFeatureCommand",
         "UpdateFeatureCommand",
@@ -185,7 +218,6 @@ public static class FeatureGatePolicyRegistry
         "UpdateTenantFeatureDefinitionCommand",
         "DeleteTenantFeatureDefinitionCommand",
         "RemoveFeatureOverrideCommand",
-        
         // Plan & Promotion Management
         "CreateTenantPlanPromotionCommand",
         "UpdateTenantPlanPromotionCommand",
@@ -195,7 +227,6 @@ public static class FeatureGatePolicyRegistry
         "DeleteTenantPlanCommand",
         "PublishTenantPlanCommand",
         "ArchiveTenantPlanCommand",
-        
         // Theme & Branding Management
         "CreateThemeCommand",
         "UpdateThemeCommand",
@@ -205,14 +236,12 @@ public static class FeatureGatePolicyRegistry
         "ToggleThemeFavoriteCommand",
         "DuplicateThemeCommand",
         "ReorderThemesCommand",
-        
         // Workspace Management
         "CreateWorkspaceCommand",
         "UpdateWorkspaceCommand",
         "DeleteWorkspaceCommand",
         "ReorderWorkspacesCommand",
         "ToggleWorkspacePinCommand",
-        
         // Onboarding Management
         "CreateOnboardingQuestionCommand",
         "UpdateOnboardingQuestionCommand",
@@ -223,7 +252,6 @@ public static class FeatureGatePolicyRegistry
         "DeleteAnswerOptionCommand",
         "ReorderAnswerOptionsCommand",
         "UpdateAnswerOptionConditionsCommand",
-        
         // App Listings (Marketplace)
         "CreateAppCategoryCommand",
         "UpdateAppCategoryCommand",
@@ -236,14 +264,12 @@ public static class FeatureGatePolicyRegistry
         "FeatureAppListingCommand",
         "SetAppPricingCommand",
         "DeleteAppReviewCommand",
-        
         // Plugin Extension Management
         "InstallPluginCommand",
         "UninstallPluginCommand",
         "EnablePluginCommand",
         "DisablePluginCommand",
         "UpdatePluginSettingsCommand",
-        
         // Global Systems & Payouts (Platform Admin Only)
         "ExecutePayoutCommand",
         "RefreshExchangeRatesCommand",
@@ -252,7 +278,6 @@ public static class FeatureGatePolicyRegistry
         "UpdateMarketplaceCommissionRateCommand",
         "RetryCommissionInvoiceChargeCommand",
         "WaiveCommissionInvoiceCommand",
-        
         // Identity / Role / Group administrative boundaries
         "AssignRoleToAdminCommand",
         "RemoveRoleFromAdminCommand",
@@ -266,6 +291,8 @@ public static class FeatureGatePolicyRegistry
         "DeleteRoleCommand",
         "AssignPermissionsToRoleCommand",
         "RemovePermissionFromRoleCommand",
+        "UpsertRoleWorkspaceEntriesCommand",
+        "DeleteRoleWorkspaceEntryCommand",
         "BulkDeleteAllRolesCommand",
         "BulkDeleteRolesCommand",
         "CreateUserGroupCommand",
@@ -299,7 +326,6 @@ public static class FeatureGatePolicyRegistry
         "RemoveTenantDomainCommand",
         "SetPrimaryDomainCommand",
         "VerifyTenantDomainCommand",
-        
         // User & Workspace Management (Tenant Level Admin)
         "UpdateUserCommand",
         "DeleteUserCommand",
@@ -307,11 +333,9 @@ public static class FeatureGatePolicyRegistry
         "BulkDeleteUsersCommand",
         "BulkUpdateUsersStatusCommand",
         "SetAdminActiveCommand",
-        
         // Maintenance & Search Index Backfills
         "BackfillBranchSearchNamesCommand",
         "BackfillPartyLookupSearchTermsCommand",
-        
         // Subscription Billing lifecycle
         "SelfServiceSubscribeCommand",
         "RenewSubscriptionCommand",
@@ -325,7 +349,6 @@ public static class FeatureGatePolicyRegistry
         "RemoveOverrideCostCommand",
         "SetOverrideCostCommand",
         "TransferProtectionCommand",
-        
         // Onboarding Welcome Content & Logos
         "UpdateSignupWelcomeContentCommand",
         "SetSignupContentModeCommand",
@@ -345,7 +368,6 @@ public static class FeatureGatePolicyRegistry
         "BulkUpdateLeadStatusCommand",
         "ApplyDashboardPresetCommand",
         "DeleteDashboardPresetCommand",
-
         // Platform Key Management & Cryptography Administration
         "InitializeTenantEncryptionKeyCommand",
         "RotateTenantEncryptionKeyCommand",
@@ -354,7 +376,7 @@ public static class FeatureGatePolicyRegistry
         "CancelTenantRewrapMigrationCommand",
         "StartClusterRewrapMigrationCommand",
         "GrantOperationalScopeCommand",
-        "RevokeOperationalScopeCommand"
+        "RevokeOperationalScopeCommand",
     };
 
     // Category B: Handled at write boundary inside the handler (Numeric capacity features)
@@ -383,7 +405,7 @@ public static class FeatureGatePolicyRegistry
         "RequestRevisionsCommand",
         "SendInvoiceEmailCommand",
         "CreatePaymentLinkCommand",
-        "SubmitOnboardingAnswerCommand"
+        "SubmitOnboardingAnswerCommand",
     };
 
     // Venue guest-experience commands with explicit handler or safety policies:
@@ -397,7 +419,16 @@ public static class FeatureGatePolicyRegistry
         "ExchangeGuestSessionCommand",
         "GenerateGuestAccessCommand",
         "SendGuestLinkCommand",
-        "RevokeGuestAccessCommand"
+        "RevokeGuestAccessCommand",
+    };
+
+    // Identity account commands with explicit in-handler feature or security policies:
+    // - Deactivation is a Sudo-protected self-service security control available on every plan.
+    // - Personal-access-token updates enforce the Integrations.ApiKeys entitlement in the handler.
+    public static readonly HashSet<string> IdentityAccountPolicyCommands = new()
+    {
+        "DeactivateAccountCommand",
+        "UpdatePersonalAccessTokenCommand",
     };
 
     // Consolidated Set of all Excluded Command Names
@@ -410,6 +441,7 @@ public static class FeatureGatePolicyRegistry
         ExcludedCommandNames.UnionWith(PlatformAdministrationCommands);
         ExcludedCommandNames.UnionWith(NumericQuotaEnforcementCommands);
         ExcludedCommandNames.UnionWith(VenueGuestExperiencePolicyCommands);
+        ExcludedCommandNames.UnionWith(IdentityAccountPolicyCommands);
     }
 
     /// <summary>
@@ -417,6 +449,14 @@ public static class FeatureGatePolicyRegistry
     /// </summary>
     public static bool IsExcluded(Type type)
     {
+        if (
+            type.Namespace != null
+            && type.Namespace.StartsWith("CRM.Application", StringComparison.Ordinal)
+        )
+        {
+            return PublicAuthBootstrapCommands.Contains(type.Name);
+        }
+
         return ExcludedCommandNames.Contains(type.Name);
     }
 }

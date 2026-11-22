@@ -13,8 +13,10 @@ namespace Identity.Domain.Entities;
 /// </summary>
 public class ScopeGrant : AuditableEntity<Guid>
 {
+    /// <summary>Identifier of the administrator granted the permission scope override.</summary>
     public Guid AdminId { get; set; }
 
+    /// <summary>Identifier of the permission whose effective scope is overridden.</summary>
     public Guid PermissionId { get; set; }
 
     /// <summary>Effective scope granted: "own", "own_tenant", "hierarchy", "all_tenants".</summary>
@@ -22,22 +24,32 @@ public class ScopeGrant : AuditableEntity<Guid>
     [MaxLength(50)]
     public string Scope { get; set; } = null!;
 
+    /// <summary>Optional business justification for granting the scope override.</summary>
     [MaxLength(500)]
     public string? Reason { get; set; }
 
+    /// <summary>UTC timestamp when the grant became active.</summary>
     public DateTime GrantedAt { get; set; }
 
+    /// <summary>Optional UTC expiration timestamp of the grant.</summary>
     public DateTime? ExpiresAt { get; set; }
 
+    /// <summary>Identifier of the administrator who created this grant.</summary>
     public Guid GrantedByAdminId { get; set; }
 
+    /// <summary>Whether the grant has been revoked.</summary>
     public bool IsRevoked { get; set; }
 
+    /// <summary>UTC timestamp when the grant was revoked, if revoked.</summary>
     public DateTime? RevokedAt { get; set; }
 
+    /// <summary>Identifier of the administrator who revoked this grant, if revoked.</summary>
     public Guid? RevokedByAdminId { get; set; }
 
     // Navigation
+    /// <summary>Navigation property to the grantee administrator.</summary>
     public virtual Admin Admin { get; set; } = null!;
+
+    /// <summary>Navigation property to the overridden permission.</summary>
     public virtual Permission Permission { get; set; } = null!;
 }

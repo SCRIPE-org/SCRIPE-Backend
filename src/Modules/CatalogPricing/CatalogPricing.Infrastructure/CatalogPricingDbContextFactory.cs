@@ -1,5 +1,5 @@
-﻿using Core.Infrastructure.Database;
-using CatalogPricing.Infrastructure.Persistence;
+﻿using CatalogPricing.Infrastructure.Persistence;
+using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;
@@ -9,21 +9,24 @@ namespace CatalogPricing.Infrastructure;
 /// <summary>
 /// Base Design-time factory for CatalogPricing Module DbContexts.
 /// </summary>
-public abstract class BaseCatalogPricingDbContextFactory<TContext> : IDesignTimeDbContextFactory<TContext>
-            where TContext : DbContext
+public abstract class BaseCatalogPricingDbContextFactory<TContext>
+    : IDesignTimeDbContextFactory<TContext>
+    where TContext : DbContext
 {
     protected abstract string ProviderName { get; }
 
     public TContext CreateDbContext(string[] args)
     {
-        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
-        var isLocalOrDev = !environment.Equals("Production", StringComparison.OrdinalIgnoreCase) &&
-                           !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
+        var environment =
+            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
+        var isLocalOrDev =
+            !environment.Equals("Production", StringComparison.OrdinalIgnoreCase)
+            && !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
 
         var hostDir = FindHostDirectory();
         var builder = new ConfigurationBuilder()
             .SetBasePath(hostDir)
-            .AddJsonFile("appsettings.json", optional: false)
+            .AddJsonFile("appsettings.json", optional: true)
             .AddJsonFile($"appsettings.{environment}.json", optional: true);
 
         if (isLocalOrDev)
@@ -36,8 +39,10 @@ public abstract class BaseCatalogPricingDbContextFactory<TContext> : IDesignTime
 
             if (hasDevEnv || hasLocalEnv)
             {
-                if (hasDevEnv) builder.LoadDotEnvFile(hostDir, devEnvFile);
-                if (hasLocalEnv) builder.LoadDotEnvFile(hostDir, ".env.local");
+                if (hasDevEnv)
+                    builder.LoadDotEnvFile(hostDir, devEnvFile);
+                if (hasLocalEnv)
+                    builder.LoadDotEnvFile(hostDir, ".env.local");
             }
             else
             {
@@ -46,7 +51,8 @@ public abstract class BaseCatalogPricingDbContextFactory<TContext> : IDesignTime
         }
         else
         {
-            builder.LoadDotEnvFile(hostDir, ".env")
+            builder
+                .LoadDotEnvFile(hostDir, ".env")
                 .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
         }
 
@@ -57,7 +63,8 @@ public abstract class BaseCatalogPricingDbContextFactory<TContext> : IDesignTime
 
         if (string.IsNullOrEmpty(databaseOptions.ConnectionString))
         {
-            databaseOptions.ConnectionString = configuration.GetConnectionString("DefaultConnection") ?? "";
+            databaseOptions.ConnectionString =
+                configuration.GetConnectionString("DefaultConnection") ?? "";
         }
 
         var connectionString = databaseOptions.GetConnectionString("CatalogPricing");
@@ -68,7 +75,7 @@ public abstract class BaseCatalogPricingDbContextFactory<TContext> : IDesignTime
             {
                 "Oracle" => "Data Source=localhost;User Id=dummy;Password=dummy",
                 "PostgreSql" => "Host=localhost;Database=dummy",
-                _ => "Server=localhost;Database=dummy"
+                _ => "Server=localhost;Database=dummy",
             };
         }
 
@@ -86,12 +93,19 @@ public abstract class BaseCatalogPricingDbContextFactory<TContext> : IDesignTime
 
         ConfigureOptions(optionsBuilder, connectionString);
 
-        return (TContext)Activator.CreateInstance(typeof(TContext), optionsBuilder.Options, resolvedOptions,
-        null)!;
+        return (TContext)
+            Activator.CreateInstance(
+                typeof(TContext),
+                optionsBuilder.Options,
+                resolvedOptions,
+                null
+            )!;
     }
 
-    protected abstract void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string
-    connectionString);
+    protected abstract void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    );
 
     private static string FindHostDirectory()
     {
@@ -124,50 +138,69 @@ public abstract class BaseCatalogPricingDbContextFactory<TContext> : IDesignTime
 /// <summary>
 /// Represents the SqlServerCatalogPricingDbContextFactory type.
 /// </summary>
-public class SqlServerCatalogPricingDbContextFactory : BaseCatalogPricingDbContextFactory
-<SqlServerCatalogPricingDbContext>
+public class SqlServerCatalogPricingDbContextFactory
+    : BaseCatalogPricingDbContextFactory<SqlServerCatalogPricingDbContext>
 {
     protected override string ProviderName => DatabaseProvider.SqlServer.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string
-    connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseSqlServer(connectionString, o =>
-        o.MigrationsAssembly(typeof(SqlServerCatalogPricingDbContext).Assembly.GetName().Name));
+        optionsBuilder.UseSqlServer(
+            connectionString,
+            o =>
+                o.MigrationsAssembly(
+                    typeof(SqlServerCatalogPricingDbContext).Assembly.GetName().Name
+                )
+        );
     }
 }
 
 /// <summary>
 /// Represents the OracleCatalogPricingDbContextFactory type.
 /// </summary>
-public class OracleCatalogPricingDbContextFactory : BaseCatalogPricingDbContextFactory
-<OracleCatalogPricingDbContext>
+public class OracleCatalogPricingDbContextFactory
+    : BaseCatalogPricingDbContextFactory<OracleCatalogPricingDbContext>
 {
     protected override string ProviderName => DatabaseProvider.Oracle.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string
-    connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseOracle(connectionString, o =>
-        {
-            o.MigrationsAssembly(typeof(OracleCatalogPricingDbContext).Assembly.GetName().Name);
-            o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
-        });
+        optionsBuilder.UseOracle(
+            connectionString,
+            o =>
+            {
+                o.MigrationsAssembly(typeof(OracleCatalogPricingDbContext).Assembly.GetName().Name);
+                o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
+            }
+        );
     }
 }
 
 /// <summary>
 /// Represents the PostgreSqlCatalogPricingDbContextFactory type.
 /// </summary>
-public class PostgreSqlCatalogPricingDbContextFactory :
-BaseCatalogPricingDbContextFactory<PostgreSqlCatalogPricingDbContext>
+public class PostgreSqlCatalogPricingDbContextFactory
+    : BaseCatalogPricingDbContextFactory<PostgreSqlCatalogPricingDbContext>
 {
     protected override string ProviderName => DatabaseProvider.PostgreSql.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder,
-    string connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseNpgsql(connectionString, o =>
-        o.MigrationsAssembly(typeof(PostgreSqlCatalogPricingDbContext).Assembly.GetName().Name));
+        optionsBuilder.UseNpgsql(
+            connectionString,
+            o =>
+                o.MigrationsAssembly(
+                    typeof(PostgreSqlCatalogPricingDbContext).Assembly.GetName().Name
+                )
+        );
     }
 }

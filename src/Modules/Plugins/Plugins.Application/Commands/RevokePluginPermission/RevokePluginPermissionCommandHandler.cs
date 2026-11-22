@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Plugins.Application.Abstractions;
-using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.RevokePluginPermission;
 
@@ -22,8 +22,9 @@ public sealed class RevokePluginPermissionCommandHandler(
         if (installation.TenantId != request.TenantId)
             return Result.Failure(Error.Forbidden("Access denied"));
 
-        var grant = installation.PermissionGrants
-            .FirstOrDefault(g => g.Permission == request.Permission);
+        var grant = installation.PermissionGrants.FirstOrDefault(g =>
+            g.Permission == request.Permission
+        );
 
         if (grant is null)
             return Result.Success();

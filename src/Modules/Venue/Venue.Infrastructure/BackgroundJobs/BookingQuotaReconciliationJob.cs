@@ -45,6 +45,7 @@ public class BookingQuotaReconciliationJob(
 
     private const string QuotaResourceType = QuotaResourceTypes.Reservation;
 
+    /// <inheritdoc />
     public string JobId => "resource-scheduling-booking-quota-reconciliation";
 
     /// <summary>
@@ -60,6 +61,10 @@ public class BookingQuotaReconciliationJob(
     /// </summary>
     public string CronExpression => "0 * * * *";
 
+    /// <summary>
+    /// Recomputes monthly used and active reserved reservation counts per tenant and reconciles Entitlements counters.
+    /// </summary>
+    /// <param name="ct">Cancellation token.</param>
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
         var (periodStartUtc, periodEndUtc) = CurrentUtcCalendarMonth(clock.UtcNow);
@@ -69,7 +74,8 @@ public class BookingQuotaReconciliationJob(
         {
             logger.LogInformation(
                 "BookingQuotaReconciliationJob: no tenant activity for period {PeriodStart:O} — nothing to reconcile.",
-                periodStartUtc);
+                periodStartUtc
+            );
             return;
         }
 
@@ -84,19 +90,34 @@ public class BookingQuotaReconciliationJob(
             try
             {
                 var used = await historyRepository.CountTransitionsForTenantAsync(
-                    tenantId, ConfirmationTransitionCode, periodStartUtc, periodEndUtc, ct);
+                    tenantId,
+                    ConfirmationTransitionCode,
+                    periodStartUtc,
+                    periodEndUtc,
+                    ct
+                );
                 var reserved = await holdRepository.CountActiveForTenantAsync(tenantId, ct);
 
                 var applied = await quotaCounterService.ReconcileAsync(
-                    tenantId, QuotaResourceType, used, reserved, periodStartUtc, ct);
+                    tenantId,
+                    QuotaResourceType,
+                    used,
+                    reserved,
+                    periodStartUtc,
+                    ct
+                );
 
                 if (applied)
                 {
                     reconciled++;
                     logger.LogInformation(
-                        "BookingQuotaReconciliationJob: tenant {TenantId} reconciled for period {PeriodStart:O} — " +
-                        "Used={Used}, Reserved={Reserved}.",
-                        tenantId, periodStartUtc, used, reserved);
+                        "BookingQuotaReconciliationJob: tenant {TenantId} reconciled for period {PeriodStart:O} — "
+                            + "Used={Used}, Reserved={Reserved}.",
+                        tenantId,
+                        periodStartUtc,
+                        used,
+                        reserved
+                    );
                 }
                 else
                 {
@@ -105,10 +126,14 @@ public class BookingQuotaReconciliationJob(
                     // latter is retried from a fresh source count on the next sweep.
                     skipped++;
                     logger.LogDebug(
-                        "BookingQuotaReconciliationJob: tenant {TenantId} not reconciled for period {PeriodStart:O} " +
-                        "(no counter provisioned, newer period anchored, or concurrent counter activity). " +
-                        "Used={Used}, Reserved={Reserved}.",
-                        tenantId, periodStartUtc, used, reserved);
+                        "BookingQuotaReconciliationJob: tenant {TenantId} not reconciled for period {PeriodStart:O} "
+                            + "(no counter provisioned, newer period anchored, or concurrent counter activity). "
+                            + "Used={Used}, Reserved={Reserved}.",
+                        tenantId,
+                        periodStartUtc,
+                        used,
+                        reserved
+                    );
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -116,16 +141,23 @@ public class BookingQuotaReconciliationJob(
                 failed++;
                 logger.LogError(
                     ex,
-                    "BookingQuotaReconciliationJob: tenant {TenantId} failed to reconcile for period {PeriodStart:O}. " +
-                    "Its quota counter remains as it was; the next sweep will retry. Continuing with the remaining tenants.",
-                    tenantId, periodStartUtc);
+                    "BookingQuotaReconciliationJob: tenant {TenantId} failed to reconcile for period {PeriodStart:O}. "
+                        + "Its quota counter remains as it was; the next sweep will retry. Continuing with the remaining tenants.",
+                    tenantId,
+                    periodStartUtc
+                );
             }
         }
 
         logger.LogInformation(
-            "BookingQuotaReconciliationJob: period {PeriodStart:O} — tenants={TenantCount} reconciled={Reconciled} " +
-            "skipped={Skipped} failed={Failed}.",
-            periodStartUtc, tenantIds.Count, reconciled, skipped, failed);
+            "BookingQuotaReconciliationJob: period {PeriodStart:O} — tenants={TenantCount} reconciled={Reconciled} "
+                + "skipped={Skipped} failed={Failed}.",
+            periodStartUtc,
+            tenantIds.Count,
+            reconciled,
+            skipped,
+            failed
+        );
     }
 
     /// <summary>

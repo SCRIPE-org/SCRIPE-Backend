@@ -18,7 +18,12 @@ public interface IEntityExistenceChecker
     /// provided, also requires the row to belong to that tenant (checker-defined
     /// whether a tenant-less/global row counts as a match).
     /// </summary>
-    Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct);
+    Task<bool> ExistsAsync(
+        string entityTypeKey,
+        Guid entityId,
+        Guid? tenantId,
+        CancellationToken ct
+    );
 
     /// <summary>
     /// Batched form of <see cref="ExistsAsync"/>: returns the subset of
@@ -29,7 +34,11 @@ public interface IEntityExistenceChecker
     /// operations over the same request-scoped DbContext.
     /// </summary>
     Task<IReadOnlySet<Guid>> ExistsBatchAsync(
-        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct);
+        string entityTypeKey,
+        IReadOnlyCollection<Guid> entityIds,
+        Guid? tenantId,
+        CancellationToken ct
+    );
 }
 
 /// <summary>
@@ -42,7 +51,12 @@ public interface IEntityExistenceChecker
 /// </summary>
 public interface IEntityExistenceRegistry
 {
-    Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct);
+    Task<bool> ExistsAsync(
+        string entityTypeKey,
+        Guid entityId,
+        Guid? tenantId,
+        CancellationToken ct
+    );
 
     /// <summary>
     /// Whether any registered <see cref="IEntityExistenceChecker"/> handles this key at all.
@@ -59,5 +73,9 @@ public interface IEntityExistenceRegistry
 
     /// <summary>Batched form of <see cref="ExistsAsync"/> — see <see cref="IEntityExistenceChecker.ExistsBatchAsync"/>.</summary>
     Task<IReadOnlySet<Guid>> ExistsBatchAsync(
-        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct);
+        string entityTypeKey,
+        IReadOnlyCollection<Guid> entityIds,
+        Guid? tenantId,
+        CancellationToken ct
+    );
 }

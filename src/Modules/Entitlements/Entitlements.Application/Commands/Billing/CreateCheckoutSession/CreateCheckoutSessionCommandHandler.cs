@@ -1,14 +1,15 @@
-using Entitlements.Application.Commands.Billing.CreateCheckoutSession;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using Core.Application.Helpers;
-using AstraFlow.Mediator;
 using Core.Application.Settings;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Billing.CreateCheckoutSession;
 using Entitlements.Application.Constants;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -41,6 +42,8 @@ public sealed class CreateCheckoutSessionCommandHandler
     private readonly IEmailSender _emailSender;
     private readonly BrandingSettings _branding;
     private readonly ILogger<CreateCheckoutSessionCommandHandler> _logger;
+    private readonly IEditionRepository? _editionRepo;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public CreateCheckoutSessionCommandHandler(
         IPaymentGatewayResolver gatewayResolver,
@@ -51,7 +54,10 @@ public sealed class CreateCheckoutSessionCommandHandler
         IQrCodeService qrCodeService,
         IEmailSender emailSender,
         IOptions<BrandingSettings> branding,
-        ILogger<CreateCheckoutSessionCommandHandler> logger)
+        ILogger<CreateCheckoutSessionCommandHandler> logger,
+        IEditionRepository? editionRepo = null,
+        ITenantInfoResolver? tenantInfoResolver = null
+    )
     {
         _gatewayResolver = gatewayResolver;
         _subscriptionRepo = subscriptionRepo;
@@ -62,22 +68,46 @@ public sealed class CreateCheckoutSessionCommandHandler
         _emailSender = emailSender;
         _branding = branding.Value;
         _logger = logger;
+        _editionRepo = editionRepo;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result<CheckoutSessionResponse>> Handle(
         CreateCheckoutSessionCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         // ── Step 1: Decrypt IDs ─────────────────────────────────────────────
         var tenantId = _idEncryption.TryDecrypt(request.TenantId);
         if (tenantId == null)
             return Result.Failure<CheckoutSessionResponse>(
-                Error.Validation("Billing.InvalidTenantId", "Invalid tenant ID"));
+                Error.Validation("Billing.InvalidTenantId", "Invalid tenant ID")
+            );
 
         var editionId = _idEncryption.TryDecrypt(request.EditionId);
         if (editionId == null)
             return Result.Failure<CheckoutSessionResponse>(
-                Error.Validation("Billing.InvalidEditionId", "Invalid edition ID"));
+                Error.Validation("Billing.InvalidEditionId", "Invalid edition ID")
+            );
+
+        if (
+            await InternalProtectionGuard.IsInternalTenantAsync(
+                tenantId.Value,
+                _tenantInfoResolver,
+                ct
+            )
+        )
+            return InternalProtectionGuard.ForbiddenInternalSubscription();
+
+        if (_editionRepo is not null)
+        {
+            var edition = await _editionRepo.GetByIdAsync(editionId.Value, ct);
+            if (edition is { IsInternal: true })
+                return Error.Forbidden(
+                    Core.Application.Localization.ErrorCodes.Forbidden,
+                    "Internal company editions cannot be used for checkout sessions."
+                );
+        }
 
         // ── Step 2: Find the subscription ───────────────────────────────────
         var subscriptions = await _subscriptionRepo.GetAllForTenantAsync(tenantId.Value, ct);
@@ -90,18 +120,28 @@ public sealed class CreateCheckoutSessionCommandHandler
         if (subscription == null)
         {
             return Result.Failure<CheckoutSessionResponse>(
-                Error.NotFound("Billing.NoPendingSubscription",
-                    "No pending subscription found for this edition. Assign an edition first."));
+                Error.NotFound(
+                    "Billing.NoPendingSubscription",
+                    "No pending subscription found for this edition. Assign an edition first."
+                )
+            );
         }
 
         // ── Step 3: Resolve billing cycle and currency ──────────────────────
         if (!Enum.TryParse<SubscriptionType>(request.SubscriptionType, true, out var subType))
             return Result.Failure<CheckoutSessionResponse>(
-                Error.Validation("Billing.InvalidSubscriptionType",
-                    "SubscriptionType must be Monthly, Yearly, or Lifetime"));
+                Error.Validation(
+                    "Billing.InvalidSubscriptionType",
+                    "SubscriptionType must be Monthly, Yearly, or Lifetime"
+                )
+            );
 
         var billingCycle = BillingCycleHelper.ToBillingCycle(subType);
-        var currency = Enum.TryParse<Currency>(request.Currency ?? "USD", true, out var parsedCurrency)
+        var currency = Enum.TryParse<Currency>(
+            request.Currency ?? "USD",
+            true,
+            out var parsedCurrency
+        )
             ? parsedCurrency
             : Currency.USD;
 
@@ -122,12 +162,20 @@ public sealed class CreateCheckoutSessionCommandHandler
         else
         {
             // Fallback: look up the raw edition price (no promo applied)
-            var editionPrice = await _priceRepo.GetAsync(editionId.Value, currency, billingCycle, ct);
+            var editionPrice = await _priceRepo.GetAsync(
+                editionId.Value,
+                currency,
+                billingCycle,
+                ct
+            );
             if (editionPrice == null)
             {
                 return Result.Failure<CheckoutSessionResponse>(
-                    Error.NotFound("Billing.EditionPriceNotFound",
-                        $"No pricing configured for edition {editionId.Value} / {currency} / {billingCycle}"));
+                    Error.NotFound(
+                        "Billing.EditionPriceNotFound",
+                        $"No pricing configured for edition {editionId.Value} / {currency} / {billingCycle}"
+                    )
+                );
             }
             checkoutAmount = editionPrice.Amount;
         }
@@ -140,7 +188,7 @@ public sealed class CreateCheckoutSessionCommandHandler
             BillingCycle.Monthly => "month",
             BillingCycle.Yearly => "year",
             BillingCycle.Lifetime => "lifetime",
-            _ => "month"
+            _ => "month",
         };
 
         // ── Step 6: Build checkout request ──────────────────────────────────
@@ -148,7 +196,12 @@ public sealed class CreateCheckoutSessionCommandHandler
         Guid editionPriceId = Guid.Empty;
         try
         {
-            var priceForCache = await _priceRepo.GetAsync(editionId.Value, currency, billingCycle, ct);
+            var priceForCache = await _priceRepo.GetAsync(
+                editionId.Value,
+                currency,
+                billingCycle,
+                ct
+            );
             editionPriceId = priceForCache?.Id ?? Guid.Empty;
         }
         catch
@@ -162,16 +215,20 @@ public sealed class CreateCheckoutSessionCommandHandler
             [StripeMetadataKeys.SubscriptionId(prefix)] = subscription.Id.ToString(),
             [StripeMetadataKeys.TenantId(prefix)] = tenantId.Value.ToString(),
             [StripeMetadataKeys.EditionId(prefix)] = editionId.Value.ToString(),
-            [StripeMetadataKeys.BillingCycle(prefix)] = billingCycle.ToString()
+            [StripeMetadataKeys.BillingCycle(prefix)] = billingCycle.ToString(),
         };
 
         // Include promotion audit trail in Stripe metadata
         if (subscription.PromotionDiscount > 0)
         {
-            metadata[StripeMetadataKeys.OriginalAmount(prefix)] = subscription.BaseAmount.ToString("F2");
-            metadata[StripeMetadataKeys.DiscountAmount(prefix)] = subscription.PromotionDiscount.ToString("F2");
+            metadata[StripeMetadataKeys.OriginalAmount(prefix)] = subscription.BaseAmount.ToString(
+                "F2"
+            );
+            metadata[StripeMetadataKeys.DiscountAmount(prefix)] =
+                subscription.PromotionDiscount.ToString("F2");
             if (!string.IsNullOrEmpty(subscription.AppliedPromotionName))
-                metadata[StripeMetadataKeys.PromotionName(prefix)] = subscription.AppliedPromotionName;
+                metadata[StripeMetadataKeys.PromotionName(prefix)] =
+                    subscription.AppliedPromotionName;
         }
 
         var checkoutRequest = new CheckoutRequest
@@ -184,14 +241,18 @@ public sealed class CreateCheckoutSessionCommandHandler
             AmountInSmallestUnit = amountInSmallestUnit,
             Currency = currency.ToString().ToLowerInvariant(),
             BillingInterval = billingInterval,
-            CustomerEmail = string.IsNullOrWhiteSpace(request.SendToEmail) ? null : request.SendToEmail.Trim(),
+            CustomerEmail = string.IsNullOrWhiteSpace(request.SendToEmail)
+                ? null
+                : request.SendToEmail.Trim(),
             CustomerName = request.TenantName ?? string.Empty,
             GatewayCustomerId = subscription.GatewayCustomerId,
             PromotionCode = request.PromoCode,
             SuccessUrl = request.SuccessUrl,
             CancelUrl = request.CancelUrl,
-            IdempotencyKey = $"tenant-checkout-{subscription.Id:N}",
-            Metadata = metadata
+            IdempotencyKey = !string.IsNullOrWhiteSpace(request.IdempotencyKey)
+                ? request.IdempotencyKey.Trim()
+                : $"tenant-checkout-{subscription.Id:N}",
+            Metadata = metadata,
         };
 
         // Priority: explicit override > tenant default (which handles tenant override → global default)
@@ -206,19 +267,50 @@ public sealed class CreateCheckoutSessionCommandHandler
             gateway = await _gatewayResolver.ResolveForTenantAsync(tenantId.Value, ct);
         }
 
+        var previousCheckoutSessionId = subscription.GatewayCheckoutSessionId;
         var result = await gateway.CreateCheckoutSessionAsync(checkoutRequest, ct);
 
-        // ── Step 8: Store customer ID if returned ───────────────────────────
-        if (!string.IsNullOrEmpty(result.GatewayCustomerId)
-            && string.IsNullOrEmpty(subscription.GatewayCustomerId))
+        var isReplay =
+            !string.IsNullOrWhiteSpace(request.IdempotencyKey)
+            && !string.IsNullOrWhiteSpace(previousCheckoutSessionId)
+            && string.Equals(previousCheckoutSessionId, result.SessionId, StringComparison.Ordinal);
+
+        // ── Step 8: Store customer ID and session ID if returned ────────────
+        var subscriptionUpdated = false;
+        if (
+            !string.IsNullOrEmpty(result.GatewayCustomerId)
+            && string.IsNullOrEmpty(subscription.GatewayCustomerId)
+        )
         {
             subscription.GatewayCustomerId = result.GatewayCustomerId;
+            subscriptionUpdated = true;
+        }
+
+        if (
+            !string.IsNullOrWhiteSpace(result.SessionId)
+            && !string.Equals(
+                subscription.GatewayCheckoutSessionId,
+                result.SessionId,
+                StringComparison.Ordinal
+            )
+        )
+        {
+            subscription.GatewayCheckoutSessionId = result.SessionId;
+            subscriptionUpdated = true;
+        }
+
+        if (subscriptionUpdated)
+        {
             await _unitOfWork.SaveChangesAsync(ct);
         }
 
         _logger.LogInformation(
-            "Checkout session created for Tenant {TenantId}, Edition {EditionId}: {SessionId}",
-            tenantId.Value, editionId.Value, result.SessionId);
+            "Checkout session created for Tenant {TenantId}, Edition {EditionId}: {SessionId} (Replay: {IsReplay})",
+            tenantId.Value,
+            editionId.Value,
+            result.SessionId,
+            isReplay
+        );
 
         // ── Step 9: Generate QR code if requested ───────────────────────────
         string? qrCodeBase64 = null;
@@ -227,18 +319,25 @@ public sealed class CreateCheckoutSessionCommandHandler
             try
             {
                 qrCodeBase64 = _qrCodeService.GenerateDataUri(result.Url);
-                _logger.LogInformation("QR code generated for checkout session {SessionId}", result.SessionId);
+                _logger.LogInformation(
+                    "QR code generated for checkout session {SessionId}",
+                    result.SessionId
+                );
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Failed to generate QR code for session {SessionId}", result.SessionId);
+                _logger.LogWarning(
+                    ex,
+                    "Failed to generate QR code for session {SessionId}",
+                    result.SessionId
+                );
                 // Non-critical — continue without QR
             }
         }
 
-        // ── Step 10: Send payment link email if requested ───────────────────
+        // ── Step 10: Send payment link email if requested (skip on replay) ──
         bool emailSent = false;
-        if (!string.IsNullOrWhiteSpace(request.SendToEmail))
+        if (!isReplay && !string.IsNullOrWhiteSpace(request.SendToEmail))
         {
             try
             {
@@ -259,28 +358,39 @@ public sealed class CreateCheckoutSessionCommandHandler
                     templateData["QrCodeDataUri"] = qrCodeBase64;
                 }
 
-                await _emailSender.ForRole(EmailSenderRole.Billing).SendTemplatedEmailAsync(
-                    request.SendToEmail.Trim(),
-                    "PaymentLink",
-                    templateData,
-                    ct
-                );
+                await _emailSender
+                    .ForRole(EmailSenderRole.Billing)
+                    .SendTemplatedEmailAsync(
+                        request.SendToEmail.Trim(),
+                        "PaymentLink",
+                        templateData,
+                        ct
+                    );
 
                 emailSent = true;
                 _logger.LogInformation(
                     "Payment link email sent for checkout session {SessionId}",
-                    result.SessionId);
+                    result.SessionId
+                );
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex,
+                _logger.LogWarning(
+                    ex,
                     "Failed to send payment link email for checkout session {SessionId}",
-                    result.SessionId);
+                    result.SessionId
+                );
                 // Non-critical — continue without email
             }
         }
 
-        return Result.Success<CheckoutSessionResponse>(
-            new CheckoutSessionResponse(result.SessionId, result.Url, qrCodeBase64, emailSent, result.ExpiresAt));
+        var response = new CheckoutSessionResponse(
+            result.SessionId,
+            result.Url,
+            qrCodeBase64,
+            emailSent,
+            result.ExpiresAt
+        );
+        return isReplay ? Result.Replay(response) : Result.Success(response);
     }
 }

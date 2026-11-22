@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Entities;
@@ -13,7 +13,8 @@ namespace PartyKernel.Application.Commands;
 /// <summary>
 /// Creates a tenant-owned Organization Party and profile with one relational SaveChanges transaction.
 /// </summary>
-public sealed class CreateOrganizationCommandHandler : IRequestHandler<CreateOrganizationCommand, Result<Guid>>
+public sealed class CreateOrganizationCommandHandler
+    : IRequestHandler<CreateOrganizationCommand, Result<Guid>>
 {
     private readonly IPartyRepository _parties;
     private readonly IPartyOrganizationRepository _organizations;
@@ -25,6 +26,7 @@ public sealed class CreateOrganizationCommandHandler : IRequestHandler<CreateOrg
     private readonly IAdminReader? _adminReader;
     private readonly IUserReader? _userReader;
     private readonly ILocalizer? _localizer;
+    private readonly IQuotaCounterService? _quotaCounterService;
 
     public CreateOrganizationCommandHandler(
         IPartyRepository parties,
@@ -36,7 +38,9 @@ public sealed class CreateOrganizationCommandHandler : IRequestHandler<CreateOrg
         IFeatureChecker featureChecker,
         IAdminReader? adminReader = null,
         IUserReader? userReader = null,
-        ILocalizer? localizer = null)
+        ILocalizer? localizer = null,
+        IQuotaCounterService? quotaCounterService = null
+    )
     {
         _parties = parties;
         _organizations = organizations;
@@ -48,6 +52,7 @@ public sealed class CreateOrganizationCommandHandler : IRequestHandler<CreateOrg
         _adminReader = adminReader;
         _userReader = userReader;
         _localizer = localizer;
+        _quotaCounterService = quotaCounterService;
     }
 
     public async Task<Result<Guid>> Handle(CreateOrganizationCommand request, CancellationToken ct)
@@ -64,8 +69,11 @@ public sealed class CreateOrganizationCommandHandler : IRequestHandler<CreateOrg
             if (existing is not null)
             {
                 return existing.RequestHash == request.RequestHash
-                    ? existing.PartyId
-                    : Error.Conflict(ErrorCodes.AlreadyExists, "Idempotency-Key was already used for a different request.");
+                    ? Result.Replay(existing.PartyId)
+                    : Error.Conflict(
+                        ErrorCodes.AlreadyExists,
+                        "Idempotency-Key was already used for a different request."
+                    );
             }
         }
 
@@ -81,10 +89,17 @@ public sealed class CreateOrganizationCommandHandler : IRequestHandler<CreateOrg
             return linkedUserError;
         }
 
-        var maxParties = await _featureChecker.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", ct);
+        var maxParties = await _featureChecker.GetLimitAsync(
+            tenantId,
+            "PartyKernel.Parties.MaxPerTenant",
+            ct
+        );
         if (!await _partyUsage.TryReserveAsync(tenantId, maxParties, ct))
         {
-            return Error.Validation(ErrorCodes.QuotaExceeded, $"Maximum party profiles limit reached ({maxParties}).");
+            return Error.Validation(
+                ErrorCodes.QuotaExceeded,
+                $"Maximum party profiles limit reached ({maxParties})."
+            );
         }
 
         var partyId = Guid.NewGuid();
@@ -93,16 +108,18 @@ public sealed class CreateOrganizationCommandHandler : IRequestHandler<CreateOrg
             Id = partyId,
             TenantId = tenantId,
             Type = PartyType.Organization,
-            DisplayName = string.IsNullOrWhiteSpace(request.DisplayName) ? request.LegalName : request.DisplayName,
+            DisplayName = string.IsNullOrWhiteSpace(request.DisplayName)
+                ? request.LegalName
+                : request.DisplayName,
             LinkedAdminId = request.LinkedAdminId,
-            LinkedUserId = request.LinkedUserId
+            LinkedUserId = request.LinkedUserId,
         };
         var organization = new PartyOrganization
         {
             TenantId = tenantId,
             PartyId = partyId,
             LegalName = request.LegalName,
-            TaxId = string.IsNullOrWhiteSpace(request.TaxId) ? null : request.TaxId.Trim()
+            TaxId = string.IsNullOrWhiteSpace(request.TaxId) ? null : request.TaxId.Trim(),
         };
         PartyOrganizationCreateReceipt? receipt = null;
         if (request.KeyHash is not null)
@@ -112,7 +129,7 @@ public sealed class CreateOrganizationCommandHandler : IRequestHandler<CreateOrg
                 TenantId = tenantId,
                 KeyHash = request.KeyHash,
                 RequestHash = request.RequestHash,
-                PartyId = partyId
+                PartyId = partyId,
             };
         }
 
@@ -134,12 +151,19 @@ public sealed class CreateOrganizationCommandHandler : IRequestHandler<CreateOrg
             // from the durable tenant-scoped row; unrelated persistence failures still propagate.
             if (request.KeyHash is not null && !ct.IsCancellationRequested)
             {
-                var winner = await _receipts.FindAsync(tenantId, request.KeyHash, CancellationToken.None);
+                var winner = await _receipts.FindAsync(
+                    tenantId,
+                    request.KeyHash,
+                    CancellationToken.None
+                );
                 if (winner is not null)
                 {
                     return winner.RequestHash == request.RequestHash
-                        ? winner.PartyId
-                        : Error.Conflict(ErrorCodes.AlreadyExists, "Idempotency-Key was already used for a different request.");
+                        ? Result.Replay(winner.PartyId)
+                        : Error.Conflict(
+                            ErrorCodes.AlreadyExists,
+                            "Idempotency-Key was already used for a different request."
+                        );
                 }
             }
 
@@ -154,20 +178,33 @@ public sealed class CreateOrganizationCommandHandler : IRequestHandler<CreateOrg
                 if (winner is not null)
                 {
                     return winner.RequestHash == request.RequestHash
-                        ? winner.PartyId
-                        : Error.Conflict(ErrorCodes.AlreadyExists, "Idempotency-Key was already used for a different request.");
+                        ? Result.Replay(winner.PartyId)
+                        : Error.Conflict(
+                            ErrorCodes.AlreadyExists,
+                            "Idempotency-Key was already used for a different request."
+                        );
                 }
             }
 
             return Error.Validation(
                 ErrorCodes.QuotaExceeded,
-                "The maximum party profiles limit was reached by a concurrent create.");
+                "The maximum party profiles limit was reached by a concurrent create."
+            );
+        }
+
+        if (_quotaCounterService is not null)
+        {
+            await _quotaCounterService.IncrementUsedAsync(tenantId, QuotaResourceTypes.Party, ct);
         }
 
         return party.Id;
     }
 
-    private async Task<Error?> ValidateLinkedAdminAsync(Guid tenantId, Guid? adminId, CancellationToken ct)
+    private async Task<Error?> ValidateLinkedAdminAsync(
+        Guid tenantId,
+        Guid? adminId,
+        CancellationToken ct
+    )
     {
         if (!adminId.HasValue)
         {
@@ -182,10 +219,17 @@ public sealed class CreateOrganizationCommandHandler : IRequestHandler<CreateOrg
         var result = await _adminReader.GetByIdAsync(tenantId, adminId.Value, ct);
         return result.IsSuccess
             ? null
-            : Error.NotFound(ErrorCodes.NotFound, _localizer?.NotFound("admin") ?? "The linked admin was not found.");
+            : Error.NotFound(
+                ErrorCodes.NotFound,
+                _localizer?.NotFound("admin") ?? "The linked admin was not found."
+            );
     }
 
-    private async Task<Error?> ValidateLinkedUserAsync(Guid tenantId, Guid? userId, CancellationToken ct)
+    private async Task<Error?> ValidateLinkedUserAsync(
+        Guid tenantId,
+        Guid? userId,
+        CancellationToken ct
+    )
     {
         if (!userId.HasValue)
         {
@@ -200,6 +244,9 @@ public sealed class CreateOrganizationCommandHandler : IRequestHandler<CreateOrg
         var result = await _userReader.GetByIdAsync(tenantId, userId.Value, ct);
         return result.IsSuccess
             ? null
-            : Error.NotFound(ErrorCodes.NotFound, _localizer?.NotFound("user") ?? "The linked user was not found.");
+            : Error.NotFound(
+                ErrorCodes.NotFound,
+                _localizer?.NotFound("user") ?? "The linked user was not found."
+            );
     }
 }

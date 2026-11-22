@@ -1,5 +1,5 @@
-using System.Text.RegularExpressions;
-using AwesomeAssertions;
+﻿using System.Text.RegularExpressions;
+using AstraFlow.Assertions;
 
 namespace Entitlements.Application.Tests;
 
@@ -14,22 +14,13 @@ namespace Entitlements.Application.Tests;
 /// already collapsed by the time the dictionary exists — so this test reads the .cs file
 /// as text instead.
 /// </summary>
-public sealed class EditionSeederDuplicateKeyRegressionTests
+public sealed partial class EditionSeederDuplicateKeyRegressionTests
 {
-    private static readonly Regex MethodDeclaration = new(
-        @"(?:public|private)\s+static\s+[\w<>,\.\?\[\]\s]+?\s+(Get\w+)\s*\(",
-        RegexOptions.Compiled
-    );
+    private static readonly Regex MethodDeclaration = MyRegex();
 
-    private static readonly Regex DictionaryStart = new(
-        @"Dictionary<\s*string\s*,\s*string\s*>\s*\{",
-        RegexOptions.Compiled
-    );
+    private static readonly Regex DictionaryStart = MyRegex1();
 
-    private static readonly Regex KeyAssignment = new(
-        @"\[\s*""((?:[^""\\]|\\.)+)""\s*\]\s*=",
-        RegexOptions.Compiled
-    );
+    private static readonly Regex KeyAssignment = MyRegex2();
 
     [Fact]
     public void FeatureValueDictionaries_MustNotContainDuplicateKeysWithinTheSameBlock()
@@ -61,14 +52,12 @@ public sealed class EditionSeederDuplicateKeyRegressionTests
             var openBraceIndex = dictMatch.Index + dictMatch.Length - 1;
             var closeBraceIndex = FindMatchingBrace(source, openBraceIndex);
 
-            var block = source.Substring(
-                openBraceIndex + 1,
-                closeBraceIndex - openBraceIndex - 1
-            );
+            var block = source.Substring(openBraceIndex + 1, closeBraceIndex - openBraceIndex - 1);
             var blockOffset = openBraceIndex + 1;
 
             var methodName =
-                methodMatches.LastOrDefault(m => m.Index < dictMatch.Index).Name ?? "<unknown method>";
+                methodMatches.LastOrDefault(m => m.Index < dictMatch.Index).Name
+                ?? "<unknown method>";
 
             var seen = new Dictionary<string, int>();
             foreach (Match keyMatch in KeyAssignment.Matches(block))
@@ -164,4 +153,16 @@ public sealed class EditionSeederDuplicateKeyRegressionTests
             "Unbalanced braces while scanning an EditionSeeder.cs dictionary-initializer block."
         );
     }
+
+    [GeneratedRegex(
+        @"(?:public|private)\s+static\s+[\w<>,\.\?\[\]\s]+?\s+(Get\w+)\s*\(",
+        RegexOptions.Compiled
+    )]
+    private static partial Regex MyRegex();
+
+    [GeneratedRegex(@"Dictionary<\s*string\s*,\s*string\s*>\s*\{", RegexOptions.Compiled)]
+    private static partial Regex MyRegex1();
+
+    [GeneratedRegex(@"\[\s*""((?:[^""\\]|\\.)+)""\s*\]\s*=", RegexOptions.Compiled)]
+    private static partial Regex MyRegex2();
 }

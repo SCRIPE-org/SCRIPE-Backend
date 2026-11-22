@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Domain.ReferenceData;
 
 namespace Core.Domain.Tests.ReferenceData;
@@ -36,7 +36,7 @@ public class Iso4217CatalogTests
     {
         foreach (var c in Iso4217.All)
         {
-            Iso4217.CodeShape().IsMatch(c.Code).Should().BeTrue($"{c.Code} is an ISO 4217 code");
+            Iso4217.CodeShape().IsMatch(c.Code).Should().BeTrue();
             c.Code.Should().Be(c.Code.ToUpperInvariant());
         }
     }
@@ -44,7 +44,10 @@ public class Iso4217CatalogTests
     [Fact]
     public void EveryNumericCodePresentIsThreeDigitsAndUnique()
     {
-        var numerics = Iso4217.All.Where(c => c.Numeric is not null).Select(c => c.Numeric!).ToList();
+        var numerics = Iso4217
+            .All.Where(c => c.Numeric is not null)
+            .Select(c => c.Numeric!)
+            .ToList();
 
         numerics.Should().OnlyHaveUniqueItems();
         numerics.Should().OnlyContain(n => Iso4217.NumericShape().IsMatch(n));
@@ -64,7 +67,11 @@ public class Iso4217CatalogTests
     [Fact]
     public void TheKnownNumericCodeGapIsExactlyTheFourCldrHasNotCaughtUpWith()
     {
-        var missing = Iso4217.All.Where(c => c.Numeric is null).Select(c => c.Code).Order().ToList();
+        var missing = Iso4217
+            .All.Where(c => c.Numeric is null)
+            .Select(c => c.Code)
+            .Order()
+            .ToList();
 
         missing.Should().Equal("BYN", "SLE", "XCG", "ZWG");
     }
@@ -88,7 +95,10 @@ public class Iso4217CatalogTests
     [InlineData("HUF", 0, 2)]
     [InlineData("PKR", 0, 2)]
     public void DisplayDigitsIsNotTheIsoMinorUnitAndTheDivergenceIsKnown(
-        string code, int cldrDisplayDigits, int isoMinorUnit)
+        string code,
+        int cldrDisplayDigits,
+        int isoMinorUnit
+    )
     {
         Iso4217.ByCode(code)!.DisplayDigits.Should().Be(cldrDisplayDigits);
         cldrDisplayDigits.Should().NotBe(isoMinorUnit);
@@ -170,7 +180,7 @@ public class Iso4217CatalogTests
     {
         foreach (var name in Enum.GetNames<Core.Domain.Enums.Currency>())
         {
-            Iso4217.IsActive(name).Should().BeTrue($"{name} is a billing currency");
+            Iso4217.IsActive(name).Should().BeTrue();
         }
     }
 

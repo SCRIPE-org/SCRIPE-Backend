@@ -1,14 +1,14 @@
-
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Architecture;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Http;
-using AstraFlow.Mediator;
 using global::Media.Application.Abstractions;
 using global::Media.Application.Queries;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -20,6 +20,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Media")]
 [Authorize]
+[EnableRateLimiting("per-user")]
 public class DownloadsController : ControllerBase
 {
     private readonly ISender _mediator;
@@ -86,7 +87,8 @@ public class DownloadsController : ControllerBase
         {
             _logger.LogWarning(
                 "Denied download of '{FilePath}' — not visible to the caller's tenant",
-                filePath);
+                filePath
+            );
             return NotFound();
         }
 
@@ -215,7 +217,11 @@ public class DownloadsController : ControllerBase
             // outcome. CanAccessFileQuery above already means this is reachable
             // only for a caller who is allowed to see SOME file at this exact
             // path, so the existence-oracle protection is unaffected.
-            _logger.LogWarning(ex, "Failed to resolve download info for '{FilePath}'", request.FilePath);
+            _logger.LogWarning(
+                ex,
+                "Failed to resolve download info for '{FilePath}'",
+                request.FilePath
+            );
             return NotFound();
         }
 
@@ -224,14 +230,22 @@ public class DownloadsController : ControllerBase
             return NotFound();
         }
 
-        var sessionResult = await _mediator.Send(new CreateDownloadSessionCommand(
-            request.FilePath,
-            TimeSpan.FromHours(request.ExpirationHours ?? 1)
-        ));
+        var sessionResult = await _mediator.Send(
+            new CreateDownloadSessionCommand(
+                request.FilePath,
+                TimeSpan.FromHours(request.ExpirationHours ?? 1)
+            )
+        );
         if (!sessionResult.IsSuccess)
             return this.ErrorResult(sessionResult.Error);
 
-        return Ok(new { sessionId = sessionResult.Value, expiresIn = $"{request.ExpirationHours ?? 1} hours" });
+        return Ok(
+            new
+            {
+                sessionId = sessionResult.Value,
+                expiresIn = $"{request.ExpirationHours ?? 1} hours",
+            }
+        );
     }
 
     /// <summary>
@@ -335,8 +349,9 @@ public class DownloadsController : ControllerBase
     private static bool IsLowTrustMediaPath(string filePath)
     {
         var normalized = MediaFilePathNormalizer.Normalize(filePath);
-        return LowTrustMediaPathSegments.Any(
-            segment => normalized.Contains(segment, StringComparison.OrdinalIgnoreCase));
+        return LowTrustMediaPathSegments.Any(segment =>
+            normalized.Contains(segment, StringComparison.OrdinalIgnoreCase)
+        );
     }
 }
 

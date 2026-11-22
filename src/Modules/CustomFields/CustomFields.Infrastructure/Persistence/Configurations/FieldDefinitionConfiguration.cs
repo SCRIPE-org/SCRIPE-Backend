@@ -26,7 +26,8 @@ public sealed class FieldDefinitionConfiguration : IEntityTypeConfiguration<Fiel
 
         // Optional grouping: a deleted/missing group just leaves the field
         // ungrouped, never blocks or cascades -- see FieldGroup's doc comment.
-        builder.HasOne<FieldGroup>()
+        builder
+            .HasOne<FieldGroup>()
             .WithMany()
             .HasForeignKey(d => d.FieldGroupId)
             .OnDelete(DeleteBehavior.SetNull);
@@ -36,6 +37,13 @@ public sealed class FieldDefinitionConfiguration : IEntityTypeConfiguration<Fiel
         // Same composite-unique shape as CustomFieldConfiguration's
         // (TenantId, EntityTypeKey, Key) index -- StableKey is this table's
         // equivalent of CustomField.Key.
-        builder.HasIndex(d => new { d.TenantId, d.EntityTypeKey, d.StableKey }).IsUnique();
+        builder
+            .HasIndex(d => new
+            {
+                d.TenantId,
+                d.EntityTypeKey,
+                d.StableKey,
+            })
+            .IsUnique();
     }
 }

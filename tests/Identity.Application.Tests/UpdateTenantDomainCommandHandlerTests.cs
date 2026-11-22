@@ -1,7 +1,7 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.TenantDomain;
 using Identity.Domain.Entities;
@@ -12,7 +12,8 @@ namespace Identity.Application.Tests;
 
 public sealed class UpdateTenantDomainCommandHandlerTests
 {
-    private readonly ITenantDomainRepository _domainRepo = Substitute.For<ITenantDomainRepository>();
+    private readonly ITenantDomainRepository _domainRepo =
+        Substitute.For<ITenantDomainRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -37,7 +38,8 @@ public sealed class UpdateTenantDomainCommandHandlerTests
             _unitOfWork,
             _idEncryption,
             _currentUser,
-            _l);
+            _l
+        );
     }
 
     [Fact]
@@ -49,14 +51,20 @@ public sealed class UpdateTenantDomainCommandHandlerTests
             TenantId = _tenantId,
             Domain = "www.seif.com",
             Type = "custom",
-            IsVerified = true
+            IsVerified = true,
         };
-        _domainRepo.GetByIdAsync(_domainId, ct: Arg.Any<CancellationToken>())
-            .Returns(domain);
+        _domainRepo.GetByIdAsync(_domainId, ct: Arg.Any<CancellationToken>()).Returns(domain);
 
         var result = await _handler.Handle(
-            new UpdateTenantDomainCommand("encrypted-tenant-id", "encrypted-domain-id", new byte[] { 1 }, "seif.com", 301),
-            CancellationToken.None);
+            new UpdateTenantDomainCommand(
+                "encrypted-tenant-id",
+                "encrypted-domain-id",
+                domain.RowVersion!,
+                "seif.com",
+                301
+            ),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         domain.RedirectTo.Should().Be("seif.com");
@@ -76,14 +84,20 @@ public sealed class UpdateTenantDomainCommandHandlerTests
             Domain = "www.seif.com",
             Type = "custom",
             RedirectTo = "seif.com",
-            RedirectStatusCode = 308
+            RedirectStatusCode = 308,
         };
-        _domainRepo.GetByIdAsync(_domainId, ct: Arg.Any<CancellationToken>())
-            .Returns(domain);
+        _domainRepo.GetByIdAsync(_domainId, ct: Arg.Any<CancellationToken>()).Returns(domain);
 
         var result = await _handler.Handle(
-            new UpdateTenantDomainCommand("encrypted-tenant-id", "encrypted-domain-id", new byte[] { 1 }, null, null),
-            CancellationToken.None);
+            new UpdateTenantDomainCommand(
+                "encrypted-tenant-id",
+                "encrypted-domain-id",
+                domain.RowVersion!,
+                null,
+                null
+            ),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         domain.RedirectTo.Should().BeNull();
@@ -100,16 +114,50 @@ public sealed class UpdateTenantDomainCommandHandlerTests
             Id = _domainId,
             TenantId = _tenantId,
             Domain = "seif.com",
-            Type = "custom"
+            Type = "custom",
         };
-        _domainRepo.GetByIdAsync(_domainId, ct: Arg.Any<CancellationToken>())
-            .Returns(domain);
+        _domainRepo.GetByIdAsync(_domainId, ct: Arg.Any<CancellationToken>()).Returns(domain);
 
         var result = await _handler.Handle(
-            new UpdateTenantDomainCommand("encrypted-tenant-id", "encrypted-domain-id", new byte[] { 1 }, "seif.com", 308),
-            CancellationToken.None);
+            new UpdateTenantDomainCommand(
+                "encrypted-tenant-id",
+                "encrypted-domain-id",
+                domain.RowVersion!,
+                "seif.com",
+                308
+            ),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnConcurrencyConflict_WhenRowVersionStale()
+    {
+        var domain = new TenantDomain
+        {
+            Id = _domainId,
+            TenantId = _tenantId,
+            Domain = "www.seif.com",
+            Type = "custom",
+        };
+        _domainRepo.GetByIdAsync(_domainId, ct: Arg.Any<CancellationToken>()).Returns(domain);
+
+        var result = await _handler.Handle(
+            new UpdateTenantDomainCommand(
+                "encrypted-tenant-id",
+                "encrypted-domain-id",
+                new byte[] { 1 },
+                "seif.com",
+                301
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

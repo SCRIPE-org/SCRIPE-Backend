@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Plugins.Application.Abstractions;
-using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
@@ -14,16 +14,23 @@ public sealed class SubscribePluginWebhookCommandHandler(
     IPluginsUnitOfWork uow
 ) : IRequestHandler<SubscribePluginWebhookCommand, Result<Guid>>
 {
-    public async Task<Result<Guid>> Handle(SubscribePluginWebhookCommand request, CancellationToken ct)
+    public async Task<Result<Guid>> Handle(
+        SubscribePluginWebhookCommand request,
+        CancellationToken ct
+    )
     {
         var installation = await installationRepo.GetByIdAsync(request.InstallationId, ct);
-        if (installation is null
+        if (
+            installation is null
             || installation.TenantId != request.TenantId
-            || installation.Id != request.CallerInstallationId)
+            || installation.Id != request.CallerInstallationId
+        )
             return Result.Failure<Guid>(Error.NotFound("Installation not found"));
 
         if (installation.Status != InstallationStatus.Active)
-            return Result.Failure<Guid>(Error.Validation("Plugin must be active to subscribe to events"));
+            return Result.Failure<Guid>(
+                Error.Validation("Plugin must be active to subscribe to events")
+            );
 
         var subscription = new PluginWebhookSubscription
         {

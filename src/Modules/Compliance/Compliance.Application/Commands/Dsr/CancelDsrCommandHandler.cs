@@ -1,9 +1,9 @@
 using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
-
 using Core.Application.Abstractions;
 using Core.Application.Common;
+
 namespace Compliance.Application.Commands.Dsr;
 
 /// <summary>
@@ -25,9 +25,16 @@ public sealed class CancelDsrCommandHandler(
         if (dsr is null || dsr.TenantId != currentUser.TenantId)
             return Result.Failure(Error.NotFound("DSR not found"));
 
-        var cancellableStatuses = new[] { DsrStatus.Pending, DsrStatus.InReview, DsrStatus.Approved };
+        var cancellableStatuses = new[]
+        {
+            DsrStatus.Pending,
+            DsrStatus.InReview,
+            DsrStatus.Approved,
+        };
         if (!cancellableStatuses.Contains(dsr.Status))
-            return Result.Failure(Error.Validation("DSR cannot be cancelled in its current status"));
+            return Result.Failure(
+                Error.Validation("DSR cannot be cancelled in its current status")
+            );
 
         var history = new DsrStatusHistory
         {

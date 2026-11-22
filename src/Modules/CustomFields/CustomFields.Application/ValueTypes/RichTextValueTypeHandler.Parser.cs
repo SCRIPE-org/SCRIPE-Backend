@@ -10,7 +10,7 @@ public sealed partial class RichTextValueTypeHandler
     /// <summary>
     /// Extracts and parses the incoming rich-text value from wire JSON.
     /// Wire shape expects a single-key JSON object: { "html": "<p>content</p>" }.
-    /// 
+    ///
     /// Bare strings and primitive scalar formats are rejected because raw string payloads
     /// are stripped of HTML tags by the input sanitization middleware before reaching handlers.
     /// Direct in-process construction via <see cref="RichTextInput"/> is supported.
@@ -58,8 +58,10 @@ public sealed partial class RichTextValueTypeHandler
     {
         value = null;
 
-        if (!element.TryGetProperty(name, out var property)
-            || property.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+        if (
+            !element.TryGetProperty(name, out var property)
+            || property.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined
+        )
         {
             return true;
         }

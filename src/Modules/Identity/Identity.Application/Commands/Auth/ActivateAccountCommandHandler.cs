@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -14,7 +14,8 @@ namespace Identity.Application.Commands.Auth;
 /// Public endpoint — no auth required (token IS the authentication).
 /// Single-use: token is cleared after successful activation.
 /// </summary>
-public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAccountCommand, Result<ActivateAccountResult>>
+public sealed class ActivateAccountCommandHandler
+    : IRequestHandler<ActivateAccountCommand, Result<ActivateAccountResult>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IPasswordHasher _passwordHasher;
@@ -23,7 +24,11 @@ public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAcco
     private readonly ISetupAccountCustomFieldService? _customFieldService;
     private readonly IImageService? _imageService;
     private readonly IMediaFileRegistrar? _mediaFileRegistrar;
+    private readonly ITenantRepository? _tenantRepository;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ActivateAccountCommandHandler"/> class.
+    /// </summary>
     public ActivateAccountCommandHandler(
         IAdminRepository adminRepository,
         IPasswordHasher passwordHasher,
@@ -31,7 +36,8 @@ public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAcco
         IIdentityUnitOfWork unitOfWork,
         ISetupAccountCustomFieldService? customFieldService = null,
         IImageService? imageService = null,
-        IMediaFileRegistrar? mediaFileRegistrar = null
+        IMediaFileRegistrar? mediaFileRegistrar = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _adminRepository = adminRepository;
@@ -41,9 +47,16 @@ public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAcco
         _customFieldService = customFieldService;
         _imageService = imageService;
         _mediaFileRegistrar = mediaFileRegistrar;
+        _tenantRepository = tenantRepository;
     }
 
-    public async Task<Result<ActivateAccountResult>> Handle(ActivateAccountCommand request, CancellationToken ct)
+    /// <summary>
+    /// Handles the activate account operation.
+    /// </summary>
+    public async Task<Result<ActivateAccountResult>> Handle(
+        ActivateAccountCommand request,
+        CancellationToken ct
+    )
     {
         // === VALIDATION ===
         if (string.IsNullOrWhiteSpace(request.Token))
@@ -65,9 +78,27 @@ public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAcco
         var tokenHash = HashToken(request.Token);
         var admin = await _adminRepository.GetBySetupTokenHashAsync(tokenHash, ct);
 
-        if (admin == null)
+        if (admin == null || admin.IsDeleted || !admin.IsActive)
         {
             return new ActivateAccountResult(false, ErrorMessage: "Invalid or expired setup link");
+        }
+
+        if (
+            (
+                admin.Tenant is not null
+                && (!admin.Tenant.IsActive || admin.Tenant.IsDeleted || admin.Tenant.IsSuspended)
+            )
+            || (
+                admin.TenantId.HasValue
+                && _tenantRepository is not null
+                && !await _tenantRepository.IsActiveTenantAsync(admin.TenantId.Value, ct)
+            )
+        )
+        {
+            return new ActivateAccountResult(
+                false,
+                ErrorMessage: "Organization is inactive or suspended. Please contact support."
+            );
         }
 
         if (admin.IsAccountActivated)
@@ -75,9 +106,15 @@ public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAcco
             return new ActivateAccountResult(false, ErrorMessage: "Account already activated");
         }
 
-        if (admin.AccountSetupTokenExpiry.HasValue && admin.AccountSetupTokenExpiry.Value < DateTime.UtcNow)
+        if (
+            admin.AccountSetupTokenExpiry.HasValue
+            && admin.AccountSetupTokenExpiry.Value < DateTime.UtcNow
+        )
         {
-            return new ActivateAccountResult(false, ErrorMessage: "Setup link has expired. Please contact your administrator to resend the invitation.");
+            return new ActivateAccountResult(
+                false,
+                ErrorMessage: "Setup link has expired. Please contact your administrator to resend the invitation."
+            );
         }
 
         // Validate password against tenant policy
@@ -92,18 +129,26 @@ public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAcco
         }
 
         // === CUSTOM FIELDS PERSISTENCE ===
-        if (request.CustomFieldValues != null && request.CustomFieldValues.Count > 0 && _customFieldService != null)
+        if (
+            request.CustomFieldValues != null
+            && request.CustomFieldValues.Count > 0
+            && _customFieldService != null
+        )
         {
             var customFieldResult = await _customFieldService.SaveFieldsFromSetupAsync(
                 "identity.admin",
                 admin.Id,
                 admin.TenantId,
                 request.CustomFieldValues,
-                ct);
+                ct
+            );
 
             if (!customFieldResult.IsSuccess)
             {
-                return new ActivateAccountResult(false, ErrorMessage: customFieldResult.Error.Message);
+                return new ActivateAccountResult(
+                    false,
+                    ErrorMessage: customFieldResult.Error.Message
+                );
             }
         }
 
@@ -111,8 +156,8 @@ public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAcco
         admin.PasswordHash = _passwordHasher.Hash(request.Password);
         admin.PasswordLastChanged = DateTime.UtcNow;
         admin.IsAccountActivated = true;
-        admin.AccountSetupTokenHash = null;    // Clear token — single use
-        admin.AccountSetupTokenExpiry = null;   // Clear expiry
+        admin.AccountSetupTokenHash = null; // Clear token — single use
+        admin.AccountSetupTokenExpiry = null; // Clear expiry
 
         if (!string.IsNullOrWhiteSpace(request.FirstName))
         {
@@ -126,13 +171,15 @@ public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAcco
 
         if (request.PhoneNumber != null)
         {
-            admin.PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim();
+            admin.PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber)
+                ? null
+                : request.PhoneNumber.Trim();
         }
 
         if (!string.IsNullOrWhiteSpace(request.ProfileImageUrl))
         {
             var rawImage = request.ProfileImageUrl.Trim();
-            if (rawImage.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase))
+            if (IsSafeRasterDataUrl(rawImage))
             {
                 if (_imageService != null)
                 {
@@ -164,8 +211,10 @@ public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAcco
                                     Size: bytes.Length,
                                     StoragePath: imageUrl,
                                     PublicUrl: imageUrl,
-                                    TenantId: admin.TenantId),
-                                ct);
+                                    TenantId: admin.TenantId
+                                ),
+                                ct
+                            );
                         }
                     }
                     catch
@@ -180,7 +229,12 @@ public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAcco
                     admin.ProfileImageUrl = null;
                 }
             }
-            else if (rawImage.Length <= 500)
+            else if (
+                rawImage.Length <= 500
+                && rawImage.StartsWith("/api/files/", StringComparison.Ordinal)
+                && !rawImage.Contains("..", StringComparison.Ordinal)
+                && !rawImage.Any(char.IsWhiteSpace)
+            )
             {
                 admin.ProfileImageUrl = rawImage;
             }
@@ -203,6 +257,12 @@ public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAcco
             TenantName: admin.Tenant?.Name ?? ""
         );
     }
+
+    private static bool IsSafeRasterDataUrl(string value) =>
+        value.StartsWith("data:image/png;base64,", StringComparison.OrdinalIgnoreCase)
+        || value.StartsWith("data:image/jpeg;base64,", StringComparison.OrdinalIgnoreCase)
+        || value.StartsWith("data:image/jpg;base64,", StringComparison.OrdinalIgnoreCase)
+        || value.StartsWith("data:image/webp;base64,", StringComparison.OrdinalIgnoreCase);
 
     private static string HashToken(string token)
     {

@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class DeviceRegistrationConfiguration : IEntityTypeConfiguration<DeviceRegistration>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<DeviceRegistration> builder)
     {
         builder.HasKey(d => d.Id);
@@ -23,13 +24,15 @@ public class DeviceRegistrationConfiguration : IEntityTypeConfiguration<DeviceRe
         builder.HasIndex(d => d.UserId);
         builder.HasIndex(d => d.IsDeleted);
 
-        builder.HasOne(d => d.Admin)
+        builder
+            .HasOne(d => d.Admin)
             .WithMany()
             .HasForeignKey(d => d.AdminId)
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne(d => d.User)
+        builder
+            .HasOne(d => d.User)
             .WithMany()
             .HasForeignKey(d => d.UserId)
             .IsRequired(false)

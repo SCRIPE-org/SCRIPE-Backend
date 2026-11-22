@@ -26,7 +26,8 @@ public sealed class OptionSetItemConfiguration : IEntityTypeConfiguration<Option
 
         // Cascade is safe: this is the only cascading path into this table. The FK OUT of here into
         // FieldOption is deliberately NoAction -- see FieldOptionConfiguration.
-        builder.HasOne(i => i.OptionSetVersionNavigation)
+        builder
+            .HasOne(i => i.OptionSetVersionNavigation)
             .WithMany()
             .HasForeignKey(i => i.OptionSetVersionId)
             .OnDelete(DeleteBehavior.Cascade)

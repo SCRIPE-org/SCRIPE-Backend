@@ -15,7 +15,8 @@ public sealed class PaymobCommissionChargeGateway(
     IPaymobRecurringChargeClient paymob,
     IEntitlementsUnitOfWork unitOfWork,
     IDateTimeProvider clock,
-    ILogger<PaymobCommissionChargeGateway> logger) : ICommissionChargeGateway
+    ILogger<PaymobCommissionChargeGateway> logger
+) : ICommissionChargeGateway
 {
     /// <inheritdoc />
     public PaymentGatewayType Gateway => PaymentGatewayType.Paymob;
@@ -25,19 +26,24 @@ public sealed class PaymobCommissionChargeGateway(
         CommissionInvoice invoice,
         CommissionChargeAttempt attempt,
         string gatewayCustomerId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         var currencyCode = attempt.Currency.ToString().ToUpperInvariant();
         var amountInSmallestUnit = CurrencyHelper.ToSmallestUnit(attempt.Amount, currencyCode);
 
-        if (attempt.Status is CommissionChargeAttemptStatus.Charging or
-            CommissionChargeAttemptStatus.RequiresReview)
+        if (
+            attempt.Status
+            is CommissionChargeAttemptStatus.Charging
+                or CommissionChargeAttemptStatus.RequiresReview
+        )
         {
             return await ReconcileAsync(
                 attempt,
                 amountInSmallestUnit,
                 currencyCode,
-                cancellationToken);
+                cancellationToken
+            );
         }
 
         if (attempt.Status == CommissionChargeAttemptStatus.Reserved)
@@ -51,33 +57,43 @@ public sealed class PaymobCommissionChargeGateway(
                     amountInSmallestUnit,
                     currencyCode,
                     BuildMerchantOrderId(attempt.Id),
-                    cancellationToken);
+                    cancellationToken
+                );
                 attempt.GatewayOrderId = orderId.ToString();
                 attempt.Status = CommissionChargeAttemptStatus.OrderCreated;
                 attempt.ConcurrencyStamp = Guid.NewGuid();
                 await unitOfWork.SaveChangesAsync(cancellationToken);
             }
-            catch (Exception exception) when (exception is HttpRequestException or
-                InvalidOperationException or TaskCanceledException)
+            catch (Exception exception)
+                when (exception
+                        is HttpRequestException
+                            or InvalidOperationException
+                            or TaskCanceledException
+                )
             {
                 logger.LogWarning(
                     "Paymob commission order creation outcome uncertain. InvoiceId={InvoiceId}, AttemptId={AttemptId}",
                     invoice.Id,
-                    attempt.Id);
+                    attempt.Id
+                );
                 return new(
                     CommissionGatewayChargeOutcome.Unknown,
                     OrderId: attempt.GatewayOrderId,
-                    FailureReason: "Paymob order creation outcome unavailable; manual reconciliation required.");
+                    FailureReason: "Paymob order creation outcome unavailable; manual reconciliation required."
+                );
             }
         }
 
-        if (attempt.Status != CommissionChargeAttemptStatus.OrderCreated ||
-            !long.TryParse(attempt.GatewayOrderId, out var persistedOrderId))
+        if (
+            attempt.Status != CommissionChargeAttemptStatus.OrderCreated
+            || !long.TryParse(attempt.GatewayOrderId, out var persistedOrderId)
+        )
         {
             return new(
                 CommissionGatewayChargeOutcome.Unknown,
                 OrderId: attempt.GatewayOrderId,
-                FailureReason: "Paymob order reference is unavailable; manual reconciliation required.");
+                FailureReason: "Paymob order reference is unavailable; manual reconciliation required."
+            );
         }
 
         string paymentKey;
@@ -87,19 +103,26 @@ public sealed class PaymobCommissionChargeGateway(
                 persistedOrderId,
                 amountInSmallestUnit,
                 currencyCode,
-                cancellationToken);
+                cancellationToken
+            );
         }
-        catch (Exception exception) when (exception is HttpRequestException or
-            InvalidOperationException or TaskCanceledException)
+        catch (Exception exception)
+            when (exception
+                    is HttpRequestException
+                        or InvalidOperationException
+                        or TaskCanceledException
+            )
         {
             logger.LogWarning(
                 "Paymob commission payment key unavailable before charge. InvoiceId={InvoiceId}, AttemptId={AttemptId}",
                 invoice.Id,
-                attempt.Id);
+                attempt.Id
+            );
             return new(
                 CommissionGatewayChargeOutcome.Retryable,
                 OrderId: attempt.GatewayOrderId,
-                FailureReason: "Paymob payment key unavailable before charge; safe retry scheduled.");
+                FailureReason: "Paymob payment key unavailable before charge; safe retry scheduled."
+            );
         }
 
         MarkPossibleCharge(invoice, attempt);
@@ -108,24 +131,28 @@ public sealed class PaymobCommissionChargeGateway(
         var charge = await paymob.ChargeTokenAsync(
             gatewayCustomerId,
             paymentKey,
-            cancellationToken);
+            cancellationToken
+        );
 
         return charge.Outcome switch
         {
             PaymobChargeOutcome.Succeeded => new(
                 CommissionGatewayChargeOutcome.Succeeded,
                 charge.TransactionId,
-                attempt.GatewayOrderId),
+                attempt.GatewayOrderId
+            ),
             PaymobChargeOutcome.Declined => new(
                 CommissionGatewayChargeOutcome.Declined,
                 charge.TransactionId,
                 attempt.GatewayOrderId,
-                charge.FailureReason),
+                charge.FailureReason
+            ),
             _ => new(
                 CommissionGatewayChargeOutcome.Unknown,
                 charge.TransactionId,
                 attempt.GatewayOrderId,
-                charge.FailureReason),
+                charge.FailureReason
+            ),
         };
     }
 
@@ -133,44 +160,48 @@ public sealed class PaymobCommissionChargeGateway(
         CommissionChargeAttempt attempt,
         long amountInSmallestUnit,
         string currencyCode,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (!long.TryParse(attempt.GatewayOrderId, out var orderId))
         {
             return new(
                 CommissionGatewayChargeOutcome.Unknown,
                 OrderId: attempt.GatewayOrderId,
-                FailureReason: "Paymob order ID is missing; manual reconciliation required.");
+                FailureReason: "Paymob order ID is missing; manual reconciliation required."
+            );
         }
 
         var status = await paymob.GetOrderStatusAsync(
             orderId,
             amountInSmallestUnit,
             currencyCode,
-            cancellationToken);
+            cancellationToken
+        );
 
         return status.State switch
         {
             PaymobOrderState.Succeeded => new(
                 CommissionGatewayChargeOutcome.Succeeded,
                 status.TransactionId,
-                attempt.GatewayOrderId),
+                attempt.GatewayOrderId
+            ),
             PaymobOrderState.Failed => new(
                 CommissionGatewayChargeOutcome.Declined,
                 status.TransactionId,
                 attempt.GatewayOrderId,
-                status.FailureReason),
+                status.FailureReason
+            ),
             _ => new(
                 CommissionGatewayChargeOutcome.Unknown,
                 status.TransactionId,
                 attempt.GatewayOrderId,
-                status.FailureReason ?? "Paymob order remains unresolved."),
+                status.FailureReason ?? "Paymob order remains unresolved."
+            ),
         };
     }
 
-    private void MarkPossibleCharge(
-        CommissionInvoice invoice,
-        CommissionChargeAttempt attempt)
+    private void MarkPossibleCharge(CommissionInvoice invoice, CommissionChargeAttempt attempt)
     {
         var now = clock.UtcNow;
         attempt.Status = CommissionChargeAttemptStatus.Charging;

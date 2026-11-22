@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Helpers;
 using CustomFields.Application.Services;
@@ -53,7 +53,8 @@ public sealed class GetFieldUsageQueryHandler
         IFieldVisibilityRuleLoader ruleLoader,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _fields = fields;
         _usage = usage;
@@ -64,14 +65,17 @@ public sealed class GetFieldUsageQueryHandler
     }
 
     public async Task<Result<FieldUsageResponse>> Handle(
-        GetFieldUsageQuery request, CancellationToken ct)
+        GetFieldUsageQuery request,
+        CancellationToken ct
+    )
     {
         var decrypted = _idEncryption.TryDecrypt(request.Id);
         if (decrypted is null || decrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("customField") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("customField") }]
+            );
         }
 
         var field = await _fields.GetByIdAsync(decrypted.Value, ct);
@@ -91,21 +95,27 @@ public sealed class GetFieldUsageQueryHandler
 
         var (rulesHiding, dependents) = await CountRuleImpactAsync(field, ct);
 
-        return Result<FieldUsageResponse>.Success(new FieldUsageResponse(
-            TotalValueCount: snapshot.TotalValueCount,
-            ByEntityType: snapshot
-                .ByEntityType.Select(r => new FieldUsageByEntityTypeResponse(r.EntityTypeKey, r.Count))
-                .ToList(),
-            LegacyValueCount: snapshot.LegacyValueCount,
-            OptionCount: CustomFieldOptionsParser.ParseOptions(field.Options).Length,
-            RulesHidingThisField: rulesHiding,
-            FieldsDependingOnThisField: dependents,
-            IsPlatformOwned: snapshot.IsPlatformOwned,
-            IsPlatformWideScope: snapshot.IsPlatformWideScope,
-            AffectedTenantCount: snapshot.AffectedTenantCount,
-            // Read off the snapshot rather than re-derived from the response's own counts, so this
-            // flag and the delete handler's refusal are decided by one expression.
-            WouldDestroyDataOnDelete: snapshot.HasValues));
+        return Result<FieldUsageResponse>.Success(
+            new FieldUsageResponse(
+                TotalValueCount: snapshot.TotalValueCount,
+                ByEntityType: snapshot
+                    .ByEntityType.Select(r => new FieldUsageByEntityTypeResponse(
+                        r.EntityTypeKey,
+                        r.Count
+                    ))
+                    .ToList(),
+                LegacyValueCount: snapshot.LegacyValueCount,
+                OptionCount: CustomFieldOptionsParser.ParseOptions(field.Options).Length,
+                RulesHidingThisField: rulesHiding,
+                FieldsDependingOnThisField: dependents,
+                IsPlatformOwned: snapshot.IsPlatformOwned,
+                IsPlatformWideScope: snapshot.IsPlatformWideScope,
+                AffectedTenantCount: snapshot.AffectedTenantCount,
+                // Read off the snapshot rather than re-derived from the response's own counts, so this
+                // flag and the delete handler's refusal are decided by one expression.
+                WouldDestroyDataOnDelete: snapshot.HasValues
+            )
+        );
     }
 
     /// <summary>
@@ -121,7 +131,9 @@ public sealed class GetFieldUsageQueryHandler
     /// </para>
     /// </summary>
     private async Task<(int RulesHiding, int Dependents)> CountRuleImpactAsync(
-        Domain.Entities.CustomField field, CancellationToken ct)
+        Domain.Entities.CustomField field,
+        CancellationToken ct
+    )
     {
         var siblings = await _fields.GetActiveByEntityTypeAsync(field.EntityTypeKey, ct);
         var rules = await _ruleLoader.LoadAsync(siblings, null, ct);
@@ -131,14 +143,20 @@ public sealed class GetFieldUsageQueryHandler
         }
 
         var rulesHiding = rules.Count(r =>
-            string.Equals(r.TargetFieldKey, field.Key, StringComparison.OrdinalIgnoreCase));
+            string.Equals(r.TargetFieldKey, field.Key, StringComparison.OrdinalIgnoreCase)
+        );
 
         // Distinct TARGET keys, not rule count: two rules hiding the same field are one field that
         // would disappear, and an admin is deciding about fields, not rows.
         var dependents = rules
-            .Where(r => FieldVisibilityExpression.TryParse(r.ExpressionJson, out var expression, out _)
+            .Where(r =>
+                FieldVisibilityExpression.TryParse(r.ExpressionJson, out var expression, out _)
                 && string.Equals(
-                    expression!.VisibleWhen.FieldKey, field.Key, StringComparison.OrdinalIgnoreCase))
+                    expression!.VisibleWhen.FieldKey,
+                    field.Key,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
             .Select(r => r.TargetFieldKey)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Count();

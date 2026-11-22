@@ -1,0 +1,261 @@
+using System.Runtime.CompilerServices;
+using Core.Application.Abstractions.Crm;
+using Core.Application.DataExchange;
+using CRM.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace CRM.Infrastructure.DataExchange;
+
+/// <summary>
+/// Streaming export helper for <see cref="CrmContactDataExchangeProvider"/>.
+/// </summary>
+internal static partial class CrmContactExportHelper
+{
+    public static async IAsyncEnumerable<IReadOnlyDictionary<string, string?>> ExportRowsAsync(
+        CRMDbContext db,
+        ICrmPartyReadService partyReadService,
+        DataExchangeExportQuery query,
+        [EnumeratorCancellation] CancellationToken ct = default
+    )
+    {
+        var selected = CrmDataExchangeHelpers.NormalizeSelectedColumns(query.SelectedColumns);
+        var needle = string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim();
+        var canSearchNameEn = !query.RestrictedFields.Contains("FullNameEn");
+        var canSearchNameAr = !query.RestrictedFields.Contains("FullNameAr");
+        var canSearchName = canSearchNameEn || canSearchNameAr;
+        var canSearchEmail = !query.RestrictedFields.Contains("Email");
+        var canSearchPhone = !query.RestrictedFields.Contains("Phone");
+        var canSearchAccount = !query.RestrictedFields.Contains("PrimaryAccount");
+        var canSearchJobTitle = !query.RestrictedFields.Contains("JobTitleSnapshot");
+        var canSearchDept = !query.RestrictedFields.Contains("DepartmentName");
+        var canSearchNotes = !query.RestrictedFields.Contains("CommercialNotes");
+
+        var baseQuery = db
+            .ContactPartyRefs.AsNoTracking()
+            .Where(x => !x.IsDeleted && x.TenantId == query.TenantId);
+        var useInMemoryFallbackSearch = false;
+
+        if (needle is not null)
+        {
+            if (
+                !canSearchName
+                && !canSearchEmail
+                && !canSearchPhone
+                && !canSearchAccount
+                && !canSearchJobTitle
+                && !canSearchDept
+                && !canSearchNotes
+            )
+                yield break;
+
+            IReadOnlyList<Guid>? personPartyMatches =
+                (canSearchName || canSearchEmail || canSearchPhone)
+                    ? await partyReadService.SearchPartyIdsAsync(
+                        needle,
+                        "Person",
+                        canSearchName,
+                        canSearchEmail,
+                        canSearchPhone,
+                        5000,
+                        ct
+                    )
+                    : null;
+
+            var matchingAccountIds = new List<Guid>();
+            if (canSearchAccount && personPartyMatches is not null)
+            {
+                var accPartyIds = await partyReadService.SearchPartyIdsAsync(
+                    needle,
+                    "Organization",
+                    true,
+                    false,
+                    false,
+                    2000,
+                    ct
+                );
+                if (accPartyIds is { Count: > 0 })
+                {
+                    foreach (var chunk in accPartyIds.Chunk(200))
+                    {
+                        matchingAccountIds.AddRange(
+                            await db
+                                .AccountPartyRefs.AsNoTracking()
+                                .Where(a =>
+                                    !a.IsDeleted
+                                    && a.TenantId == query.TenantId
+                                    && chunk.Contains(a.PartyId)
+                                )
+                                .Select(a => a.Id)
+                                .ToListAsync(ct)
+                        );
+                    }
+                }
+            }
+
+            if (personPartyMatches is not null)
+            {
+                if (
+                    personPartyMatches.Count == 0
+                    && matchingAccountIds.Count == 0
+                    && !canSearchJobTitle
+                    && !canSearchDept
+                    && !canSearchNotes
+                )
+                    yield break;
+
+                baseQuery = baseQuery.Where(x =>
+                    personPartyMatches.Contains(x.PersonPartyId)
+                    || (
+                        canSearchAccount
+                        && x.PrimaryAccountId.HasValue
+                        && matchingAccountIds.Contains(x.PrimaryAccountId.Value)
+                    )
+                    || (
+                        canSearchJobTitle
+                        && x.JobTitleSnapshot != null
+                        && x.JobTitleSnapshot.Contains(needle)
+                    )
+                    || (
+                        canSearchDept
+                        && x.DepartmentName != null
+                        && x.DepartmentName.Contains(needle)
+                    )
+                    || (
+                        canSearchNotes
+                        && x.CommercialNotes != null
+                        && x.CommercialNotes.Contains(needle)
+                    )
+                );
+            }
+            else
+            {
+                useInMemoryFallbackSearch = true;
+            }
+        }
+
+        var needSummary =
+            useInMemoryFallbackSearch
+            || selected is null
+            || selected.Contains("FullNameEn")
+            || selected.Contains("FullNameAr");
+        var needContacts =
+            useInMemoryFallbackSearch
+            || selected is null
+            || selected.Contains("Email")
+            || selected.Contains("Phone");
+        var needAccount =
+            useInMemoryFallbackSearch || selected is null || selected.Contains("PrimaryAccount");
+
+        var remaining = Math.Max(1, query.MaxRows);
+        const int pageSize = 1000;
+        DateTime? lastCreatedAt = null;
+        Guid? lastId = null;
+
+        while (remaining > 0)
+        {
+            var take = Math.Min(pageSize, remaining);
+            var pageQuery = baseQuery;
+            if (lastCreatedAt.HasValue && lastId.HasValue)
+            {
+                var cursorDate = lastCreatedAt.Value;
+                var cursorId = lastId.Value;
+                pageQuery = pageQuery.Where(x =>
+                    x.CreatedAt < cursorDate
+                    || (x.CreatedAt == cursorDate && x.Id.CompareTo(cursorId) > 0)
+                );
+            }
+
+            var page = await pageQuery
+                .OrderByDescending(x => x.CreatedAt)
+                .ThenBy(x => x.Id)
+                .Take(take)
+                .ToListAsync(ct);
+            if (page.Count == 0)
+                yield break;
+
+            var personPartyIds = page.Select(x => x.PersonPartyId).Distinct().ToList();
+            var summaries = needSummary
+                ? await CrmDataExchangeHelpers.BatchResolvePartySummariesAsync(
+                    partyReadService,
+                    personPartyIds,
+                    ct
+                )
+                : new Dictionary<Guid, CrmPartyMaskedSummaryDto>();
+            var contacts = needContacts
+                ? await CrmDataExchangeHelpers.BatchResolvePartyPrimaryContactsAsync(
+                    partyReadService,
+                    personPartyIds,
+                    ct
+                )
+                : new Dictionary<Guid, (string? Email, string? Phone)>();
+            var accountNames = needAccount
+                ? await CrmDataExchangeHelpers.BatchResolveAccountNamesAsync(
+                    db,
+                    partyReadService,
+                    query.TenantId,
+                    page.Where(x => x.PrimaryAccountId.HasValue)
+                        .Select(x => x.PrimaryAccountId!.Value),
+                    ct
+                )
+                : new Dictionary<Guid, string>();
+
+            foreach (var x in page)
+            {
+                if (remaining <= 0)
+                    yield break;
+
+                summaries.TryGetValue(x.PersonPartyId, out var summary);
+                contacts.TryGetValue(x.PersonPartyId, out var contact);
+                var email = contact.Email;
+                var phone = contact.Phone;
+                var accountName =
+                    x.PrimaryAccountId.HasValue
+                    && accountNames.TryGetValue(x.PrimaryAccountId.Value, out var accName)
+                        ? accName
+                        : null;
+
+                if (
+                    useInMemoryFallbackSearch
+                    && needle is not null
+                    && !MatchesInMemoryFallbackSearch(
+                        x,
+                        summary,
+                        email,
+                        phone,
+                        accountName,
+                        needle,
+                        canSearchNameEn,
+                        canSearchNameAr,
+                        canSearchEmail,
+                        canSearchPhone,
+                        canSearchAccount,
+                        canSearchJobTitle,
+                        canSearchDept,
+                        canSearchNotes
+                    )
+                )
+                {
+                    continue;
+                }
+
+                yield return BuildExportRow(
+                    x,
+                    summary,
+                    email,
+                    phone,
+                    accountName,
+                    selected,
+                    query.RestrictedFields
+                );
+                remaining--;
+            }
+
+            if (page.Count < take)
+                yield break;
+
+            var last = page[^1];
+            lastCreatedAt = last.CreatedAt;
+            lastId = last.Id;
+        }
+    }
+}

@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -13,7 +13,8 @@ namespace Identity.Application.Commands.Admin;
 /// <summary>
 /// Handler for ResetAdminPasswordCommand
 /// </summary>
-public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdminPasswordCommand, Result>
+public sealed class ResetAdminPasswordCommandHandler
+    : IRequestHandler<ResetAdminPasswordCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -24,10 +25,14 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
     private readonly IAuditService _auditService;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAccountRevocationCache _revocationCache;
+    private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions;
     private readonly IEmailSender _emailSender;
     private readonly ILogger<ResetAdminPasswordCommandHandler> _logger;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ResetAdminPasswordCommandHandler"/> class.
+    /// </summary>
     public ResetAdminPasswordCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
@@ -38,6 +43,7 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
         IAuditService auditService,
         IRefreshTokenRepository refreshTokenRepository,
         IAccountRevocationCache revocationCache,
+        IAuditHubSubscriptionRegistry auditHubSubscriptions,
         IEmailSender emailSender,
         ILogger<ResetAdminPasswordCommandHandler> logger,
         ILocalizer localizer
@@ -52,11 +58,15 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
         _auditService = auditService;
         _refreshTokenRepository = refreshTokenRepository;
         _revocationCache = revocationCache;
+        _auditHubSubscriptions = auditHubSubscriptions;
         _emailSender = emailSender;
         _logger = logger;
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the reset admin password operation.
+    /// </summary>
     public async Task<Result> Handle(ResetAdminPasswordCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.AdminId);
@@ -77,38 +87,16 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
 
         // Validate Data Scope
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "admins.update",
+            "admins.reset_password",
             ct
         );
-        if (accessibleTenantIds != null)
+        if (!AdminMutationScopeGuard.CanMutateAccount(admin, accessibleTenantIds))
         {
-            var adminTenantIds = admin
-                .AdminRoles.Where(ar => ar.TenantId.HasValue)
-                .Select(ar => ar.TenantId.GetValueOrDefault())
-                .ToList();
-
-            if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-            }
-
-            if (
-                adminTenantIds.Count > 0
-                && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid))
-            )
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-            }
-
-            if (admin.AdminRoles.All(ar => !ar.TenantId.HasValue) && accessibleTenantIds.Any())
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-            }
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
         // Validate password against tenant policy
-        var tenantId = admin.AdminRoles
-            .FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+        var tenantId = admin.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
         var passwordResult = await _passwordValidator.ValidateAsync(
             request.NewPassword,
             tenantId,
@@ -160,11 +148,12 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
         admin.AdminRoles = [];
         _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);
+        _auditHubSubscriptions.RequestAdminRevocation(admin.Id);
 
         // Revoking the refresh token alone doesn't touch any access token this admin already
         // holds — it would otherwise stay valid for its full remaining lifetime. Mark the account
         // so the next request with that token is rejected outright.
-        _revocationCache.MarkRevoked(admin.Id);
+        await _revocationCache.MarkRevokedAsync(admin.Id, ct);
 
         // Audit password reset event
         await _auditService.LogSecurityEventAsync(
@@ -181,15 +170,17 @@ public sealed class ResetAdminPasswordCommandHandler : IRequestHandler<ResetAdmi
         // codebase's other password-change paths.
         try
         {
-            await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
-                admin.Email,
-                "PasswordChanged",
-                new Dictionary<string, string>
-                {
-                    { "UserName", admin.FirstName ?? admin.Username }
-                },
-                ct
-            );
+            await _emailSender
+                .ForRole(EmailSenderRole.Auth)
+                .SendTemplatedEmailAsync(
+                    admin.Email,
+                    "PasswordChanged",
+                    new Dictionary<string, string>
+                    {
+                        { "UserName", admin.FirstName ?? admin.Username },
+                    },
+                    ct
+                );
         }
         catch (Exception ex)
         {

@@ -4,10 +4,10 @@ using System.Linq;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using CustomFields.Application.ValueTypes;
+using CustomFields.Domain.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using CustomFields.Domain.Enums;
 
 namespace CustomFields.Application.Tests.ValueTypes;
 
@@ -80,7 +80,13 @@ namespace CustomFields.Application.Tests.ValueTypes;
 public sealed class ValueTypeHandlerDescriptorTests
 {
     private static readonly string[] KnownBadgeVariants =
-        { "default", "secondary", "info", "success", "warning" };
+    {
+        "default",
+        "secondary",
+        "info",
+        "success",
+        "warning",
+    };
 
     /// <summary>
     /// Allowlist of legal <c>FieldConfigType</c> strings (mirrors the
@@ -97,105 +103,109 @@ public sealed class ValueTypeHandlerDescriptorTests
     /// to this check entirely.
     /// </summary>
     private static readonly string[] KnownFieldConfigTypes =
-        {
-            "text", "number", "switch", "date", "select",
-            // Wave 3.1 Task 5: LongText's real, honest FieldConfig mapping --
-            // generic-form.tsx (SCRIPE-Frontend) already has a "textarea"
-            // branch, so this is not a new frontend concept, only the first
-            // CustomFields value type to point at it. Deliberately NOT "text":
-            // that would silently ship a wrong Descriptor (LongText is not a
-            // single-line control) for the sake of avoiding this one-line
-            // addition -- see the FieldConfigType-gate failure this type's own
-            // Task 5 report records as evidence the gate caught exactly this.
-            "textarea",
-            // Wave 3.1 Task 7: DateTime's real, honest FieldConfig mapping --
-            // generic-form.tsx (SCRIPE-Frontend) already has a "datetime"
-            // branch (rendered as an HTML datetime-local input), same
-            // "reuse a real frontend concept" precedent LongText's Task 5
-            // set for "textarea".
-            "datetime",
-            // Wave 3.1 Task 8: MultiSelect's real, honest FieldConfig mapping --
-            // generic-form.tsx (SCRIPE-Frontend) already has a "multi-select"
-            // branch (confirmed by the pre-plan analysis §4.A as needing no
-            // core union widening), same "reuse a real frontend concept"
-            // precedent as "textarea"/"datetime" above.
-            "multi-select",
-            // Wave 3.2 Tier B Batch 1: Email/Url/Phone's real, honest
-            // FieldConfig mappings -- generic-form.tsx (SCRIPE-Frontend)
-            // already has "email"/"url"/"tel" branches (R6), same "reuse a
-            // real frontend concept" precedent as every entry above.
-            "email",
-            "url",
-            "tel",
-            // Wave 3.2 Tier B Batch 2: Rating's real, honest FieldConfig
-            // mapping -- generic-form.tsx (SCRIPE-Frontend) already has a
-            // "slider" branch wired to the existing Slider component (R6),
-            // same "reuse a real frontend concept" precedent as every entry
-            // above. Percent deliberately reuses "number" (already listed
-            // above from Number's own entry) rather than adding a new
-            // "percent" concept -- see PercentValueTypeHandler's own doc
-            // comment for why -- so no new line is needed for it here.
-            "slider",
-            // Wave 3.3 Backend Task A: Currency also deliberately reuses
-            // "number" (already listed above), same reasoning as Percent's
-            // own entry immediately above -- see CurrencyValueTypeHandler's
-            // own doc comment for why no "currency" FieldConfigType is
-            // invented here. No new line needed for it either.
-            //
-            // Wave 3.3 Backend Task B: Duration also deliberately reuses
-            // "number" (already listed above) -- see
-            // DurationValueTypeHandler's own doc comment. No new line needed
-            // for it either.
-            //
-            // Time's real, honest FieldConfig mapping -- generic-form.tsx
-            // (SCRIPE-Frontend) already declares a "time" member in its
-            // FieldConfig["type"] union (R6), even though nothing routes to
-            // it correctly yet (GenericForm sends it through DatePicker via
-            // an "as any" cast, and DatePicker's own type prop has no "time"
-            // branch). See TimeValueTypeHandler's own doc comment for why
-            // declaring "time" honestly here is still correct, with the real
-            // rendering fix left to this wave's own Frontend batch.
-            "time",
-            // Color's real, honest FieldConfig mapping -- generic-form.tsx
-            // (SCRIPE-Frontend) already declares a "color" member too, also
-            // not yet wired to anything beyond a bare native
-            // <input type="color">. See ColorValueTypeHandler's own doc
-            // comment.
-            "color",
-            // Wave 4: EntityReference and UserReference SHARE this one entry.
-            // "server-select" is already a real member of generic-form.tsx's
-            // FieldConfig["type"] union (verified directly against that file)
-            // and is already routed there to GenericSelect in searchable mode,
-            // so this is the same "reuse a real frontend concept" precedent
-            // every entry above follows -- a reference picker IS a select whose
-            // options come from the server. No "user-select" member exists in
-            // that union, so UserReference deliberately reuses this one rather
-            // than declaring a type nothing renders; the two types differ in
-            // what the admin catalog calls them and in what they offer, not in
-            // the control that draws them.
-            "server-select",
-            // Wave 3.4: File, Image and RichText each declare a NEW member of
-            // generic-form.tsx's FieldConfig["type"] union -- the first entries
-            // in this list that are not "reuse a real frontend concept", and
-            // deliberately so. That precedent is only right when the existing
-            // control produces the RIGHT VALUE SHAPE, and for all three the
-            // nearest-looking existing member does not:
-            //   "file"     -> <Input type="file">, whose value is a browser
-            //                 File object, not a reference to a media row;
-            //   "image"    -> an uploader whose value is a base64 string, same;
-            //   "richtext" -> a real editor, but drawn by GenericForm's own
-            //                 switch reading and writing a BARE STRING, which
-            //                 is exactly the shape RichText refuses.
-            // Pointing at any of those would render a control whose output the
-            // write path 422s -- the "declare a type nothing renders" trap
-            // wearing a disguise. Each handler's own Descriptor doc comment
-            // records the verification against generic-form.tsx. All three need
-            // adding to that union AND to EXTENSION_DRAWN_FIELD_TYPES, or the
-            // core form draws them itself and emits the wrong shape.
-            "media-file",
-            "media-image",
-            "rich-text",
-        };
+    {
+        "text",
+        "number",
+        "switch",
+        "date",
+        "select",
+        // Wave 3.1 Task 5: LongText's real, honest FieldConfig mapping --
+        // generic-form.tsx (SCRIPE-Frontend) already has a "textarea"
+        // branch, so this is not a new frontend concept, only the first
+        // CustomFields value type to point at it. Deliberately NOT "text":
+        // that would silently ship a wrong Descriptor (LongText is not a
+        // single-line control) for the sake of avoiding this one-line
+        // addition -- see the FieldConfigType-gate failure this type's own
+        // Task 5 report records as evidence the gate caught exactly this.
+        "textarea",
+        // Wave 3.1 Task 7: DateTime's real, honest FieldConfig mapping --
+        // generic-form.tsx (SCRIPE-Frontend) already has a "datetime"
+        // branch (rendered as an HTML datetime-local input), same
+        // "reuse a real frontend concept" precedent LongText's Task 5
+        // set for "textarea".
+        "datetime",
+        // Wave 3.1 Task 8: MultiSelect's real, honest FieldConfig mapping --
+        // generic-form.tsx (SCRIPE-Frontend) already has a "multi-select"
+        // branch (confirmed by the pre-plan analysis §4.A as needing no
+        // core union widening), same "reuse a real frontend concept"
+        // precedent as "textarea"/"datetime" above.
+        "multi-select",
+        // Wave 3.2 Tier B Batch 1: Email/Url/Phone's real, honest
+        // FieldConfig mappings -- generic-form.tsx (SCRIPE-Frontend)
+        // already has "email"/"url"/"tel" branches (R6), same "reuse a
+        // real frontend concept" precedent as every entry above.
+        "email",
+        "url",
+        "tel",
+        // Wave 3.2 Tier B Batch 2: Rating's real, honest FieldConfig
+        // mapping -- generic-form.tsx (SCRIPE-Frontend) already has a
+        // "slider" branch wired to the existing Slider component (R6),
+        // same "reuse a real frontend concept" precedent as every entry
+        // above. Percent deliberately reuses "number" (already listed
+        // above from Number's own entry) rather than adding a new
+        // "percent" concept -- see PercentValueTypeHandler's own doc
+        // comment for why -- so no new line is needed for it here.
+        "slider",
+        // Wave 3.3 Backend Task A: Currency also deliberately reuses
+        // "number" (already listed above), same reasoning as Percent's
+        // own entry immediately above -- see CurrencyValueTypeHandler's
+        // own doc comment for why no "currency" FieldConfigType is
+        // invented here. No new line needed for it either.
+        //
+        // Wave 3.3 Backend Task B: Duration also deliberately reuses
+        // "number" (already listed above) -- see
+        // DurationValueTypeHandler's own doc comment. No new line needed
+        // for it either.
+        //
+        // Time's real, honest FieldConfig mapping -- generic-form.tsx
+        // (SCRIPE-Frontend) already declares a "time" member in its
+        // FieldConfig["type"] union (R6), even though nothing routes to
+        // it correctly yet (GenericForm sends it through DatePicker via
+        // an "as any" cast, and DatePicker's own type prop has no "time"
+        // branch). See TimeValueTypeHandler's own doc comment for why
+        // declaring "time" honestly here is still correct, with the real
+        // rendering fix left to this wave's own Frontend batch.
+        "time",
+        // Color's real, honest FieldConfig mapping -- generic-form.tsx
+        // (SCRIPE-Frontend) already declares a "color" member too, also
+        // not yet wired to anything beyond a bare native
+        // <input type="color">. See ColorValueTypeHandler's own doc
+        // comment.
+        "color",
+        // Wave 4: EntityReference and UserReference SHARE this one entry.
+        // "server-select" is already a real member of generic-form.tsx's
+        // FieldConfig["type"] union (verified directly against that file)
+        // and is already routed there to GenericSelect in searchable mode,
+        // so this is the same "reuse a real frontend concept" precedent
+        // every entry above follows -- a reference picker IS a select whose
+        // options come from the server. No "user-select" member exists in
+        // that union, so UserReference deliberately reuses this one rather
+        // than declaring a type nothing renders; the two types differ in
+        // what the admin catalog calls them and in what they offer, not in
+        // the control that draws them.
+        "server-select",
+        // Wave 3.4: File, Image and RichText each declare a NEW member of
+        // generic-form.tsx's FieldConfig["type"] union -- the first entries
+        // in this list that are not "reuse a real frontend concept", and
+        // deliberately so. That precedent is only right when the existing
+        // control produces the RIGHT VALUE SHAPE, and for all three the
+        // nearest-looking existing member does not:
+        //   "file"     -> <Input type="file">, whose value is a browser
+        //                 File object, not a reference to a media row;
+        //   "image"    -> an uploader whose value is a base64 string, same;
+        //   "richtext" -> a real editor, but drawn by GenericForm's own
+        //                 switch reading and writing a BARE STRING, which
+        //                 is exactly the shape RichText refuses.
+        // Pointing at any of those would render a control whose output the
+        // write path 422s -- the "declare a type nothing renders" trap
+        // wearing a disguise. Each handler's own Descriptor doc comment
+        // records the verification against generic-form.tsx. All three need
+        // adding to that union AND to EXTENSION_DRAWN_FIELD_TYPES, or the
+        // core form draws them itself and emits the wrong shape.
+        "media-file",
+        "media-image",
+        "rich-text",
+    };
 
     /// <summary>
     /// Ground truth for HasPlaceholder, per value type. Unlike HasOptions
@@ -410,46 +420,48 @@ public sealed class ValueTypeHandlerDescriptorTests
     /// Validate check would be the silent version of that failure.
     /// </para>
     /// </summary>
-    private static readonly IReadOnlyDictionary<CustomFieldValueType, bool> ExpectedOwnsTargetEntityType =
-        new Dictionary<CustomFieldValueType, bool>
-        {
-            [CustomFieldValueType.Text] = false,
-            [CustomFieldValueType.Number] = false,
-            [CustomFieldValueType.Boolean] = false,
-            [CustomFieldValueType.Date] = false,
-            [CustomFieldValueType.Select] = false,
-            [CustomFieldValueType.LongText] = false,
-            [CustomFieldValueType.DateTime] = false,
-            [CustomFieldValueType.MultiSelect] = false,
-            [CustomFieldValueType.Email] = false,
-            [CustomFieldValueType.Url] = false,
-            [CustomFieldValueType.Phone] = false,
-            [CustomFieldValueType.Percent] = false,
-            [CustomFieldValueType.Rating] = false,
-            [CustomFieldValueType.Currency] = false,
-            [CustomFieldValueType.Duration] = false,
-            [CustomFieldValueType.Time] = false,
-            [CustomFieldValueType.Color] = false,
-            // The types that point at a record in another entity type, and therefore the only ones a
-            // definition may pin. UserReference inherits the capability from EntityReference rather
-            // than re-declaring it -- see its own doc comment.
-            [CustomFieldValueType.EntityReference] = true,
-            [CustomFieldValueType.UserReference] = true,
-            // Wave 3.4: TRUE for both media types, and INHERITED rather than chosen -- File and Image
-            // extend EntityReferenceValueTypeHandler, so they pick up IEntityTargetedValueTypeHandler
-            // whether or not anyone thought about it. That is exactly the "adding the interface to an
-            // existing handler" case this table's own doc comment warns about, so it is recorded here
-            // deliberately: an admin CAN pin a File field's target, and that is only harmless because
-            // NormalizeTargetEntityTypeKey runs the same single-key media.file allowlist Validate runs
-            // at value time. ReferenceTargetPinTests proves both halves. Flipping either of these to
-            // false would make the definition gate refuse the one key these types accept.
-            [CustomFieldValueType.File] = true,
-            [CustomFieldValueType.Image] = true,
-            // RichText points at nothing -- neither IEntityTargetedValueTypeHandler nor
-            // IReferenceValidatingValueTypeHandler. A target key on it would be configuration nothing
-            // on the value path ever reads.
-            [CustomFieldValueType.RichText] = false,
-        };
+    private static readonly IReadOnlyDictionary<
+        CustomFieldValueType,
+        bool
+    > ExpectedOwnsTargetEntityType = new Dictionary<CustomFieldValueType, bool>
+    {
+        [CustomFieldValueType.Text] = false,
+        [CustomFieldValueType.Number] = false,
+        [CustomFieldValueType.Boolean] = false,
+        [CustomFieldValueType.Date] = false,
+        [CustomFieldValueType.Select] = false,
+        [CustomFieldValueType.LongText] = false,
+        [CustomFieldValueType.DateTime] = false,
+        [CustomFieldValueType.MultiSelect] = false,
+        [CustomFieldValueType.Email] = false,
+        [CustomFieldValueType.Url] = false,
+        [CustomFieldValueType.Phone] = false,
+        [CustomFieldValueType.Percent] = false,
+        [CustomFieldValueType.Rating] = false,
+        [CustomFieldValueType.Currency] = false,
+        [CustomFieldValueType.Duration] = false,
+        [CustomFieldValueType.Time] = false,
+        [CustomFieldValueType.Color] = false,
+        // The types that point at a record in another entity type, and therefore the only ones a
+        // definition may pin. UserReference inherits the capability from EntityReference rather
+        // than re-declaring it -- see its own doc comment.
+        [CustomFieldValueType.EntityReference] = true,
+        [CustomFieldValueType.UserReference] = true,
+        // Wave 3.4: TRUE for both media types, and INHERITED rather than chosen -- File and Image
+        // extend EntityReferenceValueTypeHandler, so they pick up IEntityTargetedValueTypeHandler
+        // whether or not anyone thought about it. That is exactly the "adding the interface to an
+        // existing handler" case this table's own doc comment warns about, so it is recorded here
+        // deliberately: an admin CAN pin a File field's target, and that is only harmless because
+        // NormalizeTargetEntityTypeKey runs the same single-key media.file allowlist Validate runs
+        // at value time. ReferenceTargetPinTests proves both halves. Flipping either of these to
+        // false would make the definition gate refuse the one key these types accept.
+        [CustomFieldValueType.File] = true,
+        [CustomFieldValueType.Image] = true,
+        // RichText points at nothing -- neither IEntityTargetedValueTypeHandler nor
+        // IReferenceValidatingValueTypeHandler. A target key on it would be configuration nothing
+        // on the value path ever reads.
+        [CustomFieldValueType.RichText] = false,
+    };
 
     /// <summary>
     /// Builds a real, minimal DI container using the ACTUAL
@@ -467,12 +479,16 @@ public sealed class ValueTypeHandlerDescriptorTests
     /// a missing/mistyped line there is invisible here exactly as it would
     /// be at real app startup.
     /// </summary>
-    private static (IReadOnlyList<IValueTypeHandler> Handlers, IValueTypeHandlerRegistry Registry)
-        ResolveFromRealContainer()
+    private static (
+        IReadOnlyList<IValueTypeHandler> Handlers,
+        IValueTypeHandlerRegistry Registry
+    ) ResolveFromRealContainer()
     {
         var services = new ServiceCollection();
         services.AddSingleton(Substitute.For<ILocalizer>());
-        services.AddSingleton<ILogger<TextValueTypeHandler>>(NullLogger<TextValueTypeHandler>.Instance);
+        services.AddSingleton<ILogger<TextValueTypeHandler>>(
+            NullLogger<TextValueTypeHandler>.Instance
+        );
         // Wave 4: three more dependencies AddCustomFieldsApplication does not itself register, added
         // for the same reason ILocalizer and ILogger<T> above are -- they belong to Core's own
         // registration, and a real caller of this extension method has them already.
@@ -520,8 +536,10 @@ public sealed class ValueTypeHandlerDescriptorTests
     /// mutates it, and rebuilding it ~15 times across this file's tests
     /// would just be wasted container-build cost.
     /// </summary>
-    private static readonly Lazy<(IReadOnlyList<IValueTypeHandler> Handlers, IValueTypeHandlerRegistry Registry)>
-        RealContainer = new(ResolveFromRealContainer);
+    private static readonly Lazy<(
+        IReadOnlyList<IValueTypeHandler> Handlers,
+        IValueTypeHandlerRegistry Registry
+    )> RealContainer = new(ResolveFromRealContainer);
 
     private static IReadOnlyList<IValueTypeHandler> AllHandlers() => RealContainer.Value.Handlers;
 
@@ -544,14 +562,19 @@ public sealed class ValueTypeHandlerDescriptorTests
     /// </summary>
     [Theory]
     [MemberData(nameof(AllValueTypes))]
-    public void Descriptor_ShouldHaveExactlyOneRegisteredHandler_PerEnumMember(CustomFieldValueType type)
+    public void Descriptor_ShouldHaveExactlyOneRegisteredHandler_PerEnumMember(
+        CustomFieldValueType type
+    )
     {
-        AllHandlers().Should().ContainSingle(
-            h => h.Type == type,
-            $"CustomFieldValueType.{type} must have exactly one IValueTypeHandler registered in " +
-            "AddCustomFieldsApplication (CustomFields.Application/DependencyInjection.cs) and resolvable " +
-            "through the real DI container -- a missing registration line, a handler nobody wrote, or a " +
-            "duplicate registration would all be silently invisible without this check");
+        AllHandlers()
+            .Should()
+            .ContainSingle(
+                h => h.Type == type,
+                $"CustomFieldValueType.{type} must have exactly one IValueTypeHandler registered in "
+                    + "AddCustomFieldsApplication (CustomFields.Application/DependencyInjection.cs) and resolvable "
+                    + "through the real DI container -- a missing registration line, a handler nobody wrote, or a "
+                    + "duplicate registration would all be silently invisible without this check"
+            );
     }
 
     [Fact]
@@ -620,23 +643,33 @@ public sealed class ValueTypeHandlerDescriptorTests
     [Theory]
     [MemberData(nameof(AllValueTypes))]
     public void Descriptor_HasOptions_ShouldMatchTheRecordedExpectation_ForEveryEnumMember(
-        CustomFieldValueType type)
+        CustomFieldValueType type
+    )
     {
-        ExpectedHasOptions.Should().ContainKey(
-            type,
-            $"CustomFieldValueType.{type} has no recorded HasOptions expectation in this test's " +
-            "ExpectedHasOptions table -- add one (see that field's own doc comment) before this type " +
-            "can ship");
+        ExpectedHasOptions
+            .Should()
+            .ContainKey(
+                type,
+                $"CustomFieldValueType.{type} has no recorded HasOptions expectation in this test's "
+                    + "ExpectedHasOptions table -- add one (see that field's own doc comment) before this type "
+                    + "can ship"
+            );
 
         var handler = AllHandlers().SingleOrDefault(h => h.Type == type);
-        handler.Should().NotBeNull(
-            $"CustomFieldValueType.{type} must have a registered handler (see " +
-            $"{nameof(Descriptor_ShouldHaveExactlyOneRegisteredHandler_PerEnumMember)}) before its " +
-            "HasOptions can be checked");
+        handler
+            .Should()
+            .NotBeNull(
+                $"CustomFieldValueType.{type} must have a registered handler (see "
+                    + $"{nameof(Descriptor_ShouldHaveExactlyOneRegisteredHandler_PerEnumMember)}) before its "
+                    + "HasOptions can be checked"
+            );
 
-        handler!.Descriptor.HasOptions.Should().Be(
-            ExpectedHasOptions[type],
-            $"{type}'s ValueTypeDescriptor.HasOptions must match this test's recorded expectation");
+        handler!
+            .Descriptor.HasOptions.Should()
+            .Be(
+                ExpectedHasOptions[type],
+                $"{type}'s ValueTypeDescriptor.HasOptions must match this test's recorded expectation"
+            );
     }
 
     /// <summary>
@@ -656,18 +689,26 @@ public sealed class ValueTypeHandlerDescriptorTests
     [Theory]
     [MemberData(nameof(AllValueTypes))]
     public void OwnsTargetEntityType_ShouldMatchTheRecordedExpectation_ForEveryEnumMember(
-        CustomFieldValueType type)
+        CustomFieldValueType type
+    )
     {
-        ExpectedOwnsTargetEntityType.Should().ContainKey(
-            type,
-            $"CustomFieldValueType.{type} has no recorded target-entity-type expectation in this " +
-            "test's ExpectedOwnsTargetEntityType table -- add one (see that field's own doc comment) " +
-            "before this type can ship");
+        ExpectedOwnsTargetEntityType
+            .Should()
+            .ContainKey(
+                type,
+                $"CustomFieldValueType.{type} has no recorded target-entity-type expectation in this "
+                    + "test's ExpectedOwnsTargetEntityType table -- add one (see that field's own doc comment) "
+                    + "before this type can ship"
+            );
 
-        Registry.OwnsTargetEntityType(type).Should().Be(
-            ExpectedOwnsTargetEntityType[type],
-            $"{type}'s IEntityTargetedValueTypeHandler capability must match this test's recorded " +
-            "expectation");
+        Registry
+            .OwnsTargetEntityType(type)
+            .Should()
+            .Be(
+                ExpectedOwnsTargetEntityType[type],
+                $"{type}'s IEntityTargetedValueTypeHandler capability must match this test's recorded "
+                    + "expectation"
+            );
     }
 
     /// <summary>
@@ -681,22 +722,32 @@ public sealed class ValueTypeHandlerDescriptorTests
     [Theory]
     [MemberData(nameof(AllValueTypes))]
     public void Descriptor_HasPlaceholder_ShouldMatchTheRecordedExpectation_ForEveryEnumMember(
-        CustomFieldValueType type)
+        CustomFieldValueType type
+    )
     {
-        ExpectedHasPlaceholder.Should().ContainKey(
-            type,
-            $"CustomFieldValueType.{type} has no recorded HasPlaceholder expectation in this test's " +
-            "ExpectedHasPlaceholder table -- add one (see that field's own doc comment) before this type " +
-            "can ship");
+        ExpectedHasPlaceholder
+            .Should()
+            .ContainKey(
+                type,
+                $"CustomFieldValueType.{type} has no recorded HasPlaceholder expectation in this test's "
+                    + "ExpectedHasPlaceholder table -- add one (see that field's own doc comment) before this type "
+                    + "can ship"
+            );
 
         var handler = AllHandlers().SingleOrDefault(h => h.Type == type);
-        handler.Should().NotBeNull(
-            $"CustomFieldValueType.{type} must have a registered handler (see " +
-            $"{nameof(Descriptor_ShouldHaveExactlyOneRegisteredHandler_PerEnumMember)}) before its " +
-            "HasPlaceholder can be checked");
+        handler
+            .Should()
+            .NotBeNull(
+                $"CustomFieldValueType.{type} must have a registered handler (see "
+                    + $"{nameof(Descriptor_ShouldHaveExactlyOneRegisteredHandler_PerEnumMember)}) before its "
+                    + "HasPlaceholder can be checked"
+            );
 
-        handler!.Descriptor.HasPlaceholder.Should().Be(
-            ExpectedHasPlaceholder[type],
-            $"{type}'s ValueTypeDescriptor.HasPlaceholder must match this test's recorded expectation");
+        handler!
+            .Descriptor.HasPlaceholder.Should()
+            .Be(
+                ExpectedHasPlaceholder[type],
+                $"{type}'s ValueTypeDescriptor.HasPlaceholder must match this test's recorded expectation"
+            );
     }
 }

@@ -14,7 +14,8 @@ public sealed class MergeCandidateSearchSpec : Specification<MergeCandidate>
 {
     private readonly string _search;
 
-    public MergeCandidateSearchSpec(string search) => _search = (search ?? string.Empty).ToLowerInvariant();
+    public MergeCandidateSearchSpec(string search) =>
+        _search = (search ?? string.Empty).ToLowerInvariant();
 
     public override Expression<Func<MergeCandidate, bool>> ToExpression() =>
         e => e.Reason != null && e.Reason.ToLower().Contains(_search);

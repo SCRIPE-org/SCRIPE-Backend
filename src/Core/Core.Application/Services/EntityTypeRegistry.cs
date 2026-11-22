@@ -11,7 +11,9 @@ namespace Core.Application.Services;
 /// </summary>
 public sealed class EntityTypeRegistry : IEntityTypeRegistry
 {
-    private readonly ConcurrentDictionary<string, EntityTypeItem> _types = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, EntityTypeItem> _types = new(
+        StringComparer.OrdinalIgnoreCase
+    );
 
     public void Register(
         string key,
@@ -19,31 +21,42 @@ public sealed class EntityTypeRegistry : IEntityTypeRegistry
         string displayNameEn,
         string displayNameAr,
         string permissionResource,
-        bool hasFrontendScreen = true)
+        bool hasFrontendScreen = true
+    )
     {
         if (string.IsNullOrWhiteSpace(permissionResource))
         {
             throw new ArgumentException(
-                $"Entity type '{key}' registered by '{owningModule}' must supply a non-empty " +
-                "permissionResource (the permission resource, e.g. \"party-people\", that guards " +
-                "reads/writes on this entity type's custom-field values). See " +
-                "reports/SCRIPE_CustomFields_Platform_Capability_Design_2026-08-10.md §5.4.",
-                nameof(permissionResource));
+                $"Entity type '{key}' registered by '{owningModule}' must supply a non-empty "
+                    + "permissionResource (the permission resource, e.g. \"party-people\", that guards "
+                    + "reads/writes on this entity type's custom-field values). See "
+                    + "reports/SCRIPE_CustomFields_Platform_Capability_Design_2026-08-10.md §5.4.",
+                nameof(permissionResource)
+            );
         }
 
         _types.TryAdd(
             key,
-            new EntityTypeItem(key, owningModule, displayNameEn, displayNameAr, permissionResource, hasFrontendScreen));
+            new EntityTypeItem(
+                key,
+                owningModule,
+                displayNameEn,
+                displayNameAr,
+                permissionResource,
+                hasFrontendScreen
+            )
+        );
     }
 
-    public bool IsRegistered(string key) => !string.IsNullOrWhiteSpace(key) && _types.ContainsKey(key);
+    public bool IsRegistered(string key) =>
+        !string.IsNullOrWhiteSpace(key) && _types.ContainsKey(key);
 
     public EntityTypeItem? Get(string key) =>
         !string.IsNullOrWhiteSpace(key) && _types.TryGetValue(key, out var item) ? item : null;
 
     public IReadOnlyList<EntityTypeItem> GetAll() =>
-        _types.Values
-            .OrderBy(t => t.OwningModule, StringComparer.OrdinalIgnoreCase)
+        _types
+            .Values.OrderBy(t => t.OwningModule, StringComparer.OrdinalIgnoreCase)
             .ThenBy(t => t.Key, StringComparer.OrdinalIgnoreCase)
             .ToList();
 }

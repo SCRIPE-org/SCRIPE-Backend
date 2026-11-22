@@ -1,13 +1,14 @@
-using Entitlements.Application.Abstractions;
-using Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
-using Entitlements.Application.Commands.Features.DirectApplyEditionFeatures;
 using System.Text.Json;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Events;
+using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
+using Entitlements.Application.Commands.Features.DirectApplyEditionFeatures;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -77,6 +78,9 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
         if (edition == null || edition.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
 
+        if (edition.IsInternal)
+            return InternalProtectionGuard.ForbiddenEdition(_l);
+
         // Resolve featureName → featureId from loaded features
         var nameToFeature = edition
             .Features.Where(f => !f.IsDeleted && f.Feature != null)
@@ -84,8 +88,10 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
 
         // GAP-E1 FIX: If any requested features are not yet assigned to this edition,
         // load active catalog features and instantiate new EditionFeature records.
-        var allTargetNames = request.FeatureValues.Keys
-            .Union(request.DisplayLabelOverrides?.Keys ?? Enumerable.Empty<string>())
+        var allTargetNames = request
+            .FeatureValues.Keys.Union(
+                request.DisplayLabelOverrides?.Keys ?? Enumerable.Empty<string>()
+            )
             .Union(request.HighlightOverrides?.Keys ?? Enumerable.Empty<string>())
             .Distinct()
             .ToList();
@@ -106,8 +112,10 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
                         EditionId = edition.Id,
                         FeatureId = featureDef.Id,
                         Feature = featureDef,
-                        Value = request.FeatureValues.TryGetValue(name, out var val) ? val : featureDef.DefaultValue,
-                        IsActive = true
+                        Value = request.FeatureValues.TryGetValue(name, out var val)
+                            ? val
+                            : featureDef.DefaultValue,
+                        IsActive = true,
                     };
                     edition.Features.Add(newEf);
                     nameToFeature[name] = newEf;
@@ -191,16 +199,21 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
                 // Matches the fix in PublishEditionVersionCommandHandler (GAP-M2).
                 try
                 {
-                    var parentTenantId = await _hierarchyService.GetParentTenantIdAsync(sub.TenantId, ct);
+                    var parentTenantId = await _hierarchyService.GetParentTenantIdAsync(
+                        sub.TenantId,
+                        ct
+                    );
                     // VEN-01B: quota provisioning removed from this handler. It now rides the
                     // SubscriptionChangedEvent published above, handled by SubscriptionQuotaProvisioningHandler,
                     // so every lifecycle path provisions instead of only the five that remembered to call it.
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogWarning(ex,
+                    _logger.LogWarning(
+                        ex,
                         "GAP-M3: Failed to re-provision quota counters for tenant {TenantId} after direct feature apply.",
-                        sub.TenantId);
+                        sub.TenantId
+                    );
                     // Non-fatal: permissions will be correct; quotas may lag until next reconciliation.
                 }
             }

@@ -1,14 +1,14 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
-using NSubstitute;
+using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
+using CustomFields.Application.Services;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
-using CustomFields.Application.Abstractions;
-using CustomFields.Application.Services;
+using NSubstitute;
 
 namespace CustomFields.Application.Tests.Commands;
 
@@ -27,11 +27,14 @@ public sealed class DeleteCustomFieldCommandHandlerTests
     }
 
     private readonly ICustomFieldRepository _repository = Substitute.For<ICustomFieldRepository>();
-    private readonly IFieldDefinitionRepository _fieldDefinitions = Substitute.For<IFieldDefinitionRepository>();
+    private readonly IFieldDefinitionRepository _fieldDefinitions =
+        Substitute.For<IFieldDefinitionRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly ICustomFieldsUnitOfWork _unitOfWork = Substitute.For<ICustomFieldsUnitOfWork>();
+    private readonly ICustomFieldsUnitOfWork _unitOfWork =
+        Substitute.For<ICustomFieldsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+
     /// <summary>
     /// Wave 6 row 6.3's deletion gate. Substituted to report NO stored values by default, so every
     /// pre-existing test in this file keeps exercising the path it was written for -- the gate is a
@@ -43,18 +46,33 @@ public sealed class DeleteCustomFieldCommandHandlerTests
 
     public DeleteCustomFieldCommandHandlerTests()
     {
-        _usage.ProbeCallerScopedAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>())
+        _usage
+            .ProbeCallerScopedAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>())
             .Returns(EmptySnapshot(isPlatformOwned: false, platformWide: false));
-        _usage.ProbePlatformWideAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>())
+        _usage
+            .ProbePlatformWideAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>())
             .Returns(EmptySnapshot(isPlatformOwned: true, platformWide: true));
 
         _handler = new DeleteCustomFieldCommandHandler(
-            _repository, _fieldDefinitions, _idEncryption, _unitOfWork, _currentUser, _usage, _l);
+            _repository,
+            _fieldDefinitions,
+            _idEncryption,
+            _unitOfWork,
+            _currentUser,
+            _usage,
+            _l
+        );
     }
 
     private static FieldUsageSnapshot EmptySnapshot(bool isPlatformOwned, bool platformWide) =>
-        new(0, Array.Empty<FieldUsageByEntityType>(), 0, isPlatformOwned, platformWide,
-            platformWide ? 0 : null);
+        new(
+            0,
+            Array.Empty<FieldUsageByEntityType>(),
+            0,
+            isPlatformOwned,
+            platformWide,
+            platformWide ? 0 : null
+        );
 
     [Fact]
     public async Task Handle_ShouldReturnSuccess_WhenEntityIsDeletedSuccessfully()
@@ -65,7 +83,9 @@ public sealed class DeleteCustomFieldCommandHandlerTests
         var existingEntity = new Entity { Id = decryptedGuid, TenantId = tenantId };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _currentUser.TenantId.Returns(tenantId);
         GrantDefinitionPermissions();
 
@@ -105,7 +125,9 @@ public sealed class DeleteCustomFieldCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -193,7 +215,10 @@ public sealed class DeleteCustomFieldCommandHandlerTests
         _currentUser.TenantId.Returns(_tenantId);
         GrantDefinitionPermissions();
 
-        var result = await _handler.Handle(new DeleteCustomFieldCommand(_idEncryption.Encrypt(customField.Id)), CancellationToken.None);
+        var result = await _handler.Handle(
+            new DeleteCustomFieldCommand(_idEncryption.Encrypt(customField.Id)),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         _repository.Received(1).Delete(customField);
@@ -215,16 +240,22 @@ public sealed class DeleteCustomFieldCommandHandlerTests
         };
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
         _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
-        _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns((FieldDefinition?)null);
+        _fieldDefinitions
+            .GetByIdAsync(customField.Id, Arg.Any<CancellationToken>())
+            .Returns((FieldDefinition?)null);
         _currentUser.TenantId.Returns(_tenantId);
         GrantDefinitionPermissions();
 
-        var result = await _handler.Handle(new DeleteCustomFieldCommand(_idEncryption.Encrypt(customField.Id)), CancellationToken.None);
+        var result = await _handler.Handle(
+            new DeleteCustomFieldCommand(_idEncryption.Encrypt(customField.Id)),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         _repository.Received(1).Delete(customField);
         _fieldDefinitions.DidNotReceiveWithAnyArgs().Delete(default!);
     }
+
     // -- Wave 6 row 6.3: the deletion gate ------------------------------------------------------
     //
     // A data-integrity refusal, not a privilege check. The delete is SOFT, which is exactly why the
@@ -233,21 +264,35 @@ public sealed class DeleteCustomFieldCommandHandlerTests
     // by the time it does.
 
     private static FieldUsageSnapshot UsedSnapshot(
-        int total = 4102, int legacy = 0, int entityTypes = 3, bool platformWide = false) =>
+        int total = 4102,
+        int legacy = 0,
+        int entityTypes = 3,
+        bool platformWide = false
+    ) =>
         new(
             TotalValueCount: total,
-            ByEntityType: Enumerable.Range(0, entityTypes)
-                .Select(i => new FieldUsageByEntityType("type" + i, total / Math.Max(1, entityTypes)))
+            ByEntityType: Enumerable
+                .Range(0, entityTypes)
+                .Select(i => new FieldUsageByEntityType(
+                    "type" + i,
+                    total / Math.Max(1, entityTypes)
+                ))
                 .ToArray(),
             LegacyValueCount: legacy,
             IsPlatformOwned: platformWide,
             IsPlatformWideScope: platformWide,
-            AffectedTenantCount: platformWide ? 12 : null);
+            AffectedTenantCount: platformWide ? 12 : null
+        );
 
     private Entity ArrangeOwnedField(Guid? fieldTenantId, Guid? callerTenantId)
     {
         var id = Guid.NewGuid();
-        var entity = new Entity { Id = id, TenantId = fieldTenantId, Key = "jersey_size" };
+        var entity = new Entity
+        {
+            Id = id,
+            TenantId = fieldTenantId,
+            Key = "jersey_size",
+        };
         _idEncryption.TryDecrypt("encrypted-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(entity);
         _currentUser.TenantId.Returns(callerTenantId);
@@ -262,7 +307,9 @@ public sealed class DeleteCustomFieldCommandHandlerTests
         _usage.ProbeCallerScopedAsync(entity, Arg.Any<CancellationToken>()).Returns(UsedSnapshot());
 
         var result = await _handler.Handle(
-            new DeleteCustomFieldCommand("encrypted-id"), CancellationToken.None);
+            new DeleteCustomFieldCommand("encrypted-id"),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.HasDependentChildren);
@@ -279,11 +326,14 @@ public sealed class DeleteCustomFieldCommandHandlerTests
         // A definition created before Wave 1's twin backfill can have rows only in CustomFieldValue.
         // A gate reading the new table alone would wave it through.
         var entity = ArrangeOwnedField(_tenantId, _tenantId);
-        _usage.ProbeCallerScopedAsync(entity, Arg.Any<CancellationToken>())
+        _usage
+            .ProbeCallerScopedAsync(entity, Arg.Any<CancellationToken>())
             .Returns(UsedSnapshot(total: 0, legacy: 5, entityTypes: 0));
 
         var result = await _handler.Handle(
-            new DeleteCustomFieldCommand("encrypted-id"), CancellationToken.None);
+            new DeleteCustomFieldCommand("encrypted-id"),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.HasDependentChildren);
@@ -296,7 +346,9 @@ public sealed class DeleteCustomFieldCommandHandlerTests
         _usage.ProbeCallerScopedAsync(entity, Arg.Any<CancellationToken>()).Returns(UsedSnapshot());
 
         var result = await _handler.Handle(
-            new DeleteCustomFieldCommand("encrypted-id", Force: true), CancellationToken.None);
+            new DeleteCustomFieldCommand("encrypted-id", Force: true),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         _repository.Received(1).Delete(entity);
@@ -310,12 +362,16 @@ public sealed class DeleteCustomFieldCommandHandlerTests
         ArrangeOwnedField(_tenantId, _tenantId);
 
         await _handler.Handle(
-            new DeleteCustomFieldCommand("encrypted-id", Force: true), CancellationToken.None);
+            new DeleteCustomFieldCommand("encrypted-id", Force: true),
+            CancellationToken.None
+        );
 
-        await _usage.DidNotReceive().ProbeCallerScopedAsync(
-            Arg.Any<Entity>(), Arg.Any<CancellationToken>());
-        await _usage.DidNotReceive().ProbePlatformWideAsync(
-            Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _usage
+            .DidNotReceive()
+            .ProbeCallerScopedAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _usage
+            .DidNotReceive()
+            .ProbePlatformWideAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -324,7 +380,9 @@ public sealed class DeleteCustomFieldCommandHandlerTests
         var entity = ArrangeOwnedField(_tenantId, _tenantId);
 
         var result = await _handler.Handle(
-            new DeleteCustomFieldCommand("encrypted-id"), CancellationToken.None);
+            new DeleteCustomFieldCommand("encrypted-id"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         _repository.Received(1).Delete(entity);
@@ -340,11 +398,14 @@ public sealed class DeleteCustomFieldCommandHandlerTests
         // refuses any tenant principal on a field it does not own.
         var entity = ArrangeOwnedField(fieldTenantId: null, callerTenantId: null);
         _currentUser.IsSuperAdmin.Returns(true);
-        _usage.ProbePlatformWideAsync(entity, Arg.Any<CancellationToken>())
+        _usage
+            .ProbePlatformWideAsync(entity, Arg.Any<CancellationToken>())
             .Returns(UsedSnapshot(platformWide: true));
 
         var result = await _handler.Handle(
-            new DeleteCustomFieldCommand("encrypted-id"), CancellationToken.None);
+            new DeleteCustomFieldCommand("encrypted-id"),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.HasDependentChildren);
@@ -357,8 +418,7 @@ public sealed class DeleteCustomFieldCommandHandlerTests
     {
         var entity = ArrangeOwnedField(_tenantId, _tenantId);
 
-        await _handler.Handle(
-            new DeleteCustomFieldCommand("encrypted-id"), CancellationToken.None);
+        await _handler.Handle(new DeleteCustomFieldCommand("encrypted-id"), CancellationToken.None);
 
         await _usage.Received(1).ProbeCallerScopedAsync(entity, Arg.Any<CancellationToken>());
         await _usage.DidNotReceive().ProbePlatformWideAsync(entity, Arg.Any<CancellationToken>());
@@ -372,14 +432,18 @@ public sealed class DeleteCustomFieldCommandHandlerTests
         ArrangeOwnedField(fieldTenantId: Guid.NewGuid(), callerTenantId: _tenantId);
 
         var result = await _handler.Handle(
-            new DeleteCustomFieldCommand("encrypted-id"), CancellationToken.None);
+            new DeleteCustomFieldCommand("encrypted-id"),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await _usage.DidNotReceive().ProbeCallerScopedAsync(
-            Arg.Any<Entity>(), Arg.Any<CancellationToken>());
-        await _usage.DidNotReceive().ProbePlatformWideAsync(
-            Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _usage
+            .DidNotReceive()
+            .ProbeCallerScopedAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _usage
+            .DidNotReceive()
+            .ProbePlatformWideAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -389,17 +453,21 @@ public sealed class DeleteCustomFieldCommandHandlerTests
         // for a field whose rows are split across both would understate what the force is about to
         // destroy.
         var entity = ArrangeOwnedField(_tenantId, _tenantId);
-        _usage.ProbeCallerScopedAsync(entity, Arg.Any<CancellationToken>())
+        _usage
+            .ProbeCallerScopedAsync(entity, Arg.Any<CancellationToken>())
             .Returns(UsedSnapshot(total: 100, legacy: 7, entityTypes: 2));
 
-        await _handler.Handle(
-            new DeleteCustomFieldCommand("encrypted-id"), CancellationToken.None);
+        await _handler.Handle(new DeleteCustomFieldCommand("encrypted-id"), CancellationToken.None);
 
         // Discarded because an indexer read is not a statement on its own; the Received
         // assertion is the point, not the value.
-        _ = _l.Received(1)["customFields.usage.deleteWouldDestroyValues", Arg.Is<object>(o =>
-            o.GetType().GetProperty("values")!.GetValue(o)!.Equals(107)
-            && o.GetType().GetProperty("entityTypes")!.GetValue(o)!.Equals(2))];
+        _ = _l.Received(1)[
+            "customFields.usage.deleteWouldDestroyValues",
+            Arg.Is<object>(o =>
+                o.GetType().GetProperty("values")!.GetValue(o)!.Equals(107)
+                && o.GetType().GetProperty("entityTypes")!.GetValue(o)!.Equals(2)
+            )
+        ];
     }
 
     [Fact]
@@ -423,5 +491,4 @@ public sealed class DeleteCustomFieldCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
     }
-
 }

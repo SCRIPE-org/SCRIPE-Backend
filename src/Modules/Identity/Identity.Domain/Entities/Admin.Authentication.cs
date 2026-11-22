@@ -4,18 +4,15 @@
 /// Domain methods for <see cref="Admin"/> authentication, two-factor management, and lockout policies.
 /// </summary>
 // ARCH-EXEMPT: Partial class of Admin which inherits AuditableEntity in Admin.cs
-/// <summary>
-/// Represents the Admin type.
-/// </summary>
 public partial class Admin
 {
     /// <summary>
     /// Initiates two-factor authentication configuration by storing the secret and hashed backup codes.
     /// </summary>
     /// <param name="secret">The base32 TOTP secret key.</param>
-    /// <param name="hashedBackupCodes">The list of pre-hashed backup codes.</param>
+    /// <param name="hashedBackupCodes">The collection of pre-hashed backup codes.</param>
     /// <exception cref="InvalidOperationException">Thrown if two-factor authentication is already enabled.</exception>
-    public void EnableTwoFactor(string secret, List<string> hashedBackupCodes)
+    public void EnableTwoFactor(string secret, IReadOnlyList<string> hashedBackupCodes)
     {
         if (IsTwoFactorEnabled)
         {
@@ -23,7 +20,7 @@ public partial class Admin
         }
 
         TwoFactorSecret = secret;
-        var backupCodes = ValueObjects.BackupCodes.Create(hashedBackupCodes);
+        var backupCodes = ValueObjects.BackupCodes.Create([.. hashedBackupCodes]);
         BackupCodesJson = backupCodes.Serialize();
     }
 
@@ -160,6 +157,12 @@ public partial class Admin
     /// </summary>
     /// <param name="wasSoftDeleted">Indicates whether the deletion is a soft delete.</param>
     public void RaiseDeletedEvent(bool wasSoftDeleted = true) =>
-        AddDomainEvent(new Core.Domain.Events.EntityDeletedEvent(
-            "identity.admin", Id, TenantId, wasSoftDeleted));
+        AddDomainEvent(
+            new Core.Domain.Events.EntityDeletedEvent(
+                "identity.admin",
+                Id,
+                TenantId,
+                wasSoftDeleted
+            )
+        );
 }

@@ -1,14 +1,15 @@
 ﻿// FILE-EXCEPTION: file length
-using Entitlements.Application.Commands.Subscriptions.ResumeSubscription;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Enums;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Subscriptions.ResumeSubscription;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -19,7 +20,8 @@ namespace Entitlements.Application.Commands.Subscriptions.ResumeSubscription;
 /// <summary>
 /// Represents the ResumeSubscriptionCommandHandler type.
 /// </summary>
-public sealed class ResumeSubscriptionCommandHandler : IRequestHandler<ResumeSubscriptionCommand, Result>
+public sealed class ResumeSubscriptionCommandHandler
+    : IRequestHandler<ResumeSubscriptionCommand, Result>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IEditionRepository _editionRepo;
@@ -31,6 +33,7 @@ public sealed class ResumeSubscriptionCommandHandler : IRequestHandler<ResumeSub
     private readonly ILogger<ResumeSubscriptionCommandHandler> _logger;
     private readonly ISubscriptionPricingService _pricingService;
     private readonly IFeatureOverrideRepository _overrideRepo;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public ResumeSubscriptionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -42,7 +45,8 @@ public sealed class ResumeSubscriptionCommandHandler : IRequestHandler<ResumeSub
         ILocalizer localizer,
         ILogger<ResumeSubscriptionCommandHandler> logger,
         ISubscriptionPricingService pricingService,
-        IFeatureOverrideRepository overrideRepo
+        IFeatureOverrideRepository overrideRepo,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -55,6 +59,7 @@ public sealed class ResumeSubscriptionCommandHandler : IRequestHandler<ResumeSub
         _logger = logger;
         _pricingService = pricingService;
         _overrideRepo = overrideRepo;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result> Handle(ResumeSubscriptionCommand request, CancellationToken ct)
@@ -63,6 +68,9 @@ public sealed class ResumeSubscriptionCommandHandler : IRequestHandler<ResumeSub
         if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, _l["error.invalidTenantId"]);
         var tenantId = decryptedTenantId.Value;
+
+        if (await InternalProtectionGuard.IsInternalTenantAsync(tenantId, _tenantInfoResolver, ct))
+            return InternalProtectionGuard.ForbiddenInternalSubscription(_l);
 
         // â”€â”€ PATH 1: RESTORE FROM DOWNGRADE â”€â”€
         // Check if the active subscription is a downgraded fallback (Active + DowngradedFromEditionId)

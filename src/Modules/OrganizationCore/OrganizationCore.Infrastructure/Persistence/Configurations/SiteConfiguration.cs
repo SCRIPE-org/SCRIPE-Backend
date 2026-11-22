@@ -16,22 +16,16 @@ public class SiteConfiguration : IEntityTypeConfiguration<Site>
         // Tenant-scoped query index (global tenant filter runs on every read)
         builder.HasIndex(e => e.TenantId);
 
-        builder.Property(e => e.Name)
-            .IsRequired()
-            .HasMaxLength(200);
-        builder.Property(e => e.BranchId)
-            .IsRequired();
-        builder.HasOne(e => e.BranchNavigation)
+        builder.Property(e => e.Name).IsRequired().HasMaxLength(200);
+        builder.Property(e => e.BranchId).IsRequired();
+        builder
+            .HasOne(e => e.BranchNavigation)
             .WithMany()
             .HasForeignKey(e => e.BranchId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.Property(e => e.Address)
-            .HasMaxLength(500);
+        builder.Property(e => e.Address).HasMaxLength(500);
 
-
-        builder.Property(e => e.TimeZone)
-            .HasMaxLength(64);
-
+        builder.Property(e => e.TimeZone).HasMaxLength(64);
     }
 }

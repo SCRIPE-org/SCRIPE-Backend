@@ -20,7 +20,8 @@ public interface IFieldVersionRepository : IRepository<FieldVersion, Guid>
     /// </summary>
     Task<IReadOnlyList<FieldVersion>> GetByDefinitionIdsAsync(
         IReadOnlyCollection<Guid> fieldDefinitionIds,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Ids of every version belonging to one definition, including soft-deleted ones
@@ -42,6 +43,6 @@ public interface IFieldVersionRepository : IRepository<FieldVersion, Guid>
     /// </summary>
     Task<IReadOnlyList<Guid>> GetIdsByDefinitionIdIncludingDeletedAsync(
         Guid fieldDefinitionId,
-        CancellationToken ct = default);
-
+        CancellationToken ct = default
+    );
 }

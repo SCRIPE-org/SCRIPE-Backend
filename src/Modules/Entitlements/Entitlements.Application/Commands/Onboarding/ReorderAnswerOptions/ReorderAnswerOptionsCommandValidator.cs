@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Onboarding.ReorderAnswerOptions;
 /// <summary>
 /// Validator for ReorderAnswerOptionsCommand.
 /// </summary>
-public sealed class ReorderAnswerOptionsCommandValidator : AbstractValidator<ReorderAnswerOptionsCommand>
+public sealed class ReorderAnswerOptionsCommandValidator
+    : AbstractValidator<ReorderAnswerOptionsCommand>
 {
     public ReorderAnswerOptionsCommandValidator()
     {

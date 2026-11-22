@@ -7,7 +7,8 @@ namespace Core.Application.Features.MessageTemplates.Commands;
 /// <summary>
 /// Validator for CreateMessageTemplateCommand.
 /// </summary>
-public sealed class CreateMessageTemplateCommandValidator : AbstractValidator<CreateMessageTemplateCommand>
+public sealed class CreateMessageTemplateCommandValidator
+    : AbstractValidator<CreateMessageTemplateCommand>
 {
     public CreateMessageTemplateCommandValidator()
     {

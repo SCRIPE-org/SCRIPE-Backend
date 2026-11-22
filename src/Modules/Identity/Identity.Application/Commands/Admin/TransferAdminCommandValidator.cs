@@ -7,6 +7,9 @@ namespace Identity.Application.Commands.Admin;
 /// </summary>
 public sealed class TransferAdminCommandValidator : AbstractValidator<TransferAdminCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TransferAdminCommandValidator"/> class.
+    /// </summary>
     public TransferAdminCommandValidator()
     {
         RuleFor(v => v.AdminId).NotEmpty();

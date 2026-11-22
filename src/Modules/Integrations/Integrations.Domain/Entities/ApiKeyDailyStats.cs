@@ -13,8 +13,8 @@ public class ApiKeyDailyStats : Entity<Guid>
     public DateOnly Date { get; set; }
 
     public long TotalHits { get; set; }
-    public long SuccessHits { get; set; }      // 2xx
-    public long FailureHits { get; set; }      // 4xx/5xx
+    public long SuccessHits { get; set; } // 2xx
+    public long FailureHits { get; set; } // 4xx/5xx
     public double AvgResponseTimeMs { get; set; }
-    public long PeakHitsInHour { get; set; }   // Highest single-hour count (for burst detection)
+    public long PeakHitsInHour { get; set; } // Highest single-hour count (for burst detection)
 }

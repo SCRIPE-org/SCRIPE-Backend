@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class TenantMembershipConfiguration : IEntityTypeConfiguration<TenantMembership>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<TenantMembership> builder)
     {
         builder.HasKey(m => m.Id);
@@ -21,12 +22,14 @@ public class TenantMembershipConfiguration : IEntityTypeConfiguration<TenantMemb
         builder.HasIndex(m => m.ExpiresAt);
         builder.HasIndex(m => m.IsDeleted);
 
-        builder.HasOne(m => m.Admin)
+        builder
+            .HasOne(m => m.Admin)
             .WithMany()
             .HasForeignKey(m => m.AdminId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne(m => m.MemberTenant)
+        builder
+            .HasOne(m => m.MemberTenant)
             .WithMany()
             .HasForeignKey(m => m.MemberTenantId)
             .OnDelete(DeleteBehavior.Cascade);

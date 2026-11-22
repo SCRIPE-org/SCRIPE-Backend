@@ -62,7 +62,11 @@ public interface IEntityReadAuthorizer
     /// 404 cannot tell them apart otherwise.
     /// </para>
     /// </summary>
-    Task<EntityReadDenialReason> ExplainAsync(string entityTypeKey, Guid entityId, CancellationToken ct = default);
+    Task<EntityReadDenialReason> ExplainAsync(
+        string entityTypeKey,
+        Guid entityId,
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>Diagnostic outcome of an <see cref="IEntityReadAuthorizer"/> decision.</summary>

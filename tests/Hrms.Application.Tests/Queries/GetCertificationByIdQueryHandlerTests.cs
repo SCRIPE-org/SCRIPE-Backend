@@ -1,13 +1,14 @@
+using AstraFlow.Assertions;
+using AstraFlow.Mapper;
+using AstraFlow.Testing;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AwesomeAssertions;
-using NSubstitute;
-using Hrms.Application.Queries;
 using Hrms.Application.DTOs;
+using Hrms.Application.Queries;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
+using NSubstitute;
 
 namespace Hrms.Application.Tests.Queries;
 
@@ -15,15 +16,18 @@ using Entity = Hrms.Domain.Entities.Certification;
 
 public sealed class GetCertificationByIdQueryHandlerTests
 {
-    private readonly ICertificationRepository _repository = Substitute.For<ICertificationRepository>();
+    private readonly ICertificationRepository _repository =
+        Substitute.For<ICertificationRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly TestSecureIdCodec _codec = new();
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly GetCertificationByIdQueryHandler _handler;
 
     public GetCertificationByIdQueryHandlerTests()
     {
-        _handler = new GetCertificationByIdQueryHandler(_repository, _idEncryption, _mapper, _l);
+        _ids = new SecureIdMapper(_codec);
+        _handler = new GetCertificationByIdQueryHandler(_repository, _idEncryption, _ids, _l);
     }
 
     [Fact]
@@ -31,6 +35,7 @@ public sealed class GetCertificationByIdQueryHandlerTests
     {
         // Arrange
         var id = Guid.NewGuid();
+        var createdAt = new DateTime(2022, 9, 10, 0, 0, 0, DateTimeKind.Utc);
         var existing = new Entity
         {
             Id = id,
@@ -39,21 +44,21 @@ public sealed class GetCertificationByIdQueryHandlerTests
             Issuer = "UEFA",
             IssuedOn = new DateTime(2022, 9, 10),
             ExpiresOn = new DateTime(2027, 9, 10),
+            CreatedAt = createdAt,
         };
         var response = new CertificationResponse(
-            "enc-id",
+            _ids.Encrypt(id),
             "stf_1",
             "UEFA B License",
             "UEFA",
-            new DateTime(2022, 9, 10),
+            createdAt,
             new DateTime(2027, 9, 10),
             new DateTime(2022, 9, 10),
-            null);
+            null
+        );
 
         _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
-        _mapper.Map<CertificationResponse>(existing).Returns(response);
-
         var query = new GetCertificationByIdQuery("enc-id");
 
         // Act

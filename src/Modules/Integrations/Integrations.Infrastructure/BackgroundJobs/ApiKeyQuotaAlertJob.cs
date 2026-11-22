@@ -1,5 +1,5 @@
-using Core.Infrastructure.BackgroundJobs;
 using Core.Application.Abstractions;
+using Core.Infrastructure.BackgroundJobs;
 using Integrations.Domain.Entities;
 using Integrations.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +16,8 @@ namespace Integrations.Infrastructure.BackgroundJobs;
 public class ApiKeyQuotaAlertJob(
     IntegrationsDbContext db,
     ICacheService cache,
-    ILogger<ApiKeyQuotaAlertJob> logger) : IAutoRegisteredJob
+    ILogger<ApiKeyQuotaAlertJob> logger
+) : IAutoRegisteredJob
 {
     public string JobId => "integrations-quota-alert";
     public string CronExpression => "0 * * * *"; // hourly
@@ -32,7 +33,14 @@ public class ApiKeyQuotaAlertJob(
             .IgnoreQueryFilters()
             .Where(k => !k.IsDeleted && k.RevokedAt == null && k.MonthlyQuota != null)
             .AsNoTracking()
-            .Select(k => new { k.Id, k.Name, k.TenantId, k.MonthlyQuota, k.AlertThresholdPercent })
+            .Select(k => new
+            {
+                k.Id,
+                k.Name,
+                k.TenantId,
+                k.MonthlyQuota,
+                k.AlertThresholdPercent,
+            })
             .ToListAsync(ct);
 
         foreach (var key in keysWithQuota)
@@ -46,19 +54,26 @@ public class ApiKeyQuotaAlertJob(
 
                 var usedPercent = (double)currentHits / key.MonthlyQuota!.Value * 100;
 
-                if (usedPercent < key.AlertThresholdPercent) continue;
+                if (usedPercent < key.AlertThresholdPercent)
+                    continue;
 
                 // Dedup: one alert per day (using string for class constraint)
                 var alertDedupKey = $"quota:alert:sent:{key.Id}:{now:yyyyMMdd}";
                 var alreadySent = await cache.GetAsync<string>(alertDedupKey, ct);
-                if (alreadySent != null) continue;
+                if (alreadySent != null)
+                    continue;
 
                 // Mark as sent (expires at end of day)
                 await cache.SetAsync(alertDedupKey, "true", TimeSpan.FromHours(25), ct);
 
                 logger.LogWarning(
                     "API key {KeyName} ({KeyId}) at {Percent:F1}% of monthly quota ({Current}/{Limit})",
-                    key.Name, key.Id, usedPercent, currentHits, key.MonthlyQuota);
+                    key.Name,
+                    key.Id,
+                    usedPercent,
+                    currentHits,
+                    key.MonthlyQuota
+                );
 
                 // Deduped email alerts logic can be integrated when communication event bus is fully complete.
             }

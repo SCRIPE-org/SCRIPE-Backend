@@ -1,10 +1,10 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.OAuthApplication;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 using OpenIddict.Abstractions;
 
@@ -19,12 +19,16 @@ namespace Identity.Application.Tests;
 /// </summary>
 public sealed class DeleteOAuthApplicationCommandHandlerTests
 {
-    private readonly IOpenIddictApplicationManager _applicationManager = Substitute.For<IOpenIddictApplicationManager>();
-    private readonly IOpenIddictAuthorizationManager _authorizationManager = Substitute.For<IOpenIddictAuthorizationManager>();
-    private readonly IOpenIddictTokenManager _tokenManager = Substitute.For<IOpenIddictTokenManager>();
+    private readonly IOpenIddictApplicationManager _applicationManager =
+        Substitute.For<IOpenIddictApplicationManager>();
+    private readonly IOpenIddictAuthorizationManager _authorizationManager =
+        Substitute.For<IOpenIddictAuthorizationManager>();
+    private readonly IOpenIddictTokenManager _tokenManager =
+        Substitute.For<IOpenIddictTokenManager>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly IOAuthApplicationRepository _repository = Substitute.For<IOAuthApplicationRepository>();
+    private readonly IOAuthApplicationRepository _repository =
+        Substitute.For<IOAuthApplicationRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly DeleteOAuthApplicationCommandHandler _handler;
 
@@ -42,7 +46,8 @@ public sealed class DeleteOAuthApplicationCommandHandlerTests
             _idEncryption,
             _l,
             _repository,
-            _unitOfWork);
+            _unitOfWork
+        );
     }
 
     private static DeleteOAuthApplicationCommand BuildCommand() => new(Id: "app-id");
@@ -60,16 +65,28 @@ public sealed class DeleteOAuthApplicationCommandHandlerTests
         // GetByIdAsync is tenant-filtered and returns null for either case. Before the fix, the
         // handler would still have called FindByIdAsync/DeleteAsync on OpenIddict's unfiltered
         // store and revoked authorizations/tokens for ANY tenant's application at this id.
-        _repository.GetByIdAsync(AppId, Arg.Any<CancellationToken>()).Returns((OAuthApplication?)null);
+        _repository
+            .GetByIdAsync(AppId, Arg.Any<CancellationToken>())
+            .Returns((OAuthApplication?)null);
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
-        await _applicationManager.DidNotReceive().FindByIdAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _applicationManager.DidNotReceive().GetIdAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
-        await _applicationManager.DidNotReceive().DeleteAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
-        await _authorizationManager.DidNotReceive().DeleteAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
-        await _tokenManager.DidNotReceive().DeleteAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
+        await _applicationManager
+            .DidNotReceive()
+            .FindByIdAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _applicationManager
+            .DidNotReceive()
+            .GetIdAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
+        await _applicationManager
+            .DidNotReceive()
+            .DeleteAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
+        await _authorizationManager
+            .DidNotReceive()
+            .DeleteAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
+        await _tokenManager
+            .DidNotReceive()
+            .DeleteAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
         _repository.DidNotReceive().Delete(Arg.Any<OAuthApplication>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -77,9 +94,18 @@ public sealed class DeleteOAuthApplicationCommandHandlerTests
     [Fact]
     public async Task Handle_SameTenantApplication_ButMissingFromOpenIddictStore_ReturnsNotFound()
     {
-        _repository.GetByIdAsync(AppId, Arg.Any<CancellationToken>())
-            .Returns(new OAuthApplication { Id = AppId, DisplayName = "App", ClientId = "client-1" });
-        _applicationManager.FindByIdAsync(AppId.ToString(), Arg.Any<CancellationToken>())
+        _repository
+            .GetByIdAsync(AppId, Arg.Any<CancellationToken>())
+            .Returns(
+                new OAuthApplication
+                {
+                    Id = AppId,
+                    DisplayName = "App",
+                    ClientId = "client-1",
+                }
+            );
+        _applicationManager
+            .FindByIdAsync(AppId.ToString(), Arg.Any<CancellationToken>())
             .Returns((object?)null);
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
@@ -92,15 +118,26 @@ public sealed class DeleteOAuthApplicationCommandHandlerTests
     [Fact]
     public async Task Handle_SameTenantApplication_RevokesAuthorizationsTokensAndDeletesBothStores()
     {
-        var customApp = new OAuthApplication { Id = AppId, DisplayName = "App", ClientId = "client-1" };
+        var customApp = new OAuthApplication
+        {
+            Id = AppId,
+            DisplayName = "App",
+            ClientId = "client-1",
+        };
         var appHandle = new object();
 
         _repository.GetByIdAsync(AppId, Arg.Any<CancellationToken>()).Returns(customApp);
-        _applicationManager.FindByIdAsync(AppId.ToString(), Arg.Any<CancellationToken>()).Returns(appHandle);
-        _applicationManager.GetIdAsync(appHandle, Arg.Any<CancellationToken>()).Returns(AppId.ToString());
-        _authorizationManager.FindByApplicationIdAsync(AppId.ToString(), Arg.Any<CancellationToken>())
+        _applicationManager
+            .FindByIdAsync(AppId.ToString(), Arg.Any<CancellationToken>())
+            .Returns(appHandle);
+        _applicationManager
+            .GetIdAsync(appHandle, Arg.Any<CancellationToken>())
+            .Returns(AppId.ToString());
+        _authorizationManager
+            .FindByApplicationIdAsync(AppId.ToString(), Arg.Any<CancellationToken>())
             .Returns(EmptyAsyncEnumerable());
-        _tokenManager.FindByApplicationIdAsync(AppId.ToString(), Arg.Any<CancellationToken>())
+        _tokenManager
+            .FindByApplicationIdAsync(AppId.ToString(), Arg.Any<CancellationToken>())
             .Returns(EmptyAsyncEnumerable());
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);

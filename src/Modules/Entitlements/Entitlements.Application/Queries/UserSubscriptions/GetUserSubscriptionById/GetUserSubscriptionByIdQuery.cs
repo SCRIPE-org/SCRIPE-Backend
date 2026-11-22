@@ -1,7 +1,7 @@
-﻿using Entitlements.Application.Queries.UserSubscriptions.GetUserSubscriptionById;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.UserSubscriptions.GetUserSubscriptionById;
 
 namespace Entitlements.Application.Queries.UserSubscriptions.GetUserSubscriptionById;
 

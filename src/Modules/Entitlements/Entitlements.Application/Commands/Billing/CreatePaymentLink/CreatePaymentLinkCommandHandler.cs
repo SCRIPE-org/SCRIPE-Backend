@@ -1,13 +1,14 @@
-using Entitlements.Application.Commands.Billing.CreatePaymentLink;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using Core.Application.Helpers;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Billing.CreatePaymentLink;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -32,6 +33,7 @@ public sealed class CreatePaymentLinkCommandHandler
     private readonly ISubscriptionPricingService _pricingService;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public CreatePaymentLinkCommandHandler(
         IPaymentGatewayResolver gatewayResolver,
@@ -39,7 +41,9 @@ public sealed class CreatePaymentLinkCommandHandler
         ISubscriptionRepository subscriptionRepo,
         ISubscriptionPricingService pricingService,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        ITenantInfoResolver? tenantInfoResolver = null
+    )
     {
         _gatewayResolver = gatewayResolver;
         _editionRepo = editionRepo;
@@ -47,50 +51,73 @@ public sealed class CreatePaymentLinkCommandHandler
         _pricingService = pricingService;
         _idEncryption = idEncryption;
         _l = localizer;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result<PaymentLinkResponse>> Handle(
-        CreatePaymentLinkCommand request, CancellationToken ct)
+        CreatePaymentLinkCommand request,
+        CancellationToken ct
+    )
     {
         var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
         var decryptedEditionId = _idEncryption.TryDecrypt(request.EditionId);
 
-        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty ||
-            decryptedEditionId is null || decryptedEditionId == Guid.Empty)
+        if (
+            decryptedTenantId is null
+            || decryptedTenantId == Guid.Empty
+            || decryptedEditionId is null
+            || decryptedEditionId == Guid.Empty
+        )
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant or edition ID.");
 
         var tenantId = decryptedTenantId.Value;
         var editionId = decryptedEditionId.Value;
+
+        if (await InternalProtectionGuard.IsInternalTenantAsync(tenantId, _tenantInfoResolver, ct))
+            return InternalProtectionGuard.ForbiddenInternalSubscription(_l);
 
         // ── Validate edition ──
         var edition = await _editionRepo.GetByIdAsync(editionId, ct);
         if (edition == null || edition.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
 
+        if (edition.IsInternal)
+            return InternalProtectionGuard.ForbiddenEdition(_l);
+
         if (edition.IsRetired)
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                "Cannot create a payment link for a retired edition.");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Cannot create a payment link for a retired edition."
+            );
 
         // ── Parse subscription type ──
         if (!Enum.TryParse<SubscriptionType>(request.SubscriptionType, true, out var subType))
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                $"Invalid subscription type: {request.SubscriptionType}");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                $"Invalid subscription type: {request.SubscriptionType}"
+            );
 
         if (subType == SubscriptionType.Trial)
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                "Payment links are not applicable for trial subscriptions.");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Payment links are not applicable for trial subscriptions."
+            );
 
         if (subType == SubscriptionType.Free)
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                "Free subscriptions do not require payment or payment links.");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Free subscriptions do not require payment or payment links."
+            );
 
         // ── Parse currency ──
         var currency = Currency.USD; // Default
         if (!string.IsNullOrWhiteSpace(request.Currency))
         {
             if (!Enum.TryParse<Currency>(request.Currency, true, out currency))
-                return Error.Validation(ErrorCodes.ValidationFailed,
-                    $"Invalid currency: {request.Currency}");
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    $"Invalid currency: {request.Currency}"
+                );
         }
 
         // ── Calculate pricing ──
@@ -99,11 +126,14 @@ public sealed class CreatePaymentLinkCommandHandler
             currency,
             subType,
             tenantId,
-            ct);
+            ct
+        );
 
         if (pricing.TotalAmount <= 0)
-            return Error.Validation("NO_PRICING",
-                "No pricing configured for this edition/currency/billing cycle.");
+            return Error.Validation(
+                "NO_PRICING",
+                "No pricing configured for this edition/currency/billing cycle."
+            );
 
         // ── Map billing interval ──
         var billingInterval = subType switch
@@ -112,7 +142,7 @@ public sealed class CreatePaymentLinkCommandHandler
             SubscriptionType.Yearly => "year",
             SubscriptionType.Lifetime => "one_time",
             SubscriptionType.Free => "one_time",
-            _ => "month"
+            _ => "month",
         };
 
         // ── L-06: Resolve real subscription ID (not a placeholder) ──
@@ -128,7 +158,10 @@ public sealed class CreatePaymentLinkCommandHandler
         {
             SubscriptionId = subscriptionId,
             EditionName = edition.DisplayNameEn ?? edition.Name,
-            AmountInSmallestUnit = CurrencyHelper.ToSmallestUnit(pricing.TotalAmount, pricing.Currency.ToString()),
+            AmountInSmallestUnit = CurrencyHelper.ToSmallestUnit(
+                pricing.TotalAmount,
+                pricing.Currency.ToString()
+            ),
             Currency = pricing.Currency.ToString().ToLowerInvariant(),
             BillingInterval = billingInterval,
             IsOneTime = isOneTime,
@@ -138,7 +171,7 @@ public sealed class CreatePaymentLinkCommandHandler
                 ["editionId"] = editionId.ToString(),
                 ["subscriptionType"] = subType.ToString(),
                 ["subscriptionId"] = subscriptionId.ToString(),
-            }
+            },
         };
 
         var gateway = await _gatewayResolver.ResolveForTenantAsync(tenantId, ct);

@@ -1,7 +1,7 @@
-using Entitlements.Application.Queries.Commissions.GetTransactionsByTenant;
-using Core.Application.Common;
 using AstraFlow.Mediator;
+using Core.Application.Common;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Commissions.GetTransactionsByTenant;
 
 namespace Entitlements.Application.Queries.Commissions.GetTransactionsByTenant;
 
@@ -9,8 +9,5 @@ namespace Entitlements.Application.Queries.Commissions.GetTransactionsByTenant;
 /// Get paginated payment transactions for a tenant.
 /// TenantId = null means "all tenants" (super-admin only).
 /// </summary>
-public sealed record GetTransactionsByTenantQuery(
-    string? TenantId,
-    int Page,
-    int PageSize
-) : IQuery<Result<PagedResult<PaymentTransactionResponse>>>;
+public sealed record GetTransactionsByTenantQuery(string? TenantId, int Page, int PageSize)
+    : IQuery<Result<PagedResult<PaymentTransactionResponse>>>;

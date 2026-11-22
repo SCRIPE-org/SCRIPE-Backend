@@ -5,8 +5,12 @@ namespace Identity.Application.Commands.Admin;
 /// <summary>
 /// Validator for ChangeAdminPasswordCommand.
 /// </summary>
-public sealed class ChangeAdminPasswordCommandValidator : AbstractValidator<ChangeAdminPasswordCommand>
+public sealed class ChangeAdminPasswordCommandValidator
+    : AbstractValidator<ChangeAdminPasswordCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ChangeAdminPasswordCommandValidator"/> class.
+    /// </summary>
     public ChangeAdminPasswordCommandValidator()
     {
         RuleFor(v => v.AdminId).NotEmpty();

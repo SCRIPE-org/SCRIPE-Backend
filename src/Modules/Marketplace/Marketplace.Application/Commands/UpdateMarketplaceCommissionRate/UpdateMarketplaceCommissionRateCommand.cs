@@ -1,5 +1,6 @@
 ﻿using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace Marketplace.Application.Commands.UpdateMarketplaceCommissionRate;
 
@@ -31,8 +32,11 @@ namespace Marketplace.Application.Commands.UpdateMarketplaceCommissionRate;
 public sealed record UpdateMarketplaceCommissionRateCommand(decimal Rate)
     : ICommand,
         IBlanketRestrictedWrite,
-        IInvalidatesCache
+        IInvalidatesCache,
+        IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>

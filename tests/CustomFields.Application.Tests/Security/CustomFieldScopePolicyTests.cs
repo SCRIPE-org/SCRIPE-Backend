@@ -29,8 +29,11 @@ public sealed class CustomFieldScopePolicyTests
         var result = _policy.ResolveCreateScope(null, isGlobal);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(new CustomFieldScopeDecision(
-            CustomFieldScope.Tenant, tenantId, false, true, false));
+        result
+            .Value.Should()
+            .Be(
+                new CustomFieldScopeDecision(CustomFieldScope.Tenant, tenantId, false, true, false)
+            );
     }
 
     [Fact]
@@ -50,7 +53,8 @@ public sealed class CustomFieldScopePolicyTests
     [InlineData(CustomFieldScope.PlatformOnly)]
     [InlineData(CustomFieldScope.Global)]
     public void ResolveCreateScope_ShouldUseSameForbiddenFamily_WhenTenantRequestsPlatformOwnedScope(
-        CustomFieldScope requestedScope)
+        CustomFieldScope requestedScope
+    )
     {
         ArrangeTenantActor();
 
@@ -78,7 +82,8 @@ public sealed class CustomFieldScopePolicyTests
     [InlineData(CustomFieldScope.Global, true)]
     public void ResolveCreateScope_ShouldAcceptExplicitPlatformOwnedScope_OnlyForTrustedPlatformSuperAdmin(
         CustomFieldScope requestedScope,
-        bool isGlobal)
+        bool isGlobal
+    )
     {
         ArrangePlatformSuperAdmin();
 
@@ -108,7 +113,8 @@ public sealed class CustomFieldScopePolicyTests
     [InlineData(null)]
     [InlineData(false)]
     public void ResolveCreateScope_ShouldRequireScope_InTrustedPlatformContext_WhenLegacyDoesNotRequestGlobal(
-        bool? isGlobal)
+        bool? isGlobal
+    )
     {
         ArrangePlatformSuperAdmin();
 
@@ -137,7 +143,8 @@ public sealed class CustomFieldScopePolicyTests
     [InlineData(null, true)]
     public void ResolveCreateScope_ShouldUseSameForbiddenFamily_ForUntrustedNoTenantCaller(
         CustomFieldScope? scope,
-        bool? isGlobal)
+        bool? isGlobal
+    )
     {
         ArrangeAuthenticatedActorWithoutTenant(isSuperAdmin: false);
 
@@ -166,7 +173,8 @@ public sealed class CustomFieldScopePolicyTests
     [InlineData(CustomFieldScope.Global, false)]
     public void ResolveCreateScope_ShouldRejectConflictingNewAndLegacyInputs(
         CustomFieldScope scope,
-        bool isGlobal)
+        bool isGlobal
+    )
     {
         ArrangePlatformSuperAdmin();
 
@@ -182,7 +190,8 @@ public sealed class CustomFieldScopePolicyTests
     [InlineData(CustomFieldScope.Global, true)]
     public void ResolveExistingScope_ShouldDeriveScopeFromTheSourceColumns(
         CustomFieldScope expectedScope,
-        bool isGloballyAvailable)
+        bool isGloballyAvailable
+    )
     {
         ArrangePlatformSuperAdmin();
         var entity = new Entity
@@ -194,7 +203,7 @@ public sealed class CustomFieldScopePolicyTests
         var decision = _policy.ResolveExistingScope(entity);
 
         decision.Scope.Should().Be(expectedScope);
-        decision.TenantId.Should().Be(entity.TenantId);
+        (decision.TenantId == entity.TenantId).Should().BeTrue();
         decision.IsGloballyAvailable.Should().Be(isGloballyAvailable);
     }
 
@@ -202,11 +211,7 @@ public sealed class CustomFieldScopePolicyTests
     public void ResolveExistingScope_ShouldNormalizeIllegalLegacyTenantGlobalState_ToTenantAndSuppressGlobalFlag()
     {
         var tenantId = ArrangeTenantActor();
-        var entity = new Entity
-        {
-            TenantId = tenantId,
-            IsGloballyAvailable = true,
-        };
+        var entity = new Entity { TenantId = tenantId, IsGloballyAvailable = true };
 
         var decision = _policy.ResolveExistingScope(entity);
 
@@ -234,16 +239,12 @@ public sealed class CustomFieldScopePolicyTests
         var tenantId = Guid.NewGuid();
         ArrangePlatformSuperAdmin(tenantId, tenantId);
 
-        var tenantDecision = _policy.ResolveExistingScope(new Entity
-        {
-            TenantId = tenantId,
-            IsGloballyAvailable = false,
-        });
-        var globalDecision = _policy.ResolveExistingScope(new Entity
-        {
-            TenantId = null,
-            IsGloballyAvailable = true,
-        });
+        var tenantDecision = _policy.ResolveExistingScope(
+            new Entity { TenantId = tenantId, IsGloballyAvailable = false }
+        );
+        var globalDecision = _policy.ResolveExistingScope(
+            new Entity { TenantId = null, IsGloballyAvailable = true }
+        );
 
         tenantDecision.CanManage.Should().BeTrue();
         globalDecision.CanManage.Should().BeFalse();
@@ -256,7 +257,8 @@ public sealed class CustomFieldScopePolicyTests
     [InlineData(CustomFieldScope.Global, true)]
     public void ValidateUpdateScope_ShouldAllowACompatibilityEcho_WithoutMutatingScope(
         CustomFieldScope scope,
-        bool isGlobal)
+        bool isGlobal
+    )
     {
         var entity = ArrangeExistingScope(scope);
 
@@ -271,7 +273,8 @@ public sealed class CustomFieldScopePolicyTests
     [InlineData(CustomFieldScope.Global, CustomFieldScope.PlatformOnly)]
     public void ValidateUpdateScope_ShouldRejectEveryAttemptedScopeChange(
         CustomFieldScope existingScope,
-        CustomFieldScope requestedScope)
+        CustomFieldScope requestedScope
+    )
     {
         var entity = ArrangeExistingScope(existingScope);
 

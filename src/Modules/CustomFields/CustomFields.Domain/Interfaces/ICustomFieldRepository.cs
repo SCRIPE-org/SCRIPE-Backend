@@ -19,7 +19,8 @@ public interface ICustomFieldRepository : IRepository<Entity, Guid>
         int pageSize,
         string? search = null,
         string? entityTypeKey = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Check whether a custom field with the given machine key already exists for
@@ -34,12 +35,14 @@ public interface ICustomFieldRepository : IRepository<Entity, Guid>
     Task<bool> TenantKeyExistsAsync(
         string entityTypeKey,
         string key,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
     Task<bool> KeyExistsAsync(
         string entityTypeKey,
         string key,
         Guid? excludeId = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// All active (non-deleted, IsActive) definitions for one entity type, ordered
@@ -48,7 +51,8 @@ public interface ICustomFieldRepository : IRepository<Entity, Guid>
     /// </summary>
     Task<IReadOnlyList<Entity>> GetActiveByEntityTypeAsync(
         string entityTypeKey,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Gets active definitions for an entity type accessible either to the specified tenant or globally.
@@ -57,7 +61,8 @@ public interface ICustomFieldRepository : IRepository<Entity, Guid>
     Task<IReadOnlyList<Entity>> GetActiveForTenantOrGlobalAsync(
         string entityTypeKey,
         Guid? tenantId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Every live (not soft-deleted) CustomField row across ALL tenants,

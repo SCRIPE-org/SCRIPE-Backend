@@ -11,7 +11,8 @@ public interface IFinanceAnalyticsRepository
         string? currencyCode,
         Guid? resourceId,
         IReadOnlyCollection<Guid>? accessibleProfileIds,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<IReadOnlyList<VenueMoneyTrendBucket>> GetTrendAsync(
         Guid tenantId,
@@ -21,7 +22,8 @@ public interface IFinanceAnalyticsRepository
         string? currencyCode,
         Guid? resourceId,
         IReadOnlyCollection<Guid>? accessibleProfileIds,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<IReadOnlyList<VenueMoneyResourcePerformance>> GetByResourceAsync(
         Guid tenantId,
@@ -29,7 +31,8 @@ public interface IFinanceAnalyticsRepository
         DateTime? dateToUtc,
         string? currencyCode,
         IReadOnlyCollection<Guid>? accessibleProfileIds,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<IReadOnlyList<VenueMoneyTimeOfDayBucket>> GetByTimeOfDayAsync(
         Guid tenantId,
@@ -38,7 +41,8 @@ public interface IFinanceAnalyticsRepository
         string? currencyCode,
         Guid? resourceId,
         IReadOnlyCollection<Guid>? accessibleProfileIds,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<IReadOnlyList<VenueMoneyPaymentMethodItem>> GetPaymentMethodsAsync(
         Guid tenantId,
@@ -47,5 +51,6 @@ public interface IFinanceAnalyticsRepository
         string? currencyCode,
         Guid? resourceId,
         IReadOnlyCollection<Guid>? accessibleProfileIds,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

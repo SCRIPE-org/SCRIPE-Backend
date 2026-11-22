@@ -5,7 +5,8 @@ namespace PartyKernel.Application.Commands;
 /// <summary>
 /// Validator for UpdatePartyOrganizationCommand.
 /// </summary>
-public sealed class UpdatePartyOrganizationCommandValidator : AbstractValidator<UpdatePartyOrganizationCommand>
+public sealed class UpdatePartyOrganizationCommandValidator
+    : AbstractValidator<UpdatePartyOrganizationCommand>
 {
     public UpdatePartyOrganizationCommandValidator()
     {

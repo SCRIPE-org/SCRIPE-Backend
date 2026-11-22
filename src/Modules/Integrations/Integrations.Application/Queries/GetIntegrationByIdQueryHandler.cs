@@ -1,9 +1,10 @@
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
 using Integrations.Application.DTOs;
+using Integrations.Application.Mapping;
 using Integrations.Domain.Interfaces;
 
 namespace Integrations.Application.Queries;
@@ -16,31 +17,34 @@ public sealed class GetIntegrationByIdQueryHandler
 {
     private readonly IIntegrationRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
 
     public GetIntegrationByIdQueryHandler(
         IIntegrationRepository repository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
-        ILocalizer localizer)
+        SecureIdMapper ids,
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
         _l = localizer;
     }
 
     public async Task<Result<IntegrationResponse>> Handle(
         GetIntegrationByIdQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
         if (decryptedId is null || decryptedId == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("integration") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("integration") }]
+            );
         }
         var id = decryptedId.Value;
 
@@ -50,6 +54,6 @@ public sealed class GetIntegrationByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("integration"));
         }
 
-        return _mapper.Map<IntegrationResponse>(entity);
+        return entity.ToResponse(_ids);
     }
 }

@@ -21,5 +21,5 @@ public enum SubmissionStatus
     Rejected = 4,
 
     /// <summary>Reviewer requested specific changes before re-evaluation.</summary>
-    RevisionsRequested = 5
+    RevisionsRequested = 5,
 }

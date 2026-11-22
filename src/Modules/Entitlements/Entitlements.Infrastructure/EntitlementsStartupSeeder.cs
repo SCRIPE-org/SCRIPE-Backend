@@ -1,37 +1,24 @@
-
 using Core.Infrastructure.Architecture;
 using Entitlements.Infrastructure.Persistence;
 using Entitlements.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Infrastructure;
 
 /// <summary>
-/// Entitlements module startup seeder — runs FeatureSeeder on application startup.
-/// Registered as IModuleSeeder and IHostedService in DependencyInjection.
+/// Entitlements module baseline seeder — applies pending migrations and idempotently
+/// seeds features, editions, onboarding rules, Connect settings, and signup welcome content.
+/// Orchestrated exclusively by <c>DatabaseSeeder</c> via <see cref="IModuleSeeder"/>.
 /// </summary>
-public class EntitlementsStartupSeeder : IModuleSeeder, IHostedService
+public class EntitlementsStartupSeeder : IModuleSeeder
 {
-    private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<EntitlementsStartupSeeder> _logger;
-    private readonly IConfiguration _configuration;
-    private readonly IHostEnvironment _environment;
 
-    public EntitlementsStartupSeeder(
-        IServiceProvider serviceProvider,
-        ILogger<EntitlementsStartupSeeder> logger,
-        IConfiguration configuration,
-        IHostEnvironment environment
-    )
+    public EntitlementsStartupSeeder(ILogger<EntitlementsStartupSeeder> logger)
     {
-        _serviceProvider = serviceProvider;
         _logger = logger;
-        _configuration = configuration;
-        _environment = environment;
     }
 
     public string ModuleName => "Entitlements";
@@ -39,85 +26,44 @@ public class EntitlementsStartupSeeder : IModuleSeeder, IHostedService
 
     public async Task SeedAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        if (ct.IsCancellationRequested) return;
+        ct.ThrowIfCancellationRequested();
 
-        try
+        using (var scope = serviceProvider.CreateScope())
         {
-            using (var scope = serviceProvider.CreateScope())
+            var context = scope.ServiceProvider.GetRequiredService<EntitlementsDbContext>();
+            if (context.Database.IsRelational())
             {
-                var context = scope.ServiceProvider.GetRequiredService<EntitlementsDbContext>();
                 _logger.LogInformation("Applying pending Entitlements migrations...");
                 await context.Database.MigrateAsync(ct);
             }
-
-            _logger.LogInformation("Entitlements module startup: Seeding features...");
-            await FeatureSeeder.SeedAsync(serviceProvider);
-
-            _logger.LogInformation("Entitlements module startup: Seeding default editions...");
-            await EditionSeeder.SeedAsync(serviceProvider);
-
-            _logger.LogInformation("Entitlements module startup: Seeding onboarding questions...");
-            await OnboardingQuestionSeeder.SeedAsync(serviceProvider);
-
-            _logger.LogInformation("Entitlements module startup: Seeding onboarding recommendation rules...");
-            await OnboardingRecommendationRuleSeeder.SeedAsync(serviceProvider);
-
-            _logger.LogInformation("Entitlements module startup: Seeding Connect platform settings...");
-            await ConnectSettingsSeeder.SeedAsync(serviceProvider);
-
-            _logger.LogInformation("Entitlements module startup: Seeding signup welcome + trust content...");
-            await SignupWelcomeContentSeeder.SeedAsync(serviceProvider);
-
-            var includeDevData = _configuration.GetValue<bool>("SeedDatabase:IncludeDevData", false);
-            if (includeDevData)
-            {
-                if (_environment.IsProduction())
-                {
-                    _logger.LogWarning(
-                        "SeedDatabase:IncludeDevData is true but environment is Production. Skipping dev sample leads.");
-                }
-                else
-                {
-                    _logger.LogInformation("Entitlements module startup: Seeding dev sample leads (IncludeDevData=true)...");
-                    await DevLeadSeeder.SeedAsync(serviceProvider);
-                }
-            }
-
-            _logger.LogInformation("Entitlements module startup complete ✅");
         }
-        catch (OperationCanceledException)
-        {
-            _logger.LogWarning("Entitlements seeding operation was canceled due to host shutdown.");
-        }
-    }
 
-    public Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
-    {
-        return SeedAsync(serviceProvider, ct);
-    }
+        _logger.LogInformation("Entitlements module startup: Seeding features...");
+        await FeatureSeeder.SeedAsync(serviceProvider);
 
-    public async Task StartAsync(CancellationToken cancellationToken)
-    {
-        var isCliSeedMode = System.Array.Exists(
-            System.Environment.GetCommandLineArgs(),
-            arg => arg.StartsWith("--seed", System.StringComparison.OrdinalIgnoreCase)
+        _logger.LogInformation("Entitlements module startup: Seeding default editions...");
+        await EditionSeeder.SeedAsync(serviceProvider);
+
+        _logger.LogInformation(
+            "Entitlements module startup: Seeding SCRIPE internal subscription..."
         );
+        await ScripeInternalSubscriptionSeeder.SeedAsync(serviceProvider, ct);
 
-        var isSeedingEnabled = _configuration.GetValue<bool>("SeedDatabase:Enabled", true)
-            || isCliSeedMode;
+        _logger.LogInformation("Entitlements module startup: Seeding onboarding questions...");
+        await OnboardingQuestionSeeder.SeedAsync(serviceProvider);
 
-        if (!isSeedingEnabled)
-        {
-            _logger.LogInformation("Database seeding is disabled in configuration. Skipping Entitlements data seed.");
-            return;
-        }
+        _logger.LogInformation(
+            "Entitlements module startup: Seeding onboarding recommendation rules..."
+        );
+        await OnboardingRecommendationRuleSeeder.SeedAsync(serviceProvider);
 
-        // In CLI seed mode, DatabaseSeeder will orchestrate calling IModuleSeeder.SeedAsync
-        if (!isCliSeedMode)
-        {
-            await SeedAsync(_serviceProvider, cancellationToken);
-        }
+        _logger.LogInformation("Entitlements module startup: Seeding Connect platform settings...");
+        await ConnectSettingsSeeder.SeedAsync(serviceProvider);
+
+        _logger.LogInformation(
+            "Entitlements module startup: Seeding signup welcome + trust content..."
+        );
+        await SignupWelcomeContentSeeder.SeedAsync(serviceProvider);
+        _logger.LogInformation("Entitlements module startup complete ✅");
     }
-
-    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

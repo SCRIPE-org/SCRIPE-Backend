@@ -1,11 +1,11 @@
-using Entitlements.Application.Queries.Analytics.GenerateAnalyticsReport;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.DTOs;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Analytics.GenerateAnalyticsReport;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Analytics.GenerateAnalyticsReport;
@@ -25,7 +25,8 @@ public sealed class GenerateAnalyticsReportCommandHandler
         IAnalyticsSnapshotRepository snapshotRepo,
         IAnalyticsExportService exportService,
         ICurrentUser currentUser,
-        IPermissionChecker permissionChecker)
+        IPermissionChecker permissionChecker
+    )
     {
         _snapshotRepo = snapshotRepo;
         _exportService = exportService;
@@ -34,7 +35,9 @@ public sealed class GenerateAnalyticsReportCommandHandler
     }
 
     public async Task<Result<byte[]>> Handle(
-        GenerateAnalyticsReportCommand request, CancellationToken ct)
+        GenerateAnalyticsReportCommand request,
+        CancellationToken ct
+    )
     {
         // Ownership gate — see SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-2.
         if (request.TenantId.HasValue)
@@ -45,7 +48,11 @@ public sealed class GenerateAnalyticsReportCommandHandler
         else if (_permissionChecker.GetCurrentTenantId().HasValue)
         {
             return Result.Failure<byte[]>(
-                Error.Forbidden("Analytics.PlatformWideForbidden", "Platform-wide analytics require platform admin access."));
+                Error.Forbidden(
+                    "Analytics.PlatformWideForbidden",
+                    "Platform-wide analytics require platform admin access."
+                )
+            );
         }
 
         var to = request.To ?? DateTime.UtcNow;
@@ -69,26 +76,41 @@ public sealed class GenerateAnalyticsReportCommandHandler
             Arpu = latest?.Arpu ?? 0,
             ActiveSubscriptions = latest?.ActiveSubscriptions ?? 0,
             TrialSubscriptions = latest?.TrialSubscriptions ?? 0,
-            TrialConversionRate = latest != null && latest.TrialSubscriptions > 0
-                ? Math.Round((decimal)latest.TrialConversions / latest.TrialSubscriptions * 100, 1)
-                : 0,
-            ChurnRate = latest != null && latest.ActiveSubscriptions > 0
-                ? Math.Round((decimal)latest.ChurnedSubscriptions / latest.ActiveSubscriptions * 100, 1)
-                : 0,
-            NetRevenueRetention = latest != null && latest.MrrStart > 0
-                ? Math.Round((latest.MrrEnd - latest.MrrNew) / latest.MrrStart * 100, 1)
-                : 100,
+            TrialConversionRate =
+                latest != null && latest.TrialSubscriptions > 0
+                    ? Math.Round(
+                        (decimal)latest.TrialConversions / latest.TrialSubscriptions * 100,
+                        1
+                    )
+                    : 0,
+            ChurnRate =
+                latest != null && latest.ActiveSubscriptions > 0
+                    ? Math.Round(
+                        (decimal)latest.ChurnedSubscriptions / latest.ActiveSubscriptions * 100,
+                        1
+                    )
+                    : 0,
+            NetRevenueRetention =
+                latest != null && latest.MrrStart > 0
+                    ? Math.Round((latest.MrrEnd - latest.MrrNew) / latest.MrrStart * 100, 1)
+                    : 100,
             // Always include all sections for a full report
             MrrMovements = snapshots
                 .OrderBy(s => s.Month)
                 .Select(s => new MrrMovementPoint(
-                    s.Month, s.MrrStart, s.MrrEnd, s.MrrNew, s.MrrExpansion,
-                    s.MrrContraction, s.MrrChurn, s.MrrReactivation,
-                    s.MrrEnd - s.MrrStart))
+                    s.Month,
+                    s.MrrStart,
+                    s.MrrEnd,
+                    s.MrrNew,
+                    s.MrrExpansion,
+                    s.MrrContraction,
+                    s.MrrChurn,
+                    s.MrrReactivation,
+                    s.MrrEnd - s.MrrStart
+                ))
                 .ToList(),
         };
 
-        return Result.Success(
-            await _exportService.GeneratePdfAsync(exportData, ct));
+        return Result.Success(await _exportService.GeneratePdfAsync(exportData, ct));
     }
 }

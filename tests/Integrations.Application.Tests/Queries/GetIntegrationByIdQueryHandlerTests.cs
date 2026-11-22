@@ -1,13 +1,15 @@
+using AstraFlow.Assertions;
+using AstraFlow.Mapper;
+using AstraFlow.Testing;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AwesomeAssertions;
-using NSubstitute;
-using Integrations.Application.Queries;
 using Integrations.Application.DTOs;
+using Integrations.Application.Mapping;
+using Integrations.Application.Queries;
 using Integrations.Domain.Entities;
 using Integrations.Domain.Interfaces;
+using NSubstitute;
 
 namespace Integrations.Application.Tests.Queries;
 
@@ -17,13 +19,13 @@ public sealed class GetIntegrationByIdQueryHandlerTests
 {
     private readonly IIntegrationRepository _repository = Substitute.For<IIntegrationRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly SecureIdMapper _ids = new(new TestSecureIdCodec());
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly GetIntegrationByIdQueryHandler _handler;
 
     public GetIntegrationByIdQueryHandlerTests()
     {
-        _handler = new GetIntegrationByIdQueryHandler(_repository, _idEncryption, _mapper, _l);
+        _handler = new GetIntegrationByIdQueryHandler(_repository, _idEncryption, _ids, _l);
     }
 
     [Fact]
@@ -33,11 +35,12 @@ public sealed class GetIntegrationByIdQueryHandlerTests
         var query = new GetIntegrationByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid };
-        var expectedResponse = new IntegrationResponse(query.Id, "Integration", null, true, DateTime.UtcNow, null);
+        var expectedResponse = existingEntity.ToResponse(_ids);
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
-        _mapper.Map<IntegrationResponse>(existingEntity).Returns(expectedResponse);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -70,7 +73,9 @@ public sealed class GetIntegrationByIdQueryHandlerTests
         var decryptedGuid = Guid.NewGuid();
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         // Act

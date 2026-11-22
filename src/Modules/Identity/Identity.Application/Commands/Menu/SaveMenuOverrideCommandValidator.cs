@@ -7,6 +7,9 @@ namespace Identity.Application.Commands.Menu;
 /// </summary>
 public sealed class SaveMenuOverrideCommandValidator : AbstractValidator<SaveMenuOverrideCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SaveMenuOverrideCommandValidator"/> class.
+    /// </summary>
     public SaveMenuOverrideCommandValidator()
     {
         RuleFor(v => v.MenuItemId).NotEmpty();

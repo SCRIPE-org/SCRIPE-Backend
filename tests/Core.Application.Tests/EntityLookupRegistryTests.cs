@@ -1,8 +1,8 @@
-﻿using Core.Application.Abstractions;
+using AstraFlow.Assertions;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Services;
-using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Xunit;
@@ -48,7 +48,13 @@ public class EntityLookupRegistryTests
     }
 
     private EntityLookupRegistry Build(params IEntityLookupProvider[] providers) =>
-        new(providers, _entityTypes, _currentUser, _dataScope, NullLogger<EntityLookupRegistry>.Instance);
+        new(
+            providers,
+            _entityTypes,
+            _currentUser,
+            _dataScope,
+            NullLogger<EntityLookupRegistry>.Instance
+        );
 
     private static EntityLookupRequest Request(string key = StaffKey) =>
         new(key, Search: null, Page: 1, PageSize: 20);
@@ -56,9 +62,11 @@ public class EntityLookupRegistryTests
     /// <summary>Sets the effective scope and the tenants it resolves to, for every permission.</summary>
     private void ScopedTo(string scope, params Guid[] tenantIds)
     {
-        _dataScope.GetEffectiveScopeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _dataScope
+            .GetEffectiveScopeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(scope);
-        _dataScope.GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _dataScope
+            .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)tenantIds);
     }
 
@@ -68,9 +76,11 @@ public class EntityLookupRegistryTests
     /// </summary>
     private void ScopedToPlatform()
     {
-        _dataScope.GetEffectiveScopeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _dataScope
+            .GetEffectiveScopeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(DataScope.AllTenants);
-        _dataScope.GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _dataScope
+            .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
     }
 
@@ -129,7 +139,8 @@ public class EntityLookupRegistryTests
         provider.CallCount.Should().Be(0);
         // And not even a scope resolution, which can hit the ScopeGrant table and the tenant
         // hierarchy. The permission check is the cheap gate and it comes first.
-        await _dataScope.DidNotReceive()
+        await _dataScope
+            .DidNotReceive()
             .GetEffectiveScopeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
@@ -216,14 +227,20 @@ public class EntityLookupRegistryTests
     [InlineData(-4, -10, 1, 1)]
     [InlineData(2, 500, 2, 100)]
     public async Task Paging_is_normalized_before_the_provider_query(
-        int requestedPage, int requestedPageSize, int expectedPage, int expectedPageSize)
+        int requestedPage,
+        int requestedPageSize,
+        int expectedPage,
+        int expectedPageSize
+    )
     {
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
         var provider = new FakeProvider(StaffKey);
         var registry = Build(provider);
 
         var result = await registry.SearchAsync(
-            new EntityLookupRequest(StaffKey, "ahm", requestedPage, requestedPageSize), default);
+            new EntityLookupRequest(StaffKey, "ahm", requestedPage, requestedPageSize),
+            default
+        );
 
         result.IsSuccess.Should().BeTrue();
         provider.LastRequest!.Page.Should().Be(expectedPage);
@@ -237,7 +254,9 @@ public class EntityLookupRegistryTests
         var registry = Build(provider);
 
         var result = await registry.SearchAsync(
-            new EntityLookupRequest(StaffKey, null, int.MaxValue, 100), default);
+            new EntityLookupRequest(StaffKey, null, int.MaxValue, 100),
+            default
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
@@ -255,8 +274,10 @@ public class EntityLookupRegistryTests
                 StaffKey,
                 new string('x', EntityLookupRequest.MaxSearchLength + 1),
                 1,
-                20),
-            default);
+                20
+            ),
+            default
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
@@ -273,7 +294,8 @@ public class EntityLookupRegistryTests
 
         var result = await registry.SearchAsync(
             new EntityLookupRequest(StaffKey, search, 1, 20),
-            default);
+            default
+        );
 
         result.IsSuccess.Should().BeTrue();
         provider.LastRequest!.Search.Should().Be(search);
@@ -344,8 +366,12 @@ public class EntityLookupRegistryTests
 
         await registry.SearchAsync(Request(), default);
 
-        await _dataScope.Received(1).GetEffectiveScopeAsync(StaffPermission, Arg.Any<CancellationToken>());
-        await _dataScope.Received(1).GetAccessibleTenantIdsAsync(StaffPermission, Arg.Any<CancellationToken>());
+        await _dataScope
+            .Received(1)
+            .GetEffectiveScopeAsync(StaffPermission, Arg.Any<CancellationToken>());
+        await _dataScope
+            .Received(1)
+            .GetAccessibleTenantIdsAsync(StaffPermission, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -356,11 +382,16 @@ public class EntityLookupRegistryTests
         // "TenantId == null OR TenantId == CurrentTenantId" -- hands back a row from another tenant as
         // well. Before the scope gate existed, all of it reached the caller.
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
-        var registry = Build(new FakeProvider(
-            StaffKey,
-            Owned(Item("Mine")),
-            new EntityLookupRow(Item("Someone else's"), ForeignTenant))
-        { TotalCount = 137 });
+        var registry = Build(
+            new FakeProvider(
+                StaffKey,
+                Owned(Item("Mine")),
+                new EntityLookupRow(Item("Someone else's"), ForeignTenant)
+            )
+            {
+                TotalCount = 137,
+            }
+        );
 
         var result = await registry.SearchAsync(Request(), default);
 
@@ -378,10 +409,13 @@ public class EntityLookupRegistryTests
         // (a platform-owned custom field is inherited by every tenant) and wrong for a RECORD, which is
         // why the exclusion lives here and not in the filter.
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
-        var registry = Build(new FakeProvider(
-            StaffKey,
-            Owned(Item("Tenant staff")),
-            Platform(Item("Platform staff"))));
+        var registry = Build(
+            new FakeProvider(
+                StaffKey,
+                Owned(Item("Tenant staff")),
+                Platform(Item("Platform staff"))
+            )
+        );
 
         var result = await registry.SearchAsync(Request(), default);
 
@@ -414,15 +448,20 @@ public class EntityLookupRegistryTests
         // tenant's records, so they stay out even though the drilled-in principal is a platform admin.
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
         ScopedTo(DataScope.ContextTenant, ForeignTenant);
-        var registry = Build(new FakeProvider(
-            StaffKey,
-            new EntityLookupRow(Item("Drilled-into tenant staff"), ForeignTenant)));
+        var registry = Build(
+            new FakeProvider(
+                StaffKey,
+                new EntityLookupRow(Item("Drilled-into tenant staff"), ForeignTenant)
+            )
+        );
 
         var result = await registry.SearchAsync(Request(), default);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value!.Items.Select(i => i.DisplayName)
-            .Should().BeEquivalentTo(["Drilled-into tenant staff"]);
+        result
+            .Value!.Items.Select(i => i.DisplayName)
+            .Should()
+            .BeEquivalentTo(["Drilled-into tenant staff"]);
     }
 
     [Fact]
@@ -434,15 +473,20 @@ public class EntityLookupRegistryTests
         // doing, and this test pins that the registry is not adding to it.)
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
         ScopedTo(DataScope.Hierarchy, CallerTenant, ForeignTenant);
-        var registry = Build(new FakeProvider(
-            StaffKey,
-            Owned(Item("Parent tenant staff")),
-            new EntityLookupRow(Item("Child tenant staff"), ForeignTenant)));
+        var registry = Build(
+            new FakeProvider(
+                StaffKey,
+                Owned(Item("Parent tenant staff")),
+                new EntityLookupRow(Item("Child tenant staff"), ForeignTenant)
+            )
+        );
 
         var result = await registry.SearchAsync(Request(), default);
 
-        result.Value!.Items.Select(i => i.DisplayName)
-            .Should().BeEquivalentTo(["Parent tenant staff", "Child tenant staff"]);
+        result
+            .Value!.Items.Select(i => i.DisplayName)
+            .Should()
+            .BeEquivalentTo(["Parent tenant staff", "Child tenant staff"]);
     }
 
     [Fact]
@@ -505,7 +549,13 @@ public class EntityLookupRegistryTests
     [Fact]
     public void Available_types_exclude_those_the_caller_cannot_view()
     {
-        _entityTypes.Register("party.person", "PartyKernel", "Party Person", "الشخص", "party-people");
+        _entityTypes.Register(
+            "party.person",
+            "PartyKernel",
+            "Party Person",
+            "الشخص",
+            "party-people"
+        );
         _currentUser.HasPermission(StaffPermission).Returns(true);
         _currentUser.HasPermission("party-people.view").Returns(false);
         var registry = Build(new FakeProvider(StaffKey), new FakeProvider("party.person"));
@@ -518,7 +568,13 @@ public class EntityLookupRegistryTests
     [Fact]
     public void Available_types_exclude_those_with_no_live_provider()
     {
-        _entityTypes.Register("party.person", "PartyKernel", "Party Person", "الشخص", "party-people");
+        _entityTypes.Register(
+            "party.person",
+            "PartyKernel",
+            "Party Person",
+            "الشخص",
+            "party-people"
+        );
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
         var registry = Build(new FakeProvider(StaffKey));
 
@@ -620,7 +676,13 @@ public class EntityLookupRegistryTests
         // Split deployment: the type is registered and permitted, but the owning module is not
         // composed into this host. Reporting NotFound would tell an operator the record was deleted
         // and send them looking for a data problem that does not exist.
-        _entityTypes.Register("party.person", "PartyKernel", "Party Person", "الشخص", "party-people");
+        _entityTypes.Register(
+            "party.person",
+            "PartyKernel",
+            "Party Person",
+            "الشخص",
+            "party-people"
+        );
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
         var registry = Build(new FakeProvider(StaffKey));
 
@@ -683,8 +745,12 @@ public class EntityLookupRegistryTests
         // to name it, and must not be able to tell that it exists.
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
         var id = Guid.NewGuid();
-        var registry = Build(new FakeProvider(
-            StaffKey, new EntityLookupRow(Staff(id, "Another tenant's coach"), ForeignTenant)));
+        var registry = Build(
+            new FakeProvider(
+                StaffKey,
+                new EntityLookupRow(Staff(id, "Another tenant's coach"), ForeignTenant)
+            )
+        );
 
         var result = await registry.ResolveAsync(StaffKey, id, default);
 
@@ -766,7 +832,10 @@ public class EntityLookupRegistryTests
         public bool MayHaveMoreResults { get; set; }
 
         public Task<PagedResult<EntityLookupRow>> SearchAsync(
-            EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)
+            EntityLookupRequest request,
+            EntityLookupScope scope,
+            CancellationToken ct
+        )
         {
             CallCount++;
             LastRequest = request;
@@ -775,8 +844,15 @@ public class EntityLookupRegistryTests
             // Deliberately returns every configured row regardless of the scope. This lets tests prove
             // that a provider claiming query-level enforcement is rejected if its returned page
             // contradicts the resolved scope.
-            return Task.FromResult(new PagedResult<EntityLookupRow>(
-                _rows, TotalCount ?? _rows.Length, request.Page, request.PageSize, MayHaveMoreResults));
+            return Task.FromResult(
+                new PagedResult<EntityLookupRow>(
+                    _rows,
+                    TotalCount ?? _rows.Length,
+                    request.Page,
+                    request.PageSize,
+                    MayHaveMoreResults
+                )
+            );
         }
 
         /// <summary>
@@ -786,7 +862,11 @@ public class EntityLookupRegistryTests
         /// a separate resolve set would quietly stop testing.
         /// </summary>
         public Task<EntityLookupRow?> ResolveAsync(
-            string entityTypeKey, Guid entityId, EntityLookupScope scope, CancellationToken ct)
+            string entityTypeKey,
+            Guid entityId,
+            EntityLookupScope scope,
+            CancellationToken ct
+        )
         {
             ResolveCallCount++;
             LastScope = scope;

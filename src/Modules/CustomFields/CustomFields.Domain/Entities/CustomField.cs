@@ -17,6 +17,7 @@ namespace CustomFields.Domain.Entities;
 public class CustomField : AuditableEntity<Guid>, ITenantAwareEntity
 {
     public Guid? TenantId { get; set; }
+
     /// <summary>
     /// <para>
     /// For a platform-owned definition (TenantId is null): true means Global —
@@ -154,6 +155,7 @@ public class CustomField : AuditableEntity<Guid>, ITenantAwareEntity
     public string? ValidatorParam { get; set; }
 
     public int SortOrder { get; set; }
+
     /// <summary>
     /// Data classification for this field's values (Wave 6 row 6.3/6.4, ruling R10).
     ///

@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Services;
@@ -12,26 +12,32 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Admin;
 
 /// <summary>
-/// Handler for syncing admin roles using Nuke & Pave pattern.
+/// Handler for syncing admin roles using Nuke &amp; Pave pattern.
 /// Replaces individual add/remove operations for reliability and clean audit trails.
 /// </summary>
-public sealed class SyncAdminRolesCommandHandler : IRequestHandler<SyncAdminRolesCommand, Result<bool>>
+public sealed partial class SyncAdminRolesCommandHandler
+    : IRequestHandler<SyncAdminRolesCommand, Result<bool>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
+    private readonly IDataScopeService _dataScopeService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IRoleAuditService _auditService;
     private readonly ITenantGuardianService _guardianService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SyncAdminRolesCommandHandler"/> class.
+    /// </summary>
     public SyncAdminRolesCommandHandler(
         IAdminRepository adminRepository,
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
+        IDataScopeService dataScopeService,
         IIdentityUnitOfWork unitOfWork,
         IRoleAuditService auditService,
         ITenantGuardianService guardianService,
@@ -43,6 +49,7 @@ public sealed class SyncAdminRolesCommandHandler : IRequestHandler<SyncAdminRole
         _roleRepository = roleRepository;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
+        _dataScopeService = dataScopeService;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _guardianService = guardianService;
@@ -50,6 +57,9 @@ public sealed class SyncAdminRolesCommandHandler : IRequestHandler<SyncAdminRole
         _l = localizer;
     }
 
+    /// <summary>
+    /// Synchronizes an administrator's role assignments within a tenant scope using a transactional replace.
+    /// </summary>
     public async Task<Result<bool>> Handle(SyncAdminRolesCommand request, CancellationToken ct)
     {
         // 0. Decrypt ScopeTenantId
@@ -88,95 +98,31 @@ public sealed class SyncAdminRolesCommandHandler : IRequestHandler<SyncAdminRole
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
-        // 3. Decrypt and validate all incoming RoleIds
-        var requestedAssignments =
-            new List<(Guid RoleId, Guid? TenantId, bool InheritToChildren)>();
-        foreach (var assignment in request.Assignments)
-        {
-            var roleId = _idEncryption.TryDecrypt(assignment.RoleId);
-            if (!roleId.HasValue)
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
-
-            Guid? tenantId = null;
-            if (!string.IsNullOrEmpty(assignment.TenantId))
-            {
-                tenantId = _idEncryption.TryDecrypt(assignment.TenantId);
-                if (!tenantId.HasValue)
-                    return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
-            }
-
-            // Scope Validation: Ensure assignment matches the requested scope
-            if (tenantId != scopeTenantId)
-            {
-                return Error.Validation(
-                    ErrorCodes.ValidationFailed,
-                    _l["role.fallbackMustBeSameTenant"]
-                );
-            }
-
-            requestedAssignments.Add((roleId.Value, tenantId, assignment.InheritToChildren));
-        }
-
-        var rolesById = (await _roleRepository.GetByIdsAsync(
-                requestedAssignments.Select(assignment => assignment.RoleId).Distinct(),
-                ct
-            ))
-            .ToDictionary(role => role.Id);
-
-        var decryptedAssignments =
-            new List<(Guid RoleId, Guid? TenantId, bool InheritToChildren)>();
-        var seenAssignmentKeys = new HashSet<(Guid RoleId, Guid? TenantId)>();
-        foreach (var (roleId, tenantId, inheritToChildren) in requestedAssignments)
-        {
-            if (!rolesById.TryGetValue(roleId, out var role))
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
-
-            // Validate role-tenant compatibility
-            if (role.TenantId.HasValue && role.TenantId != tenantId)
-            {
-                return Error.Validation(
-                    ErrorCodes.ValidationFailed,
-                    _l["role.fallbackMustBeSameTenant"]
-                );
-            }
-
-            if (!seenAssignmentKeys.Add((roleId, tenantId)))
-                continue;
-
-            decryptedAssignments.Add((roleId, tenantId, inheritToChildren));
-
-            // SECURITY: SYSTEM_SUPER_ADMIN role is exclusive to the protected system admin
-            if (role.Code == "SYSTEM_SUPER_ADMIN" && !(admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null))
-            {
-                return Error.Forbidden(
-                    ErrorCodes.Forbidden,
-                    _l["role.protectedRoleExclusive"]
-                );
-            }
-        }
-
-        // 4. Privilege Escalation Check — delegates to the same vetted priority +
-        // permission-subset check AssignRoleToAdminCommandHandler/RoleAssignabilityGuard use
-        // everywhere else a role gets linked to an admin. This used to be its own inline
-        // priority-only copy here (weaker comparison, and no permission-subset check at all —
-        // a caller could sync themselves/another admin into a same-priority role granting
-        // permissions they didn't already hold). SYSTEM_SUPER_ADMIN exclusivity and
-        // role-tenant compatibility are already fully checked above (step 3), so this only
-        // needs the roles being assigned.
-        var rolesBeingAssigned = decryptedAssignments
-            .Select(a => rolesById[a.RoleId])
-            .DistinctBy(role => role.Id)
-            .ToList();
-        var privilegeCheck = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
-            _roleRepository,
-            _adminRepository,
-            _currentUser,
-            rolesBeingAssigned,
-            _l,
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "admins.assign_roles",
             ct
         );
-        if (privilegeCheck.IsFailure)
-            return Result.Failure<bool>(privilegeCheck.Error);
+        if (
+            !AdminMutationScopeGuard.CanMutateRoleTenant(
+                _currentUser,
+                scopeTenantId,
+                accessibleTenantIds
+            )
+        )
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("roleAssignment"));
+        }
+
+        var resolveResult = await ValidateAndResolveAssignmentsAsync(
+            request,
+            admin,
+            scopeTenantId,
+            ct
+        );
+        if (resolveResult.IsFailure)
+            return resolveResult.Error;
+
+        var decryptedAssignments = resolveResult.Value;
 
         // 5. Calculate Diff for Audit (Filter current roles by scope first!)
         var currentScopeRoles = admin
@@ -188,6 +134,28 @@ public sealed class SyncAdminRolesCommandHandler : IRequestHandler<SyncAdminRole
 
         var addedRoleIds = newRoleIds.Except(currentRoleIds).ToList();
         var removedRoleIds = currentRoleIds.Except(newRoleIds).ToList();
+
+        if (admin.IsProtected && !_currentUser.IsSystemProtectedAdmin)
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+        }
+
+        if (removedRoleIds.Count > 0 && !_currentUser.IsSystemProtectedAdmin)
+        {
+            var removedRoles = await _roleRepository.GetByIdsAsync(removedRoleIds, ct);
+            var guardResult = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
+                _roleRepository,
+                _adminRepository,
+                _currentUser,
+                removedRoles,
+                _l,
+                ct
+            );
+            if (guardResult.IsFailure)
+            {
+                return Result.Failure<bool>(guardResult.Error);
+            }
+        }
 
         // Guardian validation: check if removing super admin role from last super admin
         foreach (var removedRoleId in removedRoleIds)
@@ -204,33 +172,40 @@ public sealed class SyncAdminRolesCommandHandler : IRequestHandler<SyncAdminRole
         }
 
         // 6. Execute in retriable transaction
-        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<bool>>(async (cancellationToken) =>
-        {
-            // 7. NUKE: Remove existing roles SCOPED to the target tenant (or global)
-            await _adminRepository.RemoveRolesByScopeAsync(adminId.Value, scopeTenantId, cancellationToken);
-
-            // 8. PAVE: Insert new roles directly
-            if (decryptedAssignments.Count > 0)
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<bool>>(
+            async (cancellationToken) =>
             {
-                var newAdminRoles = decryptedAssignments
-                    .Select(a => new AdminRole
-                    {
-                        Id = Guid.NewGuid(),
-                        AdminId = adminId.Value,
-                        RoleId = a.RoleId,
-                        TenantId = a.TenantId,
-                        InheritToChildren = a.InheritToChildren,
-                        AssignedBy = _currentUser.Id,
-                        CreatedAt = DateTime.UtcNow,
-                        IsActive = true,
-                    })
-                    .ToList();
+                // 7. NUKE: Remove existing roles SCOPED to the target tenant (or global)
+                await _adminRepository.RemoveRolesByScopeAsync(
+                    adminId.Value,
+                    scopeTenantId,
+                    cancellationToken
+                );
 
-                await _adminRepository.AddRolesDirectAsync(newAdminRoles, cancellationToken);
-            }
+                // 8. PAVE: Insert new roles directly
+                if (decryptedAssignments.Count > 0)
+                {
+                    var newAdminRoles = decryptedAssignments
+                        .Select(a => new AdminRole
+                        {
+                            Id = Guid.NewGuid(),
+                            AdminId = adminId.Value,
+                            RoleId = a.RoleId,
+                            TenantId = a.TenantId,
+                            InheritToChildren = a.InheritToChildren,
+                            AssignedBy = _currentUser.Id,
+                            CreatedAt = DateTime.UtcNow,
+                            IsActive = true,
+                        })
+                        .ToList();
 
-            return true;
-        }, ct);
+                    await _adminRepository.AddRolesDirectAsync(newAdminRoles, cancellationToken);
+                }
+
+                return true;
+            },
+            ct
+        );
 
         if (txResult.IsFailure)
             return txResult;

@@ -1,8 +1,8 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Search;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Domain.Entities;
@@ -13,7 +13,8 @@ namespace OrganizationCore.Application.Commands;
 /// <summary>
 /// Handler for CreateBranchCommand
 /// </summary>
-public sealed class CreateBranchCommandHandler : IRequestHandler<CreateBranchCommand, Result<string>>
+public sealed class CreateBranchCommandHandler
+    : IRequestHandler<CreateBranchCommand, Result<string>>
 {
     private readonly IBranchRepository _repository;
     private readonly IBusinessUnitRepository _businessUnitRepository;
@@ -30,7 +31,8 @@ public sealed class CreateBranchCommandHandler : IRequestHandler<CreateBranchCom
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        IFeatureChecker featureChecker)
+        IFeatureChecker featureChecker
+    )
     {
         _repository = repository;
         _businessUnitRepository = businessUnitRepository;
@@ -45,7 +47,10 @@ public sealed class CreateBranchCommandHandler : IRequestHandler<CreateBranchCom
     {
         if (!MultilingualSearchNormalizer.TryNormalize(request.Name, out var normalizedName))
         {
-            return Error.Validation(ErrorCodes.ValidationFailed, "Branch name is outside the supported search-text bounds.");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Branch name is outside the supported search-text bounds."
+            );
         }
 
         var tenantId = _currentUser.TenantId;
@@ -59,16 +64,27 @@ public sealed class CreateBranchCommandHandler : IRequestHandler<CreateBranchCom
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["entity.invalidId", new { entity = _l.Entity("businessUnit") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("businessUnit") }]
+            );
         }
 
-        var maxBranches = await _featureChecker.GetLimitAsync(tenantId.Value, "OrganizationCore.Branches.MaxPerTenant", ct);
+        var maxBranches = await _featureChecker.GetLimitAsync(
+            tenantId.Value,
+            "OrganizationCore.Branches.MaxPerTenant",
+            ct
+        );
         if (maxBranches >= 0)
         {
-            var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
+            var currentCount = await _repository.CountAsync(
+                x => x.TenantId == tenantId && !x.IsDeleted,
+                ct
+            );
             if (currentCount >= maxBranches)
             {
-                return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum branches limit reached ({maxBranches}).");
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    $"Maximum branches limit reached ({maxBranches})."
+                );
             }
         }
 

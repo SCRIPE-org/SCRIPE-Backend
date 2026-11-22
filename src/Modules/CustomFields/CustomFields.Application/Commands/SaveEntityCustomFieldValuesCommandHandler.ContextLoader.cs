@@ -23,7 +23,10 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
         public IReadOnlyDictionary<Guid, IReadOnlyList<FieldOption>> OptionsByVersionId { get; }
         public IReadOnlyDictionary<Guid, CustomFieldValue> ExistingByFieldId { get; }
         public IReadOnlyDictionary<Guid, EntityFieldValue> ExistingEntityFieldValueIds { get; }
-        public IReadOnlyDictionary<Guid, List<EntityFieldValueOption>> ExistingChildOptionsByEfvId { get; }
+        public IReadOnlyDictionary<
+            Guid,
+            List<EntityFieldValueOption>
+        > ExistingChildOptionsByEfvId { get; }
         public IReadOnlySet<string> HiddenKeys { get; }
 
         /// <summary>
@@ -35,7 +38,8 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
             IReadOnlyDictionary<Guid, CustomFieldValue> existingByFieldId,
             IReadOnlyDictionary<Guid, EntityFieldValue> existingEntityFieldValueIds,
             IReadOnlyDictionary<Guid, List<EntityFieldValueOption>> existingChildOptionsByEfvId,
-            IReadOnlySet<string> hiddenKeys)
+            IReadOnlySet<string> hiddenKeys
+        )
         {
             VersionsByDefinitionId = versionsByDefinitionId;
             OptionsByVersionId = optionsByVersionId;
@@ -74,7 +78,8 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
             IFieldVisibilityRuleLoader visibilityRules,
             IFieldVisibilityEvaluator visibility,
             IValueTypeHandlerRegistry registry,
-            ILogger logger)
+            ILogger logger
+        )
         {
             _fieldVersions = fieldVersions;
             _fieldOptions = fieldOptions;
@@ -101,10 +106,13 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
             Guid ownerId,
             IReadOnlyList<CustomField> definitions,
             SaveEntityCustomFieldValuesCommand request,
-            CancellationToken ct)
+            CancellationToken ct
+        )
         {
             var definitionIds = definitions.Select(d => d.Id).ToList();
-            var versionsByDefinitionId = (await _fieldVersions.GetByDefinitionIdsAsync(definitionIds, ct))
+            var versionsByDefinitionId = (
+                await _fieldVersions.GetByDefinitionIdsAsync(definitionIds, ct)
+            )
                 .Where(v => v.Status == FieldVersionStatus.Published)
                 .GroupBy(v => v.FieldDefinitionId)
                 .ToDictionary(g => g.Key, g => g.OrderByDescending(v => v.VersionNumber).First());
@@ -116,18 +124,31 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
 
             var existingByFieldId = (await _values.GetByOwnerAsync(entityTypeKey, ownerId, ct))
                 .GroupBy(v => v.CustomFieldId)
-                .ToDictionary(g => g.Key, g => g.OrderByDescending(v => v.TenantId.HasValue).First());
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.OrderByDescending(v => v.TenantId.HasValue).First()
+                );
 
-            var existingEntityFieldValueIds = (await _entityFieldValues.GetByOwnerAsync(entityTypeKey, ownerId, ct))
-                .ToDictionary(v => v.Id);
+            var existingEntityFieldValueIds = (
+                await _entityFieldValues.GetByOwnerAsync(entityTypeKey, ownerId, ct)
+            ).ToDictionary(v => v.Id);
 
-            var existingChildOptionsByEfvId = (await _entityFieldValueOptions.GetByEntityFieldValueIdsAsync(
-                    existingEntityFieldValueIds.Keys.ToList(), ct))
+            var existingChildOptionsByEfvId = (
+                await _entityFieldValueOptions.GetByEntityFieldValueIdsAsync(
+                    existingEntityFieldValueIds.Keys.ToList(),
+                    ct
+                )
+            )
                 .GroupBy(o => o.EntityFieldValueId)
                 .ToDictionary(g => g.Key, g => g.ToList());
 
             var hiddenKeys = await ResolveRuleHiddenKeysAsync(
-                definitions, versionsByDefinitionId, existingByFieldId, request, ct);
+                definitions,
+                versionsByDefinitionId,
+                existingByFieldId,
+                request,
+                ct
+            );
 
             return new SaveCustomFieldValuesLoadedContext(
                 versionsByDefinitionId,
@@ -135,7 +156,8 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
                 existingByFieldId,
                 existingEntityFieldValueIds,
                 existingChildOptionsByEfvId,
-                hiddenKeys);
+                hiddenKeys
+            );
         }
 
         /// <summary>
@@ -146,7 +168,8 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
             IReadOnlyDictionary<Guid, FieldVersion> versionsByDefinitionId,
             IReadOnlyDictionary<Guid, CustomFieldValue> existingByFieldId,
             SaveEntityCustomFieldValuesCommand request,
-            CancellationToken ct)
+            CancellationToken ct
+        )
         {
             var inputs = await _visibilityRules.LoadAsync(definitions, versionsByDefinitionId, ct);
             if (inputs.Count == 0)
@@ -187,11 +210,11 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
                     diagnostic.FieldKey,
                     request.EntityTypeKey,
                     diagnostic.RuleId,
-                    diagnostic.Reason);
+                    diagnostic.Reason
+                );
             }
 
             return result.HiddenFieldKeys;
         }
     }
 }
-

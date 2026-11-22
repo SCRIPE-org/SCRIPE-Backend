@@ -11,7 +11,8 @@ public sealed record CommissionGatewayChargeResult(
     CommissionGatewayChargeOutcome Outcome,
     string? TransactionId = null,
     string? OrderId = null,
-    string? FailureReason = null);
+    string? FailureReason = null
+);
 
 /// <summary>Provider-neutral payment outcome used by commission orchestration.</summary>
 /// <summary>
@@ -49,5 +50,6 @@ public interface ICommissionChargeGateway
         CommissionInvoice invoice,
         CommissionChargeAttempt attempt,
         string gatewayCustomerId,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 }

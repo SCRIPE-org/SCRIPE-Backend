@@ -1,9 +1,10 @@
-﻿using Entitlements.Application.Commands.Editions.DeleteEdition;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
-using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Core.Application.Idempotency;
+using Entitlements.Application.Commands.Editions.DeleteEdition;
+using Entitlements.Application.DTOs;
 
 namespace Entitlements.Application.Commands.Editions.DeleteEdition;
 
@@ -11,8 +12,13 @@ namespace Entitlements.Application.Commands.Editions.DeleteEdition;
 /// <summary>
 /// Represents the DeleteEditionCommand type.
 /// </summary>
-public sealed record DeleteEditionCommand(string Id) : ICommand, IInvalidatesCache, IWebhookEmitter
+public sealed record DeleteEditionCommand(string Id)
+    : ICommand,
+        IInvalidatesCache,
+        IWebhookEmitter,
+        IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Editions:"];
     public string WebhookEventType => "edition.deleted";
 }

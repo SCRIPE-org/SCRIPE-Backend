@@ -50,15 +50,21 @@ public sealed class SelectOptionsOwnershipTests
                 BadgeVariant: "default",
                 HasPlaceholder: true,
                 HasOptions: hasOptions,
-                FieldConfigType: "text");
+                FieldConfigType: "text"
+            );
         }
 
         public CustomFieldValueType Type { get; }
         public ValueTypeDescriptor Descriptor { get; }
+
         public (object?, bool) Parse(object? raw) => (raw, true);
+
         public bool IsEmpty(object? scalar) => scalar is null;
+
         public Result<object?> Validate(object? scalar, CustomField definition) => scalar;
+
         public void Write(object? validatedScalar, ValueColumnWriter columns) { }
+
         public object? Project(ValueColumnReader columns) => null;
     }
 
@@ -147,7 +153,11 @@ public sealed class SelectOptionsOwnershipTests
         var fakeHandler = new FakeHandler(CustomFieldValueType.Number, hasOptions: true);
         var registry = new ValueTypeHandlerRegistry(new IValueTypeHandler[] { fakeHandler });
 
-        var error = registry.ValidateOptionsOwnership(CustomFieldValueType.Number, "Small\nMedium", l);
+        var error = registry.ValidateOptionsOwnership(
+            CustomFieldValueType.Number,
+            "Small\nMedium",
+            l
+        );
 
         error.Should().BeNull();
     }

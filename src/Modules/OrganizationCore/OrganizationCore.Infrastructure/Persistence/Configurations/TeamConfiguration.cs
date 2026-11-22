@@ -21,12 +21,10 @@ public class TeamConfiguration : IEntityTypeConfiguration<Team>
         // Tenant-scoped query index (global tenant filter runs on every read)
         builder.HasIndex(e => e.TenantId);
 
-        builder.Property(e => e.Name)
-            .IsRequired()
-            .HasMaxLength(200);
-        builder.Property(e => e.DepartmentId)
-            .IsRequired();
-        builder.HasOne(e => e.DepartmentNavigation)
+        builder.Property(e => e.Name).IsRequired().HasMaxLength(200);
+        builder.Property(e => e.DepartmentId).IsRequired();
+        builder
+            .HasOne(e => e.DepartmentNavigation)
             .WithMany()
             .HasForeignKey(e => e.DepartmentId)
             .OnDelete(DeleteBehavior.Restrict);

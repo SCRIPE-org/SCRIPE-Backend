@@ -1,4 +1,3 @@
-
 using Core.Domain.Primitives;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -107,13 +106,13 @@ public abstract partial class SoftDeleteCleanupJob<TContext> : RecurringJobBase
         {
             try
             {
-                var gdprAttr = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<
-                    Core.Domain.Abstractions.GdprRetentionAttribute
-                >(entityType);
-                var entityCutoffDate =
-                    gdprAttr is { Days: > 0 }
-                        ? DateTime.UtcNow.AddDays(-gdprAttr.Days)
-                        : cutoffDate;
+                var gdprAttr =
+                    System.Reflection.CustomAttributeExtensions.GetCustomAttribute<Core.Domain.Abstractions.GdprRetentionAttribute>(
+                        entityType
+                    );
+                var entityCutoffDate = gdprAttr is { Days: > 0 }
+                    ? DateTime.UtcNow.AddDays(-gdprAttr.Days)
+                    : cutoffDate;
 
                 var deleted = await DeleteSoftDeletedEntitiesAsync(
                     entityType,
@@ -162,6 +161,16 @@ public abstract partial class SoftDeleteCleanupJob<TContext> : RecurringJobBase
     }
 
     /// <summary>
+    /// Allows module-specific cleanup jobs to apply additional SQL-translatable exclusions
+    /// before soft-deleted rows are permanently purged.
+    /// </summary>
+    protected virtual Task<IQueryable<TEntity>> ApplyPurgeExclusionsAsync<TEntity>(
+        IQueryable<TEntity> query,
+        CancellationToken ct
+    )
+        where TEntity : class, ISoftDeletable => Task.FromResult(query);
+
+    /// <summary>
     /// Strongly-typed deletion method invoked via reflection.
     /// IgnoreQueryFilters: this job runs in a background DI scope with no HttpContext, so
     /// ICurrentUser.TenantId (and therefore BaseDbContext's tenant global filter) always
@@ -172,13 +181,14 @@ public abstract partial class SoftDeleteCleanupJob<TContext> : RecurringJobBase
     private async Task<int> DeleteTypedAsync<TEntity>(DateTime cutoffDate, CancellationToken ct)
         where TEntity : class, ISoftDeletable
     {
-        return await Context
+        var query = Context
             .Set<TEntity>()
             .IgnoreQueryFilters()
-            .Where(e => e.IsDeleted && e.DeletedAt < cutoffDate)
-            .OrderBy(e => e.DeletedAt)
-            .Take(Options.BatchSize)
-            .ExecuteDeleteAsync(ct);
+            .Where(e => e.IsDeleted && e.DeletedAt < cutoffDate);
+
+        query = await ApplyPurgeExclusionsAsync(query, ct);
+
+        return await query.OrderBy(e => e.DeletedAt).Take(Options.BatchSize).ExecuteDeleteAsync(ct);
     }
 
     /// <summary>
@@ -211,8 +221,8 @@ public abstract partial class SoftDeleteCleanupJob<TContext> : RecurringJobBase
                 var principal = fk.PrincipalEntityType;
                 if (dependencies.ContainsKey(principal) && principal != et)
                 {
-                    // et depends on principal → et should be deleted BEFORE principal
-                    dependencies[et].Add(principal);
+                    // et depends on principal → et MUST be deleted BEFORE principal can be deleted
+                    dependencies[principal].Add(et);
                 }
             }
         }
@@ -252,19 +262,50 @@ public abstract partial class SoftDeleteCleanupJob<TContext> : RecurringJobBase
 
     #region LoggerMessages
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "[{JobId}] Cleaning up soft-deleted records before {CutoffDate} (retention: {Days} days)")]
-    private static partial void LogCleanupStarting(ILogger logger, string jobId, DateTime cutoffDate, int days);
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[{JobId}] Cleaning up soft-deleted records before {CutoffDate} (retention: {Days} days)"
+    )]
+    private static partial void LogCleanupStarting(
+        ILogger logger,
+        string jobId,
+        DateTime cutoffDate,
+        int days
+    );
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "[{JobId}] Deleted {Count} {EntityType} records")]
-    private static partial void LogEntityDeleted(ILogger logger, string jobId, int count, string entityType);
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[{JobId}] Deleted {Count} {EntityType} records"
+    )]
+    private static partial void LogEntityDeleted(
+        ILogger logger,
+        string jobId,
+        int count,
+        string entityType
+    );
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "[{JobId}] Failed to clean up {EntityType}: {Message}")]
-    private static partial void LogEntityCleanupFailed(ILogger logger, Exception ex, string jobId, string entityType, string message);
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[{JobId}] Failed to clean up {EntityType}: {Message}"
+    )]
+    private static partial void LogEntityCleanupFailed(
+        ILogger logger,
+        Exception ex,
+        string jobId,
+        string entityType,
+        string message
+    );
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "[{JobId}] Cleanup complete. Total records permanently deleted: {Total}")]
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[{JobId}] Cleanup complete. Total records permanently deleted: {Total}"
+    )]
     private static partial void LogCleanupComplete(ILogger logger, string jobId, int total);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "[{JobId}] Circular FK dependency detected for {Entity} — adding at end")]
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[{JobId}] Circular FK dependency detected for {Entity} — adding at end"
+    )]
     private static partial void LogCircularFk(ILogger logger, string jobId, string entity);
 
     #endregion

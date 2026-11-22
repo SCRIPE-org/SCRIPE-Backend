@@ -9,7 +9,6 @@ namespace OrganizationCore.Infrastructure.Persistence;
 /// </summary>
 public sealed class OrganizationCoreUnitOfWork : UnitOfWork, IOrganizationCoreUnitOfWork
 {
-    public OrganizationCoreUnitOfWork(OrganizationCoreDbContext context) : base(context)
-    {
-    }
+    public OrganizationCoreUnitOfWork(OrganizationCoreDbContext context)
+        : base(context) { }
 }

@@ -1,7 +1,7 @@
 using Compliance.Domain.Entities;
+using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Compliance.Domain.Interfaces;
 
 namespace Compliance.Application.Commands.DataInventory;
 
@@ -15,9 +15,11 @@ public sealed class DeleteDataInventoryCommandHandler(
     ICurrentUser currentUser
 ) : IRequestHandler<DeleteDataInventoryCommand, Result>
 {
-    public async Task<Result> Handle(DeleteDataInventoryCommand request, CancellationToken cancellationToken)
+    public async Task<Result> Handle(
+        DeleteDataInventoryCommand request,
+        CancellationToken cancellationToken
+    )
     {
-
         var item = await repository.GetByIdAsync(request.Id, cancellationToken);
 
         if (item == null)
@@ -31,12 +33,18 @@ public sealed class DeleteDataInventoryCommandHandler(
         {
             if (item.TenantId != currentUser.TenantId)
             {
-                return Error.Forbidden("Forbidden", "Data inventory item does not belong to your tenant");
+                return Error.Forbidden(
+                    "Forbidden",
+                    "Data inventory item does not belong to your tenant"
+                );
             }
         }
         else if (!currentUser.IsSuperAdmin)
         {
-            return Error.Forbidden("Forbidden", "Data inventory item does not belong to your tenant");
+            return Error.Forbidden(
+                "Forbidden",
+                "Data inventory item does not belong to your tenant"
+            );
         }
 
         repository.Delete(item);

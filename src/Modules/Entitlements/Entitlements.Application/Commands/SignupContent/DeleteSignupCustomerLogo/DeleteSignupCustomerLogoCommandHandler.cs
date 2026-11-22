@@ -20,7 +20,8 @@ public sealed class DeleteSignupCustomerLogoCommandHandler
     public DeleteSignupCustomerLogoCommandHandler(
         ISignupCustomerLogoRepository repo,
         IEntitlementsUnitOfWork unitOfWork,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _repo = repo;
         _unitOfWork = unitOfWork;
@@ -39,8 +40,7 @@ public sealed class DeleteSignupCustomerLogoCommandHandler
             return Error.NotFound("logo_not_found", "Customer logo not found.");
 
         if (logo.IsSystem)
-            return Error.Conflict("logo_system_protected",
-                "System logos cannot be deleted.");
+            return Error.Conflict("logo_system_protected", "System logos cannot be deleted.");
 
         logo.IsDeleted = true;
         logo.IsActive = false;

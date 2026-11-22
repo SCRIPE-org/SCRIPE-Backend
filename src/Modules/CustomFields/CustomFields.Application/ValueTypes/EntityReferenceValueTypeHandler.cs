@@ -98,7 +98,9 @@ namespace CustomFields.Application.ValueTypes;
 /// </para>
 /// </summary>
 public partial class EntityReferenceValueTypeHandler
-    : IValueTypeHandler, IReferenceValidatingValueTypeHandler, IEntityTargetedValueTypeHandler
+    : IValueTypeHandler,
+        IReferenceValidatingValueTypeHandler,
+        IEntityTargetedValueTypeHandler
 {
     private readonly ILocalizer _l;
     private readonly IEntityTypeRegistry _entityTypes;
@@ -109,7 +111,8 @@ public partial class EntityReferenceValueTypeHandler
         ILocalizer localizer,
         IEntityTypeRegistry entityTypes,
         IIdEncryptionService idEncryption,
-        IEntityReadAuthorizer readAuthorizer)
+        IEntityReadAuthorizer readAuthorizer
+    )
     {
         _l = localizer;
         _entityTypes = entityTypes;
@@ -146,12 +149,14 @@ public partial class EntityReferenceValueTypeHandler
     /// variants are not required to be unique.
     /// </para>
     /// </summary>
-    public virtual ValueTypeDescriptor Descriptor => new(
-        LabelKey: "customField.valueTypes.entityReference",
-        BadgeVariant: "default",
-        HasPlaceholder: true,
-        HasOptions: false,
-        FieldConfigType: "server-select");
+    public virtual ValueTypeDescriptor Descriptor =>
+        new(
+            LabelKey: "customField.valueTypes.entityReference",
+            BadgeVariant: "default",
+            HasPlaceholder: true,
+            HasOptions: false,
+            FieldConfigType: "server-select"
+        );
 
     /// <summary>
     /// Writes the target pair together, always as one unit — <see cref="Validate"/> never returns an
@@ -203,6 +208,7 @@ public partial class EntityReferenceValueTypeHandler
         && !string.IsNullOrWhiteSpace(columns.ValueTargetEntityTypeKey)
             ? new EntityReferenceProjection(
                 columns.ValueTargetEntityTypeKey,
-                _idEncryption.Encrypt(entityId))
+                _idEncryption.Encrypt(entityId)
+            )
             : null;
 }

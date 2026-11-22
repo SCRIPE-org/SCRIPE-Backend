@@ -22,10 +22,9 @@ public class HrmsSoftDeleteCleanupJob : SoftDeleteCleanupJob<HrmsDbContext>
     public HrmsSoftDeleteCleanupJob(
         HrmsDbContext context,
         IOptions<SoftDeleteCleanupOptions> options,
-        ILogger<HrmsSoftDeleteCleanupJob> logger)
-        : base(context, options, logger)
-    {
-    }
+        ILogger<HrmsSoftDeleteCleanupJob> logger
+    )
+        : base(context, options, logger) { }
 
     public override string JobId => "hrms-soft-delete-cleanup";
 

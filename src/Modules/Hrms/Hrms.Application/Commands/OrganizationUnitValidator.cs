@@ -23,10 +23,14 @@ internal static class OrganizationUnitValidator
         IEntityTypeRegistry entityTypes,
         IEntityExistenceRegistry entityExistence,
         Guid? tenantId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        var organizationCoreKeys = entityTypes.GetAll()
-            .Where(t => t.OwningModule.Equals(OrganizationCoreModule, StringComparison.OrdinalIgnoreCase))
+        var organizationCoreKeys = entityTypes
+            .GetAll()
+            .Where(t =>
+                t.OwningModule.Equals(OrganizationCoreModule, StringComparison.OrdinalIgnoreCase)
+            )
             .Select(t => t.Key);
 
         foreach (var key in organizationCoreKeys)

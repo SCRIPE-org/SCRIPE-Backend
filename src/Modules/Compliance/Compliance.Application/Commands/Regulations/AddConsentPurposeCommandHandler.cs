@@ -1,7 +1,7 @@
 using Compliance.Domain.Entities;
+using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Compliance.Domain.Interfaces;
 
 namespace Compliance.Application.Commands.Regulations;
 
@@ -15,9 +15,15 @@ public sealed class AddConsentPurposeCommandHandler(
     IRegulationProfileRepository regulationProfileRepository
 ) : IRequestHandler<AddConsentPurposeCommand, Result<Guid>>
 {
-    public async Task<Result<Guid>> Handle(AddConsentPurposeCommand request, CancellationToken cancellationToken)
+    public async Task<Result<Guid>> Handle(
+        AddConsentPurposeCommand request,
+        CancellationToken cancellationToken
+    )
     {
-        var regulationProfile = await regulationProfileRepository.GetByIdAsync(request.RegulationProfileId, cancellationToken);
+        var regulationProfile = await regulationProfileRepository.GetByIdAsync(
+            request.RegulationProfileId,
+            cancellationToken
+        );
         if (regulationProfile == null)
             return Error.NotFound("NotFound", "Regulation profile not found");
 
@@ -30,9 +36,8 @@ public sealed class AddConsentPurposeCommandHandler(
             LegalBasis = request.LegalBasis,
             IsRequired = request.IsRequired,
             SortOrder = request.SortOrder,
-            IsActive = true
+            IsActive = true,
         };
-
 
         await repository.AddAsync(purpose, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

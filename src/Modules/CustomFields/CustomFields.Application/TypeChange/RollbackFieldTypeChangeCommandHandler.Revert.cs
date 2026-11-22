@@ -19,15 +19,18 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
     /// </para>
     /// </summary>
     private async Task<bool> RevertTypeAsync(
-        IReadOnlyList<Domain.Entities.FieldValueSnapshot> snapshots, CancellationToken ct)
+        IReadOnlyList<Domain.Entities.FieldValueSnapshot> snapshots,
+        CancellationToken ct
+    )
     {
         var definitionIds = snapshots.Select(s => s.FieldDefinitionId).Distinct().ToList();
         if (definitionIds.Count != 1)
         {
             _logger.LogError(
                 "Run covers {Count} field definitions; expected exactly one. The declared type was "
-                + "not reverted.",
-                definitionIds.Count);
+                    + "not reverted.",
+                definitionIds.Count
+            );
             return false;
         }
 
@@ -59,8 +62,9 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
         {
             _logger.LogWarning(
                 "Neither a recorded prior type nor a populated value column could establish what this "
-                + "field's type was before the change. Values were restored; the declared type was not "
-                + "reverted.");
+                    + "field's type was before the change. Values were restored; the declared type was not "
+                    + "reverted."
+            );
             return false;
         }
 
@@ -74,7 +78,9 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
         _fields.Update(field);
 
         var twins = await _definitions.FindAsync(
-            d => d.EntityTypeKey == field.EntityTypeKey && d.StableKey == field.Key, ct);
+            d => d.EntityTypeKey == field.EntityTypeKey && d.StableKey == field.Key,
+            ct
+        );
         var twin = twins.FirstOrDefault();
         if (twin is not null)
         {
@@ -98,8 +104,9 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
     /// -- one written before that property existed. Tries every prior state in the run and uses the
     /// first that infers to something.
     /// </summary>
-    private static CustomFieldValueType? InferFromColumnFamily(IEnumerable<FieldValuePriorState> priors) =>
-        priors.Select(InferType).FirstOrDefault(t => t is not null);
+    private static CustomFieldValueType? InferFromColumnFamily(
+        IEnumerable<FieldValuePriorState> priors
+    ) => priors.Select(InferType).FirstOrDefault(t => t is not null);
 
     /// <summary>
     /// Which value type a captured prior state must have belonged to, from the column it populated.
@@ -122,15 +129,24 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
     /// </summary>
     private static CustomFieldValueType? InferType(FieldValuePriorState prior)
     {
-        if (prior.ValueLongText is not null) return CustomFieldValueType.LongText;
-        if (prior.ValueDateOnly is not null) return CustomFieldValueType.Date;
-        if (prior.ValueDate is not null) return CustomFieldValueType.DateTime;
-        if (prior.ValueBoolean is not null) return CustomFieldValueType.Boolean;
-        if (prior.SelectedOptionIds.Count > 0) return CustomFieldValueType.MultiSelect;
-        if (prior.ValueOptionId is not null) return CustomFieldValueType.Select;
-        if (prior.ValueCurrencyCode is not null) return CustomFieldValueType.Currency;
-        if (prior.ValueNumber is not null) return CustomFieldValueType.Number;
-        if (prior.ValueText is not null) return CustomFieldValueType.Text;
+        if (prior.ValueLongText is not null)
+            return CustomFieldValueType.LongText;
+        if (prior.ValueDateOnly is not null)
+            return CustomFieldValueType.Date;
+        if (prior.ValueDate is not null)
+            return CustomFieldValueType.DateTime;
+        if (prior.ValueBoolean is not null)
+            return CustomFieldValueType.Boolean;
+        if (prior.SelectedOptionIds.Count > 0)
+            return CustomFieldValueType.MultiSelect;
+        if (prior.ValueOptionId is not null)
+            return CustomFieldValueType.Select;
+        if (prior.ValueCurrencyCode is not null)
+            return CustomFieldValueType.Currency;
+        if (prior.ValueNumber is not null)
+            return CustomFieldValueType.Number;
+        if (prior.ValueText is not null)
+            return CustomFieldValueType.Text;
         return null;
     }
 }

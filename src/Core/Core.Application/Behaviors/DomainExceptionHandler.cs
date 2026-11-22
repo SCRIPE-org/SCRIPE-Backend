@@ -50,7 +50,8 @@ public sealed class DomainExceptionHandler<TRequest, TResponse, TException>
     private readonly ILogger<DomainExceptionHandler<TRequest, TResponse, TException>> _logger;
 
     public DomainExceptionHandler(
-        ILogger<DomainExceptionHandler<TRequest, TResponse, TException>> logger)
+        ILogger<DomainExceptionHandler<TRequest, TResponse, TException>> logger
+    )
     {
         _logger = logger;
     }
@@ -59,7 +60,8 @@ public sealed class DomainExceptionHandler<TRequest, TResponse, TException>
         TRequest request,
         TException exception,
         RequestExceptionHandlerState<TResponse> state,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         // Only intercept expected domain-level exceptions.
         if (!IsDomainException(exception))
@@ -74,7 +76,8 @@ public sealed class DomainExceptionHandler<TRequest, TResponse, TException>
             "[DomainException] {RequestType} — {ExceptionType}: {Message}",
             typeof(TRequest).Name,
             exception.GetType().Name,
-            exception.Message);
+            exception.Message
+        );
 
         state.SetHandled(failureResponse!);
 
@@ -82,10 +85,11 @@ public sealed class DomainExceptionHandler<TRequest, TResponse, TException>
     }
 
     private static bool IsDomainException(Exception ex) =>
-        ex is InvalidOperationException
-           or UnauthorizedAccessException
-           or KeyNotFoundException
-           or ArgumentException
+        ex
+            is InvalidOperationException
+                or UnauthorizedAccessException
+                or KeyNotFoundException
+                or ArgumentException
         || ex.GetType().Name == "DbUpdateConcurrencyException";
 
     /// <summary>
@@ -99,9 +103,14 @@ public sealed class DomainExceptionHandler<TRequest, TResponse, TException>
             KeyNotFoundException => Error.NotFound(ErrorCodes.NotFound, exception.Message),
             UnauthorizedAccessException => Error.Forbidden(ErrorCodes.Forbidden, exception.Message),
             ArgumentException => Error.Validation(ErrorCodes.ValidationFailed, exception.Message),
-            _ when exception.GetType().Name == "DbUpdateConcurrencyException" =>
-                Error.Conflict(ErrorCodes.ConcurrencyConflict, "The entity was modified or deleted by another operation."),
-            InvalidOperationException => Error.Conflict(ErrorCodes.OperationConflict, exception.Message),
+            _ when exception.GetType().Name == "DbUpdateConcurrencyException" => Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                "The entity was modified or deleted by another operation."
+            ),
+            InvalidOperationException => Error.Conflict(
+                ErrorCodes.OperationConflict,
+                exception.Message
+            ),
             _ => Error.Problem(ErrorCodes.InternalError, exception.Message),
         };
 
@@ -125,7 +134,10 @@ public sealed class DomainExceptionHandler<TRequest, TResponse, TException>
         // Result<TValue> (ICommand<TResult> / IQuery<Result<T>>) — TValue is only known at
         // runtime, so invoke the real static generic factory Result.Failure<TValue>(Error)
         // (NOT the non-existent Result<T>.Fail(string)) via reflection.
-        if (responseType.IsGenericType && responseType.GetGenericTypeDefinition() == typeof(Result<>))
+        if (
+            responseType.IsGenericType
+            && responseType.GetGenericTypeDefinition() == typeof(Result<>)
+        )
         {
             var valueType = responseType.GetGenericArguments()[0];
 
@@ -134,7 +146,8 @@ public sealed class DomainExceptionHandler<TRequest, TResponse, TException>
                 .Single(m =>
                     m.Name == nameof(Result.Failure)
                     && m.IsGenericMethodDefinition
-                    && m.GetGenericArguments().Length == 1)
+                    && m.GetGenericArguments().Length == 1
+                )
                 .MakeGenericMethod(valueType);
 
             result = (TResponse?)failureMethod.Invoke(null, [error]);

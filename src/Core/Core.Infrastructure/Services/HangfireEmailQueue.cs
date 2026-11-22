@@ -15,8 +15,8 @@ public sealed class HangfireEmailQueue : IEmailQueue
         if (!string.IsNullOrEmpty(message.TemplateName) && message.TemplateData is not null)
         {
             var placeholders = new Dictionary<string, string>(message.TemplateData);
-            BackgroundJob.Enqueue<EmailJobProcessor>(
-                processor => processor.SendTemplatedEmailAsync(
+            BackgroundJob.Enqueue<EmailJobProcessor>(processor =>
+                processor.SendTemplatedEmailAsync(
                     message.To,
                     message.TemplateName,
                     placeholders,
@@ -26,8 +26,8 @@ public sealed class HangfireEmailQueue : IEmailQueue
         }
         else
         {
-            BackgroundJob.Enqueue<EmailJobProcessor>(
-                processor => processor.SendEmailAsync(
+            BackgroundJob.Enqueue<EmailJobProcessor>(processor =>
+                processor.SendEmailAsync(
                     message.To,
                     message.Subject,
                     message.Body,

@@ -21,18 +21,20 @@ public class OperationalAlertRepository : IOperationalAlertRepository
         await _db.OperationalAlerts.AddAsync(alert, ct);
     }
 
-    public async Task<OperationalAlert?> GetByIdAsync(Guid id, CancellationToken ct = default)
-        => await _db.OperationalAlerts
-            .AsNoTracking()
-            .FirstOrDefaultAsync(a => a.Id == id, ct);
+    public async Task<OperationalAlert?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
+        await _db.OperationalAlerts.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, ct);
 
     public async Task<(IReadOnlyList<OperationalAlert> Items, int TotalCount)> GetOpenAsync(
-        int page, int pageSize, string? typeFilter, CancellationToken ct = default)
+        int page,
+        int pageSize,
+        string? typeFilter,
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Min(pageSize, 100);
 
-        var query = _db.OperationalAlerts
-            .AsNoTracking()
+        var query = _db
+            .OperationalAlerts.AsNoTracking()
             .Where(a => a.Status == AlertStatus.Open || a.Status == AlertStatus.Acknowledged);
 
         if (!string.IsNullOrWhiteSpace(typeFilter))

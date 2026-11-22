@@ -3,7 +3,7 @@ namespace Core.Application.Abstractions.Payment;
 /// <summary>
 /// Abstraction for payment gateway operations.
 /// Implementations: StripePaymentGateway, (future) PayPalPaymentGateway, PaymobPaymentGateway.
-/// 
+///
 /// Design: Single interface with all operations. If a provider doesn't support
 /// a specific operation (e.g., PayPal doesn't have Customer Portal),
 /// it should throw NotSupportedException with a clear message.
@@ -18,7 +18,9 @@ public interface IPaymentGateway
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Session ID and redirect URL.</returns>
     Task<CheckoutSessionResult> CreateCheckoutSessionAsync(
-        CheckoutRequest request, CancellationToken ct = default);
+        CheckoutRequest request,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Creates a reusable payment link for Contact Sales / admin-generated flows.
@@ -28,7 +30,9 @@ public interface IPaymentGateway
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Shareable payment link URL.</returns>
     Task<PaymentLinkResult> CreatePaymentLinkAsync(
-        PaymentLinkRequest request, CancellationToken ct = default);
+        PaymentLinkRequest request,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Creates a customer billing portal session for self-service management.
@@ -39,7 +43,10 @@ public interface IPaymentGateway
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Portal session URL.</returns>
     Task<PortalSessionResult> CreatePortalSessionAsync(
-        string gatewayCustomerId, string returnUrl, CancellationToken ct = default);
+        string gatewayCustomerId,
+        string returnUrl,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Cancels a subscription in the payment gateway.
@@ -49,7 +56,10 @@ public interface IPaymentGateway
     /// <param name="ct">Cancellation token.</param>
     /// <returns>True if cancellation was successful.</returns>
     Task<bool> CancelSubscriptionAsync(
-        string gatewaySubscriptionId, bool immediately = false, CancellationToken ct = default);
+        string gatewaySubscriptionId,
+        bool immediately = false,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Verifies an incoming webhook payload using the gateway's signing secret (HMAC).
@@ -60,7 +70,10 @@ public interface IPaymentGateway
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Verification result with event type and metadata.</returns>
     Task<WebhookVerificationResult> VerifyWebhookAsync(
-        string payload, string signatureHeader, CancellationToken ct = default);
+        string payload,
+        string signatureHeader,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Creates a customer record in the payment gateway.
@@ -72,8 +85,11 @@ public interface IPaymentGateway
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The gateway's customer identifier.</returns>
     Task<CreateCustomerResult> CreateCustomerAsync(
-        string email, string name, Dictionary<string, string>? metadata = null,
-        CancellationToken ct = default);
+        string email,
+        string name,
+        Dictionary<string, string>? metadata = null,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Reads back a hosted checkout session's current state from the gateway.
@@ -81,25 +97,29 @@ public interface IPaymentGateway
     /// Default: not supported by this gateway.
     /// </summary>
     Task<GatewayCheckoutSessionInfo?> GetCheckoutSessionAsync(
-        string sessionId, CancellationToken ct = default)
-        => throw new NotSupportedException($"{GatewayName} does not support checkout session read-back.");
+        string sessionId,
+        CancellationToken ct = default
+    ) =>
+        throw new NotSupportedException(
+            $"{GatewayName} does not support checkout session read-back."
+        );
 
     /// <summary>
     /// Reads back a gateway subscription's current state (status, trial end).
     /// Default: not supported by this gateway.
     /// </summary>
     Task<GatewaySubscriptionInfo?> GetSubscriptionAsync(
-        string gatewaySubscriptionId, CancellationToken ct = default)
-        => throw new NotSupportedException($"{GatewayName} does not support subscription read-back.");
+        string gatewaySubscriptionId,
+        CancellationToken ct = default
+    ) => throw new NotSupportedException($"{GatewayName} does not support subscription read-back.");
 
     /// <summary>
     /// Expires an open hosted checkout session so it can no longer be completed.
     /// Used when a pending signup is abandoned, resumed with a fresh session, or changes plan (R3).
     /// Default: not supported by this gateway.
     /// </summary>
-    Task<bool> ExpireCheckoutSessionAsync(
-        string sessionId, CancellationToken ct = default)
-        => throw new NotSupportedException($"{GatewayName} does not support checkout session expiry.");
+    Task<bool> ExpireCheckoutSessionAsync(string sessionId, CancellationToken ct = default) =>
+        throw new NotSupportedException($"{GatewayName} does not support checkout session expiry.");
 
     /// <summary>
     /// The name of this payment gateway (e.g., "Stripe", "PayPal", "Paymob").

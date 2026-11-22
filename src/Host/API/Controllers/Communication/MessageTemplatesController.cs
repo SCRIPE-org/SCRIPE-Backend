@@ -1,13 +1,12 @@
-
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Features.MessageTemplates.Commands;
 using Core.Application.Features.MessageTemplates.Queries;
 using Core.Infrastructure.Architecture;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -15,8 +14,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// CRUD endpoints for email/SMS/push message templates.
-/// Supports Scriban template syntax with conditionals, loops, and filters.
+/// CRUD and lifecycle endpoints for Scriban-based email, SMS, and push message templates.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -25,11 +23,16 @@ namespace API.Controllers;
 [AdminOnly]
 [EnableRateLimiting("per-user")]
 [BelongsToModule("Communication")]
-public class MessageTemplatesController : ControllerBase
+public sealed partial class MessageTemplatesController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly ITemplateRenderer _templateRenderer;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="MessageTemplatesController"/> class.
+    /// </summary>
+    /// <param name="mediator">The AstraFlow mediator sender.</param>
+    /// <param name="templateRenderer">The Scriban template rendering service.</param>
     public MessageTemplatesController(ISender mediator, ITemplateRenderer templateRenderer)
     {
         _mediator = mediator;
@@ -37,8 +40,15 @@ public class MessageTemplatesController : ControllerBase
     }
 
     /// <summary>
-    /// Get paginated list of message templates with optional filters
+    /// Gets a paginated list of message templates with optional channel, language, and status filters.
     /// </summary>
+    /// <param name="page">The 1-based page number.</param>
+    /// <param name="pageSize">The number of templates per page, clamped to 1..100.</param>
+    /// <param name="search">Optional search term.</param>
+    /// <param name="channel">Optional delivery channel filter.</param>
+    /// <param name="language">Optional language code filter.</param>
+    /// <param name="isActive">Optional active status filter.</param>
+    /// <returns>A paginated list of message templates.</returns>
     [HttpGet]
     [PermissionRequired("message-templates.view")]
     [ProducesResponseType(typeof(PagedResult<MessageTemplateResponse>), StatusCodes.Status200OK)]
@@ -51,7 +61,8 @@ public class MessageTemplatesController : ControllerBase
         [FromQuery] bool? isActive = null
     )
     {
-        pageSize = Math.Min(pageSize, 100);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
         var result = await _mediator.Send(
             new GetMessageTemplatesQuery(
                 page,
@@ -63,14 +74,14 @@ public class MessageTemplatesController : ControllerBase
             )
         );
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
-    /// Get a single message template by ID
+    /// Gets a single message template by encrypted identifier.
     /// </summary>
+    /// <param name="id">The encrypted template identifier.</param>
+    /// <returns>The message template details.</returns>
     [HttpGet("{id}")]
     [PermissionRequired("message-templates.view")]
     [ProducesResponseType(typeof(MessageTemplateResponse), StatusCodes.Status200OK)]
@@ -82,8 +93,10 @@ public class MessageTemplatesController : ControllerBase
     }
 
     /// <summary>
-    /// Create a new message template
+    /// Creates a new message template.
     /// </summary>
+    /// <param name="command">The message template creation command payload.</param>
+    /// <returns>An object containing the encrypted identifier of the created template.</returns>
     [HttpPost]
     [PermissionRequired("message-templates.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
@@ -91,19 +104,20 @@ public class MessageTemplatesController : ControllerBase
     public async Task<IActionResult> Create([FromBody] CreateMessageTemplateCommand command)
     {
         var result = await _mediator.Send(command);
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        return CreatedAtAction(
+        return this.ToIdempotentCreatedAtActionResult(
+            result,
             nameof(GetById),
-            new { id = result.Value },
-            new { id = result.Value }
+            id => new { id },
+            id => new { id }
         );
     }
 
     /// <summary>
-    /// Update a message template
+    /// Updates an existing message template.
     /// </summary>
+    /// <param name="id">The encrypted template identifier.</param>
+    /// <param name="command">The message template update command payload.</param>
+    /// <returns>No content when the template is updated.</returns>
     [HttpPut("{id}")]
     [PermissionRequired("message-templates.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -123,8 +137,10 @@ public class MessageTemplatesController : ControllerBase
     }
 
     /// <summary>
-    /// Delete a message template
+    /// Soft-deletes a message template by encrypted identifier.
     /// </summary>
+    /// <param name="id">The encrypted template identifier.</param>
+    /// <returns>No content when the template is deleted.</returns>
     [HttpDelete("{id}")]
     [PermissionRequired("message-templates.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -134,99 +150,4 @@ public class MessageTemplatesController : ControllerBase
         var result = await _mediator.Send(new DeleteMessageTemplateCommand(id));
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
-
-    /// <summary>
-    /// Clone a message template
-    /// </summary>
-    [HttpPost("{id}/clone")]
-    [PermissionRequired("message-templates.create")]
-    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Clone(string id, [FromQuery] string? suffix = null)
-    {
-        var result = await _mediator.Send(new CloneMessageTemplateCommand(id, suffix));
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        return CreatedAtAction(
-            nameof(GetById),
-            new { id = result.Value },
-            new { id = result.Value }
-        );
-    }
-
-    /// <summary>
-    /// Publish a message template (creates immutable version)
-    /// </summary>
-    [HttpPost("{id}/publish")]
-    [PermissionRequired("message-templates.update")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Publish(string id)
-    {
-        var result = await _mediator.Send(new global::Core.Application.Features.MessageTemplates.Commands.PublishMessageTemplateCommand(id));
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Archive a message template
-    /// </summary>
-    [HttpPost("{id}/archive")]
-    [PermissionRequired("message-templates.update")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Archive(string id)
-    {
-        var result = await _mediator.Send(new global::Core.Application.Features.MessageTemplates.Commands.ArchiveMessageTemplateCommand(id));
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Reset a template's design (colors, radius, font — not Subject/Body) to the current
-    /// platform default. For tenant-cloned templates whose design was copied at clone time and
-    /// never revisited since; global templates already self-heal on every deploy.
-    /// </summary>
-    [HttpPost("{id}/reset-design")]
-    [PermissionRequired("message-templates.update")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> ResetDesign(string id)
-    {
-        var result = await _mediator.Send(new global::Core.Application.Features.MessageTemplates.Commands.ResetMessageTemplateDesignCommand(id));
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Preview a template rendered with sample data using Scriban engine.
-    /// Delegates rendering to ITemplateRenderer.RenderRaw (single source of truth).
-    /// </summary>
-    [HttpPost("preview")]
-    [PermissionRequired("message-templates.view")]
-    [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
-    public IActionResult Preview([FromBody] PreviewTemplateRequest request)
-    {
-        try
-        {
-            var rendered = _templateRenderer.RenderRaw(
-                request.Subject,
-                request.Body,
-                request.SampleData
-            );
-
-            return Ok(new { subject = rendered.Subject, body = rendered.Body });
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(new { error = $"Template rendering error: {ex.Message}" });
-        }
-    }
 }
-
-/// <summary>
-/// Request DTO for template preview
-/// </summary>
-public sealed record PreviewTemplateRequest(
-    string? Subject,
-    string Body,
-    Dictionary<string, object>? SampleData
-);

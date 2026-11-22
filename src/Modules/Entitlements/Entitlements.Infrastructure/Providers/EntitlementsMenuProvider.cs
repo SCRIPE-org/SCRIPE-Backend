@@ -1,4 +1,3 @@
-
 using Core.Application.Abstractions.Seeding;
 
 namespace Entitlements.Infrastructure.Providers;
@@ -29,7 +28,7 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
             ColorHue: 270,
             ColorChroma: 0.22,
             ContextScope: WorkspaceContextScope.PlatformOnly,
-            HomeRoute: "/entitlements/billing-hub",             // Platform-only workspace
+            HomeRoute: "/entitlements/billing-hub", // Platform-only workspace
             PlatformHomeRoute: "/entitlements/billing-hub" // Platform context: billing hub
         );
 
@@ -54,7 +53,7 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                         Route: "/entitlements/billing-hub",
                         Icon: "LayoutDashboard",
                         SortOrder: 1,
-                        Resource: "billing",
+                        Resource: "billing.manage",
                         RequiresPlatformContext: true
                     ),
                     new(
@@ -140,7 +139,7 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                         Route: "/payment-gateways",
                         Icon: "WalletCards",
                         SortOrder: 1,
-                        Resource: "payment_gateways",
+                        Resource: "payment_gateways.manage",
                         RequiresPlatformContext: true
                     ),
                     new(
@@ -186,37 +185,14 @@ public sealed class EntitlementsMenuProvider : IModuleMenuProvider
                 }.AsReadOnly()
             ),
             // ═══════════════════════════════════════════════════
-            //  GROUP 4: Sales CRM
-            // ═══════════════════════════════════════════════════
-            new(
-                Slug: "sales-crm-group",
-                NameEn: "Sales CRM",
-                NameAr: "إدارة المبيعات",
-                Icon: "Target",
-                SortOrder: 4,
-                Children: new List<MenuItemDefinition>
-                {
-                    new(
-                        Slug: "leads",
-                        NameEn: "Leads",
-                        NameAr: "العملاء المحتملون",
-                        Route: "/entitlements/leads",
-                        Icon: "UserPlus",
-                        SortOrder: 1,
-                        Resource: "leads",
-                        RequiresPlatformContext: true
-                    ),
-                }.AsReadOnly()
-            ),
-            // ═══════════════════════════════════════════════════
-            //  GROUP 5: Onboarding & Setup
+            //  GROUP 4: Onboarding & Setup
             // ═══════════════════════════════════════════════════
             new(
                 Slug: "onboarding-group",
                 NameEn: "Onboarding & Setup",
                 NameAr: "الإعداد والتثبيت",
                 Icon: "Rocket",
-                SortOrder: 5,
+                SortOrder: 4,
                 Children: new List<MenuItemDefinition>
                 {
                     new(

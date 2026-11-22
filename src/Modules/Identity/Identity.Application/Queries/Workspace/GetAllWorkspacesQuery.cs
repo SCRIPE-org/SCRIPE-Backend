@@ -1,6 +1,6 @@
 using AstraFlow.Mediator;
-using Identity.Application.DTOs.Workspace;
 using Core.Application.Common;
+using Identity.Application.DTOs.Workspace;
 
 namespace Identity.Application.Queries.Workspace;
 

@@ -22,7 +22,8 @@ public sealed record FacilityResourceProfileSummary(
     bool HasOperatingPolicy,
     int UsageTypeCount,
     Guid FacilityId = default,
-    Guid SiteId = default);
+    Guid SiteId = default
+);
 
 /// <summary>
 /// Minimal hierarchy coordinates for a set-based operational-scope decision. The Facility
@@ -32,7 +33,8 @@ public sealed record FacilityResourceProfileSummary(
 public sealed record FacilityResourceProfileScopeTarget(
     Guid FacilityResourceProfileId,
     Guid FacilityId,
-    Guid SiteId);
+    Guid SiteId
+);
 
 /// <summary>
 /// Cross-module read access to FacilityOperations' FacilityResourceProfile aggregate.
@@ -47,7 +49,10 @@ public sealed record FacilityResourceProfileScopeTarget(
 public interface IFacilityResourceProfileReader
 {
     Task<Result<FacilityResourceProfileSummary>> GetByIdAsync(
-        Guid tenantId, Guid facilityResourceProfileId, CancellationToken ct = default);
+        Guid tenantId,
+        Guid facilityResourceProfileId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Returns only same-tenant, resolvable profile hierarchy coordinates for a bounded
@@ -57,5 +62,6 @@ public interface IFacilityResourceProfileReader
     Task<IReadOnlyList<FacilityResourceProfileScopeTarget>> GetOperationalScopeTargetsAsync(
         Guid tenantId,
         IReadOnlyCollection<Guid> facilityResourceProfileIds,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

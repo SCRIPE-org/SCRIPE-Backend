@@ -1,9 +1,9 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Admin;
@@ -19,6 +19,9 @@ public sealed class UpdateAdminCommandHandler : IRequestHandler<UpdateAdminComma
     private readonly IDataScopeService _dataScopeService;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UpdateAdminCommandHandler"/>.
+    /// </summary>
     public UpdateAdminCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
@@ -34,6 +37,9 @@ public sealed class UpdateAdminCommandHandler : IRequestHandler<UpdateAdminComma
         _l = localizer;
     }
 
+    /// <summary>
+    /// Updates profile fields and activation state for an existing administrator.
+    /// </summary>
     public async Task<Result> Handle(UpdateAdminCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);
@@ -52,38 +58,30 @@ public sealed class UpdateAdminCommandHandler : IRequestHandler<UpdateAdminComma
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
+        if (
+            request.RowVersion is { Length: > 0 }
+            && admin.RowVersion is { Length: > 0 }
+            && !admin.RowVersion.SequenceEqual(request.RowVersion)
+        )
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
+                    ? "The administrator record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
+
         // Validate Data Scope
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
             "admins.update",
             ct
         );
-        if (accessibleTenantIds != null)
+        if (!AdminMutationScopeGuard.CanMutateAccount(admin, accessibleTenantIds))
         {
-            var adminTenantIds = admin
-                .AdminRoles.Where(ar => ar.TenantId.HasValue)
-                .Select(ar => ar.TenantId.GetValueOrDefault())
-                .ToList();
-
-            // If admin has no tenant roles (Global) and I am restricted -> Hidden
-            if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-            }
-
-            // If admin has tenant roles, I must have access to at least one
-            if (
-                adminTenantIds.Count > 0
-                && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid))
-            )
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-            }
-
-            // If global admin and I am restricted -> Hidden
-            if (admin.AdminRoles.All(ar => !ar.TenantId.HasValue) && accessibleTenantIds.Any())
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-            }
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
         if (request.FirstName != null)
@@ -114,7 +112,22 @@ public sealed class UpdateAdminCommandHandler : IRequestHandler<UpdateAdminComma
         admin.Tenant = null;
         admin.AdminRoles = [];
         _adminRepository.Update(admin);
-        await _unitOfWork.SaveChangesAsync(ct);
+        admin.AdvanceRowVersion();
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
+                    ? "The administrator record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
 
         return Result.Success();
     }

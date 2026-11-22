@@ -1,8 +1,8 @@
 using API.Extensions;
 using Asp.Versioning;
-using Core.Application.Common;
-using Core.Application.Authorization;
 using AstraFlow.Mediator;
+using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -37,10 +37,11 @@ public class TeamsController : ControllerBase
     [HttpGet]
     [PermissionRequired("teams.view")]
     public async Task<IActionResult> GetAll(
-          [FromQuery] int page = 1,
-          [FromQuery] int pageSize = 20,
-          [FromQuery] string? search = null,
-          CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        CancellationToken ct = default
+    )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
@@ -70,13 +71,11 @@ public class TeamsController : ControllerBase
     [HttpPost]
     [PermissionRequired("teams.create")]
     public async Task<IActionResult> Create(
-          [FromBody] CreateTeamRequest request,
-          CancellationToken ct = default)
+        [FromBody] CreateTeamRequest request,
+        CancellationToken ct = default
+    )
     {
-        var command = new CreateTeamCommand(
-        request.Name,
-        request.DepartmentId
-        );
+        var command = new CreateTeamCommand(request.Name, request.DepartmentId);
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
@@ -84,7 +83,11 @@ public class TeamsController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return CreatedAtAction(nameof(GetById), new { id = result.Value }, new { id = result.Value });
+        return CreatedAtAction(
+            nameof(GetById),
+            new { id = result.Value },
+            new { id = result.Value }
+        );
     }
 
     /// <summary>
@@ -93,15 +96,12 @@ public class TeamsController : ControllerBase
     [HttpPut("{id}")]
     [PermissionRequired("teams.update")]
     public async Task<IActionResult> Update(
-          string id,
-          [FromBody] UpdateTeamRequest request,
-          CancellationToken ct = default)
+        string id,
+        [FromBody] UpdateTeamRequest request,
+        CancellationToken ct = default
+    )
     {
-        var command = new UpdateTeamCommand(
-        id,
-        request.Name,
-        request.DepartmentId
-        );
+        var command = new UpdateTeamCommand(id, request.Name, request.DepartmentId);
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)

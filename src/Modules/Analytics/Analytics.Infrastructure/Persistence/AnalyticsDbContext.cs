@@ -1,6 +1,6 @@
+using Analytics.Domain.Entities;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
-using Analytics.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Analytics.Infrastructure.Persistence;
@@ -15,12 +15,11 @@ public abstract class AnalyticsDbContext : BaseDbContext
     protected override bool IncludeOutboxInMigrations => true;
 
     public AnalyticsDbContext(
-    DbContextOptions options,
-    DatabaseOptions databaseOptions,
-    ICurrentUser? currentUser = null)
-    : base(options, databaseOptions, currentUser)
-    {
-    }
+        DbContextOptions options,
+        DatabaseOptions databaseOptions,
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 
     /// <summary>
     /// The logical module name used for schema and connection resolution.

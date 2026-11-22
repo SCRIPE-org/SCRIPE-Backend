@@ -1,13 +1,12 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Features.Webhooks.Commands;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 
 namespace Core.Application.Features.Webhooks.Queries;
-
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  ANALYTICS
@@ -49,7 +48,10 @@ public sealed class GetWebhookAnalyticsQueryHandler
             );
 
         var sub = await _repo.GetByIdAsync(subId.Value, cancellationToken);
-        if (sub is null || !Commands.CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
+        if (
+            sub is null
+            || !Commands.CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub)
+        )
             return Result.Failure<WebhookAnalyticsResponse>(
                 Error.NotFound("Webhook.NotFound", _l.NotFound("webhook"))
             );
@@ -58,30 +60,38 @@ public sealed class GetWebhookAnalyticsQueryHandler
         var fromDate = toDate.AddDays(-request.Days);
 
         var summary = await _repo.GetAnalyticsSummaryAsync(subId.Value, cancellationToken);
-        var dailyStats = await _repo.GetDailyStatsAsync(subId.Value, fromDate, toDate, cancellationToken);
+        var dailyStats = await _repo.GetDailyStatsAsync(
+            subId.Value,
+            fromDate,
+            toDate,
+            cancellationToken
+        );
 
-        var successRate = summary.TotalEvents > 0
-            ? Math.Round((double)summary.DeliveredEvents / summary.TotalEvents * 100, 1)
-            : 0;
+        var successRate =
+            summary.TotalEvents > 0
+                ? Math.Round((double)summary.DeliveredEvents / summary.TotalEvents * 100, 1)
+                : 0;
 
-        return Result.Success(new WebhookAnalyticsResponse(
-            SuccessRate: successRate,
-            AvgLatencyMs: Math.Round(summary.AvgLatencyMs, 1),
-            P95LatencyMs: Math.Round(summary.P95LatencyMs, 1),
-            TotalEvents: summary.TotalEvents,
-            DeliveredEvents: summary.DeliveredEvents,
-            FailedEvents: summary.FailedEvents,
-            DeadLetteredCount: summary.DeadLetteredCount,
-            RetryingCount: summary.RetryingCount,
-            DailyStats: dailyStats
-                .Select(d => new DailyDeliveryStatsDto(
-                    Date: d.Date.ToString("yyyy-MM-dd"),
-                    Total: d.Total,
-                    Delivered: d.Delivered,
-                    Failed: d.Failed,
-                    AvgLatencyMs: Math.Round(d.AvgLatencyMs, 1)
-                ))
-                .ToList()
-        ));
+        return Result.Success(
+            new WebhookAnalyticsResponse(
+                SuccessRate: successRate,
+                AvgLatencyMs: Math.Round(summary.AvgLatencyMs, 1),
+                P95LatencyMs: Math.Round(summary.P95LatencyMs, 1),
+                TotalEvents: summary.TotalEvents,
+                DeliveredEvents: summary.DeliveredEvents,
+                FailedEvents: summary.FailedEvents,
+                DeadLetteredCount: summary.DeadLetteredCount,
+                RetryingCount: summary.RetryingCount,
+                DailyStats: dailyStats
+                    .Select(d => new DailyDeliveryStatsDto(
+                        Date: d.Date.ToString("yyyy-MM-dd"),
+                        Total: d.Total,
+                        Delivered: d.Delivered,
+                        Failed: d.Failed,
+                        AvgLatencyMs: Math.Round(d.AvgLatencyMs, 1)
+                    ))
+                    .ToList()
+            )
+        );
     }
 }

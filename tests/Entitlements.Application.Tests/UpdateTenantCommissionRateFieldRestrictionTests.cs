@@ -1,3 +1,4 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
@@ -7,7 +8,6 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Connect.UpdateTenantCommissionRate;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using TestCommon.Helpers;
@@ -32,13 +32,19 @@ public sealed class UpdateTenantCommissionRateFieldRestrictionTests
     private readonly ITenantStripeAccountRepository _accountRepo =
         Substitute.For<ITenantStripeAccountRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IEntitlementsUnitOfWork _unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+    private readonly IEntitlementsUnitOfWork _unitOfWork =
+        Substitute.For<IEntitlementsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+    private readonly ITenantInfoResolver _tenantInfoResolver =
+        Substitute.For<ITenantInfoResolver>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateTenantCommissionRateCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateTenantCommissionRateCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateTenantCommissionRateCommand,
+        Result
+    > _behavior;
     private readonly TenantStripeAccount _account;
 
     private static readonly Guid TenantId = Guid.NewGuid();
@@ -61,19 +67,23 @@ public sealed class UpdateTenantCommissionRateFieldRestrictionTests
         };
         _accountRepo.GetByTenantIdAsync(TenantId, Arg.Any<CancellationToken>()).Returns(_account);
         _accountRepo.GetByIdAsync(_account.Id, Arg.Any<CancellationToken>()).Returns(_account);
+        _tenantInfoResolver
+            .GetByIdAsync(TenantId, Arg.Any<CancellationToken>())
+            .Returns(new TenantBasicInfo(TenantId, "Test Club", "TEST", IsInternal: false));
 
         _handler = new UpdateTenantCommissionRateCommandHandler(
             _accountRepo,
             _idEncryption,
             _unitOfWork,
             _localizer,
+            _tenantInfoResolver,
             Substitute.For<ILogger<UpdateTenantCommissionRateCommandHandler>>()
         );
 
-        _behavior = new FieldRestrictionEnforcementBehavior<UpdateTenantCommissionRateCommand, Result>(
-            _restrictedFieldsResolver,
-            _localizer
-        );
+        _behavior = new FieldRestrictionEnforcementBehavior<
+            UpdateTenantCommissionRateCommand,
+            Result
+        >(_restrictedFieldsResolver, _localizer);
     }
 
     private void SetRestrictedFields(string resource, params string[] fields)

@@ -1,9 +1,9 @@
 using API.Extensions;
 using Asp.Versioning;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Authorization;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -41,11 +41,12 @@ public class PartyPeopleController : ControllerBase
     [HttpGet]
     [PermissionRequired("party-people.view")]
     public async Task<IActionResult> GetAll(
-          [FromQuery] int page = 1,
-          [FromQuery] int pageSize = 20,
-          [FromQuery] string? search = null,
-          [FromQuery] string? partyId = null,
-          CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery] string? partyId = null,
+        CancellationToken ct = default
+    )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
@@ -55,7 +56,9 @@ public class PartyPeopleController : ControllerBase
         {
             if (!TryDecryptRouteId(partyId, out var pid))
             {
-                return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Party ID is invalid."));
+                return this.ErrorResult(
+                    Error.NotFound(ErrorCodes.InvalidId, "Party ID is invalid.")
+                );
             }
             decryptedPartyId = pid;
         }
@@ -75,7 +78,9 @@ public class PartyPeopleController : ControllerBase
     {
         if (!TryDecryptRouteId(id, out var entityId))
         {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Party Person ID is invalid."));
+            return this.ErrorResult(
+                Error.NotFound(ErrorCodes.InvalidId, "Party Person ID is invalid.")
+            );
         }
 
         var query = new GetPartyPersonByIdQuery(entityId);
@@ -90,8 +95,9 @@ public class PartyPeopleController : ControllerBase
     [HttpPost]
     [PermissionRequired("party-people.create")]
     public async Task<IActionResult> Create(
-          [FromBody] CreatePartyPersonRequest request,
-          CancellationToken ct = default)
+        [FromBody] CreatePartyPersonRequest request,
+        CancellationToken ct = default
+    )
     {
         if (!TryDecryptPartyId(request.PartyId, out var partyId))
         {
@@ -99,11 +105,11 @@ public class PartyPeopleController : ControllerBase
         }
 
         var command = new CreatePartyPersonCommand(
-        partyId,
-        request.FirstName,
-        request.LastName,
-        request.DateOfBirth,
-        request.IsMinor
+            partyId,
+            request.FirstName,
+            request.LastName,
+            request.DateOfBirth,
+            request.IsMinor
         );
         var result = await _mediator.Send(command, ct);
 
@@ -122,13 +128,16 @@ public class PartyPeopleController : ControllerBase
     [HttpPut("{id}")]
     [PermissionRequired("party-people.update")]
     public async Task<IActionResult> Update(
-          string id,
-          [FromBody] UpdatePartyPersonRequest request,
-          CancellationToken ct = default)
+        string id,
+        [FromBody] UpdatePartyPersonRequest request,
+        CancellationToken ct = default
+    )
     {
         if (!TryDecryptRouteId(id, out var entityId))
         {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Party Person ID is invalid."));
+            return this.ErrorResult(
+                Error.NotFound(ErrorCodes.InvalidId, "Party Person ID is invalid.")
+            );
         }
 
         if (!TryDecryptPartyId(request.PartyId, out var partyId))
@@ -137,15 +146,15 @@ public class PartyPeopleController : ControllerBase
         }
 
         var command = new UpdatePartyPersonCommand(
-        entityId,
-        partyId,
-        request.FirstName,
-        request.LastName,
-        request.DateOfBirth,
-        request.IsMinor
+            entityId,
+            partyId,
+            request.FirstName,
+            request.LastName,
+            request.DateOfBirth,
+            request.IsMinor
         )
         {
-            RowVersion = request.RowVersion
+            RowVersion = request.RowVersion,
         };
         var result = await _mediator.Send(command, ct);
 
@@ -166,7 +175,9 @@ public class PartyPeopleController : ControllerBase
     {
         if (!TryDecryptRouteId(id, out var entityId))
         {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Party Person ID is invalid."));
+            return this.ErrorResult(
+                Error.NotFound(ErrorCodes.InvalidId, "Party Person ID is invalid.")
+            );
         }
 
         var command = new DeletePartyPersonCommand(entityId);
@@ -174,11 +185,13 @@ public class PartyPeopleController : ControllerBase
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
+
     private bool TryDecryptRouteId(string? token, out Guid id)
     {
-        var decrypted = string.IsNullOrWhiteSpace(token) || token.Length > 128
-            ? null
-            : _idEncryption.TryDecrypt(token);
+        var decrypted =
+            string.IsNullOrWhiteSpace(token) || token.Length > 128
+                ? null
+                : _idEncryption.TryDecrypt(token);
         id = decrypted.GetValueOrDefault();
         return decrypted.HasValue && id != Guid.Empty;
     }

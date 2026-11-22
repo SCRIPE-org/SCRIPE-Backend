@@ -1,8 +1,8 @@
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Events;
 using Plugins.Application.Abstractions;
 using Plugins.Domain.Events;
-using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.UninstallPlugin;
 
@@ -34,10 +34,10 @@ public sealed class UninstallPluginCommandHandler(
         await uow.SaveChangesAsync(ct);
 
         // PluginInstallation is AuditableEntity (not AggregateRoot), so we publish directly.
-        await eventPublisher.PublishAsync(new PluginUninstalledEvent(
-            installation.Id,
-            pluginDefinitionId,
-            tenantId), ct);
+        await eventPublisher.PublishAsync(
+            new PluginUninstalledEvent(installation.Id, pluginDefinitionId, tenantId),
+            ct
+        );
 
         return Result.Success();
     }

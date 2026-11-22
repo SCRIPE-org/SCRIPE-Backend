@@ -5,7 +5,8 @@ namespace Plugins.Application.Commands.RegisterPluginDefinition;
 /// <summary>
 /// Validator for RegisterPluginDefinitionCommand.
 /// </summary>
-public sealed class RegisterPluginDefinitionCommandValidator : AbstractValidator<RegisterPluginDefinitionCommand>
+public sealed class RegisterPluginDefinitionCommandValidator
+    : AbstractValidator<RegisterPluginDefinitionCommand>
 {
     public RegisterPluginDefinitionCommandValidator()
     {

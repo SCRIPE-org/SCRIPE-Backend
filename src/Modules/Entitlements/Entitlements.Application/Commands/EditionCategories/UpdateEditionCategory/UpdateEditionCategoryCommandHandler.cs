@@ -1,17 +1,18 @@
-using Entitlements.Application.Commands.EditionCategories.UpdateEditionCategory;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
-using Entitlements.Domain.Interfaces;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.EditionCategories.UpdateEditionCategory;
+using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.EditionCategories.UpdateEditionCategory;
 
 /// <summary>
 /// Handler for updating an EditionCategory.
 /// </summary>
-public sealed class UpdateEditionCategoryCommandHandler : IRequestHandler<UpdateEditionCategoryCommand, Result>
+public sealed class UpdateEditionCategoryCommandHandler
+    : IRequestHandler<UpdateEditionCategoryCommand, Result>
 {
     private readonly IEditionCategoryRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -22,7 +23,8 @@ public sealed class UpdateEditionCategoryCommandHandler : IRequestHandler<Update
         IEditionCategoryRepository repository,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;

@@ -7,6 +7,9 @@ namespace Venue.Application.Commands;
 /// </summary>
 public sealed class CreateBlackoutCommandValidator : AbstractValidator<CreateBlackoutCommand>
 {
+    /// <summary>
+    /// Initializes validation rules for <see cref="CreateBlackoutCommand"/>.
+    /// </summary>
     public CreateBlackoutCommandValidator()
     {
         RuleFor(v => v.ResourceId).NotEmpty();

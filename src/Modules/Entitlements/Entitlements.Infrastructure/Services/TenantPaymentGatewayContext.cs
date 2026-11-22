@@ -1,4 +1,3 @@
-
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 
@@ -15,7 +14,12 @@ public class TenantPaymentGatewayContext : ITenantPaymentGatewayContext
     public string SecretKey { get; private set; } = string.Empty;
     public string WebhookId { get; private set; } = string.Empty;
 
-    public void SetOverride(PaymentGatewayType type, string clientId, string secretKey, string webhookId)
+    public void SetOverride(
+        PaymentGatewayType type,
+        string clientId,
+        string secretKey,
+        string webhookId
+    )
     {
         HasOverride = true;
         GatewayType = type;

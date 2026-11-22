@@ -32,12 +32,14 @@ public class PluginDefinitionConfiguration : IEntityTypeConfiguration<PluginDefi
         builder.HasIndex(x => x.Tier);
         builder.HasIndex(x => x.DeveloperTenantId);
 
-        builder.HasMany(x => x.Versions)
+        builder
+            .HasMany(x => x.Versions)
             .WithOne(x => x.PluginDefinition)
             .HasForeignKey(x => x.PluginDefinitionId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasMany(x => x.Installations)
+        builder
+            .HasMany(x => x.Installations)
             .WithOne(x => x.PluginDefinition)
             .HasForeignKey(x => x.PluginDefinitionId)
             .OnDelete(DeleteBehavior.Restrict);

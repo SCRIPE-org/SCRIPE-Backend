@@ -5,8 +5,12 @@ namespace Venue.Application.Commands;
 /// <summary>
 /// Validator for CreateSchedulableResourceCommand.
 /// </summary>
-public sealed class CreateSchedulableResourceCommandValidator : AbstractValidator<CreateSchedulableResourceCommand>
+public sealed class CreateSchedulableResourceCommandValidator
+    : AbstractValidator<CreateSchedulableResourceCommand>
 {
+    /// <summary>
+    /// Initializes validation rules for <see cref="CreateSchedulableResourceCommand"/>.
+    /// </summary>
     public CreateSchedulableResourceCommandValidator()
     {
         RuleFor(v => v.FacilityResourceProfileId).NotEmpty();

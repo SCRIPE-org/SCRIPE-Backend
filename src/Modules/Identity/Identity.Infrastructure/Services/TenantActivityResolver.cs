@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Core.Application.Common;
 
 namespace Identity.Infrastructure.Services;
 
@@ -18,77 +18,112 @@ public sealed class TenantActivityResolver : ITenantActivityResolver
 {
     private readonly IdentityDbContext _db;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="TenantActivityResolver"/>.
+    /// </summary>
     public TenantActivityResolver(IdentityDbContext db)
     {
         _db = db;
     }
 
+    /// <inheritdoc />
     public async Task<TenantActivityInfo> GetActivityAsync(
-        Guid tenantId, DateTime from, DateTime endDate, CancellationToken cancellationToken = default)
+        Guid tenantId,
+        DateTime from,
+        DateTime endDate,
+        CancellationToken cancellationToken = default
+    )
     {
-        var batch = await GetActivityBatchAsync(new[] { tenantId }, from, endDate, cancellationToken);
+        var batch = await GetActivityBatchAsync(
+            new[] { tenantId },
+            from,
+            endDate,
+            cancellationToken
+        );
         return batch.GetValueOrDefault(tenantId, TenantActivityInfo.Empty);
     }
 
+    /// <inheritdoc />
     public async Task<Dictionary<Guid, TenantActivityInfo>> GetActivityBatchAsync(
-        IEnumerable<Guid> tenantIds, DateTime from, DateTime endDate, CancellationToken cancellationToken = default)
+        IEnumerable<Guid> tenantIds,
+        DateTime from,
+        DateTime endDate,
+        CancellationToken cancellationToken = default
+    )
     {
         var ids = tenantIds.Distinct().ToList();
-        if (ids.Count == 0) return new Dictionary<Guid, TenantActivityInfo>();
+        if (ids.Count == 0)
+            return new Dictionary<Guid, TenantActivityInfo>();
 
         var result = new Dictionary<Guid, TenantActivityInfo>();
 
         // ── Admin login counts (per tenant) ──
-        var adminLogins = await _db.AuditLogs
-            .AsNoTracking()
-            .Where(a => a.TenantId.HasValue
+        var adminLogins = await _db
+            .AuditLogs.AsNoTracking()
+            .Where(a =>
+                a.TenantId.HasValue
                 && ids.Contains(a.TenantId.Value)
-                && a.Timestamp >= from && a.Timestamp < endDate
+                && a.Timestamp >= from
+                && a.Timestamp < endDate
                 && a.EventType == "Login"
-                && a.IsAdmin)
+                && a.IsAdmin
+            )
             .GroupBy(a => a.TenantId!.Value)
             .Select(g => new { TenantId = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);
 
         // ── User login counts (per tenant) ──
-        var userLogins = await _db.AuditLogs
-            .AsNoTracking()
-            .Where(a => a.TenantId.HasValue
+        var userLogins = await _db
+            .AuditLogs.AsNoTracking()
+            .Where(a =>
+                a.TenantId.HasValue
                 && ids.Contains(a.TenantId.Value)
-                && a.Timestamp >= from && a.Timestamp < endDate
+                && a.Timestamp >= from
+                && a.Timestamp < endDate
                 && a.EventType == "Login"
-                && !a.IsAdmin)
+                && !a.IsAdmin
+            )
             .GroupBy(a => a.TenantId!.Value)
             .Select(g => new { TenantId = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);
 
         // ── Distinct active users (per tenant) ──
-        var activeUsers = await _db.AuditLogs
-            .AsNoTracking()
-            .Where(a => a.TenantId.HasValue
+        var activeUsers = await _db
+            .AuditLogs.AsNoTracking()
+            .Where(a =>
+                a.TenantId.HasValue
                 && ids.Contains(a.TenantId.Value)
-                && a.Timestamp >= from && a.Timestamp < endDate
+                && a.Timestamp >= from
+                && a.Timestamp < endDate
                 && a.EventType == "Login"
-                && a.UserId.HasValue)
+                && a.UserId.HasValue
+            )
             .GroupBy(a => a.TenantId!.Value)
-            .Select(g => new { TenantId = g.Key, Count = g.Select(a => a.UserId).Distinct().Count() })
+            .Select(g => new
+            {
+                TenantId = g.Key,
+                Count = g.Select(a => a.UserId).Distinct().Count(),
+            })
             .ToListAsync(cancellationToken);
 
         // ── Total users per tenant ──
-        var totalUsers = await _db.Users
-            .AsNoTracking()
+        var totalUsers = await _db
+            .Users.AsNoTracking()
             .Where(u => !u.IsDeleted && ids.Contains(u.TenantId))
             .GroupBy(u => u.TenantId)
             .Select(g => new { TenantId = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);
 
         // ── Total API calls (all audit events, not just logins) ──
-        var apiCalls = await _db.AuditLogs
-            .AsNoTracking()
-            .Where(a => a.TenantId.HasValue
+        var apiCalls = await _db
+            .AuditLogs.AsNoTracking()
+            .Where(a =>
+                a.TenantId.HasValue
                 && ids.Contains(a.TenantId.Value)
-                && a.Timestamp >= from && a.Timestamp < endDate
-                && a.EventType == "Request")
+                && a.Timestamp >= from
+                && a.Timestamp < endDate
+                && a.EventType == "Request"
+            )
             .GroupBy(a => a.TenantId!.Value)
             .Select(g => new { TenantId = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);

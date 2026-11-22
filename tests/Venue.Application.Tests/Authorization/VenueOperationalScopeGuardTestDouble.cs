@@ -25,18 +25,27 @@ internal static class VenueOperationalScopeGuardTestDouble
                 Substitute.For<ICurrentUser>(),
                 Substitute.For<IFacilityResourceProfileReader>(),
                 Substitute.For<IOperationalScopeAccessResolver>(),
-                Substitute.For<ILocalizer>())
+                Substitute.For<ILocalizer>()
+            )
         {
             _allow = allow;
         }
 
-        public override Task<Result> EnsureCanAccessAsync(SchedulableResource resource, CancellationToken ct = default) =>
-            Task.FromResult(_allow ? Result.Success() : Error.NotFound(ErrorCodes.NotFound, "Not found"));
+        public override Task<Result> EnsureCanAccessAsync(
+            SchedulableResource resource,
+            CancellationToken ct = default
+        ) =>
+            Task.FromResult(
+                _allow ? Result.Success() : Error.NotFound(ErrorCodes.NotFound, "Not found")
+            );
 
         public override Task<Result> EnsureCanAccessFacilityProfileAsync(
             Guid tenantId,
             Guid facilityResourceProfileId,
-            CancellationToken ct = default) =>
-            Task.FromResult(_allow ? Result.Success() : Error.NotFound(ErrorCodes.NotFound, "Not found"));
+            CancellationToken ct = default
+        ) =>
+            Task.FromResult(
+                _allow ? Result.Success() : Error.NotFound(ErrorCodes.NotFound, "Not found")
+            );
     }
 }

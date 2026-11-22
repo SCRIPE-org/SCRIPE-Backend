@@ -12,11 +12,13 @@ namespace Venue.Domain.Entities;
 /// </summary>
 public class BookingRequest : AuditableEntity<Guid>, ITenantAwareEntity
 {
+    /// <summary>Owning tenant identifier.</summary>
     public Guid? TenantId { get; set; }
 
     /// <summary>Same-module reference to the Reservation this request stage belongs to (ordinary FK, no navigation back).</summary>
     public Guid ReservationId { get; set; }
 
+    /// <summary>Optimistic concurrency row version token.</summary>
     [Timestamp]
     public byte[] RowVersion { get; set; } = [];
 }

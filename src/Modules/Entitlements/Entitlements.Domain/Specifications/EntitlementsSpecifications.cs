@@ -125,11 +125,12 @@ public sealed class PromotionByCodeSpec : Specification<EditionPromotion>
     }
 
     public override Expression<Func<EditionPromotion, bool>> ToExpression() =>
-        p => p.EditionId == _editionId
-             && p.PromoCode != null
-             && p.PromoCode.Equals(_code, StringComparison.OrdinalIgnoreCase)
-             && !p.IsDeleted
-             && p.IsActive;
+        p =>
+            p.EditionId == _editionId
+            && p.PromoCode != null
+            && p.PromoCode.Equals(_code, StringComparison.OrdinalIgnoreCase)
+            && !p.IsDeleted
+            && p.IsActive;
 }
 
 // ─── Edition Price Specifications ───────────────────────────────
@@ -182,7 +183,8 @@ public sealed class TrialNotificationBySubscriptionSpec : Specification<TrialNot
 {
     private readonly Guid _subscriptionId;
 
-    public TrialNotificationBySubscriptionSpec(Guid subscriptionId) => _subscriptionId = subscriptionId;
+    public TrialNotificationBySubscriptionSpec(Guid subscriptionId) =>
+        _subscriptionId = subscriptionId;
 
     public override Expression<Func<TrialNotification, bool>> ToExpression() =>
         n => n.SubscriptionId == _subscriptionId && !n.IsDeleted;

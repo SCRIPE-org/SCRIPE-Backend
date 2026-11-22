@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 
 namespace Identity.Application.Queries.Audit;
 
@@ -20,6 +20,11 @@ public sealed class GetHubActivitySummaryQueryHandler
     private readonly IAuditLogRepository _auditLogRepository;
     private readonly IDataScopeService _dataScopeService;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetHubActivitySummaryQueryHandler"/>.
+    /// </summary>
+    /// <param name="auditLogRepository">Repository for querying audit log entries.</param>
+    /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
     public GetHubActivitySummaryQueryHandler(
         IAuditLogRepository auditLogRepository,
         IDataScopeService dataScopeService
@@ -29,6 +34,12 @@ public sealed class GetHubActivitySummaryQueryHandler
         _dataScopeService = dataScopeService;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetHubActivitySummaryQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<HubActivitySummaryResponse>> Handle(
         GetHubActivitySummaryQuery request,
         CancellationToken ct
@@ -53,7 +64,10 @@ public sealed class GetHubActivitySummaryQueryHandler
 
         // Get distinct module count via analytics summary
         var todaySummary = await _auditLogRepository.GetAnalyticsSummaryAsync(
-            tenantIds, todayUtc, todayUtc.AddDays(1), ct
+            tenantIds,
+            todayUtc,
+            todayUtc.AddDays(1),
+            ct
         );
         var todayModuleCount = todaySummary.ModuleBreakdown.Count;
 

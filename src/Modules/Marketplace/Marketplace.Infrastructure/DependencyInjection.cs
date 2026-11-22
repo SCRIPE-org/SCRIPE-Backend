@@ -1,3 +1,4 @@
+using Core.Application.Abstractions.Seeding;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
@@ -6,15 +7,14 @@ using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
 using Marketplace.Application;
 using Marketplace.Application.Abstractions;
+using Marketplace.Domain.Interfaces;
 using Marketplace.Infrastructure.BackgroundJobs;
-using Marketplace.Infrastructure.Providers;
 using Marketplace.Infrastructure.Persistence;
 using Marketplace.Infrastructure.Persistence.Repositories;
+using Marketplace.Infrastructure.Providers;
 using Marketplace.Infrastructure.Services;
-using Marketplace.Domain.Interfaces;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Core.Application.Abstractions.Seeding;
 
 namespace Marketplace.Infrastructure;
 
@@ -33,7 +33,8 @@ public static class DependencyInjection
     /// <param name="configuration">Application configuration for database connection resolution.</param>
     public static IServiceCollection AddMarketplaceModule(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration
+    )
     {
         // Register Application services (mapping rules)
         services.AddMarketplaceApplication();
@@ -49,6 +50,9 @@ public static class DependencyInjection
         // Register Marketplace context in the outbox processing registry
         services.AddOutboxProcessing<MarketplaceDbContext>();
 
+        // Register Marketplace context for durable idempotency receipts
+        services.AddModuleReceiptContext<MarketplaceDbContext>("Marketplace");
+
         // Register UnitOfWork for Marketplace context
         services.AddScoped<IMarketplaceUnitOfWork, MarketplaceUnitOfWork>();
 
@@ -59,7 +63,10 @@ public static class DependencyInjection
         services.AddScoped<IAppReviewRepository, AppReviewRepository>();
         services.AddScoped<IAppPurchaseRepository, AppPurchaseRepository>();
         services.AddScoped<IDeveloperPayoutRepository, DeveloperPayoutRepository>();
-        services.AddScoped<IMarketplaceCommissionSettingsRepository, MarketplaceCommissionSettingsRepository>();
+        services.AddScoped<
+            IMarketplaceCommissionSettingsRepository,
+            MarketplaceCommissionSettingsRepository
+        >();
         services.AddScoped<Marketplace.Application.Services.MarketplaceCommissionRateResolver>();
         services.AddScoped<IAppCategoryRepository, AppCategoryRepository>();
         services.AddScoped<IAppPricingRepository, AppPricingRepository>();
@@ -70,29 +77,32 @@ public static class DependencyInjection
 
         services.AddScoped<MarketplaceSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<MarketplaceSoftDeleteCleanupJob>());
+            sp.GetRequiredService<MarketplaceSoftDeleteCleanupJob>()
+        );
 
         // H-04: Register payout batch job — monthly developer revenue aggregation
         services.AddScoped<PayoutBatchJob>();
-        services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<PayoutBatchJob>());
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<PayoutBatchJob>());
 
         // H-04: Register install count aggregation job — daily analytics snapshots
         services.AddScoped<InstallCountAggregationJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<InstallCountAggregationJob>());
+            sp.GetRequiredService<InstallCountAggregationJob>()
+        );
 
         // H-04: Register stale submission reminder job — reviewer SLA enforcement
         services.AddScoped<StaleSubmissionReminderJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<StaleSubmissionReminderJob>());
+            sp.GetRequiredService<StaleSubmissionReminderJob>()
+        );
 
         // Register module in the Module Registry (Commented out — business-deferred module)
         // services.AddSingleton<IModuleRegistration>(new MarketplaceModuleRegistration());
 
-        // Register module seeder for CLI seed command (scripe db seed)
+        // Register module seeder for schema migrations (catalog seeding gated while business-deferred)
         services.AddSingleton<IModuleSeeder, MarketplaceModuleSeeder>();
-        services.AddScoped<IModuleDevDataSeeder, Persistence.Seeding.MarketplaceDevDataSeeder>();
+        // Dev data seeder commented out — business-deferred module (re-enable alongside providers & IModuleRegistration)
+        // services.AddScoped<IModuleDevDataSeeder, Persistence.Seeding.MarketplaceDevDataSeeder>();
 
         // Register permission + menu providers (auto-discovered by DatabaseSeeder at startup) (Commented out — business-deferred module)
         // The DatabaseSeeder calls GetServices<IModulePermissionProvider>() and

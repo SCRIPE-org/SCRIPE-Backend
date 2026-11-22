@@ -1,5 +1,5 @@
-using Core.Infrastructure.BackgroundJobs;
 using Core.Application.Abstractions;
+using Core.Infrastructure.BackgroundJobs;
 using Integrations.Domain.Entities;
 using Integrations.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -16,10 +16,11 @@ namespace Integrations.Infrastructure.BackgroundJobs;
 public class ApiKeyStatsAggregatorJob(
     IntegrationsDbContext db,
     ICacheService cache,
-    ILogger<ApiKeyStatsAggregatorJob> logger) : IAutoRegisteredJob
+    ILogger<ApiKeyStatsAggregatorJob> logger
+) : IAutoRegisteredJob
 {
     public string JobId => "integrations-stats-aggregator";
-    public string CronExpression => "* * * * *";  // every minute
+    public string CronExpression => "* * * * *"; // every minute
 
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
@@ -30,7 +31,13 @@ public class ApiKeyStatsAggregatorJob(
             .IgnoreQueryFilters()
             .Where(k => !k.IsDeleted && k.RevokedAt == null)
             .AsNoTracking()
-            .Select(k => new { k.Id, k.TotalHits, k.TotalSuccessHits, k.TotalFailureHits })
+            .Select(k => new
+            {
+                k.Id,
+                k.TotalHits,
+                k.TotalSuccessHits,
+                k.TotalFailureHits,
+            })
             .ToListAsync(ct);
 
         foreach (var keyRef in keys)
@@ -51,14 +58,19 @@ public class ApiKeyStatsAggregatorJob(
                 var failureHitsStr = await cache.GetAsync<string>(failureHitsKey, ct);
 
                 var totalHits = totalHitsStr != null ? long.Parse(totalHitsStr) : keyRef.TotalHits;
-                var successHits = successHitsStr != null ? long.Parse(successHitsStr) : keyRef.TotalSuccessHits;
-                var failureHits = failureHitsStr != null ? long.Parse(failureHitsStr) : keyRef.TotalFailureHits;
+                var successHits =
+                    successHitsStr != null ? long.Parse(successHitsStr) : keyRef.TotalSuccessHits;
+                var failureHits =
+                    failureHitsStr != null ? long.Parse(failureHitsStr) : keyRef.TotalFailureHits;
 
-                if (totalHits == 0) continue;
+                if (totalHits == 0)
+                    continue;
 
-                if (totalHits == keyRef.TotalHits &&
-                    successHits == keyRef.TotalSuccessHits &&
-                    failureHits == keyRef.TotalFailureHits)
+                if (
+                    totalHits == keyRef.TotalHits
+                    && successHits == keyRef.TotalSuccessHits
+                    && failureHits == keyRef.TotalFailureHits
+                )
                 {
                     continue;
                 }
@@ -69,10 +81,13 @@ public class ApiKeyStatsAggregatorJob(
                 await db.Set<ApiKey>()
                     .IgnoreQueryFilters()
                     .Where(k => k.Id == id)
-                    .ExecuteUpdateAsync(s => s
-                        .SetProperty(k => k.TotalHits, totalHits)
-                        .SetProperty(k => k.TotalSuccessHits, successHits)
-                        .SetProperty(k => k.TotalFailureHits, failureHits), ct);
+                    .ExecuteUpdateAsync(
+                        s =>
+                            s.SetProperty(k => k.TotalHits, totalHits)
+                                .SetProperty(k => k.TotalSuccessHits, successHits)
+                                .SetProperty(k => k.TotalFailureHits, failureHits),
+                        ct
+                    );
 
                 // Upsert today's DailyStats from UsageLogs
                 var today = DateOnly.FromDateTime(now);
@@ -80,34 +95,40 @@ public class ApiKeyStatsAggregatorJob(
                 var dayEnd = dayStart.AddDays(1);
 
                 var dayStats = await db.Set<ApiKeyUsageLog>()
-                    .Where(l => l.ApiKeyId == id && l.RequestedAt >= dayStart && l.RequestedAt < dayEnd)
+                    .Where(l =>
+                        l.ApiKeyId == id && l.RequestedAt >= dayStart && l.RequestedAt < dayEnd
+                    )
                     .GroupBy(_ => 1)
                     .Select(g => new
                     {
                         Total = g.LongCount(),
                         Success = g.LongCount(l => l.StatusCode >= 200 && l.StatusCode < 300),
                         Failure = g.LongCount(l => l.StatusCode >= 400),
-                        AvgMs = g.Any() ? g.Average(l => (double)l.ResponseTimeMs) : 0.0
+                        AvgMs = g.Any() ? g.Average(l => (double)l.ResponseTimeMs) : 0.0,
                     })
                     .FirstOrDefaultAsync(ct);
 
-                if (dayStats == null) continue;
+                if (dayStats == null)
+                    continue;
 
                 var existing = await db.Set<ApiKeyDailyStats>()
                     .FirstOrDefaultAsync(s => s.ApiKeyId == id && s.Date == today, ct);
 
                 if (existing == null)
                 {
-                    db.Set<ApiKeyDailyStats>().Add(new ApiKeyDailyStats
-                    {
-                        Id = Guid.NewGuid(),
-                        ApiKeyId = id,
-                        Date = today,
-                        TotalHits = dayStats.Total,
-                        SuccessHits = dayStats.Success,
-                        FailureHits = dayStats.Failure,
-                        AvgResponseTimeMs = Math.Round(dayStats.AvgMs, 2)
-                    });
+                    db.Set<ApiKeyDailyStats>()
+                        .Add(
+                            new ApiKeyDailyStats
+                            {
+                                Id = Guid.NewGuid(),
+                                ApiKeyId = id,
+                                Date = today,
+                                TotalHits = dayStats.Total,
+                                SuccessHits = dayStats.Success,
+                                FailureHits = dayStats.Failure,
+                                AvgResponseTimeMs = Math.Round(dayStats.AvgMs, 2),
+                            }
+                        );
                 }
                 else
                 {

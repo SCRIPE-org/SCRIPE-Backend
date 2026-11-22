@@ -1,4 +1,4 @@
-﻿using Finance.Domain.Entities;
+using Finance.Domain.Entities;
 
 namespace Finance.Application.DTOs;
 
@@ -16,7 +16,8 @@ public sealed record IssueCustomerInvoiceRequest(
     DateTime? DueAtUtc,
     string? Source,
     string? SourceReference,
-    IReadOnlyList<FinanceInvoiceLineInput> Lines);
+    IReadOnlyList<FinanceInvoiceLineInput> Lines
+);
 
 /// <summary>
 /// Represents the RecordExternalPaymentRequest type.
@@ -29,22 +30,19 @@ public sealed record RecordExternalPaymentRequest(
     PaymentMethod Method,
     string CurrencyCode,
     decimal Amount,
-    string IdempotencyKey,
     string? ExternalReference,
-    string? Reason);
+    string? Reason
+);
 
 /// <summary>
 /// Represents the AllocatePaymentRequest type.
 /// </summary>
-public sealed record AllocatePaymentRequest(
-    string InvoiceId,
-    decimal Amount,
-    string IdempotencyKey);
+public sealed record AllocatePaymentRequest(string InvoiceId, decimal Amount);
 
 /// <summary>
 /// Represents the IssuePaymentReceiptRequest type.
 /// </summary>
-public sealed record IssuePaymentReceiptRequest(string IdempotencyKey, string? Notes);
+public sealed record IssuePaymentReceiptRequest(string? Notes = null);
 
 /// <summary>
 /// Represents the RefundPaymentRequest type.
@@ -52,9 +50,9 @@ public sealed record IssuePaymentReceiptRequest(string IdempotencyKey, string? N
 public sealed record RefundPaymentRequest(
     string InvoiceId,
     decimal Amount,
-    string IdempotencyKey,
     string Reason,
-    string? ExternalReference);
+    string? ExternalReference
+);
 
 /// <summary>
 /// Represents the FinanceInvoiceLineInput type.
@@ -66,7 +64,8 @@ public sealed record FinanceInvoiceLineInput(
     decimal UnitAmount,
     decimal DiscountAmount,
     decimal TaxAmount,
-    string? PriceSnapshotLineId = null);
+    string? PriceSnapshotLineId = null
+);
 
 /// <summary>
 /// Represents the CustomerInvoiceResponse type.
@@ -95,7 +94,8 @@ public sealed record CustomerInvoiceResponse(
     DateTime? DueAtUtc,
     string? Source,
     string? SourceReference,
-    IReadOnlyList<CustomerInvoiceLineResponse> Lines);
+    IReadOnlyList<CustomerInvoiceLineResponse> Lines
+);
 
 /// <summary>
 /// Represents the CustomerInvoiceLineResponse type.
@@ -111,7 +111,8 @@ public sealed record CustomerInvoiceLineResponse(
     decimal TaxAmount,
     decimal TotalAmount,
     int SortOrder,
-    string? PriceSnapshotLineId);
+    string? PriceSnapshotLineId
+);
 
 /// <summary>
 /// Represents the CustomerInvoiceListResponse type.
@@ -131,7 +132,8 @@ public sealed record CustomerInvoiceListResponse(
     decimal OutstandingAmount,
     decimal CreditAmount,
     DateTime IssuedAtUtc,
-    DateTime? DueAtUtc);
+    DateTime? DueAtUtc
+);
 
 /// <summary>
 /// Represents the RecordedPaymentResponse type.
@@ -152,7 +154,8 @@ public sealed record RecordedPaymentResponse(
     DateTime RecordedAtUtc,
     string? ExternalReference,
     string? Reason,
-    bool WasIdempotentReplay = false);
+    bool WasIdempotentReplay = false
+);
 
 /// <summary>
 /// Represents the PaymentAllocationResponse type.
@@ -163,7 +166,8 @@ public sealed record PaymentAllocationResponse(
     string InvoiceId,
     decimal Amount,
     DateTime AllocatedAtUtc,
-    bool WasIdempotentReplay = false);
+    bool WasIdempotentReplay = false
+);
 
 /// <summary>
 /// Represents the PaymentReceiptResponse type.
@@ -173,7 +177,8 @@ public sealed record PaymentReceiptResponse(
     string PaymentId,
     string ReceiptNumber,
     DateTime IssuedAtUtc,
-    bool WasIdempotentReplay = false);
+    bool WasIdempotentReplay = false
+);
 
 /// <summary>
 /// Represents the PaymentRefundResponse type.
@@ -186,7 +191,8 @@ public sealed record PaymentRefundResponse(
     decimal Amount,
     string Reason,
     DateTime RefundedAtUtc,
-    bool WasIdempotentReplay = false);
+    bool WasIdempotentReplay = false
+);
 
 /// <summary>
 /// Represents the RecordedPaymentTimelineResponse type.
@@ -195,4 +201,5 @@ public sealed record RecordedPaymentTimelineResponse(
     RecordedPaymentResponse Payment,
     IReadOnlyList<PaymentAllocationResponse> Allocations,
     IReadOnlyList<PaymentReceiptResponse> Receipts,
-    IReadOnlyList<PaymentRefundResponse> Refunds);
+    IReadOnlyList<PaymentRefundResponse> Refunds
+);

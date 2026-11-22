@@ -10,7 +10,7 @@ namespace Identity.Domain.Entities;
 /// Auto-generated domains (Type = "auto") are created at tenant creation and cannot be deleted.
 /// Custom domains (Type = "custom") require DNS verification before activation.
 /// </summary>
-public class TenantDomain : AuditableEntity<Guid>
+public class TenantDomain : AuditableEntity<Guid>, IConcurrencyAwareEntity
 {
     /// <summary>FK to the owning tenant.</summary>
     public Guid TenantId { get; set; }
@@ -72,24 +72,52 @@ public class TenantDomain : AuditableEntity<Guid>
     public bool IsRedirect => !string.IsNullOrWhiteSpace(RedirectTo);
 
     // ── Navigation ──
+    /// <summary>Navigation property to the owning tenant.</summary>
     public virtual Tenant Tenant { get; set; } = null!;
 
     // ── Domain Validation Helpers ──
 
     /// <summary>Supported redirect HTTP status codes (301, 302, 307, 308).</summary>
-    public static readonly HashSet<int> AllowedRedirectStatusCodes = [301, 302, 307, 308];
+    public static readonly IReadOnlySet<int> AllowedRedirectStatusCodes = new HashSet<int>
+    {
+        301,
+        302,
+        307,
+        308,
+    };
 
     /// <summary>Checks whether the HTTP redirect status code is supported.</summary>
     public static bool IsValidRedirectStatusCode(int? code) =>
         code.HasValue && AllowedRedirectStatusCodes.Contains(code.Value);
 
     /// <summary>Reserved subdomains that cannot be used as custom domains.</summary>
-    public static readonly HashSet<string> ReservedPrefixes = new(StringComparer.OrdinalIgnoreCase)
+    public static readonly IReadOnlySet<string> ReservedPrefixes = new HashSet<string>(
+        StringComparer.OrdinalIgnoreCase
+    )
     {
-        "www", "mail", "ftp", "api", "admin", "localhost", "app",
-        "dashboard", "portal", "auth", "login", "signup", "register",
-        "static", "cdn", "assets", "docs", "help", "support",
-        "billing", "status", "ns1", "ns2"
+        "www",
+        "mail",
+        "ftp",
+        "api",
+        "admin",
+        "localhost",
+        "app",
+        "dashboard",
+        "portal",
+        "auth",
+        "login",
+        "signup",
+        "register",
+        "static",
+        "cdn",
+        "assets",
+        "docs",
+        "help",
+        "support",
+        "billing",
+        "status",
+        "ns1",
+        "ns2",
     };
 
     /// <summary>Validates RFC 1123 hostname format.</summary>
@@ -114,4 +142,14 @@ public class TenantDomain : AuditableEntity<Guid>
 
         return true;
     }
+
+    /// <summary>
+    /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.
+    /// </summary>
+    public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();
+
+    /// <summary>
+    /// Advances the optimistic concurrency token on mutation.
+    /// </summary>
+    public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 }

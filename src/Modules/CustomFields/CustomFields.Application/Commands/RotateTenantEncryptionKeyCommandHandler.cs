@@ -36,7 +36,8 @@ public sealed class RotateTenantEncryptionKeyCommandHandler
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _keyRepo = keyRepo;
         _sessionRepo = sessionRepo;
@@ -51,7 +52,8 @@ public sealed class RotateTenantEncryptionKeyCommandHandler
 
     public async Task<Result<MigrationSessionDto>> Handle(
         RotateTenantEncryptionKeyCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         TenantBasicInfo? tenant = null;
 
@@ -66,14 +68,22 @@ public sealed class RotateTenantEncryptionKeyCommandHandler
 
         if (tenant is null)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l["customFields.tenantNotFound", "Tenant not found."]);
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["customFields.tenantNotFound", "Tenant not found."]
+            );
         }
 
-        if (_currentUser.EffectiveTenantId.HasValue &&
-            _currentUser.EffectiveTenantId.Value != tenant.Id &&
-            !_currentUser.IsSuperAdmin)
+        if (
+            _currentUser.EffectiveTenantId.HasValue
+            && _currentUser.EffectiveTenantId.Value != tenant.Id
+            && !_currentUser.IsSuperAdmin
+        )
         {
-            return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.cannotManageOtherTenantKey", "Access denied."]);
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["customFields.cannotManageOtherTenantKey", "Access denied."]
+            );
         }
 
         var currentKey = await _keyRepo.GetByTenantIdAsync(tenant.Id, ct);
@@ -81,7 +91,11 @@ public sealed class RotateTenantEncryptionKeyCommandHandler
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                _l["customFields.keyNotInitialized", "Tenant key is not active or initialized. Initialize first."]);
+                _l[
+                    "customFields.keyNotInitialized",
+                    "Tenant key is not active or initialized. Initialize first."
+                ]
+            );
         }
 
         var activeSession = await _sessionRepo.GetActiveSessionAsync(tenant.Id, ct);
@@ -89,7 +103,11 @@ public sealed class RotateTenantEncryptionKeyCommandHandler
         {
             return Error.Conflict(
                 ErrorCodes.AlreadyExists,
-                _l["customFields.sessionInProgress", "A rewrap migration session is already running for this tenant."]);
+                _l[
+                    "customFields.sessionInProgress",
+                    "A rewrap migration session is already running for this tenant."
+                ]
+            );
         }
 
         var oldVersion = currentKey.ActiveVersion;
@@ -113,7 +131,7 @@ public sealed class RotateTenantEncryptionKeyCommandHandler
             FromTenantVersion = oldVersion,
             ToTenantVersion = newVersion,
             Status = MigrationSessionStatus.Pending,
-            StartedAt = DateTime.UtcNow
+            StartedAt = DateTime.UtcNow,
         };
         await _sessionRepo.AddAsync(session, ct);
         await _unitOfWork.SaveChangesAsync(ct);
@@ -131,6 +149,7 @@ public sealed class RotateTenantEncryptionKeyCommandHandler
             StartedAt: session.StartedAt,
             CompletedAt: session.CompletedAt,
             ErrorMessage: session.ErrorMessage,
-            ProgressPercentage: 0.0);
+            ProgressPercentage: 0.0
+        );
     }
 }

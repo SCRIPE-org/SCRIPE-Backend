@@ -2,9 +2,9 @@ using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
-
 using Core.Application.Common;
 using Core.Application.Localization;
+
 namespace Compliance.Application.Commands.Dsr;
 
 /// <summary>
@@ -39,10 +39,14 @@ public sealed class SubmitDsrCommandHandler(
             );
             if (limit >= 0)
             {
-                var activeCount = await dsrRepo.CountAsync(x => x.TenantId == tenantId
-                    && x.Status != DsrStatus.Completed
-                    && x.Status != DsrStatus.Rejected
-                    && x.Status != DsrStatus.Cancelled, ct);
+                var activeCount = await dsrRepo.CountAsync(
+                    x =>
+                        x.TenantId == tenantId
+                        && x.Status != DsrStatus.Completed
+                        && x.Status != DsrStatus.Rejected
+                        && x.Status != DsrStatus.Cancelled,
+                    ct
+                );
                 if (activeCount >= limit)
                 {
                     return Error.Validation(

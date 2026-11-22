@@ -25,12 +25,14 @@ public static class SignupWelcomeContentSeeder
     public static async Task SeedAsync(IServiceProvider serviceProvider)
     {
         using var scope = serviceProvider.CreateScope();
-        var welcomeRepo = scope.ServiceProvider.GetRequiredService<ISignupWelcomeContentRepository>();
+        var welcomeRepo =
+            scope.ServiceProvider.GetRequiredService<ISignupWelcomeContentRepository>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IEntitlementsUnitOfWork>();
         var loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
         var logger = loggerFactory.CreateLogger("SignupWelcomeContentSeeder");
 
-        int created = 0, updated = 0;
+        int created = 0,
+            updated = 0;
 
         // ── Welcome content (single "default" row) ──────────────────────────────────
         var existingContent = await welcomeRepo.GetByKeyAsync("default");
@@ -38,8 +40,10 @@ public static class SignupWelcomeContentSeeder
         {
             existingContent.HeadlineEn = "Bring your club onto SCRIPE";
             existingContent.HeadlineAr = "انقل ناديك إلى SCRIPE";
-            existingContent.SubcopyEn = "Sessions, squads, pitches and player development — set up your academy, club or venue in minutes.";
-            existingContent.SubcopyAr = "الحصص والفرق والملاعب وتطوير اللاعبين — جهّز أكاديميتك أو ناديك أو منشأتك خلال دقائق.";
+            existingContent.SubcopyEn =
+                "Sessions, squads, pitches and player development — set up your academy, club or venue in minutes.";
+            existingContent.SubcopyAr =
+                "الحصص والفرق والملاعب وتطوير اللاعبين — جهّز أكاديميتك أو ناديك أو منشأتك خلال دقائق.";
             existingContent.CtaLabelEn = "Get started";
             existingContent.CtaLabelAr = "ابدأ الآن";
             existingContent.TrustedByCount = 0;
@@ -52,22 +56,26 @@ public static class SignupWelcomeContentSeeder
         }
         else
         {
-            await welcomeRepo.AddAsync(new SignupWelcomeContent
-            {
-                Id = Guid.NewGuid(),
-                Key = "default",
-                HeadlineEn = "Bring your club onto SCRIPE",
-                HeadlineAr = "انقل ناديك إلى SCRIPE",
-                SubcopyEn = "Sessions, squads, pitches and player development — set up your academy, club or venue in minutes.",
-                SubcopyAr = "الحصص والفرق والملاعب وتطوير اللاعبين — جهّز أكاديميتك أو ناديك أو منشأتك خلال دقائق.",
-                CtaLabelEn = "Get started",
-                CtaLabelAr = "ابدأ الآن",
-                TrustedByCount = 0,
-                TrustedByLabelEn = string.Empty,
-                TrustedByLabelAr = string.Empty,
-                IsSystem = true,
-                IsActive = true,
-            });
+            await welcomeRepo.AddAsync(
+                new SignupWelcomeContent
+                {
+                    Id = Guid.NewGuid(),
+                    Key = "default",
+                    HeadlineEn = "Bring your club onto SCRIPE",
+                    HeadlineAr = "انقل ناديك إلى SCRIPE",
+                    SubcopyEn =
+                        "Sessions, squads, pitches and player development — set up your academy, club or venue in minutes.",
+                    SubcopyAr =
+                        "الحصص والفرق والملاعب وتطوير اللاعبين — جهّز أكاديميتك أو ناديك أو منشأتك خلال دقائق.",
+                    CtaLabelEn = "Get started",
+                    CtaLabelAr = "ابدأ الآن",
+                    TrustedByCount = 0,
+                    TrustedByLabelEn = string.Empty,
+                    TrustedByLabelAr = string.Empty,
+                    IsSystem = true,
+                    IsActive = true,
+                }
+            );
             created++;
         }
         await unitOfWork.SaveChangesAsync(CancellationToken.None);
@@ -77,8 +85,10 @@ public static class SignupWelcomeContentSeeder
         // The entities (SignupTrustMark, SignupCustomerLogo) and their APIs remain functional.
 
         logger.LogInformation(
-            "SignupWelcomeContentSeeder: complete — {Created} created, {Updated} updated " +
-            "(1 welcome row, 0 trust marks, 0 customer logos — real data only).",
-            created, updated);
+            "SignupWelcomeContentSeeder: complete — {Created} created, {Updated} updated "
+                + "(1 welcome row, 0 trust marks, 0 customer logos — real data only).",
+            created,
+            updated
+        );
     }
 }

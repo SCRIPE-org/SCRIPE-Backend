@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Overrides.SetFeatureOverride;
 /// <summary>
 /// Validator for SetFeatureOverrideCommand.
 /// </summary>
-public sealed class SetFeatureOverrideCommandValidator : AbstractValidator<SetFeatureOverrideCommand>
+public sealed class SetFeatureOverrideCommandValidator
+    : AbstractValidator<SetFeatureOverrideCommand>
 {
     public SetFeatureOverrideCommandValidator()
     {

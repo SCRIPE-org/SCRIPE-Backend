@@ -23,11 +23,14 @@ public abstract class BaseIntegrationTest : IAsyncLifetime
         await using var connection = new NpgsqlConnection(Factory.ConnectionString);
         await connection.OpenAsync();
 
-        _respawner = await Respawner.CreateAsync(connection, new RespawnerOptions
-        {
-            DbAdapter = DbAdapter.Postgres,
-            TablesToIgnore = new Table[] { "__EFMigrationsHistory" }
-        });
+        _respawner = await Respawner.CreateAsync(
+            connection,
+            new RespawnerOptions
+            {
+                DbAdapter = DbAdapter.Postgres,
+                TablesToIgnore = new Table[] { "__EFMigrationsHistory" },
+            }
+        );
     }
 
     public async Task DisposeAsync()

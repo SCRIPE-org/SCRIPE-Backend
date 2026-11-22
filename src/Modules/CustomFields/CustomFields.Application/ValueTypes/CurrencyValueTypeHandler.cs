@@ -23,12 +23,14 @@ public sealed partial class CurrencyValueTypeHandler : IValueTypeHandler
     /// Configures the descriptor for frontend form rendering.
     /// Reuses the standard number input control for the amount with a companion currency selector.
     /// </summary>
-    public ValueTypeDescriptor Descriptor => new(
-        LabelKey: "customField.valueTypes.currency",
-        BadgeVariant: "info",
-        HasPlaceholder: true,
-        HasOptions: false,
-        FieldConfigType: "number");
+    public ValueTypeDescriptor Descriptor =>
+        new(
+            LabelKey: "customField.valueTypes.currency",
+            BadgeVariant: "info",
+            HasPlaceholder: true,
+            HasOptions: false,
+            FieldConfigType: "number"
+        );
 
     /// <summary>
     /// Validates that the amount parses to a valid decimal and that the currency code
@@ -42,14 +44,16 @@ public sealed partial class CurrencyValueTypeHandler : IValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.currencyAmountExpected", new { key = definition.Key }]);
+                _l["customFields.values.currencyAmountExpected", new { key = definition.Key }]
+            );
         }
 
         if (!IsValidCurrencyCode(input.CurrencyCode))
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.currencyCodeInvalid", new { key = definition.Key }]);
+                _l["customFields.values.currencyCodeInvalid", new { key = definition.Key }]
+            );
         }
 
         return (object?)new CurrencyValue(amount, input.CurrencyCode);
@@ -90,12 +94,27 @@ public sealed partial class CurrencyValueTypeHandler : IValueTypeHandler
     {
         switch (scalar)
         {
-            case decimal d: value = d; return true;
-            case double db: value = (decimal)db; return true;
-            case int i: value = i; return true;
-            case string s when decimal.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out var parsed):
-                value = parsed; return true;
-            default: value = default; return false;
+            case decimal d:
+                value = d;
+                return true;
+            case double db:
+                value = (decimal)db;
+                return true;
+            case int i:
+                value = i;
+                return true;
+            case string s
+                when decimal.TryParse(
+                    s,
+                    NumberStyles.Any,
+                    CultureInfo.InvariantCulture,
+                    out var parsed
+                ):
+                value = parsed;
+                return true;
+            default:
+                value = default;
+                return false;
         }
     }
 
@@ -103,7 +122,8 @@ public sealed partial class CurrencyValueTypeHandler : IValueTypeHandler
     /// Checks that the candidate code is an exact 3-character uppercase ASCII alphabetic string.
     /// </summary>
     private static bool IsValidCurrencyCode(string? candidate) =>
-        candidate is { Length: 3 } && candidate[0] is >= 'A' and <= 'Z'
-            && candidate[1] is >= 'A' and <= 'Z'
-            && candidate[2] is >= 'A' and <= 'Z';
+        candidate is { Length: 3 }
+        && candidate[0] is >= 'A' and <= 'Z'
+        && candidate[1] is >= 'A' and <= 'Z'
+        && candidate[2] is >= 'A' and <= 'Z';
 }

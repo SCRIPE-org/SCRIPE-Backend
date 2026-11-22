@@ -1,5 +1,4 @@
-﻿
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -25,25 +24,54 @@ public sealed partial class QuotaCounterService : IQuotaCounterService
         _logger = logger;
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Error in TryReserveSlotAsync for {TenantId}/{ResourceType}. Refusing the reservation (fail-closed).")]
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Error in TryReserveSlotAsync for {TenantId}/{ResourceType}. Refusing the reservation (fail-closed)."
+    )]
     private partial void LogTryReserveSlotError(Exception ex, Guid tenantId, string resourceType);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Error in ConfirmReservationAsync for {TenantId}/{ResourceType}")]
-    private partial void LogConfirmReservationError(Exception ex, Guid tenantId, string resourceType);
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Error in ConfirmReservationAsync for {TenantId}/{ResourceType}"
+    )]
+    private partial void LogConfirmReservationError(
+        Exception ex,
+        Guid tenantId,
+        string resourceType
+    );
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Error in ReleaseReservationAsync for {TenantId}/{ResourceType}")]
-    private partial void LogReleaseReservationError(Exception ex, Guid tenantId, string resourceType);
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Error in ReleaseReservationAsync for {TenantId}/{ResourceType}"
+    )]
+    private partial void LogReleaseReservationError(
+        Exception ex,
+        Guid tenantId,
+        string resourceType
+    );
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Error in IncrementUsedAsync for {TenantId}/{ResourceType}")]
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Error in IncrementUsedAsync for {TenantId}/{ResourceType}"
+    )]
     private partial void LogIncrementUsedError(Exception ex, Guid tenantId, string resourceType);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Error in DecrementUsedAsync for {TenantId}/{ResourceType}")]
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Error in DecrementUsedAsync for {TenantId}/{ResourceType}"
+    )]
     private partial void LogDecrementUsedError(Exception ex, Guid tenantId, string resourceType);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Error in GetPoolStatusAsync for {TenantId}/{ResourceType}")]
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Error in GetPoolStatusAsync for {TenantId}/{ResourceType}"
+    )]
     private partial void LogGetPoolStatusError(Exception ex, Guid tenantId, string resourceType);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Error in ReconcileAsync for {TenantId}/{ResourceType}. The counter remains as it was; the next sweep will retry.")]
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Error in ReconcileAsync for {TenantId}/{ResourceType}. The counter remains as it was; the next sweep will retry."
+    )]
     private partial void LogReconcileError(Exception ex, Guid tenantId, string resourceType);
 
     public async Task<bool> TryReserveSlotAsync(
@@ -161,7 +189,14 @@ public sealed partial class QuotaCounterService : IQuotaCounterService
         {
             using var scope = _serviceProvider.CreateScope();
             var repo = scope.ServiceProvider.GetRequiredService<IQuotaCounterRepository>();
-            return await repo.ReconcileAsync(tenantId, resourceType, used, reserved, periodStartUtc, ct) > 0;
+            return await repo.ReconcileAsync(
+                    tenantId,
+                    resourceType,
+                    used,
+                    reserved,
+                    periodStartUtc,
+                    ct
+                ) > 0;
         }
         catch (Exception ex)
         {
@@ -203,6 +238,160 @@ public sealed partial class QuotaCounterService : IQuotaCounterService
         {
             LogGetPoolStatusError(ex, tenantId, resourceType);
             return null;
+        }
+    }
+
+    public async Task<QuotaReservationLeaseResult> TryReserveSlotsAsync(
+        Guid tenantId,
+        string resourceType,
+        int count,
+        TimeSpan ttl,
+        string correlationKey,
+        CancellationToken ct = default
+    )
+    {
+        try
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var repo = scope.ServiceProvider.GetRequiredService<IQuotaCounterRepository>();
+            var outcome = await repo.TryReserveSlotsAsync(
+                tenantId,
+                resourceType,
+                count,
+                ttl,
+                correlationKey,
+                ct
+            );
+            return new QuotaReservationLeaseResult(
+                outcome.Allowed,
+                outcome.LeaseId,
+                outcome.ReservedCount,
+                outcome.RemainingAfter,
+                outcome.MaxLimit,
+                outcome.DenialReason
+            );
+        }
+        catch (Exception ex)
+        {
+            LogTryReserveSlotError(ex, tenantId, resourceType);
+            return new QuotaReservationLeaseResult(
+                false,
+                null,
+                0,
+                0,
+                0,
+                "Quota verification failed (fail-closed)."
+            );
+        }
+    }
+
+    public async Task ReconcileReservationLeaseAsync(
+        Guid leaseId,
+        int actualConfirmedCount,
+        CancellationToken ct = default
+    )
+    {
+        try
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var repo = scope.ServiceProvider.GetRequiredService<IQuotaCounterRepository>();
+            await repo.ReconcileReservationLeaseAsync(leaseId, actualConfirmedCount, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error reconciling QuotaReservationLease {LeaseId}", leaseId);
+        }
+    }
+
+    public async Task<int> ReleaseExpiredReservationLeasesAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var repo = scope.ServiceProvider.GetRequiredService<IQuotaCounterRepository>();
+            return await repo.ReleaseExpiredReservationLeasesAsync(ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error releasing expired QuotaReservationLeases");
+            return 0;
+        }
+    }
+
+    public async Task<QuotaStatusSnapshot> GetQuotaStatusAsync(
+        Guid tenantId,
+        string resourceType,
+        CancellationToken ct = default
+    )
+    {
+        try
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var repo = scope.ServiceProvider.GetRequiredService<IQuotaCounterRepository>();
+            var snap = await repo.GetQuotaStatusAsync(tenantId, resourceType, ct);
+            return new QuotaStatusSnapshot(
+                snap.IsEnforced,
+                snap.Used,
+                snap.Reserved,
+                snap.MaxLimit,
+                snap.RemainingSlots,
+                snap.PoolRootTenantId,
+                snap.PoolMax,
+                snap.PoolUsage
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Error reading quota status for {TenantId}/{ResourceType}",
+                tenantId,
+                resourceType
+            );
+            return new QuotaStatusSnapshot(true, 0, 0, 0, 0);
+        }
+    }
+
+    public async Task EnsureCounterAsync(
+        Guid tenantId,
+        string resourceType,
+        int maxLimit,
+        int currentUsed,
+        CancellationToken ct = default
+    )
+    {
+        if (tenantId == Guid.Empty || string.IsNullOrWhiteSpace(resourceType))
+        {
+            return;
+        }
+
+        try
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var repo = scope.ServiceProvider.GetRequiredService<IQuotaCounterRepository>();
+            await repo.EnsureCounterAsync(tenantId, resourceType, maxLimit, currentUsed, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Error in EnsureCounterAsync for {TenantId}/{ResourceType} (Max={MaxLimit}, Used={CurrentUsed})",
+                tenantId,
+                resourceType,
+                maxLimit,
+                currentUsed
+            );
+
+            // Finite quotas (Max >= 0) must fail closed on provisioning errors rather than
+            // leaving TryReserveSlotsAsync to interpret a missing counter as unlimited (-1).
+            if (maxLimit >= 0)
+            {
+                throw;
+            }
         }
     }
 }

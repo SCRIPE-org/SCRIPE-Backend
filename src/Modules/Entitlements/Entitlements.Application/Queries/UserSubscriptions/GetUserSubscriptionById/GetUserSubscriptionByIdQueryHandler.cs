@@ -1,9 +1,9 @@
-using Entitlements.Application.Queries.UserSubscriptions.GetUserSubscriptionById;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.UserSubscriptions.GetUserSubscriptionById;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -41,8 +41,12 @@ public sealed class GetUserSubscriptionByIdQueryHandler
     {
         var decryptedId = _enc.TryDecrypt(request.Id);
         var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
-        if (decryptedId is null || decryptedId == Guid.Empty ||
-            decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+        if (
+            decryptedId is null
+            || decryptedId == Guid.Empty
+            || decryptedTenantId is null
+            || decryptedTenantId == Guid.Empty
+        )
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid subscription or tenant ID.");
         var id = decryptedId.Value;
         var tenantId = decryptedTenantId.Value;

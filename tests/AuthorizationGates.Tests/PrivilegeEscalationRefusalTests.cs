@@ -1,7 +1,7 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Admin;
 using Identity.Application.DTOs.Auth;
@@ -56,8 +56,10 @@ public sealed class PrivilegeEscalationRefusalTests
     // ── Impersonation: the target-privilege ceiling ─────────────────────────────
 
     [Fact]
-    [AuthorizationRefusal(typeof(ImpersonateAdminCommandHandler),
-        "a non-Super-Admin may not impersonate a Super Admin")]
+    [AuthorizationRefusal(
+        typeof(ImpersonateAdminCommandHandler),
+        "a non-Super-Admin may not impersonate a Super Admin"
+    )]
     public async Task Impersonate_ShouldRefuse_WhenTheTargetIsASuperAdminAndTheCallerIsNot()
     {
         var target = new Admin
@@ -75,9 +77,16 @@ public sealed class PrivilegeEscalationRefusalTests
         // and the ceiling is the only thing left that can refuse.
         var caller = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
 
-        var (handler, permissionCache) = BuildImpersonateHandler(caller, target, TokenDataFor(target));
+        var (handler, permissionCache) = BuildImpersonateHandler(
+            caller,
+            target,
+            TokenDataFor(target)
+        );
 
-        var result = await handler.Handle(new ImpersonateAdminCommand(TargetId.ToString()), CancellationToken.None);
+        var result = await handler.Handle(
+            new ImpersonateAdminCommand(TargetId.ToString()),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.PermissionEscalation);
@@ -89,30 +98,41 @@ public sealed class PrivilegeEscalationRefusalTests
     }
 
     [Fact]
-    [AuthorizationRefusal(typeof(ImpersonateAdminCommandHandler),
-        "the target may hold no permission the caller lacks")]
+    [AuthorizationRefusal(
+        typeof(ImpersonateAdminCommandHandler),
+        "the target may hold no permission the caller lacks"
+    )]
     public async Task Impersonate_ShouldRefuse_WhenTheTargetHoldsAPermissionTheCallerLacks()
     {
         var target = ActiveTargetInTenantA();
 
         // Neither is a Super Admin, so check (1) passes and only the permission comparison can
         // refuse. The caller holds a real permission set -- just not this one.
-        var caller = FakeCurrentUser.Authenticated()
+        var caller = FakeCurrentUser
+            .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantA)
             .WithPermissions("admins.view", "admins.update");
 
-        var tokenData = TokenDataFor(target, permissions: ["admins.view", "admins.update", "admins.delete"]);
+        var tokenData = TokenDataFor(
+            target,
+            permissions: ["admins.view", "admins.update", "admins.delete"]
+        );
         var (handler, _) = BuildImpersonateHandler(caller, target, tokenData);
 
-        var result = await handler.Handle(new ImpersonateAdminCommand(TargetId.ToString()), CancellationToken.None);
+        var result = await handler.Handle(
+            new ImpersonateAdminCommand(TargetId.ToString()),
+            CancellationToken.None
+        );
 
         result.Error.Code.Should().Be(ErrorCodes.PermissionEscalation);
     }
 
     [Fact]
-    [AuthorizationRefusal(typeof(ImpersonateAdminCommandHandler),
-        "the target must be at least as field-restricted as the caller")]
+    [AuthorizationRefusal(
+        typeof(ImpersonateAdminCommandHandler),
+        "the target must be at least as field-restricted as the caller"
+    )]
     public async Task Impersonate_ShouldRefuse_WhenTheCallerIsFieldRestrictedAndTheTargetIsNot()
     {
         // The subtle axis, and the one the original finding was about: two admins can hold an
@@ -121,20 +141,21 @@ public sealed class PrivilegeEscalationRefusalTests
         // refuse -- and without it, impersonation is a one-call read of the restricted field.
         var target = ActiveTargetInTenantA();
 
-        var caller = FakeCurrentUser.Authenticated()
+        var caller = FakeCurrentUser
+            .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantA)
             .WithPermissions("admins.view")
             .WithRestrictedFields("admins", "salary");
 
-        var tokenData = TokenDataFor(
-            target,
-            permissions: ["admins.view"],
-            restrictedFields: []);
+        var tokenData = TokenDataFor(target, permissions: ["admins.view"], restrictedFields: []);
 
         var (handler, _) = BuildImpersonateHandler(caller, target, tokenData);
 
-        var result = await handler.Handle(new ImpersonateAdminCommand(TargetId.ToString()), CancellationToken.None);
+        var result = await handler.Handle(
+            new ImpersonateAdminCommand(TargetId.ToString()),
+            CancellationToken.None
+        );
 
         result.Error.Code.Should().Be(ErrorCodes.PermissionEscalation);
     }
@@ -147,7 +168,8 @@ public sealed class PrivilegeEscalationRefusalTests
         // unusable -- a refusal test that cannot tell a working gate from a broken feature.
         var target = ActiveTargetInTenantA();
 
-        var caller = FakeCurrentUser.Authenticated()
+        var caller = FakeCurrentUser
+            .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantA)
             .WithPermissions("admins.view")
@@ -156,11 +178,15 @@ public sealed class PrivilegeEscalationRefusalTests
         var tokenData = TokenDataFor(
             target,
             permissions: ["admins.view"],
-            restrictedFields: new Dictionary<string, List<string>> { ["admins"] = ["salary"] });
+            restrictedFields: new Dictionary<string, List<string>> { ["admins"] = ["salary"] }
+        );
 
         var (handler, permissionCache) = BuildImpersonateHandler(caller, target, tokenData);
 
-        var result = await handler.Handle(new ImpersonateAdminCommand(TargetId.ToString()), CancellationToken.None);
+        var result = await handler.Handle(
+            new ImpersonateAdminCommand(TargetId.ToString()),
+            CancellationToken.None
+        );
 
         // Past the ceiling. Whether the rest of the flow succeeds depends on substitutes that
         // return nothing useful, so the assertion is the absence of the escalation refusal plus
@@ -186,12 +212,21 @@ public sealed class PrivilegeEscalationRefusalTests
             PasswordHash = "x",
         };
 
-        var systemAdmin = FakeCurrentUser.SystemProtectedAdmin().WithId(CallerId).ForTenant(TenantA);
+        var systemAdmin = FakeCurrentUser
+            .SystemProtectedAdmin()
+            .WithId(CallerId)
+            .ForTenant(TenantA);
 
         var (handler, permissionCache) = BuildImpersonateHandler(
-            systemAdmin, target, TokenDataFor(target, permissions: ["everything.everywhere"]));
+            systemAdmin,
+            target,
+            TokenDataFor(target, permissions: ["everything.everywhere"])
+        );
 
-        var result = await handler.Handle(new ImpersonateAdminCommand(TargetId.ToString()), CancellationToken.None);
+        var result = await handler.Handle(
+            new ImpersonateAdminCommand(TargetId.ToString()),
+            CancellationToken.None
+        );
 
         result.Error?.Code.Should().NotBe(ErrorCodes.PermissionEscalation);
         permissionCache.ReceivedCalls().Should().NotBeEmpty();
@@ -200,8 +235,10 @@ public sealed class PrivilegeEscalationRefusalTests
     // ── Role assignment: the priority ceiling ───────────────────────────────────
 
     [Fact]
-    [AuthorizationRefusal(typeof(AssignRoleToAdminCommandHandler),
-        "a caller may not assign a role at or above its own best role priority")]
+    [AuthorizationRefusal(
+        typeof(AssignRoleToAdminCommandHandler),
+        "a caller may not assign a role at or above its own best role priority"
+    )]
     public async Task AssignRole_ShouldRefuse_WhenTheRoleOutranksTheCallersOwnBestPriority()
     {
         // The caller holds no roles at all, so its best priority is the weakest possible and every
@@ -218,16 +255,23 @@ public sealed class PrivilegeEscalationRefusalTests
             Priority = 10,
         };
 
-        var caller = FakeCurrentUser.Authenticated()
+        var caller = FakeCurrentUser
+            .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantA)
             .WithPermissions("admins.assign_role");
 
-        var (handler, unitOfWork) = BuildAssignRoleHandler(caller, TargetAdmin(), role, callerWithRoles: null);
+        var (handler, unitOfWork) = BuildAssignRoleHandler(
+            caller,
+            TargetAdmin(),
+            role,
+            callerWithRoles: null
+        );
 
         var result = await handler.Handle(
             new AssignRoleToAdminCommand(TargetId.ToString(), role.Id.ToString(), null),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
 
@@ -254,39 +298,50 @@ public sealed class PrivilegeEscalationRefusalTests
             Priority = 10,
         };
 
-        var systemAdmin = FakeCurrentUser.SystemProtectedAdmin().WithId(CallerId).ForTenant(TenantA);
+        var systemAdmin = FakeCurrentUser
+            .SystemProtectedAdmin()
+            .WithId(CallerId)
+            .ForTenant(TenantA);
 
-        var (handler, _) = BuildAssignRoleHandler(systemAdmin, TargetAdmin(), role, callerWithRoles: null);
+        var (handler, _) = BuildAssignRoleHandler(
+            systemAdmin,
+            TargetAdmin(),
+            role,
+            callerWithRoles: null
+        );
 
         var result = await handler.Handle(
             new AssignRoleToAdminCommand(TargetId.ToString(), role.Id.ToString(), null),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.Error?.Code.Should().NotBe(ErrorCodes.RoleInsufficientPriority);
     }
 
     // ── Fixtures ────────────────────────────────────────────────────────────────
 
-    private static Admin ActiveTargetInTenantA() => new()
-    {
-        Id = TargetId,
-        TenantId = TenantA,
-        IsActive = true,
-        IsSuperAdmin = false,
-        Email = "target@example.test",
-        Username = "target",
-        PasswordHash = "x",
-    };
+    private static Admin ActiveTargetInTenantA() =>
+        new()
+        {
+            Id = TargetId,
+            TenantId = TenantA,
+            IsActive = true,
+            IsSuperAdmin = false,
+            Email = "target@example.test",
+            Username = "target",
+            PasswordHash = "x",
+        };
 
-    private static Admin TargetAdmin() => new()
-    {
-        Id = TargetId,
-        TenantId = TenantA,
-        IsActive = true,
-        Email = "target@example.test",
-        Username = "target",
-        PasswordHash = "x",
-    };
+    private static Admin TargetAdmin() =>
+        new()
+        {
+            Id = TargetId,
+            TenantId = TenantA,
+            IsActive = true,
+            Email = "target@example.test",
+            Username = "target",
+            PasswordHash = "x",
+        };
 
     /// <summary>
     /// The token data <c>IAdminSecurityService</c> would extract for <paramref name="target"/>.
@@ -297,7 +352,8 @@ public sealed class PrivilegeEscalationRefusalTests
     private static TokenGenerationModel TokenDataFor(
         Admin target,
         List<string>? permissions = null,
-        Dictionary<string, List<string>>? restrictedFields = null) =>
+        Dictionary<string, List<string>>? restrictedFields = null
+    ) =>
         new(
             Roles: [],
             Permissions: permissions ?? [],
@@ -305,10 +361,13 @@ public sealed class PrivilegeEscalationRefusalTests
             HierarchyPath: null,
             RestrictedFields: restrictedFields ?? [],
             PermissionScopes: [],
-            IsSystemProtectedAdmin: false);
+            IsSystemProtectedAdmin: false
+        );
 
-    private (ImpersonateAdminCommandHandler Handler, IAdminPermissionCache PermissionCache)
-        BuildImpersonateHandler(ICurrentUser caller, Admin target, TokenGenerationModel tokenData)
+    private (
+        ImpersonateAdminCommandHandler Handler,
+        IAdminPermissionCache PermissionCache
+    ) BuildImpersonateHandler(ICurrentUser caller, Admin target, TokenGenerationModel tokenData)
     {
         var admins = Substitute.For<IAdminRepository>();
         admins.GetWithRolesAsync(target.Id, Arg.Any<CancellationToken>()).Returns(target);
@@ -329,13 +388,16 @@ public sealed class PrivilegeEscalationRefusalTests
             permissionCache,
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<ISubscriptionStatusProvider>(),
-            _l);
+            _l
+        );
 
         return (handler, permissionCache);
     }
 
-    private (AssignRoleToAdminCommandHandler Handler, IIdentityUnitOfWork UnitOfWork)
-        BuildAssignRoleHandler(ICurrentUser caller, Admin target, Role role, Admin? callerWithRoles)
+    private (
+        AssignRoleToAdminCommandHandler Handler,
+        IIdentityUnitOfWork UnitOfWork
+    ) BuildAssignRoleHandler(ICurrentUser caller, Admin target, Role role, Admin? callerWithRoles)
     {
         var admins = Substitute.For<IAdminRepository>();
         admins.GetByIdAsync(target.Id, Arg.Any<CancellationToken>()).Returns(target);
@@ -352,10 +414,12 @@ public sealed class PrivilegeEscalationRefusalTests
             Substitute.For<ITenantRepository>(),
             _enc,
             caller,
+            Substitute.For<IDataScopeService>(),
             unitOfWork,
             Substitute.For<IRoleAuditService>(),
             Substitute.For<IAdminPermissionCache>(),
-            _l);
+            _l
+        );
 
         return (handler, unitOfWork);
     }

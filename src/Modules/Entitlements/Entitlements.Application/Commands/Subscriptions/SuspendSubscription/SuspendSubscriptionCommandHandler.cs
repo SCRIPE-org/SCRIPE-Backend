@@ -1,14 +1,15 @@
-﻿using Entitlements.Application.Commands.Subscriptions;
-using Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Enums;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Subscriptions;
+using Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -19,7 +20,8 @@ namespace Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
 /// <summary>
 /// Represents the SuspendSubscriptionCommandHandler type.
 /// </summary>
-public sealed class SuspendSubscriptionCommandHandler : IRequestHandler<SuspendSubscriptionCommand, Result>
+public sealed class SuspendSubscriptionCommandHandler
+    : IRequestHandler<SuspendSubscriptionCommand, Result>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IIdEncryptionService _idEncryption;
@@ -29,6 +31,8 @@ public sealed class SuspendSubscriptionCommandHandler : IRequestHandler<SuspendS
     private readonly ILocalizer _l;
     private readonly ILogger<SuspendSubscriptionCommandHandler> _logger;
     private readonly IFallbackDowngradeService _fallbackService;
+    private readonly IEditionRepository? _editionRepo;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public SuspendSubscriptionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -38,7 +42,9 @@ public sealed class SuspendSubscriptionCommandHandler : IRequestHandler<SuspendS
         IPublisher publisher,
         ILocalizer localizer,
         ILogger<SuspendSubscriptionCommandHandler> logger,
-        IFallbackDowngradeService fallbackService
+        IFallbackDowngradeService fallbackService,
+        IEditionRepository? editionRepo = null,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -49,6 +55,8 @@ public sealed class SuspendSubscriptionCommandHandler : IRequestHandler<SuspendS
         _l = localizer;
         _logger = logger;
         _fallbackService = fallbackService;
+        _editionRepo = editionRepo;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result> Handle(SuspendSubscriptionCommand request, CancellationToken ct)
@@ -58,9 +66,22 @@ public sealed class SuspendSubscriptionCommandHandler : IRequestHandler<SuspendS
             return Error.NotFound(ErrorCodes.InvalidId, _l["error.invalidTenantId"]);
         var tenantId = decryptedTenantId.Value;
 
+        if (await InternalProtectionGuard.IsInternalTenantAsync(tenantId, _tenantInfoResolver, ct))
+            return InternalProtectionGuard.ForbiddenInternalSubscription(_l);
+
         var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
         if (subscription == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
+
+        if (
+            await InternalProtectionGuard.IsInternalSubscriptionAsync(
+                subscription,
+                _tenantInfoResolver,
+                _editionRepo,
+                ct
+            )
+        )
+            return InternalProtectionGuard.ForbiddenInternalSubscription(_l);
 
         if (subscription.Status == SubscriptionStatus.Suspended)
             return Error.Validation(
@@ -81,9 +102,13 @@ public sealed class SuspendSubscriptionCommandHandler : IRequestHandler<SuspendS
         if (request.UseFallback)
         {
             var fallbackResult = await _fallbackService.TryDowngradeToFallbackAsync(
-                subscription, tenantId,
-                request.RefundType, request.CustomRefundAmount,
-                request.Reason, ct);
+                subscription,
+                tenantId,
+                request.RefundType,
+                request.CustomRefundAmount,
+                request.Reason,
+                ct
+            );
 
             if (fallbackResult.IsSuccess)
                 return Result.Success();

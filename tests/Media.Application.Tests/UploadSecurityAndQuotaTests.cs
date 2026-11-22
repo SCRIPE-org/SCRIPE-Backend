@@ -40,7 +40,8 @@ public sealed class UploadSecurityAndQuotaTests
             Substitute.For<IEntityTypeRegistry>(),
             Substitute.For<IEntityExistenceRegistry>(),
             Substitute.For<IIdEncryptionService>(),
-            Substitute.For<ILocalizer>());
+            Substitute.For<ILocalizer>()
+        );
 
         var result = await handler.Handle(
             new StartUploadSessionCommand(
@@ -49,17 +50,19 @@ public sealed class UploadSecurityAndQuotaTests
                 "application/pdf",
                 2 * Megabyte,
                 1,
-                null),
-            CancellationToken.None);
+                null
+            ),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.QuotaExceeded);
-        await storageUsage.Received(1).GetUsedStorageBytesAsync(
-            trustedTenantId,
-            Arg.Any<CancellationToken>());
-        await storageUsage.DidNotReceive().GetUsedStorageBytesAsync(
-            payloadTenantId,
-            Arg.Any<CancellationToken>());
+        await storageUsage
+            .Received(1)
+            .GetUsedStorageBytesAsync(trustedTenantId, Arg.Any<CancellationToken>());
+        await storageUsage
+            .DidNotReceive()
+            .GetUsedStorageBytesAsync(payloadTenantId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -79,10 +82,12 @@ public sealed class UploadSecurityAndQuotaTests
                 "application/pdf",
                 4,
                 1,
-                null);
+                null
+            );
             await File.WriteAllTextAsync(
                 Path.Combine(sessionDirectory, "metadata.json"),
-                JsonSerializer.Serialize(metadata));
+                JsonSerializer.Serialize(metadata)
+            );
 
             var currentUser = Substitute.For<ICurrentUser>();
             currentUser.EffectiveTenantId.Returns(attackerTenantId);
@@ -90,7 +95,8 @@ public sealed class UploadSecurityAndQuotaTests
 
             var result = await handler.Handle(
                 new UploadChunkCommand(sessionId, 0, [1, 2, 3, 4]),
-                CancellationToken.None);
+                CancellationToken.None
+            );
 
             result.IsSuccess.Should().BeFalse();
             result.Error.Code.Should().Be(ErrorCodes.NotFound);
@@ -118,10 +124,12 @@ public sealed class UploadSecurityAndQuotaTests
                 "application/pdf",
                 3,
                 1,
-                null);
+                null
+            );
             await File.WriteAllTextAsync(
                 Path.Combine(sessionDirectory, "metadata.json"),
-                JsonSerializer.Serialize(metadata));
+                JsonSerializer.Serialize(metadata)
+            );
 
             var currentUser = Substitute.For<ICurrentUser>();
             currentUser.EffectiveTenantId.Returns(tenantId);
@@ -129,7 +137,8 @@ public sealed class UploadSecurityAndQuotaTests
 
             var result = await handler.Handle(
                 new UploadChunkCommand(sessionId, 0, [1, 2, 3, 4]),
-                CancellationToken.None);
+                CancellationToken.None
+            );
 
             result.IsSuccess.Should().BeFalse();
             result.Error.Code.Should().Be(ErrorCodes.FileTooLarge);
@@ -148,7 +157,8 @@ public sealed class UploadSecurityAndQuotaTests
             Substitute.For<IMediaUnitOfWork>(),
             Substitute.For<IFeatureChecker>(),
             Substitute.For<IMediaStorageUsageReader>(),
-            currentUser);
+            currentUser
+        );
     }
 
     private static string GetSessionDirectory(Guid sessionId)
@@ -157,7 +167,8 @@ public sealed class UploadSecurityAndQuotaTests
             Directory.GetCurrentDirectory(),
             "wwwroot",
             "temp",
-            sessionId.ToString());
+            sessionId.ToString()
+        );
     }
 
     private static void DeleteDirectory(string path)

@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace Hrms.Application.Commands;
 
@@ -8,12 +9,13 @@ namespace Hrms.Application.Commands;
 /// Create a new qualification
 /// </summary>
 public sealed record CreateQualificationCommand(
-string StaffMemberId,
-string Title,
-string? Institution,
-DateTime? AwardedOn
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+    string StaffMemberId,
+    string Title,
+    string? Institution,
+    DateTime? AwardedOn
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["Qualifications:"];
 }
@@ -27,8 +29,10 @@ public sealed record UpdateQualificationCommand(
     string Title,
     string? Institution,
     DateTime? AwardedOn
-) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -51,8 +55,13 @@ public sealed record UpdateQualificationCommand(
 /// <summary>
 /// Delete a qualification (soft delete)
 /// </summary>
-public sealed record DeleteQualificationCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteQualificationCommand(string Id)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["Qualifications:"];
 }

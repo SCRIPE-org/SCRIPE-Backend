@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 using Identity.Domain.Enums;
 
 namespace Identity.Domain.Entities;
@@ -8,7 +9,7 @@ namespace Identity.Domain.Entities;
 /// Contains a complete set of tokens + layout + blocks as a versioned snapshot.
 /// ThemeDataJson is copy-on-apply — tenants get a snapshot, not a live reference.
 /// </summary>
-public class LoginTheme : AuditableEntity<Guid>
+public class LoginTheme : AuditableEntity<Guid>, IConcurrencyAwareEntity
 {
     // ===== CORE IDENTITY =====
 
@@ -246,4 +247,14 @@ public class LoginTheme : AuditableEntity<Guid>
     /// </summary>
     [MaxLength(100)]
     public string? ReplacedBySlug { get; set; }
+
+    /// <summary>
+    /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.
+    /// </summary>
+    public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();
+
+    /// <summary>
+    /// Advances the optimistic concurrency token on mutation.
+    /// </summary>
+    public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 }

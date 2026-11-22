@@ -1,8 +1,8 @@
 using API.Extensions;
 using Asp.Versioning;
-using Core.Application.Common;
-using Core.Application.Authorization;
 using AstraFlow.Mediator;
+using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -37,10 +37,11 @@ public class BranchesController : ControllerBase
     [HttpGet]
     [PermissionRequired("branches.view")]
     public async Task<IActionResult> GetAll(
-          [FromQuery] int page = 1,
-          [FromQuery] int pageSize = 20,
-          [FromQuery] string? search = null,
-          CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        CancellationToken ct = default
+    )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
@@ -58,10 +59,13 @@ public class BranchesController : ControllerBase
     [HttpPost("search-index/backfill")]
     public async Task<IActionResult> BackfillSearchIndex(
         [FromQuery] int batchSize = 200,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new BackfillBranchSearchNamesCommand(batchSize), ct);
-        return result.IsSuccess ? Ok(new { updated = result.Value }) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(new { updated = result.Value })
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -83,13 +87,14 @@ public class BranchesController : ControllerBase
     [HttpPost]
     [PermissionRequired("branches.create")]
     public async Task<IActionResult> Create(
-          [FromBody] CreateBranchRequest request,
-          CancellationToken ct = default)
+        [FromBody] CreateBranchRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new CreateBranchCommand(
-        request.Name,
-        request.BusinessUnitId,
-        request.TimeZone
+            request.Name,
+            request.BusinessUnitId,
+            request.TimeZone
         );
         var result = await _mediator.Send(command, ct);
 
@@ -98,7 +103,11 @@ public class BranchesController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return CreatedAtAction(nameof(GetById), new { id = result.Value }, new { id = result.Value });
+        return CreatedAtAction(
+            nameof(GetById),
+            new { id = result.Value },
+            new { id = result.Value }
+        );
     }
 
     /// <summary>
@@ -107,15 +116,16 @@ public class BranchesController : ControllerBase
     [HttpPut("{id}")]
     [PermissionRequired("branches.update")]
     public async Task<IActionResult> Update(
-          string id,
-          [FromBody] UpdateBranchRequest request,
-          CancellationToken ct = default)
+        string id,
+        [FromBody] UpdateBranchRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new UpdateBranchCommand(
-        id,
-        request.Name,
-        request.BusinessUnitId,
-        request.TimeZone
+            id,
+            request.Name,
+            request.BusinessUnitId,
+            request.TimeZone
         );
         var result = await _mediator.Send(command, ct);
 

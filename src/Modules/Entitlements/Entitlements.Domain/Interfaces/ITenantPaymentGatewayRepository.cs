@@ -9,7 +9,10 @@ namespace Entitlements.Domain.Interfaces;
 public interface ITenantPaymentGatewayRepository
 {
     /// <summary>Gets all gateway configurations for a tenant.</summary>
-    Task<List<TenantPaymentGateway>> GetByTenantAsync(Guid tenantId, CancellationToken ct = default);
+    Task<List<TenantPaymentGateway>> GetByTenantAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Gets a gateway configuration by its own ID, regardless of gateway type.
@@ -20,10 +23,17 @@ public interface ITenantPaymentGatewayRepository
     Task<TenantPaymentGateway?> GetByIdAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>Gets a specific gateway configuration for a tenant.</summary>
-    Task<TenantPaymentGateway?> GetByTenantAndGatewayAsync(Guid tenantId, PaymentGatewayType gateway, CancellationToken ct = default);
+    Task<TenantPaymentGateway?> GetByTenantAndGatewayAsync(
+        Guid tenantId,
+        PaymentGatewayType gateway,
+        CancellationToken ct = default
+    );
 
     /// <summary>Gets the default gateway configuration for a tenant.</summary>
-    Task<TenantPaymentGateway?> GetDefaultForTenantAsync(Guid tenantId, CancellationToken ct = default);
+    Task<TenantPaymentGateway?> GetDefaultForTenantAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    );
 
     /// <summary>Adds a new gateway configuration.</summary>
     Task AddAsync(TenantPaymentGateway entity, CancellationToken ct = default);

@@ -1,14 +1,15 @@
 ﻿// FILE-EXCEPTION: file length
-using Entitlements.Application.Abstractions;
-using Entitlements.Application.Commands.EditionVersions.CreateEditionVersion;
-using Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
 using System.Text.Json;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Events;
+using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.EditionVersions.CreateEditionVersion;
+using Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -65,8 +66,12 @@ public sealed class PublishEditionVersionCommandHandler
     {
         var decryptedEditionId = _idEncryption.TryDecrypt(request.EditionId);
         var decryptedVersionId = _idEncryption.TryDecrypt(request.VersionId);
-        if (decryptedEditionId is null || decryptedEditionId == Guid.Empty ||
-            decryptedVersionId is null || decryptedVersionId == Guid.Empty)
+        if (
+            decryptedEditionId is null
+            || decryptedEditionId == Guid.Empty
+            || decryptedVersionId is null
+            || decryptedVersionId == Guid.Empty
+        )
             return Error.NotFound(
                 ErrorCodes.InvalidId,
                 _l["entity.invalidId", new { entity = _l.Entity("edition version") }]
@@ -77,6 +82,9 @@ public sealed class PublishEditionVersionCommandHandler
         var edition = await _editionRepo.GetWithFeaturesAndVersionsTrackedAsync(editionId, ct);
         if (edition == null || edition.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
+
+        if (edition.IsInternal)
+            return InternalProtectionGuard.ForbiddenEdition(_l);
 
         var version = edition.Versions.FirstOrDefault(v => v.Id == versionId && !v.IsDeleted);
         if (version == null)
@@ -290,16 +298,21 @@ public sealed class PublishEditionVersionCommandHandler
             // Without this, quota limits (e.g. MaxAdminsPerTenant) don't update after rollout.
             try
             {
-                var parentTenantId = await _hierarchyService.GetParentTenantIdAsync(sub.TenantId, ct);
+                var parentTenantId = await _hierarchyService.GetParentTenantIdAsync(
+                    sub.TenantId,
+                    ct
+                );
                 // VEN-01B: quota provisioning removed from this handler. It now rides the
                 // SubscriptionChangedEvent published above, handled by SubscriptionQuotaProvisioningHandler,
                 // so every lifecycle path provisions instead of only the five that remembered to call it.
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex,
+                _logger.LogWarning(
+                    ex,
                     "GAP-M2: Failed to re-provision quota counters for tenant {TenantId} during edition version rollout.",
-                    sub.TenantId);
+                    sub.TenantId
+                );
                 // Non-fatal: permissions will be correct; quotas may lag until next reconciliation job.
             }
         }

@@ -51,6 +51,7 @@
     "tokenExpired": "Your session has expired. Please login again",
     "invalidRefreshToken": "Invalid or expired refresh token. Please login again",
     "forbidden": "Access to this resource is forbidden",
+    "impersonationWriteForbidden": "Personal preferences and pinned workspaces cannot be modified while impersonating another administrator.",
     "loginSuccess": "Login successful",
     "logoutSuccess": "Logout successful",
     "tokenRefreshed": "Token refreshed successfully",
@@ -177,7 +178,8 @@
     "domain": "Domain",
     "customField": "Custom Field",
     "fieldGroup": "Field Group",
-    "fieldVisibilityRule": "Visibility Rule"
+    "fieldVisibilityRule": "Visibility Rule",
+    "workItem": "Work Item"
   },
   "fields": {
     "username": "Username",
@@ -259,7 +261,8 @@
     "setupRequired": "2FA setup has not been initiated. Call Enable2FA first",
     "notInitiated": "2FA setup has not been initiated",
     "codeRequired": "Two-factor authentication code is required",
-    "codeAlreadyUsed": "2FA code already used. Please wait for a new code"
+    "codeAlreadyUsed": "2FA code already used. Please wait for a new code",
+    "pendingTokenExclusive": "Password cannot be supplied together with a pending 2FA token"
   },
   "session": {
     "alreadyRevoked": "Session already revoked",
@@ -284,7 +287,10 @@
     "platformOnlyPermissionOnTenantRole": "Cannot assign platform-only permission '{permission}' to a tenant-scoped role",
     "fallbackMustBeSameTenant": "Fallback role must be in the same tenant",
     "cannotDeleteWithAdmins": "Cannot delete role with {count} assigned admin(s). Provide a fallback role to transfer admins before deletion",
-    "protectedRoleExclusive": "The SYSTEM_SUPER_ADMIN role can only be assigned to the protected system administrator"
+    "protectedRoleExclusive": "The SYSTEM_SUPER_ADMIN role can only be assigned to the protected system administrator",
+    "invalidLandingTarget": "Invalid or inaccessible startup landing target.",
+    "landingEnforcedRequiresTarget": "Enforced landing requires a specific overview, workspace, or menu target.",
+    "landingTargetContextMismatch": "The selected startup landing target is not available in this role's context."
   },
   "admin": {
     "cannotImpersonateInactive": "Cannot impersonate an inactive admin",
@@ -312,7 +318,12 @@
   },
   "sso": {
     "noLinkedAccount": "No account is linked to this external identity. Please link your account first in your profile settings",
-    "invalidExternalLogin": "Invalid external login record"
+    "invalidExternalLogin": "Invalid external login record",
+    "invalidProviderId": "Invalid identity provider",
+    "missingClaims": "The identity provider did not return the required claims",
+    "subjectMismatch": "This account is already linked to a different identity from this provider",
+    "identityLinkedElsewhere": "This external identity is already linked to another account",
+    "linkTargetUnavailable": "The account to link is unavailable"
   },
   "menu": {
     "slugAlreadyExists": "Menu item with slug '{slug}' already exists",
@@ -322,6 +333,9 @@
     "invalidScope": "Invalid scope: {scope}",
     "deleteOwnOverrides": "You can only delete your own user-scope overrides",
     "deleteOwnTenantOverrides": "You can only delete overrides for your own tenant"
+  },
+  "customFields": {
+    "unknownEntityType": "'{key}' is not a registered entity type"
   },
   "recycleBin": {
     "unknownEntityType": "Unknown entity type: {type}",
@@ -393,5 +407,11 @@
         "general": "Best match for your organization profile is {edition}."
       }
     }
+  },
+  "account": {
+    "invalidStartupTarget": "The selected startup destination is invalid or unavailable in your current context.",
+    "startupPreferencesTooLarge": "Startup preferences exceed the maximum 4000-byte storage limit.",
+    "workspaceEntryEnforcedByRole": "This workspace's start page is enforced by an assigned role and cannot be overridden personally.",
+    "invalidWorkspaceEntryTarget": "The selected workspace start page is invalid or unavailable in your current context."
   }
 }

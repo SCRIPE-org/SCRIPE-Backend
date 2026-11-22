@@ -1,9 +1,6 @@
 namespace Venue.Application.DTOs;
 
 /// <summary>FacilityResourceProfile detail response DTO.</summary>
-/// <summary>
-/// Represents the FacilityResourceProfileResponse type.
-/// </summary>
 public sealed record FacilityResourceProfileResponse(
     string Id,
     string FacilityId,

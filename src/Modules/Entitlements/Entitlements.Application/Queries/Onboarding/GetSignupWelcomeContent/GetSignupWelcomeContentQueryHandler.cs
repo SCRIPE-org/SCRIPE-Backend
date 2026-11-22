@@ -22,14 +22,17 @@ public sealed class GetSignupWelcomeContentQueryHandler(
 
     public async Task<Result<SignupWelcomeContentDto>> Handle(
         GetSignupWelcomeContentQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var content = await welcomeRepository.GetActiveAsync(ct);
         if (content is null)
             return Result.Failure<SignupWelcomeContentDto>(
                 Error.NotFound(
                     "signup.welcome.not_found",
-                    "No active signup welcome content is configured."));
+                    "No active signup welcome content is configured."
+                )
+            );
 
         var isArabic = string.Equals(request.Lang, "ar", StringComparison.OrdinalIgnoreCase);
 
@@ -45,18 +48,22 @@ public sealed class GetSignupWelcomeContentQueryHandler(
             CtaLabel: isArabic ? content.CtaLabelAr : content.CtaLabelEn,
             TrustedByCount: content.TrustedByCount,
             TrustedByLabel: isArabic ? content.TrustedByLabelAr : content.TrustedByLabelEn,
-            TrustMarks: marks.Select(m => new SignupTrustMarkDto(
-                Key: m.Key,
-                Kind: m.Kind.ToString(),
-                Label: isArabic ? m.LabelAr : m.LabelEn,
-                IconKey: m.IconKey,
-                AssetUrl: m.AssetUrl
-            )).ToList(),
-            CustomerLogos: logos.Select(l => new SignupCustomerLogoDto(
-                Key: l.Key,
-                Name: l.Name,
-                AssetUrl: l.AssetUrl
-            )).ToList()
+            TrustMarks: marks
+                .Select(m => new SignupTrustMarkDto(
+                    Key: m.Key,
+                    Kind: m.Kind.ToString(),
+                    Label: isArabic ? m.LabelAr : m.LabelEn,
+                    IconKey: m.IconKey,
+                    AssetUrl: m.AssetUrl
+                ))
+                .ToList(),
+            CustomerLogos: logos
+                .Select(l => new SignupCustomerLogoDto(
+                    Key: l.Key,
+                    Name: l.Name,
+                    AssetUrl: l.AssetUrl
+                ))
+                .ToList()
         );
 
         return Result<SignupWelcomeContentDto>.Success(dto);

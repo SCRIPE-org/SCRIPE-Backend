@@ -27,4 +27,3 @@ public sealed class UpdatePersonRequest
     /// <summary>Required 16-byte base64 token from GET /api/v1/Parties/{id}/profile.</summary>
     public byte[]? RowVersion { get; set; }
 }
-

@@ -1,8 +1,8 @@
-using Entitlements.Application.Queries.Commissions.GetCommissionLedgers;
-using Core.Application.Common;
 using AstraFlow.Mediator;
+using Core.Application.Common;
 using Core.Domain.Enums;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Commissions.GetCommissionLedgers;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -26,43 +26,63 @@ public sealed class GetCommissionLedgersQueryHandler
 
     public GetCommissionLedgersQueryHandler(
         ICommissionLedgerRepository ledgerRepo,
-        IPlatformCommissionRepository platformRepo)
+        IPlatformCommissionRepository platformRepo
+    )
     {
         _ledgerRepo = ledgerRepo;
         _platformRepo = platformRepo;
     }
 
     public async Task<Result<PagedResult<CommissionLedgerResponse>>> Handle(
-        GetCommissionLedgersQuery request, CancellationToken ct)
+        GetCommissionLedgersQuery request,
+        CancellationToken ct
+    )
     {
         Guid? tenantId = Guid.TryParse(request.TenantId, out var parsedId) ? parsedId : null;
-        CommissionLedgerStatus? ledgerStatus = Enum.TryParse<CommissionLedgerStatus>(request.Status, true, out var ps)
-            ? ps : null;
+        CommissionLedgerStatus? ledgerStatus = Enum.TryParse<CommissionLedgerStatus>(
+            request.Status,
+            true,
+            out var ps
+        )
+            ? ps
+            : null;
 
         // ── Determine which sources to query based on optional Gateway filter ──────
 
-        bool includeConnect = request.Gateway is null
-            || request.Gateway == PaymentGatewayType.StripeConnect;
+        bool includeConnect =
+            request.Gateway is null || request.Gateway == PaymentGatewayType.StripeConnect;
 
-        bool includePostBilling = request.Gateway is null
+        bool includePostBilling =
+            request.Gateway is null
             || request.Gateway is PaymentGatewayType.PayPal or PaymentGatewayType.Paymob;
 
         // ── Fetch from both sources in parallel ─────────────────────────────────────
 
         var connectTask = includeConnect
             ? FetchPlatformCommissionsAsync(tenantId, request.FromDate, request.ToDate, ct)
-            : Task.FromResult<IReadOnlyList<CommissionLedgerResponse>>(Array.Empty<CommissionLedgerResponse>());
+            : Task.FromResult<IReadOnlyList<CommissionLedgerResponse>>(
+                Array.Empty<CommissionLedgerResponse>()
+            );
 
         var postBillingTask = includePostBilling
-            ? FetchLedgerEntriesAsync(tenantId, ledgerStatus, request.Gateway, request.FromDate, request.ToDate, ct)
-            : Task.FromResult<IReadOnlyList<CommissionLedgerResponse>>(Array.Empty<CommissionLedgerResponse>());
+            ? FetchLedgerEntriesAsync(
+                tenantId,
+                ledgerStatus,
+                request.Gateway,
+                request.FromDate,
+                request.ToDate,
+                ct
+            )
+            : Task.FromResult<IReadOnlyList<CommissionLedgerResponse>>(
+                Array.Empty<CommissionLedgerResponse>()
+            );
 
         await Task.WhenAll(connectTask, postBillingTask);
 
         // ── Merge, sort by newest first, then paginate ──────────────────────────────
 
-        var allItems = connectTask.Result
-            .Concat(postBillingTask.Result)
+        var allItems = connectTask
+            .Result.Concat(postBillingTask.Result)
             .OrderByDescending(x => x.CreatedAt)
             .ToList();
 
@@ -72,13 +92,24 @@ public sealed class GetCommissionLedgersQueryHandler
             .Take(request.PageSize)
             .ToList();
 
-        return Result.Success(new PagedResult<CommissionLedgerResponse>(paged, totalCount, request.Page, request.PageSize));
+        return Result.Success(
+            new PagedResult<CommissionLedgerResponse>(
+                paged,
+                totalCount,
+                request.Page,
+                request.PageSize
+            )
+        );
     }
 
     // ── Stripe Connect: PlatformCommission → CommissionLedgerResponse ────────────
 
     private async Task<IReadOnlyList<CommissionLedgerResponse>> FetchPlatformCommissionsAsync(
-        Guid? tenantId, DateTime? from, DateTime? to, CancellationToken ct)
+        Guid? tenantId,
+        DateTime? from,
+        DateTime? to,
+        CancellationToken ct
+    )
     {
         // Fetch a large page — merging happens in memory after both queries
         // For platform scale (thousands of tenants), a DB-level UNION view would be more efficient,
@@ -86,62 +117,87 @@ public sealed class GetCommissionLedgersQueryHandler
         const int MaxFetch = 10_000;
 
         (IReadOnlyList<PlatformCommission> items, int _) = tenantId.HasValue
-            ? await _platformRepo.GetByTenantIdPagedAsync(tenantId.Value, 1, MaxFetch, null, from, to, ct)
+            ? await _platformRepo.GetByTenantIdPagedAsync(
+                tenantId.Value,
+                1,
+                MaxFetch,
+                null,
+                from,
+                to,
+                ct
+            )
             : await _platformRepo.GetAllPagedAsync(1, MaxFetch, null, from, to, ct);
 
-        return items.Select(c => new CommissionLedgerResponse(
-            Id: c.Id,
-            TenantId: c.TenantId,
-            UserSubscriptionId: c.UserSubscriptionId,
-            PaymentTransactionId: null,          // PlatformCommission uses StripePaymentIntentId instead
-            CommissionInvoiceId: null,           // Instant collection — never invoiced
-            Gateway: PaymentGatewayType.StripeConnect,
-            GatewayTransactionId: c.StripePaymentIntentId,
-            GrossAmount: c.GrossAmount,
-            CommissionRate: c.CommissionRate,
-            CommissionAmount: c.CommissionAmount,
-            NetAmount: c.NetAmount,
-            Currency: NormalizeCurrency(c.Currency),
-            Status: c.Status.ToString(),
-            CollectionMethod: "Instant",
-            StripePaymentIntentId: c.StripePaymentIntentId,
-            Notes: null,
-            CreatedAt: c.CreatedAt,
-            UpdatedAt: c.ModifiedAt
-        )).ToList();
+        return items
+            .Select(c => new CommissionLedgerResponse(
+                Id: c.Id,
+                TenantId: c.TenantId,
+                UserSubscriptionId: c.UserSubscriptionId,
+                PaymentTransactionId: null, // PlatformCommission uses StripePaymentIntentId instead
+                CommissionInvoiceId: null, // Instant collection — never invoiced
+                Gateway: PaymentGatewayType.StripeConnect,
+                GatewayTransactionId: c.StripePaymentIntentId,
+                GrossAmount: c.GrossAmount,
+                CommissionRate: c.CommissionRate,
+                CommissionAmount: c.CommissionAmount,
+                NetAmount: c.NetAmount,
+                Currency: NormalizeCurrency(c.Currency),
+                Status: c.Status.ToString(),
+                CollectionMethod: "Instant",
+                StripePaymentIntentId: c.StripePaymentIntentId,
+                Notes: null,
+                CreatedAt: c.CreatedAt,
+                UpdatedAt: c.ModifiedAt
+            ))
+            .ToList();
     }
 
     // ── PayPal / Paymob: CommissionLedgerEntry → CommissionLedgerResponse ────────
 
     private async Task<IReadOnlyList<CommissionLedgerResponse>> FetchLedgerEntriesAsync(
-        Guid? tenantId, CommissionLedgerStatus? status, PaymentGatewayType? gateway,
-        DateTime? from, DateTime? to, CancellationToken ct)
+        Guid? tenantId,
+        CommissionLedgerStatus? status,
+        PaymentGatewayType? gateway,
+        DateTime? from,
+        DateTime? to,
+        CancellationToken ct
+    )
     {
         const int MaxFetch = 10_000;
 
         var (items, _) = await _ledgerRepo.GetPagedAsync(
-            tenantId, status, gateway, from, to, 1, MaxFetch, ct);
+            tenantId,
+            status,
+            gateway,
+            from,
+            to,
+            1,
+            MaxFetch,
+            ct
+        );
 
-        return items.Select(x => new CommissionLedgerResponse(
-            Id: x.Id,
-            TenantId: x.TenantId,
-            UserSubscriptionId: x.UserSubscriptionId,
-            PaymentTransactionId: x.PaymentTransactionId,
-            CommissionInvoiceId: x.CommissionInvoiceId,
-            Gateway: x.Gateway,
-            GatewayTransactionId: x.GatewayTransactionId,
-            GrossAmount: x.GrossAmount,
-            CommissionRate: x.CommissionRate,
-            CommissionAmount: x.CommissionAmount,
-            NetAmount: x.GrossAmount - x.CommissionAmount,
-            Currency: x.Currency.ToString(),
-            Status: x.Status.ToString(),
-            CollectionMethod: "PostBilling",
-            StripePaymentIntentId: null,
-            Notes: x.Notes,
-            CreatedAt: x.CreatedAt,
-            UpdatedAt: x.ModifiedAt
-        )).ToList();
+        return items
+            .Select(x => new CommissionLedgerResponse(
+                Id: x.Id,
+                TenantId: x.TenantId,
+                UserSubscriptionId: x.UserSubscriptionId,
+                PaymentTransactionId: x.PaymentTransactionId,
+                CommissionInvoiceId: x.CommissionInvoiceId,
+                Gateway: x.Gateway,
+                GatewayTransactionId: x.GatewayTransactionId,
+                GrossAmount: x.GrossAmount,
+                CommissionRate: x.CommissionRate,
+                CommissionAmount: x.CommissionAmount,
+                NetAmount: x.GrossAmount - x.CommissionAmount,
+                Currency: x.Currency.ToString(),
+                Status: x.Status.ToString(),
+                CollectionMethod: "PostBilling",
+                StripePaymentIntentId: null,
+                Notes: x.Notes,
+                CreatedAt: x.CreatedAt,
+                UpdatedAt: x.ModifiedAt
+            ))
+            .ToList();
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -153,7 +209,8 @@ public sealed class GetCommissionLedgersQueryHandler
     /// </summary>
     private static string NormalizeCurrency(string rawCurrency)
     {
-        if (string.IsNullOrWhiteSpace(rawCurrency)) return "USD";
+        if (string.IsNullOrWhiteSpace(rawCurrency))
+            return "USD";
         // Try enum parse first (covers "Usd", "USD", "usd")
         if (Enum.TryParse<Currency>(rawCurrency, ignoreCase: true, out var parsed))
             return parsed.ToString();

@@ -11,7 +11,8 @@ namespace Identity.Application.Commands.IdentityContext;
 /// <summary>
 /// Represents the SwitchTenantContextCommandHandler type.
 /// </summary>
-public sealed class SwitchTenantContextCommandHandler : IRequestHandler<SwitchTenantContextCommand, Result>
+public sealed class SwitchTenantContextCommandHandler
+    : IRequestHandler<SwitchTenantContextCommand, Result>
 {
     private readonly ITenantMembershipRepository _memberships;
     private readonly ICurrentUser _currentUser;
@@ -19,12 +20,16 @@ public sealed class SwitchTenantContextCommandHandler : IRequestHandler<SwitchTe
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SwitchTenantContextCommandHandler"/> class.
+    /// </summary>
     public SwitchTenantContextCommandHandler(
         ITenantMembershipRepository memberships,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         IPublisher publisher,
-        ILocalizer l)
+        ILocalizer l
+    )
     {
         _memberships = memberships;
         _currentUser = currentUser;
@@ -33,6 +38,9 @@ public sealed class SwitchTenantContextCommandHandler : IRequestHandler<SwitchTe
         _l = l;
     }
 
+    /// <summary>
+    /// Handles the switch tenant context operation.
+    /// </summary>
     public async Task<Result> Handle(SwitchTenantContextCommand request, CancellationToken ct)
     {
         if (!_currentUser.Id.HasValue)
@@ -43,12 +51,18 @@ public sealed class SwitchTenantContextCommandHandler : IRequestHandler<SwitchTe
         var targetTenantIdDecrypted = _idEncryption.TryDecrypt(request.TargetTenantId);
         if (targetTenantIdDecrypted is null || targetTenantIdDecrypted == Guid.Empty)
         {
-            return Error.Validation(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("tenant") }]);
+            return Error.Validation(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+            );
         }
         var targetTenantId = targetTenantIdDecrypted.Value;
 
         var hasActiveMembership = await _memberships.ExistsActiveAsync(
-            _currentUser.Id.Value, targetTenantId, ct);
+            _currentUser.Id.Value,
+            targetTenantId,
+            ct
+        );
         if (!hasActiveMembership)
         {
             return Error.Forbidden(_l["identityContext.noMembership"]);

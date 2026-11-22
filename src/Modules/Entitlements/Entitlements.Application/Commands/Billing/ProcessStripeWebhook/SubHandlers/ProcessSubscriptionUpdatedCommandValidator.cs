@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook.SubHand
 /// <summary>
 /// Validator for ProcessSubscriptionUpdatedCommand.
 /// </summary>
-public sealed class ProcessSubscriptionUpdatedCommandValidator : AbstractValidator<ProcessSubscriptionUpdatedCommand>
+public sealed class ProcessSubscriptionUpdatedCommandValidator
+    : AbstractValidator<ProcessSubscriptionUpdatedCommand>
 {
     public ProcessSubscriptionUpdatedCommandValidator()
     {

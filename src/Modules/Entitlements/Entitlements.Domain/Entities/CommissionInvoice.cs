@@ -108,7 +108,8 @@ public class CommissionInvoice : AuditableEntity<Guid>
     // â”€â”€ Navigation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>All ledger entries included in this invoice.</summary>
-    public virtual ICollection<CommissionLedgerEntry> LedgerEntries { get; set; } = new List<CommissionLedgerEntry>();
+    public virtual ICollection<CommissionLedgerEntry> LedgerEntries { get; set; } =
+        new List<CommissionLedgerEntry>();
 }
 
 /// <summary>What triggered the generation of this commission invoice.</summary>

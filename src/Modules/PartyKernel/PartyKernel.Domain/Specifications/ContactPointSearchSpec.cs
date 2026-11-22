@@ -15,5 +15,5 @@ public sealed class ContactPointSearchSpec : Specification<ContactPoint>
     public ContactPointSearchSpec(string search) => _search = search.ToLowerInvariant();
 
     public override Expression<Func<ContactPoint, bool>> ToExpression() =>
-          e => e.Value.ToLower().Contains(_search);
+        e => e.Value.ToLower().Contains(_search);
 }

@@ -58,11 +58,15 @@ public class FieldVisibilityRulesController : ControllerBase
     /// </remarks>
     [HttpGet]
     [PermissionRequired("custom-field-visibility-rules.view")]
-    [ProducesResponseType(typeof(IReadOnlyList<FieldVisibilityRuleAdminResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(IReadOnlyList<FieldVisibilityRuleAdminResponse>),
+        StatusCodes.Status200OK
+    )]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetRules(
-        [FromQuery][Required] string customFieldId,
-        CancellationToken ct = default)
+        [FromQuery] [Required] string customFieldId,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new GetFieldVisibilityRulesQuery(customFieldId), ct);
 
@@ -79,15 +83,21 @@ public class FieldVisibilityRulesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateRule(
         [FromBody] CreateFieldVisibilityRuleRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new CreateFieldVisibilityRuleCommand(
-            request.CustomFieldId, request.ExpressionJson, request.Priority);
+            request.CustomFieldId,
+            request.ExpressionJson,
+            request.Priority
+        );
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess
-            ? Created($"/api/v1/custom-fields/visibility-rules?customFieldId={request.CustomFieldId}",
-                result.Value)
+            ? Created(
+                $"/api/v1/custom-fields/visibility-rules?customFieldId={request.CustomFieldId}",
+                result.Value
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -104,9 +114,14 @@ public class FieldVisibilityRulesController : ControllerBase
         // decrypts. A Guid parameter here would reject every real id.
         string id,
         [FromBody] UpdateFieldVisibilityRuleRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var command = new UpdateFieldVisibilityRuleCommand(id, request.ExpressionJson, request.Priority);
+        var command = new UpdateFieldVisibilityRuleCommand(
+            id,
+            request.ExpressionJson,
+            request.Priority
+        );
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);

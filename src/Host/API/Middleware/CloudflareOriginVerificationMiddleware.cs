@@ -22,7 +22,8 @@ namespace API.Middleware;
 public sealed class CloudflareOriginVerificationMiddleware(
     RequestDelegate next,
     IOptions<GeoIpOptions> options,
-    ILogger<CloudflareOriginVerificationMiddleware> logger)
+    ILogger<CloudflareOriginVerificationMiddleware> logger
+)
 {
     private readonly GeoIpOptions _options = options.Value;
 
@@ -38,7 +39,8 @@ public sealed class CloudflareOriginVerificationMiddleware(
             enforce: _options.RequireCloudflareOriginVerification,
             path: context.Request.Path,
             presentedSecret: presented,
-            expectedSecret: _options.OriginVerificationSecret);
+            expectedSecret: _options.OriginVerificationSecret
+        );
 
         switch (decision)
         {
@@ -48,11 +50,14 @@ public sealed class CloudflareOriginVerificationMiddleware(
                     "Cloudflare origin verification FAILED for {Method} {Path} from {RemoteIp}. Rejected (403).",
                     context.Request.Method,
                     context.Request.Path,
-                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown");
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown"
+                );
 
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
                 context.Response.ContentType = "application/json";
-                await context.Response.WriteAsync("{\"error\":\"forbidden\",\"message\":\"Origin verification required.\"}");
+                await context.Response.WriteAsync(
+                    "{\"error\":\"forbidden\",\"message\":\"Origin verification required.\"}"
+                );
                 return;
 
             case OriginVerificationDecision.Allowed:
@@ -105,12 +110,15 @@ public static class CloudflareOriginVerificationExtensions
     {
         var options = app.ApplicationServices.GetRequiredService<IOptions<GeoIpOptions>>().Value;
 
-        if (options.RequireCloudflareOriginVerification
-            && string.IsNullOrEmpty(options.OriginVerificationSecret))
+        if (
+            options.RequireCloudflareOriginVerification
+            && string.IsNullOrEmpty(options.OriginVerificationSecret)
+        )
         {
             throw new InvalidOperationException(
                 "GeoIp:RequireCloudflareOriginVerification is true but GeoIp:OriginVerificationSecret is not set. "
-                    + "Provide it via the GeoIp__OriginVerificationSecret environment variable / secret store (fail-closed).");
+                    + "Provide it via the GeoIp__OriginVerificationSecret environment variable / secret store (fail-closed)."
+            );
         }
 
         return app.UseMiddleware<CloudflareOriginVerificationMiddleware>();

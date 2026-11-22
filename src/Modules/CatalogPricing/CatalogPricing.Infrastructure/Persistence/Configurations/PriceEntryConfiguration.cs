@@ -1,6 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using CatalogPricing.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using CatalogPricing.Domain.Entities;
 
 namespace CatalogPricing.Infrastructure.Persistence.Configurations;
 
@@ -16,19 +16,28 @@ public class PriceEntryConfiguration : IEntityTypeConfiguration<PriceEntry>
         builder.HasIndex(e => e.TenantId);
 
         builder.Property(e => e.PriceBookVersionId).IsRequired();
-        builder.HasOne<PriceBookVersion>()
+        builder
+            .HasOne<PriceBookVersion>()
             .WithMany()
             .HasForeignKey(e => e.PriceBookVersionId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.Property(e => e.OfferingId).IsRequired();
-        builder.HasOne<Offering>()
+        builder
+            .HasOne<Offering>()
             .WithMany()
             .HasForeignKey(e => e.OfferingId)
             .OnDelete(DeleteBehavior.Restrict);
 
         // At most one entry per offering within a given price book version.
-        builder.HasIndex(e => new { e.TenantId, e.PriceBookVersionId, e.OfferingId }).IsUnique();
+        builder
+            .HasIndex(e => new
+            {
+                e.TenantId,
+                e.PriceBookVersionId,
+                e.OfferingId,
+            })
+            .IsUnique();
 
         builder.Property(e => e.Priority).IsRequired();
 

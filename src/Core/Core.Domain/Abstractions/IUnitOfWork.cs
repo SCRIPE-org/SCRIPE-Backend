@@ -38,12 +38,18 @@ public interface IUnitOfWork : IDisposable, IAsyncDisposable
     /// When EnableRetryOnFailure is configured, direct BeginTransaction calls are not supported;
     /// this method wraps the entire operation as a retriable unit using the execution strategy.
     /// </summary>
-    Task ExecuteInTransactionAsync(Func<CancellationToken, Task> operation, CancellationToken ct = default);
+    Task ExecuteInTransactionAsync(
+        Func<CancellationToken, Task> operation,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Execute an operation inside a database transaction that returns a result,
     /// compatible with retrying execution strategies. A failed or cancelled operation is rolled back
     /// without honoring request cancellation during cleanup.
     /// </summary>
-    Task<T> ExecuteInTransactionAsync<T>(Func<CancellationToken, Task<T>> operation, CancellationToken ct = default);
+    Task<T> ExecuteInTransactionAsync<T>(
+        Func<CancellationToken, Task<T>> operation,
+        CancellationToken ct = default
+    );
 }

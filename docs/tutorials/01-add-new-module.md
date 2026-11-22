@@ -41,10 +41,13 @@ dotnet sln add src/Modules/YourModule/YourModule.Infrastructure
   <ProjectReference Include="..\..\..\Core\Core.Application\Core.Application.csproj" />
 </ItemGroup>
 <ItemGroup>
-  <PackageReference Include="AstraFlow.Mapper" Version="12.0.1" />
-  <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="11.9.0" />
+  <PackageReference Include="AstraFlow.Mediator" />
+  <PackageReference Include="AstraFlow.Mapper" />
+  <PackageReference Include="AstraFlow.Generators" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
 </ItemGroup>
 ```
+
+Package versions are centrally managed in `Directory.Packages.props`. Keep generator references private and scoped to application projects; do not add package versions to project references.
 
 ### YourModule.Infrastructure.csproj
 

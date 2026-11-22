@@ -38,11 +38,7 @@ public record RetentionPolicyResponse(
 /// <summary>
 /// Represents the UpdateRetentionPolicyRequest type.
 /// </summary>
-public record UpdateRetentionPolicyRequest(
-    int RetentionDays,
-    string ExpiryAction,
-    bool IsActive
-)
+public record UpdateRetentionPolicyRequest(int RetentionDays, string ExpiryAction, bool IsActive)
 {
     /// <summary>Optimistic concurrency row version token.</summary>
     public byte[]? RowVersion { get; set; }

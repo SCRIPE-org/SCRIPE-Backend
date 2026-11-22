@@ -1,6 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using CatalogPricing.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using CatalogPricing.Domain.Entities;
 
 namespace CatalogPricing.Infrastructure.Persistence.Configurations;
 
@@ -16,14 +16,20 @@ public class PricingRuleConfiguration : IEntityTypeConfiguration<PricingRule>
         builder.HasIndex(e => e.TenantId);
 
         builder.Property(e => e.OfferingId).IsRequired();
-        builder.HasOne<Offering>()
+        builder
+            .HasOne<Offering>()
             .WithMany()
             .HasForeignKey(e => e.OfferingId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.Property(e => e.Priority).IsRequired();
         // A future Application handler evaluates candidates for an offering ordered by priority.
-        builder.HasIndex(e => new { e.TenantId, e.OfferingId, e.Priority });
+        builder.HasIndex(e => new
+        {
+            e.TenantId,
+            e.OfferingId,
+            e.Priority,
+        });
 
         // No schema for ConditionJson exists yet — stored unbounded (matches DiscountRule.ConditionJson).
         builder.Property(e => e.ConditionJson).IsRequired();

@@ -1,7 +1,7 @@
-using Entitlements.Application.Queries.TenantPlans.GetPublicTenantPlans;
 using AstraFlow.Mediator;
-using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.TenantPlans.GetPublicTenantPlans;
 
 namespace Entitlements.Application.Queries.TenantPlans.GetPublicTenantPlans;
 

@@ -1,12 +1,11 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Scriban;
 
 namespace Core.Application.Features.MessageTemplates.Commands;
-
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // Handlers
@@ -57,18 +56,34 @@ public sealed class CreateMessageTemplateCommandHandler
 
         if (tenantId.HasValue)
         {
-            var maxTemplates = await _featureChecker.GetLimitAsync(tenantId.Value, "Communication.EmailTemplates.MaxPerTenant", cancellationToken);
+            var maxTemplates = await _featureChecker.GetLimitAsync(
+                tenantId.Value,
+                "Communication.EmailTemplates.MaxPerTenant",
+                cancellationToken
+            );
             if (maxTemplates >= 0)
             {
-                var (_, currentCount) = await _repo.GetAllAsync(1, 1, tenantId: tenantId, ct: cancellationToken);
+                var (_, currentCount) = await _repo.GetAllAsync(
+                    1,
+                    1,
+                    tenantId: tenantId,
+                    ct: cancellationToken
+                );
                 if (currentCount >= maxTemplates)
                 {
-                    return Error.Validation($"Maximum message templates limit reached ({maxTemplates}).");
+                    return Error.Validation(
+                        $"Maximum message templates limit reached ({maxTemplates})."
+                    );
                 }
             }
         }
 
-        var existing = await _repo.GetByKeyAsync(request.Key, request.Language, tenantId, cancellationToken);
+        var existing = await _repo.GetByKeyAsync(
+            request.Key,
+            request.Language,
+            tenantId,
+            cancellationToken
+        );
         if (existing != null)
             return Error.Validation(
                 $"A template with key '{request.Key}' already exists for language '{request.Language}'."

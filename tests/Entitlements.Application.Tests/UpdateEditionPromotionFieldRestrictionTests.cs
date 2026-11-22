@@ -1,3 +1,4 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
@@ -7,7 +8,6 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Promotions.UpdateEditionPromotion;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
@@ -32,13 +32,17 @@ public sealed class UpdateEditionPromotionFieldRestrictionTests
         Substitute.For<IEditionPromotionRepository>();
     private readonly IEditionRepository _editionRepo = Substitute.For<IEditionRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IEntitlementsUnitOfWork _unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+    private readonly IEntitlementsUnitOfWork _unitOfWork =
+        Substitute.For<IEntitlementsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateEditionPromotionCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateEditionPromotionCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateEditionPromotionCommand,
+        Result
+    > _behavior;
     private readonly EditionPromotion _promo;
 
     private static readonly Guid PromoId = Guid.NewGuid();
@@ -64,14 +68,16 @@ public sealed class UpdateEditionPromotionFieldRestrictionTests
         _promoRepo.GetByIdAsync(PromoId, Arg.Any<CancellationToken>()).Returns(_promo);
         _editionRepo
             .GetByIdAsync(EditionId, Arg.Any<CancellationToken>())
-            .Returns(new Edition
-            {
-                Id = EditionId,
-                Name = "Enterprise",
-                IsSelfServiceEnabled = true,
-                IsContactSalesOnly = false,
-                IsDeleted = false,
-            });
+            .Returns(
+                new Edition
+                {
+                    Id = EditionId,
+                    Name = "Enterprise",
+                    IsSelfServiceEnabled = true,
+                    IsContactSalesOnly = false,
+                    IsDeleted = false,
+                }
+            );
 
         _handler = new UpdateEditionPromotionCommandHandler(
             _promoRepo,
@@ -105,7 +111,14 @@ public sealed class UpdateEditionPromotionFieldRestrictionTests
     [Fact]
     public void Command_ImplementsHasRestrictableFields_ForPromotionsResource()
     {
-        var command = new UpdateEditionPromotionCommand(EncodedPromoId, null, null, null, null, null);
+        var command = new UpdateEditionPromotionCommand(
+            EncodedPromoId,
+            null,
+            null,
+            null,
+            null,
+            null
+        );
 
         command.Should().BeAssignableTo<IHasRestrictableFields>();
         ((IHasRestrictableFields)command).RestrictableResource.Should().Be("promotions");

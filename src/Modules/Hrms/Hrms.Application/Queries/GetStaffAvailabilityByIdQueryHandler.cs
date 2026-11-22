@@ -1,9 +1,10 @@
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
@@ -16,31 +17,34 @@ public sealed class GetStaffAvailabilityByIdQueryHandler
 {
     private readonly IStaffAvailabilityRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
 
     public GetStaffAvailabilityByIdQueryHandler(
         IStaffAvailabilityRepository repository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
-        ILocalizer localizer)
+        SecureIdMapper ids,
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
         _l = localizer;
     }
 
     public async Task<Result<StaffAvailabilityResponse>> Handle(
         GetStaffAvailabilityByIdQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var decrypted = _idEncryption.TryDecrypt(request.Id);
         if (decrypted is null || decrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("staffAvailability") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("staffAvailability") }]
+            );
         }
         var id = decrypted.Value;
 
@@ -50,6 +54,6 @@ public sealed class GetStaffAvailabilityByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("staffAvailability"));
         }
 
-        return _mapper.Map<StaffAvailabilityResponse>(entity);
+        return entity.ToResponse(_ids);
     }
 }

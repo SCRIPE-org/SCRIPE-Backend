@@ -1,23 +1,23 @@
 using System.Security.Cryptography;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Application.Settings;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.TenantDomain;
-
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  VERIFY TENANT DOMAIN (DNS TXT record check)
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="VerifyTenantDomain"/> command.
+/// Executes the business operations for processing the <see cref="VerifyTenantDomainCommand"/> command.
 /// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class VerifyTenantDomainCommandHandler
@@ -29,14 +29,22 @@ public sealed class VerifyTenantDomainCommandHandler
     private readonly IDnsVerificationService _dnsVerifier;
     private readonly ILocalizer _l;
     private readonly TenancySettings _tenancySettings;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IDataScopeService? _dataScopeService;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="VerifyTenantDomainCommandHandler"/> class.
+    /// </summary>
     public VerifyTenantDomainCommandHandler(
         ITenantDomainRepository domainRepo,
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         IDnsVerificationService dnsVerifier,
         ILocalizer l,
-        IOptions<TenancySettings> tenancySettings)
+        IOptions<TenancySettings> tenancySettings,
+        ICurrentUser? currentUser = null,
+        IDataScopeService? dataScopeService = null
+    )
     {
         _domainRepo = domainRepo;
         _unitOfWork = unitOfWork;
@@ -44,18 +52,57 @@ public sealed class VerifyTenantDomainCommandHandler
         _dnsVerifier = dnsVerifier;
         _l = l;
         _tenancySettings = tenancySettings.Value;
+        _currentUser = currentUser;
+        _dataScopeService = dataScopeService;
     }
 
+    /// <summary>
+    /// Handles the verify tenant domain operation.
+    /// </summary>
     public async Task<Result<TenantDomainResponse>> Handle(
-        VerifyTenantDomainCommand request, CancellationToken ct)
+        VerifyTenantDomainCommand request,
+        CancellationToken ct
+    )
     {
         var tenantIdDecrypted = _idEncryption.TryDecrypt(request.TenantId);
         var domainIdDecrypted = _idEncryption.TryDecrypt(request.DomainId);
-        if (tenantIdDecrypted is null || tenantIdDecrypted == Guid.Empty
-            || domainIdDecrypted is null || domainIdDecrypted == Guid.Empty)
+        if (
+            tenantIdDecrypted is null
+            || tenantIdDecrypted == Guid.Empty
+            || domainIdDecrypted is null
+            || domainIdDecrypted == Guid.Empty
+        )
             return Error.NotFound(ErrorCodes.InvalidId, _l.NotFound("domain"));
         var tenantId = tenantIdDecrypted.Value;
         var domainId = domainIdDecrypted.Value;
+
+        if (_currentUser != null && !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser))
+        {
+            if (_dataScopeService != null)
+            {
+                var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+                    "tenants.update",
+                    ct
+                );
+                if (
+                    accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId)
+                    || (
+                        accessibleTenantIds == null
+                        && (
+                            !_currentUser.TenantId.HasValue
+                            || _currentUser.TenantId.Value != tenantId
+                        )
+                    )
+                )
+                {
+                    return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+                }
+            }
+            else if (!_currentUser.TenantId.HasValue || _currentUser.TenantId.Value != tenantId)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+            }
+        }
 
         var domain = await _domainRepo.GetByIdAsync(domainId, ct: ct);
         if (domain == null || domain.TenantId != tenantId)
@@ -67,7 +114,8 @@ public sealed class VerifyTenantDomainCommandHandler
             domain.VerificationToken ?? string.Empty,
             _tenancySettings.VerificationPrefix,
             _tenancySettings.CnameTarget,
-            ct);
+            ct
+        );
 
         if (verificationResult.IsVerified)
         {

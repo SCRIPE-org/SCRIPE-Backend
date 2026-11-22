@@ -1,14 +1,15 @@
-﻿using Entitlements.Application.Commands.Subscriptions;
-using Entitlements.Application.Commands.Subscriptions.ConvertTrial;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Enums;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Subscriptions;
+using Entitlements.Application.Commands.Subscriptions.ConvertTrial;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -28,6 +29,7 @@ public sealed class ConvertTrialCommandHandler : IRequestHandler<ConvertTrialCom
     private readonly IFeatureCache _featureCache;
     private readonly ILocalizer _l;
     private readonly ISubscriptionPricingService _pricingService;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public ConvertTrialCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -36,7 +38,8 @@ public sealed class ConvertTrialCommandHandler : IRequestHandler<ConvertTrialCom
         IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
         ILocalizer localizer,
-        ISubscriptionPricingService pricingService
+        ISubscriptionPricingService pricingService,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -46,6 +49,7 @@ public sealed class ConvertTrialCommandHandler : IRequestHandler<ConvertTrialCom
         _featureCache = featureCache;
         _l = localizer;
         _pricingService = pricingService;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result> Handle(ConvertTrialCommand request, CancellationToken ct)
@@ -55,9 +59,22 @@ public sealed class ConvertTrialCommandHandler : IRequestHandler<ConvertTrialCom
             return Error.NotFound(ErrorCodes.InvalidId, _l["error.invalidTenantId"]);
         var tenantId = decryptedTenantId.Value;
 
+        if (await InternalProtectionGuard.IsInternalTenantAsync(tenantId, _tenantInfoResolver, ct))
+            return InternalProtectionGuard.ForbiddenInternalSubscription(_l);
+
         var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
         if (subscription == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
+
+        if (
+            await InternalProtectionGuard.IsInternalSubscriptionAsync(
+                subscription,
+                _tenantInfoResolver,
+                _editionRepo,
+                ct
+            )
+        )
+            return InternalProtectionGuard.ForbiddenInternalSubscription(_l);
 
         // Can only convert Trial subscriptions
         if (subscription.Type != SubscriptionType.Trial)

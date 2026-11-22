@@ -1,4 +1,3 @@
-
 using Core.Application.Abstractions;
 
 namespace API.Middleware;
@@ -167,13 +166,15 @@ public sealed class ReplayProtectionMiddleware
             _logger.LogError(
                 exception,
                 "Replay protection nonce claim failed for {Method}; rejecting the mutation.",
-                method);
+                method
+            );
 
             context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
             context.Response.ContentType = "application/json";
             await context.Response.WriteAsync(
                 """{"statusCode":503,"errorCode":"REPLAY_PROTECTION_UNAVAILABLE","message":"Request replay protection is temporarily unavailable"}""",
-                context.RequestAborted);
+                context.RequestAborted
+            );
             return;
         }
 

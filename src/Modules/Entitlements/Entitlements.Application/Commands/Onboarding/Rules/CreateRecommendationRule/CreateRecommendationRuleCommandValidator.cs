@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Onboarding.Rules.CreateRecommendatio
 /// <summary>
 /// Validator for CreateRecommendationRuleCommand.
 /// </summary>
-public sealed class CreateRecommendationRuleCommandValidator : AbstractValidator<CreateRecommendationRuleCommand>
+public sealed class CreateRecommendationRuleCommandValidator
+    : AbstractValidator<CreateRecommendationRuleCommand>
 {
     public CreateRecommendationRuleCommandValidator()
     {

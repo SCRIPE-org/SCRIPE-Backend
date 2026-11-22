@@ -12,5 +12,5 @@ public enum EncryptionKeyStatus
     Draining = 1,
 
     /// <summary>Revoked and decommissioned key. Any decryption attempt is rejected permanently.</summary>
-    Revoked = 2
+    Revoked = 2,
 }

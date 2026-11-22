@@ -1,4 +1,4 @@
-﻿using AstraFlow.Mediator;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Identity.Application.DTOs.IdentityContext;
@@ -14,13 +14,27 @@ public sealed class GetActorContextQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetActorContextQueryHandler"/>.
+    /// </summary>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
     public GetActorContextQueryHandler(ICurrentUser currentUser, IIdEncryptionService idEncryption)
     {
         _currentUser = currentUser;
         _idEncryption = idEncryption;
     }
 
-    public Task<Result<ActorContextResponse>> Handle(GetActorContextQuery request, CancellationToken ct)
+    /// <summary>
+    /// Handles the actor context query and returns the current authenticated user's profile context.
+    /// </summary>
+    /// <param name="request">The actor context query request.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>The actor context response or an unauthorized failure result.</returns>
+    public Task<Result<ActorContextResponse>> Handle(
+        GetActorContextQuery request,
+        CancellationToken ct
+    )
     {
         if (!_currentUser.Id.HasValue)
         {
@@ -29,8 +43,12 @@ public sealed class GetActorContextQueryHandler
 
         var response = new ActorContextResponse(
             AdminId: _idEncryption.Encrypt(_currentUser.Id.Value),
-            HomeTenantId: _currentUser.ClaimTenantId.HasValue ? _idEncryption.Encrypt(_currentUser.ClaimTenantId.Value) : null,
-            EffectiveTenantId: _currentUser.EffectiveTenantId.HasValue ? _idEncryption.Encrypt(_currentUser.EffectiveTenantId.Value) : null,
+            HomeTenantId: _currentUser.ClaimTenantId.HasValue
+                ? _idEncryption.Encrypt(_currentUser.ClaimTenantId.Value)
+                : null,
+            EffectiveTenantId: _currentUser.EffectiveTenantId.HasValue
+                ? _idEncryption.Encrypt(_currentUser.EffectiveTenantId.Value)
+                : null,
             IsSystemProtectedAdmin: _currentUser.IsSystemProtectedAdmin,
             IsSuperAdmin: _currentUser.IsSuperAdmin,
             TenantHierarchyPath: _currentUser.TenantHierarchyPath

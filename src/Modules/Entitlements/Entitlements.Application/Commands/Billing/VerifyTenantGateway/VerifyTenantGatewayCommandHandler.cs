@@ -1,10 +1,10 @@
-using Entitlements.Application.Commands.Billing.VerifyTenantGateway;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
-using Entitlements.Domain.Interfaces;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Billing.VerifyTenantGateway;
+using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Commands.Billing.VerifyTenantGateway;
@@ -13,7 +13,8 @@ namespace Entitlements.Application.Commands.Billing.VerifyTenantGateway;
 /// Executes the business operations for processing the <see cref="VerifyTenantGateway"/> command.
 /// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class VerifyTenantGatewayCommandHandler : IRequestHandler<VerifyTenantGatewayCommand, Result<bool>>
+public sealed class VerifyTenantGatewayCommandHandler
+    : IRequestHandler<VerifyTenantGatewayCommand, Result<bool>>
 {
     private readonly ITenantPaymentGatewayRepository _repository;
     private readonly IEntitlementsUnitOfWork _uow;
@@ -28,7 +29,8 @@ public sealed class VerifyTenantGatewayCommandHandler : IRequestHandler<VerifyTe
         IPaymentGatewayResolver gatewayResolver,
         ITenantPaymentGatewayContext tenantGatewayContext,
         IIdEncryptionService encryptionService,
-        ILogger<VerifyTenantGatewayCommandHandler> logger)
+        ILogger<VerifyTenantGatewayCommandHandler> logger
+    )
     {
         _repository = repository;
         _uow = uow;
@@ -50,18 +52,24 @@ public sealed class VerifyTenantGatewayCommandHandler : IRequestHandler<VerifyTe
         {
             // Decrypt credentials
             var decryptedApiKey = !string.IsNullOrEmpty(existingConfig.EncryptedApiKey)
-                ? _encryptionService.DecryptString(existingConfig.EncryptedApiKey) : string.Empty;
+                ? _encryptionService.DecryptString(existingConfig.EncryptedApiKey)
+                : string.Empty;
             var decryptedSecretKey = !string.IsNullOrEmpty(existingConfig.EncryptedSecretKey)
-                ? _encryptionService.DecryptString(existingConfig.EncryptedSecretKey) : string.Empty;
-            var decryptedWebhookSecret = !string.IsNullOrEmpty(existingConfig.EncryptedWebhookSecret)
-                ? _encryptionService.DecryptString(existingConfig.EncryptedWebhookSecret) : string.Empty;
+                ? _encryptionService.DecryptString(existingConfig.EncryptedSecretKey)
+                : string.Empty;
+            var decryptedWebhookSecret = !string.IsNullOrEmpty(
+                existingConfig.EncryptedWebhookSecret
+            )
+                ? _encryptionService.DecryptString(existingConfig.EncryptedWebhookSecret)
+                : string.Empty;
 
             // Set override for the current request scope
             _tenantGatewayContext.SetOverride(
                 existingConfig.Gateway,
                 decryptedApiKey,
                 decryptedSecretKey,
-                decryptedWebhookSecret);
+                decryptedWebhookSecret
+            );
 
             var gateway = _gatewayResolver.Resolve(existingConfig.Gateway);
 
@@ -78,7 +86,12 @@ public sealed class VerifyTenantGatewayCommandHandler : IRequestHandler<VerifyTe
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to verify gateway connection for tenant {TenantId}: {Message}", request.TenantId, ex.Message);
+            _logger.LogWarning(
+                ex,
+                "Failed to verify gateway connection for tenant {TenantId}: {Message}",
+                request.TenantId,
+                ex.Message
+            );
             return Result<bool>.Success(false);
         }
         finally

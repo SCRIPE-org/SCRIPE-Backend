@@ -17,19 +17,27 @@ public sealed class FinanceCommandHandlersTests
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _customerId = Guid.NewGuid();
     private readonly Guid _payerId = Guid.NewGuid();
-    private readonly ICustomerInvoiceRepository _invoices = Substitute.For<ICustomerInvoiceRepository>();
-    private readonly ICustomerInvoiceLineRepository _lines = Substitute.For<ICustomerInvoiceLineRepository>();
-    private readonly IRecordedPaymentRepository _payments = Substitute.For<IRecordedPaymentRepository>();
-    private readonly IPaymentAllocationRepository _allocations = Substitute.For<IPaymentAllocationRepository>();
-    private readonly IPaymentReceiptRepository _receipts = Substitute.For<IPaymentReceiptRepository>();
+    private readonly ICustomerInvoiceRepository _invoices =
+        Substitute.For<ICustomerInvoiceRepository>();
+    private readonly ICustomerInvoiceLineRepository _lines =
+        Substitute.For<ICustomerInvoiceLineRepository>();
+    private readonly IRecordedPaymentRepository _payments =
+        Substitute.For<IRecordedPaymentRepository>();
+    private readonly IPaymentAllocationRepository _allocations =
+        Substitute.For<IPaymentAllocationRepository>();
+    private readonly IPaymentReceiptRepository _receipts =
+        Substitute.For<IPaymentReceiptRepository>();
     private readonly IPaymentRefundRepository _refunds = Substitute.For<IPaymentRefundRepository>();
     private readonly IFinanceUnitOfWork _unitOfWork = Substitute.For<IFinanceUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
     private readonly IPartyReader _parties = Substitute.For<IPartyReader>();
-    private readonly IPriceSnapshotFinanceReader _priceSnapshots = Substitute.For<IPriceSnapshotFinanceReader>();
-    private readonly IFacilityResourceProfileReader _profiles = Substitute.For<IFacilityResourceProfileReader>();
-    private readonly IOperationalScopeAccessResolver _scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+    private readonly IPriceSnapshotFinanceReader _priceSnapshots =
+        Substitute.For<IPriceSnapshotFinanceReader>();
+    private readonly IFacilityResourceProfileReader _profiles =
+        Substitute.For<IFacilityResourceProfileReader>();
+    private readonly IOperationalScopeAccessResolver _scopeResolver =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
 
     public FinanceCommandHandlersTests()
@@ -42,13 +50,21 @@ public sealed class FinanceCommandHandlersTests
         _ids.TryDecrypt("payer").Returns(_payerId);
         _ids.TryDecrypt("payment").Returns(Guid.NewGuid());
         _ids.TryDecrypt("invoice").Returns(Guid.NewGuid());
-        _parties.GetByIdAsync(_tenantId, _customerId, Arg.Any<CancellationToken>())
+        _parties
+            .GetByIdAsync(_tenantId, _customerId, Arg.Any<CancellationToken>())
             .Returns(Result.Success(new PartySummary(_customerId, _tenantId, "Customer")));
-        _parties.GetByIdAsync(_tenantId, _payerId, Arg.Any<CancellationToken>())
+        _parties
+            .GetByIdAsync(_tenantId, _payerId, Arg.Any<CancellationToken>())
             .Returns(Result.Success(new PartySummary(_payerId, _tenantId, "Payer")));
-        _invoices.InvoiceNumberExistsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(false);
-        _payments.PaymentNumberExistsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(false);
-        _receipts.ReceiptNumberExistsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(false);
+        _invoices
+            .InvoiceNumberExistsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(false);
+        _payments
+            .PaymentNumberExistsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(false);
+        _receipts
+            .ReceiptNumberExistsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(false);
         _l[Arg.Any<string>()].Returns("localized");
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("localized");
     }
@@ -58,12 +74,41 @@ public sealed class FinanceCommandHandlersTests
     {
         CustomerInvoice? capturedInvoice = null;
         var capturedLines = new List<CustomerInvoiceLine>();
-        await _invoices.AddAsync(Arg.Do<CustomerInvoice>(invoice => capturedInvoice = invoice), Arg.Any<CancellationToken>());
-        await _lines.AddAsync(Arg.Do<CustomerInvoiceLine>(line => capturedLines.Add(line)), Arg.Any<CancellationToken>());
+        await _invoices.AddAsync(
+            Arg.Do<CustomerInvoice>(invoice => capturedInvoice = invoice),
+            Arg.Any<CancellationToken>()
+        );
+        await _lines.AddAsync(
+            Arg.Do<CustomerInvoiceLine>(line => capturedLines.Add(line)),
+            Arg.Any<CancellationToken>()
+        );
 
-        var result = await CreateInvoiceHandler().Handle(new IssueCustomerInvoiceCommand(
-            "customer", "payer", null, null, null, null, "usd", null, "operator", "reference",
-            [new FinanceInvoiceLineInput("Court rental", InvoiceLineType.Charge, 2m, 50m, 10m, 4.5m)]), CancellationToken.None);
+        var result = await CreateInvoiceHandler()
+            .Handle(
+                new IssueCustomerInvoiceCommand(
+                    "customer",
+                    "payer",
+                    null,
+                    null,
+                    null,
+                    null,
+                    "usd",
+                    null,
+                    "operator",
+                    "reference",
+                    [
+                        new FinanceInvoiceLineInput(
+                            "Court rental",
+                            InvoiceLineType.Charge,
+                            2m,
+                            50m,
+                            10m,
+                            4.5m
+                        ),
+                    ]
+                ),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeTrue();
         capturedInvoice.Should().NotBeNull();
@@ -88,14 +133,38 @@ public sealed class FinanceCommandHandlersTests
 
     private async Task AssertInvoiceAmountRejected(decimal quantity, decimal unitAmount)
     {
-        var result = await CreateInvoiceHandler().Handle(new IssueCustomerInvoiceCommand(
-            "customer", "payer", null, null, null, null, "USD", null, null, null,
-            [new FinanceInvoiceLineInput("Court rental", InvoiceLineType.Charge, quantity, unitAmount, 0m, 0m)]),
-            CancellationToken.None);
+        var result = await CreateInvoiceHandler()
+            .Handle(
+                new IssueCustomerInvoiceCommand(
+                    "customer",
+                    "payer",
+                    null,
+                    null,
+                    null,
+                    null,
+                    "USD",
+                    null,
+                    null,
+                    null,
+                    [
+                        new FinanceInvoiceLineInput(
+                            "Court rental",
+                            InvoiceLineType.Charge,
+                            quantity,
+                            unitAmount,
+                            0m,
+                            0m
+                        ),
+                    ]
+                ),
+                CancellationToken.None
+            );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.Range);
-        await _invoices.DidNotReceive().AddAsync(Arg.Any<CustomerInvoice>(), Arg.Any<CancellationToken>());
+        await _invoices
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CustomerInvoice>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -104,34 +173,104 @@ public sealed class FinanceCommandHandlersTests
     {
         _ids.TryDecrypt("reservation").Returns(Guid.NewGuid());
         var uniqueViolation = new DbUpdateException("The reservation already has an invoice.");
-        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.CustomerInvoiceNumber).Returns(false);
-        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.CustomerInvoiceReservation).Returns(true);
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+        _unitOfWork
+            .IsUniqueConstraintViolation(
+                uniqueViolation,
+                FinanceUniqueConstraint.CustomerInvoiceNumber
+            )
+            .Returns(false);
+        _unitOfWork
+            .IsUniqueConstraintViolation(
+                uniqueViolation,
+                FinanceUniqueConstraint.CustomerInvoiceReservation
+            )
+            .Returns(true);
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromException<int>(uniqueViolation));
 
-        var result = await CreateInvoiceHandler().Handle(new IssueCustomerInvoiceCommand(
-            "customer", "payer", "reservation", null, null, null, "USD", null, null, null,
-            [new FinanceInvoiceLineInput("Court rental", InvoiceLineType.Charge, 1m, 20m, 0m, 0m)]), CancellationToken.None);
+        var result = await CreateInvoiceHandler()
+            .Handle(
+                new IssueCustomerInvoiceCommand(
+                    "customer",
+                    "payer",
+                    "reservation",
+                    null,
+                    null,
+                    null,
+                    "USD",
+                    null,
+                    null,
+                    null,
+                    [
+                        new FinanceInvoiceLineInput(
+                            "Court rental",
+                            InvoiceLineType.Charge,
+                            1m,
+                            20m,
+                            0m,
+                            0m
+                        ),
+                    ]
+                ),
+                CancellationToken.None
+            );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
-        _unitOfWork.Received(1).IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.CustomerInvoiceNumber);
-        _unitOfWork.Received(1).IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.CustomerInvoiceReservation);
+        _unitOfWork
+            .Received(1)
+            .IsUniqueConstraintViolation(
+                uniqueViolation,
+                FinanceUniqueConstraint.CustomerInvoiceNumber
+            );
+        _unitOfWork
+            .Received(1)
+            .IsUniqueConstraintViolation(
+                uniqueViolation,
+                FinanceUniqueConstraint.CustomerInvoiceReservation
+            );
     }
 
     [Fact]
     public async Task IssueInvoice_FailsClosedWhenPayerDoesNotBelongToEffectiveTenant()
     {
-        _parties.GetByIdAsync(_tenantId, _payerId, Arg.Any<CancellationToken>())
+        _parties
+            .GetByIdAsync(_tenantId, _payerId, Arg.Any<CancellationToken>())
             .Returns(Result.Failure<PartySummary>(Error.NotFound(ErrorCodes.NotFound, "missing")));
 
-        var result = await CreateInvoiceHandler().Handle(new IssueCustomerInvoiceCommand(
-            "customer", "payer", null, null, null, null, "USD", null, null, null,
-            [new FinanceInvoiceLineInput("Court rental", InvoiceLineType.Charge, 1m, 20m, 0m, 0m)]), CancellationToken.None);
+        var result = await CreateInvoiceHandler()
+            .Handle(
+                new IssueCustomerInvoiceCommand(
+                    "customer",
+                    "payer",
+                    null,
+                    null,
+                    null,
+                    null,
+                    "USD",
+                    null,
+                    null,
+                    null,
+                    [
+                        new FinanceInvoiceLineInput(
+                            "Court rental",
+                            InvoiceLineType.Charge,
+                            1m,
+                            20m,
+                            0m,
+                            0m
+                        ),
+                    ]
+                ),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await _invoices.DidNotReceive().AddAsync(Arg.Any<CustomerInvoice>(), Arg.Any<CancellationToken>());
+        await _invoices
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CustomerInvoice>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -139,17 +278,146 @@ public sealed class FinanceCommandHandlersTests
     {
         var snapshotId = Guid.NewGuid();
         _ids.TryDecrypt("snapshot").Returns(snapshotId);
-        _priceSnapshots.GetConfirmedAsync(_tenantId, snapshotId, Arg.Any<CancellationToken>()).Returns(
-            new ConfirmedPriceSnapshotSummary(snapshotId, _tenantId, Guid.NewGuid(), Guid.NewGuid(), _payerId,
-                "USD", 999m, IsBound: true));
+        _priceSnapshots
+            .GetConfirmedAsync(_tenantId, snapshotId, Arg.Any<CancellationToken>())
+            .Returns(
+                new ConfirmedPriceSnapshotSummary(
+                    snapshotId,
+                    _tenantId,
+                    Guid.NewGuid(),
+                    Guid.NewGuid(),
+                    _payerId,
+                    "USD",
+                    999m,
+                    IsBound: true
+                )
+            );
 
-        var result = await CreateInvoiceHandler().Handle(new IssueCustomerInvoiceCommand(
-            "customer", "payer", null, "snapshot", null, null, "USD", null, null, null,
-            [new FinanceInvoiceLineInput("Court rental", InvoiceLineType.Charge, 1m, 20m, 0m, 0m)]), CancellationToken.None);
+        var result = await CreateInvoiceHandler()
+            .Handle(
+                new IssueCustomerInvoiceCommand(
+                    "customer",
+                    "payer",
+                    null,
+                    "snapshot",
+                    null,
+                    null,
+                    "USD",
+                    null,
+                    null,
+                    null,
+                    [
+                        new FinanceInvoiceLineInput(
+                            "Court rental",
+                            InvoiceLineType.Charge,
+                            1m,
+                            20m,
+                            0m,
+                            0m
+                        ),
+                    ]
+                ),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
-        await _invoices.DidNotReceive().AddAsync(Arg.Any<CustomerInvoice>(), Arg.Any<CancellationToken>());
+        await _invoices
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CustomerInvoice>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task IssueInvoice_IdempotencyKeyReplay_ReturnsExistingInvoiceIdAndRejectsPayloadMismatch()
+    {
+        var existingInvoice = new CustomerInvoice
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            InvoiceNumber = "INV-100",
+            Status = InvoiceStatus.Issued,
+            CustomerPartyId = _customerId,
+            PayerPartyId = _payerId,
+            CurrencyCode = "USD",
+            SubtotalAmount = 90m,
+            DiscountAmount = 0m,
+            TaxAmount = 0m,
+            TotalAmount = 90m,
+            SourceReference = "idem-inv-key-001",
+        };
+        _invoices
+            .FindAsync(
+                Arg.Any<System.Linq.Expressions.Expression<Func<CustomerInvoice, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([existingInvoice]);
+
+        // Replay with identical facts even when SourceReference is also provided
+        var replayResult = await CreateInvoiceHandler()
+            .Handle(
+                new IssueCustomerInvoiceCommand(
+                    "customer",
+                    "payer",
+                    null,
+                    null,
+                    null,
+                    null,
+                    "USD",
+                    null,
+                    "operator",
+                    "BATCH-2026",
+                    [
+                        new FinanceInvoiceLineInput(
+                            "Court rental",
+                            InvoiceLineType.Charge,
+                            1m,
+                            90m,
+                            0m,
+                            0m
+                        ),
+                    ],
+                    IdempotencyKey: "idem-inv-key-001"
+                ),
+                CancellationToken.None
+            );
+
+        replayResult.IsSuccess.Should().BeTrue();
+        replayResult.Value.Should().Be($"encrypted-{existingInvoice.Id}");
+        await _invoices
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CustomerInvoice>(), Arg.Any<CancellationToken>());
+
+        // Replay with mismatched total amount returns OperationConflict
+        var mismatchResult = await CreateInvoiceHandler()
+            .Handle(
+                new IssueCustomerInvoiceCommand(
+                    "customer",
+                    "payer",
+                    null,
+                    null,
+                    null,
+                    null,
+                    "USD",
+                    null,
+                    "operator",
+                    "BATCH-2026",
+                    [
+                        new FinanceInvoiceLineInput(
+                            "Court rental",
+                            InvoiceLineType.Charge,
+                            1m,
+                            120m,
+                            0m,
+                            0m
+                        ),
+                    ],
+                    IdempotencyKey: "idem-inv-key-001"
+                ),
+                CancellationToken.None
+            );
+
+        mismatchResult.IsFailure.Should().BeTrue();
+        mismatchResult.Error.Code.Should().Be(ErrorCodes.OperationConflict);
     }
 
     [Fact]
@@ -169,52 +437,65 @@ public sealed class FinanceCommandHandlersTests
             Reason = "cash desk",
             RecordedAtUtc = DateTime.UtcNow,
         };
-        _payments.GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>()).Returns(existing);
+        _payments
+            .GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>())
+            .Returns(existing);
 
-        var result = await CreatePaymentHandler().Handle(ValidPaymentCommand(), CancellationToken.None);
+        var result = await CreatePaymentHandler()
+            .Handle(ValidPaymentCommand(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.WasIdempotentReplay.Should().BeTrue();
         result.Value.Id.Should().Be($"encrypted-{existing.Id}");
-        await _payments.DidNotReceive().AddAsync(Arg.Any<RecordedPayment>(), Arg.Any<CancellationToken>());
+        await _payments
+            .DidNotReceive()
+            .AddAsync(Arg.Any<RecordedPayment>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task RecordPayment_ReusedKeyWithDifferentFactsIsRejected()
     {
-        _payments.GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>()).Returns(new RecordedPayment
-        {
-            Id = Guid.NewGuid(),
-            TenantId = _tenantId,
-            PaymentNumber = "PAY-1",
-            CurrencyCode = "USD",
-            Amount = 49m,
-            Method = PaymentMethod.Cash,
-            PayerPartyId = _payerId,
-            IdempotencyKey = "payment-key",
-            ExternalReference = "receipt",
-            Reason = "cash desk",
-            RecordedAtUtc = DateTime.UtcNow,
-        });
+        _payments
+            .GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>())
+            .Returns(
+                new RecordedPayment
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = _tenantId,
+                    PaymentNumber = "PAY-1",
+                    CurrencyCode = "USD",
+                    Amount = 49m,
+                    Method = PaymentMethod.Cash,
+                    PayerPartyId = _payerId,
+                    IdempotencyKey = "payment-key",
+                    ExternalReference = "receipt",
+                    Reason = "cash desk",
+                    RecordedAtUtc = DateTime.UtcNow,
+                }
+            );
 
-        var result = await CreatePaymentHandler().Handle(ValidPaymentCommand(), CancellationToken.None);
+        var result = await CreatePaymentHandler()
+            .Handle(ValidPaymentCommand(), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
-        await _payments.DidNotReceive().AddAsync(Arg.Any<RecordedPayment>(), Arg.Any<CancellationToken>());
+        await _payments
+            .DidNotReceive()
+            .AddAsync(Arg.Any<RecordedPayment>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task RecordPayment_RejectsAmountThatWouldBeRoundedByFinanceStorage()
     {
-        var result = await CreatePaymentHandler().Handle(
-            ValidPaymentCommand() with { Amount = 12.34567m }, CancellationToken.None);
+        var result = await CreatePaymentHandler()
+            .Handle(ValidPaymentCommand() with { Amount = 12.34567m }, CancellationToken.None);
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
-        await _payments.DidNotReceive().GetByIdempotencyKeyAsync(
-            Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _payments
+            .DidNotReceive()
+            .GetByIdempotencyKeyAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -234,33 +515,53 @@ public sealed class FinanceCommandHandlersTests
             Reason = "cash desk",
             RecordedAtUtc = DateTime.UtcNow,
         };
-        var uniqueViolation = new DbUpdateException("Unique payment key was committed by a concurrent request.");
-        _payments.GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>())
+        var uniqueViolation = new DbUpdateException(
+            "Unique payment key was committed by a concurrent request."
+        );
+        _payments
+            .GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>())
             .Returns((RecordedPayment?)null, winner);
-        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.RecordedPaymentIdempotencyKey).Returns(true);
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+        _unitOfWork
+            .IsUniqueConstraintViolation(
+                uniqueViolation,
+                FinanceUniqueConstraint.RecordedPaymentIdempotencyKey
+            )
+            .Returns(true);
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromException<int>(uniqueViolation));
 
-        var result = await CreatePaymentHandler().Handle(ValidPaymentCommand(), CancellationToken.None);
+        var result = await CreatePaymentHandler()
+            .Handle(ValidPaymentCommand(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.WasIdempotentReplay.Should().BeTrue();
         result.Value.Id.Should().Be($"encrypted-{winner.Id}");
         _unitOfWork.Received(1).DiscardTrackedChangesAfterFailedSave();
-        await _payments.Received(2).GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>());
+        await _payments
+            .Received(2)
+            .GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task RecordPayment_UnknownPersistenceFailurePropagatesAfterDiscardingFailedTrackedPayment()
     {
         var persistenceFailure = new DbUpdateException("Unclassified persistence failure.");
-        _payments.GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>())
+        _payments
+            .GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>())
             .Returns((RecordedPayment?)null);
-        _unitOfWork.IsUniqueConstraintViolation(persistenceFailure, FinanceUniqueConstraint.RecordedPaymentIdempotencyKey).Returns(false);
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+        _unitOfWork
+            .IsUniqueConstraintViolation(
+                persistenceFailure,
+                FinanceUniqueConstraint.RecordedPaymentIdempotencyKey
+            )
+            .Returns(false);
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromException<int>(persistenceFailure));
 
-        var act = () => CreatePaymentHandler().Handle(ValidPaymentCommand(), CancellationToken.None);
+        var act = () =>
+            CreatePaymentHandler().Handle(ValidPaymentCommand(), CancellationToken.None);
 
         await act.Should().ThrowAsync<DbUpdateException>();
         _unitOfWork.Received(1).DiscardTrackedChangesAfterFailedSave();
@@ -270,18 +571,30 @@ public sealed class FinanceCommandHandlersTests
     public async Task RecordPayment_UniqueViolationWithoutIdempotencyWinnerPropagatesOriginalFailure()
     {
         var uniqueViolation = new DbUpdateException("An unrelated unique constraint was violated.");
-        _payments.GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>())
+        _payments
+            .GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>())
             .Returns((RecordedPayment?)null);
-        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.RecordedPaymentIdempotencyKey).Returns(true);
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+        _unitOfWork
+            .IsUniqueConstraintViolation(
+                uniqueViolation,
+                FinanceUniqueConstraint.RecordedPaymentIdempotencyKey
+            )
+            .Returns(true);
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromException<int>(uniqueViolation));
 
-        var act = () => CreatePaymentHandler().Handle(ValidPaymentCommand(), CancellationToken.None);
+        var act = () =>
+            CreatePaymentHandler().Handle(ValidPaymentCommand(), CancellationToken.None);
 
-        var thrown = await act.Should().ThrowAsync<DbUpdateException>().WithMessage(uniqueViolation.Message);
+        var thrown = await act.Should()
+            .ThrowAsync<DbUpdateException>()
+            .WithMessage(uniqueViolation.Message);
         thrown.Which.Should().BeSameAs(uniqueViolation);
         _unitOfWork.Received(1).DiscardTrackedChangesAfterFailedSave();
-        await _payments.Received(2).GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>());
+        await _payments
+            .Received(2)
+            .GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -302,18 +615,28 @@ public sealed class FinanceCommandHandlersTests
             RecordedAtUtc = DateTime.UtcNow,
         };
         var uniqueViolation = new DbUpdateException("A competing payment won the idempotency key.");
-        _payments.GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>())
+        _payments
+            .GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>())
             .Returns((RecordedPayment?)null, winner);
-        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.RecordedPaymentIdempotencyKey).Returns(true);
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+        _unitOfWork
+            .IsUniqueConstraintViolation(
+                uniqueViolation,
+                FinanceUniqueConstraint.RecordedPaymentIdempotencyKey
+            )
+            .Returns(true);
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromException<int>(uniqueViolation));
 
-        var result = await CreatePaymentHandler().Handle(ValidPaymentCommand(), CancellationToken.None);
+        var result = await CreatePaymentHandler()
+            .Handle(ValidPaymentCommand(), CancellationToken.None);
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
         _unitOfWork.Received(1).DiscardTrackedChangesAfterFailedSave();
-        await _payments.Received(2).GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>());
+        await _payments
+            .Received(2)
+            .GetByIdempotencyKeyAsync("payment-key", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -336,20 +659,30 @@ public sealed class FinanceCommandHandlersTests
     {
         _ids.TryDecrypt("resource").Returns(Guid.NewGuid());
 
-        var result = await CreatePaymentHandler().Handle(
-            ValidPaymentCommand() with { SchedulableResourceId = "resource" }, CancellationToken.None);
+        var result = await CreatePaymentHandler()
+            .Handle(
+                ValidPaymentCommand() with
+                {
+                    SchedulableResourceId = "resource",
+                },
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Required);
-        await _payments.DidNotReceive().AddAsync(Arg.Any<RecordedPayment>(), Arg.Any<CancellationToken>());
+        await _payments
+            .DidNotReceive()
+            .AddAsync(Arg.Any<RecordedPayment>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task AllocatePayment_RejectsAmountThatWouldBeRoundedByFinanceStorage()
     {
-        var result = await CreateAllocationHandler().Handle(
-            new AllocatePaymentCommand("payment", "invoice", 12.34567m, "allocation-key"),
-            CancellationToken.None);
+        var result = await CreateAllocationHandler()
+            .Handle(
+                new AllocatePaymentCommand("payment", "invoice", 12.34567m, "allocation-key"),
+                CancellationToken.None
+            );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
@@ -391,10 +724,16 @@ public sealed class FinanceCommandHandlersTests
         _invoices.GetByIdAsync(invoiceId, Arg.Any<CancellationToken>()).Returns(invoice);
 
         PaymentAllocation? captured = null;
-        await _allocations.AddAsync(Arg.Do<PaymentAllocation>(allocation => captured = allocation), Arg.Any<CancellationToken>());
+        await _allocations.AddAsync(
+            Arg.Do<PaymentAllocation>(allocation => captured = allocation),
+            Arg.Any<CancellationToken>()
+        );
 
-        var result = await CreateAllocationHandler().Handle(
-            new AllocatePaymentCommand("payment", "invoice", 40m, "allocation-key"), CancellationToken.None);
+        var result = await CreateAllocationHandler()
+            .Handle(
+                new AllocatePaymentCommand("payment", "invoice", 40m, "allocation-key"),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeTrue();
         payment.AllocatedAmount.Should().Be(40m);
@@ -414,34 +753,43 @@ public sealed class FinanceCommandHandlersTests
     [InlineData(41, false)]
     public async Task AllocatePayment_ResolvesConcurrentSameKeyWinnerAfterConcurrencyConflict(
         int attemptedAmount,
-        bool expectedReplay)
+        bool expectedReplay
+    )
     {
         var paymentId = Guid.NewGuid();
         var invoiceId = Guid.NewGuid();
         _ids.TryDecrypt("payment").Returns(paymentId);
         _ids.TryDecrypt("invoice").Returns(invoiceId);
-        _payments.GetByIdAsync(paymentId, Arg.Any<CancellationToken>()).Returns(new RecordedPayment
-        {
-            Id = paymentId,
-            TenantId = _tenantId,
-            PaymentNumber = "PAY-1",
-            CurrencyCode = "USD",
-            Amount = 100m,
-            PayerPartyId = _payerId,
-            IdempotencyKey = "origin",
-            RecordedAtUtc = DateTime.UtcNow,
-        });
-        _invoices.GetByIdAsync(invoiceId, Arg.Any<CancellationToken>()).Returns(new CustomerInvoice
-        {
-            Id = invoiceId,
-            TenantId = _tenantId,
-            InvoiceNumber = "INV-1",
-            CurrencyCode = "USD",
-            TotalAmount = 100m,
-            CustomerPartyId = _customerId,
-            PayerPartyId = _payerId,
-            IssuedAtUtc = DateTime.UtcNow,
-        });
+        _payments
+            .GetByIdAsync(paymentId, Arg.Any<CancellationToken>())
+            .Returns(
+                new RecordedPayment
+                {
+                    Id = paymentId,
+                    TenantId = _tenantId,
+                    PaymentNumber = "PAY-1",
+                    CurrencyCode = "USD",
+                    Amount = 100m,
+                    PayerPartyId = _payerId,
+                    IdempotencyKey = "origin",
+                    RecordedAtUtc = DateTime.UtcNow,
+                }
+            );
+        _invoices
+            .GetByIdAsync(invoiceId, Arg.Any<CancellationToken>())
+            .Returns(
+                new CustomerInvoice
+                {
+                    Id = invoiceId,
+                    TenantId = _tenantId,
+                    InvoiceNumber = "INV-1",
+                    CurrencyCode = "USD",
+                    TotalAmount = 100m,
+                    CustomerPartyId = _customerId,
+                    PayerPartyId = _payerId,
+                    IssuedAtUtc = DateTime.UtcNow,
+                }
+            );
 
         var winner = new PaymentAllocation
         {
@@ -453,14 +801,22 @@ public sealed class FinanceCommandHandlersTests
             AllocatedAtUtc = DateTime.UtcNow,
             IdempotencyKey = "allocation-key",
         };
-        _allocations.GetByIdempotencyKeyAsync("allocation-key", Arg.Any<CancellationToken>())
+        _allocations
+            .GetByIdempotencyKeyAsync("allocation-key", Arg.Any<CancellationToken>())
             .Returns((PaymentAllocation?)null, winner);
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromException<int>(new DbUpdateConcurrencyException("Concurrent winner committed.")));
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ =>
+                Task.FromException<int>(
+                    new DbUpdateConcurrencyException("Concurrent winner committed.")
+                )
+            );
 
-        var result = await CreateAllocationHandler().Handle(
-            new AllocatePaymentCommand("payment", "invoice", attemptedAmount, "allocation-key"),
-            CancellationToken.None);
+        var result = await CreateAllocationHandler()
+            .Handle(
+                new AllocatePaymentCommand("payment", "invoice", attemptedAmount, "allocation-key"),
+                CancellationToken.None
+            );
 
         if (expectedReplay)
         {
@@ -474,7 +830,9 @@ public sealed class FinanceCommandHandlersTests
             result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
         }
 
-        await _allocations.Received(2).GetByIdempotencyKeyAsync("allocation-key", Arg.Any<CancellationToken>());
+        await _allocations
+            .Received(2)
+            .GetByIdempotencyKeyAsync("allocation-key", Arg.Any<CancellationToken>());
         _unitOfWork.Received(1).DiscardTrackedChangesAfterFailedSave();
     }
 
@@ -485,35 +843,48 @@ public sealed class FinanceCommandHandlersTests
         var invoiceId = Guid.NewGuid();
         _ids.TryDecrypt("payment").Returns(paymentId);
         _ids.TryDecrypt("invoice").Returns(invoiceId);
-        _payments.GetByIdAsync(paymentId, Arg.Any<CancellationToken>()).Returns(new RecordedPayment
-        {
-            Id = paymentId,
-            TenantId = _tenantId,
-            PaymentNumber = "PAY-1",
-            CurrencyCode = "USD",
-            Amount = 10m,
-            PayerPartyId = _payerId,
-            IdempotencyKey = "origin",
-            RecordedAtUtc = DateTime.UtcNow,
-        });
-        _invoices.GetByIdAsync(invoiceId, Arg.Any<CancellationToken>()).Returns(new CustomerInvoice
-        {
-            Id = invoiceId,
-            TenantId = _tenantId,
-            InvoiceNumber = "INV-1",
-            CurrencyCode = "USD",
-            TotalAmount = 100m,
-            CustomerPartyId = _customerId,
-            PayerPartyId = _payerId,
-            IssuedAtUtc = DateTime.UtcNow,
-        });
+        _payments
+            .GetByIdAsync(paymentId, Arg.Any<CancellationToken>())
+            .Returns(
+                new RecordedPayment
+                {
+                    Id = paymentId,
+                    TenantId = _tenantId,
+                    PaymentNumber = "PAY-1",
+                    CurrencyCode = "USD",
+                    Amount = 10m,
+                    PayerPartyId = _payerId,
+                    IdempotencyKey = "origin",
+                    RecordedAtUtc = DateTime.UtcNow,
+                }
+            );
+        _invoices
+            .GetByIdAsync(invoiceId, Arg.Any<CancellationToken>())
+            .Returns(
+                new CustomerInvoice
+                {
+                    Id = invoiceId,
+                    TenantId = _tenantId,
+                    InvoiceNumber = "INV-1",
+                    CurrencyCode = "USD",
+                    TotalAmount = 100m,
+                    CustomerPartyId = _customerId,
+                    PayerPartyId = _payerId,
+                    IssuedAtUtc = DateTime.UtcNow,
+                }
+            );
 
-        var result = await CreateAllocationHandler().Handle(
-            new AllocatePaymentCommand("payment", "invoice", 20m, "allocation-key"), CancellationToken.None);
+        var result = await CreateAllocationHandler()
+            .Handle(
+                new AllocatePaymentCommand("payment", "invoice", 20m, "allocation-key"),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
-        await _allocations.DidNotReceive().AddAsync(Arg.Any<PaymentAllocation>(), Arg.Any<CancellationToken>());
+        await _allocations
+            .DidNotReceive()
+            .AddAsync(Arg.Any<PaymentAllocation>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -522,23 +893,33 @@ public sealed class FinanceCommandHandlersTests
     {
         var paymentId = Guid.NewGuid();
         _ids.TryDecrypt("payment").Returns(paymentId);
-        _payments.GetByIdAsync(paymentId, Arg.Any<CancellationToken>()).Returns(new RecordedPayment
-        {
-            Id = paymentId,
-            TenantId = _tenantId,
-            PaymentNumber = "PAY-1",
-            CurrencyCode = "USD",
-            Amount = 50m,
-            PayerPartyId = _payerId,
-            IdempotencyKey = "origin",
-            RecordedAtUtc = DateTime.UtcNow,
-        });
+        _payments
+            .GetByIdAsync(paymentId, Arg.Any<CancellationToken>())
+            .Returns(
+                new RecordedPayment
+                {
+                    Id = paymentId,
+                    TenantId = _tenantId,
+                    PaymentNumber = "PAY-1",
+                    CurrencyCode = "USD",
+                    Amount = 50m,
+                    PayerPartyId = _payerId,
+                    IdempotencyKey = "origin",
+                    RecordedAtUtc = DateTime.UtcNow,
+                }
+            );
 
         PaymentReceipt? captured = null;
-        await _receipts.AddAsync(Arg.Do<PaymentReceipt>(receipt => captured = receipt), Arg.Any<CancellationToken>());
+        await _receipts.AddAsync(
+            Arg.Do<PaymentReceipt>(receipt => captured = receipt),
+            Arg.Any<CancellationToken>()
+        );
 
-        var result = await CreateReceiptHandler().Handle(
-            new IssuePaymentReceiptCommand("payment", "receipt-key", "cash acknowledgement"), CancellationToken.None);
+        var result = await CreateReceiptHandler()
+            .Handle(
+                new IssuePaymentReceiptCommand("payment", "receipt-key", "cash acknowledgement"),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeTrue();
         captured.Should().NotBeNull();
@@ -546,14 +927,22 @@ public sealed class FinanceCommandHandlersTests
         captured.IdempotencyKey.Should().Be("receipt-key");
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
 
-        _receipts.GetByIdempotencyKeyAsync("receipt-key", Arg.Any<CancellationToken>()).Returns(captured);
-        var replay = await CreateReceiptHandler().Handle(
-            new IssuePaymentReceiptCommand("payment", "receipt-key", "cash acknowledgement"), CancellationToken.None);
+        _receipts
+            .GetByIdempotencyKeyAsync("receipt-key", Arg.Any<CancellationToken>())
+            .Returns(captured);
+        var replay = await CreateReceiptHandler()
+            .Handle(
+                new IssuePaymentReceiptCommand("payment", "receipt-key", "cash acknowledgement"),
+                CancellationToken.None
+            );
         replay.IsSuccess.Should().BeTrue();
         replay.Value.WasIdempotentReplay.Should().BeTrue();
 
-        var changedPayload = await CreateReceiptHandler().Handle(
-            new IssuePaymentReceiptCommand("payment", "receipt-key", "different notes"), CancellationToken.None);
+        var changedPayload = await CreateReceiptHandler()
+            .Handle(
+                new IssuePaymentReceiptCommand("payment", "receipt-key", "different notes"),
+                CancellationToken.None
+            );
         changedPayload.IsSuccess.Should().BeFalse();
         changedPayload.Error.Code.Should().Be(ErrorCodes.OperationConflict);
     }
@@ -563,29 +952,51 @@ public sealed class FinanceCommandHandlersTests
     {
         var paymentId = Guid.NewGuid();
         _ids.TryDecrypt("payment").Returns(paymentId);
-        _payments.GetByIdAsync(paymentId, Arg.Any<CancellationToken>()).Returns(new RecordedPayment
-        {
-            Id = paymentId,
-            TenantId = _tenantId,
-            PaymentNumber = "PAY-1",
-            CurrencyCode = "USD",
-            Amount = 50m,
-            PayerPartyId = _payerId,
-            IdempotencyKey = "origin",
-            RecordedAtUtc = DateTime.UtcNow,
-        });
-        _receipts.GetByIdempotencyKeyAsync("receipt-key", Arg.Any<CancellationToken>())
+        _payments
+            .GetByIdAsync(paymentId, Arg.Any<CancellationToken>())
+            .Returns(
+                new RecordedPayment
+                {
+                    Id = paymentId,
+                    TenantId = _tenantId,
+                    PaymentNumber = "PAY-1",
+                    CurrencyCode = "USD",
+                    Amount = 50m,
+                    PayerPartyId = _payerId,
+                    IdempotencyKey = "origin",
+                    RecordedAtUtc = DateTime.UtcNow,
+                }
+            );
+        _receipts
+            .GetByIdempotencyKeyAsync("receipt-key", Arg.Any<CancellationToken>())
             .Returns((PaymentReceipt?)null);
-        var uniqueViolation = new DbUpdateException("An unrelated receipt-number constraint was violated.");
-        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.PaymentReceiptIdempotencyKey).Returns(false);
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+        var uniqueViolation = new DbUpdateException(
+            "An unrelated receipt-number constraint was violated."
+        );
+        _unitOfWork
+            .IsUniqueConstraintViolation(
+                uniqueViolation,
+                FinanceUniqueConstraint.PaymentReceiptIdempotencyKey
+            )
+            .Returns(false);
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromException<int>(uniqueViolation));
 
-        var act = () => CreateReceiptHandler().Handle(
-            new IssuePaymentReceiptCommand("payment", "receipt-key", "cash acknowledgement"),
-            CancellationToken.None);
+        var act = () =>
+            CreateReceiptHandler()
+                .Handle(
+                    new IssuePaymentReceiptCommand(
+                        "payment",
+                        "receipt-key",
+                        "cash acknowledgement"
+                    ),
+                    CancellationToken.None
+                );
 
-        var thrown = await act.Should().ThrowAsync<DbUpdateException>().WithMessage(uniqueViolation.Message);
+        var thrown = await act.Should()
+            .ThrowAsync<DbUpdateException>()
+            .WithMessage(uniqueViolation.Message);
         thrown.Which.Should().BeSameAs(uniqueViolation);
         _unitOfWork.Received(1).DiscardTrackedChangesAfterFailedSave();
     }
@@ -595,21 +1006,26 @@ public sealed class FinanceCommandHandlersTests
     [InlineData("changed notes", false)]
     public async Task IssueReceipt_UniqueViolationWithWinnerReplaysOnlyMatchingPayload(
         string winningNotes,
-        bool expectedReplay)
+        bool expectedReplay
+    )
     {
         var paymentId = Guid.NewGuid();
         _ids.TryDecrypt("payment").Returns(paymentId);
-        _payments.GetByIdAsync(paymentId, Arg.Any<CancellationToken>()).Returns(new RecordedPayment
-        {
-            Id = paymentId,
-            TenantId = _tenantId,
-            PaymentNumber = "PAY-1",
-            CurrencyCode = "USD",
-            Amount = 50m,
-            PayerPartyId = _payerId,
-            IdempotencyKey = "origin",
-            RecordedAtUtc = DateTime.UtcNow,
-        });
+        _payments
+            .GetByIdAsync(paymentId, Arg.Any<CancellationToken>())
+            .Returns(
+                new RecordedPayment
+                {
+                    Id = paymentId,
+                    TenantId = _tenantId,
+                    PaymentNumber = "PAY-1",
+                    CurrencyCode = "USD",
+                    Amount = 50m,
+                    PayerPartyId = _payerId,
+                    IdempotencyKey = "origin",
+                    RecordedAtUtc = DateTime.UtcNow,
+                }
+            );
         var winner = new PaymentReceipt
         {
             Id = Guid.NewGuid(),
@@ -621,15 +1037,24 @@ public sealed class FinanceCommandHandlersTests
             AcknowledgementNotes = winningNotes,
         };
         var uniqueViolation = new DbUpdateException("A competing receipt won the idempotency key.");
-        _receipts.GetByIdempotencyKeyAsync("receipt-key", Arg.Any<CancellationToken>())
+        _receipts
+            .GetByIdempotencyKeyAsync("receipt-key", Arg.Any<CancellationToken>())
             .Returns((PaymentReceipt?)null, winner);
-        _unitOfWork.IsUniqueConstraintViolation(uniqueViolation, FinanceUniqueConstraint.PaymentReceiptIdempotencyKey).Returns(true);
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+        _unitOfWork
+            .IsUniqueConstraintViolation(
+                uniqueViolation,
+                FinanceUniqueConstraint.PaymentReceiptIdempotencyKey
+            )
+            .Returns(true);
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromException<int>(uniqueViolation));
 
-        var result = await CreateReceiptHandler().Handle(
-            new IssuePaymentReceiptCommand("payment", "receipt-key", "cash acknowledgement"),
-            CancellationToken.None);
+        var result = await CreateReceiptHandler()
+            .Handle(
+                new IssuePaymentReceiptCommand("payment", "receipt-key", "cash acknowledgement"),
+                CancellationToken.None
+            );
 
         if (expectedReplay)
         {
@@ -644,15 +1069,26 @@ public sealed class FinanceCommandHandlersTests
         }
 
         _unitOfWork.Received(1).DiscardTrackedChangesAfterFailedSave();
-        await _receipts.Received(2).GetByIdempotencyKeyAsync("receipt-key", Arg.Any<CancellationToken>());
+        await _receipts
+            .Received(2)
+            .GetByIdempotencyKeyAsync("receipt-key", Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Refund_RejectsAmountThatWouldBeRoundedByFinanceStorage()
     {
-        var result = await CreateRefundHandler().Handle(
-            new RefundPaymentCommand("payment", "invoice", 12.34567m, "refund-key", "reason", null),
-            CancellationToken.None);
+        var result = await CreateRefundHandler()
+            .Handle(
+                new RefundPaymentCommand(
+                    "payment",
+                    "invoice",
+                    12.34567m,
+                    "refund-key",
+                    "reason",
+                    null
+                ),
+                CancellationToken.None
+            );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
@@ -694,15 +1130,31 @@ public sealed class FinanceCommandHandlersTests
         };
         _payments.GetByIdAsync(paymentId, Arg.Any<CancellationToken>()).Returns(payment);
         _invoices.GetByIdAsync(invoiceId, Arg.Any<CancellationToken>()).Returns(invoice);
-        _allocations.GetTotalByPaymentAndInvoiceAsync(paymentId, invoiceId, Arg.Any<CancellationToken>()).Returns(100m);
-        _refunds.GetTotalByPaymentAndInvoiceAsync(paymentId, invoiceId, Arg.Any<CancellationToken>()).Returns(0m);
+        _allocations
+            .GetTotalByPaymentAndInvoiceAsync(paymentId, invoiceId, Arg.Any<CancellationToken>())
+            .Returns(100m);
+        _refunds
+            .GetTotalByPaymentAndInvoiceAsync(paymentId, invoiceId, Arg.Any<CancellationToken>())
+            .Returns(0m);
 
         PaymentRefund? captured = null;
-        await _refunds.AddAsync(Arg.Do<PaymentRefund>(refund => captured = refund), Arg.Any<CancellationToken>());
+        await _refunds.AddAsync(
+            Arg.Do<PaymentRefund>(refund => captured = refund),
+            Arg.Any<CancellationToken>()
+        );
 
-        var result = await CreateRefundHandler().Handle(
-            new RefundPaymentCommand("payment", "invoice", 40m, "refund-key", "Service not delivered", "bank-ref"),
-            CancellationToken.None);
+        var result = await CreateRefundHandler()
+            .Handle(
+                new RefundPaymentCommand(
+                    "payment",
+                    "invoice",
+                    40m,
+                    "refund-key",
+                    "Service not delivered",
+                    "bank-ref"
+                ),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeTrue();
         captured.Should().NotBeNull();
@@ -722,41 +1174,52 @@ public sealed class FinanceCommandHandlersTests
     public async Task Refund_ResolvesConcurrentSameKeyWinnerAfterConcurrencyFailure(
         int attemptedAmount,
         bool winnerExists,
-        bool expectedReplay)
+        bool expectedReplay
+    )
     {
         var paymentId = Guid.NewGuid();
         var invoiceId = Guid.NewGuid();
         _ids.TryDecrypt("payment").Returns(paymentId);
         _ids.TryDecrypt("invoice").Returns(invoiceId);
-        _payments.GetByIdAsync(paymentId, Arg.Any<CancellationToken>()).Returns(new RecordedPayment
-        {
-            Id = paymentId,
-            TenantId = _tenantId,
-            PaymentNumber = "PAY-1",
-            CurrencyCode = "USD",
-            Amount = 100m,
-            AllocatedAmount = 100m,
-            Status = PaymentStatus.Allocated,
-            PayerPartyId = _payerId,
-            IdempotencyKey = "origin",
-            RecordedAtUtc = DateTime.UtcNow,
-        });
-        _invoices.GetByIdAsync(invoiceId, Arg.Any<CancellationToken>()).Returns(new CustomerInvoice
-        {
-            Id = invoiceId,
-            TenantId = _tenantId,
-            InvoiceNumber = "INV-1",
-            CurrencyCode = "USD",
-            TotalAmount = 100m,
-            PaidAmount = 100m,
-            Status = InvoiceStatus.Paid,
-            CustomerPartyId = _customerId,
-            PayerPartyId = _payerId,
-            IssuedAtUtc = DateTime.UtcNow,
-        });
-        _allocations.GetTotalByPaymentAndInvoiceAsync(paymentId, invoiceId, Arg.Any<CancellationToken>())
+        _payments
+            .GetByIdAsync(paymentId, Arg.Any<CancellationToken>())
+            .Returns(
+                new RecordedPayment
+                {
+                    Id = paymentId,
+                    TenantId = _tenantId,
+                    PaymentNumber = "PAY-1",
+                    CurrencyCode = "USD",
+                    Amount = 100m,
+                    AllocatedAmount = 100m,
+                    Status = PaymentStatus.Allocated,
+                    PayerPartyId = _payerId,
+                    IdempotencyKey = "origin",
+                    RecordedAtUtc = DateTime.UtcNow,
+                }
+            );
+        _invoices
+            .GetByIdAsync(invoiceId, Arg.Any<CancellationToken>())
+            .Returns(
+                new CustomerInvoice
+                {
+                    Id = invoiceId,
+                    TenantId = _tenantId,
+                    InvoiceNumber = "INV-1",
+                    CurrencyCode = "USD",
+                    TotalAmount = 100m,
+                    PaidAmount = 100m,
+                    Status = InvoiceStatus.Paid,
+                    CustomerPartyId = _customerId,
+                    PayerPartyId = _payerId,
+                    IssuedAtUtc = DateTime.UtcNow,
+                }
+            );
+        _allocations
+            .GetTotalByPaymentAndInvoiceAsync(paymentId, invoiceId, Arg.Any<CancellationToken>())
             .Returns(100m);
-        _refunds.GetTotalByPaymentAndInvoiceAsync(paymentId, invoiceId, Arg.Any<CancellationToken>())
+        _refunds
+            .GetTotalByPaymentAndInvoiceAsync(paymentId, invoiceId, Arg.Any<CancellationToken>())
             .Returns(0m);
         var winner = new PaymentRefund
         {
@@ -773,21 +1236,34 @@ public sealed class FinanceCommandHandlersTests
         };
         if (winnerExists)
         {
-            _refunds.GetByIdempotencyKeyAsync("refund-key", Arg.Any<CancellationToken>())
+            _refunds
+                .GetByIdempotencyKeyAsync("refund-key", Arg.Any<CancellationToken>())
                 .Returns((PaymentRefund?)null, winner);
         }
         else
         {
-            _refunds.GetByIdempotencyKeyAsync("refund-key", Arg.Any<CancellationToken>())
+            _refunds
+                .GetByIdempotencyKeyAsync("refund-key", Arg.Any<CancellationToken>())
                 .Returns((PaymentRefund?)null);
         }
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromException<int>(new DbUpdateConcurrencyException("Concurrent refund won.")));
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ =>
+                Task.FromException<int>(new DbUpdateConcurrencyException("Concurrent refund won."))
+            );
 
-        var result = await CreateRefundHandler().Handle(
-            new RefundPaymentCommand(
-                "payment", "invoice", attemptedAmount, "refund-key", "Service not delivered", "bank-ref"),
-            CancellationToken.None);
+        var result = await CreateRefundHandler()
+            .Handle(
+                new RefundPaymentCommand(
+                    "payment",
+                    "invoice",
+                    attemptedAmount,
+                    "refund-key",
+                    "Service not delivered",
+                    "bank-ref"
+                ),
+                CancellationToken.None
+            );
 
         if (expectedReplay)
         {
@@ -807,7 +1283,8 @@ public sealed class FinanceCommandHandlersTests
         }
 
         _unitOfWork.Received(1).DiscardTrackedChangesAfterFailedSave();
-        await _refunds.Received(2)
+        await _refunds
+            .Received(2)
             .GetByIdempotencyKeyAsync("refund-key", Arg.Any<CancellationToken>());
     }
 
@@ -818,66 +1295,146 @@ public sealed class FinanceCommandHandlersTests
         var invoiceId = Guid.NewGuid();
         _ids.TryDecrypt("payment").Returns(paymentId);
         _ids.TryDecrypt("invoice").Returns(invoiceId);
-        _payments.GetByIdAsync(paymentId, Arg.Any<CancellationToken>()).Returns(new RecordedPayment
-        {
-            Id = paymentId,
-            TenantId = _tenantId,
-            PaymentNumber = "PAY-1",
-            CurrencyCode = "USD",
-            Amount = 100m,
-            AllocatedAmount = 100m,
-            Status = PaymentStatus.Allocated,
-            PayerPartyId = _payerId,
-            IdempotencyKey = "origin",
-            RecordedAtUtc = DateTime.UtcNow,
-        });
-        _invoices.GetByIdAsync(invoiceId, Arg.Any<CancellationToken>()).Returns(new CustomerInvoice
-        {
-            Id = invoiceId,
-            TenantId = _tenantId,
-            InvoiceNumber = "INV-1",
-            CurrencyCode = "USD",
-            TotalAmount = 100m,
-            PaidAmount = 100m,
-            Status = InvoiceStatus.Paid,
-            CustomerPartyId = _customerId,
-            PayerPartyId = _payerId,
-            IssuedAtUtc = DateTime.UtcNow,
-        });
-        _allocations.GetTotalByPaymentAndInvoiceAsync(paymentId, invoiceId, Arg.Any<CancellationToken>()).Returns(20m);
-        _refunds.GetTotalByPaymentAndInvoiceAsync(paymentId, invoiceId, Arg.Any<CancellationToken>()).Returns(0m);
+        _payments
+            .GetByIdAsync(paymentId, Arg.Any<CancellationToken>())
+            .Returns(
+                new RecordedPayment
+                {
+                    Id = paymentId,
+                    TenantId = _tenantId,
+                    PaymentNumber = "PAY-1",
+                    CurrencyCode = "USD",
+                    Amount = 100m,
+                    AllocatedAmount = 100m,
+                    Status = PaymentStatus.Allocated,
+                    PayerPartyId = _payerId,
+                    IdempotencyKey = "origin",
+                    RecordedAtUtc = DateTime.UtcNow,
+                }
+            );
+        _invoices
+            .GetByIdAsync(invoiceId, Arg.Any<CancellationToken>())
+            .Returns(
+                new CustomerInvoice
+                {
+                    Id = invoiceId,
+                    TenantId = _tenantId,
+                    InvoiceNumber = "INV-1",
+                    CurrencyCode = "USD",
+                    TotalAmount = 100m,
+                    PaidAmount = 100m,
+                    Status = InvoiceStatus.Paid,
+                    CustomerPartyId = _customerId,
+                    PayerPartyId = _payerId,
+                    IssuedAtUtc = DateTime.UtcNow,
+                }
+            );
+        _allocations
+            .GetTotalByPaymentAndInvoiceAsync(paymentId, invoiceId, Arg.Any<CancellationToken>())
+            .Returns(20m);
+        _refunds
+            .GetTotalByPaymentAndInvoiceAsync(paymentId, invoiceId, Arg.Any<CancellationToken>())
+            .Returns(0m);
 
-        var result = await CreateRefundHandler().Handle(
-            new RefundPaymentCommand("payment", "invoice", 40m, "refund-key", "Service not delivered", null),
-            CancellationToken.None);
+        var result = await CreateRefundHandler()
+            .Handle(
+                new RefundPaymentCommand(
+                    "payment",
+                    "invoice",
+                    40m,
+                    "refund-key",
+                    "Service not delivered",
+                    null
+                ),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
-        await _refunds.DidNotReceive().AddAsync(Arg.Any<PaymentRefund>(), Arg.Any<CancellationToken>());
+        await _refunds
+            .DidNotReceive()
+            .AddAsync(Arg.Any<PaymentRefund>(), Arg.Any<CancellationToken>());
     }
 
-    private IssueCustomerInvoiceCommandHandler CreateInvoiceHandler() => new(
-        _invoices, _lines, _unitOfWork, _currentUser, _ids, _parties, _priceSnapshots, ScopeGuard(), _l,
-        Substitute.For<ILogger<IssueCustomerInvoiceCommandHandler>>());
+    private IssueCustomerInvoiceCommandHandler CreateInvoiceHandler() =>
+        new(
+            _invoices,
+            _lines,
+            _unitOfWork,
+            _currentUser,
+            _ids,
+            _parties,
+            _priceSnapshots,
+            ScopeGuard(),
+            _l,
+            Substitute.For<ILogger<IssueCustomerInvoiceCommandHandler>>()
+        );
 
-    private RecordExternalPaymentCommandHandler CreatePaymentHandler() => new(
-        _payments, _unitOfWork, _currentUser, _ids, _parties, ScopeGuard(), _l,
-        Substitute.For<ILogger<RecordExternalPaymentCommandHandler>>());
+    private RecordExternalPaymentCommandHandler CreatePaymentHandler() =>
+        new(
+            _payments,
+            _unitOfWork,
+            _currentUser,
+            _ids,
+            _parties,
+            ScopeGuard(),
+            _l,
+            Substitute.For<ILogger<RecordExternalPaymentCommandHandler>>()
+        );
 
-    private AllocatePaymentCommandHandler CreateAllocationHandler() => new(
-        _payments, _invoices, _allocations, _unitOfWork, _currentUser, _ids, ScopeGuard(), _l,
-        Substitute.For<ILogger<AllocatePaymentCommandHandler>>());
+    private AllocatePaymentCommandHandler CreateAllocationHandler() =>
+        new(
+            _payments,
+            _invoices,
+            _allocations,
+            _unitOfWork,
+            _currentUser,
+            _ids,
+            ScopeGuard(),
+            _l,
+            Substitute.For<ILogger<AllocatePaymentCommandHandler>>()
+        );
 
-    private IssuePaymentReceiptCommandHandler CreateReceiptHandler() => new(
-        _payments, _receipts, _unitOfWork, _currentUser, _ids, ScopeGuard(), _l,
-        Substitute.For<ILogger<IssuePaymentReceiptCommandHandler>>());
+    private IssuePaymentReceiptCommandHandler CreateReceiptHandler() =>
+        new(
+            _payments,
+            _receipts,
+            _unitOfWork,
+            _currentUser,
+            _ids,
+            ScopeGuard(),
+            _l,
+            Substitute.For<ILogger<IssuePaymentReceiptCommandHandler>>()
+        );
 
-    private RefundPaymentCommandHandler CreateRefundHandler() => new(
-        _payments, _invoices, _allocations, _refunds, _unitOfWork, _currentUser, _ids, ScopeGuard(), _l,
-        Substitute.For<ILogger<RefundPaymentCommandHandler>>());
+    private RefundPaymentCommandHandler CreateRefundHandler() =>
+        new(
+            _payments,
+            _invoices,
+            _allocations,
+            _refunds,
+            _unitOfWork,
+            _currentUser,
+            _ids,
+            ScopeGuard(),
+            _l,
+            Substitute.For<ILogger<RefundPaymentCommandHandler>>()
+        );
 
-    private FinanceOperationalScopeGuard ScopeGuard() => new(_currentUser, _profiles, _scopeResolver);
+    private FinanceOperationalScopeGuard ScopeGuard() =>
+        new(_currentUser, _profiles, _scopeResolver);
 
-    private static RecordExternalPaymentCommand ValidPaymentCommand() => new(
-        "payer", null, null, null, PaymentMethod.Cash, "USD", 50m, "payment-key", "receipt", "cash desk");
+    private static RecordExternalPaymentCommand ValidPaymentCommand() =>
+        new(
+            "payer",
+            null,
+            null,
+            null,
+            PaymentMethod.Cash,
+            "USD",
+            50m,
+            "payment-key",
+            "receipt",
+            "cash desk"
+        );
 }

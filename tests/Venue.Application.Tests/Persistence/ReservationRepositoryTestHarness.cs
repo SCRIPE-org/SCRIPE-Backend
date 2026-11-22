@@ -45,8 +45,9 @@ public sealed class ReservationRepositoryTestHarness : IAsyncDisposable
     /// </summary>
     public VenueDbContext CreateContext(Guid tenantId, params IInterceptor[] interceptors)
     {
-        var optionsBuilder = new DbContextOptionsBuilder<TestSqliteVenueDbContext>()
-            .UseSqlite(_connectionString);
+        var optionsBuilder = new DbContextOptionsBuilder<TestSqliteVenueDbContext>().UseSqlite(
+            _connectionString
+        );
         if (interceptors.Length > 0)
             optionsBuilder.AddInterceptors(interceptors);
 
@@ -62,13 +63,15 @@ public sealed class ReservationRepositoryTestHarness : IAsyncDisposable
         return new TestSqliteVenueDbContext(
             options,
             new DatabaseOptions { Provider = "PostgreSql" },
-            currentUser);
+            currentUser
+        );
     }
 
     private sealed class TestSqliteVenueDbContext(
         DbContextOptions<TestSqliteVenueDbContext> options,
         DatabaseOptions dbOptions,
-        ICurrentUser currentUser) : VenueDbContext(options, dbOptions, currentUser)
+        ICurrentUser currentUser
+    ) : VenueDbContext(options, dbOptions, currentUser)
     {
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -79,7 +82,11 @@ public sealed class ReservationRepositoryTestHarness : IAsyncDisposable
                 var rowVersionProp = entity.FindProperty("RowVersion");
                 if (rowVersionProp != null && rowVersionProp.ClrType == typeof(byte[]))
                 {
-                    rowVersionProp.ValueGenerated = Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.Never;
+                    rowVersionProp.ValueGenerated = Microsoft
+                        .EntityFrameworkCore
+                        .Metadata
+                        .ValueGenerated
+                        .Never;
                     rowVersionProp.SetDefaultValue(new byte[] { 1, 0, 0, 0, 0, 0, 0, 0 });
                 }
             }
@@ -132,8 +139,11 @@ public sealed class ReservationRepositoryTestHarness : IAsyncDisposable
             [
                 new AvailabilityWindow
                 {
-                    Id = Guid.NewGuid(), TenantId = tenantId, ResourceId = resourceId,
-                    DayOfWeek = DayOfWeek.Monday, StartLocal = new TimeOnly(9, 0),
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    ResourceId = resourceId,
+                    DayOfWeek = DayOfWeek.Monday,
+                    StartLocal = new TimeOnly(9, 0),
                     EndLocal = new TimeOnly(17, 0),
                 },
             ],
@@ -149,7 +159,8 @@ public sealed class ReservationRepositoryTestHarness : IAsyncDisposable
     public async Task<AvailabilityCalendar?> ReadCalendarAsync(Guid tenantId, Guid calendarId)
     {
         await using var ctx = CreateContext(tenantId);
-        return await ctx.AvailabilityCalendars.AsNoTracking()
+        return await ctx
+            .AvailabilityCalendars.AsNoTracking()
             .Include(c => c.Windows)
             .FirstOrDefaultAsync(c => c.Id == calendarId);
     }
@@ -166,7 +177,8 @@ public sealed class ReservationRepositoryTestHarness : IAsyncDisposable
         DateTime endUtc,
         ReservationStatus status,
         int quantity = 1,
-        string? reservationNumber = null)
+        string? reservationNumber = null
+    )
     {
         await using var ctx = CreateContext(tenantId);
 
@@ -204,7 +216,8 @@ public sealed class ReservationRepositoryTestHarness : IAsyncDisposable
         Guid tenantId,
         Guid reservationId,
         BookingHoldStatus status,
-        DateTime? expiresAtUtc = null)
+        DateTime? expiresAtUtc = null
+    )
     {
         await using var ctx = CreateContext(tenantId);
 
@@ -235,7 +248,8 @@ public sealed class ReservationRepositoryTestHarness : IAsyncDisposable
         Guid tenantId,
         Guid reservationId,
         string transitionCode,
-        DateTime createdAtUtc)
+        DateTime createdAtUtc
+    )
     {
         Guid id;
         await using (var ctx = CreateContext(tenantId))
@@ -258,8 +272,8 @@ public sealed class ReservationRepositoryTestHarness : IAsyncDisposable
 
         await using (var ctx = CreateContext(tenantId))
         {
-            await ctx.BookingStatusHistories
-                .Where(h => h.Id == id)
+            await ctx
+                .BookingStatusHistories.Where(h => h.Id == id)
                 .ExecuteUpdateAsync(s => s.SetProperty(h => h.CreatedAt, createdAtUtc));
         }
     }
@@ -273,26 +287,54 @@ public sealed class ReservationRepositoryTestHarness : IAsyncDisposable
     public async Task<Reservation?> ReadReservationAsync(Guid tenantId, Guid reservationId)
     {
         await using var ctx = CreateContext(tenantId);
-        return await ctx.Reservations.AsNoTracking().FirstOrDefaultAsync(r => r.Id == reservationId);
+        return await ctx
+            .Reservations.AsNoTracking()
+            .FirstOrDefaultAsync(r => r.Id == reservationId);
     }
 
     /// <summary>Shortest legal path from Draft to <paramref name="status"/>, per Decision Register D-01.</summary>
-    private static ReservationStatus[] PathTo(ReservationStatus status) => status switch
-    {
-        ReservationStatus.Draft => [],
-        ReservationStatus.Requested => [ReservationStatus.Requested],
-        ReservationStatus.Held => [ReservationStatus.Held],
-        ReservationStatus.PendingApproval => [ReservationStatus.Held, ReservationStatus.PendingApproval],
-        ReservationStatus.Confirmed => [ReservationStatus.Held, ReservationStatus.Confirmed],
-        ReservationStatus.CheckedIn => [ReservationStatus.Held, ReservationStatus.Confirmed, ReservationStatus.CheckedIn],
-        ReservationStatus.Completed => [ReservationStatus.Held, ReservationStatus.Confirmed, ReservationStatus.CheckedIn, ReservationStatus.Completed],
-        ReservationStatus.PartiallyFulfilled => [ReservationStatus.Held, ReservationStatus.Confirmed, ReservationStatus.PartiallyFulfilled],
-        ReservationStatus.NoShow => [ReservationStatus.Held, ReservationStatus.Confirmed, ReservationStatus.NoShow],
-        ReservationStatus.Cancelled => [ReservationStatus.Cancelled],
-        ReservationStatus.Rejected => [ReservationStatus.Requested, ReservationStatus.Rejected],
-        ReservationStatus.Expired => [ReservationStatus.Held, ReservationStatus.Expired],
-        _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Unmapped status."),
-    };
+    private static ReservationStatus[] PathTo(ReservationStatus status) =>
+        status switch
+        {
+            ReservationStatus.Draft => [],
+            ReservationStatus.Requested => [ReservationStatus.Requested],
+            ReservationStatus.Held => [ReservationStatus.Held],
+            ReservationStatus.PendingApproval =>
+            [
+                ReservationStatus.Held,
+                ReservationStatus.PendingApproval,
+            ],
+            ReservationStatus.Confirmed => [ReservationStatus.Held, ReservationStatus.Confirmed],
+            ReservationStatus.CheckedIn =>
+            [
+                ReservationStatus.Held,
+                ReservationStatus.Confirmed,
+                ReservationStatus.CheckedIn,
+            ],
+            ReservationStatus.Completed =>
+            [
+                ReservationStatus.Held,
+                ReservationStatus.Confirmed,
+                ReservationStatus.CheckedIn,
+                ReservationStatus.Completed,
+            ],
+            ReservationStatus.PartiallyFulfilled =>
+            [
+                ReservationStatus.Held,
+                ReservationStatus.Confirmed,
+                ReservationStatus.PartiallyFulfilled,
+            ],
+            ReservationStatus.NoShow =>
+            [
+                ReservationStatus.Held,
+                ReservationStatus.Confirmed,
+                ReservationStatus.NoShow,
+            ],
+            ReservationStatus.Cancelled => [ReservationStatus.Cancelled],
+            ReservationStatus.Rejected => [ReservationStatus.Requested, ReservationStatus.Rejected],
+            ReservationStatus.Expired => [ReservationStatus.Held, ReservationStatus.Expired],
+            _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Unmapped status."),
+        };
 
     public async ValueTask DisposeAsync() => await _keepAlive.DisposeAsync();
 }

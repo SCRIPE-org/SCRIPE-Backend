@@ -55,7 +55,6 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
-
             // ── Qualifications ──
             new(
                 Resource: "qualifications",
@@ -97,7 +96,6 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
-
             // ── Certifications ──
             new(
                 Resource: "certifications",
@@ -139,7 +137,6 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),
-
             // ── Staff Availabilities ──
             new(
                 Resource: "staff-availabilities",
@@ -180,6 +177,6 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameAr: "حذف أوقات توفر الموظفين",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
-            )
+            ),
         };
 }

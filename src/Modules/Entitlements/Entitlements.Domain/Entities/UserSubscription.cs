@@ -133,13 +133,13 @@ public class UserSubscription : AuditableEntity<Guid>
     /// <summary>The promotion used (nullable — may be deleted).</summary>
     public virtual TenantPlanPromotion? Promotion { get; set; }
 
-    // â”€â”€ Computed helpers (not persisted) â”€â”€ 
+    // â”€â”€ Computed helpers (not persisted) â”€â”€
 
     /// <summary>True if subscription status is Active, Trial, or Free.</summary>
     public new bool IsActive =>
-        Status == UserSubscriptionStatus.Active ||
-        Status == UserSubscriptionStatus.Trial ||
-        Status == UserSubscriptionStatus.Free;
+        Status == UserSubscriptionStatus.Active
+        || Status == UserSubscriptionStatus.Trial
+        || Status == UserSubscriptionStatus.Free;
 
     /// <summary>True if subscription expires within the next 7 days.</summary>
     public bool IsExpiringSoon =>
@@ -147,7 +147,5 @@ public class UserSubscription : AuditableEntity<Guid>
 
     /// <summary>Days remaining until expiry. Null for non-expiring (Lifetime) plans.</summary>
     public int? DaysRemaining =>
-        ExpiresAt.HasValue
-            ? Math.Max(0, (int)(ExpiresAt.Value - DateTime.UtcNow).TotalDays)
-            : null;
+        ExpiresAt.HasValue ? Math.Max(0, (int)(ExpiresAt.Value - DateTime.UtcNow).TotalDays) : null;
 }

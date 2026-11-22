@@ -1,9 +1,9 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Features.MessageTemplates.Commands;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
-using AwesomeAssertions;
 using NSubstitute;
 
 namespace Core.Application.Tests.Features.MessageTemplates;
@@ -23,7 +23,8 @@ namespace Core.Application.Tests.Features.MessageTemplates;
 /// </summary>
 public sealed class MessageTemplateOwnershipGuardTests
 {
-    private readonly IMessageTemplateRepository _repo = Substitute.For<IMessageTemplateRepository>();
+    private readonly IMessageTemplateRepository _repo =
+        Substitute.For<IMessageTemplateRepository>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -32,7 +33,13 @@ public sealed class MessageTemplateOwnershipGuardTests
     private const string EncodedId = "encoded-template-id";
 
     private MessageTemplate GlobalTemplate() =>
-        new() { Id = TemplateId, Key = "welcome_email", Body = "Hello", TenantId = null };
+        new()
+        {
+            Id = TemplateId,
+            Key = "welcome_email",
+            Body = "Hello",
+            TenantId = null,
+        };
 
     public MessageTemplateOwnershipGuardTests()
     {
@@ -48,10 +55,25 @@ public sealed class MessageTemplateOwnershipGuardTests
         _repo.GetByIdAsync(TemplateId, Arg.Any<CancellationToken>()).Returns(template);
         _currentUser.TenantId.Returns((Guid?)null);
         _currentUser.IsSuperAdmin.Returns(false);
-        var handler = new UpdateMessageTemplateCommandHandler(_repo, _unitOfWork, _idEncryption, _currentUser);
+        var handler = new UpdateMessageTemplateCommandHandler(
+            _repo,
+            _unitOfWork,
+            _idEncryption,
+            _currentUser
+        );
 
         var result = await handler.Handle(
-            new UpdateMessageTemplateCommand(EncodedId, "x", "y", true, null, null, null, null, null),
+            new UpdateMessageTemplateCommand(
+                EncodedId,
+                "x",
+                "y",
+                true,
+                null,
+                null,
+                null,
+                null,
+                null
+            ),
             CancellationToken.None
         );
 
@@ -68,10 +90,25 @@ public sealed class MessageTemplateOwnershipGuardTests
         _repo.GetByIdAsync(TemplateId, Arg.Any<CancellationToken>()).Returns(template);
         _currentUser.TenantId.Returns((Guid?)null);
         _currentUser.IsSuperAdmin.Returns(true);
-        var handler = new UpdateMessageTemplateCommandHandler(_repo, _unitOfWork, _idEncryption, _currentUser);
+        var handler = new UpdateMessageTemplateCommandHandler(
+            _repo,
+            _unitOfWork,
+            _idEncryption,
+            _currentUser
+        );
 
         var result = await handler.Handle(
-            new UpdateMessageTemplateCommand(EncodedId, "x", "y", true, null, null, null, null, null),
+            new UpdateMessageTemplateCommand(
+                EncodedId,
+                "x",
+                "y",
+                true,
+                null,
+                null,
+                null,
+                null,
+                null
+            ),
             CancellationToken.None
         );
 
@@ -88,13 +125,23 @@ public sealed class MessageTemplateOwnershipGuardTests
         _repo.GetByIdAsync(TemplateId, Arg.Any<CancellationToken>()).Returns(template);
         _currentUser.TenantId.Returns((Guid?)null);
         _currentUser.IsSuperAdmin.Returns(false);
-        var handler = new DeleteMessageTemplateCommandHandler(_repo, _unitOfWork, _idEncryption, _currentUser);
+        var handler = new DeleteMessageTemplateCommandHandler(
+            _repo,
+            _unitOfWork,
+            _idEncryption,
+            _currentUser
+        );
 
-        var result = await handler.Handle(new DeleteMessageTemplateCommand(EncodedId), CancellationToken.None);
+        var result = await handler.Handle(
+            new DeleteMessageTemplateCommand(EncodedId),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.NotFound);
-        await _repo.DidNotReceive().DeleteAsync(Arg.Any<MessageTemplate>(), Arg.Any<CancellationToken>());
+        await _repo
+            .DidNotReceive()
+            .DeleteAsync(Arg.Any<MessageTemplate>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -105,9 +152,17 @@ public sealed class MessageTemplateOwnershipGuardTests
         _repo.GetByIdAsync(TemplateId, Arg.Any<CancellationToken>()).Returns(template);
         _currentUser.TenantId.Returns((Guid?)null);
         _currentUser.IsSuperAdmin.Returns(true);
-        var handler = new DeleteMessageTemplateCommandHandler(_repo, _unitOfWork, _idEncryption, _currentUser);
+        var handler = new DeleteMessageTemplateCommandHandler(
+            _repo,
+            _unitOfWork,
+            _idEncryption,
+            _currentUser
+        );
 
-        var result = await handler.Handle(new DeleteMessageTemplateCommand(EncodedId), CancellationToken.None);
+        var result = await handler.Handle(
+            new DeleteMessageTemplateCommand(EncodedId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         await _repo.Received(1).DeleteAsync(template, Arg.Any<CancellationToken>());
@@ -123,7 +178,12 @@ public sealed class MessageTemplateOwnershipGuardTests
         _repo.GetByIdAsync(TemplateId, Arg.Any<CancellationToken>()).Returns(template);
         _currentUser.TenantId.Returns((Guid?)null);
         _currentUser.IsSuperAdmin.Returns(false);
-        var handler = new ResetMessageTemplateDesignCommandHandler(_repo, _unitOfWork, _idEncryption, _currentUser);
+        var handler = new ResetMessageTemplateDesignCommandHandler(
+            _repo,
+            _unitOfWork,
+            _idEncryption,
+            _currentUser
+        );
 
         var result = await handler.Handle(
             new ResetMessageTemplateDesignCommand(EncodedId),
@@ -144,7 +204,12 @@ public sealed class MessageTemplateOwnershipGuardTests
         _repo.GetByIdAsync(TemplateId, Arg.Any<CancellationToken>()).Returns(template);
         _currentUser.TenantId.Returns((Guid?)null);
         _currentUser.IsSuperAdmin.Returns(true);
-        var handler = new ResetMessageTemplateDesignCommandHandler(_repo, _unitOfWork, _idEncryption, _currentUser);
+        var handler = new ResetMessageTemplateDesignCommandHandler(
+            _repo,
+            _unitOfWork,
+            _idEncryption,
+            _currentUser
+        );
 
         var result = await handler.Handle(
             new ResetMessageTemplateDesignCommand(EncodedId),

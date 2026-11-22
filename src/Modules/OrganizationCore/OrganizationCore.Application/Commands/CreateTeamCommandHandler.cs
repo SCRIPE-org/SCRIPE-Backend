@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Domain.Entities;
@@ -29,7 +29,8 @@ public sealed class CreateTeamCommandHandler : IRequestHandler<CreateTeamCommand
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        IFeatureChecker featureChecker)
+        IFeatureChecker featureChecker
+    )
     {
         _repository = repository;
         _departmentRepository = departmentRepository;
@@ -53,16 +54,27 @@ public sealed class CreateTeamCommandHandler : IRequestHandler<CreateTeamCommand
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["entity.invalidId", new { entity = _l.Entity("department") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("department") }]
+            );
         }
 
-        var maxTeams = await _featureChecker.GetLimitAsync(tenantId.Value, "OrganizationCore.Teams.MaxPerTenant", ct);
+        var maxTeams = await _featureChecker.GetLimitAsync(
+            tenantId.Value,
+            "OrganizationCore.Teams.MaxPerTenant",
+            ct
+        );
         if (maxTeams >= 0)
         {
-            var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
+            var currentCount = await _repository.CountAsync(
+                x => x.TenantId == tenantId && !x.IsDeleted,
+                ct
+            );
             if (currentCount >= maxTeams)
             {
-                return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum teams limit reached ({maxTeams}).");
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    $"Maximum teams limit reached ({maxTeams})."
+                );
             }
         }
 

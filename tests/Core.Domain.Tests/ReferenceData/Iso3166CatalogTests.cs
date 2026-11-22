@@ -1,5 +1,5 @@
-using AwesomeAssertions;
 using System.Globalization;
+using AstraFlow.Assertions;
 using Core.Domain.ReferenceData;
 
 namespace Core.Domain.Tests.ReferenceData;
@@ -42,9 +42,9 @@ public class Iso3166CatalogTests
     {
         foreach (var c in Iso3166.All)
         {
-            Iso3166.Alpha2Shape().IsMatch(c.Alpha2).Should().BeTrue($"{c.Alpha2} is an alpha-2 code");
-            Iso3166.Alpha3Shape().IsMatch(c.Alpha3).Should().BeTrue($"{c.Alpha3} is an alpha-3 code");
-            Iso3166.NumericShape().IsMatch(c.Numeric).Should().BeTrue($"{c.Numeric} is a numeric code");
+            Iso3166.Alpha2Shape().IsMatch(c.Alpha2).Should().BeTrue();
+            Iso3166.Alpha3Shape().IsMatch(c.Alpha3).Should().BeTrue();
+            Iso3166.NumericShape().IsMatch(c.Numeric).Should().BeTrue();
         }
     }
 
@@ -132,7 +132,11 @@ public class Iso3166CatalogTests
     [InlineData("GB", "GBR", "826", "United Kingdom")]
     [InlineData("US", "USA", "840", "United States")]
     public void ResolvesTheCodesThisPlatformActuallyOperatesIn(
-        string alpha2, string alpha3, string numeric, string nameEn)
+        string alpha2,
+        string alpha3,
+        string numeric,
+        string nameEn
+    )
     {
         var country = Iso3166.ByAlpha2(alpha2);
 
@@ -189,12 +193,15 @@ public class Iso3166CatalogTests
 
         // A date, not free text -- the IANA registry has no release number and versions itself by
         // this field, so it has to stay machine-comparable for a "did the revision move" check.
-        DateOnly.TryParseExact(
+        DateOnly
+            .TryParseExact(
                 ReferenceDataProvenance.IanaSubtagRegistryFileDate,
                 "yyyy-MM-dd",
                 CultureInfo.InvariantCulture,
                 DateTimeStyles.None,
-                out _)
-            .Should().BeTrue();
+                out _
+            )
+            .Should()
+            .BeTrue();
     }
 }

@@ -11,7 +11,8 @@ public sealed record SchedulableResourceSummary(
     Guid SchedulableResourceId,
     Guid TenantId,
     Guid FacilityResourceProfileId,
-    bool IsPublished);
+    bool IsPublished
+);
 
 /// <summary>
 /// Tenant-scoped cross-module read contract for a bookable resource. Missing and foreign ids use
@@ -22,5 +23,6 @@ public interface ISchedulableResourceReader
     Task<Result<SchedulableResourceSummary>> GetByIdAsync(
         Guid tenantId,
         Guid schedulableResourceId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

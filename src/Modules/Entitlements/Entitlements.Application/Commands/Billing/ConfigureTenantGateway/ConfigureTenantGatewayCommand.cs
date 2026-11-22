@@ -1,8 +1,9 @@
-using Entitlements.Application.Commands.Billing.ConfigureTenantGateway;
 using AstraFlow.Mediator;
-using Core.Domain.Enums;
-using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Core.Application.Idempotency;
+using Core.Domain.Enums;
+using Entitlements.Application.Commands.Billing.ConfigureTenantGateway;
+using Entitlements.Application.DTOs;
 
 namespace Entitlements.Application.Commands.Billing.ConfigureTenantGateway;
 
@@ -26,8 +27,11 @@ public sealed record ConfigureTenantGatewayCommand(
     string? WebhookSecret,
     string? MerchantId,
     string? DisplayLabel,
-    bool IsTestMode) : ICommand<Guid>, IHasRestrictableFields
+    bool IsTestMode
+) : ICommand<Guid>, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>
     /// Resource key for FLS resolution -- matches
     /// <c>RestrictedFieldsAuthorizationFilter</c>'s fallback derivation for

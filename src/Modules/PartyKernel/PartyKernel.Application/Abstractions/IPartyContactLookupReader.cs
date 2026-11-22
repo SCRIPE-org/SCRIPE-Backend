@@ -10,7 +10,8 @@ public sealed record PartyContactLookupRecord(
     string DisplayName,
     string? FullName,
     string? LegalName,
-    DateTime CreatedAt);
+    DateTime CreatedAt
+);
 
 /// <summary>
 /// Reads only active, type-coherent Party/profile pairs owned by the requested tenant.
@@ -24,5 +25,6 @@ public interface IPartyContactLookupReader
         int page,
         int pageSize,
         string? search,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

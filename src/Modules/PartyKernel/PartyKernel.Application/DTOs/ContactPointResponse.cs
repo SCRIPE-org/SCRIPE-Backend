@@ -4,11 +4,11 @@ namespace PartyKernel.Application.DTOs;
 /// ContactPoint detail response DTO
 /// </summary>
 public sealed record ContactPointResponse(
-string Id,
- string PartyId,
-string Type,
- string? Value,
-bool IsPrimary,
-DateTime CreatedAt,
-DateTime? ModifiedAt
+    string Id,
+    string PartyId,
+    string Type,
+    string? Value,
+    bool IsPrimary,
+    DateTime CreatedAt,
+    DateTime? ModifiedAt
 );

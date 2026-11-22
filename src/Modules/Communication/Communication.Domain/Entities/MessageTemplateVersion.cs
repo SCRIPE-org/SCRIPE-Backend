@@ -16,6 +16,7 @@ public class MessageTemplateVersion : AuditableEntity<Guid>
 
     [Core.Domain.Abstractions.AuditRedacted]
     public string? BodyHtml { get; set; }
+
     [Core.Domain.Abstractions.AuditRedacted]
     public string? BodyText { get; set; }
 

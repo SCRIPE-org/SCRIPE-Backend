@@ -21,7 +21,8 @@ public sealed class UpdateSignupCustomerLogoCommandHandler
     public UpdateSignupCustomerLogoCommandHandler(
         ISignupCustomerLogoRepository repo,
         IEntitlementsUnitOfWork unitOfWork,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _repo = repo;
         _unitOfWork = unitOfWork;

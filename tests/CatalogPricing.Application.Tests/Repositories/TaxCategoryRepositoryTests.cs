@@ -1,7 +1,7 @@
+using AstraFlow.Assertions;
 using CatalogPricing.Application.Tests.TestSupport;
 using CatalogPricing.Domain.Entities;
 using CatalogPricing.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 
 namespace CatalogPricing.Application.Tests.Repositories;
 
@@ -39,7 +39,16 @@ public class TaxCategoryRepositoryTests
     {
         await using var context = CatalogPricingTestDbContextFactory.Create(TenantId);
         var repo = new TaxCategoryRepository(context);
-        await repo.AddAsync(new TaxCategory { Id = Guid.NewGuid(), TenantId = TenantId, Name = "Zero Rated", Code = "VAT-ZERO", RatePercentage = 0m });
+        await repo.AddAsync(
+            new TaxCategory
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                Name = "Zero Rated",
+                Code = "VAT-ZERO",
+                RatePercentage = 0m,
+            }
+        );
         await context.SaveChangesAsync();
 
         (await repo.CodeExistsAsync("VAT-ZERO")).Should().BeTrue();

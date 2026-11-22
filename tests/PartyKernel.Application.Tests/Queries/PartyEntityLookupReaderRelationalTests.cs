@@ -30,7 +30,8 @@ public sealed class PartyEntityLookupReaderRelationalTests
             seed.PartyPeople.AddRange(
                 NewPerson(tenantA, a.Id, personAId, "Same full name"),
                 NewPerson(tenantB, b.Id, Guid.NewGuid(), "Same full name"),
-                NewPerson(null, platform.Id, Guid.NewGuid(), "Same full name"));
+                NewPerson(null, platform.Id, Guid.NewGuid(), "Same full name")
+            );
             await seed.SaveChangesAsync();
         }
 
@@ -42,7 +43,8 @@ public sealed class PartyEntityLookupReaderRelationalTests
             PartyType.Person,
             new EntityLookupRequest("party.person", "Same", 1, 10),
             scope,
-            visibility);
+            visibility
+        );
 
         Assert.Equal(1, page.TotalCount);
         Assert.Equal(personAId, Assert.Single(page.Items).Item.Id);
@@ -62,7 +64,8 @@ public sealed class PartyEntityLookupReaderRelationalTests
             seed.Parties.AddRange(tenantParty, platformParty);
             seed.PartyOrganizations.AddRange(
                 NewOrganization(tenant, tenantParty.Id, "Shared legal"),
-                NewOrganization(null, platformParty.Id, "Shared legal"));
+                NewOrganization(null, platformParty.Id, "Shared legal")
+            );
             await seed.SaveChangesAsync();
         }
 
@@ -71,7 +74,8 @@ public sealed class PartyEntityLookupReaderRelationalTests
             PartyType.Organization,
             new EntityLookupRequest("party.organization", null, 1, 10),
             EntityLookupScope.PlatformWide,
-            OrganizationFields());
+            OrganizationFields()
+        );
 
         Assert.Equal(1, page.TotalCount);
         Assert.Null(Assert.Single(page.Items).TenantId);
@@ -98,17 +102,20 @@ public sealed class PartyEntityLookupReaderRelationalTests
             PartyType.Organization,
             new EntityLookupRequest("party.organization", "secret", 1, 20),
             scope,
-            visibility);
+            visibility
+        );
         var visibleSearch = await reader.SearchAsync(
             PartyType.Organization,
             new EntityLookupRequest("party.organization", "legal", 1, 20),
             scope,
-            visibility);
+            visibility
+        );
         var resolved = await reader.ResolveAsync(
             PartyType.Organization,
             await context.PartyOrganizations.Select(org => org.Id).SingleAsync(),
             scope,
-            visibility);
+            visibility
+        );
 
         Assert.Equal(0, hiddenSearch.TotalCount);
         Assert.Equal("Visible legal name", Assert.Single(visibleSearch.Items).Item.DisplayName);
@@ -135,7 +142,8 @@ public sealed class PartyEntityLookupReaderRelationalTests
                 NewPerson(tenant, wrongType.Id, Guid.NewGuid(), "needle"),
                 NewPerson(tenant, inactive.Id, Guid.NewGuid(), "needle"),
                 NewPerson(tenant, deleted.Id, Guid.NewGuid(), "needle"),
-                NewPerson(Guid.NewGuid(), tenantMismatch.Id, Guid.NewGuid(), "needle"));
+                NewPerson(Guid.NewGuid(), tenantMismatch.Id, Guid.NewGuid(), "needle")
+            );
             await seed.SaveChangesAsync();
         }
 
@@ -144,7 +152,8 @@ public sealed class PartyEntityLookupReaderRelationalTests
             PartyType.Person,
             new EntityLookupRequest("party.person", "needle", 1, 20),
             EntityLookupScope.ForTenants([tenant]),
-            PersonFields());
+            PersonFields()
+        );
 
         Assert.Equal(1, page.TotalCount);
         Assert.Single(page.Items);
@@ -165,8 +174,11 @@ public sealed class PartyEntityLookupReaderRelationalTests
             seed.PartyPeople.AddRange(
                 NewPerson(tenant, arabic.Id, Guid.NewGuid(), "مَرْيَم"),
                 NewPerson(tenant, english.Id, Guid.NewGuid(), "Alice Johnson"),
-                NewPerson(tenant, arabicDigits.Id, Guid.NewGuid(), "Mariam ١٢٣"));
-            seed.PartyOrganizations.Add(NewOrganization(tenant, organization.Id, "Northstar Holdings"));
+                NewPerson(tenant, arabicDigits.Id, Guid.NewGuid(), "Mariam ١٢٣")
+            );
+            seed.PartyOrganizations.Add(
+                NewOrganization(tenant, organization.Id, "Northstar Holdings")
+            );
             await seed.SaveChangesAsync();
         }
 
@@ -177,22 +189,26 @@ public sealed class PartyEntityLookupReaderRelationalTests
             PartyType.Person,
             new EntityLookupRequest("party.person", "مريم", 1, 20),
             scope,
-            PersonFields());
+            PersonFields()
+        );
         var englishResult = await reader.SearchAsync(
             PartyType.Person,
             new EntityLookupRequest("party.person", "aLIC Johnson", 1, 20),
             scope,
-            PersonFields());
+            PersonFields()
+        );
         var arabicDigitResult = await reader.SearchAsync(
             PartyType.Person,
             new EntityLookupRequest("party.person", "Mariam 123", 1, 20),
             scope,
-            PersonFields());
+            PersonFields()
+        );
         var organizationResult = await reader.SearchAsync(
             PartyType.Organization,
             new EntityLookupRequest("party.organization", "Northstarr Holdings", 1, 20),
             scope,
-            OrganizationFields());
+            OrganizationFields()
+        );
 
         Assert.Equal("مَرْيَم", Assert.Single(arabicResult.Items).Item.DisplayName);
         Assert.Equal("Alice Johnson", Assert.Single(englishResult.Items).Item.DisplayName);
@@ -218,7 +234,8 @@ public sealed class PartyEntityLookupReaderRelationalTests
             seed.Parties.AddRange(exactParty, prefixParty);
             seed.PartyPeople.AddRange(
                 NewPerson(tenant, exactParty.Id, exactProfileId, "Mariam Saleh"),
-                NewPerson(tenant, prefixParty.Id, prefixProfileId, "Mariam Saleh Jr"));
+                NewPerson(tenant, prefixParty.Id, prefixProfileId, "Mariam Saleh Jr")
+            );
             await seed.SaveChangesAsync();
         }
 
@@ -227,7 +244,8 @@ public sealed class PartyEntityLookupReaderRelationalTests
             PartyType.Person,
             new EntityLookupRequest("party.person", "Mariam Saleh", 1, 10),
             EntityLookupScope.ForTenants([tenant]),
-            PersonFields());
+            PersonFields()
+        );
 
         Assert.Equal(2, page.Items.Count);
         Assert.Equal(exactProfileId, page.Items[0].Item.Id);
@@ -249,7 +267,11 @@ public sealed class PartyEntityLookupReaderRelationalTests
             seed.PartyPeople.Add(person);
             await seed.SaveChangesAsync();
 
-            Assert.NotEmpty(await seed.PartyLookupSearchTerms.Where(term => term.PartyId == party.Id).ToListAsync());
+            Assert.NotEmpty(
+                await seed
+                    .PartyLookupSearchTerms.Where(term => term.PartyId == party.Id)
+                    .ToListAsync()
+            );
 
             person.FullName = "Nolan";
             party.DisplayName = "Nolan";
@@ -263,12 +285,14 @@ public sealed class PartyEntityLookupReaderRelationalTests
             PartyType.Person,
             new EntityLookupRequest("party.person", "Prince", 1, 20),
             scope,
-            PersonFields());
+            PersonFields()
+        );
         var current = await reader.SearchAsync(
             PartyType.Person,
             new EntityLookupRequest("party.person", "Nolan", 1, 20),
             scope,
-            PersonFields());
+            PersonFields()
+        );
 
         Assert.Empty(stale.Items);
         Assert.Equal(profileId, Assert.Single(current.Items).Item.Id);
@@ -282,11 +306,16 @@ public sealed class PartyEntityLookupReaderRelationalTests
         Guid expectedProfileId;
         await using (var seed = db.CreateContext(tenant))
         {
-            var parties = Enumerable.Range(0, 3)
+            var parties = Enumerable
+                .Range(0, 3)
                 .Select(index => NewParty(tenant, PartyType.Person, $"Legacy Person {index}"))
                 .ToArray();
-            var people = parties.Select((party, index) => NewPerson(
-                tenant, party.Id, Guid.NewGuid(), $"Legacy Person {index}")).ToArray();
+            var people = parties
+                .Select(
+                    (party, index) =>
+                        NewPerson(tenant, party.Id, Guid.NewGuid(), $"Legacy Person {index}")
+                )
+                .ToArray();
             expectedProfileId = people[2].Id;
             seed.Parties.AddRange(parties);
             seed.PartyPeople.AddRange(people);
@@ -306,43 +335,56 @@ public sealed class PartyEntityLookupReaderRelationalTests
             PartyType.Person,
             new EntityLookupRequest("party.person", "Legacy Person 2", 1, 10),
             EntityLookupScope.ForTenants([tenant]),
-            PersonFields());
+            PersonFields()
+        );
         Assert.Equal(expectedProfileId, Assert.Single(page.Items).Item.Id);
-        Assert.Equal(3, await context.PartyLookupSearchTerms
-            .Where(term => term.FieldKey == "__indexed" && term.ProfileVersion == 1)
-            .Select(term => term.PartyId)
-            .Distinct()
-            .CountAsync());
+        Assert.Equal(
+            3,
+            await context
+                .PartyLookupSearchTerms.Where(term =>
+                    term.FieldKey == "__indexed" && term.ProfileVersion == 1
+                )
+                .Select(term => term.PartyId)
+                .Distinct()
+                .CountAsync()
+        );
     }
 
-    private static Party NewParty(Guid? tenantId, PartyType type, string displayName) => new()
-    {
-        Id = Guid.NewGuid(),
-        TenantId = tenantId,
-        Type = type,
-        DisplayName = displayName,
-    };
+    private static Party NewParty(Guid? tenantId, PartyType type, string displayName) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Type = type,
+            DisplayName = displayName,
+        };
 
-    private static PartyPerson NewPerson(Guid? tenantId, Guid partyId, Guid id, string fullName) => new()
-    {
-        Id = id,
-        TenantId = tenantId,
-        PartyId = partyId,
-        FullName = fullName,
-    };
+    private static PartyPerson NewPerson(Guid? tenantId, Guid partyId, Guid id, string fullName) =>
+        new()
+        {
+            Id = id,
+            TenantId = tenantId,
+            PartyId = partyId,
+            FullName = fullName,
+        };
 
-    private static PartyOrganization NewOrganization(Guid? tenantId, Guid partyId, string legalName) => new()
-    {
-        TenantId = tenantId,
-        PartyId = partyId,
-        LegalName = legalName,
-    };
+    private static PartyOrganization NewOrganization(
+        Guid? tenantId,
+        Guid partyId,
+        string legalName
+    ) =>
+        new()
+        {
+            TenantId = tenantId,
+            PartyId = partyId,
+            LegalName = legalName,
+        };
 
-    private static PartyLookupFieldVisibility PersonFields() => new(
-        true, true, true, true, true, true, true, false, true);
+    private static PartyLookupFieldVisibility PersonFields() =>
+        new(true, true, true, true, true, true, true, false, true);
 
-    private static PartyLookupFieldVisibility OrganizationFields() => new(
-        true, false, false, false, false, false, false, true, true);
+    private static PartyLookupFieldVisibility OrganizationFields() =>
+        new(true, false, false, false, false, false, false, true, true);
 
     private sealed class LookupDatabase : IAsyncDisposable
     {
@@ -351,7 +393,8 @@ public sealed class PartyEntityLookupReaderRelationalTests
 
         public LookupDatabase()
         {
-            _connectionString = $"Data Source=file:party-entity-lookup-{Guid.NewGuid():N}?mode=memory&cache=shared";
+            _connectionString =
+                $"Data Source=file:party-entity-lookup-{Guid.NewGuid():N}?mode=memory&cache=shared";
             _connection = new SqliteConnection(_connectionString);
             _connection.Open();
             using var context = CreateContext(Guid.Empty);
@@ -366,7 +409,11 @@ public sealed class PartyEntityLookupReaderRelationalTests
             var currentUser = Substitute.For<ICurrentUser>();
             currentUser.TenantId.Returns(tenantId);
             currentUser.EffectiveTenantId.Returns(tenantId);
-            return new SqlitePartyKernelDbContext(options, new DatabaseOptions { Provider = "PostgreSql" }, currentUser);
+            return new SqlitePartyKernelDbContext(
+                options,
+                new DatabaseOptions { Provider = "PostgreSql" },
+                currentUser
+            );
         }
 
         public ValueTask DisposeAsync() => _connection.DisposeAsync();
@@ -375,7 +422,8 @@ public sealed class PartyEntityLookupReaderRelationalTests
     private sealed class SqlitePartyKernelDbContext(
         DbContextOptions<SqlitePartyKernelDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser currentUser) : PartyKernelDbContext(options, databaseOptions, currentUser)
+        ICurrentUser currentUser
+    ) : PartyKernelDbContext(options, databaseOptions, currentUser)
     {
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -385,7 +433,11 @@ public sealed class PartyEntityLookupReaderRelationalTests
                 var rowVersion = entityType.FindProperty("RowVersion");
                 if (rowVersion is not null && rowVersion.ClrType == typeof(byte[]))
                 {
-                    rowVersion.ValueGenerated = Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.Never;
+                    rowVersion.ValueGenerated = Microsoft
+                        .EntityFrameworkCore
+                        .Metadata
+                        .ValueGenerated
+                        .Never;
                     rowVersion.SetDefaultValue(new byte[] { 1, 0, 0, 0, 0, 0, 0, 0 });
                 }
             }

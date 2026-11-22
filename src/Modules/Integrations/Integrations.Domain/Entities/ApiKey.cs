@@ -36,18 +36,18 @@ public class ApiKey : AuditableEntity<Guid>
     public Guid TenantId { get; set; }
 
     // --- Rate Limiting ---
-    public int? RateLimitPerMinute { get; set; }      // null = use platform default (100)
-    public int? BurstAllowancePercent { get; set; }   // % above limit allowed in short bursts
+    public int? RateLimitPerMinute { get; set; } // null = use platform default (100)
+    public int? BurstAllowancePercent { get; set; } // % above limit allowed in short bursts
 
     // --- Quota ---
-    public int? MonthlyQuota { get; set; }            // null = unlimited
-    public int QuotaResetDay { get; set; } = 1;       // Day of month (1-28) to reset quota
+    public int? MonthlyQuota { get; set; } // null = unlimited
+    public int QuotaResetDay { get; set; } = 1; // Day of month (1-28) to reset quota
     public int AlertThresholdPercent { get; set; } = 80; // Email when usage hits X%
 
     // --- Usage Counters (updated async by StatsAggregatorJob) ---
     public long TotalHits { get; set; } = 0;
-    public long TotalSuccessHits { get; set; } = 0;   // 2xx responses
-    public long TotalFailureHits { get; set; } = 0;   // 4xx/5xx responses
+    public long TotalSuccessHits { get; set; } = 0; // 2xx responses
+    public long TotalFailureHits { get; set; } = 0; // 4xx/5xx responses
     public DateTime? LastUsedAt { get; set; }
 
     [MaxLength(50)]
@@ -55,7 +55,7 @@ public class ApiKey : AuditableEntity<Guid>
 
     // --- Security ---
     [AuditRedacted]
-    public string? IpWhitelist { get; set; }          // Comma-separated IPs/CIDRs; null = allow all
+    public string? IpWhitelist { get; set; } // Comma-separated IPs/CIDRs; null = allow all
 
     // --- Computed ---
     public bool IsExpired => ExpiresAt.HasValue && ExpiresAt.Value < DateTime.UtcNow;
@@ -76,6 +76,8 @@ public class ApiKey : AuditableEntity<Guid>
 
     // --- Navigation ---
     public virtual ICollection<ApiKeyUsageLog> UsageLogs { get; set; } = new List<ApiKeyUsageLog>();
-    public virtual ICollection<ApiKeyDailyStats> DailyStats { get; set; } = new List<ApiKeyDailyStats>();
-    public virtual ICollection<ApiKeyScopeChangeLog> ScopeChangeLogs { get; set; } = new List<ApiKeyScopeChangeLog>();
+    public virtual ICollection<ApiKeyDailyStats> DailyStats { get; set; } =
+        new List<ApiKeyDailyStats>();
+    public virtual ICollection<ApiKeyScopeChangeLog> ScopeChangeLogs { get; set; } =
+        new List<ApiKeyScopeChangeLog>();
 }

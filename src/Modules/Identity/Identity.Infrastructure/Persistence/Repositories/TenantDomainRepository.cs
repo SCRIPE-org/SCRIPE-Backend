@@ -12,6 +12,9 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// </summary>
 public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDomainRepository
 {
+    /// <summary>
+    /// Initializes a new instance of <see cref="TenantDomainRepository"/>.
+    /// </summary>
     public TenantDomainRepository(IdentityDbContext context)
         : base(context) { }
 
@@ -29,7 +32,9 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<TenantDomain>> GetByTenantIdAsync(
-        Guid tenantId, CancellationToken ct = default)
+        Guid tenantId,
+        CancellationToken ct = default
+    )
     {
         return await AsNoTrackingIgnoreFilters()
             .Where(new TenantDomainByTenantSpec(tenantId))
@@ -40,10 +45,12 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
 
     /// <inheritdoc />
     public async Task<bool> DomainExistsAsync(
-        string domain, Guid? excludeId = null, CancellationToken ct = default)
+        string domain,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    )
     {
-        var query = AsNoTrackingIgnoreFilters()
-            .Where(new TenantDomainByDomainSpec(domain));
+        var query = AsNoTrackingIgnoreFilters().Where(new TenantDomainByDomainSpec(domain));
 
         if (excludeId.HasValue)
         {
@@ -54,7 +61,10 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
     }
 
     /// <inheritdoc />
-    public async Task<TenantDomain?> GetAnyByDomainAsync(string domain, CancellationToken ct = default)
+    public async Task<TenantDomain?> GetAnyByDomainAsync(
+        string domain,
+        CancellationToken ct = default
+    )
     {
         var normalized = domain.Trim().ToLowerInvariant();
         return await DbSet
@@ -72,7 +82,10 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
     }
 
     /// <inheritdoc />
-    public async Task<int> SoftDeleteAllForTenantAsync(Guid tenantId, CancellationToken ct = default)
+    public async Task<int> SoftDeleteAllForTenantAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
     {
         // GAP-M6: Soft-delete all domains for the tenant so domain names are freed.
         // Must use DbSet (tracked) — not AsNoTracking — so IsDeleted mutations persist.

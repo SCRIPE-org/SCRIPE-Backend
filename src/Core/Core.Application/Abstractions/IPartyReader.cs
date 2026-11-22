@@ -19,5 +19,9 @@ public sealed record PartySummary(Guid PartyId, Guid TenantId, string DisplayNam
 /// </summary>
 public interface IPartyReader
 {
-    Task<Result<PartySummary>> GetByIdAsync(Guid tenantId, Guid partyId, CancellationToken ct = default);
+    Task<Result<PartySummary>> GetByIdAsync(
+        Guid tenantId,
+        Guid partyId,
+        CancellationToken ct = default
+    );
 }

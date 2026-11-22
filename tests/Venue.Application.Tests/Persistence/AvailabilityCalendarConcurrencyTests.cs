@@ -1,4 +1,4 @@
-﻿using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Microsoft.EntityFrameworkCore;
 using Venue.Domain.Entities;
 
@@ -15,7 +15,7 @@ public sealed class AvailabilityCalendarConcurrencyTests
         var entityType = context.Model.FindEntityType(typeof(AvailabilityCalendar));
         var version = entityType!.FindProperty("Version");
 
-        version.Should().NotBeNull("calendar replacement needs a provider-neutral persistence CAS token");
+        version.Should().NotBeNull();
         version!.ClrType.Should().Be(typeof(long));
         version.IsConcurrencyToken.Should().BeTrue();
     }
@@ -31,13 +31,14 @@ public sealed class AvailabilityCalendarConcurrencyTests
         async Task<int> AttemptAsync()
         {
             await using var context = harness.CreateContext(tenantId);
-            return await harness.CreateCalendarRepository(context)
+            return await harness
+                .CreateCalendarRepository(context)
                 .TryAdvanceVersionAsync(calendarId, 1);
         }
 
         var results = await Task.WhenAll(AttemptAsync(), AttemptAsync());
 
-        results.Should().BeEquivalentTo([0, 1]);
+        results.Should().BeEquivalentTo([0, 1], options => options.IgnoringCollectionOrder());
         (await harness.ReadCalendarAsync(tenantId, calendarId))!.Version.Should().Be(2);
     }
 
@@ -52,12 +53,13 @@ public sealed class AvailabilityCalendarConcurrencyTests
         await using (var context = harness.CreateContext(tenantId))
         {
             await using var transaction = await context.Database.BeginTransactionAsync();
-            var affected = await harness.CreateCalendarRepository(context)
+            var affected = await harness
+                .CreateCalendarRepository(context)
                 .TryAdvanceVersionAsync(calendarId, 1);
             affected.Should().Be(1);
 
-            var calendar = await context.AvailabilityCalendars
-                .Include(c => c.Windows)
+            var calendar = await context
+                .AvailabilityCalendars.Include(c => c.Windows)
                 .SingleAsync(c => c.Id == calendarId);
             calendar.Windows.Clear();
 
@@ -79,11 +81,11 @@ public sealed class AvailabilityCalendarConcurrencyTests
         var calendarId = await harness.SeedCalendarAsync(ownerTenant, resourceId);
 
         await using var foreignContext = harness.CreateContext(Guid.NewGuid());
-        var affected = await harness.CreateCalendarRepository(foreignContext)
+        var affected = await harness
+            .CreateCalendarRepository(foreignContext)
             .TryAdvanceVersionAsync(calendarId, 1);
 
         affected.Should().Be(0);
         (await harness.ReadCalendarAsync(ownerTenant, calendarId))!.Version.Should().Be(1);
     }
 }
-

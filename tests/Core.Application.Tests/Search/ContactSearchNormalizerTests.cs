@@ -7,12 +7,19 @@ public sealed class ContactSearchNormalizerTests
     [Fact]
     public void Email_normalizes_only_the_idn_domain_and_preserves_local_part_semantics()
     {
-        Assert.True(ContactSearchNormalizer.TryNormalizeEmail("First.Last+Tag@BÜCHER.DE", out var email));
+        Assert.True(
+            ContactSearchNormalizer.TryNormalizeEmail("First.Last+Tag@BÜCHER.DE", out var email)
+        );
 
         Assert.Equal(ContactSearchNormalizer.CurrentEmailProfileVersion, email.ProfileVersion);
         Assert.Equal("First.Last+Tag@xn--bcher-kva.de", email.SearchKey);
         Assert.Equal("First.Last+Tag@bücher.de", email.UnicodeSearchKey);
-        Assert.True(ContactSearchNormalizer.TryNormalizeEmail("first.last+tag@bücher.de", out var differentLocal));
+        Assert.True(
+            ContactSearchNormalizer.TryNormalizeEmail(
+                "first.last+tag@bücher.de",
+                out var differentLocal
+            )
+        );
         Assert.NotEqual(email.SearchKey, differentLocal.SearchKey);
     }
 
@@ -35,7 +42,9 @@ public sealed class ContactSearchNormalizerTests
         Assert.True(ContactSearchNormalizer.TryNormalizeEmail("Café@BÜCHER.DE", out var email));
 
         Assert.Equal("Café@xn--bcher-kva.de", email.SearchKey);
-        Assert.True(ContactSearchNormalizer.TryNormalizeEmail("Cafe\u0301@bücher.de", out var decomposed));
+        Assert.True(
+            ContactSearchNormalizer.TryNormalizeEmail("Cafe\u0301@bücher.de", out var decomposed)
+        );
         Assert.NotEqual(email.SearchKey, decomposed.SearchKey);
     }
 
@@ -88,7 +97,10 @@ public sealed class ContactSearchNormalizerTests
     [InlineData("+1-202-555-0100", "US", "US:+12025550100")]
     [InlineData("202.555.0100", "US", "US:2025550100")]
     public void Phone_formatting_and_unicode_decimal_digits_have_bounded_exact_keys(
-        string input, string region, string expectedKey)
+        string input,
+        string region,
+        string expectedKey
+    )
     {
         var result = ContactSearchNormalizer.NormalizePhone(input, region);
 

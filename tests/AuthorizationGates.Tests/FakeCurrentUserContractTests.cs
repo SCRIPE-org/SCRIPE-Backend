@@ -1,5 +1,5 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
-using AwesomeAssertions;
 using TestCommon.Authorization;
 
 namespace AuthorizationGates.Tests;
@@ -60,14 +60,19 @@ public sealed class FakeCurrentUserContractTests
     public void IsSuperAdmin_ShouldBeDerivedFromRolesRatherThanSetIndependently()
     {
         FakeCurrentUser.Authenticated().WithRoles("SUPER_ADMIN").IsSuperAdmin.Should().BeTrue();
-        FakeCurrentUser.Authenticated().WithRoles("SYSTEM_SUPER_ADMIN").IsSuperAdmin.Should().BeTrue();
+        FakeCurrentUser
+            .Authenticated()
+            .WithRoles("SYSTEM_SUPER_ADMIN")
+            .IsSuperAdmin.Should()
+            .BeTrue();
         FakeCurrentUser.Authenticated().WithRoles("TENANT_ADMIN").IsSuperAdmin.Should().BeFalse();
     }
 
     [Fact]
     public void ContextTenantId_ShouldStayInertWithoutTheDrillDownPermission()
     {
-        var withoutDrillDown = FakeCurrentUser.Authenticated()
+        var withoutDrillDown = FakeCurrentUser
+            .Authenticated()
             .ForTenant(TenantB)
             .WithTenantContext(TenantA);
 
@@ -75,7 +80,8 @@ public sealed class FakeCurrentUserContractTests
         withoutDrillDown.TenantId.Should().Be(TenantB);
         withoutDrillDown.CanAccessTenant(TenantA).Should().BeFalse();
 
-        var withDrillDown = FakeCurrentUser.Authenticated()
+        var withDrillDown = FakeCurrentUser
+            .Authenticated()
             .ForTenant(TenantB)
             .WithPermissions(FakeCurrentUser.DrillDownPermission)
             .WithTenantContext(TenantA);
@@ -97,6 +103,7 @@ public sealed class FakeCurrentUserContractTests
         user.CanAccessTenant(null).Should().BeFalse();
         FakeCurrentUser.SuperAdmin().ForTenant(TenantA).CanAccessTenant(null).Should().BeFalse();
         FakeCurrentUser.SystemProtectedAdmin().CanAccessTenant(null).Should().BeTrue();
+        FakeCurrentUser.SystemProtectedAdmin().CanAccessTenant(TenantA).Should().BeTrue();
     }
 
     [Fact]
@@ -104,11 +111,16 @@ public sealed class FakeCurrentUserContractTests
     {
         // Production refuses to widen scope for a caller who was never granted a hierarchy path,
         // so merely asking for hierarchy scope achieves nothing.
-        FakeCurrentUser.Authenticated().ForTenant(TenantA)
+        FakeCurrentUser
+            .Authenticated()
+            .ForTenant(TenantA)
             .IncludingChildTenants()
-            .IncludeChildTenants.Should().BeFalse();
+            .IncludeChildTenants.Should()
+            .BeFalse();
 
-        var withPath = FakeCurrentUser.Authenticated().ForTenant(TenantA)
+        var withPath = FakeCurrentUser
+            .Authenticated()
+            .ForTenant(TenantA)
             .WithHierarchyPath($"/{TenantA}/")
             .IncludingChildTenants();
 
@@ -119,7 +131,8 @@ public sealed class FakeCurrentUserContractTests
     [Fact]
     public void HasPermissionForTenant_ShouldRequireBothThePermissionAndTenantReach()
     {
-        var user = FakeCurrentUser.Authenticated()
+        var user = FakeCurrentUser
+            .Authenticated()
             .ForTenant(TenantA)
             .WithPermissions("products.view");
 
@@ -134,7 +147,10 @@ public sealed class FakeCurrentUserContractTests
     {
         // Mirrors production: every authorization lookup short-circuits on a missing user id, so
         // an unauthenticated caller cannot carry authority however it was configured.
-        var user = FakeCurrentUser.Anonymous().WithPermissions("staff-members.view").WithRoles("SUPER_ADMIN");
+        var user = FakeCurrentUser
+            .Anonymous()
+            .WithPermissions("staff-members.view")
+            .WithRoles("SUPER_ADMIN");
 
         user.IsAuthenticated.Should().BeFalse();
         user.HasPermission("staff-members.view").Should().BeFalse();
@@ -145,7 +161,8 @@ public sealed class FakeCurrentUserContractTests
     [Fact]
     public void WithScopeAndRestrictedFields_ShouldSurfaceOnTheInterface()
     {
-        ICurrentUser user = FakeCurrentUser.Authenticated()
+        ICurrentUser user = FakeCurrentUser
+            .Authenticated()
             .WithScope("products.view", "all_tenants")
             .WithRestrictedFields("admins", "salary", "ssn");
 

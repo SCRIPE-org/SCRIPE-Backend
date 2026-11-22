@@ -1,4 +1,5 @@
 ﻿using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Plugins.Application.Commands.GrantPluginPermission;
 
@@ -11,7 +12,8 @@ public sealed record GrantPluginPermissionCommand(
     Guid TenantId,
     Guid GrantedByUserId,
     string Permission
-) : ICommand, IRequireFeature
+) : ICommand, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Plugins.Enabled";
 }

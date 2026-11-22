@@ -1,9 +1,9 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using AwesomeAssertions;
 using Integrations.Application.Abstractions;
 using Integrations.Application.Commands;
 using Integrations.Domain.Entities;
@@ -32,10 +32,14 @@ namespace Integrations.Application.Tests.Commands;
 /// </summary>
 public sealed class UpdateApiKeyFieldRestrictionTests
 {
-    private readonly IRepository<ApiKey, Guid> _repository = Substitute.For<IRepository<ApiKey, Guid>>();
-    private readonly IRepository<ApiKeyScopeChangeLog, Guid> _scopeLogRepo =
-        Substitute.For<IRepository<ApiKeyScopeChangeLog, Guid>>();
-    private readonly IIntegrationsUnitOfWork _unitOfWork = Substitute.For<IIntegrationsUnitOfWork>();
+    private readonly IRepository<ApiKey, Guid> _repository = Substitute.For<
+        IRepository<ApiKey, Guid>
+    >();
+    private readonly IRepository<ApiKeyScopeChangeLog, Guid> _scopeLogRepo = Substitute.For<
+        IRepository<ApiKeyScopeChangeLog, Guid>
+    >();
+    private readonly IIntegrationsUnitOfWork _unitOfWork =
+        Substitute.For<IIntegrationsUnitOfWork>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
@@ -73,7 +77,12 @@ public sealed class UpdateApiKeyFieldRestrictionTests
         };
         _repository.GetByIdAsync(_keyId, Arg.Any<CancellationToken>()).Returns(_entity);
 
-        _handler = new UpdateApiKeyCommandHandler(_repository, _scopeLogRepo, _unitOfWork, _idEncryption);
+        _handler = new UpdateApiKeyCommandHandler(
+            _repository,
+            _scopeLogRepo,
+            _unitOfWork,
+            _idEncryption
+        );
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateApiKeyCommand, Result>(
             _restrictedFieldsResolver,
@@ -93,7 +102,8 @@ public sealed class UpdateApiKeyFieldRestrictionTests
         string? name = null,
         string? description = null,
         string? scopes = null,
-        string? ipWhitelist = null) =>
+        string? ipWhitelist = null
+    ) =>
         new(
             EncryptedKeyId,
             Guid.Empty, // overwritten per-test where TenantId matters
@@ -111,7 +121,10 @@ public sealed class UpdateApiKeyFieldRestrictionTests
         );
 
     private UpdateApiKeyCommand WithTenant(UpdateApiKeyCommand command) =>
-        command with { TenantId = _tenantId };
+        command with
+        {
+            TenantId = _tenantId,
+        };
 
     private Task<Result> RunThroughBehavior(UpdateApiKeyCommand command) =>
         _behavior.Handle(
@@ -126,12 +139,14 @@ public sealed class UpdateApiKeyFieldRestrictionTests
     {
         SetRestrictedFields("integrations"); // nothing restricted
 
-        var command = WithTenant(BaseCommand(
-            name: "New Name",
-            description: "New description",
-            scopes: "apikeys.view,apikeys.create",
-            ipWhitelist: "198.51.100.5"
-        ));
+        var command = WithTenant(
+            BaseCommand(
+                name: "New Name",
+                description: "New description",
+                scopes: "apikeys.view,apikeys.create",
+                ipWhitelist: "198.51.100.5"
+            )
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -160,7 +175,9 @@ public sealed class UpdateApiKeyFieldRestrictionTests
         _entity.Description.Should().Be(OriginalDescription);
         _entity.Scopes.Should().Be(OriginalScopes);
         _entity.IpWhitelist.Should().Be(OriginalIpWhitelist);
-        await _scopeLogRepo.DidNotReceive().AddAsync(Arg.Any<ApiKeyScopeChangeLog>(), Arg.Any<CancellationToken>());
+        await _scopeLogRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<ApiKeyScopeChangeLog>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -178,7 +195,9 @@ public sealed class UpdateApiKeyFieldRestrictionTests
         result.Error.Code.Should().Be(ErrorCodes.FieldRestricted);
         result.Error.Type.Should().Be(ErrorType.Forbidden);
         _entity.Scopes.Should().Be(OriginalScopes);
-        await _scopeLogRepo.DidNotReceive().AddAsync(Arg.Any<ApiKeyScopeChangeLog>(), Arg.Any<CancellationToken>());
+        await _scopeLogRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<ApiKeyScopeChangeLog>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -265,7 +284,9 @@ public sealed class UpdateApiKeyFieldRestrictionTests
 
         result.IsSuccess.Should().BeTrue();
         _entity.Scopes.Should().Be(OriginalScopes);
-        await _scopeLogRepo.DidNotReceive().AddAsync(Arg.Any<ApiKeyScopeChangeLog>(), Arg.Any<CancellationToken>());
+        await _scopeLogRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<ApiKeyScopeChangeLog>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 

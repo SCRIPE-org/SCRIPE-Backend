@@ -140,9 +140,10 @@ public static class StableKeySlugifier
         for (var suffix = 2; suffix < int.MaxValue; suffix++)
         {
             var tail = "_" + suffix;
-            var head = candidate.Length + tail.Length <= MaxLength
-                ? candidate
-                : candidate[..(MaxLength - tail.Length)].TrimEnd('_');
+            var head =
+                candidate.Length + tail.Length <= MaxLength
+                    ? candidate
+                    : candidate[..(MaxLength - tail.Length)].TrimEnd('_');
 
             var attempt = head + tail;
             if (!taken.Contains(attempt))
@@ -155,6 +156,7 @@ public static class StableKeySlugifier
         // entity type -- but returning a duplicate would violate the unique index, so it throws
         // rather than handing back something the caller would try to insert.
         throw new InvalidOperationException(
-            $"Could not derive a unique stable key from '{candidate}'.");
+            $"Could not derive a unique stable key from '{candidate}'."
+        );
     }
 }

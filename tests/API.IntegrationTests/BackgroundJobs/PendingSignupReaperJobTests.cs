@@ -1,23 +1,26 @@
-using Identity.Infrastructure.BackgroundJobs;
+using System.Threading;
+using AstraFlow.Assertions;
+using Core.Domain.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using Xunit;
-using AwesomeAssertions;
-using Core.Domain.Abstractions;
-using System.Threading;
 
 namespace API.IntegrationTests.BackgroundJobs;
 
 public class PendingSignupReaperJobTests
 {
-    private readonly ISignupSessionRepository _sessions = Substitute.For<ISignupSessionRepository>();
+    private readonly ISignupSessionRepository _sessions =
+        Substitute.For<ISignupSessionRepository>();
     private readonly ITenantRepository _tenantRepository = Substitute.For<ITenantRepository>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IConfiguration _configuration;
-    private readonly ILogger<PendingSignupReaperJob> _logger = Substitute.For<ILogger<PendingSignupReaperJob>>();
+    private readonly ILogger<PendingSignupReaperJob> _logger = Substitute.For<
+        ILogger<PendingSignupReaperJob>
+    >();
     private readonly PendingSignupReaperJob _sut;
 
     public PendingSignupReaperJobTests()
@@ -26,14 +29,18 @@ public class PendingSignupReaperJobTests
         {
             { "Signup:ReclamationTtlHours", "48" },
             { "Signup:PendingTtlHours", "24" },
-            { "Signup:OrphanTtlHours", "1" }
+            { "Signup:OrphanTtlHours", "1" },
         };
 
-        _configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(inMemorySettings)
-            .Build();
+        _configuration = new ConfigurationBuilder().AddInMemoryCollection(inMemorySettings).Build();
 
-        _sut = new PendingSignupReaperJob(_sessions, _tenantRepository, _unitOfWork, _configuration, _logger);
+        _sut = new PendingSignupReaperJob(
+            _sessions,
+            _tenantRepository,
+            _unitOfWork,
+            _configuration,
+            _logger
+        );
     }
 
     [Fact]
@@ -42,24 +49,32 @@ public class PendingSignupReaperJobTests
         // Arrange
 
         var tenantId = Guid.NewGuid();
-        var session = new SignupSession
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            Status = SignupSessionStatus.Failed,
-            CreatedAt = DateTime.UtcNow.AddHours(-50) // Older than 48 hours
-        };
+        var session = SignupSession.Create(
+            tenantId: tenantId,
+            status: SignupSessionStatus.Failed,
+            createdAt: DateTime.UtcNow.AddHours(-50) // Older than 48 hours
+        );
         var tenant = new Tenant { Id = tenantId, Name = "Stale Tenant" };
 
-        _sessions.GetStaleByStatusAsync(SignupSessionStatus.Failed, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+        _sessions
+            .GetStaleByStatusAsync(
+                SignupSessionStatus.Failed,
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new[] { session });
-        _sessions.GetStaleAwaitingPaymentAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+        _sessions
+            .GetStaleAwaitingPaymentAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns(Array.Empty<SignupSession>());
-        _sessions.GetStaleByStatusAsync(SignupSessionStatus.Pending, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+        _sessions
+            .GetStaleByStatusAsync(
+                SignupSessionStatus.Pending,
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Array.Empty<SignupSession>());
 
-        _tenantRepository.GetByIdAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(tenant);
+        _tenantRepository.GetByIdAsync(tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
 
         // Act
         await _sut.ExecuteAsync(CancellationToken.None);
@@ -74,11 +89,22 @@ public class PendingSignupReaperJobTests
     public async Task ExecuteAsync_WhenFailedSessionsNewerThanReclamationTtl_ShouldNotDeleteTenant()
     {
         // Arrange
-        _sessions.GetStaleByStatusAsync(SignupSessionStatus.Failed, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+        _sessions
+            .GetStaleByStatusAsync(
+                SignupSessionStatus.Failed,
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Array.Empty<SignupSession>()); // Query with cutoff returns empty
-        _sessions.GetStaleAwaitingPaymentAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+        _sessions
+            .GetStaleAwaitingPaymentAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns(Array.Empty<SignupSession>());
-        _sessions.GetStaleByStatusAsync(SignupSessionStatus.Pending, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+        _sessions
+            .GetStaleByStatusAsync(
+                SignupSessionStatus.Pending,
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Array.Empty<SignupSession>());
 
         // Act

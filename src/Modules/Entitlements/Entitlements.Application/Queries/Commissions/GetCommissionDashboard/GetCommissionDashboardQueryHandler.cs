@@ -1,8 +1,7 @@
+using AstraFlow.Mediator;
+using Core.Application.Common;
 using Entitlements.Application.Queries.Commissions.GetCommissionDashboard;
 using Entitlements.Application.Queries.Connect;
-using Core.Application.Common;
-using AstraFlow.Mediator;
-
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Commissions.GetCommissionDashboard;

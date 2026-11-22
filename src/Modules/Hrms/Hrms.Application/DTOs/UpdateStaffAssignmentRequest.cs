@@ -8,24 +8,18 @@ namespace Hrms.Application.DTOs;
 public sealed class UpdateStaffAssignmentRequest
 {
     [Required]
-
     public string StaffMemberId { get; set; } = null!;
 
     [Required]
-
     public string OrganizationUnitId { get; set; } = null!;
 
     [Required]
-
     public string AssignmentType { get; set; } = null!;
 
     [Required]
-
     public DateTime ValidFrom { get; set; }
 
-
     public DateTime? ValidTo { get; set; }
-
 
     /// <summary>
     /// Concurrency token for optimistic concurrency control.

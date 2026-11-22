@@ -11,7 +11,10 @@ public interface IStripeEventLogRepository : IRepository<Entities.StripeEventLog
     Task<bool> ExistsAsync(string stripeEventId, CancellationToken ct = default);
 
     /// <summary>Gets a webhook event log by Stripe event ID.</summary>
-    Task<Entities.StripeEventLog?> GetByEventIdAsync(string stripeEventId, CancellationToken ct = default);
+    Task<Entities.StripeEventLog?> GetByEventIdAsync(
+        string stripeEventId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Atomically claims a failed, recovery-pending, or stale-processing event for one retry.
@@ -22,7 +25,8 @@ public interface IStripeEventLogRepository : IRepository<Entities.StripeEventLog
         DateTime staleProcessingCutoffUtc,
         string safeMetadataJson,
         DateTime claimedAtUtc,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>Counts webhook event logs by operational status.</summary>
     Task<int> CountByStatusAsync(string status, CancellationToken ct = default);

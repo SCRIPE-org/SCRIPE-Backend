@@ -1,8 +1,8 @@
 using Compliance.Application.DTOs;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
-
 using Core.Application.Common;
+
 namespace Compliance.Application.Queries.Reports;
 
 /// <summary>
@@ -16,25 +16,32 @@ public sealed class GetComplianceReportsQueryHandler(
 ) : IRequestHandler<GetComplianceReportsQuery, Result<object>>
 {
     public async Task<Result<object>> Handle(
-        GetComplianceReportsQuery request, CancellationToken ct)
+        GetComplianceReportsQuery request,
+        CancellationToken ct
+    )
     {
         // No tenant filter (null) shows every tenant's reports -- same "cross-tenant by design"
         // shape as GetDsrListQueryHandler. Previously this compared against a non-nullable
         // TenantId, so a Super Admin's Guid.Empty-coalesced call (see the controller) matched
         // nothing.
         var all = await reportRepo.FindAsync(
-            r => !request.TenantId.HasValue || r.TenantId == request.TenantId, ct);
+            r => !request.TenantId.HasValue || r.TenantId == request.TenantId,
+            ct
+        );
 
         var total = all.Count;
-        var pagedReports = all
-            .OrderByDescending(r => r.CreatedAt)
+        var pagedReports = all.OrderByDescending(r => r.CreatedAt)
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
             .ToList();
 
         // Batch-resolve tenant names to avoid N+1 -- same pattern as GetDsrListQueryHandler.
         // Rows with a null TenantId (platform-level/global reports) resolve to a null TenantName.
-        var tenantIds = pagedReports.Where(r => r.TenantId.HasValue).Select(r => r.TenantId!.Value).Distinct().ToList();
+        var tenantIds = pagedReports
+            .Where(r => r.TenantId.HasValue)
+            .Select(r => r.TenantId!.Value)
+            .Distinct()
+            .ToList();
         var tenantInfoMap = await tenantInfoResolver.GetByIdsAsync(tenantIds, ct);
 
         var paged = pagedReports
@@ -50,16 +57,21 @@ public sealed class GetComplianceReportsQueryHandler(
                 r.IsReady,
                 r.GeneratedAt,
                 r.TenantId.HasValue
-                    ? tenantInfoMap.TryGetValue(r.TenantId.Value, out var info) ? info.Name : "Unknown"
+                    ? tenantInfoMap.TryGetValue(r.TenantId.Value, out var info)
+                        ? info.Name
+                        : "Unknown"
                     : null
-            )).ToList();
+            ))
+            .ToList();
 
-        return Result.Success<object>(new
-        {
-            items = paged,
-            totalCount = total,
-            page = request.Page,
-            pageSize = request.PageSize
-        });
+        return Result.Success<object>(
+            new
+            {
+                items = paged,
+                totalCount = total,
+                page = request.Page,
+                pageSize = request.PageSize,
+            }
+        );
     }
 }

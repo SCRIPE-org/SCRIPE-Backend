@@ -1,21 +1,22 @@
-using OrganizationCore.Infrastructure.Persistence.Repositories;
-using OrganizationCore.Domain.Interfaces;
-using Core.Domain.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
+using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
-using OrganizationCore.Application;
-using OrganizationCore.Application.Abstractions;
-using OrganizationCore.Infrastructure.BackgroundJobs;
-using OrganizationCore.Infrastructure.CrossModule;
-using OrganizationCore.Infrastructure.Providers;
-using OrganizationCore.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using OrganizationCore.Application;
+using OrganizationCore.Application.Abstractions;
+using OrganizationCore.Domain.Interfaces;
+using OrganizationCore.Infrastructure.BackgroundJobs;
+using OrganizationCore.Infrastructure.Persistence;
+using OrganizationCore.Infrastructure.Persistence.Repositories;
+using OrganizationCore.Infrastructure.Persistence.Seeding;
+using OrganizationCore.Infrastructure.Providers;
+using OrganizationCore.Infrastructure.Services;
 
 namespace OrganizationCore.Infrastructure;
 
@@ -31,7 +32,8 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddOrganizationCoreModule(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration
+    )
     {
         // Register Application services (mapping rules)
         services.AddOrganizationCoreApplication();
@@ -47,21 +49,24 @@ public static class DependencyInjection
         // Register OrganizationCore context in the outbox processing registry
         services.AddOutboxProcessing<OrganizationCoreDbContext>();
 
+        // Register OrganizationCore context for durable idempotency receipts
+        services.AddModuleReceiptContext<OrganizationCoreDbContext>("OrganizationCore");
+
         // Register UnitOfWork for OrganizationCore context
         services.AddScoped<IOrganizationCoreUnitOfWork, OrganizationCoreUnitOfWork>();
-
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<OrganizationCoreSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<OrganizationCoreSoftDeleteCleanupJob>());
+            sp.GetRequiredService<OrganizationCoreSoftDeleteCleanupJob>()
+        );
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new OrganizationCoreModuleRegistration());
 
         // Register module seeder for CLI seed command (scripe db seed)
         services.AddSingleton<IModuleSeeder, OrganizationCoreModuleSeeder>();
-        services.AddSingleton<IModuleDevDataSeeder, OrganizationCore.Infrastructure.Persistence.Seeding.OrganizationCoreDevDataSeeder>();
+        services.AddScoped<IModuleDevDataSeeder, OrganizationCoreDevDataSeeder>();
 
         // Register permission + menu providers (auto-discovered by DatabaseSeeder at startup)
         // The DatabaseSeeder calls GetServices<IModulePermissionProvider>() and
@@ -77,6 +82,10 @@ public static class DependencyInjection
 
         // Cross-module read contract (D-12/D-25): mandatory, no permissive no-op default.
         services.AddScoped<ISiteReader, SiteReader>();
+        services.AddScoped<
+            Core.Application.Abstractions.Crm.ICrmTenantTeamLookupReader,
+            Services.CrmTenantTeamLookupReader
+        >();
         services.AddScoped<IDepartmentRepository, DepartmentRepository>();
         services.AddScoped<ITeamRepository, TeamRepository>();
 

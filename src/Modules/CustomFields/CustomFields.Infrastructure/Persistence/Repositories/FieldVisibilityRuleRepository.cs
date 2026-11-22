@@ -15,14 +15,16 @@ namespace CustomFields.Infrastructure.Persistence.Repositories;
 /// reads are a cross-tenant enforcement leak, not a performance choice.
 /// </summary>
 public class FieldVisibilityRuleRepository
-    : Repository<FieldVisibilityRule, Guid>, IFieldVisibilityRuleRepository
+    : Repository<FieldVisibilityRule, Guid>,
+        IFieldVisibilityRuleRepository
 {
     public FieldVisibilityRuleRepository(CustomFieldsDbContext context)
         : base(context) { }
 
     public async Task<IReadOnlyList<FieldVisibilityRule>> GetByVersionIdsAsync(
         IReadOnlyCollection<Guid> fieldVersionIds,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         // Short-circuit before touching the database. An empty Contains() translates to a
         // `WHERE 1 = 0`-shaped query on some providers and a parameter-less IN () -- which is a syntax
@@ -45,7 +47,8 @@ public class FieldVisibilityRuleRepository
 
     public async Task<IReadOnlyList<FieldVisibilityRule>> GetByVersionIdAsync(
         Guid fieldVersionId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         return await AsNoTracking()
             .Where(r => r.FieldVersionId == fieldVersionId)
@@ -55,7 +58,9 @@ public class FieldVisibilityRuleRepository
     }
 
     public async Task<IReadOnlyList<Guid>> GetIdsByVersionIdsIncludingDeletedAsync(
-        IReadOnlyCollection<Guid> fieldVersionIds, CancellationToken ct = default)
+        IReadOnlyCollection<Guid> fieldVersionIds,
+        CancellationToken ct = default
+    )
     {
         if (fieldVersionIds.Count == 0)
         {
@@ -65,15 +70,17 @@ public class FieldVisibilityRuleRepository
         // DbSet directly: every base helper appends !IsDeleted, which is what this skips.
         // IgnoreQueryFilters is NOT called, so the tenant filter still applies -- the same R2c
         // reasoning that keeps GetByVersionIdsAsync off AsNoTrackingIgnoreFilters().
-        return await DbSet.AsNoTracking()
+        return await DbSet
+            .AsNoTracking()
             .Where(r => fieldVersionIds.Contains(r.FieldVersionId))
             .Select(r => r.Id)
             .ToListAsync(ct);
     }
 
-
     public async Task<IReadOnlyList<FieldVisibilityRule>> GetByVersionIdsIgnoringTenantAsync(
-        IReadOnlyCollection<Guid> fieldVersionIds, CancellationToken ct = default)
+        IReadOnlyCollection<Guid> fieldVersionIds,
+        CancellationToken ct = default
+    )
     {
         if (fieldVersionIds is null || fieldVersionIds.Count == 0)
         {

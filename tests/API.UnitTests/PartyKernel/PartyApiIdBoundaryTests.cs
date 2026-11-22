@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using API.Controllers;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -21,16 +21,32 @@ public sealed class PartyApiIdBoundaryTests
     public static TheoryData<string, string> InvalidRoutes()
     {
         var data = new TheoryData<string, string>();
-        foreach (var action in new[] { "party-read", "profile-read", "person-read", "organization-read",
-                     "party-update", "person-update", "organization-update", "party-delete", "person-delete", "organization-delete" })
-            foreach (var token in new[] { "malformed", "", "undefined", Guid.NewGuid().ToString() })
-                data.Add(action, token);
+        foreach (
+            var action in new[]
+            {
+                "party-read",
+                "profile-read",
+                "person-read",
+                "organization-read",
+                "party-update",
+                "person-update",
+                "organization-update",
+                "party-delete",
+                "person-delete",
+                "organization-delete",
+            }
+        )
+        foreach (var token in new[] { "malformed", "", "undefined", Guid.NewGuid().ToString() })
+            data.Add(action, token);
         return data;
     }
 
     [Theory]
     [MemberData(nameof(InvalidRoutes))]
-    public async Task Route_rejects_malformed_and_raw_guid_before_dispatch(string action, string token)
+    public async Task Route_rejects_malformed_and_raw_guid_before_dispatch(
+        string action,
+        string token
+    )
     {
         var sender = Substitute.For<ISender>();
         var result = await Invoke(sender, action, token);
@@ -55,26 +71,68 @@ public sealed class PartyApiIdBoundaryTests
         var sender = Substitute.For<ISender>();
         var id = Guid.NewGuid();
         var token = _ids.Encrypt(id);
-        sender.Send(Arg.Any<GetPartyByIdQuery>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PartyResponse(token, "Person", "Name", null, null, DateTime.UtcNow, null)));
-        sender.Send(Arg.Any<GetPartyProfileByIdQuery>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PartyProfileResponse(token, "Person", "Name", "Name", null)));
-        sender.Send(Arg.Any<GetPartyPersonByIdQuery>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PartyPersonResponse(token, token, "Name", null, null, false, DateTime.UtcNow, null)));
-        sender.Send(Arg.Any<GetPartyOrganizationByIdQuery>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PartyOrganizationResponse(token, token, "Name", null, DateTime.UtcNow, null)));
-        sender.Send(Arg.Any<UpdatePartyCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
-        sender.Send(Arg.Any<UpdatePartyPersonCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
-        sender.Send(Arg.Any<UpdatePartyOrganizationCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
-        sender.Send(Arg.Any<DeletePartyCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
-        sender.Send(Arg.Any<DeletePartyPersonCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
-        sender.Send(Arg.Any<DeletePartyOrganizationCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
+        sender
+            .Send(Arg.Any<GetPartyByIdQuery>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new PartyResponse(token, "Person", "Name", null, null, DateTime.UtcNow, null)
+                )
+            );
+        sender
+            .Send(Arg.Any<GetPartyProfileByIdQuery>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(new PartyProfileResponse(token, "Person", "Name", "Name", null))
+            );
+        sender
+            .Send(Arg.Any<GetPartyPersonByIdQuery>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new PartyPersonResponse(
+                        token,
+                        token,
+                        "Name",
+                        null,
+                        null,
+                        false,
+                        DateTime.UtcNow,
+                        null
+                    )
+                )
+            );
+        sender
+            .Send(Arg.Any<GetPartyOrganizationByIdQuery>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new PartyOrganizationResponse(token, token, "Name", null, DateTime.UtcNow, null)
+                )
+            );
+        sender
+            .Send(Arg.Any<UpdatePartyCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        sender
+            .Send(Arg.Any<UpdatePartyPersonCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        sender
+            .Send(Arg.Any<UpdatePartyOrganizationCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        sender
+            .Send(Arg.Any<DeletePartyCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        sender
+            .Send(Arg.Any<DeletePartyPersonCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        sender
+            .Send(Arg.Any<DeletePartyOrganizationCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
 
         var result = await Invoke(sender, action, token);
 
         var call = Assert.Single(sender.ReceivedCalls());
         var request = call.GetArguments()[0]!;
-        Assert.Equal(id, Assert.IsType<Guid>(request.GetType().GetProperty("Id")!.GetValue(request)));
+        Assert.Equal(
+            id,
+            Assert.IsType<Guid>(request.GetType().GetProperty("Id")!.GetValue(request))
+        );
         if (result is OkObjectResult ok)
             Assert.Equal(token, ok.Value!.GetType().GetProperty("Id")!.GetValue(ok.Value));
         else
@@ -91,11 +149,21 @@ public sealed class PartyApiIdBoundaryTests
     {
         var sender = Substitute.For<ISender>();
         var id = Guid.NewGuid();
-        sender.Send(Arg.Any<CreatePartyCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(id));
-        sender.Send(Arg.Any<CreatePersonCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(id));
-        sender.Send(Arg.Any<CreateOrganizationCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(id));
-        sender.Send(Arg.Any<CreatePartyPersonCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(id));
-        sender.Send(Arg.Any<CreatePartyOrganizationCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(id));
+        sender
+            .Send(Arg.Any<CreatePartyCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(id));
+        sender
+            .Send(Arg.Any<CreatePersonCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(id));
+        sender
+            .Send(Arg.Any<CreateOrganizationCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(id));
+        sender
+            .Send(Arg.Any<CreatePartyPersonCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(id));
+        sender
+            .Send(Arg.Any<CreatePartyOrganizationCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(id));
 
         var first = Assert.IsType<CreatedAtActionResult>(await Create(sender, kind));
         var replay = Assert.IsType<CreatedAtActionResult>(await Create(sender, kind));
@@ -104,7 +172,10 @@ public sealed class PartyApiIdBoundaryTests
         Assert.Equal(_ids.Encrypt(id), token);
         Assert.Equal(id, _ids.TryDecrypt(token!));
         Assert.Equal(token, first.RouteValues!["id"]);
-        Assert.Equal(token, JsonSerializer.SerializeToElement(replay.Value).GetProperty("id").GetString());
+        Assert.Equal(
+            token,
+            JsonSerializer.SerializeToElement(replay.Value).GetProperty("id").GetString()
+        );
         Assert.NotEqual(id.ToString(), token);
     }
 
@@ -121,25 +192,61 @@ public sealed class PartyApiIdBoundaryTests
             "profile-read" => party.GetProfile(token),
             "person-read" => people.GetById(token),
             "organization-read" => organizations.GetById(token),
-            "party-update" => party.Update(token, new UpdatePartyRequest { Type = PartyType.Person, DisplayName = "Name" }),
-            "person-update" => people.Update(token, new UpdatePartyPersonRequest { PartyId = partyToken, FirstName = "Name", LastName = "Name" }),
-            "organization-update" => organizations.Update(token, new UpdatePartyOrganizationRequest { PartyId = partyToken, LegalName = "Name" }),
+            "party-update" => party.Update(
+                token,
+                new UpdatePartyRequest { Type = PartyType.Person, DisplayName = "Name" }
+            ),
+            "person-update" => people.Update(
+                token,
+                new UpdatePartyPersonRequest
+                {
+                    PartyId = partyToken,
+                    FirstName = "Name",
+                    LastName = "Name",
+                }
+            ),
+            "organization-update" => organizations.Update(
+                token,
+                new UpdatePartyOrganizationRequest { PartyId = partyToken, LegalName = "Name" }
+            ),
             "party-delete" => party.Delete(token),
             "person-delete" => people.Delete(token),
             "organization-delete" => organizations.Delete(token),
-            _ => throw new ArgumentOutOfRangeException(nameof(action))
+            _ => throw new ArgumentOutOfRangeException(nameof(action)),
         };
     }
 
-    private Task<IActionResult> Create(ISender sender, string kind) => kind switch
-    {
-        "party" => CreateLegacyParty(sender),
-        "person" => new PartiesController(sender, _ids, Substitute.For<ICurrentUser>()).CreatePerson(new CreatePersonRequest { FullName = "Name" }, "same-key"),
-        "organization" => new PartiesController(sender, _ids, Substitute.For<ICurrentUser>()).CreateOrganization(new CreateOrganizationRequest { LegalName = "Name" }, "same-key"),
-        "person-profile" => new PartyPeopleController(sender, _ids).Create(new CreatePartyPersonRequest { PartyId = _ids.Encrypt(Guid.NewGuid()), FirstName = "Name", LastName = "Name" }),
-        "organization-profile" => new PartyOrganizationsController(sender, _ids).Create(new CreatePartyOrganizationRequest { PartyId = _ids.Encrypt(Guid.NewGuid()), LegalName = "Name" }),
-        _ => throw new ArgumentOutOfRangeException(nameof(kind))
-    };
+    private Task<IActionResult> Create(ISender sender, string kind) =>
+        kind switch
+        {
+            "party" => CreateLegacyParty(sender),
+            "person" => new PartiesController(
+                sender,
+                _ids,
+                Substitute.For<ICurrentUser>()
+            ).CreatePerson(new CreatePersonRequest { FullName = "Name" }),
+            "organization" => new PartiesController(
+                sender,
+                _ids,
+                Substitute.For<ICurrentUser>()
+            ).CreateOrganization(new CreateOrganizationRequest { LegalName = "Name" }),
+            "person-profile" => new PartyPeopleController(sender, _ids).Create(
+                new CreatePartyPersonRequest
+                {
+                    PartyId = _ids.Encrypt(Guid.NewGuid()),
+                    FirstName = "Name",
+                    LastName = "Name",
+                }
+            ),
+            "organization-profile" => new PartyOrganizationsController(sender, _ids).Create(
+                new CreatePartyOrganizationRequest
+                {
+                    PartyId = _ids.Encrypt(Guid.NewGuid()),
+                    LegalName = "Name",
+                }
+            ),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        };
 
     private Task<IActionResult> CreateLegacyParty(ISender sender)
     {
@@ -152,6 +259,8 @@ public sealed class PartyApiIdBoundaryTests
                 HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext(),
             },
         };
-        return controller.Create(new CreatePartyRequest { Type = PartyType.Person, DisplayName = "Name" });
+        return controller.Create(
+            new CreatePartyRequest { Type = PartyType.Person, DisplayName = "Name" }
+        );
     }
 }

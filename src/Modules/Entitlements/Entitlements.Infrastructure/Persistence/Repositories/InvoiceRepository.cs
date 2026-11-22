@@ -1,4 +1,4 @@
-﻿
+﻿using Core.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -27,16 +27,23 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 /// <c>GET /api/v1/Invoices</c> return every tenant's invoices.
 /// </para>
 /// </remarks>
-/// <summary>
-/// Represents the InvoiceRepository type.
-/// </summary>
 public class InvoiceRepository : IInvoiceRepository
 {
     private readonly EntitlementsDbContext _db;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
-    public InvoiceRepository(EntitlementsDbContext db)
+    /// <summary>
+    /// Initializes a new instance of <see cref="InvoiceRepository"/>.
+    /// </summary>
+    /// <param name="db">Entitlements database context.</param>
+    /// <param name="tenantInfoResolver">Optional cross-module resolver used to exclude internal tenants from commercial invoice queries.</param>
+    public InvoiceRepository(
+        EntitlementsDbContext db,
+        ITenantInfoResolver? tenantInfoResolver = null
+    )
     {
         _db = db;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     /// <summary>
@@ -45,18 +52,20 @@ public class InvoiceRepository : IInvoiceRepository
     /// </summary>
     public async Task<Invoice?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
-        return await _db.Invoices
-            .Include(i => i.LineItems)
+        return await _db
+            .Invoices.Include(i => i.LineItems)
             .Include(i => i.Transactions)
             .FirstOrDefaultAsync(i => i.Id == id && !i.IsDeleted, ct);
     }
 
     /// <summary>Invoices for a tenant, intersected with the caller's own tenant scope.</summary>
     public async Task<IReadOnlyList<Invoice>> GetByTenantAsync(
-        Guid tenantId, CancellationToken ct = default)
+        Guid tenantId,
+        CancellationToken ct = default
+    )
     {
-        return await _db.Invoices
-            .AsNoTracking()
+        return await _db
+            .Invoices.AsNoTracking()
             .Include(i => i.LineItems)
             .Where(i => i.TenantId == tenantId && !i.IsDeleted)
             .OrderByDescending(i => i.CreatedAt)
@@ -65,10 +74,12 @@ public class InvoiceRepository : IInvoiceRepository
 
     /// <summary>Invoices for a subscription, scoped to the caller's tenant.</summary>
     public async Task<IReadOnlyList<Invoice>> GetBySubscriptionAsync(
-        Guid subscriptionId, CancellationToken ct = default)
+        Guid subscriptionId,
+        CancellationToken ct = default
+    )
     {
-        return await _db.Invoices
-            .AsNoTracking()
+        return await _db
+            .Invoices.AsNoTracking()
             .Include(i => i.LineItems)
             .Where(i => i.SubscriptionId == subscriptionId && !i.IsDeleted)
             .OrderByDescending(i => i.CreatedAt)
@@ -86,19 +97,25 @@ public class InvoiceRepository : IInvoiceRepository
     /// </para>
     /// </summary>
     public async Task<Invoice?> GetByStripeInvoiceIdAsync(
-        string stripeInvoiceId, CancellationToken ct = default)
+        string stripeInvoiceId,
+        CancellationToken ct = default
+    )
     {
-        return await _db.Invoices
-            .IgnoreQueryFilters()
+        return await _db
+            .Invoices.IgnoreQueryFilters()
             .FirstOrDefaultAsync(i => i.StripeInvoiceId == stripeInvoiceId && !i.IsDeleted, ct);
     }
 
     /// <summary>Looks an invoice up by its human-readable number, within the caller's tenant.</summary>
     public async Task<Invoice?> GetByInvoiceNumberAsync(
-        string invoiceNumber, CancellationToken ct = default)
+        string invoiceNumber,
+        CancellationToken ct = default
+    )
     {
-        return await _db.Invoices
-            .FirstOrDefaultAsync(i => i.InvoiceNumber == invoiceNumber && !i.IsDeleted, ct);
+        return await _db.Invoices.FirstOrDefaultAsync(
+            i => i.InvoiceNumber == invoiceNumber && !i.IsDeleted,
+            ct
+        );
     }
 
     /// <summary>
@@ -110,16 +127,19 @@ public class InvoiceRepository : IInvoiceRepository
     /// </para>
     /// </summary>
     public async Task<IReadOnlyList<Invoice>> GetOverdueInvoicesAsync(
-        DateTime asOfUtc, CancellationToken ct = default)
+        DateTime asOfUtc,
+        CancellationToken ct = default
+    )
     {
-        return await _db.Invoices
-            .IgnoreQueryFilters()
+        return await _db
+            .Invoices.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(i =>
-                i.Status == InvoiceStatus.Pending &&
-                i.DueDate != null &&
-                i.DueDate < asOfUtc &&
-                !i.IsDeleted)
+                i.Status == InvoiceStatus.Pending
+                && i.DueDate != null
+                && i.DueDate < asOfUtc
+                && !i.IsDeleted
+            )
             .OrderBy(i => i.DueDate)
             .ToListAsync(ct);
     }
@@ -133,8 +153,8 @@ public class InvoiceRepository : IInvoiceRepository
         // SYSTEM PATH — the invoice number sequence is global, and this projects
         // a single integer rather than any tenant's data, so the bypass leaks
         // nothing beyond the platform-wide invoice count.
-        var maxSeq = await _db.Invoices
-            .IgnoreQueryFilters()
+        var maxSeq = await _db
+            .Invoices.IgnoreQueryFilters()
             .Select(i => (int?)i.SequenceNumber)
             .MaxAsync(ct);
 
@@ -142,20 +162,33 @@ public class InvoiceRepository : IInvoiceRepository
     }
 
     public async Task<(IReadOnlyList<Invoice> Items, int TotalCount)> GetPagedByTenantAsync(
-        Guid? tenantId, string? status, int page, int pageSize, CancellationToken ct = default)
+        Guid? tenantId,
+        string? status,
+        int page,
+        int pageSize,
+        CancellationToken ct = default
+    )
     {
         // The global tenant filter applies here. Without it, omitting tenantId
         // left `!IsDeleted` as the only predicate and this returned every
         // tenant's invoices to any caller holding `invoices.view`.
-        var query = _db.Invoices
-            .AsNoTracking()
-            .Where(i => !i.IsDeleted);
+        var query = _db.Invoices.AsNoTracking().Where(i => !i.IsDeleted);
 
         if (tenantId.HasValue)
+        {
             query = query.Where(i => i.TenantId == tenantId.Value);
+        }
+        else if (_tenantInfoResolver != null)
+        {
+            var internalIds = (await _tenantInfoResolver.GetInternalTenantIdsAsync(ct)).ToList();
+            if (internalIds.Count > 0)
+                query = query.Where(i => !internalIds.Contains(i.TenantId));
+        }
 
-        if (!string.IsNullOrWhiteSpace(status) &&
-            Enum.TryParse<InvoiceStatus>(status, ignoreCase: true, out var statusEnum))
+        if (
+            !string.IsNullOrWhiteSpace(status)
+            && Enum.TryParse<InvoiceStatus>(status, ignoreCase: true, out var statusEnum)
+        )
             query = query.Where(i => i.Status == statusEnum);
 
         var total = await query.CountAsync(ct);
@@ -172,5 +205,4 @@ public class InvoiceRepository : IInvoiceRepository
     {
         await _db.Invoices.AddAsync(invoice, ct);
     }
-
 }

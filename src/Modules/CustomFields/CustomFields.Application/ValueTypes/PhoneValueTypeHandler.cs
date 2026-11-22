@@ -63,12 +63,14 @@ public sealed class PhoneValueTypeHandler : IValueTypeHandler
     /// Email/Url -- same free-text-with-structural-constraint family; badge
     /// variants are not required to be unique.
     /// </summary>
-    public ValueTypeDescriptor Descriptor => new(
-        LabelKey: "customField.valueTypes.phone",
-        BadgeVariant: "secondary",
-        HasPlaceholder: true,
-        HasOptions: false,
-        FieldConfigType: "tel");
+    public ValueTypeDescriptor Descriptor =>
+        new(
+            LabelKey: "customField.valueTypes.phone",
+            BadgeVariant: "secondary",
+            HasPlaceholder: true,
+            HasOptions: false,
+            FieldConfigType: "tel"
+        );
 
     public (object?, bool) Parse(object? raw) => ValueTypeParsing.ExtractScalar(raw);
 
@@ -92,7 +94,8 @@ public sealed class PhoneValueTypeHandler : IValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.phoneInvalid", new { key = definition.Key }]);
+                _l["customFields.values.phoneInvalid", new { key = definition.Key }]
+            );
         }
 
         return trimmed;

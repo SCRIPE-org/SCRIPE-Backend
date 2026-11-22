@@ -1,10 +1,11 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -13,7 +14,8 @@ namespace Identity.Application.Commands.Admin;
 /// <summary>
 /// Handler for transferring admin to another tenant
 /// </summary>
-public sealed class TransferAdminCommandHandler : IRequestHandler<TransferAdminCommand, Result>
+public sealed partial class TransferAdminCommandHandler
+    : IRequestHandler<TransferAdminCommand, Result>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly ITenantRepository _tenantRepository;
@@ -22,10 +24,14 @@ public sealed class TransferAdminCommandHandler : IRequestHandler<TransferAdminC
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ICurrentUser _currentUser;
+    private readonly IDataScopeService _dataScopeService;
     private readonly ITenantGuardianService _guardianService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TransferAdminCommandHandler"/> class.
+    /// </summary>
     public TransferAdminCommandHandler(
         IAdminRepository adminRepository,
         ITenantRepository tenantRepository,
@@ -34,6 +40,7 @@ public sealed class TransferAdminCommandHandler : IRequestHandler<TransferAdminC
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         ICurrentUser currentUser,
+        IDataScopeService dataScopeService,
         ITenantGuardianService guardianService,
         IAdminPermissionCache permissionCache,
         ILocalizer localizer
@@ -46,18 +53,25 @@ public sealed class TransferAdminCommandHandler : IRequestHandler<TransferAdminC
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _currentUser = currentUser;
+        _dataScopeService = dataScopeService;
         _guardianService = guardianService;
         _permissionCache = permissionCache;
         _l = localizer;
     }
 
+    /// <summary>
+    /// Validates source and target tenants/roles and transfers the administrator within an atomic transaction.
+    /// </summary>
     public async Task<Result> Handle(TransferAdminCommand request, CancellationToken ct)
     {
         // 1. Validate Admin
         var decryptedAdminIdOrNull = _idEncryption.TryDecrypt(request.AdminId);
         if (decryptedAdminIdOrNull is null)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("admin") }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("admin") }]
+            );
         }
         var decryptedAdminId = decryptedAdminIdOrNull.Value;
 
@@ -70,18 +84,22 @@ public sealed class TransferAdminCommandHandler : IRequestHandler<TransferAdminC
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "admins.transfer",
+            ct
+        );
+
         // Security: Prevent accessing admins from other tenants
         // Note: Since we ignored filters, we MUST manually verify tenant access if not super admin
         // But the Controller/Policy already ensures only authorized users reach here.
         // For extra safety:
-        if (_currentUser.TenantId.HasValue)
-        {
-            if (admin.TenantId != _currentUser.TenantId)
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-            }
-        }
-        else if (!_currentUser.IsSystemProtectedAdmin)
+        if (
+            !_currentUser.HasPermissionForTenant("admins.transfer", admin.TenantId)
+            || (
+                accessibleTenantIds != null
+                && (!admin.TenantId.HasValue || !accessibleTenantIds.Contains(admin.TenantId.Value))
+            )
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
@@ -90,89 +108,16 @@ public sealed class TransferAdminCommandHandler : IRequestHandler<TransferAdminC
         // If transferring to a Tenant, isSuperAdmin becomes false.
         // If transferring to System (null tenant), isSuperAdmin becomes true.
 
-        // 2. Validate Target Tenant (Optional - could be null for System)
-        Identity.Domain.Entities.Tenant? targetTenant = null;
-        if (!string.IsNullOrEmpty(request.TargetTenantId))
-        {
-            var decryptedTenantIdOrNull = _idEncryption.TryDecrypt(request.TargetTenantId);
-            if (decryptedTenantIdOrNull is null)
-            {
-                return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("tenant") }]);
-            }
-            var decryptedTenantId = decryptedTenantIdOrNull.Value;
-            targetTenant = await _tenantRepository.GetByIdAsync(decryptedTenantId, ct);
-
-            if (targetTenant == null)
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
-            }
-
-            if (admin.TenantId == targetTenant.Id)
-            {
-                return Error.Validation(
-                    ErrorCodes.ValidationFailed,
-                    _l["validation.invalidValue", new { field = _l.Entity("tenant") }]
-                );
-            }
-        }
-        else
-        {
-            // System Admin Transfer (No Tenant)
-            if (!_currentUser.IsSystemProtectedAdmin)
-            {
-                return Error.Validation(ErrorCodes.Forbidden, _l["auth.forbidden"]);
-            }
-        }
-
-        // 3. Validate Target Role
-        var decryptedRoleIdOrNull = _idEncryption.TryDecrypt(request.TargetRoleId);
-        if (decryptedRoleIdOrNull is null)
-        {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("role") }]);
-        }
-        var decryptedRoleId = decryptedRoleIdOrNull.Value;
-        var targetRole = await _roleRepository.GetByIdAsync(decryptedRoleId, ct);
-
-        if (targetRole == null)
-        {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
-        }
-
-        // Validate Role belongs to Target Tenant (or is System/Global if System Admin)
-        if (targetTenant != null)
-        {
-            // Moving to a Tenant
-            if (targetRole.TenantId != targetTenant.Id && targetRole.TenantId != null)
-            {
-                return Error.Validation(
-                    ErrorCodes.ValidationFailed,
-                    _l["role.fallbackMustBeSameTenant"]
-                );
-            }
-        }
-        else
-        {
-            // Moving to System
-            if (targetRole.TenantId != null)
-            {
-                return Error.Validation(
-                    ErrorCodes.ValidationFailed,
-                    _l["role.fallbackMustBeSameTenant"]
-                );
-            }
-        }
-
-        // Guardian validation: block transfer of protected or last super admin
-        var targetTenantId = targetTenant?.Id ?? Guid.Empty;
-        var guardianResult = await _guardianService.ValidateAdminTransfer(
-            decryptedAdminId,
-            targetTenantId,
+        var targetResult = await ValidateTransferTargetsAsync(
+            request,
+            admin,
+            accessibleTenantIds,
             ct
         );
-        if (guardianResult.IsFailure)
-        {
-            return guardianResult;
-        }
+        if (targetResult.IsFailure)
+            return targetResult.Error;
+
+        var (targetTenant, targetRole) = targetResult.Value;
 
         // Execute in retriable transaction
         var oldTenantId = admin.TenantId;
@@ -180,48 +125,57 @@ public sealed class TransferAdminCommandHandler : IRequestHandler<TransferAdminC
         Result txResult;
         try
         {
-            txResult = await _unitOfWork.ExecuteInTransactionAsync<Result>(async (cancellationToken) =>
-            {
-                // 4. Perform Transfer
-
-                // Step 1: Hard delete all existing roles (direct DB operation)
-                await _adminRepository.RemoveAllRolesAsync(admin.Id, cancellationToken);
-
-                // Step 2: Determine new Username (KEEP ORIGINAL AS REQUESTED)
-                // User requested: "username must still the same"
-                var newUsername = admin.Username;
-
-                // Check if username exists (sanity check — exclude self)
-                if (await _adminRepository.UsernameExistsAsync(newUsername, admin.Id, cancellationToken))
+            txResult = await _unitOfWork.ExecuteInTransactionAsync<Result>(
+                async (cancellationToken) =>
                 {
-                    return Error.Conflict(
-                        ErrorCodes.AlreadyExists,
-                        _l["validation.unique", new { field = _l["fields.username"] }]
+                    // 4. Perform Transfer
+
+                    // Step 1: Hard delete all existing roles (direct DB operation)
+                    await _adminRepository.RemoveAllRolesAsync(admin.Id, cancellationToken);
+
+                    // Step 2: Determine new Username (KEEP ORIGINAL AS REQUESTED)
+                    // User requested: "username must still the same"
+                    var newUsername = admin.Username;
+
+                    // Check if username exists (sanity check — exclude self)
+                    if (
+                        await _adminRepository.UsernameExistsAsync(
+                            newUsername,
+                            admin.Id,
+                            cancellationToken
+                        )
+                    )
+                    {
+                        return Error.Conflict(
+                            ErrorCodes.AlreadyExists,
+                            _l["validation.unique", new { field = _l["fields.username"] }]
+                        );
+                    }
+
+                    // Step 3: Direct Update Admin (TenantId + IsSuperAdmin + Username)
+                    // Auto-set IsSuperAdmin = true if moving to System (TargetTenant is null)
+                    var isSuperAdmin = targetTenant == null;
+
+                    await _adminRepository.UpdateDirectAsync(
+                        admin.Id,
+                        targetTenant?.Id,
+                        isSuperAdmin,
+                        newUsername,
+                        cancellationToken
                     );
-                }
 
-                // Step 3: Direct Update Admin (TenantId + IsSuperAdmin + Username)
-                // Auto-set IsSuperAdmin = true if moving to System (TargetTenant is null)
-                var isSuperAdmin = targetTenant == null;
+                    // Step 4: Direct Insert new AdminRole via DbSet (NOT via navigation property!)
+                    await _adminRepository.AddRoleDirectAsync(
+                        admin.Id,
+                        targetRole.Id,
+                        targetTenant?.Id,
+                        cancellationToken
+                    );
 
-                await _adminRepository.UpdateDirectAsync(
-                    admin.Id,
-                    targetTenant?.Id,
-                    isSuperAdmin,
-                    newUsername,
-                    cancellationToken
-                );
-
-                // Step 4: Direct Insert new AdminRole via DbSet (NOT via navigation property!)
-                await _adminRepository.AddRoleDirectAsync(
-                    admin.Id,
-                    targetRole.Id,
-                    targetTenant?.Id,
-                    cancellationToken
-                );
-
-                return Result.Success();
-            }, ct);
+                    return Result.Success();
+                },
+                ct
+            );
         }
         catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
         {

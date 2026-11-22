@@ -78,12 +78,14 @@ public sealed class ColorValueTypeHandler : IValueTypeHandler
     /// (Select/MultiSelect's own variant) as the neutral choice; badge
     /// variants are not required to be unique.
     /// </summary>
-    public ValueTypeDescriptor Descriptor => new(
-        LabelKey: "customField.valueTypes.color",
-        BadgeVariant: "default",
-        HasPlaceholder: false,
-        HasOptions: false,
-        FieldConfigType: "color");
+    public ValueTypeDescriptor Descriptor =>
+        new(
+            LabelKey: "customField.valueTypes.color",
+            BadgeVariant: "default",
+            HasPlaceholder: false,
+            HasOptions: false,
+            FieldConfigType: "color"
+        );
 
     public (object?, bool) Parse(object? raw) => ValueTypeParsing.ExtractScalar(raw);
 
@@ -104,7 +106,8 @@ public sealed class ColorValueTypeHandler : IValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.colorInvalid", new { key = definition.Key }]);
+                _l["customFields.values.colorInvalid", new { key = definition.Key }]
+            );
         }
 
         return normalized;

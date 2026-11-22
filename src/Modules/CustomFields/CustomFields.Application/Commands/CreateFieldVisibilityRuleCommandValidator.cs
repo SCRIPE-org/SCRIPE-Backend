@@ -5,7 +5,8 @@ namespace CustomFields.Application.Commands;
 /// <summary>
 /// Validator for CreateFieldVisibilityRuleCommand.
 /// </summary>
-public sealed class CreateFieldVisibilityRuleCommandValidator : AbstractValidator<CreateFieldVisibilityRuleCommand>
+public sealed class CreateFieldVisibilityRuleCommandValidator
+    : AbstractValidator<CreateFieldVisibilityRuleCommand>
 {
     public CreateFieldVisibilityRuleCommandValidator()
     {

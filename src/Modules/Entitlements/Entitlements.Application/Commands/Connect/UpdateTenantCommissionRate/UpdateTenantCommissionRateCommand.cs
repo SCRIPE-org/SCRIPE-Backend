@@ -1,9 +1,9 @@
-﻿using Entitlements.Application.Commands.Connect.UpdateTenantCommissionRate;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
-
 using Core.Application.Common;
+using Core.Application.Idempotency;
+using Entitlements.Application.Commands.Connect.UpdateTenantCommissionRate;
 
 namespace Entitlements.Application.Commands.Connect.UpdateTenantCommissionRate;
 
@@ -22,11 +22,13 @@ namespace Entitlements.Application.Commands.Connect.UpdateTenantCommissionRate;
 /// <summary>
 /// Represents the UpdateTenantCommissionRateCommand type.
 /// </summary>
-public sealed record UpdateTenantCommissionRateCommand(
-    string TenantId,
-    decimal? Rate
-) : ICommand, IInvalidatesCache, IBlanketRestrictedWrite
+public sealed record UpdateTenantCommissionRateCommand(string TenantId, decimal? Rate)
+    : ICommand,
+        IInvalidatesCache,
+        IBlanketRestrictedWrite,
+        IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["ConnectAccounts:"];

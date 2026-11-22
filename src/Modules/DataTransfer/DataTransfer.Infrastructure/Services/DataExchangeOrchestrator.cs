@@ -1,0 +1,188 @@
+using System.Text.Json;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.DataExchange;
+using DataTransfer.Application.Abstractions;
+using DataTransfer.Infrastructure.Persistence;
+using Microsoft.Extensions.Logging;
+
+namespace DataTransfer.Infrastructure.Services;
+
+/// <summary>
+/// Sovereign engine for SCRIPE Data Exchange Studio handling dual feature gates, compound PBAC,
+/// FLS metadata &amp; export enforcement, hard pre-flight quota blocks, partial commits,
+/// topological multi-sheet migration DAGs, and 24-hour artifact lifecycle.
+/// </summary>
+public sealed partial class DataExchangeOrchestrator : IDataExchangeOrchestrator
+{
+    private const string BlobContainer = "data-transfer";
+    private const int ChunkSize = 250;
+    private const int SyncRowThreshold = 250;
+    private const int OneTimePasswordSyncLimit = 100;
+
+    private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
+
+    private readonly DataTransferDbContext _db;
+    private readonly IReadOnlyDictionary<string, IEntityDataExchangeProvider> _providers;
+    private readonly ISpreadsheetStreamEngine _streamEngine;
+    private readonly IBlobStorage _blobStorage;
+    private readonly ICurrentUser _currentUser;
+    private readonly IFeatureChecker _featureChecker;
+    private readonly IQuotaCounterService _quotaCounter;
+    private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
+    private readonly ICustomFieldBatchDataExchangeBridge _customFieldBridge;
+    private readonly IEntityTypeRegistry _entityTypeRegistry;
+    private readonly IEntityLookupRegistry _entityLookupRegistry;
+    private readonly IAuditService _auditService;
+    private readonly INotificationService? _notificationService;
+    private readonly IDataTransferJobWakeupSignal? _wakeupSignal;
+    private readonly IDataTransferCancellationRegistry? _cancellationRegistry;
+    private readonly ILogger<DataExchangeOrchestrator> _logger;
+
+    /// <summary>
+    /// Initializes a new instance of <see cref="DataExchangeOrchestrator"/>.
+    /// </summary>
+    /// <param name="db">DataTransfer module database context.</param>
+    /// <param name="providers">Registered entity data-exchange providers.</param>
+    /// <param name="streamEngine">Spreadsheet parsing and workbook generation engine.</param>
+    /// <param name="blobStorage">Blob storage provider for temporary staging and output artifacts.</param>
+    /// <param name="currentUser">Ambient current actor and tenant context.</param>
+    /// <param name="featureChecker">Edition/tenant feature flag checker.</param>
+    /// <param name="quotaCounter">Tenant quota counter and reservation service.</param>
+    /// <param name="restrictedFieldsResolver">Field-level security restricted fields resolver.</param>
+    /// <param name="customFieldBridge">Cross-module custom field batch validation and export bridge.</param>
+    /// <param name="entityTypeRegistry">Platform entity type registry.</param>
+    /// <param name="entityLookupRegistry">Platform batch natural-key lookup registry.</param>
+    /// <param name="auditService">Security and compliance audit event logger.</param>
+    /// <param name="logger">Structured logger instance.</param>
+    /// <param name="notificationService">Optional user notification dispatcher.</param>
+    /// <param name="wakeupSignal">Optional background worker wakeup signal.</param>
+    /// <param name="cancellationRegistry">Optional active job cancellation registry.</param>
+    public DataExchangeOrchestrator(
+        DataTransferDbContext db,
+        IEnumerable<IEntityDataExchangeProvider> providers,
+        ISpreadsheetStreamEngine streamEngine,
+        IBlobStorage blobStorage,
+        ICurrentUser currentUser,
+        IFeatureChecker featureChecker,
+        IQuotaCounterService quotaCounter,
+        IRestrictedFieldsResolver restrictedFieldsResolver,
+        ICustomFieldBatchDataExchangeBridge customFieldBridge,
+        IEntityTypeRegistry entityTypeRegistry,
+        IEntityLookupRegistry entityLookupRegistry,
+        IAuditService auditService,
+        ILogger<DataExchangeOrchestrator> logger,
+        INotificationService? notificationService = null,
+        IDataTransferJobWakeupSignal? wakeupSignal = null,
+        IDataTransferCancellationRegistry? cancellationRegistry = null
+    )
+    {
+        _db = db;
+        _providers = providers.ToDictionary(p => p.EntityKey, StringComparer.OrdinalIgnoreCase);
+        _streamEngine = streamEngine;
+        _blobStorage = blobStorage;
+        _currentUser = currentUser;
+        _featureChecker = featureChecker;
+        _quotaCounter = quotaCounter;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
+        _customFieldBridge = customFieldBridge;
+        _entityTypeRegistry = entityTypeRegistry;
+        _entityLookupRegistry = entityLookupRegistry;
+        _auditService = auditService;
+        _logger = logger;
+        _notificationService = notificationService;
+        _wakeupSignal = wakeupSignal;
+        _cancellationRegistry = cancellationRegistry;
+    }
+
+    private Result<IEntityDataExchangeProvider> ResolveProviderResult(string entityKey) =>
+        TryResolveProvider(entityKey, out var provider)
+            ? Result.Success(provider)
+            : Result.Failure<IEntityDataExchangeProvider>(
+                Error.NotFound(
+                    "DataTransfer.UnknownEntity",
+                    $"Unknown Data Exchange entity '{entityKey}'."
+                )
+            );
+
+    private bool TryResolveProvider(string entityKey, out IEntityDataExchangeProvider provider)
+    {
+        if (string.IsNullOrWhiteSpace(entityKey))
+        {
+            provider = null!;
+            return false;
+        }
+
+        var trimmed = entityKey.Trim();
+        if (_providers.TryGetValue(trimmed, out provider!))
+            return true;
+
+        var hyphenAlias = trimmed.Replace('_', '-');
+        if (_providers.TryGetValue(hyphenAlias, out provider!))
+            return true;
+
+        var underscoreAlias = trimmed.Replace('-', '_');
+        if (_providers.TryGetValue(underscoreAlias, out provider!))
+            return true;
+
+        var canonical = NormalizeEntityKeyAlias(trimmed);
+        foreach (var candidate in _providers.Values)
+        {
+            if (
+                NormalizeEntityKeyAlias(candidate.EntityKey)
+                    .Equals(canonical, StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                provider = candidate;
+                return true;
+            }
+        }
+
+        provider = null!;
+        return false;
+    }
+
+    private static string NormalizeEntityKeyAlias(string key) =>
+        key.Trim()
+            .Replace(".", string.Empty, StringComparison.Ordinal)
+            .Replace("_", string.Empty, StringComparison.Ordinal)
+            .Replace("-", string.Empty, StringComparison.Ordinal);
+
+    private static SpreadsheetFormat ParseFormat(string? format) =>
+        format?.Trim().ToLowerInvariant() switch
+        {
+            "csv" => SpreadsheetFormat.Csv,
+            "tsv" => SpreadsheetFormat.Tsv,
+            _ => SpreadsheetFormat.Xlsx,
+        };
+
+    private static string FormatToExtension(SpreadsheetFormat fmt) =>
+        fmt switch
+        {
+            SpreadsheetFormat.Csv => "csv",
+            SpreadsheetFormat.Tsv => "tsv",
+            _ => "xlsx",
+        };
+
+    private static string FormatToContentType(SpreadsheetFormat fmt) =>
+        fmt switch
+        {
+            SpreadsheetFormat.Csv => "text/csv; charset=utf-8",
+            SpreadsheetFormat.Tsv => "text/tab-separated-values; charset=utf-8",
+            _ => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        };
+
+    private static string BuildStagingBlobKey(Guid tenantId, Guid uploadId, string ext) =>
+        $"staging/{tenantId:N}/{uploadId:N}.{ext}";
+
+    private static string[] SplitLookupEntityKeys(string? lookupEntityKey) =>
+        string.IsNullOrWhiteSpace(lookupEntityKey)
+            ? []
+            : lookupEntityKey.Split(
+                ',',
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+            );
+
+    private static string EscapeLikePattern(string term) =>
+        term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_").Replace("[", "\\[");
+}

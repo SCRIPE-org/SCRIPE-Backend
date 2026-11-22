@@ -20,7 +20,8 @@ public sealed class ReorderAnswerOptionsCommandHandler
     public ReorderAnswerOptionsCommandHandler(
         IOnboardingAnswerOptionRepository optionRepo,
         IEntitlementsUnitOfWork unitOfWork,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _optionRepo = optionRepo;
         _unitOfWork = unitOfWork;
@@ -48,21 +49,33 @@ public sealed class ReorderAnswerOptionsCommandHandler
             var optionId = decryptedOptionId.Value;
 
             if (!seen.Add(optionId))
-                return Error.Validation("duplicate_option_id", "Option order contains duplicate IDs.");
+                return Error.Validation(
+                    "duplicate_option_id",
+                    "Option order contains duplicate IDs."
+                );
 
             requestedIds.Add(optionId);
         }
 
         var options = await _optionRepo.GetTrackedByQuestionAsync(questionId, ct);
         if (options.Count == 0)
-            return Error.NotFound("question_options_not_found", "No active options were found for this question.");
+            return Error.NotFound(
+                "question_options_not_found",
+                "No active options were found for this question."
+            );
 
         if (options.Count != requestedIds.Count)
-            return Error.Conflict("option_order_mismatch", "Option order is stale. Refresh and retry.");
+            return Error.Conflict(
+                "option_order_mismatch",
+                "Option order is stale. Refresh and retry."
+            );
 
         var optionsById = options.ToDictionary(o => o.Id);
         if (requestedIds.Any(id => !optionsById.ContainsKey(id)))
-            return Error.Conflict("option_order_mismatch", "Option order contains unknown or deleted options.");
+            return Error.Conflict(
+                "option_order_mismatch",
+                "Option order contains unknown or deleted options."
+            );
 
         for (var i = 0; i < requestedIds.Count; i++)
         {

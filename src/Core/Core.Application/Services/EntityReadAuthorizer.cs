@@ -24,7 +24,8 @@ public sealed class EntityReadAuthorizer : IEntityReadAuthorizer
         IEntityTypeRegistry entityTypes,
         IEntityExistenceRegistry existence,
         ICurrentUser currentUser,
-        ILogger<EntityReadAuthorizer> logger)
+        ILogger<EntityReadAuthorizer> logger
+    )
     {
         _entityTypes = entityTypes;
         _existence = existence;
@@ -32,7 +33,11 @@ public sealed class EntityReadAuthorizer : IEntityReadAuthorizer
         _logger = logger;
     }
 
-    public async Task<bool> CanReadAsync(string entityTypeKey, Guid entityId, CancellationToken ct = default)
+    public async Task<bool> CanReadAsync(
+        string entityTypeKey,
+        Guid entityId,
+        CancellationToken ct = default
+    )
     {
         var reason = await ExplainAsync(entityTypeKey, entityId, ct);
 
@@ -47,21 +52,28 @@ public sealed class EntityReadAuthorizer : IEntityReadAuthorizer
         {
             _logger.LogWarning(
                 "Read authorization for {EntityTypeKey} denied because no module in this deployment "
-                + "can resolve that entity type. The owning module is registered in the shared "
-                + "catalog but is not composed into this host.",
-                entityTypeKey);
+                    + "can resolve that entity type. The owning module is registered in the shared "
+                    + "catalog but is not composed into this host.",
+                entityTypeKey
+            );
         }
         else
         {
             _logger.LogDebug(
-                "Read authorization denied for {EntityTypeKey}: {Reason}.", entityTypeKey, reason);
+                "Read authorization denied for {EntityTypeKey}: {Reason}.",
+                entityTypeKey,
+                reason
+            );
         }
 
         return false;
     }
 
     public async Task<EntityReadDenialReason> ExplainAsync(
-        string entityTypeKey, Guid entityId, CancellationToken ct = default)
+        string entityTypeKey,
+        Guid entityId,
+        CancellationToken ct = default
+    )
     {
         if (string.IsNullOrWhiteSpace(entityTypeKey) || entityId == Guid.Empty)
         {

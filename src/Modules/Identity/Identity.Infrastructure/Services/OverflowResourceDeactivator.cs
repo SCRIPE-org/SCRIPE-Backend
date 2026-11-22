@@ -22,6 +22,9 @@ public sealed class OverflowResourceDeactivator : IOverflowResourceDeactivator
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILogger<OverflowResourceDeactivator> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="OverflowResourceDeactivator"/>.
+    /// </summary>
     public OverflowResourceDeactivator(
         IAdminRepository adminRepo,
         IRoleRepository roleRepo,
@@ -37,6 +40,7 @@ public sealed class OverflowResourceDeactivator : IOverflowResourceDeactivator
         _logger = logger;
     }
 
+    /// <inheritdoc />
     public async Task<int> DeactivateExcessAdminsAsync(
         Guid tenantId,
         int excessCount,
@@ -83,6 +87,7 @@ public sealed class OverflowResourceDeactivator : IOverflowResourceDeactivator
         return affected;
     }
 
+    /// <inheritdoc />
     public async Task<int> SoftDeleteExcessRolesAsync(
         Guid tenantId,
         int excessCount,
@@ -128,6 +133,7 @@ public sealed class OverflowResourceDeactivator : IOverflowResourceDeactivator
         return affected;
     }
 
+    /// <inheritdoc />
     public async Task<int> SoftDeleteExcessUserGroupsAsync(
         Guid tenantId,
         int excessCount,

@@ -1,8 +1,8 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Helpers;
@@ -25,7 +25,10 @@ namespace CustomFields.Application.Queries;
 /// InvalidOperationException on any page with 2+ rows).
 /// </summary>
 public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
-    : IRequestHandler<GetBulkEntityCustomFieldValuesQuery, Result<BulkEntityCustomFieldValuesResponse>>
+    : IRequestHandler<
+        GetBulkEntityCustomFieldValuesQuery,
+        Result<BulkEntityCustomFieldValuesResponse>
+    >
 {
     // Mirrors the pagination page-size cap used elsewhere in this codebase
     // (CustomFieldsController caps pageSize to 100) -- a table page is never
@@ -63,7 +66,8 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
         IValueTypeHandlerRegistry registry,
         ICustomFieldRestrictionResolver restrictions,
         IFieldVisibilityRuleLoader visibilityRules,
-        IFieldVisibilityEvaluator visibility)
+        IFieldVisibilityEvaluator visibility
+    )
     {
         _definitions = definitions;
         _values = values;
@@ -97,14 +101,16 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
 
     public async Task<Result<BulkEntityCustomFieldValuesResponse>> Handle(
         GetBulkEntityCustomFieldValuesQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var entityType = _entityTypes.Get(request.EntityTypeKey);
         if (entityType is null)
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]);
+                _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]
+            );
         }
 
         if (!_currentUser.HasPermission($"{entityType.PermissionResource}.view"))
@@ -116,10 +122,14 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                _l["customFields.values.tooManyOwnerIds", new { max = MaxOwnerIds }]);
+                _l["customFields.values.tooManyOwnerIds", new { max = MaxOwnerIds }]
+            );
         }
 
-        var allDefinitions = await _definitions.GetActiveByEntityTypeAsync(request.EntityTypeKey, ct);
+        var allDefinitions = await _definitions.GetActiveByEntityTypeAsync(
+            request.EntityTypeKey,
+            ct
+        );
 
         // ── Tier 1 field-level security, read side (pre-plan rulings R1, R2, R3) ──
         //
@@ -140,12 +150,15 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
         // IS a JSON property name here -- but the form-shaped sibling query is not, so
         // enforcement lives in the handlers for both. See ICustomFieldRestrictionResolver.
         var restrictedKeys = _restrictions.GetRestrictedKeys(entityType.PermissionResource);
-        var canViewSensitive = _currentUser.IsSystemProtectedAdmin || _currentUser.HasPermission("custom-fields.view-sensitive");
-        IReadOnlyList<CustomField> definitions =
-            allDefinitions
-                .Where(d => (restrictedKeys.Count == 0 || !restrictedKeys.Contains(d.Key))
-                         && (canViewSensitive || d.Sensitivity < FieldSensitivity.Confidential))
-                .ToList();
+        var canViewSensitive =
+            _currentUser.IsSystemProtectedAdmin
+            || _currentUser.HasPermission("custom-fields.view-sensitive");
+        IReadOnlyList<CustomField> definitions = allDefinitions
+            .Where(d =>
+                (restrictedKeys.Count == 0 || !restrictedKeys.Contains(d.Key))
+                && (canViewSensitive || d.Sensitivity < FieldSensitivity.Confidential)
+            )
+            .ToList();
 
         if (request.OwnerIds.Count == 0 || definitions.Count == 0)
         {
@@ -153,7 +166,8 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
             // decrypt/existence/values round trip entirely.
             return new BulkEntityCustomFieldValuesResponse(
                 definitions.Select(ToColumn).ToList(),
-                new Dictionary<string, IReadOnlyDictionary<string, object?>>());
+                new Dictionary<string, IReadOnlyDictionary<string, object?>>()
+            );
         }
 
         // Decrypt every requested id up front, remembering which raw string each
@@ -176,9 +190,15 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
         // as the empty-OwnerIds/no-definitions short-circuit above, and preserves the old
         // Task.WhenAll-over-zero-items behavior (zero existence-check calls, not one call
         // with an empty id list).
-        var existingIds = idsByGuid.Count == 0
-            ? new HashSet<Guid>()
-            : await _existence.ExistsBatchAsync(request.EntityTypeKey, idsByGuid.Keys.ToList(), tenantId, ct);
+        var existingIds =
+            idsByGuid.Count == 0
+                ? new HashSet<Guid>()
+                : await _existence.ExistsBatchAsync(
+                    request.EntityTypeKey,
+                    idsByGuid.Keys.ToList(),
+                    tenantId,
+                    ct
+                );
         var verifiedIds = idsByGuid.Keys.Where(existingIds.Contains).ToList();
 
         // Same TenantId-wins-over-global convention as the single-owner handler,
@@ -204,37 +224,55 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
             // flag can flip live). No ambient tenant (platform/global context) has
             // nothing to check the flag against -- stays on the old shape, same as the
             // flag simply being off.
-            useCutover = _cutoverOptions.Value.Enabled
+            useCutover =
+                _cutoverOptions.Value.Enabled
                 && IsEntityTypeRegisteredForCutover(request.EntityTypeKey)
                 && _currentUser.TenantId is { } tid
                 && await _featureChecker.IsEnabledAsync(
-                    tid, CustomFieldsCutoverFlags.FlagNameFor(request.EntityTypeKey), ct);
+                    tid,
+                    CustomFieldsCutoverFlags.FlagNameFor(request.EntityTypeKey),
+                    ct
+                );
 
             if (useCutover)
             {
-                var rows = await _entityFieldValues.GetByOwnersAsync(request.EntityTypeKey, verifiedIds, ct);
-                entityValuesByOwner = rows
-                    .GroupBy(v => v.OwnerEntityId)
+                var rows = await _entityFieldValues.GetByOwnersAsync(
+                    request.EntityTypeKey,
+                    verifiedIds,
+                    ct
+                );
+                entityValuesByOwner = rows.GroupBy(v => v.OwnerEntityId)
                     .ToDictionary(
                         ownerGroup => ownerGroup.Key,
-                        ownerGroup => ownerGroup
-                            .GroupBy(v => v.FieldDefinitionId)
-                            .ToDictionary(fieldGroup => fieldGroup.Key, fieldGroup => fieldGroup
-                                .OrderByDescending(v => v.TenantId.HasValue)
-                                .First()));
+                        ownerGroup =>
+                            ownerGroup
+                                .GroupBy(v => v.FieldDefinitionId)
+                                .ToDictionary(
+                                    fieldGroup => fieldGroup.Key,
+                                    fieldGroup =>
+                                        fieldGroup
+                                            .OrderByDescending(v => v.TenantId.HasValue)
+                                            .First()
+                                )
+                    );
             }
             else
             {
                 var rows = await _values.GetByOwnersAsync(request.EntityTypeKey, verifiedIds, ct);
-                valuesByOwner = rows
-                    .GroupBy(v => v.OwnerEntityId)
+                valuesByOwner = rows.GroupBy(v => v.OwnerEntityId)
                     .ToDictionary(
                         ownerGroup => ownerGroup.Key,
-                        ownerGroup => ownerGroup
-                            .GroupBy(v => v.CustomFieldId)
-                            .ToDictionary(fieldGroup => fieldGroup.Key, fieldGroup => fieldGroup
-                                .OrderByDescending(v => v.TenantId.HasValue)
-                                .First()));
+                        ownerGroup =>
+                            ownerGroup
+                                .GroupBy(v => v.CustomFieldId)
+                                .ToDictionary(
+                                    fieldGroup => fieldGroup.Key,
+                                    fieldGroup =>
+                                        fieldGroup
+                                            .OrderByDescending(v => v.TenantId.HasValue)
+                                            .First()
+                                )
+                    );
             }
         }
 
@@ -257,7 +295,7 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
             useCutover,
             entityValuesByOwner,
             valuesByOwner,
-            ruleInputs);
+            ruleInputs
+        );
     }
 }
-

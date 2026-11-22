@@ -1,8 +1,8 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Application.Commands;
@@ -29,7 +29,8 @@ using Entity = PartyKernel.Domain.Entities.ContactPoint;
 /// </summary>
 public sealed class UpdateContactPointFieldRestrictionTests
 {
-    private readonly IContactPointRepository _repository = Substitute.For<IContactPointRepository>();
+    private readonly IContactPointRepository _repository =
+        Substitute.For<IContactPointRepository>();
     private readonly IPartyRepository _partyRepository = Substitute.For<IPartyRepository>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
@@ -38,7 +39,10 @@ public sealed class UpdateContactPointFieldRestrictionTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
 
     private readonly UpdateContactPointCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateContactPointCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateContactPointCommand,
+        Result
+    > _behavior;
     private readonly Entity _entity;
 
     private readonly Guid _id = Guid.NewGuid();
@@ -214,14 +218,16 @@ public sealed class UpdateContactPointFieldRestrictionTests
     public async Task CreateContactPoint_ValueRestrictedForSeededResource_IsRejected()
     {
         SetRestrictedFields("contact-points", "Value");
-        var behavior = new FieldRestrictionEnforcementBehavior<CreateContactPointCommand, Result<Guid>>(
-            _restrictedFieldsResolver,
-            _localizer);
+        var behavior = new FieldRestrictionEnforcementBehavior<
+            CreateContactPointCommand,
+            Result<Guid>
+        >(_restrictedFieldsResolver, _localizer);
         var command = new CreateContactPointCommand(
             _partyId,
             ContactPointType.Email,
             "restricted@example.test",
-            true);
+            true
+        );
         var handlerCalled = false;
 
         var result = await behavior.Handle(
@@ -231,7 +237,8 @@ public sealed class UpdateContactPointFieldRestrictionTests
                 handlerCalled = true;
                 return Task.FromResult(Result.Success(Guid.NewGuid()));
             },
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.FieldRestricted);
@@ -243,14 +250,16 @@ public sealed class UpdateContactPointFieldRestrictionTests
     public async Task CreateContactPoint_TypeRestricted_DefaultEmail_IsRejectedBeforeHandlerDispatch()
     {
         SetRestrictedFields("contact-points", "Type");
-        var behavior = new FieldRestrictionEnforcementBehavior<CreateContactPointCommand, Result<Guid>>(
-            _restrictedFieldsResolver,
-            _localizer);
+        var behavior = new FieldRestrictionEnforcementBehavior<
+            CreateContactPointCommand,
+            Result<Guid>
+        >(_restrictedFieldsResolver, _localizer);
         var command = new CreateContactPointCommand(
             _partyId,
             ContactPointType.Email,
             "new@example.test",
-            true);
+            true
+        );
         var handlerCalled = false;
 
         var result = await behavior.Handle(
@@ -260,7 +269,8 @@ public sealed class UpdateContactPointFieldRestrictionTests
                 handlerCalled = true;
                 return Task.FromResult(Result.Success(Guid.NewGuid()));
             },
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.ShouldBeFailure(ErrorCodes.FieldRestricted).Type.Should().Be(ErrorType.Forbidden);
         handlerCalled.Should().BeFalse();
@@ -270,14 +280,16 @@ public sealed class UpdateContactPointFieldRestrictionTests
     public async Task CreateContactPoint_IsPrimaryRestricted_DefaultFalse_IsRejectedBeforeHandlerDispatch()
     {
         SetRestrictedFields("contact-points", "IsPrimary");
-        var behavior = new FieldRestrictionEnforcementBehavior<CreateContactPointCommand, Result<Guid>>(
-            _restrictedFieldsResolver,
-            _localizer);
+        var behavior = new FieldRestrictionEnforcementBehavior<
+            CreateContactPointCommand,
+            Result<Guid>
+        >(_restrictedFieldsResolver, _localizer);
         var command = new CreateContactPointCommand(
             _partyId,
             ContactPointType.Email,
             "new@example.test",
-            false);
+            false
+        );
         var handlerCalled = false;
 
         var result = await behavior.Handle(
@@ -287,7 +299,8 @@ public sealed class UpdateContactPointFieldRestrictionTests
                 handlerCalled = true;
                 return Task.FromResult(Result.Success(Guid.NewGuid()));
             },
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.ShouldBeFailure(ErrorCodes.FieldRestricted).Type.Should().Be(ErrorType.Forbidden);
         handlerCalled.Should().BeFalse();
@@ -297,14 +310,16 @@ public sealed class UpdateContactPointFieldRestrictionTests
     public async Task CreateContactPoint_WithNoRestrictions_DispatchesHandler()
     {
         SetRestrictedFields("contact-points");
-        var behavior = new FieldRestrictionEnforcementBehavior<CreateContactPointCommand, Result<Guid>>(
-            _restrictedFieldsResolver,
-            _localizer);
+        var behavior = new FieldRestrictionEnforcementBehavior<
+            CreateContactPointCommand,
+            Result<Guid>
+        >(_restrictedFieldsResolver, _localizer);
         var command = new CreateContactPointCommand(
             _partyId,
             ContactPointType.Email,
             "new@example.test",
-            false);
+            false
+        );
         var handlerCalled = false;
 
         var result = await behavior.Handle(
@@ -314,7 +329,8 @@ public sealed class UpdateContactPointFieldRestrictionTests
                 handlerCalled = true;
                 return Task.FromResult(Result.Success(Guid.NewGuid()));
             },
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.ShouldBeSuccess();
         handlerCalled.Should().BeTrue();

@@ -66,5 +66,6 @@ public class EditionCategory : AuditableEntity<Guid>
     /// <summary>
     /// Onboarding questions scoped to this category (null EditionCategoryId = global questions).
     /// </summary>
-    public virtual ICollection<OnboardingQuestion> OnboardingQuestions { get; set; } = new List<OnboardingQuestion>();
+    public virtual ICollection<OnboardingQuestion> OnboardingQuestions { get; set; } =
+        new List<OnboardingQuestion>();
 }

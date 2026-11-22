@@ -7,12 +7,8 @@ using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Abstractions;
-using global::Identity.Application.Commands.Admin;
-using global::Identity.Application.Commands.Auth;
 using global::Identity.Application.DTOs.Admin;
-using global::Identity.Application.DTOs.Auth;
 using global::Identity.Application.Queries.Admin;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -26,13 +22,15 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [AdminOnly]
 [BelongsToModule("Identity")]
-public class AdminsController : ControllerBase
+[EnableRateLimiting("per-user")]
+public sealed partial class AdminsController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly IStreamSender _streamSender;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
 
+    /// <summary>Initializes a new instance of <see cref="AdminsController"/>.</summary>
     public AdminsController(
         ISender mediator,
         IStreamSender streamSender,
@@ -44,89 +42,6 @@ public class AdminsController : ControllerBase
         _streamSender = streamSender;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
-    }
-
-    /// <summary>
-    /// Get current admin's profile
-    /// </summary>
-    [HttpGet("me")]
-    [DisableRateLimiting]
-    [ProducesResponseType(typeof(AdminResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> GetMe()
-    {
-        var query = new GetCurrentAdminQuery();
-        var result = await _mediator.Send(query);
-
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Update current admin's own profile (self-service)
-    /// </summary>
-    [HttpPut("me")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> UpdateMyProfile([FromBody] UpdateMyProfileRequest request)
-    {
-        var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
-            return Unauthorized();
-
-        var command = new UpdateMyProfileCommand(
-            id,
-            request.FirstName,
-            request.LastName,
-            request.PhoneNumber
-        );
-
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Upload or replace current admin's profile avatar
-    /// </summary>
-    [HttpPost("me/avatar")]
-    [Consumes("multipart/form-data")]
-    [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    [RequestSizeLimit(3 * 1024 * 1024)] // 3MB max request
-    public async Task<IActionResult> UploadAvatar(IFormFile image)
-    {
-        var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
-            return Unauthorized();
-
-        if (image == null || image.Length == 0)
-            return BadRequest(new { error = "No image file provided" });
-
-        await using var stream = image.OpenReadStream();
-        var command = new UpdateAdminAvatarCommand(id, stream, image.FileName);
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess
-            ? Ok(new { imageUrl = result.Value })
-            : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Remove current admin's profile avatar
-    /// </summary>
-    [HttpDelete("me/avatar")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> RemoveAvatar()
-    {
-        var adminId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
-            return Unauthorized();
-
-        var command = new RemoveAdminAvatarCommand(id);
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -142,7 +57,8 @@ public class AdminsController : ControllerBase
         [FromQuery] bool? isActive = null
     )
     {
-        pageSize = Math.Min(pageSize, 100);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
         var query = new GetAdminsQuery(page, pageSize, search, isActive);
         var result = await _mediator.Send(query);
 
@@ -164,7 +80,8 @@ public class AdminsController : ControllerBase
         [FromQuery] bool? isActive = null
     )
     {
-        pageSize = Math.Min(pageSize, 100);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
         var query = new GetAdminsByTenantIdQuery(tenantId, page, pageSize, search, isActive);
         var result = await _mediator.Send(query);
 
@@ -175,19 +92,20 @@ public class AdminsController : ControllerBase
     /// Get admins belonging to the current user's tenant
     /// Returns error if user is not associated with any tenant
     /// </summary>
-    [HttpGet("myTenantAdmins")]
+    [HttpGet("current-tenant")]
     [PermissionRequired("admins.view")]
     [ProducesResponseType(typeof(PagedResult<AdminListResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> GetMyTenantAdmins(
+    public async Task<IActionResult> GetCurrentTenantAdmins(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
         [FromQuery] bool? isActive = null
     )
     {
-        pageSize = Math.Min(pageSize, 100);
-        var query = new GetMyTenantAdminsQuery(page, pageSize, search, isActive);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var query = new GetCurrentTenantAdminsQuery(page, pageSize, search, isActive);
         var result = await _mediator.Send(query);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -224,456 +142,33 @@ public class AdminsController : ControllerBase
     }
 
     /// <summary>
-    /// Create new admin (with optional explicit TenantId)
+    /// Diagnostic endpoint returning an administrator's resolved post-login landing decision
+    /// and candidate role trace for a target context.
     /// </summary>
-    [HttpPost]
-    [PermissionRequired("admins.create")]
-    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> CreateAdmin([FromBody] CreateAdminRequest request)
-    {
-        // Decrypt tenantId if provided
-        Guid? tenantId = null;
-        if (!string.IsNullOrEmpty(request.TenantId))
-        {
-            tenantId = _idEncryption.TryDecrypt(request.TenantId);
-            if (tenantId is null || tenantId == Guid.Empty)
-                return BadRequest(new { error = "Invalid tenant ID" });
-        }
-
-        var command = new CreateAdminCommand(
-            request.Username,
-            request.Password,
-            request.FirstName,
-            request.LastName,
-            request.PhoneNumber,
-            request.Email,
-            request.Notes,
-            request.RoleIds,
-            request.UserGroupIds,
-            tenantId,
-            request.SendSetupEmail,
-            request.MustChangePassword
-        );
-
-        var result = await _mediator.Send(command);
-
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return CreatedAtAction(
-            nameof(GetAdmin),
-            new { id = result.Value },
-            new { id = result.Value }
-        );
-    }
-
-    /// <summary>
-    /// Create admin for the current user's tenant (gets TenantId from JWT token)
-    /// If user is a system admin (no tenant), creates a system admin
-    /// </summary>
-    [HttpPost("createForMyTenant")]
-    [PermissionRequired("admins.create")]
-    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> CreateForMyTenant([FromBody] CreateAdminRequest request)
-    {
-        // Get current user's tenant from token
-        var currentTenantId = _currentUser.TenantId;
-
-        var command = new CreateAdminCommand(
-            request.Username,
-            request.Password,
-            request.FirstName,
-            request.LastName,
-            request.PhoneNumber,
-            request.Email,
-            request.Notes,
-            request.RoleIds,
-            request.UserGroupIds,
-            currentTenantId, // Uses current user's tenant (null for system admins)
-            request.SendSetupEmail,
-            request.MustChangePassword
-        );
-
-        var result = await _mediator.Send(command);
-
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return CreatedAtAction(
-            nameof(GetAdmin),
-            new { id = result.Value },
-            new { id = result.Value }
-        );
-    }
-
-    /// <summary>
-    /// Update admin
-    /// </summary>
-    [HttpPut("{id}")]
-    [PermissionRequired("admins.update")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    /// <param name="id">The encrypted administrator identifier.</param>
+    /// <param name="tenantContextId">Optional encrypted tenant identifier to simulate context switching.</param>
+    /// <param name="workspaceKey">Optional workspace key to filter per-workspace entry start-page diagnostics.</param>
+    /// <returns>Explainability diagnostics containing landing resolution and candidate traces.</returns>
+    [HttpGet("{id}/effective-landing")]
+    [PermissionRequired("admins.view")]
+    [ProducesResponseType(typeof(EffectiveLandingDiagnosticResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UpdateAdmin(string id, [FromBody] UpdateAdminRequest request)
-    {
-        var command = new UpdateAdminCommand(
-            id,
-            request.FirstName,
-            request.LastName,
-            request.PhoneNumber,
-            request.Email,
-            request.Notes,
-            request.IsActive
-        );
-
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Delete admin (soft delete)
-    /// </summary>
-    [HttpDelete("{id}")]
-    [PermissionRequired("admins.delete")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DeleteAdmin(string id)
-    {
-        var command = new DeleteAdminCommand(id);
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Activate or deactivate admin
-    /// </summary>
-    [HttpPatch("{id}/active")]
-    [PermissionRequired("admins.update")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> SetAdminActive(string id, [FromBody] bool isActive)
-    {
-        var command = new SetAdminActiveCommand(id, isActive);
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Change admin's own password
-    /// </summary>
-    [HttpPost("{id}/change-password")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> ChangePassword(
+    public async Task<IActionResult> GetEffectiveLanding(
         string id,
-        [FromBody] ChangePasswordRequest request
+        [FromQuery] string? tenantContextId = null,
+        [FromQuery] string? workspaceKey = null
     )
     {
-        var command = new ChangeAdminPasswordCommand(
-            id,
-            request.CurrentPassword,
-            request.NewPassword,
-            request.TwoFactorCode
-        );
-        var result = await _mediator.Send(command);
-
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return NoContent();
-    }
-
-    /// <summary>
-    /// Reset admin's password (by super admin)
-    /// </summary>
-    [HttpPost("{id}/reset-password")]
-    [PermissionRequired("admins.reset_password")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> ResetPassword(
-        string id,
-        [FromBody] ResetPasswordRequest request
-    )
-    {
-        var command = new ResetAdminPasswordCommand(id, request.NewPassword);
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Manually complete account setup for an email-invited admin who hasn't activated yet
-    /// (by super admin) — sets the password directly and chooses whether the admin must
-    /// change it on next login, as an alternative to resending the setup email.
-    /// </summary>
-    [HttpPost("{id}/manual-setup")]
-    [PermissionRequired("admins.reset_password")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> ManualSetup(
-        string id,
-        [FromBody] ManualSetupRequest request
-    )
-    {
-        var command = new ManualSetupAdminCommand(
-            id,
-            request.NewPassword,
-            request.ConfirmPassword,
-            request.MustChangePassword
-        );
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Assign role to admin
-    /// </summary>
-    [HttpPost("{id}/roles")]
-    [PermissionRequired("admins.assign_roles")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> AssignRole(string id, [FromBody] AssignRoleRequest request)
-    {
-        var command = new AssignRoleToAdminCommand(
-            id,
-            request.RoleId,
-            request.TenantId,
-            request.InheritToChildren,
-            request.ExpiresAt
-        );
-
-        var result = await _mediator.Send(command);
-
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return NoContent();
-    }
-
-    /// <summary>
-    /// Remove role from admin
-    /// </summary>
-    [HttpDelete("{id}/roles/{roleId}")]
-    [PermissionRequired("admins.assign_roles")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> RemoveRole(
-        string id,
-        string roleId,
-        [FromQuery] string? tenantId = null
-    )
-    {
-        var command = new RemoveRoleFromAdminCommand(id, roleId, tenantId);
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Sync all roles for an admin (Nuke &amp; Pave pattern).
-    /// Replaces ALL existing roles with the provided list.
-    /// </summary>
-    [HttpPost("{id}/roles/sync")]
-    [PermissionRequired("admins.assign_roles")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> SyncRoles(string id, [FromBody] SyncRolesRequest request)
-    {
-        var assignments = new List<RoleAssignmentDto>();
-        foreach (var a in request.Assignments)
-        {
-            assignments.Add(new RoleAssignmentDto(a.RoleId, a.TenantId, a.InheritToChildren));
-        }
-
         var result = await _mediator.Send(
-            new SyncAdminRolesCommand(id, assignments, request.ScopeTenantId)
+            new GetAdminEffectiveLandingQuery(id, tenantContextId, workspaceKey)
         );
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return NoContent();
-    }
-
-    /// <summary>
-    /// Activate selected admins
-    /// </summary>
-    [HttpPost("bulk/activate")]
-    [PermissionRequired("admins.update")]
-    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
-    public async Task<IActionResult> BulkActivate([FromBody] BulkIdsRequest ids)
-    {
-        var decryptedIds = DecryptIds(ids);
-        var command = new BulkUpdateAdminsStatusCommand(decryptedIds, true);
-        var result = await _mediator.Send(command);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Deactivate selected admins
-    /// </summary>
-    [HttpPost("bulk/deactivate")]
-    [PermissionRequired("admins.update")]
-    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
-    public async Task<IActionResult> BulkDeactivate([FromBody] BulkIdsRequest ids)
-    {
-        var decryptedIds = DecryptIds(ids);
-        var command = new BulkUpdateAdminsStatusCommand(decryptedIds, false);
-        var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Delete selected admins (Soft Delete)
-    /// </summary>
-    [HttpPost("bulk/delete")]
-    [PermissionRequired("admins.delete")]
-    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
-    public async Task<IActionResult> BulkDelete([FromBody] BulkIdsRequest ids)
-    {
-        var decryptedIds = DecryptIds(ids);
-        var command = new BulkDeleteAdminsCommand(Ids: decryptedIds);
-        var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    private List<Guid> DecryptIds(IEnumerable<string> ids)
-    {
-        return ids
-            .Select(id => _idEncryption.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty))
-            .Where(g => g != Guid.Empty)
-            .Distinct()
-            .ToList();
-    }
-
-    /// <summary>
-    /// Activate ALL matching admins
-    /// </summary>
-    [HttpPost("bulk/activate-all")]
-    [PermissionRequired("admins.update")]
-    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
-    public async Task<IActionResult> BulkActivateAll([FromBody] BulkAdminsFilterRequest filter)
-    {
-        var command = new BulkUpdateAdminsStatusCommand(null, true, filter.Search, filter.IsActive);
-        var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Deactivate ALL matching admins
-    /// </summary>
-    [HttpPost("bulk/deactivate-all")]
-    [PermissionRequired("admins.update")]
-    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
-    public async Task<IActionResult> BulkDeactivateAll([FromBody] BulkAdminsFilterRequest filter)
-    {
-        var command = new BulkUpdateAdminsStatusCommand(
-            null,
-            false,
-            filter.Search,
-            filter.IsActive
-        );
-        var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Delete ALL matching admins
-    /// </summary>
-    [HttpPost("bulk/delete-all")]
-    [PermissionRequired("admins.delete")]
-    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
-    public async Task<IActionResult> BulkDeleteAll([FromBody] BulkAdminsFilterRequest request)
-    {
-        var command = new BulkDeleteAdminsCommand(
-            request.TenantId,
-            request.Search,
-            request.IsActive
-        );
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Impersonate an admin.
-    /// DEPRECATED: Use POST /api/v1/auth/admin/impersonate/{id} instead.
-    /// That endpoint is under the auth prefix where CookieAuthMiddleware sets httpOnly cookies.
-    /// </summary>
-    [HttpPost("{id}/impersonate")]
-    [PermissionRequired("admins.impersonate")]
-    [Obsolete("Use AdminAuthController.Impersonate which supports cookie-based auth")]
-    [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Impersonate(string id)
-    {
-        var command = new ImpersonateAdminCommand(id);
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Transfer admin to another tenant
-    /// </summary>
-    [HttpPost("{id}/transfer")]
-    [PermissionRequired("admins.transfer")]
-    public async Task<IActionResult> Transfer(string id, [FromBody] TransferAdminRequest request)
-    {
-        var command = new TransferAdminCommand(id, request.TargetTenantId, request.TargetRoleId);
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess ? Ok() : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Transfer protection flag from the currently protected admin to another admin within the same tenant
-    /// </summary>
-    [HttpPost("transfer-protection")]
-    [PermissionRequired("admins.update")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> TransferProtection(
-        [FromBody] TransferProtectionRequest request
-    )
-    {
-        var command = new TransferProtectionCommand(request.TargetAdminId);
-        var result = await _mediator.Send(command);
-
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return NoContent();
     }
 
     /// <summary>
     /// Stream all admins matching the filter as Server-Sent Events (NDJSON).
-    /// Uses AstraFlow v1.6.0 IStreamQuery — zero-buffer, connection-aware streaming.
+    /// Uses AstraFlow.Mediator IStreamQuery for zero-buffer, cancellation-aware streaming.
     /// Each SSE event is one AdminListResponse JSON object.
     /// </summary>
     /// <remarks>
@@ -687,7 +182,7 @@ public class AdminsController : ControllerBase
         [FromQuery] string? Search,
         [FromQuery] bool? IsActive,
         [FromQuery] bool? IsSuperAdmin,
-        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? TenantId,
+        [FromQuery] [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? TenantId,
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken
     )
     {

@@ -3,15 +3,6 @@ using Core.Application.Abstractions;
 namespace Venue.Application.Services;
 
 /// <summary>
-/// Parsed session claims extracted from an authenticated guest session token.
-/// </summary>
-public sealed record GuestSessionData(
-    Guid GuestAccessId,
-    Guid TenantId,
-    Guid ReservationId,
-    DateTime ExpiresAtUtc);
-
-/// <summary>
 /// Sovereign service for generating and validating cryptographically authenticated,
 /// tamper-proof short-lived guest sessions using AES-GCM encryption.
 /// </summary>
@@ -20,6 +11,10 @@ public sealed class GuestSessionTokenService
     private const string PayloadPrefix = "SCR_GUEST_V1|";
     private readonly IIdEncryptionService _idEncryption;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GuestSessionTokenService"/> class.
+    /// </summary>
+    /// <param name="idEncryption">Service used to encrypt and decrypt serialized session payloads.</param>
     public GuestSessionTokenService(IIdEncryptionService idEncryption)
     {
         _idEncryption = idEncryption;
@@ -28,9 +23,15 @@ public sealed class GuestSessionTokenService
     /// <summary>
     /// Issues an encrypted, tamper-proof session token for a validated guest access grant.
     /// </summary>
-    public string CreateSessionToken(Guid guestAccessId, Guid tenantId, Guid reservationId, DateTime expiresAtUtc)
+    public string CreateSessionToken(
+        Guid guestAccessId,
+        Guid tenantId,
+        Guid reservationId,
+        DateTime expiresAtUtc
+    )
     {
-        var raw = $"{PayloadPrefix}{guestAccessId:D}|{tenantId:D}|{reservationId:D}|{expiresAtUtc:O}";
+        var raw =
+            $"{PayloadPrefix}{guestAccessId:D}|{tenantId:D}|{reservationId:D}|{expiresAtUtc:O}";
         return _idEncryption.EncryptString(raw);
     }
 
@@ -53,10 +54,17 @@ public sealed class GuestSessionTokenService
             if (parts.Length != 4)
                 return null;
 
-            if (!Guid.TryParse(parts[0], out var guestAccessId) ||
-                !Guid.TryParse(parts[1], out var tenantId) ||
-                !Guid.TryParse(parts[2], out var reservationId) ||
-                !DateTime.TryParse(parts[3], null, System.Globalization.DateTimeStyles.RoundtripKind, out var expiresAtUtc))
+            if (
+                !Guid.TryParse(parts[0], out var guestAccessId)
+                || !Guid.TryParse(parts[1], out var tenantId)
+                || !Guid.TryParse(parts[2], out var reservationId)
+                || !DateTime.TryParse(
+                    parts[3],
+                    null,
+                    System.Globalization.DateTimeStyles.RoundtripKind,
+                    out var expiresAtUtc
+                )
+            )
             {
                 return null;
             }

@@ -1,13 +1,12 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Application.Features.Notification.Commands;
-
 
 /// <summary>
 /// Mark all notifications as read for a user.
@@ -26,7 +25,10 @@ public sealed class MarkAllAsReadCommandHandler : IRequestHandler<MarkAllAsReadC
         _logger = logger;
     }
 
-    public async Task<Result> Handle(MarkAllAsReadCommand request, CancellationToken cancellationToken)
+    public async Task<Result> Handle(
+        MarkAllAsReadCommand request,
+        CancellationToken cancellationToken
+    )
     {
         var count = await _repo.MarkAllAsReadAsync(request.UserId, cancellationToken);
         _logger.LogInformation(

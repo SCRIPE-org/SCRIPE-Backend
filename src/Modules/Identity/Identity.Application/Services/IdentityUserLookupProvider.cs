@@ -64,16 +64,27 @@ namespace Identity.Application.Services;
 /// </summary>
 public sealed class IdentityUserLookupProvider(
     IUserRepository users,
-    IRestrictedFieldsResolver restrictedFields) : IEntityLookupProvider
+    IRestrictedFieldsResolver restrictedFields
+) : IEntityLookupProvider
 {
+    /// <summary>Entity type key handled by this lookup provider.</summary>
     public const string UserKey = "identity.user";
 
+    /// <summary>Gets the entity type keys handled by this lookup provider.</summary>
     public IReadOnlyList<string> HandledKeys { get; } = [UserKey];
+
+    /// <summary>Gets whether scope filtering is pushed into search queries.</summary>
     public bool EnforcesScopeInSearchQuery => true;
+
+    /// <summary>Gets whether field-level visibility is enforced during resolution.</summary>
     public bool EnforcesFieldVisibilityForResolution => true;
 
+    /// <summary>Searches identity users visible within the supplied tenant lookup scope.</summary>
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
-        EntityLookupRequest request, EntityLookupScope scope, CancellationToken ct)
+        EntityLookupRequest request,
+        EntityLookupScope scope,
+        CancellationToken ct
+    )
     {
         var restricted = await restrictedFields.GetRestrictedFieldsAsync("users", ct);
         if (restricted.Overlaps(UserSearchOrProjectionFields))
@@ -104,9 +115,10 @@ public sealed class IdentityUserLookupProvider(
         if (ContactSearchNormalizer.TryNormalizeEmail(request.Search, out var normalizedEmail))
         {
             emailSearchAliases = string.Equals(
-                    normalizedEmail.SearchKey,
-                    normalizedEmail.UnicodeSearchKey,
-                    StringComparison.OrdinalIgnoreCase)
+                normalizedEmail.SearchKey,
+                normalizedEmail.UnicodeSearchKey,
+                StringComparison.OrdinalIgnoreCase
+            )
                 ? [normalizedEmail.SearchKey]
                 : [normalizedEmail.SearchKey, normalizedEmail.UnicodeSearchKey];
         }
@@ -117,13 +129,17 @@ public sealed class IdentityUserLookupProvider(
             request.Search,
             accessibleTenantIds: scope.TenantIds,
             ct,
-            emailSearchAliases);
+            emailSearchAliases
+        );
 
-        var projected = items
-            .Select(Project)
-            .ToList();
+        var projected = items.Select(Project).ToList();
 
-        return new PagedResult<EntityLookupRow>(projected, totalCount, request.Page, request.PageSize);
+        return new PagedResult<EntityLookupRow>(
+            projected,
+            totalCount,
+            request.Page,
+            request.PageSize
+        );
     }
 
     /// <summary>
@@ -132,7 +148,11 @@ public sealed class IdentityUserLookupProvider(
     /// path, so the single-row projection cannot drift wider than the picker's.
     /// </summary>
     public async Task<EntityLookupRow?> ResolveAsync(
-        string entityTypeKey, Guid entityId, EntityLookupScope scope, CancellationToken ct)
+        string entityTypeKey,
+        Guid entityId,
+        EntityLookupScope scope,
+        CancellationToken ct
+    )
     {
         var restricted = await restrictedFields.GetRestrictedFieldsAsync("users", ct);
         if (restricted.Overlaps(UserProjectionFields))
@@ -150,6 +170,62 @@ public sealed class IdentityUserLookupProvider(
         // The owning repository applies the same exact tenant set as paged search while restoring
         // the soft-delete predicate after bypassing the narrower ambient home-tenant filter.
         return user is null ? null : Project(user);
+    }
+
+    /// <summary>Resolves identity users by email or username natural keys within the tenant lookup scope.</summary>
+    public async Task<IReadOnlyDictionary<string, EntityLookupRow>> ResolveByNaturalKeysBatchAsync(
+        string entityTypeKey,
+        IReadOnlyList<string> naturalKeys,
+        EntityLookupScope scope,
+        CancellationToken ct
+    )
+    {
+        var result = new Dictionary<string, EntityLookupRow>(StringComparer.OrdinalIgnoreCase);
+        if (
+            !string.Equals(entityTypeKey, UserKey, StringComparison.OrdinalIgnoreCase)
+            || naturalKeys.Count == 0
+        )
+        {
+            return result;
+        }
+
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("users", ct);
+        if (restricted.Overlaps(UserSearchOrProjectionFields))
+        {
+            return result;
+        }
+
+        var cleanKeys = naturalKeys
+            .Where(k =>
+                !string.IsNullOrWhiteSpace(k)
+                && !Core.Application.DataExchange.SpreadsheetValueNormalizer.LooksLikeRawGuid(k)
+            )
+            .Select(k => k.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(200)
+            .ToList();
+
+        if (cleanKeys.Count == 0)
+        {
+            return result;
+        }
+
+        var matches = await users.GetLookupByNaturalKeysAsync(cleanKeys, scope.TenantIds, ct);
+        foreach (var key in cleanKeys)
+        {
+            var found = matches.FirstOrDefault(u =>
+                (
+                    u.Email is not null
+                    && string.Equals(u.Email, key, StringComparison.OrdinalIgnoreCase)
+                ) || string.Equals(u.Username, key, StringComparison.OrdinalIgnoreCase)
+            );
+            if (found is not null)
+            {
+                result[key] = Project(found);
+            }
+        }
+
+        return result;
     }
 
     /// <summary>
@@ -170,19 +246,24 @@ public sealed class IdentityUserLookupProvider(
     /// not needed in order to grey out a row.
     /// </para>
     /// </summary>
-    private static EntityLookupRow Project(Domain.Entities.User user) => new(
-        new EntityLookupItem(
-            user.Id,
-            BuildDisplayName(user.FirstName, user.LastName, user.Username, user.Id),
-            user.Username,
-            IsActive: user.IsActive),
-        // Non-nullable on User, so this is never null and a user row can never be platform-owned.
-        // Reported anyway rather than hardcoded to a constant, because what the registry checks is the
-        // row's REAL owner against the caller's tenant list -- "not platform-owned" is a weaker claim
-        // and would stop being true the moment this provider grew a second key.
-        user.TenantId);
+    private static EntityLookupRow Project(Domain.Entities.User user) =>
+        new(
+            new EntityLookupItem(
+                user.Id,
+                BuildDisplayName(user.FirstName, user.LastName, user.Username, user.Id),
+                user.Username,
+                IsActive: user.IsActive
+            ),
+            // Non-nullable on User, so this is never null and a user row can never be platform-owned.
+            // Reported anyway rather than hardcoded to a constant, because what the registry checks is the
+            // row's REAL owner against the caller's tenant list -- "not platform-owned" is a weaker claim
+            // and would stop being true the moment this provider grew a second key.
+            user.TenantId
+        );
 
-    private static readonly HashSet<string> UserProjectionFields = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> UserProjectionFields = new(
+        StringComparer.OrdinalIgnoreCase
+    )
     {
         nameof(Domain.Entities.User.FirstName),
         nameof(Domain.Entities.User.LastName),
@@ -190,11 +271,13 @@ public sealed class IdentityUserLookupProvider(
         nameof(Domain.Entities.User.IsActive),
     };
 
-    private static readonly HashSet<string> UserSearchOrProjectionFields =
-        new(UserProjectionFields, StringComparer.OrdinalIgnoreCase)
-        {
-            nameof(Domain.Entities.User.Email),
-        };
+    private static readonly HashSet<string> UserSearchOrProjectionFields = new(
+        UserProjectionFields,
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        nameof(Domain.Entities.User.Email),
+    };
 
     /// <summary>
     /// Never returns blank. Falls back through username before the id, unlike the staff/party

@@ -1,10 +1,8 @@
-
 using Core.Application.Abstractions;
 using Core.Domain.Enums;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -161,7 +159,8 @@ public sealed class TrialNotificationJob : IAutoRegisteredJob
                     {
                         _logger.LogWarning(
                             "No protected admin email found for tenant {TenantId}, skipping all trial notifications",
-                            sub.TenantId);
+                            sub.TenantId
+                        );
                         return 0; // No point trying other stages
                     }
                     adminEmail = contact.Email;
@@ -170,24 +169,26 @@ public sealed class TrialNotificationJob : IAutoRegisteredJob
                 var templateName = GetEmailTemplate(stage);
 
                 var resolvedRole = GetSenderRoleForStage(stage);
-                await emailSender.ForRole(resolvedRole).SendTemplatedEmailAsync(
-                    adminEmail,
-                    templateName,
-                    new Dictionary<string, string>
-                    {
-                        ["EditionName"] = sub.Edition?.Name ?? "Trial Plan",
-                        ["DaysRemaining"] = Math.Max(
-                                0,
-                                sub.TrialEndsAt.HasValue
-                                    ? (int)(sub.TrialEndsAt.Value - now).TotalDays
-                                    : 0
-                            )
-                            .ToString(),
-                        ["TrialEndDate"] = sub.TrialEndsAt?.ToString("MMMM d, yyyy") ?? "N/A",
-                        ["Stage"] = stage,
-                    },
-                    ct
-                );
+                await emailSender
+                    .ForRole(resolvedRole)
+                    .SendTemplatedEmailAsync(
+                        adminEmail,
+                        templateName,
+                        new Dictionary<string, string>
+                        {
+                            ["EditionName"] = sub.Edition?.Name ?? "Trial Plan",
+                            ["DaysRemaining"] = Math.Max(
+                                    0,
+                                    sub.TrialEndsAt.HasValue
+                                        ? (int)(sub.TrialEndsAt.Value - now).TotalDays
+                                        : 0
+                                )
+                                .ToString(),
+                            ["TrialEndDate"] = sub.TrialEndsAt?.ToString("MMMM d, yyyy") ?? "N/A",
+                            ["Stage"] = stage,
+                        },
+                        ct
+                    );
 
                 // Record the notification
                 var notification = new TrialNotification
@@ -239,6 +240,6 @@ public sealed class TrialNotificationJob : IAutoRegisteredJob
         stage switch
         {
             "Welcome" or "Midpoint" or "ReEngagement" => EmailSenderRole.Marketing,
-            _ => EmailSenderRole.Billing
+            _ => EmailSenderRole.Billing,
         };
 }

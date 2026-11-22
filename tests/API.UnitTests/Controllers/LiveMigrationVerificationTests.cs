@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using Xunit;
@@ -19,33 +19,39 @@ public sealed class LiveMigrationVerificationTests
 
         // Safety fence: Never read the primary application connection string (Database:ConnectionString)
         // Live integration tests must only execute against an explicitly designated test database
-        _connectionString = Environment.GetEnvironmentVariable("SCRIPE_TEST_DATABASE_CONNECTION_STRING")
+        _connectionString =
+            Environment.GetEnvironmentVariable("SCRIPE_TEST_DATABASE_CONNECTION_STRING")
             ?? config.GetSection("Database:TestConnectionString").Value
             ?? string.Empty;
     }
 
     private static bool IsProhibitedHost(string connectionString)
     {
-        if (string.IsNullOrWhiteSpace(connectionString)) return false;
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return false;
         var lower = connectionString.ToLowerInvariant();
-        return lower.Contains("supabase.com") ||
-               lower.Contains("supabase.co") ||
-               lower.Contains("amazonaws.com") ||
-               lower.Contains("azure.com") ||
-               lower.Contains("database.windows.net") ||
-               lower.Contains("neon.tech") ||
-               lower.Contains("render.com") ||
-               lower.Contains("railway.app") ||
-               lower.Contains("cloud.google.com") ||
-               lower.Contains("scripe.org") ||
-               lower.Contains("scripe.pro") ||
-               lower.Contains("scripe.io");
+        return lower.Contains("supabase.com")
+            || lower.Contains("supabase.co")
+            || lower.Contains("amazonaws.com")
+            || lower.Contains("azure.com")
+            || lower.Contains("database.windows.net")
+            || lower.Contains("neon.tech")
+            || lower.Contains("render.com")
+            || lower.Contains("railway.app")
+            || lower.Contains("cloud.google.com")
+            || lower.Contains("scripe.org")
+            || lower.Contains("scripe.pro")
+            || lower.Contains("scripe.io");
     }
 
     [Fact]
     public async Task LiveDatabase_PostgreSql_VerifyLayer1SchemaAndPersistence()
     {
-        var runLive = string.Equals(Environment.GetEnvironmentVariable("SCRIPE_RUN_LIVE_TESTS"), "true", StringComparison.OrdinalIgnoreCase);
+        var runLive = string.Equals(
+            Environment.GetEnvironmentVariable("SCRIPE_RUN_LIVE_TESTS"),
+            "true",
+            StringComparison.OrdinalIgnoreCase
+        );
         if (!runLive || string.IsNullOrWhiteSpace(_connectionString))
         {
             // Verification test requires SCRIPE_RUN_LIVE_TESTS=true and an explicitly configured test database connection string
@@ -54,7 +60,9 @@ public sealed class LiveMigrationVerificationTests
 
         if (IsProhibitedHost(_connectionString))
         {
-            throw new InvalidOperationException("Safety violation: Live integration tests are forbidden from executing against shared cloud pooler or production databases.");
+            throw new InvalidOperationException(
+                "Safety violation: Live integration tests are forbidden from executing against shared cloud pooler or production databases."
+            );
         }
 
         await using var conn = new NpgsqlConnection(_connectionString);
@@ -63,8 +71,12 @@ public sealed class LiveMigrationVerificationTests
         // Step 2: Verify columns on venue_profiles
 
         // Step 2: Verify columns on venue_profiles
-        await using (var checkCmd = new NpgsqlCommand(
-            "SELECT column_name, data_type, column_default FROM information_schema.columns WHERE table_name = 'venue_profiles' AND column_name IN ('enable_guest_experience', 'expose_cancellation_to_guests');", conn))
+        await using (
+            var checkCmd = new NpgsqlCommand(
+                "SELECT column_name, data_type, column_default FROM information_schema.columns WHERE table_name = 'venue_profiles' AND column_name IN ('enable_guest_experience', 'expose_cancellation_to_guests');",
+                conn
+            )
+        )
         await using (var reader = await checkCmd.ExecuteReaderAsync())
         {
             var foundColumns = new List<string>();
@@ -73,15 +85,19 @@ public sealed class LiveMigrationVerificationTests
                 var colName = reader.GetString(0);
                 var colDefault = reader.GetString(2);
                 foundColumns.Add(colName);
-                colDefault.ToLowerInvariant().Should().Contain("false", "Operational default must be false in DB");
+                colDefault.ToLowerInvariant().Should().Contain("false");
             }
             foundColumns.Should().Contain("enable_guest_experience");
             foundColumns.Should().Contain("expose_cancellation_to_guests");
         }
 
         // Step 3: Verify columns on booking_status_histories
-        await using (var checkCmd = new NpgsqlCommand(
-            "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'booking_status_histories' AND column_name IN ('actor_type', 'guest_access_id');", conn))
+        await using (
+            var checkCmd = new NpgsqlCommand(
+                "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'booking_status_histories' AND column_name IN ('actor_type', 'guest_access_id');",
+                conn
+            )
+        )
         await using (var reader = await checkCmd.ExecuteReaderAsync())
         {
             var foundColumns = new List<string>();
@@ -102,13 +118,17 @@ public sealed class LiveMigrationVerificationTests
         try
         {
             // Insert
-            await using (var insertCmd = new NpgsqlCommand(
-                @"INSERT INTO guest_reservation_accesses (
+            await using (
+                var insertCmd = new NpgsqlCommand(
+                    @"INSERT INTO guest_reservation_accesses (
                     id, tenant_id, reservation_id, token_hash, expires_at_utc, is_revoked,
                     allowed_actions, access_count, is_deleted, is_active, created_at
                 ) VALUES (
                     @id, @tenantId, @resId, @tokenHash, @expires, false, 'View,Cancel', 0, false, true, NOW()
-                );", conn))
+                );",
+                    conn
+                )
+            )
             {
                 insertCmd.Parameters.AddWithValue("id", testAccessId);
                 insertCmd.Parameters.AddWithValue("tenantId", testTenantId);
@@ -120,8 +140,12 @@ public sealed class LiveMigrationVerificationTests
             }
 
             // Read
-            await using (var readCmd = new NpgsqlCommand(
-                "SELECT token_hash, allowed_actions, is_revoked FROM guest_reservation_accesses WHERE id = @id;", conn))
+            await using (
+                var readCmd = new NpgsqlCommand(
+                    "SELECT token_hash, allowed_actions, is_revoked FROM guest_reservation_accesses WHERE id = @id;",
+                    conn
+                )
+            )
             {
                 readCmd.Parameters.AddWithValue("id", testAccessId);
                 await using var reader = await readCmd.ExecuteReaderAsync();
@@ -141,7 +165,9 @@ public sealed class LiveMigrationVerificationTests
                         allowed_actions, access_count, is_deleted, is_active, created_at
                     ) VALUES (
                         @id, @tenantId, @resId, @tokenHash, @expires, false, 'View,Cancel', 0, false, true, NOW()
-                    );", conn);
+                    );",
+                    conn
+                );
                 dupCmd.Parameters.AddWithValue("id", Guid.NewGuid());
                 dupCmd.Parameters.AddWithValue("tenantId", testTenantId);
                 dupCmd.Parameters.AddWithValue("resId", testReservationId);
@@ -154,13 +180,15 @@ public sealed class LiveMigrationVerificationTests
                 duplicateCaught = true;
             }
 
-            duplicateCaught.Should().BeTrue("Unique constraint on TokenHash must reject duplicate hashes");
+            duplicateCaught.Should().BeTrue();
         }
         finally
         {
             // Clean up test record
             await using var cleanupCmd = new NpgsqlCommand(
-                "DELETE FROM guest_reservation_accesses WHERE id = @id;", conn);
+                "DELETE FROM guest_reservation_accesses WHERE id = @id;",
+                conn
+            );
             cleanupCmd.Parameters.AddWithValue("id", testAccessId);
             await cleanupCmd.ExecuteNonQueryAsync();
         }

@@ -94,12 +94,14 @@ public sealed class RatingValueTypeHandler : IValueTypeHandler
     /// formula (`Type is not Boolean/Date`) would have computed true here,
     /// same mistake it made for DateTime.
     /// </summary>
-    public ValueTypeDescriptor Descriptor => new(
-        LabelKey: "customField.valueTypes.rating",
-        BadgeVariant: "info",
-        HasPlaceholder: false,
-        HasOptions: false,
-        FieldConfigType: "slider");
+    public ValueTypeDescriptor Descriptor =>
+        new(
+            LabelKey: "customField.valueTypes.rating",
+            BadgeVariant: "info",
+            HasPlaceholder: false,
+            HasOptions: false,
+            FieldConfigType: "slider"
+        );
 
     public (object?, bool) Parse(object? raw) => ValueTypeParsing.ExtractScalar(raw);
 
@@ -126,15 +128,24 @@ public sealed class RatingValueTypeHandler : IValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.ratingExpected", new { key = definition.Key }]);
+                _l["customFields.values.ratingExpected", new { key = definition.Key }]
+            );
         }
 
         if (number != decimal.Truncate(number) || number < MinRating || number > MaxRating)
         {
             return Error.Validation(
                 ErrorCodes.Range,
-                _l["customFields.values.ratingOutOfRange",
-                    new { key = definition.Key, min = MinRating, max = MaxRating }]);
+                _l[
+                    "customFields.values.ratingOutOfRange",
+                    new
+                    {
+                        key = definition.Key,
+                        min = MinRating,
+                        max = MaxRating,
+                    }
+                ]
+            );
         }
 
         return (object?)number;
@@ -167,12 +178,27 @@ public sealed class RatingValueTypeHandler : IValueTypeHandler
     {
         switch (scalar)
         {
-            case decimal d: value = d; return true;
-            case double db: value = (decimal)db; return true;
-            case int i: value = i; return true;
-            case string s when decimal.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out var parsed):
-                value = parsed; return true;
-            default: value = default; return false;
+            case decimal d:
+                value = d;
+                return true;
+            case double db:
+                value = (decimal)db;
+                return true;
+            case int i:
+                value = i;
+                return true;
+            case string s
+                when decimal.TryParse(
+                    s,
+                    NumberStyles.Any,
+                    CultureInfo.InvariantCulture,
+                    out var parsed
+                ):
+                value = parsed;
+                return true;
+            default:
+                value = default;
+                return false;
         }
     }
 }

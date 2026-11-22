@@ -2,17 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
+using NSubstitute;
 using Plugins.Application.Abstractions;
 using Plugins.Application.Commands.UpdatePluginDefinition;
 using Plugins.Domain.Entities;
 using Plugins.Domain.Enums;
 using Plugins.Domain.Interfaces;
-using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
 
@@ -34,14 +34,18 @@ namespace Plugins.Application.Tests;
 /// </summary>
 public sealed class UpdatePluginDefinitionFieldRestrictionTests
 {
-    private readonly IPluginDefinitionRepository _pluginRepo = Substitute.For<IPluginDefinitionRepository>();
+    private readonly IPluginDefinitionRepository _pluginRepo =
+        Substitute.For<IPluginDefinitionRepository>();
     private readonly IPluginsUnitOfWork _uow = Substitute.For<IPluginsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdatePluginDefinitionCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdatePluginDefinitionCommand, Result<bool>> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdatePluginDefinitionCommand,
+        Result<bool>
+    > _behavior;
     private readonly PluginDefinition _definition;
 
     private readonly Guid _definitionId = Guid.NewGuid();
@@ -67,10 +71,10 @@ public sealed class UpdatePluginDefinitionFieldRestrictionTests
 
         _handler = new UpdatePluginDefinitionCommandHandler(_pluginRepo, _uow);
 
-        _behavior = new FieldRestrictionEnforcementBehavior<UpdatePluginDefinitionCommand, Result<bool>>(
-            _restrictedFieldsResolver,
-            _localizer
-        );
+        _behavior = new FieldRestrictionEnforcementBehavior<
+            UpdatePluginDefinitionCommand,
+            Result<bool>
+        >(_restrictedFieldsResolver, _localizer);
     }
 
     private void SetRestrictedFields(params string[] fields)

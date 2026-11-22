@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
+using Core.Domain.Entities;
 using Core.Domain.Primitives;
 using Core.Infrastructure.Outbox;
 using Core.Infrastructure.Persistence;
@@ -20,7 +21,6 @@ namespace Core.Infrastructure.Database;
 /// </summary>
 public abstract class BaseDbContext : DbContext
 {
-
     private readonly DatabaseOptions _databaseOptions;
     private readonly ICurrentUser? _currentUser;
 
@@ -42,7 +42,7 @@ public abstract class BaseDbContext : DbContext
     }
 
     // ══════════════════════════════════════════════════════════════
-    // Outbox / Inbox DbSets — inherited by ALL module DbContexts
+    // Outbox / Inbox / Idempotency DbSets — inherited by ALL module DbContexts
     // ══════════════════════════════════════════════════════════════
 
     /// <summary>
@@ -56,6 +56,12 @@ public abstract class BaseDbContext : DbContext
     /// Prevents double-processing of the same integration event.
     /// </summary>
     public DbSet<InboxMessage> InboxMessages { get; set; } = null!;
+
+    /// <summary>
+    /// Durable idempotency receipts for at-most-once command execution and atomic snapshot replay.
+    /// Schema-isolated per module with unique constraint on (TenantId, ActorKey, Operation, KeyHash).
+    /// </summary>
+    public DbSet<ModuleIdempotencyReceipt> IdempotencyReceipts { get; set; } = null!;
 
     /// <summary>
     /// The logical name of the module owning this DbContext (e.g., "Analytics", "Identity").
@@ -111,8 +117,12 @@ public abstract class BaseDbContext : DbContext
         base.ConfigureConventions(configurationBuilder);
 
         // Enforce DateTimeKind.Utc globally for all DateTime and DateTime? entity properties
-        configurationBuilder.Properties<DateTime>().HaveConversion<Core.Infrastructure.Database.Converters.UtcDateTimeConverter>();
-        configurationBuilder.Properties<DateTime?>().HaveConversion<Core.Infrastructure.Database.Converters.NullableUtcDateTimeConverter>();
+        configurationBuilder
+            .Properties<DateTime>()
+            .HaveConversion<Core.Infrastructure.Database.Converters.UtcDateTimeConverter>();
+        configurationBuilder
+            .Properties<DateTime?>()
+            .HaveConversion<Core.Infrastructure.Database.Converters.NullableUtcDateTimeConverter>();
 
         if (Provider == DatabaseProvider.SqlServer)
         {
@@ -123,7 +133,15 @@ public abstract class BaseDbContext : DbContext
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         base.OnConfiguring(optionsBuilder);
-        optionsBuilder.ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
+        optionsBuilder.ConfigureWarnings(w =>
+            w.Ignore(
+                Microsoft
+                    .EntityFrameworkCore
+                    .Diagnostics
+                    .RelationalEventId
+                    .PendingModelChangesWarning
+            )
+        );
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -143,6 +161,9 @@ public abstract class BaseDbContext : DbContext
 
         // Apply outbox/inbox entity configurations (from Core, not module assembly)
         ApplyOutboxConfigurations(modelBuilder, effectiveSchema);
+
+        // Apply idempotency receipt entity configuration (from Core, schema-isolated per module)
+        ApplyIdempotencyConfigurations(modelBuilder, effectiveSchema);
 
         // Apply database-specific conventions (handles Guid/DateTime/String naming)
         // Uses DetectProvider() which reads the ACTUAL EF provider, not shared config
@@ -178,7 +199,8 @@ public abstract class BaseDbContext : DbContext
             entity.Property(x => x.Type).IsRequired().HasMaxLength(500);
             entity.Property(x => x.Content).IsRequired();
             entity.Property(x => x.OccurredOn).IsRequired();
-            entity.HasIndex(x => x.ProcessedOn)
+            entity
+                .HasIndex(x => x.ProcessedOn)
                 .HasDatabaseName($"IX_{schema ?? "shared"}_OutboxMessages_ProcessedOn");
         });
 
@@ -196,8 +218,58 @@ public abstract class BaseDbContext : DbContext
             entity.HasKey(x => new { x.EventId, x.HandlerName });
             entity.Property(x => x.HandlerName).IsRequired().HasMaxLength(500);
             entity.Property(x => x.ProcessedOn).IsRequired();
-            entity.HasIndex(x => x.ProcessedOn)
+            entity
+                .HasIndex(x => x.ProcessedOn)
                 .HasDatabaseName($"IX_{schema ?? "shared"}_InboxMessages_ProcessedOn");
+        });
+    }
+
+    /// <summary>
+    /// Configure ModuleIdempotencyReceipt entity.
+    /// Maps idempotency_receipts into each module's isolated schema with compound unique index
+    /// on (TenantId, ActorKey, Operation, KeyHash) and purge index on ExpiresAtUtc.
+    /// Both index names are strictly &lt;= 30 chars for Oracle identifier compliance.
+    /// </summary>
+    private void ApplyIdempotencyConfigurations(ModelBuilder modelBuilder, string? schema)
+    {
+        modelBuilder.Entity<ModuleIdempotencyReceipt>(entity =>
+        {
+            if (!string.IsNullOrWhiteSpace(schema))
+            {
+                entity.ToTable("idempotency_receipts", schema);
+            }
+            else
+            {
+                entity.ToTable("idempotency_receipts");
+            }
+
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.TenantId).IsRequired();
+            entity.Property(x => x.ActorKey).IsRequired().HasMaxLength(64);
+            entity.Property(x => x.Operation).IsRequired().HasMaxLength(128);
+            entity.Property(x => x.KeyHash).IsRequired().HasMaxLength(64);
+            entity.Property(x => x.PayloadHash).IsRequired().HasMaxLength(64);
+            entity.Property(x => x.Status).IsRequired();
+            entity.Property(x => x.SnapshotJson).IsUnicode(true);
+            entity.Property(x => x.CreatedAtUtc).IsRequired();
+            entity.Property(x => x.ExpiresAtUtc).IsRequired();
+
+            // Oracle <= 30 char identifier limit:
+            // "IX_idemp_rcpt_ten_act_op_key" = 28 chars (<= 30)
+            entity
+                .HasIndex(x => new
+                {
+                    x.TenantId,
+                    x.ActorKey,
+                    x.Operation,
+                    x.KeyHash,
+                })
+                .IsUnique()
+                .HasDatabaseName("IX_idemp_rcpt_ten_act_op_key");
+
+            // "IX_idemp_rcpt_expires_at" = 23 chars (<= 30)
+            entity.HasIndex(x => x.ExpiresAtUtc).HasDatabaseName("IX_idemp_rcpt_expires_at");
         });
     }
 
@@ -205,18 +277,26 @@ public abstract class BaseDbContext : DbContext
     // SaveChanges — Auditing + Outbox Capture (same transaction)
     // ══════════════════════════════════════════════════════════════
 
-    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
+        SaveChangesAsync(acceptAllChangesOnSuccess: true, cancellationToken);
+
+    public override Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default
+    )
     {
         CaptureOutboxMessages();
         HandleAuditableEntities();
-        return base.SaveChangesAsync(cancellationToken);
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
-    public override int SaveChanges()
+    public override int SaveChanges() => SaveChanges(acceptAllChangesOnSuccess: true);
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         CaptureOutboxMessages();
         HandleAuditableEntities();
-        return base.SaveChanges();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
     /// <summary>
@@ -255,21 +335,24 @@ public abstract class BaseDbContext : DbContext
         {
             foreach (var domainEvent in aggregate.DomainEvents)
             {
-                OutboxMessages.Add(new OutboxMessage
-                {
-                    Id = domainEvent.EventId,
-                    Type = domainEvent.GetType().AssemblyQualifiedName
-                           ?? domainEvent.GetType().FullName!,
-                    Content = JsonSerializer.Serialize(
-                        domainEvent,
-                        domainEvent.GetType(),
-                        OutboxJsonOptions
-                    ),
-                    OccurredOn = domainEvent.OccurredOn,
-                    ProcessedOn = null,
-                    RetryCount = 0,
-                    Error = null,
-                });
+                OutboxMessages.Add(
+                    new OutboxMessage
+                    {
+                        Id = domainEvent.EventId,
+                        Type =
+                            domainEvent.GetType().AssemblyQualifiedName
+                            ?? domainEvent.GetType().FullName!,
+                        Content = JsonSerializer.Serialize(
+                            domainEvent,
+                            domainEvent.GetType(),
+                            OutboxJsonOptions
+                        ),
+                        OccurredOn = domainEvent.OccurredOn,
+                        ProcessedOn = null,
+                        RetryCount = 0,
+                        Error = null,
+                    }
+                );
             }
 
             // Clear domain events so they aren't published again
@@ -317,24 +400,33 @@ public abstract class BaseDbContext : DbContext
     /// </summary>
     public async Task EnsureSchemaCreatedAsync(CancellationToken cancellationToken = default)
     {
-        var schema = Schema;
+        // DDL identifiers cannot be parameterized: allow-list validate before interpolating.
+        var schema = SqlIdentifier.RequireOptional(Schema);
 
         if (string.IsNullOrWhiteSpace(schema))
             return;
 
+#pragma warning disable EF1002 // schema validated by SqlIdentifier above
         if (Provider == DatabaseProvider.PostgreSql)
         {
-            await Database.ExecuteSqlRawAsync($"CREATE SCHEMA IF NOT EXISTS \"{schema}\";", cancellationToken);
+            await Database.ExecuteSqlRawAsync(
+                $"CREATE SCHEMA IF NOT EXISTS \"{schema}\";",
+                cancellationToken
+            );
         }
         else if (Provider == DatabaseProvider.SqlServer)
         {
-            await Database.ExecuteSqlRawAsync($"""
+            await Database.ExecuteSqlRawAsync(
+                $"""
                 IF NOT EXISTS (SELECT * FROM sys.schemas WHERE name = '{schema}')
                 BEGIN
                     EXEC('CREATE SCHEMA [{schema}]')
                 END
-                """, cancellationToken);
+                """,
+                cancellationToken
+            );
         }
+#pragma warning restore EF1002
     }
 
     /// <summary>
@@ -410,13 +502,13 @@ public abstract class BaseDbContext : DbContext
             Expression.Constant(this),
             typeof(BaseDbContext).GetProperty(
                 nameof(CurrentTenantId),
-                System.Reflection.BindingFlags.Instance
-                    | System.Reflection.BindingFlags.NonPublic
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
             )!
         );
 
         // Check if entity has an explicit global availability flag (e.g. CustomField.IsGloballyAvailable)
-        var globalProp = typeof(TEntity).GetProperty("IsGloballyAvailable")
+        var globalProp =
+            typeof(TEntity).GetProperty("IsGloballyAvailable")
             ?? typeof(TEntity).GetProperty("IsGlobal");
 
         var nullGuid = Expression.Constant(null, typeof(Guid?));
@@ -456,10 +548,7 @@ public abstract class BaseDbContext : DbContext
                 Expression.Equal(currentTenantId, nullGuid),
                 Expression.Equal(tenantId, nullGuid)
             ),
-            Expression.AndAlso(
-                Expression.NotEqual(currentTenantId, nullGuid),
-                tenantMatch
-            )
+            Expression.AndAlso(Expression.NotEqual(currentTenantId, nullGuid), tenantMatch)
         );
 
         foreach (var existingFilter in existingFilters)
@@ -501,10 +590,8 @@ public abstract class BaseDbContext : DbContext
             : tenantId;
     }
 
-    private sealed class ParameterReplaceVisitor(
-        ParameterExpression from,
-        ParameterExpression to
-    ) : ExpressionVisitor
+    private sealed class ParameterReplaceVisitor(ParameterExpression from, ParameterExpression to)
+        : ExpressionVisitor
     {
         protected override Expression VisitParameter(ParameterExpression node)
         {
@@ -565,8 +652,7 @@ public abstract class BaseDbContext : DbContext
             Expression.Constant(this),
             typeof(BaseDbContext).GetProperty(
                 nameof(IsSuperAdminUser),
-                System.Reflection.BindingFlags.Instance
-                    | System.Reflection.BindingFlags.NonPublic
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
             )!
         );
 
@@ -590,7 +676,7 @@ public abstract class BaseDbContext : DbContext
                 )!
             );
             var ownerMatch = Expression.OrElse(
-                Expression.Equal( isSuperAdminExpr, Expression.Constant(true)),
+                Expression.Equal(isSuperAdminExpr, Expression.Constant(true)),
                 Expression.Equal(createdByProp, currentUserIdExpr)
             );
             filterBody = ownerMatch;
@@ -637,9 +723,7 @@ public abstract class BaseDbContext : DbContext
             filterBody = Expression.AndAlso(existingBody, filterBody);
         }
 
-        entityBuilder.HasQueryFilter(
-            Expression.Lambda<Func<TEntity, bool>>(filterBody, parameter)
-        );
+        entityBuilder.HasQueryFilter(Expression.Lambda<Func<TEntity, bool>>(filterBody, parameter));
     }
 
     /// <summary>

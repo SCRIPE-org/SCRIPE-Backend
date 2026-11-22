@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using CustomFields.Application.DTOs;
 
 namespace CustomFields.Application.Queries;
@@ -20,9 +20,11 @@ public sealed class GetEntityTypesQueryHandler
 
     public Task<Result<IReadOnlyList<EntityTypeResponse>>> Handle(
         GetEntityTypesQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        IReadOnlyList<EntityTypeResponse> items = _registry.GetAll()
+        IReadOnlyList<EntityTypeResponse> items = _registry
+            .GetAll()
             .Select(t => new EntityTypeResponse(
                 t.Key,
                 t.OwningModule,
@@ -32,7 +34,8 @@ public sealed class GetEntityTypesQueryHandler
                 // The registry has carried this since it was introduced; this projection
                 // simply dropped it, which is what left the frontend with no way to map a
                 // permission resource to its entity types. See the DTO's own remarks.
-                t.PermissionResource))
+                t.PermissionResource
+            ))
             .ToList();
 
         return Task.FromResult(Result<IReadOnlyList<EntityTypeResponse>>.Success(items));

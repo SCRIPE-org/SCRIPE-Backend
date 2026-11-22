@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using OpenIddict.Abstractions;
@@ -22,6 +22,9 @@ public sealed class DeleteOAuthApplicationCommandHandler
     private readonly IOAuthApplicationRepository _repository;
     private readonly IIdentityUnitOfWork _unitOfWork;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DeleteOAuthApplicationCommandHandler"/> class.
+    /// </summary>
     public DeleteOAuthApplicationCommandHandler(
         IOpenIddictApplicationManager applicationManager,
         IOpenIddictAuthorizationManager authorizationManager,
@@ -41,6 +44,9 @@ public sealed class DeleteOAuthApplicationCommandHandler
         _unitOfWork = unitOfWork;
     }
 
+    /// <summary>
+    /// Handles the delete o auth application operation.
+    /// </summary>
     public async Task<Result> Handle(DeleteOAuthApplicationCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);

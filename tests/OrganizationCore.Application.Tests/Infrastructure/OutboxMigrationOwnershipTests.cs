@@ -15,17 +15,19 @@ public sealed class OutboxMigrationOwnershipTests
         var services = new ServiceCollection();
         services.AddScoped(_ => new SqlServerOrganizationCoreDbContext(
             new DbContextOptionsBuilder<SqlServerOrganizationCoreDbContext>().Options,
-            new DatabaseOptions { Provider = nameof(DatabaseProvider.SqlServer) }));
+            new DatabaseOptions { Provider = nameof(DatabaseProvider.SqlServer) }
+        ));
         services.AddScoped(_ => new OracleOrganizationCoreDbContext(
             new DbContextOptionsBuilder<OracleOrganizationCoreDbContext>().Options,
-            new DatabaseOptions { Provider = nameof(DatabaseProvider.Oracle) }));
+            new DatabaseOptions { Provider = nameof(DatabaseProvider.Oracle) }
+        ));
         services.AddScoped(_ => new PostgreSqlOrganizationCoreDbContext(
             new DbContextOptionsBuilder<PostgreSqlOrganizationCoreDbContext>().Options,
-            new DatabaseOptions { Provider = nameof(DatabaseProvider.PostgreSql) }));
+            new DatabaseOptions { Provider = nameof(DatabaseProvider.PostgreSql) }
+        ));
 
         await using var provider = services.BuildServiceProvider();
-        var registry = new OutboxContextRegistry(
-        [
+        var registry = new OutboxContextRegistry([
             new OutboxContextRegistration(typeof(SqlServerOrganizationCoreDbContext)),
             new OutboxContextRegistration(typeof(OracleOrganizationCoreDbContext)),
             new OutboxContextRegistration(typeof(PostgreSqlOrganizationCoreDbContext)),
@@ -34,12 +36,18 @@ public sealed class OutboxMigrationOwnershipTests
         var initializer = new OutboxTableInitializer(
             provider.GetRequiredService<IServiceScopeFactory>(),
             registry,
-            logger);
+            logger
+        );
 
         await initializer.StartAsync(CancellationToken.None);
 
-        Assert.Equal(3, logger.Entries.Count(entry =>
-            entry.Level == LogLevel.Debug && entry.Message.Contains("schema is migration-owned", StringComparison.Ordinal)));
+        Assert.Equal(
+            3,
+            logger.Entries.Count(entry =>
+                entry.Level == LogLevel.Debug
+                && entry.Message.Contains("schema is migration-owned", StringComparison.Ordinal)
+            )
+        );
         Assert.DoesNotContain(logger.Entries, entry => entry.Level >= LogLevel.Warning);
     }
 
@@ -57,7 +65,8 @@ public sealed class OutboxMigrationOwnershipTests
             EventId eventId,
             TState state,
             Exception? exception,
-            Func<TState, Exception?, string> formatter)
+            Func<TState, Exception?, string> formatter
+        )
         {
             Entries.Add((logLevel, formatter(state, exception)));
         }

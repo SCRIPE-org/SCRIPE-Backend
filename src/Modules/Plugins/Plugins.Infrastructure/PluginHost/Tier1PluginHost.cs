@@ -30,7 +30,12 @@ public sealed class Tier1PluginHost(
     ILogger<Tier1PluginHost> logger
 ) : IPluginHost
 {
-    public async Task<Result<Guid>> InstallAsync(Guid pluginDefId, Guid tenantId, Guid installedByUserId, CancellationToken ct)
+    public async Task<Result<Guid>> InstallAsync(
+        Guid pluginDefId,
+        Guid tenantId,
+        Guid installedByUserId,
+        CancellationToken ct
+    )
     {
         var plugin = await pluginRepo.GetByIdAsync(pluginDefId, ct);
         if (plugin is null || plugin.Tier != PluginTier.Tier1)
@@ -39,18 +44,26 @@ public sealed class Tier1PluginHost(
         // Check if already installed for this tenant
         var existing = await installationRepo.GetByTenantAndPluginAsync(tenantId, pluginDefId, ct);
         if (existing is not null)
-            return Result.Failure<Guid>(Error.Conflict($"Plugin '{plugin.Key}' is already installed for this tenant."));
+            return Result.Failure<Guid>(
+                Error.Conflict($"Plugin '{plugin.Key}' is already installed for this tenant.")
+            );
 
         // Resolve the latest version for this plugin (if any)
         Guid? latestVersionId = null;
         if (plugin.Versions?.Count > 0)
-            latestVersionId = plugin.Versions
-                .OrderByDescending(v => v.ReleasedAt)
-                .FirstOrDefault(v => v.IsLatest)?.Id
+            latestVersionId =
+                plugin
+                    .Versions.OrderByDescending(v => v.ReleasedAt)
+                    .FirstOrDefault(v => v.IsLatest)
+                    ?.Id
                 ?? plugin.Versions.OrderByDescending(v => v.ReleasedAt).First().Id;
 
         if (latestVersionId is null)
-            return Result.Failure<Guid>(Error.Validation($"Plugin '{plugin.Key}' has no released version. Publish a version before installing."));
+            return Result.Failure<Guid>(
+                Error.Validation(
+                    $"Plugin '{plugin.Key}' has no released version. Publish a version before installing."
+                )
+            );
 
         var installation = new PluginInstallation
         {
@@ -59,9 +72,9 @@ public sealed class Tier1PluginHost(
             TenantId = tenantId,
             InstalledByUserId = installedByUserId,
             PluginVersionId = latestVersionId.Value,
-            Status = InstallationStatus.Active,      // Tier 1 plugins activate immediately (in-process)
+            Status = InstallationStatus.Active, // Tier 1 plugins activate immediately (in-process)
             InstalledAt = DateTime.UtcNow,
-            HealthCheckPassing = true,               // In-process: always healthy
+            HealthCheckPassing = true, // In-process: always healthy
             ConsecutiveHealthCheckFails = 0,
         };
 
@@ -70,12 +83,19 @@ public sealed class Tier1PluginHost(
 
         logger.LogInformation(
             "Installed Tier 1 plugin {Key} for tenant {TenantId} with installation ID {InstallationId}",
-            plugin.Key, tenantId, installation.Id);
+            plugin.Key,
+            tenantId,
+            installation.Id
+        );
 
         return Result.Success(installation.Id);
     }
 
-    public async Task<Result> UninstallAsync(Guid installationId, Guid tenantId, CancellationToken ct)
+    public async Task<Result> UninstallAsync(
+        Guid installationId,
+        Guid tenantId,
+        CancellationToken ct
+    )
     {
         var installation = await installationRepo.GetByIdAsync(installationId, ct);
         if (installation is null || installation.TenantId != tenantId)
@@ -87,7 +107,11 @@ public sealed class Tier1PluginHost(
         return Result.Success();
     }
 
-    public async Task<Result> ActivateAsync(Guid installationId, Guid tenantId, CancellationToken ct)
+    public async Task<Result> ActivateAsync(
+        Guid installationId,
+        Guid tenantId,
+        CancellationToken ct
+    )
     {
         var installation = await installationRepo.GetByIdAsync(installationId, ct);
         if (installation is null || installation.TenantId != tenantId)
@@ -99,7 +123,11 @@ public sealed class Tier1PluginHost(
         return Result.Success();
     }
 
-    public async Task<Result> DeactivateAsync(Guid installationId, Guid tenantId, CancellationToken ct)
+    public async Task<Result> DeactivateAsync(
+        Guid installationId,
+        Guid tenantId,
+        CancellationToken ct
+    )
     {
         var installation = await installationRepo.GetByIdAsync(installationId, ct);
         if (installation is null || installation.TenantId != tenantId)
@@ -111,7 +139,12 @@ public sealed class Tier1PluginHost(
         return Result.Success();
     }
 
-    public async Task<Result> UpgradeAsync(Guid installationId, Guid tenantId, Guid newVersionId, CancellationToken ct)
+    public async Task<Result> UpgradeAsync(
+        Guid installationId,
+        Guid tenantId,
+        Guid newVersionId,
+        CancellationToken ct
+    )
     {
         var installation = await installationRepo.GetByIdAsync(installationId, ct);
         if (installation is null || installation.TenantId != tenantId)

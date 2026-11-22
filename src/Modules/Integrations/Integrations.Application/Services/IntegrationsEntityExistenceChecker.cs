@@ -24,23 +24,30 @@ public sealed class IntegrationsEntityExistenceChecker(
 ) : IEntityExistenceChecker
 {
     public IReadOnlyList<string> HandledKeys { get; } =
-    [
-        "integrations.api-key",
-        "integrations.webhook-subscription",
-    ];
+    ["integrations.api-key", "integrations.webhook-subscription"];
 
-    public async Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct)
+    public async Task<bool> ExistsAsync(
+        string entityTypeKey,
+        Guid entityId,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         return entityTypeKey switch
         {
             "integrations.api-key" => await apiKeys.GetByIdAsync(entityId, ct) is not null,
-            "integrations.webhook-subscription" => await webhooks.GetByIdAsync(entityId, ct) is not null,
+            "integrations.webhook-subscription" => await webhooks.GetByIdAsync(entityId, ct)
+                is not null,
             _ => false,
         };
     }
 
     public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
-        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct)
+        string entityTypeKey,
+        IReadOnlyCollection<Guid> entityIds,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         if (entityIds.Count == 0)
         {
@@ -50,15 +57,19 @@ public sealed class IntegrationsEntityExistenceChecker(
         IReadOnlyList<Guid> found = entityTypeKey switch
         {
             "integrations.api-key" => (await apiKeys.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
+                .Select(e => e.Id)
+                .ToList(),
             // IWebhookRepository does not derive from IRepository<TEntity,TId> (it's a
             // hand-rolled interface), so it has no FindAsync to translate into a single
             // WHERE Id IN (...) query -- fall back to a SEQUENTIAL per-id GetByIdAsync loop
             // instead. Still N round trips, but never concurrent ones, so it does not
             // reproduce the "second operation on this context instance" bug this method
             // exists to fix.
-            "integrations.webhook-subscription" =>
-                await FindExistingSequentiallyAsync(entityIds, webhooks.GetByIdAsync, ct),
+            "integrations.webhook-subscription" => await FindExistingSequentiallyAsync(
+                entityIds,
+                webhooks.GetByIdAsync,
+                ct
+            ),
             _ => [],
         };
 
@@ -68,7 +79,8 @@ public sealed class IntegrationsEntityExistenceChecker(
     private static async Task<List<Guid>> FindExistingSequentiallyAsync<T>(
         IReadOnlyCollection<Guid> entityIds,
         Func<Guid, CancellationToken, Task<T?>> getByIdAsync,
-        CancellationToken ct)
+        CancellationToken ct
+    )
         where T : class
     {
         var found = new List<Guid>(entityIds.Count);

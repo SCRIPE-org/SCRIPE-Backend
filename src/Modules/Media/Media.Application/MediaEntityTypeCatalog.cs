@@ -23,7 +23,21 @@ public sealed class MediaEntityTypeCatalog : IEntityTypeCatalog
         // a Custom Fields section to attach to. Closing these needs its own
         // integration shape, not an entityTypeKey line. Both work over the
         // values API today.
-        registry.Register("media.medias", "Media", "Media Asset", "أصل الوسائط", "medias", hasFrontendScreen: false);
-        registry.Register("media.file", "Media", "Media File", "ملف الوسائط", "medias", hasFrontendScreen: false);
+        registry.Register(
+            "media.medias",
+            "Media",
+            "Media Asset",
+            "أصل الوسائط",
+            "medias",
+            hasFrontendScreen: false
+        );
+        registry.Register(
+            "media.file",
+            "Media",
+            "Media File",
+            "ملف الوسائط",
+            "medias",
+            hasFrontendScreen: false
+        );
     }
 }

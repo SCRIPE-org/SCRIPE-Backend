@@ -11,11 +11,13 @@ public sealed record VenueMoneySummaryItem(
     int OpenReceivablesCount,
     int PaymentsCount,
     int UnallocatedPaymentsCount,
-    decimal UnallocatedPaymentsAmount);
+    decimal UnallocatedPaymentsAmount
+);
 
 public sealed record VenueMoneySummaryResponse(
     IReadOnlyList<VenueMoneySummaryItem> Items,
-    VenueMoneySummaryItem? Primary);
+    VenueMoneySummaryItem? Primary
+);
 
 public sealed record VenueMoneyTrendBucket(
     string BucketLabel,
@@ -24,10 +26,10 @@ public sealed record VenueMoneyTrendBucket(
     decimal Collected,
     decimal Refunds,
     decimal NetCollected,
-    string CurrencyCode);
+    string CurrencyCode
+);
 
-public sealed record VenueMoneyTrendResponse(
-    IReadOnlyList<VenueMoneyTrendBucket> Buckets);
+public sealed record VenueMoneyTrendResponse(IReadOnlyList<VenueMoneyTrendBucket> Buckets);
 
 public sealed record VenueMoneyResourcePerformance(
     string ResourceId,
@@ -36,10 +38,12 @@ public sealed record VenueMoneyResourcePerformance(
     decimal Outstanding,
     int InvoiceCount,
     int PaymentCount,
-    string CurrencyCode);
+    string CurrencyCode
+);
 
 public sealed record VenueMoneyResourcePerformanceResponse(
-    IReadOnlyList<VenueMoneyResourcePerformance> Items);
+    IReadOnlyList<VenueMoneyResourcePerformance> Items
+);
 
 public sealed record VenueMoneyTimeOfDayBucket(
     string TimeWindow,
@@ -47,17 +51,19 @@ public sealed record VenueMoneyTimeOfDayBucket(
     int EndHour,
     decimal CommercialValue,
     int BookingCount,
-    string CurrencyCode);
+    string CurrencyCode
+);
 
-public sealed record VenueMoneyTimeOfDayResponse(
-    IReadOnlyList<VenueMoneyTimeOfDayBucket> Items);
+public sealed record VenueMoneyTimeOfDayResponse(IReadOnlyList<VenueMoneyTimeOfDayBucket> Items);
 
 public sealed record VenueMoneyPaymentMethodItem(
     string Method,
     decimal Amount,
     int Count,
     decimal Percentage,
-    string CurrencyCode);
+    string CurrencyCode
+);
 
 public sealed record VenueMoneyPaymentMethodsResponse(
-    IReadOnlyList<VenueMoneyPaymentMethodItem> Items);
+    IReadOnlyList<VenueMoneyPaymentMethodItem> Items
+);

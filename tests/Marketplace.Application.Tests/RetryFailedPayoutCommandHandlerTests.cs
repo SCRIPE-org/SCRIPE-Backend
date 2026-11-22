@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using AstraFlow.Assertions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Marketplace.Application.Abstractions;
@@ -9,7 +10,6 @@ using Marketplace.Domain.Entities;
 using Marketplace.Domain.Enums;
 using Marketplace.Domain.Events;
 using Marketplace.Domain.Interfaces;
-using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -31,32 +31,35 @@ namespace Marketplace.Application.Tests;
 /// </summary>
 public sealed class RetryFailedPayoutCommandHandlerTests
 {
-    private readonly IDeveloperPayoutRepository _payoutRepo = Substitute.For<IDeveloperPayoutRepository>();
+    private readonly IDeveloperPayoutRepository _payoutRepo =
+        Substitute.For<IDeveloperPayoutRepository>();
     private readonly IMarketplaceUnitOfWork _uow = Substitute.For<IMarketplaceUnitOfWork>();
-    private readonly IDomainEventPublisher _eventPublisher = Substitute.For<IDomainEventPublisher>();
-    private readonly ILogger<RetryFailedPayoutCommandHandler> _logger = Substitute.For<ILogger<RetryFailedPayoutCommandHandler>>();
+    private readonly IDomainEventPublisher _eventPublisher =
+        Substitute.For<IDomainEventPublisher>();
+    private readonly ILogger<RetryFailedPayoutCommandHandler> _logger = Substitute.For<
+        ILogger<RetryFailedPayoutCommandHandler>
+    >();
 
     private RetryFailedPayoutCommandHandler CreateHandler() =>
         new(_payoutRepo, _uow, _eventPublisher, _logger);
 
-    private static DeveloperPayout CreateFailedPayout(Guid? id = null) => new()
-    {
-        Id = id ?? Guid.NewGuid(),
-        DeveloperProfileId = Guid.NewGuid(),
-        Amount = 100m,
-        Currency = "USD",
-        PeriodStart = DateTime.UtcNow.AddMonths(-1),
-        PeriodEnd = DateTime.UtcNow,
-        Status = PayoutStatus.Failed,
-    };
+    private static DeveloperPayout CreateFailedPayout(Guid? id = null) =>
+        new()
+        {
+            Id = id ?? Guid.NewGuid(),
+            DeveloperProfileId = Guid.NewGuid(),
+            Amount = 100m,
+            Currency = "USD",
+            PeriodStart = DateTime.UtcNow.AddMonths(-1),
+            PeriodEnd = DateTime.UtcNow,
+            Status = PayoutStatus.Failed,
+        };
 
     /// <summary>
     /// Stand-in for Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException, matched by the
     /// executor via ex.GetType().Name -- see PayoutSettlementExecutor for why.
     /// </summary>
-    private sealed class DbUpdateConcurrencyException : Exception
-    {
-    }
+    private sealed class DbUpdateConcurrencyException : Exception { }
 
     [Fact]
     public async Task Handle_FailedPayout_TransitionsToPaidAndPublishesEvent()
@@ -74,12 +77,16 @@ public sealed class RetryFailedPayoutCommandHandlerTests
         payout.Status.Should().Be(PayoutStatus.Paid);
         payout.StripeTransferId.Should().Be("tr_retry_123");
         await _uow.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _eventPublisher.Received(1).PublishAsync(
-            Arg.Is<PayoutProcessedEvent>(e =>
-                e.PayoutId == payout.Id &&
-                e.DeveloperProfileId == payout.DeveloperProfileId &&
-                e.Amount == payout.Amount),
-            Arg.Any<CancellationToken>());
+        await _eventPublisher
+            .Received(1)
+            .PublishAsync(
+                Arg.Is<PayoutProcessedEvent>(e =>
+                    e.PayoutId == payout.Id
+                    && e.DeveloperProfileId == payout.DeveloperProfileId
+                    && e.Amount == payout.Amount
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Theory]
@@ -103,7 +110,9 @@ public sealed class RetryFailedPayoutCommandHandlerTests
         result.Error.Type.Should().Be(ErrorType.Validation);
         payout.Status.Should().Be(status);
         await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _eventPublisher.DidNotReceive().PublishAsync(Arg.Any<PayoutProcessedEvent>(), Arg.Any<CancellationToken>());
+        await _eventPublisher
+            .DidNotReceive()
+            .PublishAsync(Arg.Any<PayoutProcessedEvent>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -111,7 +120,9 @@ public sealed class RetryFailedPayoutCommandHandlerTests
     {
         // Arrange
         var missingId = Guid.NewGuid();
-        _payoutRepo.GetByIdAsync(missingId, Arg.Any<CancellationToken>()).Returns((DeveloperPayout?)null);
+        _payoutRepo
+            .GetByIdAsync(missingId, Arg.Any<CancellationToken>())
+            .Returns((DeveloperPayout?)null);
         var command = new RetryFailedPayoutCommand(missingId, null);
 
         // Act
@@ -143,7 +154,9 @@ public sealed class RetryFailedPayoutCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Type.Should().Be(ErrorType.Conflict);
         await _uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _eventPublisher.DidNotReceive().PublishAsync(Arg.Any<PayoutProcessedEvent>(), Arg.Any<CancellationToken>());
+        await _eventPublisher
+            .DidNotReceive()
+            .PublishAsync(Arg.Any<PayoutProcessedEvent>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -172,6 +185,8 @@ public sealed class RetryFailedPayoutCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         payout.Status.Should().Be(PayoutStatus.Failed);
         callCount.Should().Be(3);
-        await _eventPublisher.DidNotReceive().PublishAsync(Arg.Any<PayoutProcessedEvent>(), Arg.Any<CancellationToken>());
+        await _eventPublisher
+            .DidNotReceive()
+            .PublishAsync(Arg.Any<PayoutProcessedEvent>(), Arg.Any<CancellationToken>());
     }
 }

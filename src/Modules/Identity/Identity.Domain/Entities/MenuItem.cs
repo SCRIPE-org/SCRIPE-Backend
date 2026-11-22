@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 
 namespace Identity.Domain.Entities;
 
@@ -11,8 +12,9 @@ namespace Identity.Domain.Entities;
 /// IsSystem = true → managed by an IModuleMenuProvider (smart-sync protected).
 /// IsSystem = false → created by a SuperAdmin (fully user-editable).
 /// </summary>
-public class MenuItem : AuditableEntity<Guid>
+public class MenuItem : AuditableEntity<Guid>, IConcurrencyAwareEntity
 {
+    /// <summary>Stable programmatic slug identifying this menu item.</summary>
     [Required]
     [MaxLength(100)]
     public string Slug { get; set; } = null!;
@@ -31,14 +33,18 @@ public class MenuItem : AuditableEntity<Guid>
     [MaxLength(200)]
     public string NameAr { get; set; } = null!;
 
+    /// <summary>Navigation route path rendered when clicking the menu item.</summary>
     [MaxLength(500)]
     public string? Href { get; set; }
 
+    /// <summary>Lucide icon name associated with this menu item.</summary>
     [MaxLength(100)]
     public string? Icon { get; set; }
 
+    /// <summary>Display sort order relative to sibling menu items.</summary>
     public int Order { get; set; }
 
+    /// <summary>Optional parent menu item ID for nested navigation groups.</summary>
     public Guid? ParentMenuItemId { get; set; }
 
     /// <summary>
@@ -91,34 +97,51 @@ public class MenuItem : AuditableEntity<Guid>
     public bool IsSystem { get; set; } = true;
 
     // Navigation
+    /// <summary>Parent menu item in the hierarchy, if nested.</summary>
     public virtual MenuItem? ParentMenuItem { get; set; }
+
+    /// <summary>Child menu items grouped under this menu item.</summary>
     public virtual ICollection<MenuItem> Children { get; set; } = [];
+
+    /// <summary>Role visibility mappings attached to this menu item.</summary>
     public virtual ICollection<RoleMenuItem> RoleMenuItems { get; set; } = [];
+
+    /// <summary>Owning workspace containing this menu item.</summary>
     public virtual Workspace? Workspace { get; set; }
+
+    /// <summary>
+    /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.
+    /// </summary>
+    public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();
+
+    /// <summary>
+    /// Advances the optimistic concurrency token on mutation.
+    /// </summary>
+    public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 
     /// <summary>
     /// Creates a shallow copy of this MenuItem for safe mutation in read-only query handlers.
     /// Navigation properties are intentionally excluded (not needed for menu building).
     /// </summary>
-    public MenuItem ShallowClone() => new()
-    {
-        Id = Id,
-        Slug = Slug,
-        NameEn = NameEn,
-        NameAr = NameAr,
-        Href = Href,
-        Icon = Icon,
-        Order = Order,
-        ParentMenuItemId = ParentMenuItemId,
-        Resource = Resource,
-        TenantScopeJson = TenantScopeJson,
-        RequiresPlatformContext = RequiresPlatformContext,
-        RequiresTenantContext = RequiresTenantContext,
-        FeatureFlag = FeatureFlag,
-        WorkspaceId = WorkspaceId,
-        IsSystem = IsSystem,
-        IsDeleted = IsDeleted,
-        IsActive = IsActive,
-    };
+    public MenuItem ShallowClone() =>
+        new()
+        {
+            Id = Id,
+            Slug = Slug,
+            NameEn = NameEn,
+            NameAr = NameAr,
+            Href = Href,
+            Icon = Icon,
+            Order = Order,
+            ParentMenuItemId = ParentMenuItemId,
+            Resource = Resource,
+            TenantScopeJson = TenantScopeJson,
+            RequiresPlatformContext = RequiresPlatformContext,
+            RequiresTenantContext = RequiresTenantContext,
+            FeatureFlag = FeatureFlag,
+            WorkspaceId = WorkspaceId,
+            IsSystem = IsSystem,
+            IsDeleted = IsDeleted,
+            IsActive = IsActive,
+        };
 }
-

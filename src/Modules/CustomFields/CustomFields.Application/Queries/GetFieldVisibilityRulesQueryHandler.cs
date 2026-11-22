@@ -19,7 +19,10 @@ namespace CustomFields.Application.Queries;
 /// layered on top of it.
 /// </summary>
 public sealed class GetFieldVisibilityRulesQueryHandler
-    : IRequestHandler<GetFieldVisibilityRulesQuery, Result<IReadOnlyList<FieldVisibilityRuleAdminResponse>>>
+    : IRequestHandler<
+        GetFieldVisibilityRulesQuery,
+        Result<IReadOnlyList<FieldVisibilityRuleAdminResponse>>
+    >
 {
     private readonly ICustomFieldRepository _definitions;
     private readonly IFieldVersionRepository _fieldVersions;
@@ -32,7 +35,8 @@ public sealed class GetFieldVisibilityRulesQueryHandler
         IFieldVersionRepository fieldVersions,
         IFieldVisibilityRuleRepository rules,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _definitions = definitions;
         _fieldVersions = fieldVersions;
@@ -42,14 +46,17 @@ public sealed class GetFieldVisibilityRulesQueryHandler
     }
 
     public async Task<Result<IReadOnlyList<FieldVisibilityRuleAdminResponse>>> Handle(
-        GetFieldVisibilityRulesQuery request, CancellationToken ct)
+        GetFieldVisibilityRulesQuery request,
+        CancellationToken ct
+    )
     {
         var decrypted = _idEncryption.TryDecrypt(request.CustomFieldId);
         if (decrypted is null || decrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("customField") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("customField") }]
+            );
         }
 
         // Existence is checked rather than assumed, so an unknown field is a clean 404 instead of an
@@ -78,23 +85,28 @@ public sealed class GetFieldVisibilityRulesQueryHandler
     }
 
     private FieldVisibilityRuleAdminResponse ToResponse(
-        CustomFields.Domain.Entities.FieldVisibilityRule rule)
+        CustomFields.Domain.Entities.FieldVisibilityRule rule
+    )
     {
         // Declared before the condition: `out var` inside a short-circuiting && is not definitely
         // assigned when the left side fails, so the compiler rejects reading it below.
         FieldVisibilityExpression? expression = null;
-        var readable = rule.RuleType == FieldVisibilityRuleType.Context
+        var readable =
+            rule.RuleType == FieldVisibilityRuleType.Context
             && FieldVisibilityExpression.TryParse(rule.ExpressionJson, out expression, out _);
 
         return new FieldVisibilityRuleAdminResponse(
             _idEncryption.Encrypt(rule.Id),
             rule.ExpressionJson,
             readable ? expression!.VisibleWhen.FieldKey : null,
-            readable ? FieldVisibilityExpression.ToWireOperator(expression!.VisibleWhen.Operator) : null,
+            readable
+                ? FieldVisibilityExpression.ToWireOperator(expression!.VisibleWhen.Operator)
+                : null,
             rule.Priority,
             // A non-Context type counts as unreadable HERE deliberately: it is a row this build will
             // not evaluate as written, and it hides its field at runtime, so an administrator hunting a
             // missing field must see it flagged rather than listed as if it were ordinary.
-            !readable);
+            !readable
+        );
     }
 }

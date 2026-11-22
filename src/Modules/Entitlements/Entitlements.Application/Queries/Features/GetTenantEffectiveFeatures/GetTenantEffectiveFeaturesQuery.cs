@@ -1,7 +1,7 @@
-using Entitlements.Application.Queries.Features.GetTenantEffectiveFeatures;
 using AstraFlow.Mediator;
-using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Features.GetTenantEffectiveFeatures;
 
 namespace Entitlements.Application.Queries.Features.GetTenantEffectiveFeatures;
 

@@ -77,7 +77,8 @@ public sealed record MediaFileRegistration(
     string PublicUrl,
     Guid? TenantId,
     Guid? FolderId = null,
-    MediaFileOwner? Owner = null);
+    MediaFileOwner? Owner = null
+);
 
 /// <summary>
 /// The record a media file is attached to.

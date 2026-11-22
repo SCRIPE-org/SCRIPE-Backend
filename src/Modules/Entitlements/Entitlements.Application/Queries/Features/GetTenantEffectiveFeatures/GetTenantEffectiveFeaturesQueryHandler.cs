@@ -1,9 +1,9 @@
-using Entitlements.Application.Queries.Features.GetTenantEffectiveFeatures;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Features.GetTenantEffectiveFeatures;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Features.GetTenantEffectiveFeatures;

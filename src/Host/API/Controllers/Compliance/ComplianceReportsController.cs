@@ -1,18 +1,17 @@
-
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Compliance.Application.Commands.Reports;
-using Compliance.Application.Queries.Reports;
 using Compliance.Application.DTOs;
+using Compliance.Application.Queries.Reports;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
-using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -25,7 +24,11 @@ namespace API.Controllers;
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
-public class ComplianceReportsController(ISender mediator, ICurrentUser currentUser, IIdEncryptionService idEnc) : ControllerBase
+public class ComplianceReportsController(
+    ISender mediator,
+    ICurrentUser currentUser,
+    IIdEncryptionService idEnc
+) : ControllerBase
 {
     /// <summary>List generated compliance reports.</summary>
     [HttpGet]
@@ -34,7 +37,8 @@ public class ComplianceReportsController(ISender mediator, ICurrentUser currentU
     public async Task<IActionResult> GetReports(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Min(pageSize, 100);
         // Cross-tenant by design: Super Admin passes null to see every tenant's reports (plus
@@ -42,7 +46,10 @@ public class ComplianceReportsController(ISender mediator, ICurrentUser currentU
         // ComplianceDashboardController.GetDashboard. Previously this coalesced a Super Admin's
         // missing TenantId to Guid.Empty, which matched no report's TenantId at all.
         var tenantId = currentUser.IsSuperAdmin ? (Guid?)null : currentUser.TenantId;
-        var result = await mediator.Send(new GetComplianceReportsQuery(tenantId, page, pageSize), ct);
+        var result = await mediator.Send(
+            new GetComplianceReportsQuery(tenantId, page, pageSize),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -55,7 +62,7 @@ public class ComplianceReportsController(ISender mediator, ICurrentUser currentU
     {
         var reportId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (reportId == Guid.Empty)
-            return BadRequest(new { error = "Invalid report ID format." });
+            return this.BadRequestError("Invalid report ID format.");
         var result = await mediator.Send(new GetComplianceReportByIdQuery(reportId), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -73,22 +80,26 @@ public class ComplianceReportsController(ISender mediator, ICurrentUser currentU
     public async Task<IActionResult> DownloadReport(
         string id,
         [FromQuery] string format = "csv",
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var reportId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (reportId == Guid.Empty)
-            return BadRequest(new { error = "Invalid report ID format." });
+            return this.BadRequestError("Invalid report ID format.");
 
         // If a real blob URL exists, redirect without building anything (Phase 2 / blob storage)
         var peek = await mediator.Send(new GetComplianceReportByIdQuery(reportId), ct);
-        if (!peek.IsSuccess) return this.ErrorResult(peek.Error);
-        if (!string.IsNullOrEmpty(peek.Value.FileUrl)) return Redirect(peek.Value.FileUrl);
+        if (!peek.IsSuccess)
+            return this.ErrorResult(peek.Error);
+        if (!string.IsNullOrEmpty(peek.Value.FileUrl))
+            return Redirect(peek.Value.FileUrl);
 
         // All format logic lives in the handler — controller is a pure dispatcher
         var tenantIdEnc = idEnc.Encrypt(currentUser.TenantId ?? Guid.Empty);
         var query = new DownloadComplianceReportQuery(reportId, tenantIdEnc, format);
         var result = await mediator.Send(query, ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
 
         return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
     }
@@ -98,18 +109,32 @@ public class ComplianceReportsController(ISender mediator, ICurrentUser currentU
     [PermissionRequired("compliance_reports.generate")]
     [ProducesResponseType(typeof(object), StatusCodes.Status202Accepted)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> GenerateReport([FromBody] GenerateReportRequest request, CancellationToken ct)
+    public async Task<IActionResult> GenerateReport(
+        [FromBody] GenerateReportRequest request,
+        CancellationToken ct
+    )
     {
         // No coalescing to Guid.Empty: a genuine platform-level caller (no TenantId) generates a
         // real global report (see ComplianceReport.TenantId), not a fake Guid.Empty-tenant one.
         var tenantId = currentUser.TenantId;
         var command = new GenerateComplianceReportCommand(
-            tenantId, request.ReportType, request.RegulationCode,
-            request.PeriodStart, request.PeriodEnd);
+            tenantId,
+            request.ReportType,
+            request.RegulationCode,
+            request.PeriodStart,
+            request.PeriodEnd
+        );
 
         var result = await mediator.Send(command, ct);
         return result.IsSuccess
-            ? Accepted(new { id = result.Value, message = "Report generation queued. Refresh in a few moments.", status = "Pending" })
+            ? Accepted(
+                new
+                {
+                    id = result.Value,
+                    message = "Report generation queued. Refresh in a few moments.",
+                    status = "Pending",
+                }
+            )
             : this.ErrorResult(result.Error);
     }
 }

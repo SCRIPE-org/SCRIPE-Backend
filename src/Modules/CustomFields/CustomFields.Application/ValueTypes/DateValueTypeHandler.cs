@@ -1,8 +1,8 @@
+using System.Globalization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
-using System.Globalization;
 
 namespace CustomFields.Application.ValueTypes;
 
@@ -34,12 +34,14 @@ public sealed class DateValueTypeHandler : IValueTypeHandler
     public CustomFieldValueType Type => CustomFieldValueType.Date;
 
     /// <summary>Mirrors VALUE_TYPE_CATALOG.Date (valueTypeRegistry.ts) exactly.</summary>
-    public ValueTypeDescriptor Descriptor => new(
-        LabelKey: "customField.valueTypes.date",
-        BadgeVariant: "warning",
-        HasPlaceholder: false,
-        HasOptions: false,
-        FieldConfigType: "date");
+    public ValueTypeDescriptor Descriptor =>
+        new(
+            LabelKey: "customField.valueTypes.date",
+            BadgeVariant: "warning",
+            HasPlaceholder: false,
+            HasOptions: false,
+            FieldConfigType: "date"
+        );
 
     public (object?, bool) Parse(object? raw) => ValueTypeParsing.ExtractScalar(raw);
 
@@ -52,7 +54,8 @@ public sealed class DateValueTypeHandler : IValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.dateExpected", new { key = definition.Key }]);
+                _l["customFields.values.dateExpected", new { key = definition.Key }]
+            );
         }
 
         return (object?)DateTime.SpecifyKind(date, DateTimeKind.Utc);
@@ -128,22 +131,29 @@ public sealed class DateValueTypeHandler : IValueTypeHandler
     /// applies the identical rule so the two code paths can never disagree.
     /// </summary>
     public object? Project(ValueColumnReader columns) =>
-        columns.ValueDateOnly is { } dateOnly
-            ? dateOnly
-            : columns.ValueDate is { } date
-                ? DateOnly.FromDateTime(date)
-                : null;
+        columns.ValueDateOnly is { } dateOnly ? dateOnly
+        : columns.ValueDate is { } date ? DateOnly.FromDateTime(date)
+        : null;
 
     private static bool TryToDate(object scalar, out DateTime value)
     {
         switch (scalar)
         {
-            case DateTime dt: value = dt; return true;
-            case string s when DateTime.TryParse(
-                s, CultureInfo.InvariantCulture,
-                DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var parsed):
-                value = parsed; return true;
-            default: value = default; return false;
+            case DateTime dt:
+                value = dt;
+                return true;
+            case string s
+                when DateTime.TryParse(
+                    s,
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal,
+                    out var parsed
+                ):
+                value = parsed;
+                return true;
+            default:
+                value = default;
+                return false;
         }
     }
 }

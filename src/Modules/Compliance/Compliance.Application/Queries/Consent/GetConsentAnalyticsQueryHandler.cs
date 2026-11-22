@@ -1,7 +1,7 @@
 using Compliance.Application.DTOs;
 using Compliance.Domain.Interfaces;
-
 using Core.Application.Common;
+
 namespace Compliance.Application.Queries.Consent;
 
 /// <summary>
@@ -14,10 +14,15 @@ public sealed class GetConsentAnalyticsQueryHandler(
 ) : IRequestHandler<GetConsentAnalyticsQuery, Result<ConsentAnalyticsResponse>>
 {
     public async Task<Result<ConsentAnalyticsResponse>> Handle(
-        GetConsentAnalyticsQuery request, CancellationToken ct)
+        GetConsentAnalyticsQuery request,
+        CancellationToken ct
+    )
     {
         // Subjects requiring re-consent (tenant-scoped)
-        var requireReConsent = await snapshotRepo.GetSubjectsRequiringReConsentAsync(request.TenantId, ct);
+        var requireReConsent = await snapshotRepo.GetSubjectsRequiringReConsentAsync(
+            request.TenantId,
+            ct
+        );
 
         // purposeId (Guid.ToString()) → count of subjects who have Granted for this tenant
         var optInCounts = await snapshotRepo.GetOptInRatesAsync(request.TenantId, ct);
@@ -37,17 +42,18 @@ public sealed class GetConsentAnalyticsQueryHandler(
         foreach (var (purposeIdStr, grantedCount) in optInCounts)
         {
             var purposeKey = purposeKeyMap.TryGetValue(purposeIdStr, out var k) ? k : purposeIdStr;
-            var percent = totalSubjects > 0
-                ? Math.Round((double)grantedCount / totalSubjects * 100, 1)
-                : 0.0;
+            var percent =
+                totalSubjects > 0 ? Math.Round((double)grantedCount / totalSubjects * 100, 1) : 0.0;
             optInRates[purposeKey] = percent;
         }
 
-        return Result.Success(new ConsentAnalyticsResponse(
-            OptInRates: optInRates,
-            TotalSubjects: totalSubjects,
-            SubjectsRequiringReConsent: requireReConsent.Count,
-            GeneratedAt: DateTime.UtcNow
-        ));
+        return Result.Success(
+            new ConsentAnalyticsResponse(
+                OptInRates: optInRates,
+                TotalSubjects: totalSubjects,
+                SubjectsRequiringReConsent: requireReConsent.Count,
+                GeneratedAt: DateTime.UtcNow
+            )
+        );
     }
 }

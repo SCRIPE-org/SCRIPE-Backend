@@ -15,5 +15,5 @@ public enum PayoutStatus
     Paid = 2,
 
     /// <summary>Transfer failed — requires manual intervention or retry.</summary>
-    Failed = 3
+    Failed = 3,
 }

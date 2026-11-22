@@ -1,10 +1,9 @@
-using Entitlements.Application.Commands.Connect.UpdateGlobalCommissionRate;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
-
+using Entitlements.Application.Commands.Connect.UpdateGlobalCommissionRate;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -75,7 +74,8 @@ public sealed class UpdateGlobalCommissionRateCommandHandler
 
             _logger.LogInformation(
                 "Global commission rate changed from {OldRate:P0} to {NewRate:P0}",
-                previousRate, request.Rate
+                previousRate,
+                request.Rate
             );
         }
 

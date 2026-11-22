@@ -1,6 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Analytics.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Analytics.Domain.Entities;
 
 namespace Analytics.Infrastructure.Persistence.Configurations;
 
@@ -16,9 +16,7 @@ public class AnalyticsDailyMetricConfiguration : IEntityTypeConfiguration<Analyt
         // Tenant-scoped query index (global tenant filter runs on every read).
         builder.HasIndex(e => e.TenantId);
 
-        builder.Property(e => e.EventName)
-            .IsRequired()
-            .HasMaxLength(150);
+        builder.Property(e => e.EventName).IsRequired().HasMaxLength(150);
 
         builder.Property(e => e.ValueSum).HasPrecision(18, 4);
         builder.Property(e => e.ValueMin).HasPrecision(18, 4);
@@ -34,7 +32,13 @@ public class AnalyticsDailyMetricConfiguration : IEntityTypeConfiguration<Analyt
         // sole writer) fails closed on a missing tenant, so TenantId is never null on a
         // real row — but the column itself is not schema-non-nullable, so the filter is
         // still the correct, honest reflection of the model, not a no-op safety net.
-        builder.HasIndex(e => new { e.TenantId, e.EventName, e.BucketDateUtc })
+        builder
+            .HasIndex(e => new
+            {
+                e.TenantId,
+                e.EventName,
+                e.BucketDateUtc,
+            })
             .IsUnique();
     }
 }

@@ -17,4 +17,3 @@ public sealed record PartyPersonListResponse(
     string? FamilyName = null,
     DateTime? ModifiedAt = null
 );
-

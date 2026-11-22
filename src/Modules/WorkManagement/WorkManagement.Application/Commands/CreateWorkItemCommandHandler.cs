@@ -1,7 +1,9 @@
+using System.Security.Cryptography;
+using System.Text;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using WorkManagement.Application.Abstractions;
 using WorkManagement.Domain.Enums;
 using WorkManagement.Domain.Interfaces;
@@ -16,7 +18,8 @@ using Entity = WorkManagement.Domain.Entities.WorkItem;
 /// an id is also given -- that it's a real, existing row of that type via
 /// <see cref="IEntityExistenceRegistry"/>. Stamps the current tenant.
 /// </summary>
-public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkItemCommand, Result<string>>
+public sealed class CreateWorkItemCommandHandler
+    : IRequestHandler<CreateWorkItemCommand, Result<string>>
 {
     private readonly IWorkItemRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -39,7 +42,8 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
         IUserReader userReader,
         ICurrentUser currentUser,
         ILocalizer localizer,
-        IFeatureChecker featureChecker)
+        IFeatureChecker featureChecker
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -67,6 +71,25 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
         }
 
+        Guid entityId = Guid.NewGuid();
+        if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
+        {
+            entityId = DeriveDeterministicId(tenantId.Value, request.IdempotencyKey.Trim());
+            var existing = await _repository.GetByIdAsync(entityId, ct);
+            if (existing is not null && existing.TenantId == tenantId.Value)
+            {
+                if (!MatchesPayload(existing, request) || existing.IsDeleted)
+                {
+                    return Error.Conflict(
+                        ErrorCodes.OperationConflict,
+                        "An idempotency key collision with mismatched payload was detected."
+                    );
+                }
+
+                return Result.Replay(_idEncryption.Encrypt(existing.Id));
+            }
+        }
+
         // Quota-bypass edge case (WorkManagement.md §2, distinct from F-29 below):
         // keep the raw (possibly null) tenant separate from the feature-checker's
         // required non-nullable id. Using the substituted Guid.Empty for BOTH here
@@ -78,13 +101,23 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
         // (tenantId is now guaranteed non-null by the guard above -- the no-tenant
         // "global task" scenario this comment describes can no longer reach here.)
         var featureTenantId = tenantId ?? Guid.Empty;
-        var maxTasks = await _featureChecker.GetLimitAsync(featureTenantId, "WorkManagement.Tasks.MaxPerTenant", ct);
+        var maxTasks = await _featureChecker.GetLimitAsync(
+            featureTenantId,
+            "WorkManagement.Tasks.MaxPerTenant",
+            ct
+        );
         if (maxTasks >= 0)
         {
-            var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
+            var currentCount = await _repository.CountAsync(
+                x => x.TenantId == tenantId && !x.IsDeleted,
+                ct
+            );
             if (currentCount >= maxTasks)
             {
-                return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum tasks limit reached ({maxTasks}).");
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    $"Maximum tasks limit reached ({maxTasks})."
+                );
             }
         }
         // If the task is attached to a host entity, its owning entity-type key must
@@ -95,20 +128,31 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
             {
                 return Error.Validation(
                     ErrorCodes.InvalidFormat,
-                    _l["workManagement.unknownEntityType", new { key = request.OwnerEntityTypeKey }]);
+                    _l["workManagement.unknownEntityType", new { key = request.OwnerEntityTypeKey }]
+                );
             }
 
             // The key is a known type -- now prove this specific id is a real row of
             // that type. Closes F-29's residual gap (see the removed comment this
             // replaces): IEntityTypeRegistry only proved the key was valid, never that
             // OwnerEntityId pointed at an actual, existing row.
-            if (request.OwnerEntityId.HasValue
+            if (
+                request.OwnerEntityId.HasValue
                 && !await _entityExistence.ExistsAsync(
-                    request.OwnerEntityTypeKey, request.OwnerEntityId.Value, _currentUser.EffectiveTenantId, ct))
+                    request.OwnerEntityTypeKey,
+                    request.OwnerEntityId.Value,
+                    _currentUser.EffectiveTenantId,
+                    ct
+                )
+            )
             {
                 return Error.NotFound(
                     ErrorCodes.NotFound,
-                    _l["workManagement.ownerEntityNotFound", new { key = request.OwnerEntityTypeKey }]);
+                    _l[
+                        "workManagement.ownerEntityNotFound",
+                        new { key = request.OwnerEntityTypeKey }
+                    ]
+                );
             }
         }
 
@@ -121,10 +165,18 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
         // than inventing new behavior for that edge case.
         if (request.AssignedToId.HasValue && _currentUser.TenantId.HasValue)
         {
-            var adminResult = await _adminReader.GetByIdAsync(_currentUser.TenantId.Value, request.AssignedToId.Value, ct);
+            var adminResult = await _adminReader.GetByIdAsync(
+                _currentUser.TenantId.Value,
+                request.AssignedToId.Value,
+                ct
+            );
             if (adminResult.IsFailure)
             {
-                var userResult = await _userReader.GetByIdAsync(_currentUser.TenantId.Value, request.AssignedToId.Value, ct);
+                var userResult = await _userReader.GetByIdAsync(
+                    _currentUser.TenantId.Value,
+                    request.AssignedToId.Value,
+                    ct
+                );
                 if (userResult.IsFailure)
                 {
                     return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("assignee"));
@@ -136,7 +188,7 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
 
         var entity = new Entity
         {
-            Id = Guid.NewGuid(),
+            Id = entityId,
             // tenantId is captured by the CountAsync predicate lambda above, which
             // makes the compiler's null-flow analysis lose track of the HasValue
             // guard at the top of this method (CS8629) -- ! is safe: we returned
@@ -155,8 +207,50 @@ public sealed class CreateWorkItemCommandHandler : IRequestHandler<CreateWorkIte
         };
 
         await _repository.AddAsync(entity, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception) when (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
+        {
+            var raced = await _repository.GetByIdAsync(entityId, ct);
+            if (raced is not null && !raced.IsDeleted && raced.TenantId == tenantId!.Value)
+            {
+                if (!MatchesPayload(raced, request))
+                {
+                    return Error.Conflict(
+                        ErrorCodes.OperationConflict,
+                        "An idempotency key collision with mismatched payload was detected."
+                    );
+                }
+
+                return Result.Replay(_idEncryption.Encrypt(raced.Id));
+            }
+
+            throw;
+        }
 
         return _idEncryption.Encrypt(entity.Id);
     }
+
+    private static Guid DeriveDeterministicId(Guid tenantId, string idempotencyKey)
+    {
+        var input = $"{tenantId:N}:work-items.create:{idempotencyKey}";
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(input));
+        return new Guid(hash.AsSpan(0, 16));
+    }
+
+    private static bool MatchesPayload(Entity existing, CreateWorkItemCommand request) =>
+        string.Equals(existing.Title, request.Title, StringComparison.Ordinal)
+        && string.Equals(existing.Description, request.Description, StringComparison.Ordinal)
+        && existing.Status == request.Status
+        && existing.Priority == request.Priority
+        && existing.DueAt == request.DueAt
+        && string.Equals(
+            existing.OwnerEntityTypeKey,
+            request.OwnerEntityTypeKey,
+            StringComparison.Ordinal
+        )
+        && existing.OwnerEntityId == request.OwnerEntityId
+        && existing.AssignedToId == request.AssignedToId;
 }

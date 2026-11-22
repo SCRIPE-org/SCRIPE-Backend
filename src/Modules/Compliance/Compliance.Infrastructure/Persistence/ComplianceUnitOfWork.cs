@@ -1,5 +1,5 @@
-using Core.Infrastructure.Persistence;
 using Compliance.Application.Abstractions;
+using Core.Infrastructure.Persistence;
 
 namespace Compliance.Infrastructure.Persistence;
 
@@ -9,7 +9,6 @@ namespace Compliance.Infrastructure.Persistence;
 /// </summary>
 public sealed class ComplianceUnitOfWork : UnitOfWork, IComplianceUnitOfWork
 {
-    public ComplianceUnitOfWork(ComplianceDbContext context) : base(context)
-    {
-    }
+    public ComplianceUnitOfWork(ComplianceDbContext context)
+        : base(context) { }
 }

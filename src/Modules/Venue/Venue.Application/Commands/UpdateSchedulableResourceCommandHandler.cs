@@ -1,7 +1,7 @@
-﻿using Core.Application.Abstractions;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
 using Venue.Application.Validation;
@@ -10,11 +10,9 @@ using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Commands;
 
-/// <summary>Handler for UpdateSchedulableResourceCommand.</summary>
-/// <summary>
-/// Represents the UpdateSchedulableResourceCommandHandler type.
-/// </summary>
-public sealed class UpdateSchedulableResourceCommandHandler : IRequestHandler<UpdateSchedulableResourceCommand, Result>
+/// <summary>Handler for <see cref="UpdateSchedulableResourceCommand"/>.</summary>
+public sealed class UpdateSchedulableResourceCommandHandler
+    : IRequestHandler<UpdateSchedulableResourceCommand, Result>
 {
     private readonly ISchedulableResourceRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -22,12 +20,16 @@ public sealed class UpdateSchedulableResourceCommandHandler : IRequestHandler<Up
     private readonly ILocalizer _l;
     private readonly VenueOperationalScopeGuard _scope;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UpdateSchedulableResourceCommandHandler"/>.
+    /// </summary>
     public UpdateSchedulableResourceCommandHandler(
         ISchedulableResourceRepository repository,
         IIdEncryptionService idEncryption,
         IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
-        VenueOperationalScopeGuard scope)
+        VenueOperationalScopeGuard scope
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -36,6 +38,9 @@ public sealed class UpdateSchedulableResourceCommandHandler : IRequestHandler<Up
         _scope = scope;
     }
 
+    /// <summary>
+    /// Updates an existing schedulable resource after enforcing scope, hierarchy, and concurrency checks.
+    /// </summary>
     public async Task<Result> Handle(UpdateSchedulableResourceCommand request, CancellationToken ct)
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
@@ -43,7 +48,8 @@ public sealed class UpdateSchedulableResourceCommandHandler : IRequestHandler<Up
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]
+            );
         }
         var id = decryptedId.Value;
 
@@ -58,16 +64,26 @@ public sealed class UpdateSchedulableResourceCommandHandler : IRequestHandler<Up
 
         if (request.RowVersion is not null && request.RowVersion.Length > 0)
         {
-            if (entity.RowVersion is not null && entity.RowVersion.Length > 0 && !entity.RowVersion.SequenceEqual(request.RowVersion))
+            if (
+                entity.RowVersion is not null
+                && entity.RowVersion.Length > 0
+                && !entity.RowVersion.SequenceEqual(request.RowVersion)
+            )
             {
-                return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["venue.concurrencyConflict"]);
+                return Error.Conflict(
+                    ErrorCodes.ConcurrencyConflict,
+                    _l["venue.concurrencyConflict"]
+                );
             }
             _unitOfWork.SetOriginalRowVersion(entity, request.RowVersion);
         }
 
         if (await _repository.NameExistsAsync(request.Name, id, ct))
         {
-            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("schedulableResource"));
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l.AlreadyExists("schedulableResource")
+            );
         }
 
         Guid? parentId = null;
@@ -76,7 +92,10 @@ public sealed class UpdateSchedulableResourceCommandHandler : IRequestHandler<Up
             parentId = _idEncryption.TryDecrypt(request.ParentSchedulableResourceId);
             if (!parentId.HasValue)
             {
-                return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]);
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]
+                );
             }
 
             var parent = await _repository.GetByIdAsync(parentId.Value, ct);
@@ -91,7 +110,10 @@ public sealed class UpdateSchedulableResourceCommandHandler : IRequestHandler<Up
             var ancestorIds = await _repository.GetAncestorIdsAsync(parentId.Value, ct);
             if (CompositionCycleGuard.WouldCreateCycle(id, parentId.Value, ancestorIds))
             {
-                return Error.Validation(ErrorCodes.CompositionCycle, _l["schedulableResource.compositionCycle"]);
+                return Error.Validation(
+                    ErrorCodes.CompositionCycle,
+                    _l["schedulableResource.compositionCycle"]
+                );
             }
         }
 
@@ -100,7 +122,10 @@ public sealed class UpdateSchedulableResourceCommandHandler : IRequestHandler<Up
         {
             if (request.MaxConcurrentUsage < 1 || request.UnitCount < 1)
             {
-                return Error.Validation(ErrorCodes.Range, _l["publicationChecklist.capacityPolicyInvalid"]);
+                return Error.Validation(
+                    ErrorCodes.Range,
+                    _l["publicationChecklist.capacityPolicyInvalid"]
+                );
             }
 
             capacity = new CapacityPolicy
@@ -118,17 +143,25 @@ public sealed class UpdateSchedulableResourceCommandHandler : IRequestHandler<Up
         entity.NamedUnitLabel = request.NamedUnitLabel;
         entity.UnitCount = request.IsComposite ? 0 : request.UnitCount;
         entity.Capacity = capacity;
+        entity.ImageUrl = request.ImageUrl;
+        entity.PhotoMetadata = request.PhotoMetadata;
 
         if (request.SlotPolicy is not null)
         {
-            if (request.SlotPolicy.SlotDurationMinutes <= 0 || request.SlotPolicy.StartIncrementMinutes <= 0)
+            if (
+                request.SlotPolicy.SlotDurationMinutes <= 0
+                || request.SlotPolicy.StartIncrementMinutes <= 0
+            )
             {
                 return Error.Validation(ErrorCodes.Range, _l["booking.slotPolicyInvalid"]);
             }
             if (!string.IsNullOrWhiteSpace(request.SlotPolicy.TimeZoneId))
             {
-                var tz = Core.Application.Scheduling.TimeZoneContext.Create(request.SlotPolicy.TimeZoneId);
-                if (!tz.IsSuccess) return tz.Error;
+                var tz = Core.Application.Scheduling.TimeZoneContext.Create(
+                    request.SlotPolicy.TimeZoneId
+                );
+                if (!tz.IsSuccess)
+                    return tz.Error;
             }
             entity.SlotPolicy = new BookingSlotPolicy
             {

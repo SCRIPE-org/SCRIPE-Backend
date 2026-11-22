@@ -1,5 +1,5 @@
-﻿using Core.Domain.Abstractions;
-using CatalogPricing.Domain.Entities;
+﻿using CatalogPricing.Domain.Entities;
+using Core.Domain.Abstractions;
 
 namespace CatalogPricing.Domain.Interfaces;
 
@@ -12,5 +12,8 @@ using Entity = Entities.PriceQuoteLine;
 public interface IPriceQuoteLineRepository : IRepository<Entity, Guid>
 {
     /// <summary>All lines of a given quote, in <see cref="Entity.SortOrder"/> order.</summary>
-    Task<IReadOnlyList<Entity>> GetByQuoteIdAsync(Guid priceQuoteId, CancellationToken ct = default);
+    Task<IReadOnlyList<Entity>> GetByQuoteIdAsync(
+        Guid priceQuoteId,
+        CancellationToken ct = default
+    );
 }

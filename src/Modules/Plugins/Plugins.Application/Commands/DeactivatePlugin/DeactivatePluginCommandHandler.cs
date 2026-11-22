@@ -1,8 +1,8 @@
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Events;
 using Plugins.Application.Abstractions;
 using Plugins.Domain.Events;
-using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.DeactivatePlugin;
 
@@ -29,7 +29,10 @@ public sealed class DeactivatePluginCommandHandler(
         installationRepo.Update(installation);
         await uow.SaveChangesAsync(ct);
 
-        await eventPublisher.PublishAsync(new PluginDeactivatedEvent(installation.Id, installation.TenantId), ct);
+        await eventPublisher.PublishAsync(
+            new PluginDeactivatedEvent(installation.Id, installation.TenantId),
+            ct
+        );
 
         return Result.Success();
     }

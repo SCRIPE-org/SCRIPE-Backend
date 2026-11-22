@@ -9,12 +9,16 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 /// Defines utility methods and parameters for the Signup Welcome Content Repository component within the identity, billing, or system layers.
 /// </summary>
 public class SignupWelcomeContentRepository
-    : Repository<SignupWelcomeContent, Guid>, ISignupWelcomeContentRepository
+    : Repository<SignupWelcomeContent, Guid>,
+        ISignupWelcomeContentRepository
 {
     public SignupWelcomeContentRepository(EntitlementsDbContext context)
         : base(context) { }
 
-    public async Task<SignupWelcomeContent?> GetByKeyAsync(string key, CancellationToken ct = default)
+    public async Task<SignupWelcomeContent?> GetByKeyAsync(
+        string key,
+        CancellationToken ct = default
+    )
     {
         return await AsQueryable().FirstOrDefaultAsync(c => c.Key == key, ct);
     }

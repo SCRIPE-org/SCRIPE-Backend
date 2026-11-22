@@ -1,0 +1,261 @@
+using Core.Domain.Specifications;
+using Identity.Domain.Entities;
+using Identity.Domain.Specifications;
+using Microsoft.EntityFrameworkCore;
+
+namespace Identity.Infrastructure.Persistence.Repositories;
+
+/// <summary>
+/// Paginated lookup queries and bulk status/deletion operations for <see cref="UserRepository"/>.
+/// </summary>
+public partial class UserRepository
+{
+    /// <summary>
+    /// Retrieves a paginated user lookup list scoped to the specified hierarchy of accessible tenants.
+    /// </summary>
+    public async Task<(IReadOnlyList<User> Items, int TotalCount)> GetLookupPagedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        IReadOnlyList<Guid>? accessibleTenantIds,
+        CancellationToken ct = default,
+        IReadOnlyList<string>? emailSearchAliases = null
+    )
+    {
+        if (accessibleTenantIds is null || accessibleTenantIds.Count == 0)
+        {
+            return (Array.Empty<User>(), 0);
+        }
+
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var query = AsNoTrackingIgnoreFilters()
+            .Where(user => !user.IsDeleted && accessibleTenantIds.Contains(user.TenantId));
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            query = query.Where(new UserSearchSpec(search, emailSearchAliases));
+        }
+
+        var totalCount = await query.CountAsync(ct);
+        var offset = ((long)page - 1) * pageSize;
+        if (offset >= totalCount)
+        {
+            return (Array.Empty<User>(), totalCount);
+        }
+
+        var items = await query
+            .OrderByDescending(user => user.CreatedAt)
+            .ThenBy(user => user.Id)
+            .Skip((int)offset)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return (items, totalCount);
+    }
+
+    /// <summary>
+    /// Retrieves a single user for cross-module lookup within the accessible tenant scope.
+    /// </summary>
+    public async Task<User?> GetLookupByIdAsync(
+        Guid userId,
+        IReadOnlyList<Guid>? accessibleTenantIds,
+        CancellationToken ct = default
+    )
+    {
+        if (accessibleTenantIds is null || accessibleTenantIds.Count == 0)
+        {
+            return null;
+        }
+
+        return await AsNoTrackingIgnoreFilters()
+            .Where(user => !user.IsDeleted && accessibleTenantIds.Contains(user.TenantId))
+            .FirstOrDefaultAsync(user => user.Id == userId, ct);
+    }
+
+    /// <summary>
+    /// Resolves users matching any of the supplied email or username natural keys within accessible tenants.
+    /// </summary>
+    public async Task<IReadOnlyList<User>> GetLookupByNaturalKeysAsync(
+        IReadOnlyList<string> naturalKeys,
+        IReadOnlyList<Guid>? accessibleTenantIds,
+        CancellationToken ct = default
+    )
+    {
+        if (accessibleTenantIds is null || accessibleTenantIds.Count == 0 || naturalKeys.Count == 0)
+        {
+            return [];
+        }
+
+        var lowered = naturalKeys
+            .Where(k => !string.IsNullOrWhiteSpace(k))
+            .Select(k => k.Trim().ToLowerInvariant())
+            .Distinct()
+            .ToList();
+
+        if (lowered.Count == 0)
+        {
+            return [];
+        }
+
+        return await AsNoTrackingIgnoreFilters()
+            .Where(user =>
+                !user.IsDeleted
+                && accessibleTenantIds.Contains(user.TenantId)
+                && (
+                    (user.Email != null && lowered.Contains(user.Email.ToLower()))
+                    || lowered.Contains(user.Username.ToLower())
+                )
+            )
+            .ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Bulk-updates the active status of users selected by explicit IDs or filtered criteria.
+    /// </summary>
+    public async Task<int> BulkUpdateStatusAsync(
+        IEnumerable<Guid>? ids,
+        bool isActive,
+        IEnumerable<Guid>? allowedTenantIds = null,
+        string? search = null,
+        bool? currentStatus = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = BuildBulkTargetQuery(ids, allowedTenantIds, search, currentStatus);
+        var targetUserIds = !isActive ? await query.Select(u => u.Id).ToListAsync(ct) : [];
+        var count = await query.ExecuteUpdateAsync(
+            setters => setters.SetProperty(u => u.IsActive, isActive),
+            ct
+        );
+
+        if (count > 0 && !isActive && targetUserIds.Count > 0)
+        {
+            var context = (IdentityDbContext)Context;
+            var now = DateTime.UtcNow;
+            await context
+                .RefreshTokens.Where(rt =>
+                    rt.UserId.HasValue
+                    && targetUserIds.Contains(rt.UserId.Value)
+                    && rt.RevokedAt == null
+                )
+                .ExecuteUpdateAsync(
+                    setters =>
+                        setters
+                            .SetProperty(rt => rt.RevokedAt, now)
+                            .SetProperty(rt => rt.RevokedReason, "User bulk deactivated"),
+                    ct
+                );
+        }
+
+        return count;
+    }
+
+    /// <summary>
+    /// Bulk soft-deletes users selected by explicit IDs or filtered criteria.
+    /// </summary>
+    public async Task<int> BulkDeleteAsync(
+        IEnumerable<Guid>? ids,
+        IEnumerable<Guid>? allowedTenantIds = null,
+        string? search = null,
+        bool? isActive = null,
+        CancellationToken ct = default
+    )
+    {
+        var query = BuildBulkTargetQuery(ids, allowedTenantIds, search, isActive);
+        var targetUserIds = await query.Select(u => u.Id).ToListAsync(ct);
+        if (targetUserIds.Count == 0)
+            return 0;
+
+        var now = DateTime.UtcNow;
+        var count = await query.ExecuteUpdateAsync(
+            setters =>
+                setters
+                    .SetProperty(u => u.IsDeleted, true)
+                    .SetProperty(u => u.IsActive, false)
+                    .SetProperty(u => u.DeletedAt, now),
+            ct
+        );
+
+        if (count > 0)
+        {
+            var context = (IdentityDbContext)Context;
+            await context
+                .RefreshTokens.Where(rt =>
+                    rt.UserId.HasValue
+                    && targetUserIds.Contains(rt.UserId.Value)
+                    && rt.RevokedAt == null
+                )
+                .ExecuteUpdateAsync(
+                    setters =>
+                        setters
+                            .SetProperty(rt => rt.RevokedAt, now)
+                            .SetProperty(rt => rt.RevokedReason, "User bulk deleted"),
+                    ct
+                );
+        }
+
+        return count;
+    }
+
+    /// <summary>
+    /// Bulk soft-deletes all active users belonging to any of the specified tenant identifiers.
+    /// </summary>
+    public async Task<int> BulkSoftDeleteByTenantIdsAsync(
+        IEnumerable<Guid> tenantIds,
+        Guid? deletedBy = null,
+        CancellationToken ct = default
+    )
+    {
+        var tenantIdList = tenantIds.ToList();
+        if (tenantIdList.Count == 0)
+            return 0;
+
+        return await AsQueryable()
+            .Where(new NotDeletedSpec<User>().And(new UserByTenantScopeSpec(tenantIdList)))
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(u => u.IsDeleted, true)
+                        .SetProperty(u => u.DeletedAt, DateTime.UtcNow)
+                        .SetProperty(u => u.DeletedBy, deletedBy),
+                ct
+            );
+    }
+
+    private IQueryable<User> BuildBulkTargetQuery(
+        IEnumerable<Guid>? ids,
+        IEnumerable<Guid>? allowedTenantIds,
+        string? search,
+        bool? statusFilter
+    )
+    {
+        var query = AsQueryable().Where(new NotDeletedSpec<User>());
+
+        if (allowedTenantIds != null)
+        {
+            var allowedSet = allowedTenantIds.ToList();
+            if (allowedSet.Count == 0)
+                return query.Where(_ => false);
+            query = query.Where(new UserByTenantScopeSpec(allowedSet));
+        }
+
+        if (ids != null)
+        {
+            var idList = ids.Distinct().ToList();
+            if (idList.Count == 0)
+                return query.Where(_ => false);
+            query = query.Where(new ByIdsSpec<User>(idList));
+        }
+        else
+        {
+            if (!string.IsNullOrEmpty(search))
+                query = query.Where(new UserSearchSpec(search));
+
+            if (statusFilter.HasValue)
+                query = query.Where(new UserStatusSpec(statusFilter.Value));
+        }
+
+        return query;
+    }
+}

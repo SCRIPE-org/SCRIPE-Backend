@@ -18,5 +18,5 @@ public enum MigrationSessionStatus
     Failed = 3,
 
     /// <summary>Migration was cancelled cooperatively by an operator or system signal.</summary>
-    Cancelled = 4
+    Cancelled = 4,
 }

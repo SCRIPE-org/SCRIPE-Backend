@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Enums;
@@ -20,19 +20,27 @@ public sealed class SendSignupOtpCommandHandler
     private readonly IEmailSender _emailSender;
     private readonly ILogger<SendSignupOtpCommandHandler> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SendSignupOtpCommandHandler"/> class.
+    /// </summary>
     public SendSignupOtpCommandHandler(
         IOtpService otpService,
         IEmailSender emailSender,
-        ILogger<SendSignupOtpCommandHandler> logger)
+        ILogger<SendSignupOtpCommandHandler> logger
+    )
     {
         _otpService = otpService;
         _emailSender = emailSender;
         _logger = logger;
     }
 
+    /// <summary>
+    /// Handles the send signup otp operation.
+    /// </summary>
     public async Task<Result<OtpSendResponse>> Handle(
         SendSignupOtpCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var email = request.Email.Trim().ToLowerInvariant();
 
@@ -40,7 +48,8 @@ public sealed class SendSignupOtpCommandHandler
         var canSend = await _otpService.CanSendOtpAsync(
             email,
             OtpPurpose.SignupEmailVerification,
-            ct);
+            ct
+        );
 
         if (!canSend.CanSend)
         {
@@ -48,7 +57,8 @@ public sealed class SendSignupOtpCommandHandler
             // but the OTP is not actually sent
             _logger.LogWarning(
                 "Signup OTP rate limit hit for email hash {EmailHash}",
-                email.GetHashCode());
+                email.GetHashCode()
+            );
             return new OtpSendResponse(true, null, canSend.RetryAfterSeconds);
         }
 
@@ -59,19 +69,19 @@ public sealed class SendSignupOtpCommandHandler
             email: email,
             phoneNumber: null,
             purpose: OtpPurpose.SignupEmailVerification,
-            cancellationToken: ct);
+            cancellationToken: ct
+        );
 
         try
         {
-            await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
-                email,
-                "SignupVerification",
-                new Dictionary<string, string>
-                {
-                    { "Code", code },
-                    { "UserName", email }
-                },
-                ct);
+            await _emailSender
+                .ForRole(EmailSenderRole.Auth)
+                .SendTemplatedEmailAsync(
+                    email,
+                    "SignupVerification",
+                    new Dictionary<string, string> { { "Code", code }, { "UserName", email } },
+                    ct
+                );
         }
         catch (Exception ex)
         {

@@ -1,3 +1,4 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Events;
@@ -8,7 +9,6 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Infrastructure.Persistence;
-using AstraFlow.Mediator;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -37,7 +37,8 @@ public sealed class SignupReconciliationSweepJob : IAutoRegisteredJob
 
     public SignupReconciliationSweepJob(
         IServiceProvider serviceProvider,
-        ILogger<SignupReconciliationSweepJob> logger)
+        ILogger<SignupReconciliationSweepJob> logger
+    )
     {
         _serviceProvider = serviceProvider;
         _logger = logger;
@@ -61,10 +62,12 @@ public sealed class SignupReconciliationSweepJob : IAutoRegisteredJob
         var cutoff = DateTime.UtcNow.AddMinutes(-10);
         var stale = await db.Set<TenantSubscription>()
             .IgnoreQueryFilters()
-            .Where(s => !s.IsDeleted
+            .Where(s =>
+                !s.IsDeleted
                 && s.Status == SubscriptionStatus.PendingPayment
                 && s.GatewayCheckoutSessionId != null
-                && s.CreatedAt < cutoff)
+                && s.CreatedAt < cutoff
+            )
             .OrderBy(s => s.CreatedAt)
             .Take(100)
             .ToListAsync(ct);
@@ -72,7 +75,11 @@ public sealed class SignupReconciliationSweepJob : IAutoRegisteredJob
         if (stale.Count == 0)
             return;
 
-        _logger.LogInformation("[{JobId}] Sweeping {Count} stale pending checkout(s)...", JobId, stale.Count);
+        _logger.LogInformation(
+            "[{JobId}] Sweeping {Count} stale pending checkout(s)...",
+            JobId,
+            stale.Count
+        );
 
         IPaymentGateway gateway;
         try
@@ -81,7 +88,11 @@ public sealed class SignupReconciliationSweepJob : IAutoRegisteredJob
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "[{JobId}] Stripe gateway unavailable — skipping sweep run", JobId);
+            _logger.LogWarning(
+                ex,
+                "[{JobId}] Stripe gateway unavailable — skipping sweep run",
+                JobId
+            );
             return;
         }
 
@@ -95,13 +106,19 @@ public sealed class SignupReconciliationSweepJob : IAutoRegisteredJob
             GatewayCheckoutSessionInfo? session;
             try
             {
-                session = await gateway.GetCheckoutSessionAsync(subscription.GatewayCheckoutSessionId!, ct);
+                session = await gateway.GetCheckoutSessionAsync(
+                    subscription.GatewayCheckoutSessionId!,
+                    ct
+                );
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex,
+                _logger.LogWarning(
+                    ex,
                     "[{JobId}] Read-back failed for session {SessionId} — will retry next sweep",
-                    JobId, subscription.GatewayCheckoutSessionId);
+                    JobId,
+                    subscription.GatewayCheckoutSessionId
+                );
                 continue;
             }
 
@@ -111,93 +128,114 @@ public sealed class SignupReconciliationSweepJob : IAutoRegisteredJob
             switch (session.Status.ToLowerInvariant())
             {
                 case "complete":
+                {
+                    var checkoutSessionId = subscription.GatewayCheckoutSessionId!;
+
+                    subscription.GatewaySubscriptionId = session.GatewaySubscriptionId;
+                    if (!string.IsNullOrEmpty(session.GatewayCustomerId))
+                        subscription.GatewayCustomerId = session.GatewayCustomerId;
+
+                    // Trial detection — same read-back the webhook uses
+                    var isTrialing = false;
+                    DateTime? trialEndsAt = null;
+                    if (!string.IsNullOrEmpty(session.GatewaySubscriptionId))
                     {
-                        var checkoutSessionId = subscription.GatewayCheckoutSessionId!;
-
-                        subscription.GatewaySubscriptionId = session.GatewaySubscriptionId;
-                        if (!string.IsNullOrEmpty(session.GatewayCustomerId))
-                            subscription.GatewayCustomerId = session.GatewayCustomerId;
-
-                        // Trial detection — same read-back the webhook uses
-                        var isTrialing = false;
-                        DateTime? trialEndsAt = null;
-                        if (!string.IsNullOrEmpty(session.GatewaySubscriptionId))
+                        var gatewaySub = await gateway.GetSubscriptionAsync(
+                            session.GatewaySubscriptionId,
+                            ct
+                        );
+                        if (
+                            gatewaySub != null
+                            && string.Equals(
+                                gatewaySub.Status,
+                                "trialing",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
                         {
-                            var gatewaySub = await gateway.GetSubscriptionAsync(session.GatewaySubscriptionId, ct);
-                            if (gatewaySub != null &&
-                                string.Equals(gatewaySub.Status, "trialing", StringComparison.OrdinalIgnoreCase))
-                            {
-                                isTrialing = true;
-                                trialEndsAt = gatewaySub.TrialEnd;
-                            }
+                            isTrialing = true;
+                            trialEndsAt = gatewaySub.TrialEnd;
                         }
-
-                        subscription.Status = isTrialing ? SubscriptionStatus.Trialing : SubscriptionStatus.Active;
-                        subscription.IsActive = true;
-                        subscription.StartDate = DateTime.UtcNow;
-                        if (isTrialing)
-                            subscription.TrialEndsAt = trialEndsAt;
-                        subscription.GatewayCheckoutSessionId = null;
-
-                        await db.SaveChangesAsync(ct);
-
-                        // Grant permissions — same event the webhook fires
-                        featureCache.InvalidateTenant(subscription.TenantId);
-                        var effectiveFeatures = new Dictionary<string, string>();
-                        var editionWithFeatures = await editionRepo.GetWithFeaturesAsync(subscription.EditionId, ct);
-                        if (editionWithFeatures?.Features != null)
-                        {
-                            foreach (var ef in editionWithFeatures.Features)
-                            {
-                                if (!string.IsNullOrEmpty(ef.Feature?.Name))
-                                    effectiveFeatures[ef.Feature.Name] = ef.Value;
-                            }
-                        }
-
-                        await publisher.Publish(
-                            new DomainEventNotification<SubscriptionChangedEvent>(
-                                new SubscriptionChangedEvent(
-                                    TenantId: subscription.TenantId,
-                                    EditionId: subscription.EditionId,
-                                    EditionName: null,
-                                    EndDate: subscription.EndDate,
-                                    EffectiveFeatures: effectiveFeatures,
-                                    SubscriptionStatus: isTrialing ? "Trialing" : "Active"
-                                )
-                            ), ct);
-
-                        await publisher.Publish(
-                            new SignupCheckoutCompletedEvent(
-                                TenantId: subscription.TenantId,
-                                CheckoutSessionId: checkoutSessionId,
-                                StripeSubscriptionId: session.GatewaySubscriptionId,
-                                StripeCustomerId: session.GatewayCustomerId,
-                                IsTrialing: isTrialing,
-                                TrialEndsAt: trialEndsAt
-                            ), ct);
-
-                        activated++;
-                        _logger.LogWarning(
-                            "[{JobId}] Recovered PAID signup missed by webhooks: Subscription {SubscriptionId}, " +
-                            "Tenant {TenantId}, session {SessionId}. OPS: verify webhook endpoint health.",
-                            JobId, subscription.Id, subscription.TenantId, checkoutSessionId);
-                        break;
                     }
+
+                    subscription.Status = isTrialing
+                        ? SubscriptionStatus.Trialing
+                        : SubscriptionStatus.Active;
+                    subscription.IsActive = true;
+                    subscription.StartDate = DateTime.UtcNow;
+                    if (isTrialing)
+                        subscription.TrialEndsAt = trialEndsAt;
+                    subscription.GatewayCheckoutSessionId = null;
+
+                    await db.SaveChangesAsync(ct);
+
+                    // Grant permissions — same event the webhook fires
+                    featureCache.InvalidateTenant(subscription.TenantId);
+                    var effectiveFeatures = new Dictionary<string, string>();
+                    var editionWithFeatures = await editionRepo.GetWithFeaturesAsync(
+                        subscription.EditionId,
+                        ct
+                    );
+                    if (editionWithFeatures?.Features != null)
+                    {
+                        foreach (var ef in editionWithFeatures.Features)
+                        {
+                            if (!string.IsNullOrEmpty(ef.Feature?.Name))
+                                effectiveFeatures[ef.Feature.Name] = ef.Value;
+                        }
+                    }
+
+                    await publisher.Publish(
+                        new DomainEventNotification<SubscriptionChangedEvent>(
+                            new SubscriptionChangedEvent(
+                                TenantId: subscription.TenantId,
+                                EditionId: subscription.EditionId,
+                                EditionName: null,
+                                EndDate: subscription.EndDate,
+                                EffectiveFeatures: effectiveFeatures,
+                                SubscriptionStatus: isTrialing ? "Trialing" : "Active"
+                            )
+                        ),
+                        ct
+                    );
+
+                    await publisher.Publish(
+                        new SignupCheckoutCompletedEvent(
+                            TenantId: subscription.TenantId,
+                            CheckoutSessionId: checkoutSessionId,
+                            StripeSubscriptionId: session.GatewaySubscriptionId,
+                            StripeCustomerId: session.GatewayCustomerId,
+                            IsTrialing: isTrialing,
+                            TrialEndsAt: trialEndsAt
+                        ),
+                        ct
+                    );
+
+                    activated++;
+                    _logger.LogWarning(
+                        "[{JobId}] Recovered PAID signup missed by webhooks: Subscription {SubscriptionId}, "
+                            + "Tenant {TenantId}, session {SessionId}. OPS: verify webhook endpoint health.",
+                        JobId,
+                        subscription.Id,
+                        subscription.TenantId,
+                        checkoutSessionId
+                    );
+                    break;
+                }
 
                 case "expired":
-                    {
-                        var checkoutSessionId = subscription.GatewayCheckoutSessionId!;
-                        subscription.GatewayCheckoutSessionId = null;
-                        await db.SaveChangesAsync(ct);
+                {
+                    var checkoutSessionId = subscription.GatewayCheckoutSessionId!;
+                    subscription.GatewayCheckoutSessionId = null;
+                    await db.SaveChangesAsync(ct);
 
-                        await publisher.Publish(
-                            new SignupCheckoutExpiredEvent(checkoutSessionId), ct);
+                    await publisher.Publish(new SignupCheckoutExpiredEvent(checkoutSessionId), ct);
 
-                        expired++;
-                        break;
-                    }
+                    expired++;
+                    break;
+                }
 
-                    // "open" — user may still complete it; leave for the next sweep
+                // "open" — user may still complete it; leave for the next sweep
             }
         }
 
@@ -205,7 +243,10 @@ public sealed class SignupReconciliationSweepJob : IAutoRegisteredJob
         {
             _logger.LogInformation(
                 "[{JobId}] Sweep done — activated={Activated}, expired={Expired}",
-                JobId, activated, expired);
+                JobId,
+                activated,
+                expired
+            );
         }
     }
 }

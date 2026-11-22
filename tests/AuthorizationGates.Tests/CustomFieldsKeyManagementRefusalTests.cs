@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
@@ -24,20 +24,26 @@ public sealed class CustomFieldsKeyManagementRefusalTests
 
     public CustomFieldsKeyManagementRefusalTests()
     {
-        _tenants.GetByCodeAsync("tenant-b", Arg.Any<CancellationToken>())
+        _tenants
+            .GetByCodeAsync("tenant-b", Arg.Any<CancellationToken>())
             .Returns(new TenantBasicInfo(TenantB, "Tenant B", "tenant-b"));
         _keyProvider.GetKeyCatalog().Returns(new Dictionary<int, string>());
     }
 
     [Fact]
-    [AuthorizationRefusal(typeof(GetPlatformKeyringStatusQueryHandler),
-        "only a Super Admin may view the platform keyring status")]
+    [AuthorizationRefusal(
+        typeof(GetPlatformKeyringStatusQueryHandler),
+        "only a Super Admin may view the platform keyring status"
+    )]
     public async Task GetPlatformKeyringStatus_ShouldRefuse_WhenCallerIsNotSuperAdmin()
     {
         var caller = FakeCurrentUser.Authenticated().ForTenant(TenantA);
         var handler = new GetPlatformKeyringStatusQueryHandler(_keyProvider, caller, _l);
 
-        var result = await handler.Handle(new GetPlatformKeyringStatusQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetPlatformKeyringStatusQuery(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -49,14 +55,19 @@ public sealed class CustomFieldsKeyManagementRefusalTests
         var caller = FakeCurrentUser.SuperAdmin();
         var handler = new GetPlatformKeyringStatusQueryHandler(_keyProvider, caller, _l);
 
-        var result = await handler.Handle(new GetPlatformKeyringStatusQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetPlatformKeyringStatusQuery(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
     }
 
     [Fact]
-    [AuthorizationRefusal(typeof(InitializeTenantEncryptionKeyCommandHandler),
-        "only a Super Admin may initialize another tenant's encryption key")]
+    [AuthorizationRefusal(
+        typeof(InitializeTenantEncryptionKeyCommandHandler),
+        "only a Super Admin may initialize another tenant's encryption key"
+    )]
     public async Task InitializeKey_ShouldRefuse_WhenCallerIsNotSuperAdmin()
     {
         var caller = FakeCurrentUser.Authenticated().ForTenant(TenantA);
@@ -68,9 +79,13 @@ public sealed class CustomFieldsKeyManagementRefusalTests
             caller,
             _enc,
             Substitute.For<ICustomFieldsUnitOfWork>(),
-            _l);
+            _l
+        );
 
-        var result = await handler.Handle(new InitializeTenantEncryptionKeyCommand("tenant-b"), CancellationToken.None);
+        var result = await handler.Handle(
+            new InitializeTenantEncryptionKeyCommand("tenant-b"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -88,16 +103,22 @@ public sealed class CustomFieldsKeyManagementRefusalTests
             caller,
             _enc,
             Substitute.For<ICustomFieldsUnitOfWork>(),
-            _l);
+            _l
+        );
 
-        var result = await handler.Handle(new InitializeTenantEncryptionKeyCommand("tenant-b"), CancellationToken.None);
+        var result = await handler.Handle(
+            new InitializeTenantEncryptionKeyCommand("tenant-b"),
+            CancellationToken.None
+        );
 
         result.Error.Code.Should().NotBe(ErrorCodes.Forbidden);
     }
 
     [Fact]
-    [AuthorizationRefusal(typeof(RotateTenantEncryptionKeyCommandHandler),
-        "only a Super Admin may rotate another tenant's encryption key")]
+    [AuthorizationRefusal(
+        typeof(RotateTenantEncryptionKeyCommandHandler),
+        "only a Super Admin may rotate another tenant's encryption key"
+    )]
     public async Task RotateKey_ShouldRefuse_WhenCallerIsNotSuperAdmin()
     {
         var caller = FakeCurrentUser.Authenticated().ForTenant(TenantA);
@@ -110,9 +131,13 @@ public sealed class CustomFieldsKeyManagementRefusalTests
             caller,
             _enc,
             Substitute.For<ICustomFieldsUnitOfWork>(),
-            _l);
+            _l
+        );
 
-        var result = await handler.Handle(new RotateTenantEncryptionKeyCommand("tenant-b"), CancellationToken.None);
+        var result = await handler.Handle(
+            new RotateTenantEncryptionKeyCommand("tenant-b"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -131,16 +156,22 @@ public sealed class CustomFieldsKeyManagementRefusalTests
             caller,
             _enc,
             Substitute.For<ICustomFieldsUnitOfWork>(),
-            _l);
+            _l
+        );
 
-        var result = await handler.Handle(new RotateTenantEncryptionKeyCommand("tenant-b"), CancellationToken.None);
+        var result = await handler.Handle(
+            new RotateTenantEncryptionKeyCommand("tenant-b"),
+            CancellationToken.None
+        );
 
         result.Error.Code.Should().NotBe(ErrorCodes.Forbidden);
     }
 
     [Fact]
-    [AuthorizationRefusal(typeof(RevokeTenantEncryptionKeyCommandHandler),
-        "only a Super Admin may revoke another tenant's encryption key")]
+    [AuthorizationRefusal(
+        typeof(RevokeTenantEncryptionKeyCommandHandler),
+        "only a Super Admin may revoke another tenant's encryption key"
+    )]
     public async Task RevokeKey_ShouldRefuse_WhenCallerIsNotSuperAdmin()
     {
         var caller = FakeCurrentUser.Authenticated().ForTenant(TenantA);
@@ -149,9 +180,13 @@ public sealed class CustomFieldsKeyManagementRefusalTests
             _tenants,
             caller,
             Substitute.For<ICustomFieldsUnitOfWork>(),
-            _l);
+            _l
+        );
 
-        var result = await handler.Handle(new RevokeTenantEncryptionKeyCommand("tenant-b"), CancellationToken.None);
+        var result = await handler.Handle(
+            new RevokeTenantEncryptionKeyCommand("tenant-b"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -166,9 +201,13 @@ public sealed class CustomFieldsKeyManagementRefusalTests
             _tenants,
             caller,
             Substitute.For<ICustomFieldsUnitOfWork>(),
-            _l);
+            _l
+        );
 
-        var result = await handler.Handle(new RevokeTenantEncryptionKeyCommand("tenant-b"), CancellationToken.None);
+        var result = await handler.Handle(
+            new RevokeTenantEncryptionKeyCommand("tenant-b"),
+            CancellationToken.None
+        );
 
         result.Error.Code.Should().NotBe(ErrorCodes.Forbidden);
     }

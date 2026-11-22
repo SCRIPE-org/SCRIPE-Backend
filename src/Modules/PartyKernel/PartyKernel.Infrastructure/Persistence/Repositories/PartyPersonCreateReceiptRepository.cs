@@ -7,8 +7,13 @@ namespace PartyKernel.Infrastructure.Persistence.Repositories;
 public sealed class PartyPersonCreateReceiptRepository(PartyKernelDbContext context)
     : IPartyPersonCreateReceiptRepository
 {
-    public Task<PartyPersonCreateReceipt?> FindAsync(Guid tenantId, string keyHash, CancellationToken ct = default) =>
-        context.Set<PartyPersonCreateReceipt>()
+    public Task<PartyPersonCreateReceipt?> FindAsync(
+        Guid tenantId,
+        string keyHash,
+        CancellationToken ct = default
+    ) =>
+        context
+            .Set<PartyPersonCreateReceipt>()
             .AsNoTracking()
             .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.KeyHash == keyHash, ct);
 

@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Media.Application.Abstractions;
 using Media.Domain.Interfaces;
@@ -22,7 +22,8 @@ public sealed class DeleteMediasCommandHandler : IRequestHandler<DeleteMediasCom
         IMediasRepository repository,
         IIdEncryptionService idEncryption,
         IMediaUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -37,7 +38,8 @@ public sealed class DeleteMediasCommandHandler : IRequestHandler<DeleteMediasCom
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("medias") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("medias") }]
+            );
         }
         var id = decrypted.Value;
 

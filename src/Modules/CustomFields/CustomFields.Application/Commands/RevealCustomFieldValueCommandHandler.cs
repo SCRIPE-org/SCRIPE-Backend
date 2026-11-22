@@ -58,7 +58,8 @@ public sealed class RevealCustomFieldValueCommandHandler
         ILogger<RevealCustomFieldValueCommandHandler> logger,
         ITenantEncryptionKeyRepository? tenantKeys = null,
         IEncryptionAuditLogRepository? auditRepo = null,
-        ICustomFieldsUnitOfWork? unitOfWork = null)
+        ICustomFieldsUnitOfWork? unitOfWork = null
+    )
     {
         _definitions = definitions;
         _values = values;
@@ -83,13 +84,17 @@ public sealed class RevealCustomFieldValueCommandHandler
 
     public async Task<Result<RevealCustomFieldValueResponse>> Handle(
         RevealCustomFieldValueCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (!_entityTypes.IsRegistered(request.EntityTypeKey))
             return Error.Validation(ErrorCodes.InvalidFormat, _l["customFields.unknownEntityType"]);
 
         var entityType = _entityTypes.Get(request.EntityTypeKey)!;
-        if (!_currentUser.HasPermission(entityType.PermissionResource + ".view") && !_currentUser.HasPermission("custom-fields.view-sensitive"))
+        if (
+            !_currentUser.HasPermission(entityType.PermissionResource + ".view")
+            && !_currentUser.HasPermission("custom-fields.view-sensitive")
+        )
             return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.values.forbiddenView"]);
 
         var decrypted = _idEncryption.TryDecrypt(request.OwnerId);
@@ -102,17 +107,26 @@ public sealed class RevealCustomFieldValueCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l["customFields.values.recordNotFound"]);
 
         var definitions = await _definitions.GetActiveByEntityTypeAsync(request.EntityTypeKey, ct);
-        var definition = definitions.FirstOrDefault(d => d.Key.Equals(request.FieldKey, StringComparison.OrdinalIgnoreCase));
+        var definition = definitions.FirstOrDefault(d =>
+            d.Key.Equals(request.FieldKey, StringComparison.OrdinalIgnoreCase)
+        );
         if (definition is null)
             return Error.NotFound(ErrorCodes.NotFound, _l["customFields.notFound"]);
 
         if (_restrictions.GetRestrictedKeys(entityType.PermissionResource).Contains(definition.Key))
             return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.values.forbiddenView"]);
 
-        var useCutover = _cutoverOptions.Value.Enabled
-            && _featureProviders.SelectMany(p => p.GetFeatures()).Any(f => f.Key == CustomFieldsCutoverFlags.FlagNameFor(request.EntityTypeKey))
+        var useCutover =
+            _cutoverOptions.Value.Enabled
+            && _featureProviders
+                .SelectMany(p => p.GetFeatures())
+                .Any(f => f.Key == CustomFieldsCutoverFlags.FlagNameFor(request.EntityTypeKey))
             && _currentUser.TenantId is { } tid
-            && await _featureChecker.IsEnabledAsync(tid, CustomFieldsCutoverFlags.FlagNameFor(request.EntityTypeKey), ct);
+            && await _featureChecker.IsEnabledAsync(
+                tid,
+                CustomFieldsCutoverFlags.FlagNameFor(request.EntityTypeKey),
+                ct
+            );
 
         object? projectedValue = null;
         Guid? rowTenantId = null;
@@ -155,7 +169,14 @@ public sealed class RevealCustomFieldValueCommandHandler
                 }
             }
 
-            projectedValue = _fieldEncryption.Decrypt(strVal, targetTenantId, tenantCode, ownerId, definition.Id, tenantSecret);
+            projectedValue = _fieldEncryption.Decrypt(
+                strVal,
+                targetTenantId,
+                tenantCode,
+                ownerId,
+                definition.Id,
+                tenantSecret
+            );
 
             if (_auditRepo != null)
             {
@@ -171,15 +192,19 @@ public sealed class RevealCustomFieldValueCommandHandler
                     ActorId = _currentUser.Id?.ToString() ?? "Anonymous",
                     IpAddress = _currentUser.IpAddress ?? string.Empty,
                     UserAgent = _currentUser.UserAgent ?? string.Empty,
-                    Timestamp = DateTime.UtcNow
+                    Timestamp = DateTime.UtcNow,
                 };
                 await _auditRepo.AddAsync(auditLog, ct);
-                if (_unitOfWork != null) await _unitOfWork.SaveChangesAsync(ct);
+                if (_unitOfWork != null)
+                    await _unitOfWork.SaveChangesAsync(ct);
             }
         }
 
-        await _auditService.LogSecurityEventAsync("CustomField.Revealed",
-            $"User '{_currentUser.Id}' revealed sensitive custom field '{definition.Key}' on '{request.EntityTypeKey}' for owner '{ownerId}'.", ct);
+        await _auditService.LogSecurityEventAsync(
+            "CustomField.Revealed",
+            $"User '{_currentUser.Id}' revealed sensitive custom field '{definition.Key}' on '{request.EntityTypeKey}' for owner '{ownerId}'.",
+            ct
+        );
 
         return Result.Success(new RevealCustomFieldValueResponse(projectedValue));
     }

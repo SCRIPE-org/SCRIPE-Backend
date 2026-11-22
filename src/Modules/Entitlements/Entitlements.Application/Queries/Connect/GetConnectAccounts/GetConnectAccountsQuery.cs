@@ -1,7 +1,7 @@
-﻿using Entitlements.Application.Queries.Connect;
-using Entitlements.Application.Queries.Connect.GetConnectAccounts;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
-using AstraFlow.Mediator;
+using Entitlements.Application.Queries.Connect;
+using Entitlements.Application.Queries.Connect.GetConnectAccounts;
 
 namespace Entitlements.Application.Queries.Connect.GetConnectAccounts;
 

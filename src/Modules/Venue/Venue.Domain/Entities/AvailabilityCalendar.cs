@@ -12,6 +12,7 @@ namespace Venue.Domain.Entities;
 /// </summary>
 public class AvailabilityCalendar : AuditableEntity<Guid>, ITenantAwareEntity
 {
+    /// <summary>Owning tenant identifier.</summary>
     public Guid? TenantId { get; set; }
 
     /// <summary>Same-module reference to the resource this calendar governs (ordinary FK, no navigation back).</summary>
@@ -26,6 +27,7 @@ public class AvailabilityCalendar : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>UTC date this calendar stops being effective. Null means open-ended.</summary>
     public DateTime? EffectiveTo { get; set; }
 
+    /// <summary>Lifecycle status controlling whether this calendar governs availability resolution.</summary>
     public AvailabilityCalendarStatus Status { get; set; } = AvailabilityCalendarStatus.Draft;
 
     /// <summary>
@@ -34,8 +36,11 @@ public class AvailabilityCalendar : AuditableEntity<Guid>, ITenantAwareEntity
     /// </summary>
     public long Version { get; set; } = 1;
 
-    public virtual ICollection<AvailabilityWindow> Windows { get; set; } = new List<AvailabilityWindow>();
+    /// <summary>Recurring weekly opening windows belonging to this calendar.</summary>
+    public virtual ICollection<AvailabilityWindow> Windows { get; set; } =
+        new List<AvailabilityWindow>();
 
+    /// <summary>Optimistic concurrency row version token.</summary>
     [Timestamp]
     public byte[] RowVersion { get; set; } = [];
 }

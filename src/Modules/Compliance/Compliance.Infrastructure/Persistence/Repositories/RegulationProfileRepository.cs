@@ -15,7 +15,8 @@ namespace Compliance.Infrastructure.Persistence.Repositories;
 /// Represents the RegulationProfileRepository type.
 /// </summary>
 public class RegulationProfileRepository(ComplianceDbContext context)
-    : Repository<RegulationProfile, Guid>(context), IRegulationProfileRepository
+    : Repository<RegulationProfile, Guid>(context),
+        IRegulationProfileRepository
 {
     /// <summary>
     /// Retrieves a regulation profile matching the specified standard code without tracking.
@@ -23,14 +24,16 @@ public class RegulationProfileRepository(ComplianceDbContext context)
     /// <param name="code">The standard regulation code (e.g., GDPR, CCPA, PDPL).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The matching regulation profile entity, or null if not found.</returns>
-    public async Task<RegulationProfile?> GetByCodeAsync(string code, CancellationToken ct = default)
-        => await AsNoTracking().FirstOrDefaultAsync(r => r.Code == code, ct);
+    public async Task<RegulationProfile?> GetByCodeAsync(
+        string code,
+        CancellationToken ct = default
+    ) => await AsNoTracking().FirstOrDefaultAsync(r => r.Code == code, ct);
 
     /// <summary>
     /// Retrieves all currently active regulation profiles ordered alphabetically by name.
     /// </summary>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>List of active regulation profiles.</returns>
-    public async Task<List<RegulationProfile>> GetAllActiveAsync(CancellationToken ct = default)
-        => await AsNoTracking().Where(r => r.IsActive).OrderBy(r => r.Name).ToListAsync(ct);
+    public async Task<List<RegulationProfile>> GetAllActiveAsync(CancellationToken ct = default) =>
+        await AsNoTracking().Where(r => r.IsActive).OrderBy(r => r.Name).ToListAsync(ct);
 }

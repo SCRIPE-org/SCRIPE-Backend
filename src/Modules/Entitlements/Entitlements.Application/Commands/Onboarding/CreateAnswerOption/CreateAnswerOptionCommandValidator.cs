@@ -6,7 +6,8 @@ namespace Entitlements.Application.Commands.Onboarding.CreateAnswerOption;
 /// <summary>
 /// Validator for CreateAnswerOptionCommand.
 /// </summary>
-public sealed class CreateAnswerOptionCommandValidator : AbstractValidator<CreateAnswerOptionCommand>
+public sealed class CreateAnswerOptionCommandValidator
+    : AbstractValidator<CreateAnswerOptionCommand>
 {
     public CreateAnswerOptionCommandValidator()
     {

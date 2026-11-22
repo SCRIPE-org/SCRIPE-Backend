@@ -11,7 +11,7 @@ namespace Core.Application.Idempotency;
 /// </summary>
 public sealed record IdempotencyKey
 {
-    private const int MaxKeyLength = 128;
+    public const int MaxKeyLength = IdempotencyConstants.MaxKeyLength;
 
     private IdempotencyKey(Guid tenantId, string operationName, string key)
     {
@@ -32,12 +32,18 @@ public sealed record IdempotencyKey
     {
         if (tenantId == Guid.Empty)
         {
-            return Error.Validation(ErrorCodes.Required, "A tenant context is required for an idempotency key.");
+            return Error.Validation(
+                ErrorCodes.Required,
+                "A tenant context is required for an idempotency key."
+            );
         }
 
         if (string.IsNullOrWhiteSpace(operationName))
         {
-            return Error.Validation(ErrorCodes.Required, "Operation name is required for an idempotency key.");
+            return Error.Validation(
+                ErrorCodes.Required,
+                "Operation name is required for an idempotency key."
+            );
         }
 
         if (string.IsNullOrWhiteSpace(key))
@@ -49,7 +55,8 @@ public sealed record IdempotencyKey
         {
             return Error.Validation(
                 ErrorCodes.MaxLength,
-                $"Idempotency key must not exceed {MaxKeyLength} characters.");
+                $"Idempotency key must not exceed {MaxKeyLength} characters."
+            );
         }
 
         return Result.Success(new IdempotencyKey(tenantId, operationName, key));

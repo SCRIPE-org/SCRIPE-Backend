@@ -19,7 +19,8 @@ public class MediaFileConfiguration : IEntityTypeConfiguration<MediaFile>
         builder.Property(x => x.StoragePath).HasMaxLength(1024).IsRequired();
         builder.Property(x => x.PublicUrl).HasMaxLength(2048).IsRequired();
 
-        builder.HasOne(x => x.Folder)
+        builder
+            .HasOne(x => x.Folder)
             .WithMany()
             .HasForeignKey(x => x.FolderId)
             .OnDelete(DeleteBehavior.SetNull);

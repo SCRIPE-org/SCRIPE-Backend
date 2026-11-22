@@ -20,6 +20,7 @@ public interface IWorkspaceRepository : IRepository<Workspace, Guid>
     /// Used by the Workspace API endpoint and the WorkspaceProvider.
     /// </summary>
     Task<List<Workspace>> GetAllEnabledAsync(CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Returns all workspaces (including disabled) for the SuperAdmin management page.
     /// </summary>

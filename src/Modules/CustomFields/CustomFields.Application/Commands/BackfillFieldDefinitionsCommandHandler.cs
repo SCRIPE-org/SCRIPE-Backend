@@ -70,7 +70,8 @@ public sealed class BackfillFieldDefinitionsCommandHandler
         IServiceScopeFactory scopeFactory,
         ILogger<BackfillFieldDefinitionsCommandHandler> logger,
         ILocalizer localizer,
-        IFieldDefinitionBundleBuilder bundleBuilder)
+        IFieldDefinitionBundleBuilder bundleBuilder
+    )
     {
         _customFields = customFields;
         _fieldDefinitions = fieldDefinitions;
@@ -82,7 +83,9 @@ public sealed class BackfillFieldDefinitionsCommandHandler
     }
 
     public async Task<Result<BackfillFieldDefinitionsResult>> Handle(
-        BackfillFieldDefinitionsCommand request, CancellationToken ct)
+        BackfillFieldDefinitionsCommand request,
+        CancellationToken ct
+    )
     {
         // Defense in depth: the endpoint is [PermissionRequired] + [AdminOnly],
         // but a dangerous one-shot data operation re-checks server-side
@@ -91,7 +94,10 @@ public sealed class BackfillFieldDefinitionsCommandHandler
         // never trusting an attribute alone for something this consequential.
         if (!_currentUser.IsSuperAdmin)
         {
-            return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.backfill.forbiddenNotSuperAdmin"]);
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["customFields.backfill.forbiddenNotSuperAdmin"]
+            );
         }
 
         // D6/H7: live rows only (IsDeleted excluded by the repository's own
@@ -106,7 +112,9 @@ public sealed class BackfillFieldDefinitionsCommandHandler
         // FieldDefinition in the same per-definition scope below, so "does
         // this FieldDefinition.Id already exist" is sufficient to know the
         // whole bundle was already migrated for that source row.
-        var alreadyMigrated = (await _fieldDefinitions.GetAllIdsIgnoringTenantAsync(ct)).ToHashSet();
+        var alreadyMigrated = (
+            await _fieldDefinitions.GetAllIdsIgnoringTenantAsync(ct)
+        ).ToHashSet();
 
         var created = 0;
         var skipped = 0;
@@ -136,9 +144,20 @@ public sealed class BackfillFieldDefinitionsCommandHandler
                 _logger.LogWarning(
                     ex,
                     "Backfill failed for CustomField {CustomFieldId} (tenant {TenantId}, entity type {EntityTypeKey}, key {Key})",
-                    source.Id, source.TenantId, source.EntityTypeKey, source.Key);
-                failures.Add(new BackfillFailureDetail(
-                    source.Id, source.TenantId, source.EntityTypeKey, source.Key, ex.GetBaseException().Message));
+                    source.Id,
+                    source.TenantId,
+                    source.EntityTypeKey,
+                    source.Key
+                );
+                failures.Add(
+                    new BackfillFailureDetail(
+                        source.Id,
+                        source.TenantId,
+                        source.EntityTypeKey,
+                        source.Key,
+                        ex.GetBaseException().Message
+                    )
+                );
             }
         }
 
@@ -148,7 +167,8 @@ public sealed class BackfillFieldDefinitionsCommandHandler
             DefinitionsSkippedAlreadyMigrated: skipped,
             OptionsCreated: optionsCreated,
             DefinitionsFailed: failures.Count,
-            Failures: failures);
+            Failures: failures
+        );
     }
 
     /// <summary>

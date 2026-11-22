@@ -1,12 +1,14 @@
-using Core.Application.Abstractions;
 using AstraFlow.Mediator;
-using Identity.Application.DTOs.Auth;
+using Core.Application.Abstractions;
+using Core.Application.Caching;
 using Core.Application.Common;
+using Core.Application.Idempotency;
+using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Register user (client) command
+/// Register user (client) command.
 /// </summary>
 public sealed record RegisterUserCommand(
     string Username,
@@ -14,7 +16,19 @@ public sealed record RegisterUserCommand(
     string? Email,
     string? PhoneNumber,
     string TenantCode
-) : ICommand<TokenResponse>, IWebhookEmitter
+)
+    : ICommand<TokenResponse>,
+        IWebhookEmitter,
+        IInvalidatesCache,
+        IIdempotentCommand,
+        IContainsSecretsInResponse
 {
+    /// <summary>Gets the idempotency key for this request.</summary>
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
+    /// <summary>Gets the cache key prefixes invalidated when a new user registers.</summary>
+    public string[] CachePrefixesToInvalidate => ["User:", "Auth:"];
+
+    /// <summary>Gets the webhook event type emitted by this command.</summary>
     public string WebhookEventType => "user.created";
 }

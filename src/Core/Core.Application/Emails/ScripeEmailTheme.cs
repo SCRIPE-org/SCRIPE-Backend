@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text.RegularExpressions;
 
 namespace Core.Application.Emails;
@@ -73,7 +73,7 @@ public enum EmailCanvas
 ///   • RTL-aware (Arabic): direction is emitted on every block-level table, never only on
 ///     &lt;html&gt;, because Gmail discards &lt;html&gt;/&lt;head&gt; and rewrites the body to a div.
 /// </summary>
-public static class ScripeEmailTheme
+public static partial class ScripeEmailTheme
 {
     // ── Dark palette (the override values under prefers-color-scheme: dark / Gmail's hooks) ──
     public const string Canvas = "#050506"; // Void — body and outer table
@@ -225,7 +225,8 @@ public static class ScripeEmailTheme
     /// <summary>
     /// HTML-encodes untrusted text for safe interpolation into an email body.
     /// </summary>
-    public static string H(string? value) => WebUtility.HtmlEncode(value ?? string.Empty) ?? string.Empty;
+    public static string H(string? value) =>
+        WebUtility.HtmlEncode(value ?? string.Empty) ?? string.Empty;
 
     // ════════════════════════════════════════════════════════════════════════
     //  DARK-MODE OVERRIDE STYLESHEET
@@ -237,7 +238,12 @@ public static class ScripeEmailTheme
     // text so the dark override can never silently drift from what "dark" means elsewhere in
     // this file — change a value once, both blocks pick it up.
 
-    private readonly record struct DarkRule(string ClassName, string Property, string Value, bool IsBackground);
+    private readonly record struct DarkRule(
+        string ClassName,
+        string Property,
+        string Value,
+        bool IsBackground
+    );
 
     private static List<DarkRule> BuildDarkRules()
     {
@@ -275,7 +281,9 @@ public static class ScripeEmailTheme
     private static readonly List<DarkRule> DarkRules = BuildDarkRules();
 
     private static string MediaQueryRuleText() =>
-        string.Concat(DarkRules.Select(r => $".{r.ClassName}{{{r.Property}:{r.Value} !important;}}"));
+        string.Concat(
+            DarkRules.Select(r => $".{r.ClassName}{{{r.Property}:{r.Value} !important;}}")
+        );
 
     // Gmail adds data-ogsc (it darkened some text) / data-ogsb (it darkened some background) to
     // the message body element, so a descendant selector on the SAME class names fires for every
@@ -312,10 +320,9 @@ public static class ScripeEmailTheme
     //    of spaces between two tags on one line can be a meaningful word gap in caller content.
     //  • Neither expression can place two braces next to each other, which matters because
     //    component output is stored in Scriban templates where "{{" is executable syntax.
-    private static readonly Regex CommentRx =
-        new(@"(?<!\]>)<!--(?!\[if|<!\[endif)[\s\S]*?-->", RegexOptions.Compiled);
+    private static readonly Regex CommentRx = MyRegex();
 
-    private static readonly Regex IndentRx = new(@">\s*\n\s*<", RegexOptions.Compiled);
+    private static readonly Regex IndentRx = MyRegex1();
 
     private static string Minify(string html) =>
         IndentRx.Replace(CommentRx.Replace(html, string.Empty), "><").Trim();
@@ -364,9 +371,9 @@ public static class ScripeEmailTheme
         // near-black and disappears if the logo image is blocked.
         var logoBlock = !string.IsNullOrWhiteSpace(logoUrl)
             ? $"""
-              <img src="{logoUrl}" width="72" height="72" alt="{brandName}" border="0" class="scripe-logo" style="display:block;border:0;outline:none;text-decoration:none;font-family:Arial,sans-serif;font-size:16px;font-weight:700;line-height:72px;text-align:center;color:{skin.AccentText};" />
-              <div class="scripe-wordmark sx-text-primary" style="font-family:{FontStack};font-size:14px;font-weight:700;letter-spacing:6px;color:{skin.Primary};padding:{wordmarkPad};">{brandName}</div>
-              """
+                <img src="{logoUrl}" width="72" height="72" alt="{brandName}" border="0" class="scripe-logo" style="display:block;border:0;outline:none;text-decoration:none;font-family:Arial,sans-serif;font-size:16px;font-weight:700;line-height:72px;text-align:center;color:{skin.AccentText};" />
+                <div class="scripe-wordmark sx-text-primary" style="font-family:{FontStack};font-size:14px;font-weight:700;letter-spacing:6px;color:{skin.Primary};padding:{wordmarkPad};">{brandName}</div>
+                """
             : $"""<div class="scripe-wordmark sx-text-primary" style="font-family:{FontStack};font-size:26px;font-weight:800;letter-spacing:8px;color:{skin.Primary};padding:{soloWordmarkPad};">{brandName}</div>""";
 
         var preheaderBlock = string.IsNullOrWhiteSpace(preheader)
@@ -479,7 +486,11 @@ public static class ScripeEmailTheme
         $"""<p dir="{Dir(rtl)}" class="sx-text-body" style="margin:0 0 16px;font-family:{FontStack};font-size:15px;line-height:26px;mso-line-height-rule:exactly;color:{Base.Body};text-align:{Start(rtl)};">{html}</p>""";
 
     /// <summary>Small muted footnote paragraph (centered).</summary>
-    public static string Muted(string html, bool rtl = false, EmailCanvas canvas = EmailCanvas.Dark) =>
+    public static string Muted(
+        string html,
+        bool rtl = false,
+        EmailCanvas canvas = EmailCanvas.Dark
+    ) =>
         $"""<p dir="{Dir(rtl)}" class="sx-text-muted" style="margin:16px 0 0;font-family:{FontStack};font-size:13px;line-height:20px;mso-line-height-rule:exactly;color:{Base.Muted};text-align:center;">{html}</p>""";
 
     /// <summary>Emphasized inline text carrying the brand accent.</summary>
@@ -511,7 +522,9 @@ public static class ScripeEmailTheme
         const int arc = 25; // radius 12 / height 48 * 100
 
         return $"""
-            <table role="presentation" dir="{Dir(rtl)}" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:26px auto;border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt;">
+            <table role="presentation" dir="{Dir(
+                rtl
+            )}" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:26px auto;border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt;">
               <tr><td align="center">
                 <!--[if mso]>
                 <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml"
@@ -536,11 +549,17 @@ public static class ScripeEmailTheme
     /// alphanumeric code inside an RTL document reorders under the bidi algorithm, and the
     /// text-indent compensates the trailing letter-spacing so the digits stay optically centered.
     /// </summary>
-    public static string CodeBox(string code, bool rtl = false, EmailCanvas canvas = EmailCanvas.Dark)
+    public static string CodeBox(
+        string code,
+        bool rtl = false,
+        EmailCanvas canvas = EmailCanvas.Dark
+    )
     {
         var skin = Base;
         return $"""
-            <table role="presentation" dir="{Dir(rtl)}" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;">
+            <table role="presentation" dir="{Dir(
+                rtl
+            )}" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;">
               <tr>
                 <td align="center" bgcolor="{skin.Card}" class="sx-bg-card sx-border-strong" style="background-color:{skin.Card};border:1px solid {skin.EdgeStrong};border-radius:12px;padding:24px 16px;">
                   <span dir="ltr" class="sx-text-accent" style="font-family:'Courier New',Courier,monospace;font-size:34px;line-height:40px;mso-line-height-rule:exactly;font-weight:700;letter-spacing:12px;text-indent:12px;color:{skin.AccentText};">{code}</span>
@@ -563,7 +582,9 @@ public static class ScripeEmailTheme
             ? ""
             : $"""<div class="sx-text-primary" style="font-family:{FontStack};font-size:17px;line-height:24px;mso-line-height-rule:exactly;font-weight:600;color:{skin.Primary};padding:0 0 12px;text-align:{Start(rtl)};">{heading}</div>""";
         return $"""
-            <table role="presentation" dir="{Dir(rtl)}" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;">
+            <table role="presentation" dir="{Dir(
+                rtl
+            )}" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;">
               <tr>
                 <td class="scripe-card sx-bg-card sx-border-strong" bgcolor="{skin.Card}" style="background-color:{skin.Card};border:1px solid {skin.EdgeStrong};border-radius:12px;padding:20px 24px;">
                   {headingHtml}{innerHtml}
@@ -599,8 +620,12 @@ public static class ScripeEmailTheme
             : $"font-family:{FontStack};font-size:14px;line-height:20px;mso-line-height-rule:exactly;font-weight:600;color:{skin.Primary};";
         return $"""
             <tr>
-              <td align="{Start(rtl)}" class="sx-text-muted{ruleClass}" style="padding:10px 0;font-family:{FontStack};font-size:13px;line-height:20px;mso-line-height-rule:exactly;color:{skin.Muted};{rule}">{label}</td>
-              <td align="{End(rtl)}" class="{valueClass}{ruleClass}" style="padding:10px 0;{valueStyle}{rule}">{value}</td>
+              <td align="{Start(
+                rtl
+            )}" class="sx-text-muted{ruleClass}" style="padding:10px 0;font-family:{FontStack};font-size:13px;line-height:20px;mso-line-height-rule:exactly;color:{skin.Muted};{rule}">{label}</td>
+              <td align="{End(
+                rtl
+            )}" class="{valueClass}{ruleClass}" style="padding:10px 0;{valueStyle}{rule}">{value}</td>
             </tr>
             """;
     }
@@ -623,10 +648,15 @@ public static class ScripeEmailTheme
         // The tone color lives on the label, not the message: Signal Lime is never body copy,
         // and long runs of tinted text read worse than neutral text under a colored label.
         return $"""
-            <table role="presentation" dir="{Dir(rtl)}" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;">
+            <table role="presentation" dir="{Dir(
+                rtl
+            )}" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;">
               <tr>
                 <td bgcolor="{bg}" class="sx-tone-{slug}-bg sx-tone-{slug}-border" style="background-color:{bg};border:1px solid {border};border-radius:12px;padding:14px 18px;text-align:{align};">
-                  <div class="sx-tone-{slug}-text" style="font-family:{FontStack};font-size:14px;line-height:20px;mso-line-height-rule:exactly;font-weight:700;color:{text};padding:0 0 4px;">{ToneLabel(tone, rtl)}</div>
+                  <div class="sx-tone-{slug}-text" style="font-family:{FontStack};font-size:14px;line-height:20px;mso-line-height-rule:exactly;font-weight:700;color:{text};padding:0 0 4px;">{ToneLabel(
+                tone,
+                rtl
+            )}</div>
                   <div class="sx-text-body" style="font-family:{FontStack};font-size:13px;line-height:20px;mso-line-height-rule:exactly;color:{skin.Body};">{html}</div>
                 </td>
               </tr>
@@ -651,7 +681,11 @@ public static class ScripeEmailTheme
     }
 
     /// <summary>"Button not working?" fallback link card.</summary>
-    public static string LinkFallback(string url, bool rtl = false, EmailCanvas canvas = EmailCanvas.Dark)
+    public static string LinkFallback(
+        string url,
+        bool rtl = false,
+        EmailCanvas canvas = EmailCanvas.Dark
+    )
     {
         var skin = Base;
         var hint = rtl
@@ -702,23 +736,26 @@ public static class ScripeEmailTheme
                     var chipEdgeClass = isCurrent ? "sx-tone-brand-fill" : "sx-border";
                     var chipFgClass = isCurrent ? "sx-tone-brand-fg" : "sx-text-muted";
                     var numTd = $"""
-                      <td class="{numClass}" valign="top" width="36" style="padding:{numPadding};">
-                        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-                          <td align="center" width="26" height="26" bgcolor="{chipBg}" class="{chipBgClass} {chipEdgeClass} {chipFgClass}" style="width:26px;height:26px;background-color:{chipBg};border:1px solid {chipEdge};border-radius:12px;font-family:{FontStack};font-size:12px;line-height:24px;mso-line-height-rule:exactly;font-weight:700;color:{chipFg};">{i + 1}</td>
-                        </tr></table>
-                      </td>
-                    """;
+                          <td class="{numClass}" valign="top" width="36" style="padding:{numPadding};">
+                            <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+                              <td align="center" width="26" height="26" bgcolor="{chipBg}" class="{chipBgClass} {chipEdgeClass} {chipFgClass}" style="width:26px;height:26px;background-color:{chipBg};border:1px solid {chipEdge};border-radius:12px;font-family:{FontStack};font-size:12px;line-height:24px;mso-line-height-rule:exactly;font-weight:700;color:{chipFg};">{i
+                            + 1}</td>
+                            </tr></table>
+                          </td>
+                        """;
                     var textTd = $"""
-                      <td valign="top" class="sx-text-body" style="padding:10px 0;font-family:{FontStack};font-size:14px;line-height:22px;mso-line-height-rule:exactly;color:{skin.Body};text-align:{Start(rtl)};">
-                        <strong class="sx-text-primary" style="font-weight:700;color:{skin.Primary};">{s.Title}</strong> — {s.Description}
-                      </td>
-                    """;
+                          <td valign="top" class="sx-text-body" style="padding:10px 0;font-family:{FontStack};font-size:14px;line-height:22px;mso-line-height-rule:exactly;color:{skin.Body};text-align:{Start(
+                            rtl
+                        )};">
+                            <strong class="sx-text-primary" style="font-weight:700;color:{skin.Primary};">{s.Title}</strong> — {s.Description}
+                          </td>
+                        """;
 
                     return $"""
-                    <tr>
-                      {(rtl ? textTd + numTd : numTd + textTd)}
-                    </tr>
-                    """;
+                        <tr>
+                          {(rtl ? textTd + numTd : numTd + textTd)}
+                        </tr>
+                        """;
                 }
             )
         );
@@ -763,22 +800,24 @@ public static class ScripeEmailTheme
                         ? ""
                         : $"""<td class="scripe-metric-gap" width="{gap}" style="width:{gap}px;font-size:1px;line-height:1px;">&#8202;</td>""";
                     return $"""
-                        <td class="{cellClass}" valign="top" width="{tile}" style="width:{tile}px;">
-                          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                            <tr>
-                              <td align="center" bgcolor="{bg}" class="sx-tone-{slug}-bg sx-tone-{slug}-border" style="background-color:{bg};border:1px solid {border};border-radius:12px;padding:18px 8px;">
-                                <div class="sx-tone-{slug}-text" style="font-family:{FontStack};font-size:24px;line-height:30px;mso-line-height-rule:exactly;font-weight:700;color:{color};">{m.Value}</div>
-                                <div class="sx-text-muted" style="font-family:{FontStack};font-size:12px;line-height:18px;mso-line-height-rule:exactly;font-weight:600;color:{skin.Muted};padding-top:6px;">{m.Label}</div>
-                              </td>
-                            </tr>
-                          </table>
-                        </td>
-                        """ + spacer;
+                            <td class="{cellClass}" valign="top" width="{tile}" style="width:{tile}px;">
+                              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                                <tr>
+                                  <td align="center" bgcolor="{bg}" class="sx-tone-{slug}-bg sx-tone-{slug}-border" style="background-color:{bg};border:1px solid {border};border-radius:12px;padding:18px 8px;">
+                                    <div class="sx-tone-{slug}-text" style="font-family:{FontStack};font-size:24px;line-height:30px;mso-line-height-rule:exactly;font-weight:700;color:{color};">{m.Value}</div>
+                                    <div class="sx-text-muted" style="font-family:{FontStack};font-size:12px;line-height:18px;mso-line-height-rule:exactly;font-weight:600;color:{skin.Muted};padding-top:6px;">{m.Label}</div>
+                                  </td>
+                                </tr>
+                              </table>
+                            </td>
+                            """ + spacer;
                 }
             )
         );
         return $"""
-            <table role="presentation" dir="{Dir(rtl)}" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;">
+            <table role="presentation" dir="{Dir(
+                rtl
+            )}" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;">
               <tr>{cells}</tr>
             </table>
             """;
@@ -795,4 +834,10 @@ public static class ScripeEmailTheme
         && (baseUri.Scheme == Uri.UriSchemeHttp || baseUri.Scheme == Uri.UriSchemeHttps)
             ? $"{baseUri.GetLeftPart(UriPartial.Path).TrimEnd('/')}/brand/app-logo-1024.png?v=1"
             : null;
+
+    [GeneratedRegex(@"(?<!\]>)<!--(?!\[if|<!\[endif)[\s\S]*?-->", RegexOptions.Compiled)]
+    private static partial Regex MyRegex();
+
+    [GeneratedRegex(@">\s*\n\s*<", RegexOptions.Compiled)]
+    private static partial Regex MyRegex1();
 }

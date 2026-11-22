@@ -1,5 +1,5 @@
-﻿using Core.Domain.Abstractions;
-using CatalogPricing.Domain.Entities;
+﻿using CatalogPricing.Domain.Entities;
+using Core.Domain.Abstractions;
 
 namespace CatalogPricing.Domain.Interfaces;
 
@@ -12,5 +12,8 @@ using Entity = Entities.Offering;
 public interface IOfferingRepository : IRepository<Entity, Guid>
 {
     /// <summary>Offerings configured under a given catalog item.</summary>
-    Task<IReadOnlyList<Entity>> GetByCatalogItemIdAsync(Guid catalogItemId, CancellationToken ct = default);
+    Task<IReadOnlyList<Entity>> GetByCatalogItemIdAsync(
+        Guid catalogItemId,
+        CancellationToken ct = default
+    );
 }

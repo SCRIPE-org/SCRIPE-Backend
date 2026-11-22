@@ -9,7 +9,8 @@ namespace Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
 /// <summary>
 /// Validator for SuspendSubscriptionCommand.
 /// </summary>
-public sealed class SuspendSubscriptionCommandValidator : AbstractValidator<SuspendSubscriptionCommand>
+public sealed class SuspendSubscriptionCommandValidator
+    : AbstractValidator<SuspendSubscriptionCommand>
 {
     public SuspendSubscriptionCommandValidator()
     {

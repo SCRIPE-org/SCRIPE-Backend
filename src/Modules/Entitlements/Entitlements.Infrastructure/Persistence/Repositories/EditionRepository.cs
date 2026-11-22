@@ -1,7 +1,7 @@
-
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Entities;
+using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -94,19 +94,14 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
         // filter either, so it applies to soft-deleted rows too — matching here avoids a
         // DbUpdateException on insert when a name collides with a soft-deleted Edition.
         return await AsNoTracking()
-            .AnyAsync(
-                e =>
-                    e.Name == name
-                    && (!excludeId.HasValue || e.Id != excludeId.Value),
-                ct
-            );
+            .AnyAsync(e => e.Name == name && (!excludeId.HasValue || e.Id != excludeId.Value), ct);
     }
 
     public async Task<Edition?> GetWithFeaturesAsync(Guid id, CancellationToken ct = default)
     {
         return await AsNoTracking()
             .Include(e => e.Features)
-            .ThenInclude(ef => ef.Feature)
+                .ThenInclude(ef => ef.Feature)
             .Include(e => e.FallbackEdition)
             .Include(e => e.Prices) // Needed for BaseMonthlyPriceUsd + full prices in EditionResponse
             .Include(e => e.Versions.Where(v => !v.IsDeleted))
@@ -118,7 +113,7 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
     {
         return await DbSet
             .Include(e => e.Features)
-            .ThenInclude(ef => ef.Feature)
+                .ThenInclude(ef => ef.Feature)
             .FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted, ct);
     }
 
@@ -129,7 +124,7 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
     {
         return await DbSet
             .Include(e => e.Features)
-            .ThenInclude(ef => ef.Feature)
+                .ThenInclude(ef => ef.Feature)
             .Include(e => e.Versions.Where(v => !v.IsDeleted))
             .FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted, ct);
     }
@@ -149,12 +144,18 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
 
         var rowsAffected = await editionFeatures
             .Where(ef => ef.EditionId == editionId && ef.FeatureId == featureId && !ef.IsDeleted)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(p => p.Value, value)
-                .SetProperty(p => p.DisplayLabelEn, displayLabelEn)
-                .SetProperty(p => p.DisplayLabelAr, displayLabelAr)
-                .SetProperty(p => p.IsHighlight, ef => isHighlight ?? ef.IsHighlight)
-                .SetProperty(p => p.HighlightOrder, ef => highlightOrder ?? ef.HighlightOrder), ct);
+            .ExecuteUpdateAsync(
+                s =>
+                    s.SetProperty(p => p.Value, value)
+                        .SetProperty(p => p.DisplayLabelEn, displayLabelEn)
+                        .SetProperty(p => p.DisplayLabelAr, displayLabelAr)
+                        .SetProperty(p => p.IsHighlight, ef => isHighlight ?? ef.IsHighlight)
+                        .SetProperty(
+                            p => p.HighlightOrder,
+                            ef => highlightOrder ?? ef.HighlightOrder
+                        ),
+                ct
+            );
 
         if (rowsAffected == 0)
         {
@@ -218,26 +219,30 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
     public async Task<int> CountFreeEditionsByCategoryAsync(
         Guid categoryId,
         Guid? excludeEditionId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        // A "free" edition has all billing toggles disabled.
+        // A "free" edition has all billing toggles disabled. Internal plans are not counted against commercial category free-plan limits.
         return await AsNoTracking()
             .Where(e =>
                 e.EditionCategoryId == categoryId
                 && !e.IsDeleted
                 && !e.IsRetired
+                && e.Scope != EditionScope.Internal
                 && !e.AllowTrial
                 && !e.AllowMonthly
                 && !e.AllowYearly
                 && !e.AllowLifetime
-                && (!excludeEditionId.HasValue || e.Id != excludeEditionId.Value))
+                && (!excludeEditionId.HasValue || e.Id != excludeEditionId.Value)
+            )
             .CountAsync(ct);
     }
 
     public async Task<int?> GetMinPaidTierLevelByCategoryAsync(
         Guid categoryId,
         Guid? excludeEditionId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         // Paid editions = any that have at least one billing type enabled.
         var query = AsNoTracking()
@@ -246,10 +251,9 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
                 && !e.IsDeleted
                 && !e.IsRetired
                 && (e.AllowTrial || e.AllowMonthly || e.AllowYearly || e.AllowLifetime)
-                && (!excludeEditionId.HasValue || e.Id != excludeEditionId.Value));
+                && (!excludeEditionId.HasValue || e.Id != excludeEditionId.Value)
+            );
 
-        return await query.AnyAsync(ct)
-            ? await query.MinAsync(e => e.TierLevel, ct)
-            : (int?)null;
+        return await query.AnyAsync(ct) ? await query.MinAsync(e => e.TierLevel, ct) : (int?)null;
     }
 }

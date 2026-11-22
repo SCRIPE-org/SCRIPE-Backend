@@ -37,7 +37,8 @@ public sealed class TimeZoneContext
         {
             return Error.Validation(
                 ErrorCodes.InvalidTimezone,
-                $"'{timeZoneId}' is not a recognized IANA timezone id.");
+                $"'{timeZoneId}' is not a recognized IANA timezone id."
+            );
         }
     }
 
@@ -58,7 +59,8 @@ public sealed class TimeZoneContext
         {
             return Error.Validation(
                 ErrorCodes.NonexistentLocalTime,
-                $"{local:yyyy-MM-dd HH:mm} does not exist in '{TimeZoneId}' (DST spring-forward gap).");
+                $"{local:yyyy-MM-dd HH:mm} does not exist in '{TimeZoneId}' (DST spring-forward gap)."
+            );
         }
 
         if (_zone.IsAmbiguousTime(unspecified))
@@ -98,7 +100,8 @@ public sealed class TimeZoneContext
 
         return Error.Validation(
             ErrorCodes.NonexistentLocalTime,
-            $"{date:yyyy-MM-dd} has no valid local time in '{TimeZoneId}'.");
+            $"{date:yyyy-MM-dd} has no valid local time in '{TimeZoneId}'."
+        );
     }
 
     /// <summary>Converts a UTC instant to this timezone's local wall-clock reading.</summary>

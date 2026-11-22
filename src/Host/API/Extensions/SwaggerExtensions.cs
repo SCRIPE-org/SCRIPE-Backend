@@ -1,4 +1,3 @@
-﻿
 using System.Reflection;
 using Core.Infrastructure.Architecture;
 using Microsoft.OpenApi;
@@ -134,15 +133,10 @@ public static class SwaggerExtensions
                 }
             );
 
-            c.AddSecurityRequirement(
-                _ => new OpenApiSecurityRequirement
-                {
-                    {
-                        new OpenApiSecuritySchemeReference("Bearer"),
-                        new List<string>()
-                    },
-                }
-            );
+            c.AddSecurityRequirement(_ => new OpenApiSecurityRequirement
+            {
+                { new OpenApiSecuritySchemeReference("Bearer"), new List<string>() },
+            });
 
             // Include XML comments from controllers for Swagger UI
             var xmlFilename = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
@@ -151,9 +145,73 @@ public static class SwaggerExtensions
             {
                 c.IncludeXmlComments(xmlPath);
             }
+
+            // Document canonical Idempotency-Key header on all mutating endpoints in one place
+            c.OperationFilter<IdempotencyHeaderOperationFilter>();
         });
 
         return services;
+    }
+
+    /// <summary>
+    /// OpenAPI operation filter that documents the optional <c>Idempotency-Key</c> request header
+    /// across all mutating endpoints (<c>POST</c>, <c>PUT</c>, <c>PATCH</c>, <c>DELETE</c>) in a single place.
+    /// </summary>
+    private sealed class IdempotencyHeaderOperationFilter
+        : Swashbuckle.AspNetCore.SwaggerGen.IOperationFilter
+    {
+        private static readonly HashSet<string> MutatingHttpMethods = new(
+            StringComparer.OrdinalIgnoreCase
+        )
+        {
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+        };
+
+        public void Apply(
+            OpenApiOperation operation,
+            Swashbuckle.AspNetCore.SwaggerGen.OperationFilterContext context
+        )
+        {
+            var httpMethod = context.ApiDescription.HttpMethod;
+            if (string.IsNullOrWhiteSpace(httpMethod) || !MutatingHttpMethods.Contains(httpMethod))
+            {
+                return;
+            }
+
+            operation.Parameters ??= new List<IOpenApiParameter>();
+            if (
+                operation.Parameters.Any(p =>
+                    p.In == ParameterLocation.Header
+                    && string.Equals(
+                        p.Name,
+                        Core.Application.Idempotency.IdempotencyConstants.HeaderName,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+            )
+            {
+                return;
+            }
+
+            operation.Parameters.Add(
+                new OpenApiParameter
+                {
+                    Name = Core.Application.Idempotency.IdempotencyConstants.HeaderName,
+                    In = ParameterLocation.Header,
+                    Required = false,
+                    Description =
+                        "Optional client-generated idempotency key (max 255 chars) to safely retry mutating requests without duplicate side effects.",
+                    Schema = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        MaxLength = Core.Application.Idempotency.IdempotencyConstants.MaxKeyLength,
+                    },
+                }
+            );
+        }
     }
 
     /// <summary>
@@ -203,7 +261,10 @@ public static class SwaggerExtensions
             }
             else
             {
-                c.SwaggerEndpoint("/swagger/v1/swagger.json", $"{configuration["Branding:PlatformName"] ?? "SCRIPE"} API v1");
+                c.SwaggerEndpoint(
+                    "/swagger/v1/swagger.json",
+                    $"{configuration["Branding:PlatformName"] ?? "SCRIPE"} API v1"
+                );
             }
 
             c.RoutePrefix = string.Empty; // Serve Swagger at root

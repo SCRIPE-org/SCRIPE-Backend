@@ -1,6 +1,7 @@
 # Ignore build outputs
 bin/
 obj/
+artifacts/
 
 # Ignore user-specific files
 .vs/
@@ -43,3 +44,7 @@ packages/
 logs/
 TestResults/
 .tmp-party-runtime/party-e2e-auth.dpapi.json
+
+.ua/
+.understand-anything/
+.understandignore

@@ -23,10 +23,9 @@ public class IntegrationsSoftDeleteCleanupJob : SoftDeleteCleanupJob<Integration
     public IntegrationsSoftDeleteCleanupJob(
         IntegrationsDbContext context,
         IOptions<SoftDeleteCleanupOptions> options,
-        ILogger<IntegrationsSoftDeleteCleanupJob> logger)
-        : base(context, options, logger)
-    {
-    }
+        ILogger<IntegrationsSoftDeleteCleanupJob> logger
+    )
+        : base(context, options, logger) { }
 
     public override string JobId => "integrations-soft-delete-cleanup";
 

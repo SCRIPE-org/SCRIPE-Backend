@@ -25,14 +25,18 @@ public static class MultilingualSearchMatcher
     public static bool TryMatch(
         NormalizedSearchText query,
         NormalizedSearchText candidate,
-        out MultilingualSearchMatch match)
+        out MultilingualSearchMatch match
+    )
     {
         match = default;
-        if (query.Value is null || candidate.Value is null ||
-            query.Value.Length > MultilingualSearchNormalizer.MaximumInputLength ||
-            candidate.Value.Length > MultilingualSearchNormalizer.MaximumInputLength ||
-            query.ProfileVersion != MultilingualSearchNormalizer.CurrentProfileVersion ||
-            candidate.ProfileVersion != MultilingualSearchNormalizer.CurrentProfileVersion)
+        if (
+            query.Value is null
+            || candidate.Value is null
+            || query.Value.Length > MultilingualSearchNormalizer.MaximumInputLength
+            || candidate.Value.Length > MultilingualSearchNormalizer.MaximumInputLength
+            || query.ProfileVersion != MultilingualSearchNormalizer.CurrentProfileVersion
+            || candidate.ProfileVersion != MultilingualSearchNormalizer.CurrentProfileVersion
+        )
         {
             return false;
         }
@@ -42,13 +46,12 @@ public static class MultilingualSearchMatcher
             return false;
         }
 
-        var kind = string.Equals(query.Value, candidate.Value, StringComparison.Ordinal)
-            ? MultilingualSearchMatchKind.Exact
-            : IsSafePrefix(query.Value, candidate.Value)
-                ? MultilingualSearchMatchKind.Prefix
-                : score == 10_000
-                    ? MultilingualSearchMatchKind.Token
-                    : MultilingualSearchMatchKind.Fuzzy;
+        var kind =
+            string.Equals(query.Value, candidate.Value, StringComparison.Ordinal)
+                ? MultilingualSearchMatchKind.Exact
+            : IsSafePrefix(query.Value, candidate.Value) ? MultilingualSearchMatchKind.Prefix
+            : score == 10_000 ? MultilingualSearchMatchKind.Token
+            : MultilingualSearchMatchKind.Fuzzy;
 
         match = new MultilingualSearchMatch(kind, score);
         return true;
@@ -64,14 +67,19 @@ public static class MultilingualSearchMatcher
     public static bool TryScore(
         IReadOnlyList<string> queryTokens,
         IReadOnlyList<string> candidateTokens,
-        out int score)
+        out int score
+    )
     {
         score = 0;
-        if (queryTokens.Count == 0 || candidateTokens.Count == 0 ||
-            queryTokens.Count > MultilingualSearchNormalizer.MaximumTokenCount ||
-            candidateTokens.Count > MultilingualSearchNormalizer.MaximumTokenCount ||
-            queryTokens.Count > candidateTokens.Count ||
-            !FitsNormalizedInputBudget(queryTokens) || !FitsNormalizedInputBudget(candidateTokens))
+        if (
+            queryTokens.Count == 0
+            || candidateTokens.Count == 0
+            || queryTokens.Count > MultilingualSearchNormalizer.MaximumTokenCount
+            || candidateTokens.Count > MultilingualSearchNormalizer.MaximumTokenCount
+            || queryTokens.Count > candidateTokens.Count
+            || !FitsNormalizedInputBudget(queryTokens)
+            || !FitsNormalizedInputBudget(candidateTokens)
+        )
         {
             return false;
         }
@@ -80,7 +88,9 @@ public static class MultilingualSearchMatcher
             .Select(token => token.EnumerateRunes().Select(rune => rune.Value).ToArray())
             .ToArray();
         var queryRuneSets = queryTokens
-            .Select(token => (Token: token, Runes: token.EnumerateRunes().Select(rune => rune.Value).ToArray()))
+            .Select(token =>
+                (Token: token, Runes: token.EnumerateRunes().Select(rune => rune.Value).ToArray())
+            )
             .ToArray();
         var pairScores = new int[queryRuneSets.Length, candidateRuneSets.Length];
 
@@ -89,7 +99,11 @@ public static class MultilingualSearchMatcher
             var query = queryRuneSets[queryIndex];
             var maximumEdits = MaximumEdits(query.Runes.Length);
 
-            for (var candidateIndex = 0; candidateIndex < candidateRuneSets.Length; candidateIndex++)
+            for (
+                var candidateIndex = 0;
+                candidateIndex < candidateRuneSets.Length;
+                candidateIndex++
+            )
             {
                 var candidateRunes = candidateRuneSets[candidateIndex];
                 if (IsProtectedArabicVariantOnly(query.Runes, candidateRunes))
@@ -104,7 +118,8 @@ public static class MultilingualSearchMatcher
                 }
 
                 var denominator = Math.Max(query.Runes.Length, candidateRunes.Length);
-                var candidateScore = denominator == 0 ? 0 : ((denominator - distance) * 10_000) / denominator;
+                var candidateScore =
+                    denominator == 0 ? 0 : ((denominator - distance) * 10_000) / denominator;
                 if (candidateScore >= MinimumAcceptedScore)
                     pairScores[queryIndex, candidateIndex] = candidateScore;
             }
@@ -187,16 +202,14 @@ public static class MultilingualSearchMatcher
                 }
 
                 currentColumn = nextColumn;
-            }
-            while (assignedRowByColumn[currentColumn] != 0);
+            } while (assignedRowByColumn[currentColumn] != 0);
 
             do
             {
                 var priorColumn = previousColumn[currentColumn];
                 assignedRowByColumn[currentColumn] = assignedRowByColumn[priorColumn];
                 currentColumn = priorColumn;
-            }
-            while (currentColumn != 0);
+            } while (currentColumn != 0);
         }
 
         for (var column = 1; column <= columnCount; column++)
@@ -227,8 +240,10 @@ public static class MultilingualSearchMatcher
 
         foreach (var token in tokens)
         {
-            if (string.IsNullOrEmpty(token) ||
-                token.Length > MultilingualSearchNormalizer.MaximumInputLength - length)
+            if (
+                string.IsNullOrEmpty(token)
+                || token.Length > MultilingualSearchNormalizer.MaximumInputLength - length
+            )
             {
                 return false;
             }
@@ -239,7 +254,10 @@ public static class MultilingualSearchMatcher
         return true;
     }
 
-    private static bool IsProtectedArabicVariantOnly(IReadOnlyList<int> left, IReadOnlyList<int> right)
+    private static bool IsProtectedArabicVariantOnly(
+        IReadOnlyList<int> left,
+        IReadOnlyList<int> right
+    )
     {
         if (left.Count != right.Count)
         {
@@ -266,14 +284,19 @@ public static class MultilingualSearchMatcher
     }
 
     private static bool IsProtectedArabicVariantPair(int left, int right) =>
-        left == 0x0629 && right == 0x0647 || left == 0x0647 && right == 0x0629 ||
-        left == 0x0649 && right == 0x064A || left == 0x064A && right == 0x0649;
+        left == 0x0629 && right == 0x0647
+        || left == 0x0647 && right == 0x0629
+        || left == 0x0649 && right == 0x064A
+        || left == 0x064A && right == 0x0649;
 
     private static bool IsSafePrefix(string query, string candidate)
     {
         var queryRuneCount = query.EnumerateRunes().Count();
-        if (queryRuneCount < MinimumPrefixRunes || candidate.Length <= query.Length ||
-            !candidate.StartsWith(query, StringComparison.Ordinal))
+        if (
+            queryRuneCount < MinimumPrefixRunes
+            || candidate.Length <= query.Length
+            || !candidate.StartsWith(query, StringComparison.Ordinal)
+        )
         {
             return false;
         }
@@ -306,7 +329,8 @@ public static class MultilingualSearchMatcher
                 var substitution = left[row - 1] == right[column - 1] ? 0 : 1;
                 current[column] = Math.Min(
                     Math.Min(previous[column] + 1, current[column - 1] + 1),
-                    previous[column - 1] + substitution);
+                    previous[column - 1] + substitution
+                );
                 rowMinimum = Math.Min(rowMinimum, current[column]);
             }
 
@@ -327,10 +351,13 @@ public enum MultilingualSearchMatchKind
 {
     /// <summary>The normalized query and candidate are identical.</summary>
     Exact = 0,
+
     /// <summary>The full query is a token-boundary prefix of the candidate.</summary>
     Prefix = 1,
+
     /// <summary>Every query token matches a distinct candidate token exactly, with other tokens allowed.</summary>
     Token = 2,
+
     /// <summary>Every query token matches under the conservative bounded one-edit rule.</summary>
     Fuzzy = 3,
 }

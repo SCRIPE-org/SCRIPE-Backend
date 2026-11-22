@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using AstraFlow.Assertions;
 using Compliance.Application.Abstractions;
 using Compliance.Application.Commands.Dsr;
 using Compliance.Domain.Entities;
@@ -7,7 +8,6 @@ using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
 
 namespace Compliance.Application.Tests;
@@ -59,14 +59,15 @@ public sealed class SubmitDsrQuotaTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.QuotaExceeded);
-        await featureChecker.Received(1).GetLimitAsync(
-            tenantId,
-            "Compliance.Dsr.MaxActivePerTenant",
-            Arg.Any<CancellationToken>()
-        );
-        await dsrRepo.DidNotReceive().AddAsync(
-            Arg.Any<DataSubjectRequest>(),
-            Arg.Any<CancellationToken>()
-        );
+        await featureChecker
+            .Received(1)
+            .GetLimitAsync(
+                tenantId,
+                "Compliance.Dsr.MaxActivePerTenant",
+                Arg.Any<CancellationToken>()
+            );
+        await dsrRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<DataSubjectRequest>(), Arg.Any<CancellationToken>());
     }
 }

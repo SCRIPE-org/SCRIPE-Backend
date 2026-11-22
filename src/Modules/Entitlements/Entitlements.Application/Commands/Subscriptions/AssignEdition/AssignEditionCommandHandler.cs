@@ -1,17 +1,18 @@
-﻿// FILE-EXCEPTION: file length
-using Entitlements.Application.Abstractions;
-using Entitlements.Application.Commands.Subscriptions;
-using Entitlements.Application.Commands.Subscriptions.AssignEdition;
-using Entitlements.Application.Commands.Subscriptions.ChangeEdition;
+// FILE-EXCEPTION: file length
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Emails;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Enums;
 using Core.Domain.Events;
+using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Subscriptions;
+using Entitlements.Application.Commands.Subscriptions.AssignEdition;
+using Entitlements.Application.Commands.Subscriptions.ChangeEdition;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -23,7 +24,8 @@ namespace Entitlements.Application.Commands.Subscriptions.AssignEdition;
 /// <summary>
 /// Represents the AssignEditionCommandHandler type.
 /// </summary>
-public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionCommand, Result<string>>
+public sealed class AssignEditionCommandHandler
+    : IRequestHandler<AssignEditionCommand, Result<string>>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IEditionRepository _editionRepo;
@@ -44,6 +46,7 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
     private readonly ITenantAdminEmailResolver _contactResolver;
     private readonly ITenantUrlResolver _urlResolver;
     private readonly ILogger<AssignEditionCommandHandler> _logger;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public AssignEditionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -64,7 +67,8 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
         IEmailQueue emailQueue,
         ITenantAdminEmailResolver contactResolver,
         ITenantUrlResolver urlResolver,
-        ILogger<AssignEditionCommandHandler> logger
+        ILogger<AssignEditionCommandHandler> logger,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -86,6 +90,7 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
         _contactResolver = contactResolver;
         _urlResolver = urlResolver;
         _logger = logger;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result<string>> Handle(AssignEditionCommand request, CancellationToken ct)
@@ -93,16 +98,54 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
         var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
         var decryptedEditionId = _idEncryption.TryDecrypt(request.EditionId);
 
-        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty ||
-            decryptedEditionId is null || decryptedEditionId == Guid.Empty)
+        if (
+            decryptedTenantId is null
+            || decryptedTenantId == Guid.Empty
+            || decryptedEditionId is null
+            || decryptedEditionId == Guid.Empty
+        )
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant or edition ID.");
         var tenantId = decryptedTenantId.Value;
         var editionId = decryptedEditionId.Value;
+
+        if (await InternalProtectionGuard.IsInternalTenantAsync(tenantId, _tenantInfoResolver, ct))
+            return InternalProtectionGuard.ForbiddenInternalSubscription(_l);
+
+        Guid subscriptionId = Guid.NewGuid();
+        if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
+        {
+            var keyBytes = System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(
+                    $"{tenantId:N}:subscriptions.assign:{request.IdempotencyKey.Trim()}"
+                )
+            );
+            subscriptionId = new Guid(keyBytes.AsSpan(0, 16));
+            var existingById = await _subscriptionRepo.GetByIdAsync(subscriptionId, ct);
+            if (existingById is not null && existingById.TenantId == tenantId)
+            {
+                if (
+                    existingById.IsDeleted
+                    || existingById.EditionId != editionId
+                    || (request.Type.HasValue && existingById.Type != request.Type.Value)
+                )
+                {
+                    return Error.Conflict(
+                        ErrorCodes.OperationConflict,
+                        "An idempotency key collision with mismatched payload was detected."
+                    );
+                }
+
+                return Result.Replay(_idEncryption.Encrypt(existingById.Id));
+            }
+        }
 
         // Validate edition exists and is not retired
         var edition = await _editionRepo.GetByIdAsync(editionId, ct);
         if (edition == null || edition.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
+
+        if (edition.IsInternal)
+            return InternalProtectionGuard.ForbiddenEdition(_l);
 
         if (edition.IsRetired)
             return Error.Validation(
@@ -161,7 +204,10 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
         // -1 = unlimited, 0 = blocked, N = limit
         if (edition.MaxActiveSubscriptions >= 0)
         {
-            var activeForEdition = await _subscriptionRepo.GetActiveSubscriptionsByEditionAsync(editionId, ct);
+            var activeForEdition = await _subscriptionRepo.GetActiveSubscriptionsByEditionAsync(
+                editionId,
+                ct
+            );
             if (activeForEdition.Count >= edition.MaxActiveSubscriptions)
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
@@ -356,7 +402,8 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
 
         // ── RESOLVE PRICING (catalog or admin-negotiated) ──────────────────────────
         // If admin set a custom deal price → bypass catalog pricing entirely.
-        bool hasNegotiatedPrice = request.NegotiatedAmount.HasValue && request.NegotiatedAmount.Value > 0;
+        bool hasNegotiatedPrice =
+            request.NegotiatedAmount.HasValue && request.NegotiatedAmount.Value > 0;
 
         decimal finalBaseAmount;
         decimal finalTotalAmount;
@@ -369,7 +416,13 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
             // Admin-negotiated enterprise deal — override catalog pricing
             // NegotiatedCurrency takes priority; falls back to standard Currency field
             var negotiatedCurrencyStr = request.NegotiatedCurrency ?? request.Currency.ToString();
-            if (Enum.TryParse<Currency>(negotiatedCurrencyStr, ignoreCase: true, out var parsedCurrency))
+            if (
+                Enum.TryParse<Currency>(
+                    negotiatedCurrencyStr,
+                    ignoreCase: true,
+                    out var parsedCurrency
+                )
+            )
                 finalCurrency = parsedCurrency;
 
             finalBaseAmount = request.NegotiatedAmount!.Value;
@@ -382,13 +435,14 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
             // Standard catalog pricing
             finalBaseAmount = pricing.BaseAmount;
             finalTotalAmount = pricing.TotalAmount - promoDiscount;
-            finalTotalAmountUsd = pricing.TotalAmountUsd - (promoDiscount * pricing.ExchangeRateToUsd);
+            finalTotalAmountUsd =
+                pricing.TotalAmountUsd - (promoDiscount * pricing.ExchangeRateToUsd);
             finalExchangeRate = pricing.ExchangeRateToUsd;
         }
 
         var subscription = new TenantSubscription
         {
-            Id = Guid.NewGuid(),
+            Id = subscriptionId,
             TenantId = tenantId,
             EditionId = editionId,
             Type = finalType,
@@ -399,8 +453,7 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
             // Paid + pricing = 0 (free edition) → Active
             Status =
                 finalType == SubscriptionType.Trial ? SubscriptionStatus.Trialing
-                : (finalTotalAmount > 0 && !request.SkipPayment)
-                    ? SubscriptionStatus.PendingPayment
+                : (finalTotalAmount > 0 && !request.SkipPayment) ? SubscriptionStatus.PendingPayment
                 : SubscriptionStatus.Active,
             StartDate = DateTime.UtcNow,
             EndDate = calculatedEndDate,
@@ -455,7 +508,31 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
             await _snapshotRepo.AddAsync(snapshot, ct);
         }
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception) when (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
+        {
+            var raced = await _subscriptionRepo.GetByIdAsync(subscriptionId, ct);
+            if (raced is not null && !raced.IsDeleted && raced.TenantId == tenantId)
+            {
+                if (
+                    raced.EditionId != editionId
+                    || (request.Type.HasValue && raced.Type != request.Type.Value)
+                )
+                {
+                    return Error.Conflict(
+                        ErrorCodes.OperationConflict,
+                        "An idempotency key collision with mismatched payload was detected."
+                    );
+                }
+
+                return Result.Replay(_idEncryption.Encrypt(raced.Id));
+            }
+
+            throw;
+        }
 
         // Invalidate feature cache for this tenant
         _featureCache.InvalidateTenant(tenantId);
@@ -560,7 +637,12 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
             // handler — rather than the hardcoded lang="en"/no-dir the old builder shipped.
             var rtl = string.Equals(_l.CurrentLanguage, "ar", StringComparison.OrdinalIgnoreCase);
 
-            var dashboardUrl = await _urlResolver.GetTenantUrlAsync(tenantId, contact.TenantCode, "dashboard", ct);
+            var dashboardUrl = await _urlResolver.GetTenantUrlAsync(
+                tenantId,
+                contact.TenantCode,
+                "dashboard",
+                ct
+            );
             var logoUrl = ScripeEmailTheme.LogoUrl(_urlResolver.GetPlatformUrl(""));
 
             var subject = $"Your {daysRemaining}-Day Free Trial of {editionName} Has Started!";
@@ -644,10 +726,19 @@ public sealed class AssignEditionCommandHandler : IRequestHandler<AssignEditionC
             ),
             Steps(
                 rtl,
-                ("Full access", $"Every {safeEditionName} feature is unlocked for the length of your trial."),
-                ("No credit card required", "Nothing is charged automatically when the trial ends."),
+                (
+                    "Full access",
+                    $"Every {safeEditionName} feature is unlocked for the length of your trial."
+                ),
+                (
+                    "No credit card required",
+                    "Nothing is charged automatically when the trial ends."
+                ),
                 ("Seamless upgrade", "Move to a paid plan anytime without losing your setup."),
-                ("Data preserved", "Everything you configure during the trial stays intact after it ends.")
+                (
+                    "Data preserved",
+                    "Everything you configure during the trial stays intact after it ends."
+                )
             ),
             Button(dashboardUrl, "Go to Dashboard", EmailTone.Success, rtl),
             Muted("Questions? Reply to this email — our team is here to help.", rtl)

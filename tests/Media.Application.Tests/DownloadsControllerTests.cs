@@ -1,10 +1,10 @@
 using System.Reflection;
 using System.Security;
 using API.Controllers;
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AwesomeAssertions;
 using global::Media.Application.Queries;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -69,7 +69,11 @@ public sealed class DownloadsControllerTests
         // failure mode the P-7 authorization harness exists to remove.
         _currentUser.HasPermission("medias.view").Returns(true);
 
-        _controller = new DownloadsController(_mediator, _currentUser, Substitute.For<ILogger<DownloadsController>>())
+        _controller = new DownloadsController(
+            _mediator,
+            _currentUser,
+            Substitute.For<ILogger<DownloadsController>>()
+        )
         {
             // Download() reads Request.Headers (If-None-Match / Range) directly off
             // ControllerBase.Request, which is HttpContext.Request -- null unless a
@@ -77,52 +81,59 @@ public sealed class DownloadsControllerTests
             // Download() (as opposed to returning early via Forbid/NotFound) needs
             // this, or it fails with a NullReferenceException that has nothing to
             // do with the behavior under test.
-            ControllerContext = new ControllerContext
-            {
-                HttpContext = new DefaultHttpContext()
-            }
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
     }
 
     [Fact]
     public async Task CreateSession_ShouldReturnNotFound_WhenCallerCannotAccessTheFile()
     {
-        _mediator.Send(Arg.Any<GetDownloadInfoQuery>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<GetDownloadInfoQuery>(), Arg.Any<CancellationToken>())
             .Returns(new DownloadInfo("f.txt", "text/plain", 10, DateTime.UtcNow, "\"etag\""));
-        _mediator.Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>())
-            .Returns(false);
+        _mediator.Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>()).Returns(false);
         // Configured so that, pre-fix, the code proceeding past the missing check
         // demonstrates the real defect (a session is minted) rather than an
         // incidental NullReferenceException from an unconfigured mock.
-        _mediator.Send(Arg.Any<CreateDownloadSessionCommand>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<CreateDownloadSessionCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success("leaked-session-for-inaccessible-file"));
 
         var result = await _controller.CreateSession(
-            new CreateDownloadSessionRequest("some/other-tenants-file.png"), CancellationToken.None);
+            new CreateDownloadSessionRequest("some/other-tenants-file.png"),
+            CancellationToken.None
+        );
 
         // Bare NotFoundResult, matching Download()'s own pattern exactly -- a file
         // that doesn't exist and a file the caller can't access must be genuinely
         // indistinguishable responses, or the fix just relocates the existence
         // oracle instead of closing it.
         result.Should().BeOfType<NotFoundResult>();
-        await _mediator.DidNotReceive().Send(Arg.Any<CreateDownloadSessionCommand>(), Arg.Any<CancellationToken>());
+        await _mediator
+            .DidNotReceive()
+            .Send(Arg.Any<CreateDownloadSessionCommand>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task CreateSession_ShouldCreateSession_WhenCallerCanAccessTheFile()
     {
-        _mediator.Send(Arg.Any<GetDownloadInfoQuery>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<GetDownloadInfoQuery>(), Arg.Any<CancellationToken>())
             .Returns(new DownloadInfo("f.txt", "text/plain", 10, DateTime.UtcNow, "\"etag\""));
-        _mediator.Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>())
-            .Returns(true);
-        _mediator.Send(Arg.Any<CreateDownloadSessionCommand>(), Arg.Any<CancellationToken>())
+        _mediator.Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>()).Returns(true);
+        _mediator
+            .Send(Arg.Any<CreateDownloadSessionCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success("session-123"));
 
         var result = await _controller.CreateSession(
-            new CreateDownloadSessionRequest("own-tenant-file.png"), CancellationToken.None);
+            new CreateDownloadSessionRequest("own-tenant-file.png"),
+            CancellationToken.None
+        );
 
         result.Should().BeOfType<OkObjectResult>();
-        await _mediator.Received(1).Send(Arg.Any<CreateDownloadSessionCommand>(), Arg.Any<CancellationToken>());
+        await _mediator
+            .Received(1)
+            .Send(Arg.Any<CreateDownloadSessionCommand>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>
@@ -141,16 +152,22 @@ public sealed class DownloadsControllerTests
     public void CreateSession_ShouldNotAllowAnonymous_UnlikeDownloadBySession()
     {
         var controllerType = typeof(DownloadsController);
-        var createSessionMethod = controllerType.GetMethod(nameof(DownloadsController.CreateSession));
-        var downloadBySessionMethod = controllerType.GetMethod(nameof(DownloadsController.DownloadBySession));
+        var createSessionMethod = controllerType.GetMethod(
+            nameof(DownloadsController.CreateSession)
+        );
+        var downloadBySessionMethod = controllerType.GetMethod(
+            nameof(DownloadsController.DownloadBySession)
+        );
 
-        controllerType.GetCustomAttribute<AuthorizeAttribute>()
-            .Should().NotBeNull("the controller's class-level [Authorize] is what actually gates CreateSession");
-        createSessionMethod!.GetCustomAttribute<AllowAnonymousAttribute>()
-            .Should().BeNull("removing/weakening CreateSession's auth requirement would let any " +
-                "authenticated-or-not caller mint a session for an arbitrary file path");
-        downloadBySessionMethod!.GetCustomAttribute<AllowAnonymousAttribute>()
-            .Should().NotBeNull("DownloadBySession redeems an already-minted session and must stay anonymous");
+        controllerType.GetCustomAttribute<AuthorizeAttribute>().Should().NotBeNull();
+        createSessionMethod!
+            .GetCustomAttribute<AllowAnonymousAttribute>()
+            .Should()
+            .BeNull(
+                "removing/weakening CreateSession's auth requirement would let any "
+                    + "authenticated-or-not caller mint a session for an arbitrary file path"
+            );
+        downloadBySessionMethod!.GetCustomAttribute<AllowAnonymousAttribute>().Should().NotBeNull();
     }
 
     // ── Gap: CreateSession touched the filesystem before checking access ──
@@ -164,14 +181,19 @@ public sealed class DownloadsControllerTests
         // asserts the fix's ordering directly, not just the end-to-end result:
         // a caller who can't access the file must never reach the
         // filesystem-touching call at all.
-        _mediator.Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>())
             .Returns(false);
 
         var result = await _controller.CreateSession(
-            new CreateDownloadSessionRequest("a:b"), CancellationToken.None);
+            new CreateDownloadSessionRequest("a:b"),
+            CancellationToken.None
+        );
 
         result.Should().BeOfType<NotFoundResult>();
-        await _mediator.DidNotReceive().Send(Arg.Any<GetDownloadInfoQuery>(), Arg.Any<CancellationToken>());
+        await _mediator
+            .DidNotReceive()
+            .Send(Arg.Any<GetDownloadInfoQuery>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -183,27 +205,38 @@ public sealed class DownloadsControllerTests
         // specifically to isolate the try/catch itself from the ordering fix
         // covered by the test above -- this must not surface as an unhandled 500
         // regardless of how CanAccessFileQuery answers.
-        _mediator.Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>())
             .Returns(true);
-        _mediator.Send(Arg.Any<GetDownloadInfoQuery>(), Arg.Any<CancellationToken>())
-            .Returns<DownloadInfo?>(_ => throw new SecurityException("Rejected rooted or drive-qualified path."));
+        _mediator
+            .Send(Arg.Any<GetDownloadInfoQuery>(), Arg.Any<CancellationToken>())
+            .Returns<DownloadInfo?>(_ =>
+                throw new SecurityException("Rejected rooted or drive-qualified path.")
+            );
 
-        var act = async () => await _controller.CreateSession(
-            new CreateDownloadSessionRequest("a:b"), CancellationToken.None);
+        var act = async () =>
+            await _controller.CreateSession(
+                new CreateDownloadSessionRequest("a:b"),
+                CancellationToken.None
+            );
 
         await act.Should().NotThrowAsync();
         var result = await _controller.CreateSession(
-            new CreateDownloadSessionRequest("a:b"), CancellationToken.None);
+            new CreateDownloadSessionRequest("a:b"),
+            CancellationToken.None
+        );
         result.Should().BeOfType<NotFoundResult>();
     }
 
     [Fact]
     public async Task Download_ShouldReturnNotFound_NotThrow_WhenFilesystemResolutionThrows()
     {
-        _mediator.Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>())
-            .Returns(true);
-        _mediator.Send(Arg.Any<GetDownloadInfoQuery>(), Arg.Any<CancellationToken>())
-            .Returns<DownloadInfo?>(_ => throw new SecurityException("Rejected rooted or drive-qualified path."));
+        _mediator.Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>()).Returns(true);
+        _mediator
+            .Send(Arg.Any<GetDownloadInfoQuery>(), Arg.Any<CancellationToken>())
+            .Returns<DownloadInfo?>(_ =>
+                throw new SecurityException("Rejected rooted or drive-qualified path.")
+            );
 
         var act = async () => await _controller.Download("a:b", CancellationToken.None);
 
@@ -220,27 +253,36 @@ public sealed class DownloadsControllerTests
         _currentUser.HasPermission("medias.view").Returns(false);
 
         var result = await _controller.CreateSession(
-            new CreateDownloadSessionRequest("api/files/documents/report.pdf"), CancellationToken.None);
+            new CreateDownloadSessionRequest("api/files/documents/report.pdf"),
+            CancellationToken.None
+        );
 
         result.Should().BeOfType<ForbidResult>();
-        await _mediator.DidNotReceive().Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>());
+        await _mediator
+            .DidNotReceive()
+            .Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
     [InlineData("/api/files/profile-images/johndoe.webp")]
     [InlineData("/api/files/tenant-logos/acme_logo.png")]
-    public async Task CreateSession_ShouldSucceed_WhenCallerLacksMediasViewButPathIsAvatarOrBranding(string filePath)
+    public async Task CreateSession_ShouldSucceed_WhenCallerLacksMediasViewButPathIsAvatarOrBranding(
+        string filePath
+    )
     {
         _currentUser.HasPermission("medias.view").Returns(false);
-        _mediator.Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>())
-            .Returns(true);
-        _mediator.Send(Arg.Any<GetDownloadInfoQuery>(), Arg.Any<CancellationToken>())
+        _mediator.Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>()).Returns(true);
+        _mediator
+            .Send(Arg.Any<GetDownloadInfoQuery>(), Arg.Any<CancellationToken>())
             .Returns(new DownloadInfo("f.png", "image/png", 10, DateTime.UtcNow, "\"etag\""));
-        _mediator.Send(Arg.Any<CreateDownloadSessionCommand>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<CreateDownloadSessionCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success("session-abc"));
 
         var result = await _controller.CreateSession(
-            new CreateDownloadSessionRequest(filePath), CancellationToken.None);
+            new CreateDownloadSessionRequest(filePath),
+            CancellationToken.None
+        );
 
         result.Should().BeOfType<OkObjectResult>();
     }
@@ -250,24 +292,35 @@ public sealed class DownloadsControllerTests
     {
         _currentUser.HasPermission("medias.view").Returns(false);
 
-        var result = await _controller.Download("api/files/documents/report.pdf", CancellationToken.None);
+        var result = await _controller.Download(
+            "api/files/documents/report.pdf",
+            CancellationToken.None
+        );
 
         result.Should().BeOfType<ForbidResult>();
-        await _mediator.DidNotReceive().Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>());
+        await _mediator
+            .DidNotReceive()
+            .Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Download_ShouldSucceed_WhenCallerLacksMediasViewButPathIsAvatarOrBranding()
     {
         _currentUser.HasPermission("medias.view").Returns(false);
-        _mediator.Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>())
-            .Returns(true);
-        _mediator.Send(Arg.Any<GetDownloadInfoQuery>(), Arg.Any<CancellationToken>())
-            .Returns(new DownloadInfo("johndoe.webp", "image/webp", 10, DateTime.UtcNow, "\"etag\""));
-        _mediator.Send(Arg.Any<GetFileStreamQuery>(), Arg.Any<CancellationToken>())
+        _mediator.Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>()).Returns(true);
+        _mediator
+            .Send(Arg.Any<GetDownloadInfoQuery>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new DownloadInfo("johndoe.webp", "image/webp", 10, DateTime.UtcNow, "\"etag\"")
+            );
+        _mediator
+            .Send(Arg.Any<GetFileStreamQuery>(), Arg.Any<CancellationToken>())
             .Returns(new MemoryStream([1, 2, 3]));
 
-        var result = await _controller.Download("/api/files/profile-images/johndoe.webp", CancellationToken.None);
+        var result = await _controller.Download(
+            "/api/files/profile-images/johndoe.webp",
+            CancellationToken.None
+        );
 
         result.Should().BeOfType<FileStreamResult>();
     }
@@ -283,14 +336,18 @@ public sealed class DownloadsControllerTests
         // anonymous caller requesting a non-low-trust, null-tenant path.
         _currentUser.IsAuthenticated.Returns(false);
         _currentUser.HasPermission(Arg.Any<string>()).Returns(false);
-        _mediator.Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>())
-            .Returns(true);
-        _mediator.Send(Arg.Any<GetDownloadInfoQuery>(), Arg.Any<CancellationToken>())
+        _mediator.Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>()).Returns(true);
+        _mediator
+            .Send(Arg.Any<GetDownloadInfoQuery>(), Arg.Any<CancellationToken>())
             .Returns(new DownloadInfo("logo.png", "image/png", 10, DateTime.UtcNow, "\"etag\""));
-        _mediator.Send(Arg.Any<GetFileStreamQuery>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<GetFileStreamQuery>(), Arg.Any<CancellationToken>())
             .Returns(new MemoryStream([1, 2, 3]));
 
-        var result = await _controller.Download("some/system-wide-default.png", CancellationToken.None);
+        var result = await _controller.Download(
+            "some/system-wide-default.png",
+            CancellationToken.None
+        );
 
         result.Should().BeOfType<FileStreamResult>();
     }

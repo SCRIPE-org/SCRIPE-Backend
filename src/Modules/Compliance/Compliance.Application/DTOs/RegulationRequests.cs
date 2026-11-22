@@ -25,7 +25,9 @@ public record UpdateRegulationRequest(
     string? ReferenceUrl,
     bool IsActive
 )
-{ public byte[]? RowVersion { get; set; } }
+{
+    public byte[]? RowVersion { get; set; }
+}
 
 /// <summary>
 /// Defines utility methods and parameters for the Add Consent Purpose Request component within the identity, billing, or system layers.
@@ -50,4 +52,6 @@ public record UpdateConsentPurposeRequest(
     bool IsRequired,
     int SortOrder
 )
-{ public byte[]? RowVersion { get; set; } }
+{
+    public byte[]? RowVersion { get; set; }
+}

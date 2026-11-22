@@ -22,25 +22,37 @@ public interface IRecycleBinRepository
     /// Get soft-deleted admins with their tenant info. tenantId null means unrestricted
     /// (platform-admin) scope; non-null restricts to that tenant only.
     /// </summary>
-    Task<IReadOnlyList<Admin>> GetDeletedAdminsAsync(Guid? tenantId = null, CancellationToken ct = default);
+    Task<IReadOnlyList<Admin>> GetDeletedAdminsAsync(
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Get soft-deleted users with their tenant info. tenantId null means unrestricted
     /// (platform-admin) scope; non-null restricts to that tenant only.
     /// </summary>
-    Task<IReadOnlyList<User>> GetDeletedUsersAsync(Guid? tenantId = null, CancellationToken ct = default);
+    Task<IReadOnlyList<User>> GetDeletedUsersAsync(
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Get soft-deleted roles with their tenant info. tenantId null means unrestricted
     /// (platform-admin) scope; non-null restricts to that tenant only.
     /// </summary>
-    Task<IReadOnlyList<Role>> GetDeletedRolesAsync(Guid? tenantId = null, CancellationToken ct = default);
+    Task<IReadOnlyList<Role>> GetDeletedRolesAsync(
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Get soft-deleted user groups with their tenant info. tenantId null means unrestricted
     /// (platform-admin) scope; non-null restricts to that tenant only.
     /// </summary>
-    Task<IReadOnlyList<UserGroup>> GetDeletedUserGroupsAsync(Guid? tenantId = null, CancellationToken ct = default);
+    Task<IReadOnlyList<UserGroup>> GetDeletedUserGroupsAsync(
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Restore a soft-deleted tenant by ID. Platform-admin only — see class remarks.

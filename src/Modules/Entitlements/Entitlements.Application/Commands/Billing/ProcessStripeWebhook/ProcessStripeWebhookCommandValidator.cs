@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
 /// <summary>
 /// Validator for ProcessStripeWebhookCommand.
 /// </summary>
-public sealed class ProcessStripeWebhookCommandValidator : AbstractValidator<ProcessStripeWebhookCommand>
+public sealed class ProcessStripeWebhookCommandValidator
+    : AbstractValidator<ProcessStripeWebhookCommand>
 {
     public ProcessStripeWebhookCommandValidator()
     {

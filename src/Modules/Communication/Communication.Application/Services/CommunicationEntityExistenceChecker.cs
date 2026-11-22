@@ -16,23 +16,32 @@ namespace Communication.Application.Services;
 /// the explicit <c>tenantId</c> parameter is accepted for interface consistency
 /// but the ambient filter already does the real enforcement.
 /// </summary>
-public sealed class CommunicationEntityExistenceChecker(
-    IMessageTemplateRepository messageTemplates
-) : IEntityExistenceChecker
+public sealed class CommunicationEntityExistenceChecker(IMessageTemplateRepository messageTemplates)
+    : IEntityExistenceChecker
 {
     public IReadOnlyList<string> HandledKeys { get; } = ["communication.message-template"];
 
-    public async Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct)
+    public async Task<bool> ExistsAsync(
+        string entityTypeKey,
+        Guid entityId,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         return entityTypeKey switch
         {
-            "communication.message-template" => await messageTemplates.GetByIdAsync(entityId, ct) is not null,
+            "communication.message-template" => await messageTemplates.GetByIdAsync(entityId, ct)
+                is not null,
             _ => false,
         };
     }
 
     public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
-        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct)
+        string entityTypeKey,
+        IReadOnlyCollection<Guid> entityIds,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         if (entityIds.Count == 0)
         {
@@ -47,8 +56,11 @@ public sealed class CommunicationEntityExistenceChecker(
             // instead. Still N round trips, but never concurrent ones, so it does not
             // reproduce the "second operation on this context instance" bug this method
             // exists to fix.
-            "communication.message-template" =>
-                await FindExistingSequentiallyAsync(entityIds, messageTemplates.GetByIdAsync, ct),
+            "communication.message-template" => await FindExistingSequentiallyAsync(
+                entityIds,
+                messageTemplates.GetByIdAsync,
+                ct
+            ),
             _ => [],
         };
 
@@ -58,7 +70,8 @@ public sealed class CommunicationEntityExistenceChecker(
     private static async Task<List<Guid>> FindExistingSequentiallyAsync<T>(
         IReadOnlyCollection<Guid> entityIds,
         Func<Guid, CancellationToken, Task<T?>> getByIdAsync,
-        CancellationToken ct)
+        CancellationToken ct
+    )
         where T : class
     {
         var found = new List<Guid>(entityIds.Count);

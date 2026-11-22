@@ -8,9 +8,12 @@ namespace Core.Application.Abstractions;
 public interface ISubscriptionDashboardProvider
 {
     /// <summary>
-    /// Get subscription KPIs for the overview dashboard.
+    /// Get subscription KPIs for the overview dashboard, optionally scoped to specific tenants.
     /// </summary>
-    Task<SubscriptionKpiDto> GetKpisAsync(CancellationToken ct = default);
+    Task<SubscriptionKpiDto> GetKpisAsync(
+        IReadOnlyCollection<Guid>? tenantIds = null,
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>
@@ -28,6 +31,8 @@ public sealed record SubscriptionKpiDto(
 /// </summary>
 public class NoOpSubscriptionDashboardProvider : ISubscriptionDashboardProvider
 {
-    public Task<SubscriptionKpiDto> GetKpisAsync(CancellationToken ct) =>
-        Task.FromResult(new SubscriptionKpiDto(0m, 0, 0));
+    public Task<SubscriptionKpiDto> GetKpisAsync(
+        IReadOnlyCollection<Guid>? tenantIds = null,
+        CancellationToken ct = default
+    ) => Task.FromResult(new SubscriptionKpiDto(0m, 0, 0));
 }

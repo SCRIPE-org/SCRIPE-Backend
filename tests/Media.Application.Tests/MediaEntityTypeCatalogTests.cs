@@ -44,9 +44,6 @@ public class MediaEntityTypeCatalogTests
     public void HandledKeys_MatchesCatalogRegistration()
     {
         var checker = new MediaEntityExistenceChecker(null!, null!);
-        Assert.Equal(
-            ["media.medias", "media.file"],
-            checker.HandledKeys
-        );
+        Assert.Equal(["media.medias", "media.file"], checker.HandledKeys);
     }
 }

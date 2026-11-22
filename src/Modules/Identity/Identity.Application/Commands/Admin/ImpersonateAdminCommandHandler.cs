@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -32,6 +32,9 @@ public sealed partial class ImpersonateAdminCommandHandler
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ImpersonateAdminCommandHandler"/> class.
+    /// </summary>
     public ImpersonateAdminCommandHandler(
         IAdminRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
@@ -59,18 +62,40 @@ public sealed partial class ImpersonateAdminCommandHandler
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the impersonate admin operation.
+    /// </summary>
     public async Task<Result<TokenResponse>> Handle(
         ImpersonateAdminCommand request,
         CancellationToken ct
     )
     {
+        if (_currentUser.IsImpersonating)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                "Nested impersonation is not permitted while an impersonation session is active."
+            );
+        }
+
         // 1. Validate Target Admin
         var decryptedIdOrNull = _idEncryption.TryDecrypt(request.AdminId);
         if (decryptedIdOrNull is null)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("admin") }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("admin") }]
+            );
         }
         var decryptedId = decryptedIdOrNull.Value;
+
+        if (_currentUser.Id is { } callerId && decryptedId == callerId)
+        {
+            return Error.Validation(
+                ErrorCodes.AdminCannotImpersonate,
+                "Administrators cannot impersonate their own account."
+            );
+        }
 
         // Use GetWithRolesAsync to ensure permissions can be generated
         var admin = await _adminRepository.GetWithRolesAsync(decryptedId, ct);
@@ -150,16 +175,17 @@ public sealed partial class ImpersonateAdminCommandHandler
         );
 
         // 4. Generate lean JWT (identity claims only)
+        var impersonatorId = _currentUser.Id;
         var accessToken = _jwtService.GenerateAdminToken(
             admin.Id,
             admin.Username,
             tokenData.TenantId,
-            tokenData.HierarchyPath
+            tokenData.HierarchyPath,
+            impersonatorAdminId: impersonatorId != Guid.Empty ? impersonatorId : null
         );
 
         // 5. Generate refresh token and persist
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
-        var impersonatorId = _currentUser.Id;
 
         var refreshToken = new RefreshToken
         {
@@ -203,7 +229,9 @@ public sealed partial class ImpersonateAdminCommandHandler
         if (admin.TenantId.HasValue)
         {
             var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                admin.TenantId.Value, ct);
+                admin.TenantId.Value,
+                ct
+            );
             if (subInfo != null)
             {
                 subscriptionStatus = subInfo.Status;
@@ -223,5 +251,3 @@ public sealed partial class ImpersonateAdminCommandHandler
         );
     }
 }
-
-

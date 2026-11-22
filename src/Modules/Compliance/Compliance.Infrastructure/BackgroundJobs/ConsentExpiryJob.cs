@@ -46,8 +46,7 @@ public class ConsentExpiryJob(
 
             foreach (var purpose in purposes)
             {
-                flaggedTotal += await FlagStaleConsentsForPurposeAsync(
-                    regulation, purpose, ct);
+                flaggedTotal += await FlagStaleConsentsForPurposeAsync(regulation, purpose, ct);
             }
         }
 
@@ -56,7 +55,9 @@ public class ConsentExpiryJob(
 
         logger.LogInformation(
             "[{JobId}] Consent expiry check complete. {Total} subjects flagged for re-consent",
-            JobId, flaggedTotal);
+            JobId,
+            flaggedTotal
+        );
     }
 
     /// <summary>
@@ -67,7 +68,8 @@ public class ConsentExpiryJob(
     private async Task<int> FlagStaleConsentsForPurposeAsync(
         RegulationProfile regulation,
         ConsentPurpose purpose,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         // GetBySubjectAsync is not suitable here — we need all snapshots for a purpose.
         // Using the tenant re-consent helper which returns all subjects with stale consent.
@@ -83,9 +85,11 @@ public class ConsentExpiryJob(
         var stale = await snapshotRepo.GetSnapshotsWithStaleVersionAsync(
             purpose.Id,
             regulation.CurrentConsentVersion!,
-            ct);
+            ct
+        );
 
-        if (stale.Count == 0) return 0;
+        if (stale.Count == 0)
+            return 0;
 
         int count = 0;
         foreach (var snapshot in stale)
@@ -102,7 +106,11 @@ public class ConsentExpiryJob(
         if (count > 0)
             logger.LogInformation(
                 "[{JobId}] Purpose {PurposeKey} (Reg: {Code}): {Count} stale consents flagged",
-                JobId, purpose.Key, regulation.Code, count);
+                JobId,
+                purpose.Key,
+                regulation.Code,
+                count
+            );
 
         return count;
     }

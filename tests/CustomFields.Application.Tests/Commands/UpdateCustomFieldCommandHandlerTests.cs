@@ -1,17 +1,17 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
-using NSubstitute;
+using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
 using CustomFields.Application.Policies;
-using CustomFields.Application.VisibilityRules;
 using CustomFields.Application.ValueTypes;
-using Microsoft.Extensions.Logging.Abstractions;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
-using CustomFields.Application.Abstractions;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 
 namespace CustomFields.Application.Tests.Commands;
 
@@ -30,11 +30,15 @@ public sealed class UpdateCustomFieldCommandHandlerTests
     }
 
     private readonly ICustomFieldRepository _repository = Substitute.For<ICustomFieldRepository>();
-    private readonly IFieldDefinitionRepository _fieldDefinitions = Substitute.For<IFieldDefinitionRepository>();
-    private readonly IFieldVersionRepository _fieldVersions = Substitute.For<IFieldVersionRepository>();
-    private readonly IFieldOptionRepository _fieldOptions = Substitute.For<IFieldOptionRepository>();
+    private readonly IFieldDefinitionRepository _fieldDefinitions =
+        Substitute.For<IFieldDefinitionRepository>();
+    private readonly IFieldVersionRepository _fieldVersions =
+        Substitute.For<IFieldVersionRepository>();
+    private readonly IFieldOptionRepository _fieldOptions =
+        Substitute.For<IFieldOptionRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly ICustomFieldsUnitOfWork _unitOfWork = Substitute.For<ICustomFieldsUnitOfWork>();
+    private readonly ICustomFieldsUnitOfWork _unitOfWork =
+        Substitute.For<ICustomFieldsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly Guid _tenantId = Guid.NewGuid();
@@ -46,7 +50,9 @@ public sealed class UpdateCustomFieldCommandHandlerTests
     private readonly IValueTypeHandlerRegistry _registry;
     private readonly IFieldGroupRepository _fieldGroups = Substitute.For<IFieldGroupRepository>();
     private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
-    private readonly IFieldRestrictionQuery _fieldRestrictions = Substitute.For<IFieldRestrictionQuery>();
+    private readonly IFieldRestrictionQuery _fieldRestrictions =
+        Substitute.For<IFieldRestrictionQuery>();
+
     // Defaults to no rules (NSubstitute yields an empty list), so every pre-existing test in this
     // file runs in the same no-visibility-rules state it always did.
     private readonly IFieldVisibilityRuleLoader _visibilityRules =
@@ -60,20 +66,33 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _currentUser.Id.Returns(Guid.NewGuid());
         _currentUser.IsAdmin.Returns(true);
 
-        _registry = new ValueTypeHandlerRegistry(new IValueTypeHandler[]
-        {
-            new TextValueTypeHandler(_l, NullLogger<TextValueTypeHandler>.Instance),
-            new NumberValueTypeHandler(_l),
-            new BooleanValueTypeHandler(_l),
-            new DateValueTypeHandler(_l),
-            new SelectValueTypeHandler(_l),
-        });
+        _registry = new ValueTypeHandlerRegistry(
+            new IValueTypeHandler[]
+            {
+                new TextValueTypeHandler(_l, NullLogger<TextValueTypeHandler>.Instance),
+                new NumberValueTypeHandler(_l),
+                new BooleanValueTypeHandler(_l),
+                new DateValueTypeHandler(_l),
+                new SelectValueTypeHandler(_l),
+            }
+        );
 
         _handler = new UpdateCustomFieldCommandHandler(
-            _repository, _fieldDefinitions, _fieldVersions, _fieldOptions, _idEncryption, _unitOfWork, _currentUser, _l, _registry, _fieldGroups,
-            _entityTypes, _fieldRestrictions,
+            _repository,
+            _fieldDefinitions,
+            _fieldVersions,
+            _fieldOptions,
+            _idEncryption,
+            _unitOfWork,
+            _currentUser,
+            _l,
+            _registry,
+            _fieldGroups,
+            _entityTypes,
+            _fieldRestrictions,
             _visibilityRules,
-            new CustomFieldScopePolicy(_currentUser, _l));
+            new CustomFieldScopePolicy(_currentUser, _l)
+        );
     }
 
     private static UpdateCustomFieldCommand Command(string? options = null) =>
@@ -96,7 +115,9 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _currentUser.TenantId.Returns(tenantId);
         GrantDefinitionPermissions();
 
@@ -140,7 +161,9 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         var command = Command();
         var decryptedGuid = Guid.NewGuid();
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -173,7 +196,9 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -247,14 +272,26 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
         _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
         _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
-        _fieldVersions.GetByDefinitionIdsAsync(
-            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(twin.Id)), Arg.Any<CancellationToken>())
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(twin.Id)),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVersion>()); // no version -- definition-only mirror path
         _currentUser.TenantId.Returns(_tenantId);
         GrantDefinitionPermissions();
 
         var command = new UpdateCustomFieldCommand(
-            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 5, false);
+            _idEncryption.Encrypt(customField.Id),
+            "New Label",
+            null,
+            null,
+            null,
+            false,
+            null,
+            5,
+            false
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -327,10 +364,17 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
         _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
         _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
-        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVersion> { version });
-        _fieldOptions.GetByVersionIdsAsync(
-            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(version.Id)), Arg.Any<CancellationToken>())
+        _fieldOptions
+            .GetByVersionIdsAsync(
+                Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(version.Id)),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldOption> { oldOption1, oldOption2 });
         _currentUser.TenantId.Returns(_tenantId);
         GrantDefinitionPermissions();
@@ -338,7 +382,16 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         // 3 desired options -- opt-1 and opt-2 exist (matched by Key and
         // updated in place), opt-3 is new (added). Nothing is surplus.
         var command = new UpdateCustomFieldCommand(
-            _idEncryption.Encrypt(customField.Id), "Label", null, null, null, true, "New1\nNew2\nNew3", 0, true);
+            _idEncryption.Encrypt(customField.Id),
+            "Label",
+            null,
+            null,
+            null,
+            true,
+            "New1\nNew2\nNew3",
+            0,
+            true
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -349,11 +402,16 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _fieldOptions.Received(1).Update(oldOption1);
         _fieldOptions.Received(1).Update(oldOption2);
         _fieldOptions.DidNotReceiveWithAnyArgs().DeleteRange(default!);
-        await _fieldOptions.Received(1).AddRangeAsync(
-            Arg.Is<IEnumerable<FieldOption>>(opts => opts.Count() == 1
-                && opts.Single().LabelEn == "New3"
-                && opts.Single().Key == "opt-3"),
-            Arg.Any<CancellationToken>());
+        await _fieldOptions
+            .Received(1)
+            .AddRangeAsync(
+                Arg.Is<IEnumerable<FieldOption>>(opts =>
+                    opts.Count() == 1
+                    && opts.Single().LabelEn == "New3"
+                    && opts.Single().Key == "opt-3"
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     // Final review (finding I1): pins the CURRENT, INTENDED behavior of the
@@ -430,17 +488,33 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
         _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
         _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
-        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVersion> { version });
-        _fieldOptions.GetByVersionIdsAsync(
-            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(version.Id)), Arg.Any<CancellationToken>())
+        _fieldOptions
+            .GetByVersionIdsAsync(
+                Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(version.Id)),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldOption> { option1, option2, option3 });
         _currentUser.TenantId.Returns(_tenantId);
         GrantDefinitionPermissions();
 
         // Full reorder, same 3 labels, no growth/shrink: "Red\nGreen\nBlue" -> "Blue\nGreen\nRed".
         var command = new UpdateCustomFieldCommand(
-            _idEncryption.Encrypt(customField.Id), "Label", null, null, null, true, "Blue\nGreen\nRed", 0, true);
+            _idEncryption.Encrypt(customField.Id),
+            "Label",
+            null,
+            null,
+            null,
+            true,
+            "Blue\nGreen\nRed",
+            0,
+            true
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -533,16 +607,32 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
         _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
         _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
-        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVersion> { version });
-        _fieldOptions.GetByVersionIdsAsync(
-            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(version.Id)), Arg.Any<CancellationToken>())
+        _fieldOptions
+            .GetByVersionIdsAsync(
+                Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(version.Id)),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldOption> { option1, option2, option3 });
         _currentUser.TenantId.Returns(_tenantId);
         GrantDefinitionPermissions();
 
         var command = new UpdateCustomFieldCommand(
-            _idEncryption.Encrypt(customField.Id), "Label", null, null, null, true, "New1", 0, true);
+            _idEncryption.Encrypt(customField.Id),
+            "Label",
+            null,
+            null,
+            null,
+            true,
+            "New1",
+            0,
+            true
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -550,8 +640,16 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         option2.Status.Should().Be(FieldOptionStatus.Deactivated);
         option3.Status.Should().Be(FieldOptionStatus.Deactivated);
         _fieldOptions.Received(1).Update(option1);
-        _fieldOptions.Received(1).Update(Arg.Is<FieldOption>(o => o == option2 && o.Status == FieldOptionStatus.Deactivated));
-        _fieldOptions.Received(1).Update(Arg.Is<FieldOption>(o => o == option3 && o.Status == FieldOptionStatus.Deactivated));
+        _fieldOptions
+            .Received(1)
+            .Update(
+                Arg.Is<FieldOption>(o => o == option2 && o.Status == FieldOptionStatus.Deactivated)
+            );
+        _fieldOptions
+            .Received(1)
+            .Update(
+                Arg.Is<FieldOption>(o => o == option3 && o.Status == FieldOptionStatus.Deactivated)
+            );
         _fieldOptions.DidNotReceiveWithAnyArgs().DeleteRange(default!);
         await _fieldOptions.DidNotReceiveWithAnyArgs().AddRangeAsync(default!, default);
     }
@@ -635,24 +733,48 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
         _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
         _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
-        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVersion> { version });
         _currentUser.TenantId.Returns(_tenantId);
         GrantDefinitionPermissions();
 
         // Step 1: shrink 3 options down to 1. Existing = all 3, all Active.
-        _fieldOptions.GetByVersionIdsAsync(
-            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(version.Id)), Arg.Any<CancellationToken>())
+        _fieldOptions
+            .GetByVersionIdsAsync(
+                Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(version.Id)),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldOption> { option1, option2, option3 });
 
         var shrinkCommand = new UpdateCustomFieldCommand(
-            _idEncryption.Encrypt(customField.Id), "Label", null, null, null, true, "New1", 0, true);
+            _idEncryption.Encrypt(customField.Id),
+            "Label",
+            null,
+            null,
+            null,
+            true,
+            "New1",
+            0,
+            true
+        );
 
         var shrinkResult = await _handler.Handle(shrinkCommand, CancellationToken.None);
 
         shrinkResult.IsSuccess.Should().BeTrue();
-        _fieldOptions.Received(1).Update(Arg.Is<FieldOption>(o => o == option2 && o.Status == FieldOptionStatus.Deactivated));
-        _fieldOptions.Received(1).Update(Arg.Is<FieldOption>(o => o == option3 && o.Status == FieldOptionStatus.Deactivated));
+        _fieldOptions
+            .Received(1)
+            .Update(
+                Arg.Is<FieldOption>(o => o == option2 && o.Status == FieldOptionStatus.Deactivated)
+            );
+        _fieldOptions
+            .Received(1)
+            .Update(
+                Arg.Is<FieldOption>(o => o == option3 && o.Status == FieldOptionStatus.Deactivated)
+            );
         _fieldOptions.DidNotReceiveWithAnyArgs().DeleteRange(default!);
         option2.Status.Should().Be(FieldOptionStatus.Deactivated);
         option3.Status.Should().Be(FieldOptionStatus.Deactivated);
@@ -666,12 +788,24 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         // "existing options this time" the real repository would return,
         // since Deactivated rows are NOT IsDeleted and stay visible.
         _fieldOptions.ClearReceivedCalls();
-        _fieldOptions.GetByVersionIdsAsync(
-            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(version.Id)), Arg.Any<CancellationToken>())
+        _fieldOptions
+            .GetByVersionIdsAsync(
+                Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(version.Id)),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldOption> { option1, option2, option3 });
 
         var growCommand = new UpdateCustomFieldCommand(
-            _idEncryption.Encrypt(customField.Id), "Label", null, null, null, true, "New1\nNew2\nNew3", 0, true);
+            _idEncryption.Encrypt(customField.Id),
+            "Label",
+            null,
+            null,
+            null,
+            true,
+            "New1\nNew2\nNew3",
+            0,
+            true
+        );
 
         var growResult = await _handler.Handle(growCommand, CancellationToken.None);
 
@@ -741,22 +875,44 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
         _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
         _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
-        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVersion> { version });
-        _fieldOptions.GetByVersionIdsAsync(
-            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(version.Id)), Arg.Any<CancellationToken>())
+        _fieldOptions
+            .GetByVersionIdsAsync(
+                Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(version.Id)),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldOption> { staleOption });
         _currentUser.TenantId.Returns(_tenantId);
         GrantDefinitionPermissions();
 
         var command = new UpdateCustomFieldCommand(
-            _idEncryption.Encrypt(customField.Id), "Shirt Size", null, null, null, false, null, 0, true);
+            _idEncryption.Encrypt(customField.Id),
+            "Shirt Size",
+            null,
+            null,
+            null,
+            false,
+            null,
+            0,
+            true
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         staleOption.Status.Should().Be(FieldOptionStatus.Deactivated);
-        _fieldOptions.Received(1).Update(Arg.Is<FieldOption>(o => o == staleOption && o.Status == FieldOptionStatus.Deactivated));
+        _fieldOptions
+            .Received(1)
+            .Update(
+                Arg.Is<FieldOption>(o =>
+                    o == staleOption && o.Status == FieldOptionStatus.Deactivated
+                )
+            );
         _fieldOptions.DidNotReceiveWithAnyArgs().DeleteRange(default!);
         await _fieldOptions.DidNotReceiveWithAnyArgs().AddRangeAsync(default!, default);
     }
@@ -802,15 +958,32 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
         _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
         _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
-        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVersion> { version });
-        _fieldOptions.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldOptions
+            .GetByVersionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldOption>());
         _currentUser.TenantId.Returns(_tenantId);
         GrantDefinitionPermissions();
 
         var command = new UpdateCustomFieldCommand(
-            _idEncryption.Encrypt(customField.Id), "New Label", null, "New placeholder", "نص جديد", false, null, 0, true);
+            _idEncryption.Encrypt(customField.Id),
+            "New Label",
+            null,
+            "New placeholder",
+            "نص جديد",
+            false,
+            null,
+            0,
+            true
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -835,12 +1008,23 @@ public sealed class UpdateCustomFieldCommandHandlerTests
 
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
         _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
-        _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns((FieldDefinition?)null);
+        _fieldDefinitions
+            .GetByIdAsync(customField.Id, Arg.Any<CancellationToken>())
+            .Returns((FieldDefinition?)null);
         _currentUser.TenantId.Returns(_tenantId);
         GrantDefinitionPermissions();
 
         var command = new UpdateCustomFieldCommand(
-            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 0, true);
+            _idEncryption.Encrypt(customField.Id),
+            "New Label",
+            null,
+            null,
+            null,
+            false,
+            null,
+            0,
+            true
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -891,13 +1075,26 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
         _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
         _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
-        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVersion> { draftVersion });
         _currentUser.TenantId.Returns(_tenantId);
         GrantDefinitionPermissions();
 
         var command = new UpdateCustomFieldCommand(
-            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 0, true);
+            _idEncryption.Encrypt(customField.Id),
+            "New Label",
+            null,
+            null,
+            null,
+            false,
+            null,
+            0,
+            true
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -955,13 +1152,26 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
         _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
         _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
-        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVersion> { publishedVersion, draftVersion });
         _currentUser.TenantId.Returns(_tenantId);
         GrantDefinitionPermissions();
 
         var command = new UpdateCustomFieldCommand(
-            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 0, true);
+            _idEncryption.Encrypt(customField.Id),
+            "New Label",
+            null,
+            null,
+            null,
+            false,
+            null,
+            0,
+            true
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -1022,15 +1232,32 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
         // Returned out of VersionNumber order on purpose -- the handler must
         // sort, not trust caller ordering or take the first element.
-        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVersion> { olderVersion, newerVersion });
-        _fieldOptions.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldOptions
+            .GetByVersionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldOption>());
         _currentUser.TenantId.Returns(_tenantId);
         GrantDefinitionPermissions();
 
         var command = new UpdateCustomFieldCommand(
-            _idEncryption.Encrypt(customField.Id), "New Label", null, "Updated placeholder", null, false, null, 0, true);
+            _idEncryption.Encrypt(customField.Id),
+            "New Label",
+            null,
+            "Updated placeholder",
+            null,
+            false,
+            null,
+            0,
+            true
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -1039,9 +1266,14 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         olderVersion.PlaceholderEn.Should().Be("Older"); // untouched
         _fieldVersions.Received(1).Update(newerVersion);
         _fieldVersions.DidNotReceive().Update(olderVersion);
-        await _fieldOptions.Received(1).GetByVersionIdsAsync(
-            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(newerVersion.Id) && !ids.Contains(olderVersion.Id)),
-            Arg.Any<CancellationToken>());
+        await _fieldOptions
+            .Received(1)
+            .GetByVersionIdsAsync(
+                Arg.Is<IReadOnlyCollection<Guid>>(ids =>
+                    ids.Contains(newerVersion.Id) && !ids.Contains(olderVersion.Id)
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     // Wave 5 row 5.2: FieldGroupId lives ONLY on the FieldDefinition twin. Update uses
@@ -1071,12 +1303,21 @@ public sealed class UpdateCustomFieldCommandHandlerTests
             Status = FieldDefinitionStatus.Published,
         };
         var groupId = Guid.NewGuid();
-        var group = new FieldGroup { Id = groupId, TenantId = _tenantId, EntityTypeKey = "party.person" };
+        var group = new FieldGroup
+        {
+            Id = groupId,
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+        };
 
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
         _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
         _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
-        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVersion>());
         _currentUser.TenantId.Returns(_tenantId);
         GrantDefinitionPermissions();
@@ -1084,8 +1325,17 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _fieldGroups.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(group);
 
         var command = new UpdateCustomFieldCommand(
-            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 5, false,
-            FieldGroupId: "encrypted-group-id");
+            _idEncryption.Encrypt(customField.Id),
+            "New Label",
+            null,
+            null,
+            null,
+            false,
+            null,
+            5,
+            false,
+            FieldGroupId: "encrypted-group-id"
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -1121,13 +1371,26 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
         _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
         _fieldDefinitions.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(twin);
-        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVersion>());
         _currentUser.TenantId.Returns(_tenantId);
         GrantDefinitionPermissions();
 
         var command = new UpdateCustomFieldCommand(
-            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 5, false);
+            _idEncryption.Encrypt(customField.Id),
+            "New Label",
+            null,
+            null,
+            null,
+            false,
+            null,
+            5,
+            false
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -1148,7 +1411,12 @@ public sealed class UpdateCustomFieldCommandHandlerTests
             ValueType = CustomFieldValueType.Text,
         };
         var groupId = Guid.NewGuid();
-        var otherTenantGroup = new FieldGroup { Id = groupId, TenantId = Guid.NewGuid(), EntityTypeKey = "party.person" };
+        var otherTenantGroup = new FieldGroup
+        {
+            Id = groupId,
+            TenantId = Guid.NewGuid(),
+            EntityTypeKey = "party.person",
+        };
 
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
         _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
@@ -1159,8 +1427,17 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var command = new UpdateCustomFieldCommand(
-            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 5, false,
-            FieldGroupId: "encrypted-group-id");
+            _idEncryption.Encrypt(customField.Id),
+            "New Label",
+            null,
+            null,
+            null,
+            false,
+            null,
+            5,
+            false,
+            FieldGroupId: "encrypted-group-id"
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -1182,7 +1459,12 @@ public sealed class UpdateCustomFieldCommandHandlerTests
             ValueType = CustomFieldValueType.Text,
         };
         var groupId = Guid.NewGuid();
-        var wrongTypeGroup = new FieldGroup { Id = groupId, TenantId = _tenantId, EntityTypeKey = "party.organization" };
+        var wrongTypeGroup = new FieldGroup
+        {
+            Id = groupId,
+            TenantId = _tenantId,
+            EntityTypeKey = "party.organization",
+        };
 
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
         _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
@@ -1192,8 +1474,17 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _fieldGroups.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(wrongTypeGroup);
 
         var command = new UpdateCustomFieldCommand(
-            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 5, false,
-            FieldGroupId: "encrypted-group-id");
+            _idEncryption.Encrypt(customField.Id),
+            "New Label",
+            null,
+            null,
+            null,
+            false,
+            null,
+            5,
+            false,
+            FieldGroupId: "encrypted-group-id"
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -1223,7 +1514,12 @@ public sealed class UpdateCustomFieldCommandHandlerTests
             ValueType = CustomFieldValueType.Text,
         };
         var groupId = Guid.NewGuid();
-        var group = new FieldGroup { Id = groupId, TenantId = _tenantId, EntityTypeKey = "party.person" };
+        var group = new FieldGroup
+        {
+            Id = groupId,
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+        };
 
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
         _repository.GetByIdAsync(customField.Id, Arg.Any<CancellationToken>()).Returns(customField);
@@ -1234,8 +1530,17 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         // No twin configured -- GetByIdAsync on _fieldDefinitions returns null (NSubstitute default).
 
         var command = new UpdateCustomFieldCommand(
-            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 5, false,
-            FieldGroupId: "encrypted-group-id");
+            _idEncryption.Encrypt(customField.Id),
+            "New Label",
+            null,
+            null,
+            null,
+            false,
+            null,
+            5,
+            false,
+            FieldGroupId: "encrypted-group-id"
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -1270,7 +1575,16 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         // No twin configured, and no FieldGroupId supplied.
 
         var command = new UpdateCustomFieldCommand(
-            _idEncryption.Encrypt(customField.Id), "New Label", null, null, null, false, null, 5, false);
+            _idEncryption.Encrypt(customField.Id),
+            "New Label",
+            null,
+            null,
+            null,
+            false,
+            null,
+            5,
+            false
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -1287,16 +1601,17 @@ public sealed class UpdateCustomFieldCommandHandlerTests
     // unsavable-record combination reachable by restricting the field first and marking
     // it required on a later edit.
 
-    private Entity ExistingField(bool required = false) => new()
-    {
-        Id = Guid.NewGuid(),
-        TenantId = _tenantId,
-        EntityTypeKey = "party.person",
-        Key = "shirt_size",
-        LabelEn = "Old Label",
-        ValueType = CustomFieldValueType.Text,
-        IsRequired = required,
-    };
+    private Entity ExistingField(bool required = false) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            EntityTypeKey = "party.person",
+            Key = "shirt_size",
+            LabelEn = "Old Label",
+            ValueType = CustomFieldValueType.Text,
+            IsRequired = required,
+        };
 
     [Fact]
     public async Task Handle_ShouldReject_WhenTheEditWouldMakeTheFieldRequiredAndItIsAlreadyRestrictedElsewhere()
@@ -1306,13 +1621,26 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _repository.GetByIdAsync(existing.Id, Arg.Any<CancellationToken>()).Returns(existing);
         _currentUser.TenantId.Returns(_tenantId);
         GrantDefinitionPermissions();
-        _entityTypes.Get("party.person")
-            .Returns(new EntityTypeItem("party.person", "PartyKernel", "Person", "شخص", "party-people"));
-        _fieldRestrictions.GetFieldsRestrictedByAnyoneAsync("party-people", Arg.Any<CancellationToken>())
+        _entityTypes
+            .Get("party.person")
+            .Returns(
+                new EntityTypeItem("party.person", "PartyKernel", "Person", "شخص", "party-people")
+            );
+        _fieldRestrictions
+            .GetFieldsRestrictedByAnyoneAsync("party-people", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "shirt_size" });
 
         var command = new UpdateCustomFieldCommand(
-            _idEncryption.Encrypt(existing.Id), "New Label", null, null, null, true, null, 5, false);
+            _idEncryption.Encrypt(existing.Id),
+            "New Label",
+            null,
+            null,
+            null,
+            true,
+            null,
+            5,
+            false
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -1332,13 +1660,26 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _repository.GetByIdAsync(existing.Id, Arg.Any<CancellationToken>()).Returns(existing);
         _currentUser.TenantId.Returns(_tenantId);
         GrantDefinitionPermissions();
-        _entityTypes.Get("party.person")
-            .Returns(new EntityTypeItem("party.person", "PartyKernel", "Person", "شخص", "party-people"));
-        _fieldRestrictions.GetFieldsRestrictedByAnyoneAsync("party-people", Arg.Any<CancellationToken>())
+        _entityTypes
+            .Get("party.person")
+            .Returns(
+                new EntityTypeItem("party.person", "PartyKernel", "Person", "شخص", "party-people")
+            );
+        _fieldRestrictions
+            .GetFieldsRestrictedByAnyoneAsync("party-people", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "some_other_field" });
 
         var command = new UpdateCustomFieldCommand(
-            _idEncryption.Encrypt(existing.Id), "New Label", null, null, null, true, null, 5, false);
+            _idEncryption.Encrypt(existing.Id),
+            "New Label",
+            null,
+            null,
+            null,
+            true,
+            null,
+            5,
+            false
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -1356,12 +1697,22 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         GrantDefinitionPermissions();
 
         var command = new UpdateCustomFieldCommand(
-            _idEncryption.Encrypt(existing.Id), "New Label", null, null, null, false, null, 5, false);
+            _idEncryption.Encrypt(existing.Id),
+            "New Label",
+            null,
+            null,
+            null,
+            false,
+            null,
+            5,
+            false
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await _fieldRestrictions.DidNotReceiveWithAnyArgs()
+        await _fieldRestrictions
+            .DidNotReceiveWithAnyArgs()
             .GetFieldsRestrictedByAnyoneAsync(default!, default);
     }
 
@@ -1376,12 +1727,22 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _entityTypes.Get("party.person").Returns((EntityTypeItem?)null);
 
         var command = new UpdateCustomFieldCommand(
-            _idEncryption.Encrypt(existing.Id), "New Label", null, null, null, true, null, 5, false);
+            _idEncryption.Encrypt(existing.Id),
+            "New Label",
+            null,
+            null,
+            null,
+            true,
+            null,
+            5,
+            false
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await _fieldRestrictions.DidNotReceiveWithAnyArgs()
+        await _fieldRestrictions
+            .DidNotReceiveWithAnyArgs()
             .GetFieldsRestrictedByAnyoneAsync(default!, default);
     }
 
@@ -1391,9 +1752,15 @@ public sealed class UpdateCustomFieldCommandHandlerTests
     // is what Tier 1's own R6 comment says about its pair. Slice 5 refuses creating a rule that
     // conflicts with a field's flags; these refuse changing the flags to conflict with a rule.
 
-    private static readonly Guid ReverseFieldId = Guid.Parse("ffffffff-0000-0000-0000-000000000001");
+    private static readonly Guid ReverseFieldId = Guid.Parse(
+        "ffffffff-0000-0000-0000-000000000001"
+    );
 
-    private Entity ArrangeField(bool isRequired = false, bool isActive = true, string key = "reason")
+    private Entity ArrangeField(
+        bool isRequired = false,
+        bool isActive = true,
+        string key = "reason"
+    )
     {
         var field = new Entity
         {
@@ -1408,7 +1775,8 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         };
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(field.Id);
         _repository.GetByIdAsync(field.Id, Arg.Any<CancellationToken>()).Returns(field);
-        _repository.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+        _repository
+            .GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
             .Returns(new List<Entity> { field });
         _currentUser.TenantId.Returns(_tenantId);
         GrantDefinitionPermissions();
@@ -1416,16 +1784,24 @@ public sealed class UpdateCustomFieldCommandHandlerTests
     }
 
     private void ArrangeRules(params (string Target, string Operand)[] rules) =>
-        _visibilityRules.LoadAsync(
+        _visibilityRules
+            .LoadAsync(
                 Arg.Any<IReadOnlyList<Entity>>(),
                 Arg.Any<IReadOnlyDictionary<Guid, FieldVersion>?>(),
-                Arg.Any<CancellationToken>())
-            .Returns(rules.Select(r => new FieldVisibilityRuleInput(
-                r.Target,
-                "{\"version\":1,\"visibleWhen\":{\"fieldKey\":\"" + r.Operand
-                    + "\",\"operator\":\"equals\",\"value\":\"x\"}}",
-                0,
-                Guid.NewGuid())).ToList());
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                rules
+                    .Select(r => new FieldVisibilityRuleInput(
+                        r.Target,
+                        "{\"version\":1,\"visibleWhen\":{\"fieldKey\":\""
+                            + r.Operand
+                            + "\",\"operator\":\"equals\",\"value\":\"x\"}}",
+                        0,
+                        Guid.NewGuid()
+                    ))
+                    .ToList()
+            );
 
     private UpdateCustomFieldCommand ReverseCommand(bool isRequired, bool isActive) =>
         new("enc", "Reason", null, null, null, isRequired, null, 0, isActive);
@@ -1439,7 +1815,10 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         var field = ArrangeField(isRequired: false);
         ArrangeRules((Target: "reason", Operand: "status"));
 
-        var result = await _handler.Handle(ReverseCommand(isRequired: true, isActive: true), CancellationToken.None);
+        var result = await _handler.Handle(
+            ReverseCommand(isRequired: true, isActive: true),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error!.Type.Should().Be(ErrorType.Validation);
@@ -1453,7 +1832,10 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         ArrangeField(isRequired: false);
         ArrangeRules((Target: "other_field", Operand: "status"));
 
-        var result = await _handler.Handle(ReverseCommand(isRequired: true, isActive: true), CancellationToken.None);
+        var result = await _handler.Handle(
+            ReverseCommand(isRequired: true, isActive: true),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -1471,7 +1853,9 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         ArrangeRules((Target: "reason", Operand: "status"));
 
         var result = await _handler.Handle(
-            ReverseCommand(isRequired: false, isActive: false), CancellationToken.None);
+            ReverseCommand(isRequired: false, isActive: false),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         field.IsActive.Should().BeTrue();
@@ -1484,7 +1868,9 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         ArrangeRules((Target: "reason", Operand: "region"));
 
         var result = await _handler.Handle(
-            ReverseCommand(isRequired: false, isActive: false), CancellationToken.None);
+            ReverseCommand(isRequired: false, isActive: false),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -1498,22 +1884,40 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         ArrangeField(isRequired: true, isActive: true);
 
         var result = await _handler.Handle(
-            ReverseCommand(isRequired: true, isActive: true), CancellationToken.None);
+            ReverseCommand(isRequired: true, isActive: true),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
-        await _visibilityRules.DidNotReceive().LoadAsync(
-            Arg.Any<IReadOnlyList<Entity>>(),
-            Arg.Any<IReadOnlyDictionary<Guid, FieldVersion>?>(),
-            Arg.Any<CancellationToken>());
+        await _visibilityRules
+            .DidNotReceive()
+            .LoadAsync(
+                Arg.Any<IReadOnlyList<Entity>>(),
+                Arg.Any<IReadOnlyDictionary<Guid, FieldVersion>?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
-
 
     // -- Wave 6 ruling R10: the classification write path ---------------------------------------
 
     private static UpdateCustomFieldCommand ClassificationCommand(
-        string encryptedId, FieldSensitivity sensitivity, bool isExportable) =>
-        new(encryptedId, "Label", null, null, null, false, null, 0, true,
-            Sensitivity: sensitivity, IsExportable: isExportable);
+        string encryptedId,
+        FieldSensitivity sensitivity,
+        bool isExportable
+    ) =>
+        new(
+            encryptedId,
+            "Label",
+            null,
+            null,
+            null,
+            false,
+            null,
+            0,
+            true,
+            Sensitivity: sensitivity,
+            IsExportable: isExportable
+        );
 
     [Fact]
     public async Task Handle_ShouldPersistTheRequestedClassificationOnTheLiveRow()
@@ -1535,7 +1939,9 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         GrantDefinitionPermissions();
 
         var result = await _handler.Handle(
-            ClassificationCommand("enc", FieldSensitivity.Restricted, false), CancellationToken.None);
+            ClassificationCommand("enc", FieldSensitivity.Restricted, false),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         entity.Sensitivity.Should().Be(FieldSensitivity.Restricted);
@@ -1574,7 +1980,9 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         GrantDefinitionPermissions();
 
         var result = await _handler.Handle(
-            ClassificationCommand("enc", FieldSensitivity.Confidential, false), CancellationToken.None);
+            ClassificationCommand("enc", FieldSensitivity.Confidential, false),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         twin.Sensitivity.Should().Be(FieldSensitivity.Confidential);
@@ -1605,7 +2013,9 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         GrantDefinitionPermissions();
 
         await _handler.Handle(
-            ClassificationCommand("enc", FieldSensitivity.None, true), CancellationToken.None);
+            ClassificationCommand("enc", FieldSensitivity.None, true),
+            CancellationToken.None
+        );
 
         entity.Sensitivity.Should().Be(FieldSensitivity.None);
         entity.IsExportable.Should().BeTrue();
@@ -1632,5 +2042,4 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
     }
-
 }

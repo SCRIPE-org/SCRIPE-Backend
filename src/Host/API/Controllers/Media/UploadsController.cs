@@ -1,4 +1,4 @@
-﻿using API.Extensions;
+using API.Extensions;
 using Asp.Versioning;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
@@ -6,8 +6,10 @@ using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
+using Media.Application.Abstractions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -63,6 +65,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/uploads")]
 [Authorize]
 [BelongsToModule("Media")]
+[EnableRateLimiting("per-user")]
 public class UploadsController : ControllerBase
 {
     private readonly IUploadService _uploadService;
@@ -73,6 +76,8 @@ public class UploadsController : ControllerBase
     private readonly IEntityExistenceRegistry _existence;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly IFeatureChecker? _featureChecker;
+    private readonly IMediaStorageUsageReader? _storageUsageReader;
 
     private static readonly HashSet<string> AllowedImageExtensions = new(
         StringComparer.OrdinalIgnoreCase
@@ -108,7 +113,10 @@ public class UploadsController : ControllerBase
         IEntityTypeRegistry entityTypes,
         IEntityExistenceRegistry existence,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        IFeatureChecker? featureChecker = null,
+        IMediaStorageUsageReader? storageUsageReader = null
+    )
     {
         _uploadService = uploadService;
         _fileService = fileService;
@@ -118,6 +126,8 @@ public class UploadsController : ControllerBase
         _existence = existence;
         _idEncryption = idEncryption;
         _l = localizer;
+        _featureChecker = featureChecker;
+        _storageUsageReader = storageUsageReader;
     }
 
     /// <summary>
@@ -134,6 +144,7 @@ public class UploadsController : ControllerBase
     /// </summary>
     [HttpPost("image")]
     [AdminOnly]
+    [PermissionRequired("medias.create")]
     [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(MediaUploadResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -144,22 +155,24 @@ public class UploadsController : ControllerBase
     public async Task<IActionResult> UploadImage(
         IFormFile file,
         [FromForm] MediaUploadOwnerForm? owner,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (file == null || file.Length == 0)
-            return BadRequest(new { error = "No file provided." });
+            return this.BadRequestError("No file provided.");
 
         if (file.Length > MaxImageSize)
-            return BadRequest(new { error = "File exceeds 2 MB limit." });
+            return this.BadRequestError("File exceeds 2 MB limit.");
 
         var ext = Path.GetExtension(file.FileName);
         if (!AllowedImageExtensions.Contains(ext))
-            return BadRequest(
-                new
-                {
-                    error = $"File type '{ext}' is not allowed. Allowed: {string.Join(", ", AllowedImageExtensions)}",
-                }
+            return this.BadRequestError(
+                $"File type '{ext}' is not allowed. Allowed: {string.Join(", ", AllowedImageExtensions)}"
             );
+
+        var quotaFailure = await CheckMediaFeatureAndQuotaAsync(file.Length, ct);
+        if (quotaFailure is not null)
+            return quotaFailure;
 
         // Resolved BEFORE a single byte is written. An owner pair naming a record
         // this caller may not write to must not leave a file on disk it can then
@@ -195,8 +208,10 @@ public class UploadsController : ControllerBase
                 StoragePath: url,
                 PublicUrl: url,
                 TenantId: _currentUser.EffectiveTenantId,
-                Owner: resolvedOwner.Owner),
-            ct);
+                Owner: resolvedOwner.Owner
+            ),
+            ct
+        );
 
         return Ok(new MediaUploadResult(url));
     }
@@ -217,6 +232,7 @@ public class UploadsController : ControllerBase
     /// </summary>
     [HttpPost("video")]
     [AdminOnly]
+    [PermissionRequired("medias.create")]
     [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(MediaUploadResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -227,22 +243,24 @@ public class UploadsController : ControllerBase
     public async Task<IActionResult> UploadVideo(
         IFormFile file,
         [FromForm] MediaUploadOwnerForm? owner,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (file == null || file.Length == 0)
-            return BadRequest(new { error = "No file provided." });
+            return this.BadRequestError("No file provided.");
 
         if (file.Length > MaxVideoSize)
-            return BadRequest(new { error = "File exceeds 50 MB limit." });
+            return this.BadRequestError("File exceeds 50 MB limit.");
 
         var ext = Path.GetExtension(file.FileName);
         if (!AllowedVideoExtensions.Contains(ext))
-            return BadRequest(
-                new
-                {
-                    error = $"File type '{ext}' is not allowed. Allowed: {string.Join(", ", AllowedVideoExtensions)}",
-                }
+            return this.BadRequestError(
+                $"File type '{ext}' is not allowed. Allowed: {string.Join(", ", AllowedVideoExtensions)}"
             );
+
+        var quotaFailure = await CheckMediaFeatureAndQuotaAsync(file.Length, ct);
+        if (quotaFailure is not null)
+            return quotaFailure;
 
         // Before the storage write — see UploadImage.
         var resolvedOwner = await ResolveUploadOwnerAsync(owner, ct);
@@ -263,8 +281,10 @@ public class UploadsController : ControllerBase
                 StoragePath: url,
                 PublicUrl: url,
                 TenantId: _currentUser.EffectiveTenantId,
-                Owner: resolvedOwner.Owner),
-            ct);
+                Owner: resolvedOwner.Owner
+            ),
+            ct
+        );
 
         return Ok(new MediaUploadResult(url));
     }
@@ -274,7 +294,10 @@ public class UploadsController : ControllerBase
     /// a deliberate absence) or the response that refuses the request. Exactly one
     /// of the two is ever non-null, and a caller checks <see cref="Failure"/> first.
     /// </summary>
-    private readonly record struct ResolvedUploadOwner(MediaFileOwner? Owner, IActionResult? Failure);
+    private readonly record struct ResolvedUploadOwner(
+        MediaFileOwner? Owner,
+        IActionResult? Failure
+    );
 
     /// <summary>
     /// Turns the two wire fields into ONE validated <see cref="MediaFileOwner"/>,
@@ -322,7 +345,8 @@ public class UploadsController : ControllerBase
     /// </summary>
     private async Task<ResolvedUploadOwner> ResolveUploadOwnerAsync(
         MediaUploadOwnerForm? form,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         // No owner pair at all: a library-style asset. Every caller that existed
         // before the pair did lands here, and lands here with no extra query, no
@@ -346,15 +370,19 @@ public class UploadsController : ControllerBase
                 : "ownerEntityId";
             return new ResolvedUploadOwner(
                 null,
-                BadRequest(new { error = _l["validation.required", new { field = missingField }] }));
+                this.BadRequestError(_l["validation.required", new { field = missingField }])
+            );
         }
 
         var entityType = _entityTypes.Get(form.OwnerEntityTypeKey!);
         if (entityType is null)
         {
-            return Refuse(Error.Validation(
-                ErrorCodes.InvalidFormat,
-                _l["customFields.unknownEntityType", new { key = form.OwnerEntityTypeKey! }]));
+            return Refuse(
+                Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    _l["customFields.unknownEntityType", new { key = form.OwnerEntityTypeKey! }]
+                )
+            );
         }
 
         if (!_currentUser.HasPermission($"{entityType.PermissionResource}.update"))
@@ -365,18 +393,31 @@ public class UploadsController : ControllerBase
         var decrypted = _idEncryption.TryDecrypt(form.OwnerEntityId!);
         if (decrypted is null || decrypted == Guid.Empty)
         {
-            return Refuse(Error.NotFound(ErrorCodes.InvalidId, _l["customFields.values.invalidOwnerId"]));
+            return Refuse(
+                Error.NotFound(ErrorCodes.InvalidId, _l["customFields.values.invalidOwnerId"])
+            );
         }
 
         var ownerId = decrypted.Value;
-        if (!await _existence.ExistsAsync(entityType.Key, ownerId, _currentUser.EffectiveTenantId, ct))
+        if (
+            !await _existence.ExistsAsync(
+                entityType.Key,
+                ownerId,
+                _currentUser.EffectiveTenantId,
+                ct
+            )
+        )
         {
-            var entityDisplayName = _currentUser.Language == "ar" && !string.IsNullOrEmpty(entityType.DisplayNameAr)
-                ? entityType.DisplayNameAr
-                : entityType.DisplayNameEn;
-            return Refuse(Error.NotFound(
-                ErrorCodes.NotFound,
-                _l["customFields.values.recordNotFound", new { entityType = entityDisplayName }]));
+            var entityDisplayName =
+                _currentUser.Language == "ar" && !string.IsNullOrEmpty(entityType.DisplayNameAr)
+                    ? entityType.DisplayNameAr
+                    : entityType.DisplayNameEn;
+            return Refuse(
+                Error.NotFound(
+                    ErrorCodes.NotFound,
+                    _l["customFields.values.recordNotFound", new { entityType = entityDisplayName }]
+                )
+            );
         }
 
         return new ResolvedUploadOwner(new MediaFileOwner(entityType.Key, ownerId), null);
@@ -384,48 +425,131 @@ public class UploadsController : ControllerBase
         ResolvedUploadOwner Refuse(Error error) => new(null, this.ErrorResult(error));
     }
 
+    private async Task<IActionResult?> CheckMediaFeatureAndQuotaAsync(
+        long fileSize,
+        CancellationToken ct
+    )
+    {
+        if (_featureChecker is null || !_currentUser.EffectiveTenantId.HasValue)
+            return null;
+
+        var tenantId = _currentUser.EffectiveTenantId.Value;
+        if (!await _featureChecker.IsEnabledAsync(tenantId, "Media.Enabled", ct))
+        {
+            return this.ErrorResult(
+                Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    "Media module is not enabled for this tenant."
+                )
+            );
+        }
+
+        const long bytesPerMb = 1024L * 1024L;
+        var maxFileSizeMb = await _featureChecker.GetLimitAsync(
+            tenantId,
+            "Media.MaxFileSizeMB",
+            ct
+        );
+        if (maxFileSizeMb >= 0 && fileSize > maxFileSizeMb * bytesPerMb)
+        {
+            return this.ErrorResult(
+                Error.Validation(
+                    ErrorCodes.FileTooLarge,
+                    $"The file exceeds the edition limit of {maxFileSizeMb} MB."
+                )
+            );
+        }
+
+        if (_storageUsageReader is not null)
+        {
+            var maxStorageMb = await _featureChecker.GetLimitAsync(
+                tenantId,
+                "Media.MaxStorageMB",
+                ct
+            );
+            if (maxStorageMb >= 0)
+            {
+                var usedBytes = await _storageUsageReader.GetUsedStorageBytesAsync(tenantId, ct);
+                if (usedBytes > maxStorageMb * bytesPerMb - fileSize)
+                {
+                    return this.ErrorResult(
+                        Error.Validation(
+                            ErrorCodes.QuotaExceeded,
+                            $"The upload would exceed the edition storage limit of {maxStorageMb} MB."
+                        )
+                    );
+                }
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>
     /// Initialize a new file upload session
     /// </summary>
     [HttpPost("init")]
+    [AdminOnly]
+    [PermissionRequired("medias.create")]
+    [RequestSizeLimit(10_000_000)]
     public async Task<IActionResult> InitializeUpload([FromBody] InitUploadRequest request)
     {
-        // Scheme determines file category (image, video, document, etc.)
-        // If not provided, default to "document"
         var category = string.IsNullOrEmpty(request.Scheme) ? "document" : request.Scheme;
 
-        var uploadId = await _uploadService.InitializeUploadAsync(
-            request.FileName,
-            request.FileSize,
-            category
-        );
+        try
+        {
+            var uploadId = await _uploadService.InitializeUploadAsync(
+                request.FileName,
+                request.FileSize,
+                category
+            );
 
-        return Ok(new { uploadId });
+            return Ok(new { uploadId });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return this.BadRequestError(ex.Message);
+        }
+        catch (ArgumentException ex)
+        {
+            return this.BadRequestError(ex.Message);
+        }
     }
 
     /// <summary>
     /// Upload a file chunk
     /// </summary>
     [HttpPost("{uploadId}/chunk")]
+    [AdminOnly]
+    [PermissionRequired("medias.create")]
     [Consumes("multipart/form-data")]
+    [RequestSizeLimit(10_000_000)]
     public async Task<IActionResult> UploadChunk(
         string uploadId,
         [FromForm] UploadChunkRequest request
     )
     {
         if (request.Chunk == null || request.Chunk.Length == 0)
-            return BadRequest("Invalid chunk");
+            return this.BadRequestError("Invalid chunk");
 
-        using var stream = request.Chunk.OpenReadStream();
-        await _uploadService.UploadChunkAsync(uploadId, stream, request.Offset);
-
-        return Ok();
+        try
+        {
+            using var stream = request.Chunk.OpenReadStream();
+            await _uploadService.UploadChunkAsync(uploadId, stream, request.Offset);
+            return Ok();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return this.BadRequestError(ex.Message);
+        }
     }
 
     /// <summary>
     /// Get upload status
     /// </summary>
     [HttpGet("{uploadId}")]
+    [AdminOnly]
+    [PermissionRequired("medias.create")]
     public async Task<IActionResult> GetStatus(string uploadId)
     {
         var status = await _uploadService.GetUploadStatusAsync(uploadId);

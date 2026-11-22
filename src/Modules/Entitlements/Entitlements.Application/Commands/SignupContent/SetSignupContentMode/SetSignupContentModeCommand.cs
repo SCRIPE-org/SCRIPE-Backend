@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.SignupContent.SetSignupContentMode;
 
@@ -9,4 +10,8 @@ namespace Entitlements.Application.Commands.SignupContent.SetSignupContentMode;
 public sealed record SetSignupContentModeCommand(
     /// <summary>"Seeded" or "Live"</summary>
     string Mode
-) : ICommand;
+) : ICommand, IIdempotentCommand
+{
+    public byte[]? RowVersion { get; set; }
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

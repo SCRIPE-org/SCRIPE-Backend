@@ -45,7 +45,8 @@ public sealed class UpdateOptionSetVersionCommandHandler
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _sets = sets;
         _versions = versions;
@@ -63,13 +64,17 @@ public sealed class UpdateOptionSetVersionCommandHandler
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity(OptionSetRefusals.VersionEntity) }]);
+                _l["entity.invalidId", new { entity = _l.Entity(OptionSetRefusals.VersionEntity) }]
+            );
         }
 
         var version = await _versions.GetByIdAsync(decrypted.Value, ct);
         if (version is null || version.IsDeleted)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.VersionEntity));
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l.NotFound(OptionSetRefusals.VersionEntity)
+            );
         }
 
         // Ownership guard on the VERSION's own denormalized tenant, before the parent set is read --
@@ -78,12 +83,18 @@ public sealed class UpdateOptionSetVersionCommandHandler
         {
             if (version.TenantId != _currentUser.TenantId)
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.VersionEntity));
+                return Error.NotFound(
+                    ErrorCodes.NotFound,
+                    _l.NotFound(OptionSetRefusals.VersionEntity)
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.VersionEntity));
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l.NotFound(OptionSetRefusals.VersionEntity)
+            );
         }
 
         var set = await _sets.GetByIdAsync(version.OptionSetId, ct);
@@ -105,7 +116,11 @@ public sealed class UpdateOptionSetVersionCommandHandler
             // version instead -- that is the whole reason a version chain exists.
             return Error.Conflict(
                 ErrorCodes.OperationConflict,
-                _l["customFields.optionSets.versionNotDraft", new { status = version.Status.ToString() }]);
+                _l[
+                    "customFields.optionSets.versionNotDraft",
+                    new { status = version.Status.ToString() }
+                ]
+            );
         }
 
         var invalid = OptionSetItemValidation.Validate(request.Items, _l);
@@ -152,20 +167,22 @@ public sealed class UpdateOptionSetVersionCommandHandler
                 continue;
             }
 
-            toAdd.Add(new OptionSetItem
-            {
-                Id = Guid.NewGuid(),
-                TenantId = set.TenantId,
-                OptionSetVersionId = version.Id,
-                Key = key,
-                LabelEn = input.LabelEn,
-                LabelAr = input.LabelAr,
-                Color = input.Color,
-                IconKey = input.IconKey,
-                SortOrder = input.SortOrder,
-                Status = input.Status,
-                ConcurrencyStamp = Guid.NewGuid(),
-            });
+            toAdd.Add(
+                new OptionSetItem
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = set.TenantId,
+                    OptionSetVersionId = version.Id,
+                    Key = key,
+                    LabelEn = input.LabelEn,
+                    LabelAr = input.LabelAr,
+                    Color = input.Color,
+                    IconKey = input.IconKey,
+                    SortOrder = input.SortOrder,
+                    Status = input.Status,
+                    ConcurrencyStamp = Guid.NewGuid(),
+                }
+            );
         }
 
         foreach (var row in existing)

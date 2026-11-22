@@ -1,16 +1,20 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Emails;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Handler for SendEmailVerificationCommand.
+/// Handler for <see cref="SendEmailVerificationCommand"/>.
+/// Always returns a uniform <see cref="OtpSendResponse"/> (<c>Sent = true</c>) across unknown,
+/// already-verified, cooldown-suppressed, and eligible addresses to prevent account enumeration.
 /// </summary>
 public sealed class SendEmailVerificationCommandHandler
     : IRequestHandler<SendEmailVerificationCommand, Result<OtpSendResponse>>
@@ -18,41 +22,42 @@ public sealed class SendEmailVerificationCommandHandler
     private readonly IOtpService _otpService;
     private readonly IEmailSender _emailSender;
     private readonly IUserRepository _userRepository;
-    private readonly ILocalizer _l;
+    private readonly ILogger<SendEmailVerificationCommandHandler>? _logger;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SendEmailVerificationCommandHandler"/> class.
+    /// </summary>
     public SendEmailVerificationCommandHandler(
         IOtpService otpService,
         IEmailSender emailSender,
         IUserRepository userRepository,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ILogger<SendEmailVerificationCommandHandler>? logger = null
     )
     {
         _otpService = otpService;
         _emailSender = emailSender;
         _userRepository = userRepository;
-        _l = localizer;
+        _ = localizer;
+        _logger = logger;
     }
 
+    /// <summary>
+    /// Handles the send email verification operation.
+    /// </summary>
     public async Task<Result<OtpSendResponse>> Handle(
         SendEmailVerificationCommand request,
         CancellationToken ct
     )
     {
-        // Check if user exists
+        // Uniform anti-enumeration response across missing, inactive, or already-verified accounts
         var user = await _userRepository.GetByEmailAsync(request.Email, ct: ct);
-        if (user is null)
+        if (user is null || user.IsDeleted || !user.IsActive || user.IsEmailVerified)
         {
-            // Don't reveal whether email exists
             return new OtpSendResponse(true, null, null);
         }
 
-        // Check if already verified
-        if (user.IsEmailVerified)
-        {
-            return new OtpSendResponse(false, _l["verification.emailAlreadyVerified"], null);
-        }
-
-        // Check rate limiting
+        // Enforce per-recipient OTP cooldown silently (IP rate limiter handles 429 uniformly)
         var canSend = await _otpService.CanSendOtpAsync(
             request.Email,
             OtpPurpose.EmailVerification,
@@ -61,10 +66,9 @@ public sealed class SendEmailVerificationCommandHandler
 
         if (!canSend.CanSend)
         {
-            return new OtpSendResponse(false, canSend.Message, canSend.RetryAfterSeconds);
+            return new OtpSendResponse(true, null, null);
         }
 
-        // Generate OTP
         var code = await _otpService.GenerateOtpAsync(
             user.Id,
             null,
@@ -74,17 +78,28 @@ public sealed class SendEmailVerificationCommandHandler
             ct
         );
 
-        // Send email
-        await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
-            request.Email,
-            "EmailVerification",
-            new Dictionary<string, string>
-            {
-                { "Code", code },
-                { "UserName", user.FirstName ?? user.Username },
-            },
-            ct
-        );
+        try
+        {
+            await _emailSender
+                .ForRole(EmailSenderRole.Auth)
+                .SendTemplatedEmailAsync(
+                    request.Email,
+                    "EmailVerification",
+                    new Dictionary<string, string>
+                    {
+                        { "Code", code },
+                        { "UserName", user.FirstName ?? user.Username },
+                    },
+                    ct
+                );
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(
+                ex,
+                "Failed to dispatch verification email; returning uniform response to avoid enumeration"
+            );
+        }
 
         return new OtpSendResponse(true, null, null);
     }

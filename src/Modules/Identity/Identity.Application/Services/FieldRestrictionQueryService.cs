@@ -20,6 +20,7 @@ public sealed class FieldRestrictionQueryService : IFieldRestrictionQuery
     private readonly IRolePermissionRepository _rolePermissions;
     private readonly IUserGroupRepository _userGroups;
 
+    /// <summary>Initializes a new instance of <see cref="FieldRestrictionQueryService"/>.</summary>
     public FieldRestrictionQueryService(
         IRolePermissionRepository rolePermissions,
         IUserGroupRepository userGroups
@@ -29,6 +30,7 @@ public sealed class FieldRestrictionQueryService : IFieldRestrictionQuery
         _userGroups = userGroups;
     }
 
+    /// <summary>Returns all field names restricted for the specified permission resource by any role or group.</summary>
     public async Task<IReadOnlySet<string>> GetFieldsRestrictedByAnyoneAsync(
         string permissionResource,
         CancellationToken ct
@@ -41,11 +43,10 @@ public sealed class FieldRestrictionQueryService : IFieldRestrictionQuery
 
         var restricted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        var rolePermissions =
-            await _rolePermissions.GetActiveWithRestrictedFieldsByResourceAsync(
-                permissionResource,
-                ct
-            );
+        var rolePermissions = await _rolePermissions.GetActiveWithRestrictedFieldsByResourceAsync(
+            permissionResource,
+            ct
+        );
         foreach (var rolePermission in rolePermissions)
         {
             foreach (var field in ParseRestrictedFields(rolePermission.RestrictedFieldsJson))

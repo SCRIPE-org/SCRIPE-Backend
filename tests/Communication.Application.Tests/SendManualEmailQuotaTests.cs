@@ -2,6 +2,7 @@ using System;
 using System.Linq.Expressions;
 using System.Threading;
 using System.Threading.Tasks;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Features.Email.Commands;
 using Core.Application.Localization;
@@ -10,7 +11,6 @@ using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
-using AwesomeAssertions;
 using Xunit;
 
 namespace Communication.Application.Tests;
@@ -28,11 +28,14 @@ public sealed class SendManualEmailQuotaTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ITemplateRenderer _templateRenderer = Substitute.For<ITemplateRenderer>();
     private readonly ISentEmailLogRepository _logRepo = Substitute.For<ISentEmailLogRepository>();
-    private readonly IMessageTemplateRepository _templateRepo = Substitute.For<IMessageTemplateRepository>();
+    private readonly IMessageTemplateRepository _templateRepo =
+        Substitute.For<IMessageTemplateRepository>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
-    private readonly ILogger<SendManualEmailCommandHandler> _logger = Substitute.For<ILogger<SendManualEmailCommandHandler>>();
+    private readonly ILogger<SendManualEmailCommandHandler> _logger = Substitute.For<
+        ILogger<SendManualEmailCommandHandler>
+    >();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
 
     public SendManualEmailQuotaTests()
@@ -41,43 +44,57 @@ public sealed class SendManualEmailQuotaTests
         _currentUser.Id.Returns(Guid.NewGuid());
     }
 
-    private SendManualEmailCommandHandler CreateHandler() => new(
-        _idEncryption,
-        _templateRenderer,
-        _logRepo,
-        _templateRepo,
-        _unitOfWork,
-        _currentUser,
-        _localizer,
-        _logger,
-        Options.Create(new ManualEmailSettings()),
-        _featureChecker);
+    private SendManualEmailCommandHandler CreateHandler() =>
+        new(
+            _idEncryption,
+            _templateRenderer,
+            _logRepo,
+            _templateRepo,
+            _unitOfWork,
+            _currentUser,
+            _localizer,
+            _logger,
+            Options.Create(new ManualEmailSettings()),
+            _featureChecker
+        );
 
-    private static SendManualEmailCommand Command() => new(
-        RecipientType: "Custom",
-        RecipientId: null,
-        RecipientEmail: "someone@example.com",
-        TemplateKey: null,
-        Subject: "Hello",
-        Body: "Body",
-        TemplatePlaceholders: null
-    );
+    private static SendManualEmailCommand Command() =>
+        new(
+            RecipientType: "Custom",
+            RecipientId: null,
+            RecipientEmail: "someone@example.com",
+            TemplateKey: null,
+            Subject: "Hello",
+            Body: "Body",
+            TemplatePlaceholders: null
+        );
 
     [Fact]
     public async Task Handle_FailsWithQuotaExceeded_WhenDailyLimitReached()
     {
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
-        _featureChecker.GetLimitAsync(tenantId, "Communication.ManualEmails.MaxPerDay", Arg.Any<CancellationToken>())
+        _featureChecker
+            .GetLimitAsync(
+                tenantId,
+                "Communication.ManualEmails.MaxPerDay",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(5);
-        _logRepo.CountAsync(Arg.Any<Expression<Func<SentEmailLog, bool>>>(), Arg.Any<CancellationToken>())
+        _logRepo
+            .CountAsync(
+                Arg.Any<Expression<Func<SentEmailLog, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(5);
 
         var result = await CreateHandler().Handle(Command(), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Message.Should().Contain("Maximum manual emails limit reached for today (5)");
-        await _logRepo.DidNotReceive().AddAsync(Arg.Any<SentEmailLog>(), Arg.Any<CancellationToken>());
+        await _logRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<SentEmailLog>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -85,9 +102,18 @@ public sealed class SendManualEmailQuotaTests
     {
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
-        _featureChecker.GetLimitAsync(tenantId, "Communication.ManualEmails.MaxPerDay", Arg.Any<CancellationToken>())
+        _featureChecker
+            .GetLimitAsync(
+                tenantId,
+                "Communication.ManualEmails.MaxPerDay",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(5);
-        _logRepo.CountAsync(Arg.Any<Expression<Func<SentEmailLog, bool>>>(), Arg.Any<CancellationToken>())
+        _logRepo
+            .CountAsync(
+                Arg.Any<Expression<Func<SentEmailLog, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(4);
 
         var result = await CreateHandler().Handle(Command(), CancellationToken.None);
@@ -101,7 +127,12 @@ public sealed class SendManualEmailQuotaTests
     {
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
-        _featureChecker.GetLimitAsync(tenantId, "Communication.ManualEmails.MaxPerDay", Arg.Any<CancellationToken>())
+        _featureChecker
+            .GetLimitAsync(
+                tenantId,
+                "Communication.ManualEmails.MaxPerDay",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(-1);
 
         var result = await CreateHandler().Handle(Command(), CancellationToken.None);
@@ -116,21 +147,44 @@ public sealed class SendManualEmailQuotaTests
     {
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
-        _featureChecker.GetLimitAsync(tenantId, "Communication.ManualEmails.MaxPerDay", Arg.Any<CancellationToken>())
+        _featureChecker
+            .GetLimitAsync(
+                tenantId,
+                "Communication.ManualEmails.MaxPerDay",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(10);
 
         await CreateHandler().Handle(Command(), CancellationToken.None);
 
-        await _logRepo.Received(1).CountAsync(
-            Arg.Is<Expression<Func<SentEmailLog, bool>>>(expr => MatchesOwnTenantOnly(expr, tenantId)),
-            Arg.Any<CancellationToken>());
+        await _logRepo
+            .Received(1)
+            .CountAsync(
+                Arg.Is<Expression<Func<SentEmailLog, bool>>>(expr =>
+                    MatchesOwnTenantOnly(expr, tenantId)
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 
-    private static bool MatchesOwnTenantOnly(Expression<Func<SentEmailLog, bool>> predicate, Guid ownTenantId)
+    private static bool MatchesOwnTenantOnly(
+        Expression<Func<SentEmailLog, bool>> predicate,
+        Guid ownTenantId
+    )
     {
         var compiled = predicate.Compile();
-        var ownRow = new SentEmailLog { TenantId = ownTenantId, CreatedAt = DateTime.UtcNow, IsDeleted = false };
-        var otherTenantRow = new SentEmailLog { TenantId = Guid.NewGuid(), CreatedAt = DateTime.UtcNow, IsDeleted = false };
+        var ownRow = new SentEmailLog
+        {
+            TenantId = ownTenantId,
+            CreatedAt = DateTime.UtcNow,
+            IsDeleted = false,
+        };
+        var otherTenantRow = new SentEmailLog
+        {
+            TenantId = Guid.NewGuid(),
+            CreatedAt = DateTime.UtcNow,
+            IsDeleted = false,
+        };
         return compiled(ownRow) && !compiled(otherTenantRow);
     }
 
@@ -151,6 +205,8 @@ public sealed class SendManualEmailQuotaTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
         await _featureChecker.DidNotReceiveWithAnyArgs().GetLimitAsync(default, default!, default);
-        await _logRepo.DidNotReceive().AddAsync(Arg.Any<SentEmailLog>(), Arg.Any<CancellationToken>());
+        await _logRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<SentEmailLog>(), Arg.Any<CancellationToken>());
     }
 }

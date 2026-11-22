@@ -9,6 +9,9 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class AdminConfiguration : IEntityTypeConfiguration<Admin>
 {
+    /// <summary>
+    /// Configures the <see cref="Admin"/> entity mapping.
+    /// </summary>
     public void Configure(EntityTypeBuilder<Admin> builder)
     {
         builder.HasKey(a => a.Id);
@@ -39,6 +42,13 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
         builder.Property(a => a.BackupCodesJson).HasMaxLength(2000);
         builder.Property(a => a.LastTwoFactorCodeUsed).HasMaxLength(100);
 
+        // Enterprise B2B Dossier Fields
+        builder.Property(a => a.StaffCode).HasMaxLength(50);
+        builder.Property(a => a.Bio).HasMaxLength(1000);
+        builder.Property(a => a.ClubAffiliation).HasMaxLength(150);
+        builder.Property(a => a.ActiveBranchName).HasMaxLength(150);
+        builder.Property(a => a.IsAvailableForOperations).HasDefaultValue(true);
+
         builder.HasIndex(a => a.Username).IsUnique();
         // Email unique per tenant (composite index) — allows same email across tenants
         builder.HasIndex(a => new { a.TenantId, a.Email }).IsUnique();
@@ -48,7 +58,12 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
         builder.HasIndex(a => a.IsDeleted);
         builder.HasIndex(a => a.TenantId);
         builder.HasIndex(a => a.IsActive);
-        builder.HasIndex(a => new { a.TenantId, a.IsActive, a.IsDeleted });
+        builder.HasIndex(a => new
+        {
+            a.TenantId,
+            a.IsActive,
+            a.IsDeleted,
+        });
         // Index for token lookup during account activation
         builder.HasIndex(a => a.AccountSetupTokenHash);
         // Index for magic-link token lookup
@@ -57,6 +72,7 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
         builder.HasIndex(a => a.PasswordResetTokenHash);
 
         builder.Ignore(a => a.DomainEvents);
+        builder.Property(a => a.RowVersion).HasMaxLength(16).IsConcurrencyToken();
 
         builder
             .HasMany(a => a.AdminRoles)

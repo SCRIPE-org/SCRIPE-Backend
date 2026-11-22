@@ -10,8 +10,8 @@ public sealed record GetVenueMoneySummaryQuery(
     DateTime? DateToUtc = null,
     string? CurrencyCode = null,
     string? SchedulableResourceId = null,
-    string? FacilityResourceProfileId = null)
-    : IQuery<Result<VenueMoneySummaryResponse>>, IRequireFeature
+    string? FacilityResourceProfileId = null
+) : IQuery<Result<VenueMoneySummaryResponse>>, IRequireFeature
 {
     public string RequiredFeatureName => "Finance.Enabled";
 }
@@ -22,8 +22,8 @@ public sealed record GetVenueMoneyTrendQuery(
     string? Interval = "day",
     string? CurrencyCode = null,
     string? SchedulableResourceId = null,
-    string? FacilityResourceProfileId = null)
-    : IQuery<Result<VenueMoneyTrendResponse>>, IRequireFeature
+    string? FacilityResourceProfileId = null
+) : IQuery<Result<VenueMoneyTrendResponse>>, IRequireFeature
 {
     public string RequiredFeatureName => "Finance.Enabled";
 }
@@ -32,8 +32,8 @@ public sealed record GetVenueMoneyByResourceQuery(
     DateTime? DateFromUtc = null,
     DateTime? DateToUtc = null,
     string? CurrencyCode = null,
-    string? FacilityResourceProfileId = null)
-    : IQuery<Result<VenueMoneyResourcePerformanceResponse>>, IRequireFeature
+    string? FacilityResourceProfileId = null
+) : IQuery<Result<VenueMoneyResourcePerformanceResponse>>, IRequireFeature
 {
     public string RequiredFeatureName => "Finance.Enabled";
 }
@@ -43,8 +43,8 @@ public sealed record GetVenueMoneyByTimeOfDayQuery(
     DateTime? DateToUtc = null,
     string? CurrencyCode = null,
     string? SchedulableResourceId = null,
-    string? FacilityResourceProfileId = null)
-    : IQuery<Result<VenueMoneyTimeOfDayResponse>>, IRequireFeature
+    string? FacilityResourceProfileId = null
+) : IQuery<Result<VenueMoneyTimeOfDayResponse>>, IRequireFeature
 {
     public string RequiredFeatureName => "Finance.Enabled";
 }
@@ -54,8 +54,8 @@ public sealed record GetVenueMoneyPaymentMethodsQuery(
     DateTime? DateToUtc = null,
     string? CurrencyCode = null,
     string? SchedulableResourceId = null,
-    string? FacilityResourceProfileId = null)
-    : IQuery<Result<VenueMoneyPaymentMethodsResponse>>, IRequireFeature
+    string? FacilityResourceProfileId = null
+) : IQuery<Result<VenueMoneyPaymentMethodsResponse>>, IRequireFeature
 {
     public string RequiredFeatureName => "Finance.Enabled";
 }

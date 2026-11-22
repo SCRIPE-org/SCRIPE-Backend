@@ -141,49 +141,132 @@ public static class HtmlAllowlistSanitizer
     // database write, so the trade is not close.
     private static HtmlSanitizer BuildEmailSanitizer()
     {
-        var sanitizer = new HtmlSanitizer(new HtmlSanitizerOptions
-        {
-            AllowedTags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        var sanitizer = new HtmlSanitizer(
+            new HtmlSanitizerOptions
             {
-                // Text and inline emphasis
-                "p", "br", "span", "div", "strong", "b", "em", "i", "u", "s", "small", "sub", "sup",
-                // Headings
-                "h1", "h2", "h3", "h4", "h5", "h6",
-                // Lists
-                "ul", "ol", "li",
-                // Structure email layout actually depends on
-                "table", "thead", "tbody", "tfoot", "tr", "td", "th", "caption", "colgroup", "col",
-                // Links, images, quotes, rules
-                "a", "img", "blockquote", "hr", "pre", "code",
-            },
-            AllowedAttributes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            {
-                "href", "title", "alt", "src", "width", "height",
-                "align", "valign", "colspan", "rowspan", "border", "cellpadding", "cellspacing",
-                "bgcolor", "dir", "lang",
-                // Inline style only. No <style> element -- see the XML doc above.
-                "style",
-            },
-            AllowedCssProperties = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            {
-                "color", "background-color", "background", "font-size", "font-family", "font-weight",
-                "font-style", "text-align", "text-decoration", "line-height", "letter-spacing",
-                "margin", "margin-top", "margin-bottom", "margin-left", "margin-right",
-                "padding", "padding-top", "padding-bottom", "padding-left", "padding-right",
-                "border", "border-top", "border-bottom", "border-left", "border-right",
-                "border-radius", "border-collapse", "width", "height", "max-width", "min-width",
-                "display", "vertical-align", "white-space",
-            },
-            AllowedSchemes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            {
-                // No javascript:, no data: (data:text/html is a script vector, and a data: image is
-                // an unbounded payload inline in the body), no vbscript:, no file:.
-                "http", "https", "mailto", "tel",
-            },
-            // No CSS at-rules at all. @import is a remote fetch and a script vector.
-            AllowedAtRules = new HashSet<AngleSharp.Css.Dom.CssRuleType>(),
-            UriAttributes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "href", "src" },
-        });
+                AllowedTags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    // Text and inline emphasis
+                    "p",
+                    "br",
+                    "span",
+                    "div",
+                    "strong",
+                    "b",
+                    "em",
+                    "i",
+                    "u",
+                    "s",
+                    "small",
+                    "sub",
+                    "sup",
+                    // Headings
+                    "h1",
+                    "h2",
+                    "h3",
+                    "h4",
+                    "h5",
+                    "h6",
+                    // Lists
+                    "ul",
+                    "ol",
+                    "li",
+                    // Structure email layout actually depends on
+                    "table",
+                    "thead",
+                    "tbody",
+                    "tfoot",
+                    "tr",
+                    "td",
+                    "th",
+                    "caption",
+                    "colgroup",
+                    "col",
+                    // Links, images, quotes, rules
+                    "a",
+                    "img",
+                    "blockquote",
+                    "hr",
+                    "pre",
+                    "code",
+                },
+                AllowedAttributes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    "href",
+                    "title",
+                    "alt",
+                    "src",
+                    "width",
+                    "height",
+                    "align",
+                    "valign",
+                    "colspan",
+                    "rowspan",
+                    "border",
+                    "cellpadding",
+                    "cellspacing",
+                    "bgcolor",
+                    "dir",
+                    "lang",
+                    // Inline style only. No <style> element -- see the XML doc above.
+                    "style",
+                },
+                AllowedCssProperties = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    "color",
+                    "background-color",
+                    "background",
+                    "font-size",
+                    "font-family",
+                    "font-weight",
+                    "font-style",
+                    "text-align",
+                    "text-decoration",
+                    "line-height",
+                    "letter-spacing",
+                    "margin",
+                    "margin-top",
+                    "margin-bottom",
+                    "margin-left",
+                    "margin-right",
+                    "padding",
+                    "padding-top",
+                    "padding-bottom",
+                    "padding-left",
+                    "padding-right",
+                    "border",
+                    "border-top",
+                    "border-bottom",
+                    "border-left",
+                    "border-right",
+                    "border-radius",
+                    "border-collapse",
+                    "width",
+                    "height",
+                    "max-width",
+                    "min-width",
+                    "display",
+                    "vertical-align",
+                    "white-space",
+                },
+                AllowedSchemes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    // No javascript:, no data: (data:text/html is a script vector, and a data: image is
+                    // an unbounded payload inline in the body), no vbscript:, no file:.
+                    "http",
+                    "https",
+                    "mailto",
+                    "tel",
+                },
+                // No CSS at-rules at all. @import is a remote fetch and a script vector.
+                AllowedAtRules = new HashSet<AngleSharp.Css.Dom.CssRuleType>(),
+                UriAttributes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    "href",
+                    "src",
+                },
+            }
+        );
 
         // Drop the contents of a removed element, not just its tag. Keeping the text of a
         // <script> block would paste the script source into the visible body.
@@ -194,28 +277,55 @@ public static class HtmlAllowlistSanitizer
 
     private static HtmlSanitizer BuildRichTextSanitizer()
     {
-        var sanitizer = new HtmlSanitizer(new HtmlSanitizerOptions
-        {
-            AllowedTags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        var sanitizer = new HtmlSanitizer(
+            new HtmlSanitizerOptions
             {
-                "p", "br", "span", "strong", "b", "em", "i", "u", "s",
-                "h1", "h2", "h3", "h4", "h5", "h6",
-                "ul", "ol", "li",
-                "a", "blockquote", "hr", "pre", "code",
-            },
-            AllowedAttributes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            {
-                "href", "title", "dir", "lang",
-            },
-            AllowedCssProperties = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
-            AllowedSchemes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            {
-                "http", "https", "mailto", "tel",
-            },
-            // No CSS at-rules at all. @import is a remote fetch and a script vector.
-            AllowedAtRules = new HashSet<AngleSharp.Css.Dom.CssRuleType>(),
-            UriAttributes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "href" },
-        });
+                AllowedTags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    "p",
+                    "br",
+                    "span",
+                    "strong",
+                    "b",
+                    "em",
+                    "i",
+                    "u",
+                    "s",
+                    "h1",
+                    "h2",
+                    "h3",
+                    "h4",
+                    "h5",
+                    "h6",
+                    "ul",
+                    "ol",
+                    "li",
+                    "a",
+                    "blockquote",
+                    "hr",
+                    "pre",
+                    "code",
+                },
+                AllowedAttributes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    "href",
+                    "title",
+                    "dir",
+                    "lang",
+                },
+                AllowedCssProperties = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+                AllowedSchemes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    "http",
+                    "https",
+                    "mailto",
+                    "tel",
+                },
+                // No CSS at-rules at all. @import is a remote fetch and a script vector.
+                AllowedAtRules = new HashSet<AngleSharp.Css.Dom.CssRuleType>(),
+                UriAttributes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "href" },
+            }
+        );
 
         sanitizer.KeepChildNodes = false;
 

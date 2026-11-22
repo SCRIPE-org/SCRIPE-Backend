@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Subscriptions.CancelPendingSignupChe
 /// <summary>
 /// Validator for CancelPendingSignupCheckoutCommand.
 /// </summary>
-public sealed class CancelPendingSignupCheckoutCommandValidator : AbstractValidator<CancelPendingSignupCheckoutCommand>
+public sealed class CancelPendingSignupCheckoutCommandValidator
+    : AbstractValidator<CancelPendingSignupCheckoutCommand>
 {
     public CancelPendingSignupCheckoutCommandValidator()
     {

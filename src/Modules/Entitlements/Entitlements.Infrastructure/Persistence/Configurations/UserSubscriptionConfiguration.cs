@@ -1,4 +1,3 @@
-
 using Entitlements.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -23,7 +22,12 @@ public class UserSubscriptionConfiguration : IEntityTypeConfiguration<UserSubscr
         builder.Property(s => s.PaymentMethod).HasMaxLength(50);
         builder.Property(s => s.ExternalPaymentId).HasMaxLength(255);
 
-        builder.HasIndex(s => new { s.UserId, s.TenantId, s.Status });
+        builder.HasIndex(s => new
+        {
+            s.UserId,
+            s.TenantId,
+            s.Status,
+        });
         builder.HasIndex(s => s.TenantId);
         builder.HasIndex(s => s.UserId);
         builder.HasIndex(s => s.TenantPlanId);

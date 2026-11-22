@@ -1,7 +1,8 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
+using Identity.Application.Commands.IdentityProvider;
 using Identity.Application.DTOs.IdentityProvider;
 using Identity.Domain.Interfaces;
 
@@ -16,18 +17,34 @@ public sealed class GetIdentityProviderByIdQueryHandler
     private readonly IIdentityProviderRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetIdentityProviderByIdQueryHandler"/>.
+    /// </summary>
+    /// <param name="repository">Repository for querying OAuth/SAML application entities.</param>
+    /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
+    /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
+    /// <param name="currentUser">Current principal used to resolve and enforce the tenant scope.</param>
     public GetIdentityProviderByIdQueryHandler(
         IIdentityProviderRepository repository,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ICurrentUser currentUser
     )
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetIdentityProviderByIdQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<IdentityProviderResponse>> Handle(
         GetIdentityProviderByIdQuery request,
         CancellationToken ct
@@ -40,8 +57,17 @@ public sealed class GetIdentityProviderByIdQueryHandler
             );
         var id = idDecrypted.Value;
 
+        var (scopeAllowed, scopeTenantId) = IdentityProviderScope.Resolve(
+            _currentUser,
+            request.TargetTenantId
+        );
+        if (!scopeAllowed)
+            return Result.Failure<IdentityProviderResponse>(
+                Error.Forbidden(ErrorCodes.Forbidden, "Platform administrator scope is required.")
+            );
+
         var provider = await _repository.GetByIdAsync(id, ct);
-        if (provider == null)
+        if (provider == null || !IdentityProviderScope.OwnsProvider(provider, scopeTenantId))
             return Result.Failure<IdentityProviderResponse>(
                 Error.NotFound("NotFound", _l.NotFound("identityProvider"))
             );
@@ -74,7 +100,9 @@ public sealed class GetIdentityProviderByIdQueryHandler
             DisplayOrder: provider.DisplayOrder,
             IsActive: provider.IsActive,
             CreatedAt: provider.CreatedAt,
-            ModifiedAt: provider.ModifiedAt
+            ModifiedAt: provider.ModifiedAt,
+            TrustIdpMfa: provider.TrustIdpMfa,
+            RowVersion: provider.RowVersion
         );
 
         return response;

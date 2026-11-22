@@ -15,14 +15,21 @@ public class ScopeGrantResolver : IScopeGrantResolver
     private readonly IScopeGrantRepository _scopeGrants;
     private readonly IPermissionRepository _permissions;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="ScopeGrantResolver"/>.
+    /// </summary>
     public ScopeGrantResolver(IScopeGrantRepository scopeGrants, IPermissionRepository permissions)
     {
         _scopeGrants = scopeGrants;
         _permissions = permissions;
     }
 
-    public async Task<string?> GetActiveGrantScopeAsync(
-        Guid adminId, string permissionCode, CancellationToken ct = default)
+    /// <inheritdoc />
+    public async Task<ActiveScopeGrant?> GetActiveGrantAsync(
+        Guid adminId,
+        string permissionCode,
+        CancellationToken ct = default
+    )
     {
         var parts = permissionCode.Split('.', 2);
         if (parts.Length != 2)
@@ -37,6 +44,6 @@ public class ScopeGrantResolver : IScopeGrantResolver
         }
 
         var grant = await _scopeGrants.GetActiveGrantAsync(adminId, permission.Id, ct);
-        return grant?.Scope;
+        return grant is null ? null : new ActiveScopeGrant(grant.Scope, grant.ExpiresAt);
     }
 }

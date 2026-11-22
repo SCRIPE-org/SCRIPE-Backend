@@ -1,50 +1,60 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mapper;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
-using Venue.Application.DTOs;
 using Venue.Application.Authorization;
+using Venue.Application.DTOs;
+using Venue.Application.Mapping;
 using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
 
 /// <summary>
-/// Handler for GetFacilityResourceProfileByIdQuery
+/// Handler for GetFacilityResourceProfileByIdQuery.
 /// </summary>
 public sealed class GetFacilityResourceProfileByIdQueryHandler
     : IRequestHandler<GetFacilityResourceProfileByIdQuery, Result<FacilityResourceProfileResponse>>
 {
     private readonly IFacilityResourceProfileRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _secureIds;
     private readonly ILocalizer _l;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GetFacilityResourceProfileByIdQueryHandler"/> class.
+    /// </summary>
     public GetFacilityResourceProfileByIdQueryHandler(
         IFacilityResourceProfileRepository repository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
+        SecureIdMapper secureIds,
         ILocalizer localizer,
-        FacilityOperationalScopeGuard scopeGuard)
+        FacilityOperationalScopeGuard scopeGuard
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _secureIds = secureIds;
         _l = localizer;
         _scopeGuard = scopeGuard;
     }
 
+    /// <summary>
+    /// Handles the <see cref="GetFacilityResourceProfileByIdQuery"/> request.
+    /// </summary>
     public async Task<Result<FacilityResourceProfileResponse>> Handle(
         GetFacilityResourceProfileByIdQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
         if (decryptedId is null || decryptedId == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("facilityResourceProfile") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("facilityResourceProfile") }]
+            );
         }
         var id = decryptedId.Value;
 
@@ -58,6 +68,6 @@ public sealed class GetFacilityResourceProfileByIdQueryHandler
         if (!scopeResult.IsSuccess)
             return scopeResult.Error;
 
-        return _mapper.Map<FacilityResourceProfileResponse>(entity);
+        return entity.ToResponse(_secureIds);
     }
 }

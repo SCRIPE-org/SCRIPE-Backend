@@ -1,25 +1,27 @@
-using Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
-using Core.Infrastructure.Architecture;
-
+using API.Extensions;
+using Asp.Versioning;
 using AstraFlow.Mediator;
+using Core.Application.Common;
+using Core.Infrastructure.Architecture;
+using Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
-using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
 /// Stripe webhook endpoint — part of the Entitlements module (billing subsystem).
-/// 
+///
 /// SECURITY:
 /// - NO [Authorize] attribute — Stripe sends anonymous POSTs
 /// - HMAC signature verification via IPaymentGateway.VerifyWebhookAsync()
 /// - Rate limited to 500 req/min/IP to prevent DDoS on HMAC verification
 /// - Raw body reading (no model binding) to preserve signature integrity
-/// 
+///
 /// IMPORTANT: This controller MUST return 200 quickly — Stripe will retry on non-2xx.
 /// </summary>
 [ApiController]
+[ApiVersion("1.0")]
 [Route("api/stripe-webhooks")]
 [BelongsToModule("Entitlements")]
 [EnableRateLimiting("webhook")]
@@ -49,12 +51,13 @@ public class StripeWebhooksController : ControllerBase
         var signatureHeader = HttpContext.Request.Headers["Stripe-Signature"].FirstOrDefault();
         if (string.IsNullOrWhiteSpace(signatureHeader))
         {
-            return BadRequest(new { error = "Missing Stripe-Signature header" });
+            return this.BadRequestError("Missing Stripe-Signature header");
         }
 
         // Dispatch to handler (HMAC verification happens inside)
         var result = await _mediator.Send(
-            new ProcessStripeWebhookCommand(payload, signatureHeader));
+            new ProcessStripeWebhookCommand(payload, signatureHeader)
+        );
 
         if (result.IsSuccess)
             return Ok(new { received = true });
@@ -76,16 +79,21 @@ public class StripeWebhooksController : ControllerBase
         // See ProcessStripeWebhookCommandHandler and StripeWebhookEventProcessor for the Error
         // sources; both use typed factories (Validation/Problem), not the raw Error constructor.
         if (result.Error.Code is "Webhook.InvalidSignature" or "Webhook.InvalidEvent")
-            return BadRequest(new { error = "Invalid Stripe webhook" });
+            return this.BadRequestError("Invalid Stripe webhook");
 
         if (result.Error.Code == "Billing.DirectCheckoutFulfillmentFailed")
             return Ok(new { received = true, requiresReview = true });
 
-        if (result.Error.Code is "Billing.DirectCheckoutRecoveryPending" or "Billing.DirectCheckoutAlreadyProcessing")
+        if (
+            result.Error.Code
+            is "Billing.DirectCheckoutRecoveryPending"
+                or "Billing.DirectCheckoutAlreadyProcessing"
+        )
             return Ok(new { received = true, recoveryPending = true });
 
         return StatusCode(
             StatusCodes.Status500InternalServerError,
-            new { error = "Webhook processing failed" });
+            new { error = "Webhook processing failed" }
+        );
     }
 }

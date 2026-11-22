@@ -16,21 +16,15 @@ public class WorkItemConfiguration : IEntityTypeConfiguration<WorkItem>
         // Tenant-scoped query index (global tenant filter runs on every read).
         builder.HasIndex(e => e.TenantId);
 
-        builder.Property(e => e.Title)
-            .IsRequired()
-            .HasMaxLength(200);
+        builder.Property(e => e.Title).IsRequired().HasMaxLength(200);
 
-        builder.Property(e => e.Description)
-            .HasMaxLength(2000);
+        builder.Property(e => e.Description).HasMaxLength(2000);
 
-        builder.Property(e => e.Status)
-            .IsRequired();
+        builder.Property(e => e.Status).IsRequired();
 
-        builder.Property(e => e.Priority)
-            .IsRequired();
+        builder.Property(e => e.Priority).IsRequired();
 
-        builder.Property(e => e.OwnerEntityTypeKey)
-            .HasMaxLength(100);
+        builder.Property(e => e.OwnerEntityTypeKey).HasMaxLength(100);
 
         // Owner lookups (list-by-host-entity) are the primary secondary access path.
         builder.HasIndex(e => new { e.OwnerEntityTypeKey, e.OwnerEntityId });

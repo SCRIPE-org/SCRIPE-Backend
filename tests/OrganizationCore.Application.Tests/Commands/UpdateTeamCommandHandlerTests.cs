@@ -1,12 +1,12 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
+using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Application.Commands;
 using OrganizationCore.Domain.Entities;
 using OrganizationCore.Domain.Interfaces;
-using OrganizationCore.Application.Abstractions;
 
 namespace OrganizationCore.Application.Tests.Commands;
 
@@ -15,9 +15,11 @@ using Entity = OrganizationCore.Domain.Entities.Team;
 public sealed class UpdateTeamCommandHandlerTests
 {
     private readonly ITeamRepository _repository = Substitute.For<ITeamRepository>();
-    private readonly IDepartmentRepository _departmentRepository = Substitute.For<IDepartmentRepository>();
+    private readonly IDepartmentRepository _departmentRepository =
+        Substitute.For<IDepartmentRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IOrganizationCoreUnitOfWork _unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
+    private readonly IOrganizationCoreUnitOfWork _unitOfWork =
+        Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly UpdateTeamCommandHandler _handler;
@@ -25,7 +27,14 @@ public sealed class UpdateTeamCommandHandlerTests
 
     public UpdateTeamCommandHandlerTests()
     {
-        _handler = new UpdateTeamCommandHandler(_repository, _departmentRepository, _idEncryption, _unitOfWork, _l, _currentUser);
+        _handler = new UpdateTeamCommandHandler(
+            _repository,
+            _departmentRepository,
+            _idEncryption,
+            _unitOfWork,
+            _l,
+            _currentUser
+        );
     }
 
     [Fact]
@@ -33,15 +42,28 @@ public sealed class UpdateTeamCommandHandlerTests
     {
         // Arrange
         var newDepartmentId = Guid.NewGuid();
-        var command = new UpdateTeamCommand("encrypted-id", "Updated Name", "encrypted-department-id");
+        var command = new UpdateTeamCommand(
+            "encrypted-id",
+            "Updated Name",
+            "encrypted-department-id"
+        );
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", DepartmentId = Guid.NewGuid(), TenantId = _ownTenantId };
+        var existingEntity = new Entity
+        {
+            Id = decryptedGuid,
+            Name = "Old Name",
+            DepartmentId = Guid.NewGuid(),
+            TenantId = _ownTenantId,
+        };
 
         _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _idEncryption.TryDecrypt(command.DepartmentId).Returns(newDepartmentId);
-        _departmentRepository.GetByIdAsync(newDepartmentId, Arg.Any<CancellationToken>())
+        _departmentRepository
+            .GetByIdAsync(newDepartmentId, Arg.Any<CancellationToken>())
             .Returns(new OrganizationCore.Domain.Entities.Department { Id = newDepartmentId });
 
         // Act
@@ -59,7 +81,11 @@ public sealed class UpdateTeamCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         // Arrange
-        var command = new UpdateTeamCommand("invalid-id", "Updated Name", "encrypted-department-id");
+        var command = new UpdateTeamCommand(
+            "invalid-id",
+            "Updated Name",
+            "encrypted-department-id"
+        );
         _idEncryption.TryDecrypt(command.Id).Returns(Guid.Empty);
 
         // Act
@@ -76,11 +102,17 @@ public sealed class UpdateTeamCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
         // Arrange
-        var command = new UpdateTeamCommand("encrypted-id", "Updated Name", "encrypted-department-id");
+        var command = new UpdateTeamCommand(
+            "encrypted-id",
+            "Updated Name",
+            "encrypted-department-id"
+        );
         var decryptedGuid = Guid.NewGuid();
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         // Act
@@ -97,12 +129,23 @@ public sealed class UpdateTeamCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenEntityIsSoftDeleted()
     {
         // Arrange
-        var command = new UpdateTeamCommand("encrypted-id", "Updated Name", "encrypted-department-id");
+        var command = new UpdateTeamCommand(
+            "encrypted-id",
+            "Updated Name",
+            "encrypted-department-id"
+        );
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", IsDeleted = true };
+        var existingEntity = new Entity
+        {
+            Id = decryptedGuid,
+            Name = "Old Name",
+            IsDeleted = true,
+        };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         // Act
@@ -123,12 +166,23 @@ public sealed class UpdateTeamCommandHandlerTests
         var entityTenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(callerTenantId);
 
-        var command = new UpdateTeamCommand("encrypted-id", "Updated Name", "encrypted-department-id");
+        var command = new UpdateTeamCommand(
+            "encrypted-id",
+            "Updated Name",
+            "encrypted-department-id"
+        );
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", TenantId = entityTenantId };
+        var existingEntity = new Entity
+        {
+            Id = decryptedGuid,
+            Name = "Old Name",
+            TenantId = entityTenantId,
+        };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -145,16 +199,28 @@ public sealed class UpdateTeamCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenDepartmentDoesNotExist()
     {
         // Arrange -- recovery: DepartmentId was previously assigned with zero existence/tenant check.
-        var command = new UpdateTeamCommand("encrypted-id", "Updated Name", "encrypted-department-id");
+        var command = new UpdateTeamCommand(
+            "encrypted-id",
+            "Updated Name",
+            "encrypted-department-id"
+        );
         var decryptedGuid = Guid.NewGuid();
         var newDepartmentId = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, Name = "Old Name", TenantId = _ownTenantId };
+        var existingEntity = new Entity
+        {
+            Id = decryptedGuid,
+            Name = "Old Name",
+            TenantId = _ownTenantId,
+        };
 
         _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _idEncryption.TryDecrypt(command.DepartmentId).Returns(newDepartmentId);
-        _departmentRepository.GetByIdAsync(newDepartmentId, Arg.Any<CancellationToken>())
+        _departmentRepository
+            .GetByIdAsync(newDepartmentId, Arg.Any<CancellationToken>())
             .Returns((OrganizationCore.Domain.Entities.Department?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 

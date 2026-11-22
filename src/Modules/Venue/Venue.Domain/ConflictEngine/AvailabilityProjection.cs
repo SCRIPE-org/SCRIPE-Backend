@@ -17,12 +17,18 @@
 /// </summary>
 public sealed record AvailabilityProjection
 {
+    /// <summary>Identifier of the resource whose resolved availability is represented.</summary>
     public Guid ResourceId { get; }
 
     /// <summary>Resolved open (bookable) intervals, in any order. An empty list means the
     /// resource has no open availability at all.</summary>
     public IReadOnlyList<TimeInterval> OpenIntervals { get; }
 
+    /// <summary>
+    /// Initializes a new <see cref="AvailabilityProjection"/> for a resource.
+    /// </summary>
+    /// <param name="resourceId">Identifier of the resource.</param>
+    /// <param name="openIntervals">Resolved bookable UTC intervals for the resource.</param>
     public AvailabilityProjection(Guid resourceId, IReadOnlyList<TimeInterval> openIntervals)
     {
         ResourceId = resourceId;
@@ -30,5 +36,6 @@ public sealed record AvailabilityProjection
     }
 
     /// <summary>A resource with no open availability at all (e.g. fully blacked out).</summary>
-    public static AvailabilityProjection Closed(Guid resourceId) => new(resourceId, Array.Empty<TimeInterval>());
+    public static AvailabilityProjection Closed(Guid resourceId) =>
+        new(resourceId, Array.Empty<TimeInterval>());
 }

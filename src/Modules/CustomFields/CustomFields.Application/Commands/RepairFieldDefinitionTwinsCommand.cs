@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace CustomFields.Application.Commands;
 
@@ -24,8 +25,12 @@ namespace CustomFields.Application.Commands;
 /// -- the exact bug class Task 3's first draft hit.
 /// </summary>
 public sealed record RepairFieldDefinitionTwinsCommand
-    : ICommand<RepairSyncResult>, IInvalidatesCache, IRequireFeature
+    : ICommand<RepairSyncResult>,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }
@@ -43,7 +48,8 @@ public sealed record RepairFieldDefinitionTwinsCommand
 public sealed record RepairSyncResult(
     int TwinsRepaired,
     int TwinsSkippedNoTwin,
-    IReadOnlyList<RepairFailureDetail> Failures);
+    IReadOnlyList<RepairFailureDetail> Failures
+);
 
 /// <summary>
 /// One twin that failed to repair-sync. Every row in the failed batch is

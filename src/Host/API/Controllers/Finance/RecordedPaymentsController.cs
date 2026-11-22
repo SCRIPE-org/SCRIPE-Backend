@@ -38,11 +38,19 @@ public sealed class RecordedPaymentsController : ControllerBase
         [FromQuery] int pageSize = 20,
         [FromQuery] string? reservationId = null,
         [FromQuery] string? payerPartyId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(
-            new GetRecordedPaymentsQuery(page, Math.Clamp(pageSize, 1, 100), reservationId, payerPartyId), ct);
+            new GetRecordedPaymentsQuery(
+                page,
+                Math.Clamp(pageSize, 1, 100),
+                reservationId,
+                payerPartyId
+            ),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -73,22 +81,30 @@ public sealed class RecordedPaymentsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> RecordExternalPayment(
         [FromBody] RecordExternalPaymentRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new RecordExternalPaymentCommand(
-            request.PayerPartyId,
-            request.ReservationId,
-            request.SchedulableResourceId,
-            request.FacilityResourceProfileId,
-            request.Method,
-            request.CurrencyCode,
-            request.Amount,
-            request.IdempotencyKey,
-            request.ExternalReference,
-            request.Reason), ct);
+        var result = await _mediator.Send(
+            new RecordExternalPaymentCommand(
+                request.PayerPartyId,
+                request.ReservationId,
+                request.SchedulableResourceId,
+                request.FacilityResourceProfileId,
+                request.Method,
+                request.CurrencyCode,
+                request.Amount,
+                request.ExternalReference,
+                request.Reason
+            ),
+            ct
+        );
 
         return result.IsSuccess
-            ? Created($"/api/v1/finance/recorded-payments/{result.Value.Id}", result.Value)
+            ? this.ToIdempotentCreatedResult(
+                $"/api/v1/finance/recorded-payments/{result.Value.Id}",
+                result.Value,
+                result.Value.WasIdempotentReplay
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -100,11 +116,16 @@ public sealed class RecordedPaymentsController : ControllerBase
     public async Task<IActionResult> AllocatePayment(
         string id,
         [FromBody] AllocatePaymentRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(
-            new AllocatePaymentCommand(id, request.InvoiceId, request.Amount, request.IdempotencyKey), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+            new AllocatePaymentCommand(id, request.InvoiceId, request.Amount),
+            ct
+        );
+        return result.IsSuccess
+            ? this.ToIdempotentOkResult(result.Value, result.Value.WasIdempotentReplay)
+            : this.ErrorResult(result.Error);
     }
 
     [HttpPost("{id}/receipts")]
@@ -113,11 +134,16 @@ public sealed class RecordedPaymentsController : ControllerBase
     public async Task<IActionResult> IssueReceipt(
         string id,
         [FromBody] IssuePaymentReceiptRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new IssuePaymentReceiptCommand(id, request.IdempotencyKey, request.Notes), ct);
+        var result = await _mediator.Send(new IssuePaymentReceiptCommand(id, request.Notes), ct);
         return result.IsSuccess
-            ? Created($"/api/v1/finance/recorded-payments/{id}/receipts/{result.Value.Id}", result.Value)
+            ? this.ToIdempotentCreatedResult(
+                $"/api/v1/finance/recorded-payments/{id}/receipts/{result.Value.Id}",
+                result.Value,
+                result.Value.WasIdempotentReplay
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -128,12 +154,25 @@ public sealed class RecordedPaymentsController : ControllerBase
     public async Task<IActionResult> RefundPayment(
         string id,
         [FromBody] RefundPaymentRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new RefundPaymentCommand(
-            id, request.InvoiceId, request.Amount, request.IdempotencyKey, request.Reason, request.ExternalReference), ct);
+        var result = await _mediator.Send(
+            new RefundPaymentCommand(
+                id,
+                request.InvoiceId,
+                request.Amount,
+                request.Reason,
+                request.ExternalReference
+            ),
+            ct
+        );
         return result.IsSuccess
-            ? Created($"/api/v1/finance/recorded-payments/{id}/refunds/{result.Value.Id}", result.Value)
+            ? this.ToIdempotentCreatedResult(
+                $"/api/v1/finance/recorded-payments/{id}/refunds/{result.Value.Id}",
+                result.Value,
+                result.Value.WasIdempotentReplay
+            )
             : this.ErrorResult(result.Error);
     }
 }

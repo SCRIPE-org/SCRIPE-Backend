@@ -1,8 +1,8 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
 using Hrms.Domain.Entities;
@@ -17,7 +17,7 @@ using Entity = Hrms.Domain.Entities.EmploymentRecord;
 
 /// <summary>
 /// Proves <see cref="FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/> correctly guards
-/// <see cref="UpdateEmploymentRecordCommand"/> for the "employmentrecords" FLS resource key,
+/// <see cref="UpdateEmploymentRecordCommand"/> for the "employment-records" FLS resource key,
 /// per Wave 1 of <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c>.
 ///
 /// Every test wires the real behavior in front of the real
@@ -29,7 +29,8 @@ using Entity = Hrms.Domain.Entities.EmploymentRecord;
 /// </summary>
 public sealed class UpdateEmploymentRecordFieldRestrictionTests
 {
-    private readonly IEmploymentRecordRepository _repository = Substitute.For<IEmploymentRecordRepository>();
+    private readonly IEmploymentRecordRepository _repository =
+        Substitute.For<IEmploymentRecordRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
@@ -39,7 +40,10 @@ public sealed class UpdateEmploymentRecordFieldRestrictionTests
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateEmploymentRecordCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateEmploymentRecordCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateEmploymentRecordCommand,
+        Result
+    > _behavior;
     private readonly Entity _employmentRecord;
 
     private readonly Guid _employmentRecordId = Guid.NewGuid();
@@ -63,7 +67,9 @@ public sealed class UpdateEmploymentRecordFieldRestrictionTests
             StartDate = new DateTime(2022, 9, 10),
             EndDate = null,
         };
-        _repository.GetByIdAsync(_employmentRecordId, Arg.Any<CancellationToken>()).Returns(_employmentRecord);
+        _repository
+            .GetByIdAsync(_employmentRecordId, Arg.Any<CancellationToken>())
+            .Returns(_employmentRecord);
 
         _handler = new UpdateEmploymentRecordCommandHandler(
             _repository,
@@ -96,20 +102,14 @@ public sealed class UpdateEmploymentRecordFieldRestrictionTests
         );
 
     private static UpdateEmploymentRecordCommand MakeCommand(string employmentType) =>
-        new(
-            EncryptedId,
-            "stf_1",
-            employmentType,
-            new DateTime(2023, 3, 15),
-            null
-        );
+        new(EncryptedId, "stf_1", employmentType, new DateTime(2023, 3, 15), null);
 
-    // (a) EmploymentType restricted for "employmentrecords", real non-default value sent ->
+    // (a) EmploymentType restricted for "employment-records", real non-default value sent ->
     // Forbidden, employment record left unchanged, nothing saved.
     [Fact]
     public async Task Handle_EmploymentTypeRestricted_RealValueSent_ReturnsForbidden_AndLeavesEntityUnchanged()
     {
-        SetRestrictedFields("employmentrecords", "EmploymentType");
+        SetRestrictedFields("employment-records", "EmploymentType");
 
         var command = MakeCommand("PartTime");
 
@@ -128,7 +128,7 @@ public sealed class UpdateEmploymentRecordFieldRestrictionTests
     [Fact]
     public async Task Handle_EmploymentTypeNotRestricted_RealValueSent_UpdatesEmploymentType()
     {
-        SetRestrictedFields("employmentrecords"); // nothing restricted for "employmentrecords"
+        SetRestrictedFields("employment-records"); // nothing restricted for "employment-records"
 
         var command = MakeCommand("PartTime");
 
@@ -140,12 +140,12 @@ public sealed class UpdateEmploymentRecordFieldRestrictionTests
     }
 
     // (c) EmploymentType restricted, but only under a DIFFERENT resource key
-    // ("qualifications", not "employmentrecords") -> passes through unaffected. Proves the
+    // ("qualifications", not "employment-records") -> passes through unaffected. Proves the
     // resource-key scoping actually matters, not just "any restriction blocks everything".
     [Fact]
     public async Task Handle_EmploymentTypeRestrictedUnderDifferentResource_PassesThrough_AndUpdatesEmploymentType()
     {
-        SetRestrictedFields("employmentrecords"); // nothing restricted for the real resource
+        SetRestrictedFields("employment-records"); // nothing restricted for the real resource
         SetRestrictedFields("qualifications", "EmploymentType"); // restricted only under a different key
 
         var command = MakeCommand("PartTime");

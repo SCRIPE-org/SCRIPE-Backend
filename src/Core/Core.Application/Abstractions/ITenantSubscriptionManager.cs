@@ -23,5 +23,8 @@ public interface ITenantSubscriptionManager
         bool skipPayment,
         decimal? negotiatedAmount,
         string? negotiatedCurrency,
-        CancellationToken ct = default);
+        CancellationToken ct = default,
+        string? promoCode = null,
+        string? promotionId = null
+    );
 }
