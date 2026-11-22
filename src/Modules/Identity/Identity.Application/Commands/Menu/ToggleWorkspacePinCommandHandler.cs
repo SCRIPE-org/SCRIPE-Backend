@@ -144,16 +144,34 @@ public sealed class ToggleWorkspacePinCommandHandler
                 );
         }
 
-        // 3. Check current pin state (scoped to current tenant context)
+        // 3. Check current pin state including soft-deleted rows (scoped to current tenant context)
         var tenantContext = _currentUser.TenantId;
-        var existingPin = await _pinRepository.GetAsync(adminId, tenantContext, workspace.Id, ct);
+        var existingPin = await _pinRepository.GetIncludingDeletedAsync(
+            adminId,
+            tenantContext,
+            workspace.Id,
+            ct
+        );
 
-        if (existingPin != null)
+        if (existingPin is { IsDeleted: false })
         {
-            // Unpin — hard delete (pins are ephemeral preferences, not business data)
+            // Unpin — soft-deleted by BaseDbContext on SaveChangesAsync
             _pinRepository.Remove(existingPin);
             await _unitOfWork.SaveChangesAsync(ct);
             return new TogglePinResponse(IsPinned: false, PinSortOrder: null);
+        }
+
+        if (existingPin is { IsDeleted: true })
+        {
+            // Re-pin — reactivate soft-deleted row in place to satisfy unique index
+            var reactivateSortOrder = await _pinRepository.GetNextSortOrderAsync(
+                adminId,
+                tenantContext,
+                ct
+            );
+            existingPin.Reactivate(reactivateSortOrder);
+            await _unitOfWork.SaveChangesAsync(ct);
+            return new TogglePinResponse(IsPinned: true, PinSortOrder: reactivateSortOrder);
         }
 
         // Pin — get next sort order and create the pin (scoped to tenant context)
