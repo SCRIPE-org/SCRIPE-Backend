@@ -18,7 +18,10 @@ public static class SeedingExtensions
     /// <see cref="Environment.ExitCode"/> is set to <c>1</c>, the host is disposed, and <c>true</c>
     /// is returned so startup aborts immediately without touching any database.
     /// </summary>
-    public static async Task<bool> AbortIfUnsafeCliSeedingAsync(this WebApplication app, string[] args)
+    public static async Task<bool> AbortIfUnsafeCliSeedingAsync(
+        this WebApplication app,
+        string[] args
+    )
     {
         var isCliSeedMode = Array.Exists(
             args,
@@ -36,8 +39,14 @@ public static class SeedingExtensions
         }
         catch (Exception ex) when (isCliSeedMode)
         {
-            var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("SCRIPE.CliSeed");
-            logger.LogCritical(ex, "CLI database seeding blocked by environment safety guard: {Message}", ex.Message);
+            var logger = app
+                .Services.GetRequiredService<ILoggerFactory>()
+                .CreateLogger("SCRIPE.CliSeed");
+            logger.LogCritical(
+                ex,
+                "CLI database seeding blocked by environment safety guard: {Message}",
+                ex.Message
+            );
             await Console.Error.WriteLineAsync($"[SCRIPE SEED ERROR] {ex.Message}");
             Environment.ExitCode = 1;
             await app.DisposeAsync();
@@ -62,7 +71,9 @@ public static class SeedingExtensions
             return false;
         }
 
-        var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("SCRIPE.CliSeed");
+        var logger = app
+            .Services.GetRequiredService<ILoggerFactory>()
+            .CreateLogger("SCRIPE.CliSeed");
 
         try
         {
