@@ -1,5 +1,9 @@
 using System.Reflection;
 using Core.Application.Abstractions;
+using Core.Application.Caching;
+using Core.Application.Common;
+using Identity.Application.DTOs.Menu;
+using Identity.Application.Queries.Menu;
 using Identity.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -19,6 +23,7 @@ public static class DependencyInjection
         services.AddScoped<IRoleAuditService, RoleAuditService>();
         services.AddScoped<LandingTargetValidator>();
         services.AddScoped<AdminLandingResolutionService>();
+        services.AddScoped<IWorkspaceEntryDiagnosticsService, WorkspaceEntryDiagnosticsService>();
         services.AddScoped<
             Identity.Application.Queries.Menu.IMenuAccessEvaluator,
             Identity.Application.Queries.Menu.MenuAccessEvaluator
@@ -26,6 +31,10 @@ public static class DependencyInjection
         services.AddScoped<
             Identity.Application.Queries.Menu.IMenuAccessEvaluationService,
             Identity.Application.Queries.Menu.MenuAccessEvaluationService
+        >();
+        services.AddScoped<
+            ICachePostProcessor<GetAuthorizedNavigationQuery, Result<AuthorizedNavigationResponse>>,
+            NavigationRedirectPostProcessor
         >();
         services.AddScoped<
             Identity.Application.Behaviors.ISovereignAccountSecurityEvaluator,

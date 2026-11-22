@@ -63,6 +63,8 @@
   },
   "account": {
     "invalidStartupTarget": "The selected startup destination is invalid or unavailable in your current context.",
-    "startupPreferencesTooLarge": "Startup preferences exceed the maximum 4000-byte storage limit."
+    "startupPreferencesTooLarge": "Startup preferences exceed the maximum 4000-byte storage limit.",
+    "workspaceEntryEnforcedByRole": "This workspace's start page is enforced by an assigned role and cannot be overridden personally.",
+    "invalidWorkspaceEntryTarget": "The selected workspace start page is invalid or unavailable in your current context."
   }
 }
