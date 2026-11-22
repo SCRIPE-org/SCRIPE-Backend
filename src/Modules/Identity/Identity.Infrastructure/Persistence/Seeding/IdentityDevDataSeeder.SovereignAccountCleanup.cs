@@ -19,12 +19,13 @@ public partial class IdentityDevDataSeeder
         CancellationToken ct
     )
     {
+        var platformSuperAdminId = await ResolvePlatformSuperAdminIdAsync(context, ct);
         var devAdminIds = await context
             .Admins.IgnoreQueryFilters()
             .Where(a =>
                 !a.IsDeleted
                 && (
-                    a.Id == DevSeedConstants.PlatformSuperAdminId
+                    (platformSuperAdminId != Guid.Empty && a.Id == platformSuperAdminId)
                     || a.Id == DevSeedConstants.AhlySuperAdminId
                     || a.Id == DevSeedConstants.CitySuperAdminId
                     || a.Id == DevSeedConstants.FalconSuperAdminId
@@ -40,15 +41,18 @@ public partial class IdentityDevDataSeeder
             .Select(a => a.Id)
             .ToListAsync(ct);
 
-        foreach (
-            var knownId in new[]
-            {
-                DevSeedConstants.PlatformSuperAdminId,
-                DevSeedConstants.AhlySuperAdminId,
-                DevSeedConstants.CitySuperAdminId,
-                DevSeedConstants.FalconSuperAdminId,
-            }
-        )
+        var knownIds = new List<Guid>
+        {
+            DevSeedConstants.AhlySuperAdminId,
+            DevSeedConstants.CitySuperAdminId,
+            DevSeedConstants.FalconSuperAdminId,
+        };
+        if (platformSuperAdminId != Guid.Empty)
+        {
+            knownIds.Insert(0, platformSuperAdminId);
+        }
+
+        foreach (var knownId in knownIds)
         {
             if (!devAdminIds.Contains(knownId))
                 devAdminIds.Add(knownId);

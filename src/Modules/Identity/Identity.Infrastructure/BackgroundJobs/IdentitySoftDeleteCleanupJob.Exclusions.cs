@@ -1,5 +1,4 @@
 using Core.Domain.Entities;
-using Core.Domain.ReferenceData;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -13,7 +12,7 @@ public partial class IdentitySoftDeleteCleanupJob
 {
     private async Task<Guid[]> GetInternalTenantIdArrayAsync(CancellationToken ct)
     {
-        var ids = new HashSet<Guid> { InternalTenantConstants.ScripeTenantId };
+        var ids = new HashSet<Guid>();
 
         var dbInternalIds = await Context
             .Tenants.IgnoreQueryFilters()

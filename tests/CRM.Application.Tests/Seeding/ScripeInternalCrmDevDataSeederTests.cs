@@ -1,4 +1,5 @@
 using AstraFlow.Assertions;
+using Core.Application.Abstractions;
 using Core.Domain.ReferenceData;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.Database;
@@ -7,6 +8,7 @@ using CRM.Infrastructure.Persistence;
 using CRM.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
 
 namespace CRM.Application.Tests.Seeding;
 
@@ -16,6 +18,42 @@ namespace CRM.Application.Tests.Seeding;
 /// </summary>
 public sealed class ScripeInternalCrmDevDataSeederTests
 {
+    private static void RegisterScripeResolvers(
+        ServiceCollection services,
+        Guid scripeId,
+        Guid scripeAdminId
+    )
+    {
+        var tenantResolver = Substitute.For<ITenantInfoResolver>();
+        tenantResolver
+            .GetByCodeAsync(InternalTenantConstants.ScripeTenantCode, Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantBasicInfo(
+                    scripeId,
+                    InternalTenantConstants.ScripeTenantName,
+                    InternalTenantConstants.ScripeTenantCode,
+                    IsInternal: true,
+                    CountryCode: InternalTenantConstants.ScripeCountryCode
+                )
+            );
+
+        var adminEmailResolver = Substitute.For<ITenantAdminEmailResolver>();
+        adminEmailResolver
+            .ResolveAsync(scripeId, Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantAdminContact(
+                    InternalTenantConstants.DefaultScripeTenantAdminEmail,
+                    "SCRIPE Admin",
+                    InternalTenantConstants.ScripeTenantName,
+                    InternalTenantConstants.ScripeTenantCode,
+                    scripeAdminId
+                )
+            );
+
+        services.AddSingleton(tenantResolver);
+        services.AddSingleton(adminEmailResolver);
+    }
+
     /// <summary>
     /// Ensures running <see cref="CRMDevDataSeeder.SeedDevAsync"/> twice populates SCRIPE internal
     /// CRM pipelines, EGP settings, accounts, contacts, leads, deals, stage history, and activities
@@ -25,8 +63,10 @@ public sealed class ScripeInternalCrmDevDataSeederTests
     [Fact]
     public async Task SeedDevAsync_SeedsScripeEgpDogfoodingRecordsIdempotently_OutsideAllTenantIds()
     {
+        var scripeId = Guid.NewGuid();
+        var scripeAdminId = Guid.NewGuid();
         DevSeedConstants.AllTenantIds.Should().HaveCount(6);
-        DevSeedConstants.AllTenantIds.Should().NotContain(InternalTenantConstants.ScripeTenantId);
+        DevSeedConstants.AllTenantIds.Should().NotContain(scripeId);
 
         var dbName = $"ScripeCrmDevSeed_{Guid.NewGuid():N}";
         var options = new DbContextOptionsBuilder<SqlServerCRMDbContext>()
@@ -35,6 +75,7 @@ public sealed class ScripeInternalCrmDevDataSeederTests
 
         var services = new ServiceCollection();
         services.AddLogging();
+        RegisterScripeResolvers(services, scripeId, scripeAdminId);
         services.AddScoped<CRMDbContext>(_ => new SqlServerCRMDbContext(
             options,
             new DatabaseOptions()
@@ -54,8 +95,6 @@ public sealed class ScripeInternalCrmDevDataSeederTests
 
         await using (var firstVerify = new SqlServerCRMDbContext(options, new DatabaseOptions()))
         {
-            var scripeId = InternalTenantConstants.ScripeTenantId;
-
             var settings = await firstVerify
                 .TenantSettings.IgnoreQueryFilters()
                 .AsNoTracking()
@@ -151,7 +190,7 @@ public sealed class ScripeInternalCrmDevDataSeederTests
         await seeder.SeedDevAsync(sp);
 
         await using var secondVerify = new SqlServerCRMDbContext(options, new DatabaseOptions());
-        var id = InternalTenantConstants.ScripeTenantId;
+        var id = scripeId;
         (await secondVerify.AccountPartyRefs.IgnoreQueryFilters().CountAsync(a => a.TenantId == id))
             .Should()
             .Be(firstAccounts);
@@ -185,6 +224,8 @@ public sealed class ScripeInternalCrmDevDataSeederTests
     [Fact]
     public async Task SeedDevAsync_HealsLegacyScripeOpportunitiesPointingToSharedClubAccount_Idempotently()
     {
+        var scripeId = Guid.NewGuid();
+        var scripeAdminId = Guid.NewGuid();
         var dbName = $"ScripeCrmHeal_{Guid.NewGuid():N}";
         var options = new DbContextOptionsBuilder<SqlServerCRMDbContext>()
             .UseInMemoryDatabase(dbName)
@@ -192,6 +233,7 @@ public sealed class ScripeInternalCrmDevDataSeederTests
 
         var services = new ServiceCollection();
         services.AddLogging();
+        RegisterScripeResolvers(services, scripeId, scripeAdminId);
         services.AddScoped<CRMDbContext>(_ => new SqlServerCRMDbContext(
             options,
             new DatabaseOptions()
@@ -202,7 +244,6 @@ public sealed class ScripeInternalCrmDevDataSeederTests
 
         await seeder.SeedDevAsync(sp);
 
-        var scripeId = InternalTenantConstants.ScripeTenantId;
         var legacyClubAccountId = DevSeedConstants.CreateDeterministicGuid(
             scripeId,
             "CrmAccountPartyRef",
@@ -226,12 +267,12 @@ public sealed class ScripeInternalCrmDevDataSeederTests
                 if (opp.Title.StartsWith("Delta Regional", StringComparison.Ordinal))
                 {
                     opp.AccountId = legacyFedAccountId;
-                    opp.PartyId = DevSeedConstants.ScripeDemoFederationOrgPartyId;
+                    opp.PartyId = DevSeedConstants.GetScripeDemoFederationOrgPartyId(scripeId);
                 }
                 else if (!opp.Title.StartsWith("Egyptian Padel", StringComparison.Ordinal))
                 {
                     opp.AccountId = legacyClubAccountId;
-                    opp.PartyId = DevSeedConstants.ScripeDemoClubOrgPartyId;
+                    opp.PartyId = DevSeedConstants.GetScripeDemoClubOrgPartyId(scripeId);
                 }
             }
 
@@ -244,7 +285,7 @@ public sealed class ScripeInternalCrmDevDataSeederTests
                 .SalesActivities.IgnoreQueryFilters()
                 .FirstAsync(a => a.TenantId == scripeId && a.OpportunityId == redSeaOppId);
             redSeaActivity.AccountId = legacyClubAccountId;
-            redSeaActivity.PartyId = DevSeedConstants.ScripeDemoClubOrgPartyId;
+            redSeaActivity.PartyId = DevSeedConstants.GetScripeDemoClubOrgPartyId(scripeId);
 
             await staleCtx.SaveChangesAsync();
         }

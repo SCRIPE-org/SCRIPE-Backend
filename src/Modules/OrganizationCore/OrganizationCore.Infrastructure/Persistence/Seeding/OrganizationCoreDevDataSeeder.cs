@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Domain.ReferenceData;
 using Core.Infrastructure.Architecture;
 using Microsoft.EntityFrameworkCore;
@@ -33,6 +34,10 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
             .CreateLogger("OrganizationCoreDevDataSeeder");
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<OrganizationCoreDbContext>();
+        var tenantResolver = scope.ServiceProvider.GetService<ITenantInfoResolver>();
+        var scripeTenant = tenantResolver is not null
+            ? await tenantResolver.GetByCodeAsync(InternalTenantConstants.ScripeTenantCode, ct)
+            : null;
 
         var tenantConfigs = new[]
         {
@@ -133,23 +138,29 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                 DeptName = "First Team & Youth Football Academy",
                 TeamName = "Arab Contractors U-21 Elite Squad",
             },
-            new
-            {
-                TenantId = InternalTenantConstants.ScripeTenantId,
-                LegalName = "SCRIPE Sports Technology SAE",
-                Country = InternalTenantConstants.ScripeCountryCode,
-                RegNum = "EGY-SCRIPE-2025",
-                BuName = "Platform Commercial & Demo Operations",
-                BranchName = "Cairo HQ & Showcase Hub",
-                TimeZone = InternalTenantConstants.ScripeTimeZone,
-                MainSiteId = DevSeedConstants.ScripeDemoSiteId,
-                MainSiteName = "SCRIPE Cairo HQ & Demo Arena / مقر سكرايب وساحة العرض",
-                SecondSiteId = (Guid?)null,
-                SecondSiteName = (string?)null,
-                DeptName = "Enterprise Revenue & Solutions Ops",
-                TeamName = "MENA Commercial & Demo Engineering",
-            },
-        };
+        }.ToList();
+
+        if (scripeTenant is not null)
+        {
+            tenantConfigs.Add(
+                new
+                {
+                    TenantId = scripeTenant.Id,
+                    LegalName = "SCRIPE Sports Technology SAE",
+                    Country = InternalTenantConstants.ScripeCountryCode,
+                    RegNum = "EGY-SCRIPE-2025",
+                    BuName = "Platform Commercial & Demo Operations",
+                    BranchName = "Cairo HQ & Showcase Hub",
+                    TimeZone = InternalTenantConstants.ScripeTimeZone,
+                    MainSiteId = DevSeedConstants.GetScripeDemoSiteId(scripeTenant.Id),
+                    MainSiteName = "SCRIPE Cairo HQ & Demo Arena / مقر سكرايب وساحة العرض",
+                    SecondSiteId = (Guid?)null,
+                    SecondSiteName = (string?)null,
+                    DeptName = "Enterprise Revenue & Solutions Ops",
+                    TeamName = "MENA Commercial & Demo Engineering",
+                }
+            );
+        }
 
         foreach (var tc in tenantConfigs)
         {
@@ -217,7 +228,12 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
             // 4. Sites (Deterministic IDs for VenueProfile cross-module linkage)
             var mainSite = await context
                 .Sites.IgnoreQueryFilters()
-                .FirstOrDefaultAsync(s => s.Id == tc.MainSiteId, ct);
+                .FirstOrDefaultAsync(
+                    s =>
+                        s.Id == tc.MainSiteId
+                        || (s.TenantId == tc.TenantId && s.Name == tc.MainSiteName),
+                    ct
+                );
             if (mainSite == null)
             {
                 mainSite = new Site

@@ -341,20 +341,23 @@ public sealed partial class InternalEditionFeatureSafeguardTests
             await setupDb.SaveChangesAsync();
         }
 
+        var scripeTenantId = Guid.NewGuid();
+        var scripeInfo = new TenantBasicInfo(
+            scripeTenantId,
+            InternalTenantConstants.ScripeTenantName,
+            InternalTenantConstants.ScripeTenantCode,
+            IsInternal: true,
+            CountryCode: InternalTenantConstants.ScripeCountryCode
+        );
         var quotaProvisioner = Substitute.For<IQuotaCounterProvisioner>();
         var featureCache = Substitute.For<IFeatureCache>();
         var tenantResolver = Substitute.For<ITenantInfoResolver>();
         tenantResolver
-            .GetByIdAsync(InternalTenantConstants.ScripeTenantId, Arg.Any<CancellationToken>())
-            .Returns(
-                new TenantBasicInfo(
-                    InternalTenantConstants.ScripeTenantId,
-                    InternalTenantConstants.ScripeTenantName,
-                    InternalTenantConstants.ScripeTenantCode,
-                    IsInternal: true,
-                    CountryCode: InternalTenantConstants.ScripeCountryCode
-                )
-            );
+            .GetByCodeAsync(InternalTenantConstants.ScripeTenantCode, Arg.Any<CancellationToken>())
+            .Returns(scripeInfo);
+        tenantResolver
+            .GetByIdAsync(scripeTenantId, Arg.Any<CancellationToken>())
+            .Returns(scripeInfo);
 
         var services = new ServiceCollection();
         services.AddLogging();
@@ -375,7 +378,7 @@ public sealed partial class InternalEditionFeatureSafeguardTests
         {
             var subs = await verifyDb
                 .TenantSubscriptions.IgnoreQueryFilters()
-                .Where(s => s.TenantId == InternalTenantConstants.ScripeTenantId && !s.IsDeleted)
+                .Where(s => s.TenantId == scripeTenantId && !s.IsDeleted)
                 .ToListAsync();
 
             subs.Should().ContainSingle();
@@ -399,7 +402,7 @@ public sealed partial class InternalEditionFeatureSafeguardTests
         await quotaProvisioner
             .Received(1)
             .ProvisionAsync(
-                InternalTenantConstants.ScripeTenantId,
+                scripeTenantId,
                 Arg.Is<Dictionary<string, string>>(d =>
                     d["Identity.Admins.MaxPerTenant"] == "-1"
                     && d["Identity.TotalAdminPool"] == "-1"
@@ -411,7 +414,7 @@ public sealed partial class InternalEditionFeatureSafeguardTests
                 Arg.Any<CancellationToken>()
             );
 
-        featureCache.Received(1).InvalidateTenant(InternalTenantConstants.ScripeTenantId);
+        featureCache.Received(1).InvalidateTenant(scripeTenantId);
 
         // Second seed run — must remain idempotent without duplicates or overwriting original row
         await ScripeInternalSubscriptionSeeder.SeedAsync(sp);
@@ -420,7 +423,7 @@ public sealed partial class InternalEditionFeatureSafeguardTests
         {
             var subs = await verifySecondDb
                 .TenantSubscriptions.IgnoreQueryFilters()
-                .Where(s => s.TenantId == InternalTenantConstants.ScripeTenantId && !s.IsDeleted)
+                .Where(s => s.TenantId == scripeTenantId && !s.IsDeleted)
                 .ToListAsync();
 
             subs.Should().ContainSingle();
@@ -482,6 +485,14 @@ public sealed partial class InternalEditionFeatureSafeguardTests
         Guid internalEditionId;
         Guid primarySubId;
         Guid duplicateSubId;
+        var scripeTenantId = Guid.NewGuid();
+        var scripeInfo = new TenantBasicInfo(
+            scripeTenantId,
+            InternalTenantConstants.ScripeTenantName,
+            InternalTenantConstants.ScripeTenantCode,
+            IsInternal: true,
+            CountryCode: InternalTenantConstants.ScripeCountryCode
+        );
 
         await using (var setupDb = CreateDb(options))
         {
@@ -527,7 +538,7 @@ public sealed partial class InternalEditionFeatureSafeguardTests
                 new TenantSubscription
                 {
                     Id = primarySubId,
-                    TenantId = InternalTenantConstants.ScripeTenantId,
+                    TenantId = scripeTenantId,
                     EditionId = internalEditionId,
                     Type = SubscriptionType.Lifetime,
                     Status = SubscriptionStatus.Active,
@@ -545,7 +556,7 @@ public sealed partial class InternalEditionFeatureSafeguardTests
                 new TenantSubscription
                 {
                     Id = duplicateSubId,
-                    TenantId = InternalTenantConstants.ScripeTenantId,
+                    TenantId = scripeTenantId,
                     EditionId = internalEditionId,
                     Type = SubscriptionType.Monthly,
                     Status = SubscriptionStatus.Suspended,
@@ -567,11 +578,20 @@ public sealed partial class InternalEditionFeatureSafeguardTests
 
         var quotaProvisioner = Substitute.For<IQuotaCounterProvisioner>();
         var featureCache = Substitute.For<IFeatureCache>();
+        var tenantResolver = Substitute.For<ITenantInfoResolver>();
+        tenantResolver
+            .GetByCodeAsync(InternalTenantConstants.ScripeTenantCode, Arg.Any<CancellationToken>())
+            .Returns(scripeInfo);
+        tenantResolver
+            .GetByIdAsync(scripeTenantId, Arg.Any<CancellationToken>())
+            .Returns(scripeInfo);
+
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddScoped<EntitlementsDbContext>(_ => CreateDb(options));
         services.AddSingleton(quotaProvisioner);
         services.AddSingleton(featureCache);
+        services.AddSingleton(tenantResolver);
         await using var sp = services.BuildServiceProvider();
 
         await ScripeInternalSubscriptionSeeder.SeedAsync(sp);
@@ -580,7 +600,7 @@ public sealed partial class InternalEditionFeatureSafeguardTests
         {
             var activeSubs = await verifyDb
                 .TenantSubscriptions.IgnoreQueryFilters()
-                .Where(s => s.TenantId == InternalTenantConstants.ScripeTenantId && !s.IsDeleted)
+                .Where(s => s.TenantId == scripeTenantId && !s.IsDeleted)
                 .ToListAsync();
 
             activeSubs.Should().ContainSingle();

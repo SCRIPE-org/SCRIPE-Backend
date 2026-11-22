@@ -64,44 +64,44 @@ public partial class CRMDevDataSeeder
         {
             (
                 Id: clubAccountId,
-                PartyId: DevSeedConstants.ScripeDemoClubOrgPartyId,
+                PartyId: DevSeedConstants.GetScripeDemoClubOrgPartyId(tenantId),
                 Tier: "Enterprise",
                 OwnerId: adminUserId,
                 Notes: "Flagship Cairo multi-sport club evaluating SCRIPE Venue, CRM, and Member Portal."
             ),
             (
                 Id: fedAccountId,
-                PartyId: DevSeedConstants.ScripeDemoFederationOrgPartyId,
+                PartyId: DevSeedConstants.GetScripeDemoFederationOrgPartyId(tenantId),
                 Tier: "Ultra",
-                OwnerId: DevSeedConstants.ScripeCrmManagerAdminId,
+                OwnerId: DevSeedConstants.GetScripeCrmManagerAdminId(tenantId),
                 Notes: "National padel & academy federation governing 18 regional partner venues in Egypt."
             ),
             (
                 Id: academyAccountId,
-                PartyId: DevSeedConstants.ScripeDemoAcademyOrgPartyId,
+                PartyId: DevSeedConstants.GetScripeDemoAcademyOrgPartyId(tenantId),
                 Tier: "Enterprise",
-                OwnerId: DevSeedConstants.ScripeCrmManagerAdminId,
+                OwnerId: DevSeedConstants.GetScripeCrmManagerAdminId(tenantId),
                 Notes: "Multi-branch youth football and coaching academy deploying full-stack SCRIPE Academy & Venue OS."
             ),
             (
                 Id: resortAccountId,
-                PartyId: DevSeedConstants.ScripeDemoResortOrgPartyId,
+                PartyId: DevSeedConstants.GetScripeDemoResortOrgPartyId(tenantId),
                 Tier: "Enterprise",
                 OwnerId: adminUserId,
                 Notes: "Red Sea luxury hospitality group operating racquet courts, aquatics centers, and member clubs."
             ),
             (
                 Id: heritageClubAccountId,
-                PartyId: DevSeedConstants.ScripeDemoHeritageClubOrgPartyId,
+                PartyId: DevSeedConstants.GetScripeDemoHeritageClubOrgPartyId(tenantId),
                 Tier: "Enterprise",
                 OwnerId: adminUserId,
                 Notes: "Historic Cairo sporting club operating SCRIPE Venue scheduling and bilingual member portal."
             ),
             (
                 Id: deltaGymAccountId,
-                PartyId: DevSeedConstants.ScripeDemoDeltaGymOrgPartyId,
+                PartyId: DevSeedConstants.GetScripeDemoDeltaGymOrgPartyId(tenantId),
                 Tier: "MidMarket",
-                OwnerId: DevSeedConstants.ScripeCrmManagerAdminId,
+                OwnerId: DevSeedConstants.GetScripeCrmManagerAdminId(tenantId),
                 Notes: "Regional multi-city fitness franchise evaluating migration off legacy ERP infrastructure."
             ),
         };
@@ -189,7 +189,7 @@ public partial class CRMDevDataSeeder
         {
             (
                 Id: directorContactId,
-                PersonPartyId: DevSeedConstants.ScripeDemoDirectorPartyId,
+                PersonPartyId: DevSeedConstants.GetScripeDemoDirectorPartyId(tenantId),
                 AccountId: clubAccountId,
                 Title: "Chief Commercial Officer",
                 Department: "Executive Management",
@@ -198,11 +198,11 @@ public partial class CRMDevDataSeeder
             ),
             (
                 Id: opsLeadContactId,
-                PersonPartyId: DevSeedConstants.ScripeDemoOpsLeadPartyId,
+                PersonPartyId: DevSeedConstants.GetScripeDemoOpsLeadPartyId(tenantId),
                 AccountId: fedAccountId,
                 Title: "Director of Federation Operations",
                 Department: "Tournament & Venue Network",
-                OwnerId: DevSeedConstants.ScripeCrmSalesRepAdminId,
+                OwnerId: DevSeedConstants.GetScripeCrmSalesRepAdminId(tenantId),
                 Notes: "Primary operational evaluator for nationwide court scheduling rollout."
             ),
         };

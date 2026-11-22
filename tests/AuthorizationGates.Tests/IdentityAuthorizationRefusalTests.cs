@@ -746,9 +746,10 @@ public sealed class IdentityAuthorizationRefusalTests
     )]
     public async Task UpdateTenant_ShouldRefuse_WhenUnauthorizedOrDeactivatingInternalTenant()
     {
+        var internalTenantId = Guid.NewGuid();
         var internalTenant = new Tenant
         {
-            Id = InternalTenantConstants.ScripeTenantId,
+            Id = internalTenantId,
             Code = InternalTenantConstants.ScripeTenantCode,
             Name = InternalTenantConstants.ScripeTenantName,
             Kind = TenantKind.Internal,
@@ -756,7 +757,7 @@ public sealed class IdentityAuthorizationRefusalTests
         };
         var tenants = Substitute.For<ITenantRepository>();
         tenants
-            .GetByIdAsync(InternalTenantConstants.ScripeTenantId, Arg.Any<CancellationToken>())
+            .GetByIdAsync(internalTenantId, Arg.Any<CancellationToken>())
             .Returns(internalTenant);
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
@@ -818,13 +819,7 @@ public sealed class IdentityAuthorizationRefusalTests
             protectedCaller,
             _l
         ).Handle(
-            new UpdateTenantCommand(
-                _enc.Encrypt(InternalTenantConstants.ScripeTenantId),
-                "SCRIPE",
-                null,
-                null,
-                false
-            ),
+            new UpdateTenantCommand(_enc.Encrypt(internalTenantId), "SCRIPE", null, null, false),
             CancellationToken.None
         );
         internalDeactivateResult.IsSuccess.Should().BeFalse();

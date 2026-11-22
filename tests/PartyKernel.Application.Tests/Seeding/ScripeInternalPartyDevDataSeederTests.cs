@@ -1,9 +1,11 @@
 using AstraFlow.Assertions;
+using Core.Application.Abstractions;
 using Core.Domain.ReferenceData;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
 using PartyKernel.Infrastructure.Persistence;
 using PartyKernel.Infrastructure.Persistence.Seeding;
 
@@ -23,6 +25,20 @@ public sealed class ScripeInternalPartyDevDataSeederTests
     [Fact]
     public async Task SeedDevAsync_SeedsScripeDemoPartiesAndUsageIdempotently()
     {
+        var scripeId = Guid.NewGuid();
+        var tenantResolver = Substitute.For<ITenantInfoResolver>();
+        tenantResolver
+            .GetByCodeAsync(InternalTenantConstants.ScripeTenantCode, Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantBasicInfo(
+                    scripeId,
+                    InternalTenantConstants.ScripeTenantName,
+                    InternalTenantConstants.ScripeTenantCode,
+                    IsInternal: true,
+                    CountryCode: InternalTenantConstants.ScripeCountryCode
+                )
+            );
+
         var dbName = $"ScripePartyDevSeed_{Guid.NewGuid():N}";
         var options = new DbContextOptionsBuilder<SqlServerPartyKernelDbContext>()
             .UseInMemoryDatabase(dbName)
@@ -30,6 +46,7 @@ public sealed class ScripeInternalPartyDevDataSeederTests
 
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddSingleton(tenantResolver);
         services.AddScoped<PartyKernelDbContext>(_ => new SqlServerPartyKernelDbContext(
             options,
             new DatabaseOptions()
@@ -45,7 +62,6 @@ public sealed class ScripeInternalPartyDevDataSeederTests
             options,
             new DatabaseOptions()
         );
-        var scripeId = InternalTenantConstants.ScripeTenantId;
 
         var parties = await verifyCtx
             .Parties.IgnoreQueryFilters()
@@ -54,15 +70,15 @@ public sealed class ScripeInternalPartyDevDataSeederTests
 
         Guid[] expectedIds =
         [
-            DevSeedConstants.ScripeDemoClubOrgPartyId,
-            DevSeedConstants.ScripeDemoFederationOrgPartyId,
-            DevSeedConstants.ScripeDemoAcademyOrgPartyId,
-            DevSeedConstants.ScripeDemoResortOrgPartyId,
-            DevSeedConstants.ScripeDemoHeritageClubOrgPartyId,
-            DevSeedConstants.ScripeDemoDeltaGymOrgPartyId,
-            DevSeedConstants.ScripeDemoDirectorPartyId,
-            DevSeedConstants.ScripeDemoOpsLeadPartyId,
-            DevSeedConstants.ScripeDemoCoachPartyId,
+            DevSeedConstants.GetScripeDemoClubOrgPartyId(scripeId),
+            DevSeedConstants.GetScripeDemoFederationOrgPartyId(scripeId),
+            DevSeedConstants.GetScripeDemoAcademyOrgPartyId(scripeId),
+            DevSeedConstants.GetScripeDemoResortOrgPartyId(scripeId),
+            DevSeedConstants.GetScripeDemoHeritageClubOrgPartyId(scripeId),
+            DevSeedConstants.GetScripeDemoDeltaGymOrgPartyId(scripeId),
+            DevSeedConstants.GetScripeDemoDirectorPartyId(scripeId),
+            DevSeedConstants.GetScripeDemoOpsLeadPartyId(scripeId),
+            DevSeedConstants.GetScripeDemoCoachPartyId(scripeId),
         ];
         parties.Should().HaveCount(expectedIds.Length);
         parties.Select(p => p.DisplayName).Distinct().Should().HaveCount(expectedIds.Length);

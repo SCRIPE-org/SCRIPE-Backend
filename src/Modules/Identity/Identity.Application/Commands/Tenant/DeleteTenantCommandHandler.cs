@@ -4,7 +4,6 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
-using Core.Domain.ReferenceData;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -112,7 +111,7 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
             }
         }
 
-        if (tenant.IsInternal || tenant.Id == InternalTenantConstants.ScripeTenantId)
+        if (tenant.IsInternal)
         {
             if (_guardianService is not null)
             {
@@ -172,10 +171,7 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
                 var descendant = await _tenantRepository.GetByIdAsync(descendantId, ct);
                 if (descendant != null && !descendant.IsDeleted)
                 {
-                    if (
-                        descendant.IsInternal
-                        || descendant.Id == InternalTenantConstants.ScripeTenantId
-                    )
+                    if (descendant.IsInternal)
                     {
                         if (_guardianService is not null)
                         {

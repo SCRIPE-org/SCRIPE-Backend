@@ -1,3 +1,5 @@
+using Core.Application.Abstractions;
+using Core.Domain.ReferenceData;
 using Core.Infrastructure.Architecture;
 using CRM.Domain.Entities;
 using CRM.Domain.Enums;
@@ -37,6 +39,8 @@ public partial class CRMDevDataSeeder : IModuleDevDataSeeder
             .CreateLogger("CRMDevDataSeeder");
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<CRMDbContext>();
+        var tenantResolver = scope.ServiceProvider.GetService<ITenantInfoResolver>();
+        var adminEmailResolver = scope.ServiceProvider.GetService<ITenantAdminEmailResolver>();
 
         logger.LogInformation("🌱 Seeding CRM development test data...");
 
@@ -52,7 +56,27 @@ public partial class CRMDevDataSeeder : IModuleDevDataSeeder
         await SeedApexCrmDataAsync(context, logger, ct);
         await SeedCommunityCrmDataAsync(context, logger, ct);
         await SeedArabContractorsCrmDataAsync(context, logger, ct);
-        await SeedScripeCrmDataAsync(context, logger, ct);
+
+        var scripeTenant = tenantResolver is not null
+            ? await tenantResolver.GetByCodeAsync(InternalTenantConstants.ScripeTenantCode, ct)
+            : null;
+        if (scripeTenant is not null)
+        {
+            var adminContact = adminEmailResolver is not null
+                ? await adminEmailResolver.ResolveAsync(scripeTenant.Id, ct)
+                : null;
+            var scripeAdminId =
+                adminContact?.AdminId
+                ?? DevSeedConstants.CreateDeterministicGuid(scripeTenant.Id, "ScripeCrmOwner", 1);
+
+            await SeedScripeCrmDataAsync(context, scripeTenant.Id, scripeAdminId, logger, ct);
+        }
+        else
+        {
+            logger.LogInformation(
+                "Skipping SCRIPE CRM dogfooding dev data: internal tenant not resolved."
+            );
+        }
 
         await context.SaveChangesAsync(ct);
         logger.LogInformation("CRM development seeding complete ✅");

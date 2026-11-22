@@ -37,21 +37,22 @@ public static partial class ScripeInternalTenantSeeder
         CancellationToken ct = default
     )
     {
-        await EnsureTenantAsync(context, logger, ct);
-        await EnsureTenantSettingsAsync(context, ct);
-        var roleId = await EnsureSuperAdminRoleAsync(context, logger, ct);
+        var scripeTenantId = await EnsureTenantAsync(context, logger, ct);
+        await EnsureTenantSettingsAsync(context, scripeTenantId, ct);
+        var roleId = await EnsureSuperAdminRoleAsync(context, scripeTenantId, logger, ct);
         var adminId = await EnsureBootstrapAdminAsync(
             context,
+            scripeTenantId,
             passwordHasher,
             configuration,
             hostEnvironment,
             logger,
             ct
         );
-        await EnsureAdminRoleAssignmentAsync(context, adminId, roleId, logger, ct);
+        await EnsureAdminRoleAssignmentAsync(context, scripeTenantId, adminId, roleId, logger, ct);
     }
 
-    private static async Task EnsureTenantAsync(
+    private static async Task<Guid> EnsureTenantAsync(
         IdentityDbContext context,
         ILogger logger,
         CancellationToken ct
@@ -59,28 +60,14 @@ public static partial class ScripeInternalTenantSeeder
     {
         var tenant = await context
             .Tenants.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(t => t.Id == InternalTenantConstants.ScripeTenantId, ct);
+            .FirstOrDefaultAsync(t => t.Code == InternalTenantConstants.ScripeTenantCode, ct);
 
         if (tenant is null)
         {
-            var codeCollision = await context
-                .Tenants.IgnoreQueryFilters()
-                .AnyAsync(
-                    t =>
-                        t.Code == InternalTenantConstants.ScripeTenantCode
-                        && t.Id != InternalTenantConstants.ScripeTenantId,
-                    ct
-                );
-            if (codeCollision)
-            {
-                throw new InvalidOperationException(
-                    $"Cannot provision internal tenant '{InternalTenantConstants.ScripeTenantCode}' because another tenant already occupies that code."
-                );
-            }
-
+            var tenantId = Guid.NewGuid();
             tenant = new Tenant
             {
-                Id = InternalTenantConstants.ScripeTenantId,
+                Id = tenantId,
                 Code = InternalTenantConstants.ScripeTenantCode,
                 Name = InternalTenantConstants.ScripeTenantName,
                 Kind = TenantKind.Internal,
@@ -92,7 +79,7 @@ public static partial class ScripeInternalTenantSeeder
                 IsSuspended = false,
                 ParentTenantId = null,
                 HierarchyLevel = 0,
-                HierarchyPath = $"/{InternalTenantConstants.ScripeTenantId}/",
+                HierarchyPath = $"/{tenantId}/",
                 CreatedAt = DateTime.UtcNow,
             };
 
@@ -100,14 +87,25 @@ public static partial class ScripeInternalTenantSeeder
             await SaveAndClearAsync(context, ct);
             logger.LogInformation(
                 "Provisioned SCRIPE internal tenant (Id={Id}, Code={Code})",
-                tenant.Id,
-                tenant.Code
+                tenantId,
+                InternalTenantConstants.ScripeTenantCode
             );
-            return;
+            return tenantId;
         }
 
         if (tenant.Kind != TenantKind.Internal)
+        {
+            logger.LogWarning(
+                "Repairing structural drift on SCRIPE tenant (Id={Id}, Code={Code}): resetting Kind from {OldKind} to {NewKind}.",
+                tenant.Id,
+                InternalTenantConstants.ScripeTenantCode,
+                tenant.Kind,
+                TenantKind.Internal
+            );
             tenant.Kind = TenantKind.Internal;
+        }
+
+        var existingId = tenant.Id;
         if (!tenant.IsActive)
             tenant.IsActive = true;
         if (tenant.IsDeleted)
@@ -133,16 +131,18 @@ public static partial class ScripeInternalTenantSeeder
         }
 
         await SaveAndClearAsync(context, ct);
+        return existingId;
     }
 
     private static async Task EnsureTenantSettingsAsync(
         IdentityDbContext context,
+        Guid scripeTenantId,
         CancellationToken ct
     )
     {
         var settings = await context
             .TenantSettings.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(s => s.TenantId == InternalTenantConstants.ScripeTenantId, ct);
+            .FirstOrDefaultAsync(s => s.TenantId == scripeTenantId, ct);
 
         if (settings is null)
         {
@@ -150,7 +150,7 @@ public static partial class ScripeInternalTenantSeeder
                 new TenantSettings
                 {
                     Id = Guid.NewGuid(),
-                    TenantId = InternalTenantConstants.ScripeTenantId,
+                    TenantId = scripeTenantId,
                     MaxAdmins = -1,
                     MaxRoles = -1,
                     MaxSubTenants = -1,
@@ -189,6 +189,7 @@ public static partial class ScripeInternalTenantSeeder
 
     private static async Task<Guid> EnsureSuperAdminRoleAsync(
         IdentityDbContext context,
+        Guid scripeTenantId,
         ILogger logger,
         CancellationToken ct
     )
@@ -197,7 +198,7 @@ public static partial class ScripeInternalTenantSeeder
             .Roles.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 r =>
-                    r.TenantId == InternalTenantConstants.ScripeTenantId
+                    r.TenantId == scripeTenantId
                     && r.Code == InternalTenantConstants.ScripeTenantSuperAdminRoleCode,
                 ct
             );
@@ -212,7 +213,7 @@ public static partial class ScripeInternalTenantSeeder
                 Code = InternalTenantConstants.ScripeTenantSuperAdminRoleCode,
                 DescriptionEn = "Full operational control within SCRIPE internal workspace",
                 DescriptionAr = "صلاحيات الإدارة الكاملة لمساحة عمل سكرايب الداخلية",
-                TenantId = InternalTenantConstants.ScripeTenantId,
+                TenantId = scripeTenantId,
                 IsTenantSuperAdmin = true,
                 IsSystem = true,
                 IsDeletable = false,

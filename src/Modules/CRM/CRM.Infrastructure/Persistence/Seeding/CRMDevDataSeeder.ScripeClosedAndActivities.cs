@@ -40,7 +40,7 @@ public partial class CRMDevDataSeeder
                     DealKind = DealKind.NewBusiness,
                     HqOutcomeKind = HqOutcomeKind.NewSaaS,
                     AccountId = accounts.HeritageClubAccountId,
-                    PartyId = DevSeedConstants.ScripeDemoHeritageClubOrgPartyId,
+                    PartyId = DevSeedConstants.GetScripeDemoHeritageClubOrgPartyId(tenantId),
                     PipelineId = pipeline.Id,
                     StageId = negotiation.Id,
                     StageKey = negotiation.StageKey,
@@ -93,9 +93,9 @@ public partial class CRMDevDataSeeder
             HealSeededOpportunityAccountIfNeeded(
                 existingOpp5,
                 accounts.ClubAccountId,
-                DevSeedConstants.ScripeDemoClubOrgPartyId,
+                DevSeedConstants.GetScripeDemoClubOrgPartyId(tenantId),
                 accounts.HeritageClubAccountId,
-                DevSeedConstants.ScripeDemoHeritageClubOrgPartyId
+                DevSeedConstants.GetScripeDemoHeritageClubOrgPartyId(tenantId)
             );
         }
 
@@ -112,7 +112,7 @@ public partial class CRMDevDataSeeder
                     Title = "Delta Regional Gym Franchise Legacy Migration",
                     DealKind = DealKind.NewBusiness,
                     AccountId = accounts.DeltaGymAccountId,
-                    PartyId = DevSeedConstants.ScripeDemoDeltaGymOrgPartyId,
+                    PartyId = DevSeedConstants.GetScripeDemoDeltaGymOrgPartyId(tenantId),
                     PipelineId = pipeline.Id,
                     StageId = proposal.Id,
                     StageKey = proposal.StageKey,
@@ -125,11 +125,11 @@ public partial class CRMDevDataSeeder
                     CurrencyCode = currency,
                     TargetCloseDate = utcNow.AddDays(-8),
                     ClosedAtUtc = utcNow.AddDays(-6),
-                    ClosedByUserId = DevSeedConstants.ScripeCrmManagerAdminId,
+                    ClosedByUserId = DevSeedConstants.GetScripeCrmManagerAdminId(tenantId),
                     LossReasonCode = "TIMING_DEFERRED",
                     CompetitorName = "In-House Legacy ERP",
                     CloseNotes = "Prospect deferred digital transformation until Q3 budget cycle.",
-                    OwnerUserId = DevSeedConstants.ScripeCrmManagerAdminId,
+                    OwnerUserId = DevSeedConstants.GetScripeCrmManagerAdminId(tenantId),
                     CreatedAt = utcNow.AddDays(-40),
                     ModifiedAt = utcNow.AddDays(-6),
                 },
@@ -154,7 +154,7 @@ public partial class CRMDevDataSeeder
                     ToStatus = OpportunityStatus.Lost,
                     TransitionKind = OpportunityStageTransitionKind.ClosedLost,
                     Reason = "Deferred by client until next fiscal year.",
-                    ActorUserId = DevSeedConstants.ScripeCrmManagerAdminId,
+                    ActorUserId = DevSeedConstants.GetScripeCrmManagerAdminId(tenantId),
                     OccurredAtUtc = utcNow.AddDays(-6),
                 },
                 ct
@@ -165,16 +165,16 @@ public partial class CRMDevDataSeeder
             HealSeededOpportunityAccountIfNeeded(
                 existingOpp6,
                 accounts.FederationAccountId,
-                DevSeedConstants.ScripeDemoFederationOrgPartyId,
+                DevSeedConstants.GetScripeDemoFederationOrgPartyId(tenantId),
                 accounts.DeltaGymAccountId,
-                DevSeedConstants.ScripeDemoDeltaGymOrgPartyId
+                DevSeedConstants.GetScripeDemoDeltaGymOrgPartyId(tenantId)
             );
             HealSeededOpportunityAccountIfNeeded(
                 existingOpp6,
                 accounts.ClubAccountId,
-                DevSeedConstants.ScripeDemoClubOrgPartyId,
+                DevSeedConstants.GetScripeDemoClubOrgPartyId(tenantId),
                 accounts.DeltaGymAccountId,
-                DevSeedConstants.ScripeDemoDeltaGymOrgPartyId
+                DevSeedConstants.GetScripeDemoDeltaGymOrgPartyId(tenantId)
             );
         }
     }
@@ -208,7 +208,7 @@ public partial class CRMDevDataSeeder
                 TenantId = tenantId,
                 AccountId = accounts.ClubAccountId,
                 OpportunityId = oppIds.Opp1Id,
-                PartyId = DevSeedConstants.ScripeDemoClubOrgPartyId,
+                PartyId = DevSeedConstants.GetScripeDemoClubOrgPartyId(tenantId),
                 ActivityKind = SalesActivityKind.Note,
                 Summary = "Executive platform scoping session with Khaled El-Masry",
                 BodyText =
@@ -225,7 +225,7 @@ public partial class CRMDevDataSeeder
                 TenantId = tenantId,
                 AccountId = accounts.ResortAccountId,
                 OpportunityId = oppIds.Opp4Id,
-                PartyId = DevSeedConstants.ScripeDemoResortOrgPartyId,
+                PartyId = DevSeedConstants.GetScripeDemoResortOrgPartyId(tenantId),
                 ActivityKind = SalesActivityKind.MeetingLog,
                 Summary = "Live SCRIPE Demo Arena showcase and redline walkthrough",
                 BodyText =
@@ -246,7 +246,7 @@ public partial class CRMDevDataSeeder
                 BodyText =
                     "Confirmed 14 courts across two branches and requested EGP enterprise quotation.",
                 ContainsPii = false,
-                ActorUserId = DevSeedConstants.ScripeCrmSalesRepAdminId,
+                ActorUserId = DevSeedConstants.GetScripeCrmSalesRepAdminId(tenantId),
                 ActorDisplaySnapshot = "Nourhan Zaki (Account Executive)",
                 OccurredAtUtc = utcNow.AddHours(-18),
                 IsActive = true,
@@ -257,7 +257,7 @@ public partial class CRMDevDataSeeder
                 TenantId = tenantId,
                 AccountId = accounts.FederationAccountId,
                 OpportunityId = oppIds.Opp2Id,
-                PartyId = DevSeedConstants.ScripeDemoFederationOrgPartyId,
+                PartyId = DevSeedConstants.GetScripeDemoFederationOrgPartyId(tenantId),
                 ActivityKind = SalesActivityKind.FollowUpLinked,
                 Summary = "Follow-up: Deliver federation multi-venue SLA addendum",
                 BodyText =
@@ -268,7 +268,7 @@ public partial class CRMDevDataSeeder
                     1
                 ),
                 ContainsPii = false,
-                ActorUserId = DevSeedConstants.ScripeCrmSalesRepAdminId,
+                ActorUserId = DevSeedConstants.GetScripeCrmSalesRepAdminId(tenantId),
                 ActorDisplaySnapshot = "Nourhan Zaki (Account Executive)",
                 OccurredAtUtc = utcNow.AddHours(-6),
                 IsActive = true,
@@ -293,15 +293,15 @@ public partial class CRMDevDataSeeder
                     existing.AccountId = accounts.ResortAccountId;
                 }
 
-                if (existing.PartyId == DevSeedConstants.ScripeDemoClubOrgPartyId)
+                if (existing.PartyId == DevSeedConstants.GetScripeDemoClubOrgPartyId(tenantId))
                 {
-                    existing.PartyId = DevSeedConstants.ScripeDemoResortOrgPartyId;
+                    existing.PartyId = DevSeedConstants.GetScripeDemoResortOrgPartyId(tenantId);
                 }
             }
             else if (
                 existing.Id == activity4Id
                 && existing.AccountId is null
-                && existing.PartyId == DevSeedConstants.ScripeDemoFederationOrgPartyId
+                && existing.PartyId == DevSeedConstants.GetScripeDemoFederationOrgPartyId(tenantId)
             )
             {
                 existing.AccountId = accounts.FederationAccountId;

@@ -1,4 +1,3 @@
-using Core.Domain.ReferenceData;
 using Core.Infrastructure.Architecture;
 using Microsoft.Extensions.Logging;
 using PartyKernel.Domain.Enums;
@@ -13,15 +12,14 @@ public partial class PartyKernelDevDataSeeder
 {
     private static async Task SeedScripeDemoPartiesAsync(
         PartyKernelDbContext context,
+        Guid scripeTenantId,
         ILogger logger,
         CancellationToken ct
     )
     {
-        var scripeTenantId = InternalTenantConstants.ScripeTenantId;
-
         await SeedPartyOrganizationAsync(
             context,
-            DevSeedConstants.ScripeDemoClubOrgPartyId,
+            DevSeedConstants.GetScripeDemoClubOrgPartyId(scripeTenantId),
             scripeTenantId,
             "Nile Sporting Ventures SAE / شركة النيل للاستثمار الرياضي",
             "Nile Sporting Ventures SAE",
@@ -34,7 +32,7 @@ public partial class PartyKernelDevDataSeeder
 
         await SeedPartyOrganizationAsync(
             context,
-            DevSeedConstants.ScripeDemoFederationOrgPartyId,
+            DevSeedConstants.GetScripeDemoFederationOrgPartyId(scripeTenantId),
             scripeTenantId,
             "Egyptian Federation of Padel & Academies / الاتحاد المصري للبادل والأكاديميات",
             "Egyptian Federation of Padel and Academies",
@@ -47,7 +45,7 @@ public partial class PartyKernelDevDataSeeder
 
         await SeedPartyOrganizationAsync(
             context,
-            DevSeedConstants.ScripeDemoAcademyOrgPartyId,
+            DevSeedConstants.GetScripeDemoAcademyOrgPartyId(scripeTenantId),
             scripeTenantId,
             "Pyramids Sports Academy / أكاديمية الأهرام الرياضية",
             "Pyramids Sports Academy LLC",
@@ -60,7 +58,7 @@ public partial class PartyKernelDevDataSeeder
 
         await SeedPartyOrganizationAsync(
             context,
-            DevSeedConstants.ScripeDemoResortOrgPartyId,
+            DevSeedConstants.GetScripeDemoResortOrgPartyId(scripeTenantId),
             scripeTenantId,
             "Red Sea Resorts & Hospitality / منتجعات البحر الأحمر والضيافة",
             "Red Sea Resorts and Hospitality SAE",
@@ -73,7 +71,7 @@ public partial class PartyKernelDevDataSeeder
 
         await SeedPartyOrganizationAsync(
             context,
-            DevSeedConstants.ScripeDemoHeritageClubOrgPartyId,
+            DevSeedConstants.GetScripeDemoHeritageClubOrgPartyId(scripeTenantId),
             scripeTenantId,
             "Gezira Heritage Club / نادي الجزيرة التراثي",
             "Gezira Heritage Sporting Club",
@@ -86,7 +84,7 @@ public partial class PartyKernelDevDataSeeder
 
         await SeedPartyOrganizationAsync(
             context,
-            DevSeedConstants.ScripeDemoDeltaGymOrgPartyId,
+            DevSeedConstants.GetScripeDemoDeltaGymOrgPartyId(scripeTenantId),
             scripeTenantId,
             "Delta Regional Gym Franchise / سلسلة أندية الدلتا الرياضية",
             "Delta Regional Fitness Franchise LLC",
@@ -99,7 +97,7 @@ public partial class PartyKernelDevDataSeeder
 
         await SeedPartyPersonAsync(
             context,
-            DevSeedConstants.ScripeDemoDirectorPartyId,
+            DevSeedConstants.GetScripeDemoDirectorPartyId(scripeTenantId),
             scripeTenantId,
             "Khaled El-Masry / خالد المصري",
             "Khaled",
@@ -119,7 +117,7 @@ public partial class PartyKernelDevDataSeeder
 
         await SeedPartyPersonAsync(
             context,
-            DevSeedConstants.ScripeDemoOpsLeadPartyId,
+            DevSeedConstants.GetScripeDemoOpsLeadPartyId(scripeTenantId),
             scripeTenantId,
             "Salma Abdel-Aziz / سلمى عبد العزيز",
             "Salma",
@@ -138,7 +136,7 @@ public partial class PartyKernelDevDataSeeder
 
         await SeedPartyPersonAsync(
             context,
-            DevSeedConstants.ScripeDemoCoachPartyId,
+            DevSeedConstants.GetScripeDemoCoachPartyId(scripeTenantId),
             scripeTenantId,
             "Coach Hazem Farag / كابتن حازم فرج",
             "Hazem",

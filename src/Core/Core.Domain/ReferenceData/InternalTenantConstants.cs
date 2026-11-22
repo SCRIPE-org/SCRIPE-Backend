@@ -3,11 +3,8 @@ namespace Core.Domain.ReferenceData;
 /// <summary>Canonical constants for SCRIPE's internal sovereign company tenant.</summary>
 public static class InternalTenantConstants
 {
-    /// <summary>Deterministic unique identifier for the SCRIPE internal tenant.</summary>
-    public static readonly Guid ScripeTenantId = new("10000000-0000-4000-a000-000000000001");
-
-    /// <summary>Deterministic unique identifier for the SCRIPE internal tenant super admin.</summary>
-    public static readonly Guid ScripeTenantAdminId = new("10000000-0000-4000-a000-000000000002");
+    /// <summary>Bootstrap username for the platform root superadmin.</summary>
+    public const string PlatformSuperAdminUsername = "superadmin";
 
     /// <summary>Unique tenant code for the SCRIPE internal workspace.</summary>
     public const string ScripeTenantCode = "SCRIPE";

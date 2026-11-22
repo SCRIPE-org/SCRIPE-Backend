@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using Core.Domain.ReferenceData;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -114,8 +113,7 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
             }
         }
 
-        var isInternalTenant =
-            tenant.IsInternal || tenant.Id == InternalTenantConstants.ScripeTenantId;
+        var isInternalTenant = tenant.IsInternal;
 
         if (isInternalTenant && !request.IsActive)
         {

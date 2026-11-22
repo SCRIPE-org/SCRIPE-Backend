@@ -26,7 +26,6 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
 {
     private const int DailyLeadCap = 1_000;
     private const int MaxMessageLength = 2_000;
-    private static readonly Guid DefaultHqTenantId = InternalTenantConstants.ScripeTenantId;
 
     private readonly ICrmLeadRepository _leadRepository;
     private readonly ICrmSalesActivityRepository _activityRepository;
@@ -150,7 +149,14 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
             );
         }
 
-        var hqTenantId = ResolveHqTenantId();
+        var hqTenantId = await ResolveHqTenantIdAsync(ct);
+        if (!hqTenantId.HasValue || hqTenantId.Value == Guid.Empty)
+        {
+            return Error.Problem(
+                "hq_tenant_unavailable",
+                "Unable to route contact-sales inquiry because the SCRIPE HQ workspace is not configured."
+            );
+        }
 
         var sb = new StringBuilder();
         if (!string.IsNullOrWhiteSpace(request.Message))
@@ -182,7 +188,7 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
         var lead = new CrmLead
         {
             Id = Guid.NewGuid(),
-            TenantId = hqTenantId,
+            TenantId = hqTenantId.Value,
             CompanyName = company,
             ContactName = request.ContactName.Trim(),
             Title = $"Contact Sales Inquiry — {cleanCompany}",
@@ -201,7 +207,7 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
         var activity = new CrmSalesActivity
         {
             Id = Guid.NewGuid(),
-            TenantId = hqTenantId,
+            TenantId = hqTenantId.Value,
             LeadId = lead.Id,
             ActivityKind = SalesActivityKind.Note,
             Summary =
@@ -228,23 +234,35 @@ public sealed partial class SubmitContactSalesLeadCommandHandler
         );
     }
 
-    private Guid ResolveHqTenantId()
+    private async Task<Guid?> ResolveHqTenantIdAsync(CancellationToken ct)
     {
         var configuredHq = _configuration["CRM:HqTenantId"];
-        if (string.IsNullOrWhiteSpace(configuredHq))
+        if (!string.IsNullOrWhiteSpace(configuredHq))
         {
-            return DefaultHqTenantId;
+            if (Guid.TryParse(configuredHq.Trim(), out var parsedHq) && parsedHq != Guid.Empty)
+            {
+                return parsedHq;
+            }
+
+            _logger.LogWarning(
+                "Invalid CRM:HqTenantId configuration value '{ConfiguredValue}'; resolving SCRIPE HQ tenant dynamically by code.",
+                configuredHq
+            );
         }
 
-        if (Guid.TryParse(configuredHq.Trim(), out var parsedHq) && parsedHq != Guid.Empty)
-        {
-            return parsedHq;
-        }
-
-        _logger.LogWarning(
-            "Invalid CRM:HqTenantId configuration value '{ConfiguredValue}'; falling back to default SCRIPE HQ tenant.",
-            configuredHq
+        var scripeTenant = await _tenantInfoResolver.GetByCodeAsync(
+            InternalTenantConstants.ScripeTenantCode,
+            ct
         );
-        return DefaultHqTenantId;
+        if (scripeTenant is not null && scripeTenant.Id != Guid.Empty)
+        {
+            return scripeTenant.Id;
+        }
+
+        _logger.LogError(
+            "Contact-sales HQ tenant could not be resolved because neither CRM:HqTenantId nor tenant code '{Code}' is available.",
+            InternalTenantConstants.ScripeTenantCode
+        );
+        return null;
     }
 }

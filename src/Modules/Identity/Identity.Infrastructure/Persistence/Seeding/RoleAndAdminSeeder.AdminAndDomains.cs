@@ -1,5 +1,4 @@
 using Core.Domain.ReferenceData;
-using Core.Infrastructure.Architecture;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -30,9 +29,9 @@ public static partial class RoleAndAdminSeeder
                 a =>
                     a.TenantId == null
                     && (
-                        a.Id == DevSeedConstants.PlatformSuperAdminId
-                        || a.Username == "superadmin"
+                        a.Username == InternalTenantConstants.PlatformSuperAdminUsername
                         || a.Email == InternalTenantConstants.PlatformSuperAdminEmail
+                        || (a.IsSuperAdmin && a.IsProtected)
                     ),
                 ct
             );
@@ -54,8 +53,8 @@ public static partial class RoleAndAdminSeeder
 
             var newAdmin = new Admin
             {
-                Id = DevSeedConstants.PlatformSuperAdminId,
-                Username = "superadmin",
+                Id = Guid.NewGuid(),
+                Username = InternalTenantConstants.PlatformSuperAdminUsername,
                 PasswordHash = passwordHasher.Hash(initialPassword),
                 MustChangePassword = mustChangePassword,
                 FirstName = "Super",

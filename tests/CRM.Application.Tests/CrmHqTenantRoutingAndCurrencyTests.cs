@@ -24,7 +24,7 @@ using NSubstitute;
 namespace CRM.Application.Tests;
 
 /// <summary>
-/// Unit and persistence tests verifying CRM HQ default routing to <see cref="InternalTenantConstants.ScripeTenantId"/>,
+/// Unit and persistence tests verifying CRM HQ default routing via <see cref="ITenantInfoResolver"/>,
 /// country-aware idempotent <c>EGP</c> CRM settings seeding, internal <c>SCRIPE</c> brand/name collision protection,
 /// and CR/LF email header sanitization in contact-sales lead handling.
 /// </summary>
@@ -36,9 +36,11 @@ public sealed class CrmHqTenantRoutingAndCurrencyTests
         ICrmSalesActivityRepository ActivityRepo,
         IEmailSender EmailSender,
         ITenantInfoResolver TenantResolver,
-        IConfiguration Configuration
-    ) CreateSut(string? configuredHqTenantId = null)
+        IConfiguration Configuration,
+        Guid ResolvedScripeId
+    ) CreateSut(string? configuredHqTenantId = null, bool wireScripeResolver = true)
     {
+        var resolvedScripeId = Guid.NewGuid();
         var leadRepo = Substitute.For<ICrmLeadRepository>();
         leadRepo
             .FindActiveLeadByCompanyOrEmailAsync(
@@ -69,13 +71,33 @@ public sealed class CrmHqTenantRoutingAndCurrencyTests
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
 
+        var scripeInfo = new TenantBasicInfo(
+            resolvedScripeId,
+            InternalTenantConstants.ScripeTenantName,
+            InternalTenantConstants.ScripeTenantCode,
+            IsInternal: true,
+            CountryCode: InternalTenantConstants.ScripeCountryCode
+        );
+
         var tenantResolver = Substitute.For<ITenantInfoResolver>();
         tenantResolver
             .SearchAsync(Arg.Any<string?>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns([]);
         tenantResolver
             .GetInternalTenantIdsAsync(Arg.Any<CancellationToken>())
-            .Returns(new HashSet<Guid>());
+            .Returns(
+                wireScripeResolver ? new HashSet<Guid> { resolvedScripeId } : new HashSet<Guid>()
+            );
+        tenantResolver
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(
+                wireScripeResolver
+                    ? new Dictionary<Guid, TenantBasicInfo> { [resolvedScripeId] = scripeInfo }
+                    : new Dictionary<Guid, TenantBasicInfo>()
+            );
+        tenantResolver
+            .GetByCodeAsync(InternalTenantConstants.ScripeTenantCode, Arg.Any<CancellationToken>())
+            .Returns(wireScripeResolver ? scripeInfo : null);
 
         var handler = new SubmitContactSalesLeadCommandHandler(
             leadRepo,
@@ -90,12 +112,20 @@ public sealed class CrmHqTenantRoutingAndCurrencyTests
             NullLogger<SubmitContactSalesLeadCommandHandler>.Instance
         );
 
-        return (handler, leadRepo, activityRepo, emailSender, tenantResolver, configuration);
+        return (
+            handler,
+            leadRepo,
+            activityRepo,
+            emailSender,
+            tenantResolver,
+            configuration,
+            resolvedScripeId
+        );
     }
 
     /// <summary>
     /// Verifies that unset, empty, <see cref="Guid.Empty"/>, and malformed <c>CRM:HqTenantId</c>
-    /// configuration values fall back cleanly to <see cref="InternalTenantConstants.ScripeTenantId"/>.
+    /// configuration values fall back cleanly to the internal SCRIPE tenant resolved via <see cref="ITenantInfoResolver"/>.
     /// </summary>
     [Theory]
     [InlineData(null)]
@@ -103,11 +133,11 @@ public sealed class CrmHqTenantRoutingAndCurrencyTests
     [InlineData("   ")]
     [InlineData("00000000-0000-0000-0000-000000000000")]
     [InlineData("not-a-valid-guid")]
-    public async Task SubmitContactSalesLead_WhenHqTenantIdUnsetEmptyOrInvalid_DefaultsToScripeTenantId(
+    public async Task SubmitContactSalesLead_WhenHqTenantIdUnsetEmptyOrInvalid_DefaultsToResolvedScripeTenant(
         string? configuredHq
     )
     {
-        var (handler, leadRepo, activityRepo, _, _, _) = CreateSut(configuredHq);
+        var (handler, leadRepo, activityRepo, _, _, _, resolvedScripeId) = CreateSut(configuredHq);
         var command = new SubmitContactSalesLeadCommand(
             CompanyName: "Nile Athletics Club",
             ContactName: "Omar Farouk",
@@ -123,15 +153,45 @@ public sealed class CrmHqTenantRoutingAndCurrencyTests
         await leadRepo
             .Received(1)
             .AddAsync(
-                Arg.Is<CrmLead>(l => l.TenantId == InternalTenantConstants.ScripeTenantId),
+                Arg.Is<CrmLead>(l => l.TenantId == resolvedScripeId),
                 Arg.Any<CancellationToken>()
             );
         await activityRepo
             .Received(1)
             .AddAsync(
-                Arg.Is<CrmSalesActivity>(a => a.TenantId == InternalTenantConstants.ScripeTenantId),
+                Arg.Is<CrmSalesActivity>(a => a.TenantId == resolvedScripeId),
                 Arg.Any<CancellationToken>()
             );
+    }
+
+    /// <summary>
+    /// Verifies that public lead submission fails cleanly with <c>hq_tenant_unavailable</c>
+    /// when <c>CRM:HqTenantId</c> is unset and the internal tenant cannot be resolved.
+    /// </summary>
+    [Fact]
+    public async Task SubmitContactSalesLead_WhenHqTenantIdUnsetAndScripeUnresolved_ReturnsFailure()
+    {
+        var (handler, leadRepo, activityRepo, _, _, _, _) = CreateSut(
+            configuredHqTenantId: null,
+            wireScripeResolver: false
+        );
+        var command = new SubmitContactSalesLeadCommand(
+            CompanyName: "Nile Athletics Club",
+            ContactName: "Omar Farouk",
+            Email: "omar@nileathletics.example",
+            Phone: null,
+            EditionKey: "sports-enterprise",
+            Message: null
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("hq_tenant_unavailable");
+        await leadRepo.DidNotReceive().AddAsync(Arg.Any<CrmLead>(), Arg.Any<CancellationToken>());
+        await activityRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CrmSalesActivity>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>
@@ -141,7 +201,7 @@ public sealed class CrmHqTenantRoutingAndCurrencyTests
     public async Task SubmitContactSalesLead_WhenHqTenantIdExplicitlyConfigured_RoutesToConfiguredTenant()
     {
         var explicitHqId = Guid.NewGuid();
-        var (handler, leadRepo, activityRepo, _, _, _) = CreateSut(explicitHqId.ToString());
+        var (handler, leadRepo, activityRepo, _, _, _, _) = CreateSut(explicitHqId.ToString());
         var command = new SubmitContactSalesLeadCommand(
             CompanyName: "Alexandria Padel Club",
             ContactName: "Youssef Mansour",
@@ -185,7 +245,7 @@ public sealed class CrmHqTenantRoutingAndCurrencyTests
         string spoofedCompany
     )
     {
-        var (handler, leadRepo, _, emailSender, _, _) = CreateSut();
+        var (handler, leadRepo, _, emailSender, _, _, _) = CreateSut();
         var command = new SubmitContactSalesLeadCommand(
             CompanyName: spoofedCompany,
             ContactName: "External Prospect",
@@ -224,8 +284,7 @@ public sealed class CrmHqTenantRoutingAndCurrencyTests
         string candidateCompany
     )
     {
-        var (handler, leadRepo, _, emailSender, tenantResolver, _) = CreateSut();
-        var internalId = InternalTenantConstants.ScripeTenantId;
+        var (handler, leadRepo, _, emailSender, tenantResolver, _, internalId) = CreateSut();
         tenantResolver
             .GetInternalTenantIdsAsync(Arg.Any<CancellationToken>())
             .Returns(new HashSet<Guid> { internalId });
@@ -280,7 +339,7 @@ public sealed class CrmHqTenantRoutingAndCurrencyTests
     [Fact]
     public async Task SubmitContactSalesLead_CrLfInCompanyOrContactName_SanitizesEmailSubjectsAndHeaders()
     {
-        var (handler, leadRepo, activityRepo, emailSender, _, _) = CreateSut();
+        var (handler, leadRepo, activityRepo, emailSender, _, _, _) = CreateSut();
         var capturedSubjects = new List<string>();
         var capturedRecipients = new List<string>();
         emailSender
@@ -351,9 +410,11 @@ public sealed class CrmHqTenantRoutingAndCurrencyTests
             .UseInMemoryDatabase(dbName)
             .Options;
 
+        var scripeId = Guid.NewGuid();
+        var internalIds = new HashSet<Guid> { scripeId };
         var currencies = new Dictionary<Guid, string>
         {
-            [InternalTenantConstants.ScripeTenantId] = CountryCurrencyMap
+            [scripeId] = CountryCurrencyMap
                 .Resolve(InternalTenantConstants.ScripeCountryCode)
                 .ToString(),
         };
@@ -363,13 +424,14 @@ public sealed class CrmHqTenantRoutingAndCurrencyTests
             await CrmSettingsSeeder.SeedDefaultTenantSettingsBatchAsync(
                 crmDb,
                 null,
-                [InternalTenantConstants.ScripeTenantId],
-                currencies
+                [scripeId],
+                currencies,
+                internalIds
             );
 
             var row = await crmDb
                 .TenantSettings.IgnoreQueryFilters()
-                .FirstAsync(s => s.TenantId == InternalTenantConstants.ScripeTenantId);
+                .FirstAsync(s => s.TenantId == scripeId);
             row.BaseCurrencyCode.Should().Be("EGP");
             row.DefaultDealCurrencyCode.Should().Be("EGP");
 
@@ -384,13 +446,14 @@ public sealed class CrmHqTenantRoutingAndCurrencyTests
             await CrmSettingsSeeder.SeedDefaultTenantSettingsBatchAsync(
                 upgradeDb,
                 null,
-                [InternalTenantConstants.ScripeTenantId],
-                currencies
+                [scripeId],
+                currencies,
+                internalIds
             );
 
             var upgraded = await upgradeDb
                 .TenantSettings.IgnoreQueryFilters()
-                .FirstAsync(s => s.TenantId == InternalTenantConstants.ScripeTenantId);
+                .FirstAsync(s => s.TenantId == scripeId);
             upgraded.BaseCurrencyCode.Should().Be("EGP");
             upgraded.DefaultDealCurrencyCode.Should().Be("EGP");
 
@@ -405,13 +468,14 @@ public sealed class CrmHqTenantRoutingAndCurrencyTests
             await CrmSettingsSeeder.SeedDefaultTenantSettingsBatchAsync(
                 verifyDb,
                 null,
-                [InternalTenantConstants.ScripeTenantId],
-                currencies
+                [scripeId],
+                currencies,
+                internalIds
             );
 
             var preserved = await verifyDb
                 .TenantSettings.IgnoreQueryFilters()
-                .FirstAsync(s => s.TenantId == InternalTenantConstants.ScripeTenantId);
+                .FirstAsync(s => s.TenantId == scripeId);
             preserved.BaseCurrencyCode.Should().Be("USD");
             preserved.DefaultDealCurrencyCode.Should().Be("USD");
         }
@@ -425,7 +489,7 @@ public sealed class CrmHqTenantRoutingAndCurrencyTests
     [Fact]
     public async Task CRMModuleSeeder_ResolvesCountryCurrencyMap_AndPreservesCustomizedCustomerSettings()
     {
-        var scripeId = InternalTenantConstants.ScripeTenantId;
+        var scripeId = Guid.NewGuid();
         var uaeCustomerId = Guid.NewGuid();
         var customCustomerId = Guid.NewGuid();
 
@@ -519,7 +583,8 @@ public sealed class CrmHqTenantRoutingAndCurrencyTests
 
     /// <summary>
     /// Verifies that <see cref="CrmSettingsRepository.GetOrCreateTenantSettingsAsync"/> defaults
-    /// unseeded <see cref="InternalTenantConstants.ScripeTenantId"/> settings to <c>EGP</c>.
+    /// unseeded internal tenant settings to the tenant country currency (<c>EGP</c>) when
+    /// resolved via <see cref="ITenantInfoResolver"/>.
     /// </summary>
     [Fact]
     public async Task CrmSettingsRepository_GetOrCreateTenantSettingsAsync_DefaultsScripeToEgp()
@@ -528,12 +593,24 @@ public sealed class CrmHqTenantRoutingAndCurrencyTests
             .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
             .Options;
 
-        await using var crmDb = new SqlServerCRMDbContext(options, new DatabaseOptions());
-        var repo = new CrmSettingsRepository(crmDb);
+        var scripeId = Guid.NewGuid();
+        var tenantResolver = Substitute.For<ITenantInfoResolver>();
+        tenantResolver
+            .GetByIdAsync(scripeId, Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantBasicInfo(
+                    scripeId,
+                    InternalTenantConstants.ScripeTenantName,
+                    InternalTenantConstants.ScripeTenantCode,
+                    IsInternal: true,
+                    CountryCode: InternalTenantConstants.ScripeCountryCode
+                )
+            );
 
-        var scripeDefault = await repo.GetOrCreateTenantSettingsAsync(
-            InternalTenantConstants.ScripeTenantId
-        );
+        await using var crmDb = new SqlServerCRMDbContext(options, new DatabaseOptions());
+        var repo = new CrmSettingsRepository(crmDb, tenantResolver);
+
+        var scripeDefault = await repo.GetOrCreateTenantSettingsAsync(scripeId);
         scripeDefault.BaseCurrencyCode.Should().Be("EGP");
         scripeDefault.DefaultDealCurrencyCode.Should().Be("EGP");
 

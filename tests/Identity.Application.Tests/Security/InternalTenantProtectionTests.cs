@@ -260,7 +260,7 @@ public sealed class InternalTenantProtectionTests
             .Returns(
                 new Tenant
                 {
-                    Id = InternalTenantConstants.ScripeTenantId,
+                    Id = Guid.NewGuid(),
                     Name = InternalTenantConstants.ScripeTenantName,
                     Code = InternalTenantConstants.ScripeTenantCode,
                     Kind = TenantKind.Internal,
@@ -703,7 +703,7 @@ public sealed class InternalTenantProtectionTests
             .Returns(
                 new Tenant
                 {
-                    Id = InternalTenantConstants.ScripeTenantId,
+                    Id = Guid.NewGuid(),
                     Name = InternalTenantConstants.ScripeTenantName,
                     Code = InternalTenantConstants.ScripeTenantCode,
                     Kind = TenantKind.Internal,
@@ -716,7 +716,7 @@ public sealed class InternalTenantProtectionTests
             .Returns(
                 new Tenant
                 {
-                    Id = InternalTenantConstants.ScripeTenantId,
+                    Id = Guid.NewGuid(),
                     Name = InternalTenantConstants.ScripeTenantName,
                     Code = InternalTenantConstants.ScripeTenantCode,
                     Kind = TenantKind.Internal,

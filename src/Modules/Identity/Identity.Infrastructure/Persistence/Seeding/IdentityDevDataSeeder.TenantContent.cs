@@ -168,6 +168,7 @@ public partial class IdentityDevDataSeeder
             .ToListAsync(ct);
         var existingTenantPermSet = existingTenantPermIds.ToHashSet();
 
+        var assignedBy = await ResolvePlatformSuperAdminIdAsync(context, ct);
         var missingTenantPerms = tenantEligiblePerms
             .Where(p => !existingTenantPermSet.Contains(p.Id))
             .GroupBy(p => p.Id)
@@ -177,7 +178,7 @@ public partial class IdentityDevDataSeeder
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
                 PermissionId = p.Id,
-                AssignedBy = DevSeedConstants.PlatformSuperAdminId,
+                AssignedBy = assignedBy,
                 AssignedAt = DateTime.UtcNow.AddMonths(-10),
             })
             .ToList();

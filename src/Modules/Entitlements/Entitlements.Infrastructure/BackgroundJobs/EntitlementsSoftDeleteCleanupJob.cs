@@ -1,5 +1,4 @@
 using Core.Application.Abstractions;
-using Core.Domain.ReferenceData;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Enums;
@@ -42,11 +41,27 @@ public class EntitlementsSoftDeleteCleanupJob : SoftDeleteCleanupJob<Entitlement
 
     private async Task<Guid[]> GetInternalTenantIdArrayAsync(CancellationToken ct)
     {
-        var ids = new HashSet<Guid> { InternalTenantConstants.ScripeTenantId };
+        var ids = new HashSet<Guid>();
         if (_tenantInfoResolver is not null)
         {
             var resolved = await _tenantInfoResolver.GetInternalTenantIdsAsync(ct);
             foreach (var id in resolved)
+                ids.Add(id);
+        }
+
+        var internalEditionIds = await Context
+            .Editions.IgnoreQueryFilters()
+            .Where(e => e.Scope == EditionScope.Internal)
+            .Select(e => e.Id)
+            .ToListAsync(ct);
+        if (internalEditionIds.Count > 0)
+        {
+            var dbInternalTenantIds = await Context
+                .TenantSubscriptions.IgnoreQueryFilters()
+                .Where(s => internalEditionIds.Contains(s.EditionId))
+                .Select(s => s.TenantId)
+                .ToListAsync(ct);
+            foreach (var id in dbInternalTenantIds)
                 ids.Add(id);
         }
 

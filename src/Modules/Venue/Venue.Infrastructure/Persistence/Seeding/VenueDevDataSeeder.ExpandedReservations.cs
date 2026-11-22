@@ -1,4 +1,3 @@
-using Core.Domain.ReferenceData;
 using Core.Infrastructure.Architecture;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -12,6 +11,7 @@ public partial class VenueDevDataSeeder
     private static async Task SeedExpandedReservationsAsync(
         VenueDbContext context,
         Dictionary<string, SchedulableResource> resources,
+        Guid? scripeTenantId,
         ILogger logger,
         CancellationToken ct
     )
@@ -35,7 +35,7 @@ public partial class VenueDevDataSeeder
         int resourceIndex = 0;
         foreach (var (resCode, resource) in resources)
         {
-            if (resource.TenantId == InternalTenantConstants.ScripeTenantId)
+            if (scripeTenantId.HasValue && resource.TenantId == scripeTenantId.Value)
                 continue; // SCRIPE Demo Arena uses real SCRIPE demo party IDs in VenueDevDataSeeder.ScripeDemo.cs
 
             resourceIndex++;

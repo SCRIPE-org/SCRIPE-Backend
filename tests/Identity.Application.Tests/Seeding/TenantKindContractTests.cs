@@ -36,19 +36,28 @@ public sealed class TenantKindContractTests
     [Fact]
     public void InternalTenantConstants_ExposeCanonicalIdentifiersAndDefaults()
     {
-        InternalTenantConstants
-            .ScripeTenantId.Should()
-            .Be(new Guid("10000000-0000-4000-a000-000000000001"));
-        InternalTenantConstants
-            .ScripeTenantAdminId.Should()
-            .Be(new Guid("10000000-0000-4000-a000-000000000002"));
-        InternalTenantConstants
-            .ScripeTenantId.Should()
-            .NotBe(InternalTenantConstants.ScripeTenantAdminId);
+        var guidMembers = typeof(InternalTenantConstants)
+            .GetFields()
+            .Where(f => f.FieldType == typeof(Guid))
+            .Select(f => f.Name)
+            .Concat(
+                typeof(InternalTenantConstants)
+                    .GetProperties()
+                    .Where(p => p.PropertyType == typeof(Guid))
+                    .Select(p => p.Name)
+            )
+            .ToList();
+
+        guidMembers
+            .Should()
+            .BeEmpty(
+                "production internal tenant and admin identifiers must be generated dynamically rather than hardcoded"
+            );
         InternalTenantConstants.ScripeTenantCode.Should().Be("SCRIPE");
         InternalTenantConstants.ScripeTenantName.Should().Be("SCRIPE");
         InternalTenantConstants.ScripeTenantSuperAdminRoleCode.Should().Be("T_SCRIPE_SA");
         InternalTenantConstants.ScripeTenantAdminUsername.Should().Be("scripeadmin");
+        InternalTenantConstants.PlatformSuperAdminUsername.Should().Be("superadmin");
         InternalTenantConstants.ScripePrimarySubdomain.Should().Be("scripe.admin.scripe.org");
         InternalTenantConstants.ScripeInternalEditionName.Should().Be("scripe-internal");
         InternalTenantConstants.DefaultScripeTenantAdminEmail.Should().Be("seif@scripe.org");
@@ -70,7 +79,7 @@ public sealed class TenantKindContractTests
 
         var internalTenant = new Tenant
         {
-            Id = InternalTenantConstants.ScripeTenantId,
+            Id = Guid.NewGuid(),
             Name = InternalTenantConstants.ScripeTenantName,
             Code = InternalTenantConstants.ScripeTenantCode,
             Kind = TenantKind.Internal,

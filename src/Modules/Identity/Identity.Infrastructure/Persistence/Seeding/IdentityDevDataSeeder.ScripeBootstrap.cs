@@ -67,9 +67,9 @@ public partial class IdentityDevDataSeeder
                 a =>
                     a.TenantId == scripeTenantId
                     && (
-                        a.Id == InternalTenantConstants.ScripeTenantAdminId
-                        || a.Username == InternalTenantConstants.ScripeTenantAdminUsername
+                        a.Username == InternalTenantConstants.ScripeTenantAdminUsername
                         || a.Email == InternalTenantConstants.DefaultScripeTenantAdminEmail
+                        || (a.IsProtected && a.IsSuperAdmin)
                     ),
                 ct
             );
@@ -78,7 +78,7 @@ public partial class IdentityDevDataSeeder
         {
             admin = new Admin
             {
-                Id = InternalTenantConstants.ScripeTenantAdminId,
+                Id = Guid.NewGuid(),
                 Username = InternalTenantConstants.ScripeTenantAdminUsername,
                 Email = InternalTenantConstants.DefaultScripeTenantAdminEmail,
                 FirstName = "SCRIPE",
@@ -152,6 +152,7 @@ public partial class IdentityDevDataSeeder
         IdentityDbContext context,
         Guid scripeTenantId,
         Guid superRoleId,
+        Guid assignedByAdminId,
         List<Permission> tenantEligiblePerms,
         DateTime utcNow,
         CancellationToken ct
@@ -175,7 +176,7 @@ public partial class IdentityDevDataSeeder
                 Id = Guid.NewGuid(),
                 TenantId = scripeTenantId,
                 PermissionId = p.Id,
-                AssignedBy = InternalTenantConstants.ScripeTenantAdminId,
+                AssignedBy = assignedByAdminId,
                 AssignedAt = utcNow,
                 CreatedAt = utcNow,
             })

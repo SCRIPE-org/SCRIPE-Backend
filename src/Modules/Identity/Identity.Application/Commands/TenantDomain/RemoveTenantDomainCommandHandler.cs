@@ -4,7 +4,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Settings;
-using Core.Domain.ReferenceData;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Application.Services;
@@ -103,12 +102,10 @@ public sealed class RemoveTenantDomainCommandHandler
         if (domain == null || domain.TenantId != tenantId)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("domain"));
 
-        var isInternalTenant = tenantId == InternalTenantConstants.ScripeTenantId;
-        if (!isInternalTenant && _tenantRepository is not null)
-        {
-            var owningTenant = await _tenantRepository.GetByIdAsync(tenantId, ct);
-            isInternalTenant = owningTenant?.IsInternal == true;
-        }
+        var owningTenant = _tenantRepository is null
+            ? null
+            : await _tenantRepository.GetByIdAsync(tenantId, ct);
+        var isInternalTenant = owningTenant?.IsInternal == true;
 
         if (isInternalTenant && (domain.Type == "auto" || domain.IsPrimary))
             return Error.Forbidden(ErrorCodes.Forbidden, _l["tenant.internalDomainProtected"]);

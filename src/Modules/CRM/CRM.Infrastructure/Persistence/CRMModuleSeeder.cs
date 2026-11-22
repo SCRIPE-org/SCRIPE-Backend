@@ -68,6 +68,10 @@ public class CRMModuleSeeder : IModuleSeeder
                 var currencyByTenant = tenants
                     .GroupBy(t => t.Id)
                     .ToDictionary(g => g.Key, g => ResolveDefaultCurrency(g.First()));
+                var internalTenantIds = tenants
+                    .Where(t => t.IsInternal)
+                    .Select(t => t.Id)
+                    .ToHashSet();
 
                 await CrmPipelineSeeder.SeedDefaultPipelinesBatchAsync(
                     context,
@@ -80,6 +84,7 @@ public class CRMModuleSeeder : IModuleSeeder
                     logger,
                     tenantIds,
                     currencyByTenant,
+                    internalTenantIds,
                     ct
                 );
 
@@ -114,7 +119,13 @@ public class CRMModuleSeeder : IModuleSeeder
             return CountryCurrencyMap.Resolve(tenant.CountryCode.Trim()).ToString();
         }
 
-        return tenant.Id == InternalTenantConstants.ScripeTenantId || tenant.IsInternal
+        return
+            tenant.IsInternal
+            || string.Equals(
+                tenant.Code,
+                InternalTenantConstants.ScripeTenantCode,
+                StringComparison.OrdinalIgnoreCase
+            )
             ? InternalTenantConstants.ScripeCurrencyCode
             : "SAR";
     }

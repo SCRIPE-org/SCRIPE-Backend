@@ -31,27 +31,27 @@ public sealed class ScripeInternalDevDataSeederTests
 
     /// <summary>
     /// Ensures <see cref="DevSeedConstants.AllTenantIds"/> remains strictly limited to the six
-    /// commercial development clubs while exposing SCRIPE constants separately.
+    /// commercial development clubs while deriving distinct SCRIPE demo IDs from a runtime tenant UUID.
     /// </summary>
     [Fact]
     public void DevSeedConstants_AllTenantIds_PreservesCommercialSixClubCountAndExcludesScripe()
     {
+        var runtimeScripeId = Guid.NewGuid();
         DevSeedConstants.AllTenantIds.Should().HaveCount(6);
-        DevSeedConstants.AllTenantIds.Should().NotContain(InternalTenantConstants.ScripeTenantId);
-        DevSeedConstants.ScripeTenantId.Should().Be(InternalTenantConstants.ScripeTenantId);
+        DevSeedConstants.AllTenantIds.Should().NotContain(runtimeScripeId);
 
         Guid[] distinctIds =
         [
-            DevSeedConstants.ScripeDemoSiteId,
-            DevSeedConstants.ScripeDemoArenaFacilityId,
-            DevSeedConstants.ScripeDemoPitchResourceId,
-            DevSeedConstants.ScripeDemoPadelResourceId,
-            DevSeedConstants.ScripeCrmManagerAdminId,
-            DevSeedConstants.ScripeCrmSalesRepAdminId,
-            DevSeedConstants.ScripeVenueOpsAdminId,
+            DevSeedConstants.GetScripeDemoSiteId(runtimeScripeId),
+            DevSeedConstants.GetScripeDemoArenaFacilityId(runtimeScripeId),
+            DevSeedConstants.GetScripeDemoPitchResourceId(runtimeScripeId),
+            DevSeedConstants.GetScripeDemoPadelResourceId(runtimeScripeId),
+            DevSeedConstants.GetScripeCrmManagerAdminId(runtimeScripeId),
+            DevSeedConstants.GetScripeCrmSalesRepAdminId(runtimeScripeId),
+            DevSeedConstants.GetScripeVenueOpsAdminId(runtimeScripeId),
         ];
 
-        distinctIds.Should().OnlyContain(id => id != Guid.Empty);
+        distinctIds.Should().OnlyContain(id => id != Guid.Empty && id != runtimeScripeId);
         distinctIds.Distinct().Should().HaveCount(distinctIds.Length);
     }
 
@@ -193,11 +193,15 @@ public sealed class ScripeInternalDevDataSeederTests
                     .Admins.IgnoreQueryFilters()
                     .AsNoTracking()
                     .FirstAsync(a => a.TenantId == null && a.Username == "superadmin");
+                var prodScripeTenant = await prodCtx
+                    .Tenants.IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .FirstAsync(t => t.Code == InternalTenantConstants.ScripeTenantCode);
                 var prodScripe = await prodCtx
                     .Admins.IgnoreQueryFilters()
                     .AsNoTracking()
                     .FirstAsync(a =>
-                        a.TenantId == InternalTenantConstants.ScripeTenantId
+                        a.TenantId == prodScripeTenant.Id
                         && a.Username == InternalTenantConstants.ScripeTenantAdminUsername
                     );
 
@@ -218,11 +222,15 @@ public sealed class ScripeInternalDevDataSeederTests
                 .Admins.IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstAsync(a => a.TenantId == null && a.Username == "superadmin");
+            var devScripeTenant = await verifyCtx
+                .Tenants.IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstAsync(t => t.Code == InternalTenantConstants.ScripeTenantCode);
             var devScripe = await verifyCtx
                 .Admins.IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstAsync(a =>
-                    a.TenantId == InternalTenantConstants.ScripeTenantId
+                    a.TenantId == devScripeTenant.Id
                     && a.Username == InternalTenantConstants.ScripeTenantAdminUsername
                 );
 
@@ -310,14 +318,17 @@ public sealed class ScripeInternalDevDataSeederTests
         var scripeTenant = await verifyCtx
             .Tenants.IgnoreQueryFilters()
             .AsNoTracking()
-            .FirstOrDefaultAsync(t => t.Id == InternalTenantConstants.ScripeTenantId);
+            .FirstOrDefaultAsync(t => t.Code == InternalTenantConstants.ScripeTenantCode);
         scripeTenant.Should().NotBeNull();
         scripeTenant!.Kind.Should().Be(TenantKind.Internal);
         scripeTenant.Code.Should().Be(InternalTenantConstants.ScripeTenantCode);
 
+        var scripeId = scripeTenant.Id;
+        scripeId.Should().NotBe(Guid.Empty);
+
         var scripeAdmins = await verifyCtx
             .Admins.IgnoreQueryFilters()
-            .Where(a => a.TenantId == InternalTenantConstants.ScripeTenantId && !a.IsDeleted)
+            .Where(a => a.TenantId == scripeId && !a.IsDeleted)
             .ToListAsync();
         scripeAdmins.Should().HaveCount(4);
         scripeAdmins
@@ -335,7 +346,7 @@ public sealed class ScripeInternalDevDataSeederTests
 
         var scripeRoles = await verifyCtx
             .Roles.IgnoreQueryFilters()
-            .Where(r => r.TenantId == InternalTenantConstants.ScripeTenantId && !r.IsDeleted)
+            .Where(r => r.TenantId == scripeId && !r.IsDeleted)
             .ToListAsync();
         scripeRoles.Should().HaveCount(4);
         scripeRoles
@@ -350,7 +361,7 @@ public sealed class ScripeInternalDevDataSeederTests
 
         var scripeTenantPermIds = await verifyCtx
             .TenantPermissions.IgnoreQueryFilters()
-            .Where(tp => tp.TenantId == InternalTenantConstants.ScripeTenantId && !tp.IsDeleted)
+            .Where(tp => tp.TenantId == scripeId && !tp.IsDeleted)
             .Select(tp => tp.PermissionId)
             .ToListAsync();
         scripeTenantPermIds.Should().Contain(crmPermId);
@@ -367,7 +378,7 @@ public sealed class ScripeInternalDevDataSeederTests
 
         var scripeGrants = await verifyCtx
             .OperationalScopeGrants.IgnoreQueryFilters()
-            .Where(g => g.TenantId == InternalTenantConstants.ScripeTenantId)
+            .Where(g => g.TenantId == scripeId)
             .ToListAsync();
         scripeGrants.Should().BeEmpty();
     }

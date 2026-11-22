@@ -62,9 +62,7 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
         {
             // Update cached Edition info and suspension state on the Tenant entity
             var tenant = await _tenantRepository.GetByIdAsync(@event.TenantId, cancellationToken);
-            var isInternalTenant =
-                tenant?.IsInternal == true
-                || @event.TenantId == InternalTenantConstants.ScripeTenantId;
+            var isInternalTenant = tenant?.IsInternal == true;
 
             if (isInternalTenant)
             {

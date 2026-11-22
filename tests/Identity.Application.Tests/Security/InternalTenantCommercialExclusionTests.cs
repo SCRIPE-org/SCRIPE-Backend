@@ -52,8 +52,9 @@ public sealed class InternalTenantCommercialExclusionTests
         var dbName = Guid.NewGuid().ToString("N");
         await using var ctx = IdentityTestDbContextFactory.Create(null, dbName);
 
+        var internalTenantId = Guid.NewGuid();
         var scripe = CreateTenant(
-            InternalTenantConstants.ScripeTenantId,
+            internalTenantId,
             "SCRIPE",
             "SCRIPE",
             TenantKind.Internal,
@@ -85,7 +86,7 @@ public sealed class InternalTenantCommercialExclusionTests
 
         var searchAll = await resolver.SearchAsync(null, 20, CancellationToken.None);
         searchAll.Select(t => t.Id).Should().Contain(acme.Id);
-        searchAll.Select(t => t.Id).Should().NotContain(InternalTenantConstants.ScripeTenantId);
+        searchAll.Select(t => t.Id).Should().NotContain(internalTenantId);
 
         var searchLowercase = await resolver.SearchAsync("acme", 20, CancellationToken.None);
         searchLowercase.Should().ContainSingle(t => t.Id == acme.Id);
@@ -93,10 +94,10 @@ public sealed class InternalTenantCommercialExclusionTests
         // Backfill contract must remain intact for CRM/CustomFields seeders
         var (paged, totalCount) = await resolver.GetPagedAsync(1, 20, CancellationToken.None);
         totalCount.Should().Be(3);
-        paged.Select(t => t.Id).Should().Contain(InternalTenantConstants.ScripeTenantId);
+        paged.Select(t => t.Id).Should().Contain(internalTenantId);
 
         var internalIds = await resolver.GetInternalTenantIdsAsync(CancellationToken.None);
-        internalIds.Should().ContainSingle(id => id == InternalTenantConstants.ScripeTenantId);
+        internalIds.Should().ContainSingle(id => id == internalTenantId);
     }
 
     [Fact]
@@ -106,13 +107,7 @@ public sealed class InternalTenantCommercialExclusionTests
         await using var ctx = IdentityTestDbContextFactory.Create(null, dbName);
 
         await ctx.Tenants.AddRangeAsync(
-            CreateTenant(
-                InternalTenantConstants.ScripeTenantId,
-                "SCRIPE",
-                "SCRIPE",
-                TenantKind.Internal,
-                isActive: true
-            ),
+            CreateTenant(Guid.NewGuid(), "SCRIPE", "SCRIPE", TenantKind.Internal, isActive: true),
             CreateTenant(
                 Guid.NewGuid(),
                 "Al Ahly SC",
@@ -163,13 +158,7 @@ public sealed class InternalTenantCommercialExclusionTests
         await using var ctx = IdentityTestDbContextFactory.Create(null, dbName);
 
         await ctx.Tenants.AddRangeAsync(
-            CreateTenant(
-                InternalTenantConstants.ScripeTenantId,
-                "SCRIPE",
-                "SCRIPE",
-                TenantKind.Internal,
-                isActive: true
-            ),
+            CreateTenant(Guid.NewGuid(), "SCRIPE", "SCRIPE", TenantKind.Internal, isActive: true),
             CreateTenant(
                 Guid.NewGuid(),
                 "Al Ahly SC",
@@ -241,7 +230,7 @@ public sealed class InternalTenantCommercialExclusionTests
         var customerId = Guid.NewGuid();
         await setupCtx.Tenants.AddRangeAsync(
             CreateTenant(
-                InternalTenantConstants.ScripeTenantId,
+                Guid.NewGuid(),
                 "SCRIPE",
                 "SCRIPE",
                 TenantKind.Internal,
@@ -290,9 +279,10 @@ public sealed class InternalTenantCommercialExclusionTests
         var dbName = Guid.NewGuid().ToString("N");
         await using var setupCtx = IdentityTestDbContextFactory.Create(null, dbName);
 
+        var internalTenantId = Guid.NewGuid();
         await setupCtx.Tenants.AddRangeAsync(
             CreateTenant(
-                InternalTenantConstants.ScripeTenantId,
+                internalTenantId,
                 "SCRIPE",
                 "SCRIPE",
                 TenantKind.Internal,
@@ -325,6 +315,6 @@ public sealed class InternalTenantCommercialExclusionTests
         );
 
         var resolved = await cache.GetDefaultTenantIdAsync(CancellationToken.None);
-        resolved.Should().Be(InternalTenantConstants.ScripeTenantId);
+        resolved.Should().Be(internalTenantId);
     }
 }

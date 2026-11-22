@@ -72,7 +72,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
     private static Tenant BuildInternalTenant() =>
         new()
         {
-            Id = InternalTenantConstants.ScripeTenantId,
+            Id = Guid.NewGuid(),
             Name = InternalTenantConstants.ScripeTenantName,
             Code = InternalTenantConstants.ScripeTenantCode,
             Kind = TenantKind.Internal,
@@ -185,33 +185,20 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
     /// </summary>
     /// <param name="countryCode">The candidate <c>CountryCode</c> update payload.</param>
     /// <param name="timeZone">The candidate <c>TimeZone</c> update payload.</param>
-    /// <param name="useScripeIdWithCustomerKind">
-    /// When <c>true</c>, verifies protection by <see cref="InternalTenantConstants.ScripeTenantId"/> even if
-    /// <see cref="Tenant.Kind"/> were not <see cref="TenantKind.Internal"/>.
-    /// </param>
     [Theory]
-    [InlineData("SA", null, false)]
-    [InlineData("us", null, false)]
-    [InlineData("", null, false)]
-    [InlineData(null, "Asia/Riyadh", false)]
-    [InlineData(null, "UTC", false)]
-    [InlineData(null, "", false)]
-    [InlineData("AE", "Asia/Dubai", true)]
+    [InlineData("SA", null)]
+    [InlineData("us", null)]
+    [InlineData("", null)]
+    [InlineData(null, "Asia/Riyadh")]
+    [InlineData(null, "UTC")]
+    [InlineData(null, "")]
+    [InlineData("AE", "Asia/Dubai")]
     public async Task UpdateTenant_ChangingCountryCodeOrTimeZoneOnInternalTenant_ReturnsForbidden(
         string? countryCode,
-        string? timeZone,
-        bool useScripeIdWithCustomerKind
+        string? timeZone
     )
     {
         var internalTenant = BuildInternalTenant();
-        if (useScripeIdWithCustomerKind)
-        {
-            internalTenant.Kind = TenantKind.Customer;
-        }
-        else
-        {
-            internalTenant.Id = Guid.NewGuid();
-        }
 
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo
@@ -499,6 +486,10 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
 
         var domainRepo = Substitute.For<ITenantDomainRepository>();
         domainRepo.GetByIdAsync(domain.Id, Arg.Any<CancellationToken>()).Returns(domain);
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo
+            .GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>())
+            .Returns(internalTenant);
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
 
         var handler = new RemoveTenantDomainCommandHandler(
@@ -506,7 +497,8 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             unitOfWork,
             _enc,
             CreateLocalizer(),
-            PlatformRootUser()
+            PlatformRootUser(),
+            tenantRepository: tenantRepo
         );
 
         var result = await handler.Handle(
@@ -761,7 +753,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         };
         db.Tenants.AddRange(scripeTenant, customerTenant);
 
-        var scripeAdminId = InternalTenantConstants.ScripeTenantAdminId;
+        var scripeAdminId = Guid.NewGuid();
         var customerAdminId = Guid.NewGuid();
         db.Admins.AddRange(
             new Admin

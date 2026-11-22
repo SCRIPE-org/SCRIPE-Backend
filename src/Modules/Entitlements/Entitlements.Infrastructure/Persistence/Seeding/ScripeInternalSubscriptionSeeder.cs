@@ -61,29 +61,26 @@ public static class ScripeInternalSubscriptionSeeder
         }
 
         var tenantResolver = scope.ServiceProvider.GetService<ITenantInfoResolver>();
-        if (tenantResolver is not null)
+        var scripeTenant = tenantResolver is null
+            ? null
+            : await tenantResolver.GetByCodeAsync(InternalTenantConstants.ScripeTenantCode, ct);
+
+        if (scripeTenant is null || !scripeTenant.IsInternal)
         {
-            var scripeTenant = await tenantResolver.GetByIdAsync(
-                InternalTenantConstants.ScripeTenantId,
-                ct
+            logger.LogInformation(
+                "ScripeInternalSubscriptionSeeder: SCRIPE internal tenant (Code={Code}) is not provisioned yet; skipping subscription provisioning.",
+                InternalTenantConstants.ScripeTenantCode
             );
-            if (scripeTenant is null)
-            {
-                logger.LogInformation(
-                    "ScripeInternalSubscriptionSeeder: SCRIPE internal tenant ({TenantId}) is not present yet; skipping subscription provisioning.",
-                    InternalTenantConstants.ScripeTenantId
-                );
-                return;
-            }
+            return;
         }
+
+        var scripeTenantId = scripeTenant.Id;
 
         var existingSubs = (
             await db
                 .TenantSubscriptions.IgnoreQueryFilters()
                 .Where(s =>
-                    s.TenantId == InternalTenantConstants.ScripeTenantId
-                    && !s.IsDeleted
-                    && s.Type != SubscriptionType.AddOn
+                    s.TenantId == scripeTenantId && !s.IsDeleted && s.Type != SubscriptionType.AddOn
                 )
                 .ToListAsync(ct)
         )
@@ -101,7 +98,7 @@ public static class ScripeInternalSubscriptionSeeder
             var subscription = new TenantSubscription
             {
                 Id = Guid.NewGuid(),
-                TenantId = InternalTenantConstants.ScripeTenantId,
+                TenantId = scripeTenantId,
                 EditionId = internalEdition.Id,
                 Type = SubscriptionType.Lifetime,
                 Status = SubscriptionStatus.Active,
@@ -125,7 +122,7 @@ public static class ScripeInternalSubscriptionSeeder
             hasChanges = true;
             logger.LogInformation(
                 "ScripeInternalSubscriptionSeeder: Created Lifetime Active EGP subscription for SCRIPE internal tenant ({TenantId}) on edition '{EditionName}'.",
-                InternalTenantConstants.ScripeTenantId,
+                scripeTenantId,
                 internalEdition.Name
             );
         }
@@ -199,11 +196,7 @@ public static class ScripeInternalSubscriptionSeeder
 
             var overrides = await db
                 .TenantFeatureOverrides.IgnoreQueryFilters()
-                .Where(o =>
-                    o.TenantId == InternalTenantConstants.ScripeTenantId
-                    && !o.IsDeleted
-                    && o.IsActive
-                )
+                .Where(o => o.TenantId == scripeTenantId && !o.IsDeleted && o.IsActive)
                 .Include(o => o.Feature)
                 .AsNoTracking()
                 .ToListAsync(ct);
@@ -216,7 +209,7 @@ public static class ScripeInternalSubscriptionSeeder
             );
 
             await quotaProvisioner.ProvisionAsync(
-                InternalTenantConstants.ScripeTenantId,
+                scripeTenantId,
                 effectiveFeatures,
                 parentTenantId: null,
                 ct
@@ -224,6 +217,6 @@ public static class ScripeInternalSubscriptionSeeder
         }
 
         var featureCache = scope.ServiceProvider.GetService<IFeatureCache>();
-        featureCache?.InvalidateTenant(InternalTenantConstants.ScripeTenantId);
+        featureCache?.InvalidateTenant(scripeTenantId);
     }
 }

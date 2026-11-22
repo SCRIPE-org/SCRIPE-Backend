@@ -77,6 +77,7 @@ namespace Entitlements.Application.Tests;
 /// </summary>
 public sealed class InternalEditionAndSubscriptionImmutabilityTests
 {
+    private static readonly Guid TestScripeTenantId = Guid.NewGuid();
     private readonly IIdEncryptionService _enc = new IdEncryptionService(
         Options.Create(new IdEncryptionOptions())
     );
@@ -97,12 +98,12 @@ public sealed class InternalEditionAndSubscriptionImmutabilityTests
         var resolver = Substitute.For<ITenantInfoResolver>();
         resolver
             .GetInternalTenantIdsAsync(Arg.Any<CancellationToken>())
-            .Returns(new HashSet<Guid> { InternalTenantConstants.ScripeTenantId });
+            .Returns(new HashSet<Guid> { TestScripeTenantId });
         resolver
-            .GetByIdAsync(InternalTenantConstants.ScripeTenantId, Arg.Any<CancellationToken>())
+            .GetByIdAsync(TestScripeTenantId, Arg.Any<CancellationToken>())
             .Returns(
                 new TenantBasicInfo(
-                    InternalTenantConstants.ScripeTenantId,
+                    TestScripeTenantId,
                     "SCRIPE",
                     "SCRIPE",
                     IsInternal: true,
@@ -198,7 +199,7 @@ public sealed class InternalEditionAndSubscriptionImmutabilityTests
             new TenantSubscription
             {
                 Id = internalSubId,
-                TenantId = InternalTenantConstants.ScripeTenantId,
+                TenantId = TestScripeTenantId,
                 EditionId = internalEdition.Id,
                 Type = SubscriptionType.Lifetime,
                 Status = SubscriptionStatus.Active,
@@ -309,7 +310,7 @@ public sealed class InternalEditionAndSubscriptionImmutabilityTests
             new TenantFeatureOverride
             {
                 Id = Guid.NewGuid(),
-                TenantId = InternalTenantConstants.ScripeTenantId,
+                TenantId = TestScripeTenantId,
                 FeatureId = feature.Id,
                 Value = "true",
                 IsDeleted = true,
@@ -334,7 +335,7 @@ public sealed class InternalEditionAndSubscriptionImmutabilityTests
         await db.Database.ExecuteSqlInterpolatedAsync(
             $@"
 INSERT INTO invoices (id, tenant_id, subscription_id, invoice_number, sequence_number, currency, billing_cycle, sub_total, discount_amount, tax_amount, total, status, created_at, is_deleted, deleted_at, is_active)
-VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSubId}, 'INV-INT-1', 1, 'USD', 'Monthly', 0, 0, 0, 0, 'Paid', {staleDeletedAt}, 1, {staleDeletedAt}, 1),
+VALUES ({scripeInvoiceId}, {TestScripeTenantId}, {internalSubId}, 'INV-INT-1', 1, 'USD', 'Monthly', 0, 0, 0, 0, 'Paid', {staleDeletedAt}, 1, {staleDeletedAt}, 1),
        ({customerInvoiceId}, {customerTenantId}, {commercialSubId}, 'INV-CUST-1', 2, 'USD', 'Monthly', 99, 0, 0, 99, 'Paid', {staleDeletedAt}, 1, {staleDeletedAt}, 1);"
         );
 
@@ -342,7 +343,7 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             new QuotaCounter
             {
                 Id = Guid.NewGuid(),
-                TenantId = InternalTenantConstants.ScripeTenantId,
+                TenantId = TestScripeTenantId,
                 ResourceType = "admin",
                 Max = -1,
                 IsDeleted = true,
@@ -408,7 +409,7 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         (
             await db
                 .TenantFeatureOverrides.IgnoreQueryFilters()
-                .AnyAsync(o => o.TenantId == InternalTenantConstants.ScripeTenantId)
+                .AnyAsync(o => o.TenantId == TestScripeTenantId)
         )
             .Should()
             .BeTrue();
@@ -418,7 +419,7 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         (
             await db
                 .QuotaCounters.IgnoreQueryFilters()
-                .AnyAsync(q => q.TenantId == InternalTenantConstants.ScripeTenantId)
+                .AnyAsync(q => q.TenantId == TestScripeTenantId)
         )
             .Should()
             .BeTrue();
@@ -574,7 +575,7 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         var sub = new TenantSubscription
         {
             Id = subId,
-            TenantId = InternalTenantConstants.ScripeTenantId,
+            TenantId = TestScripeTenantId,
             EditionId = Guid.NewGuid(),
             Type = SubscriptionType.Lifetime,
             Status = SubscriptionStatus.Active,
@@ -596,7 +597,8 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             Substitute.For<IPublisher>(),
             CreateLocalizer(),
             Substitute.For<IFeatureOverrideRepository>(),
-            currentUser
+            currentUser,
+            tenantInfoResolver: InternalResolver()
         );
 
         var result = await handler.Handle(
@@ -657,7 +659,8 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             Substitute.For<IEmailQueue>(),
             Substitute.For<ITenantAdminEmailResolver>(),
             Substitute.For<ITenantUrlResolver>(),
-            NullLogger<AssignEditionCommandHandler>.Instance
+            NullLogger<AssignEditionCommandHandler>.Instance,
+            tenantInfoResolver: InternalResolver()
         );
 
         // 1. Commercial tenant assigned internal edition -> blocked
@@ -677,7 +680,7 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         // 2. Internal SCRIPE tenant assigned commercial edition -> blocked
         var assignCommercialToInternal = await handler.Handle(
             new AssignEditionCommand(
-                _enc.Encrypt(InternalTenantConstants.ScripeTenantId),
+                _enc.Encrypt(TestScripeTenantId),
                 _enc.Encrypt(commercialEdition.Id),
                 SubscriptionType.Monthly,
                 DateTime.UtcNow.AddDays(30),
@@ -735,12 +738,13 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             Substitute.For<IEditionPromotionRepository>(),
             Substitute.For<IFeatureOverrideRepository>(),
             Substitute.For<ICurrencyExchangeService>(),
-            NullLogger<ChangeEditionCommandHandler>.Instance
+            NullLogger<ChangeEditionCommandHandler>.Instance,
+            tenantInfoResolver: InternalResolver()
         );
 
         var r1 = await handler.Handle(
             new ChangeEditionCommand(
-                _enc.Encrypt(InternalTenantConstants.ScripeTenantId),
+                _enc.Encrypt(TestScripeTenantId),
                 _enc.Encrypt(commercialEdition.Id),
                 SubscriptionType.Monthly,
                 SkipPayment: true
@@ -770,7 +774,7 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
     [Fact]
     public async Task RenewConvertSuspendCancelResumeChangeCurrencyAndBillingCommands_BlockInternalTenant()
     {
-        var tenantId = InternalTenantConstants.ScripeTenantId;
+        var tenantId = TestScripeTenantId;
         var encTenantId = _enc.Encrypt(tenantId);
         var internalEdition = BuildInternalEdition();
         var sub = new TenantSubscription
@@ -802,6 +806,8 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         var fallback = Substitute.For<IFallbackDowngradeService>();
         var gatewayResolver = Substitute.For<IPaymentGatewayResolver>();
 
+        var internalResolver = InternalResolver();
+
         var renewRes = await new RenewSubscriptionCommandHandler(
             subRepo,
             editionRepo,
@@ -809,7 +815,8 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             uow,
             Substitute.For<IFeatureCache>(),
             CreateLocalizer(),
-            pricing
+            pricing,
+            tenantInfoResolver: internalResolver
         ).Handle(
             new RenewSubscriptionCommand(encTenantId, SubscriptionType.Monthly),
             CancellationToken.None
@@ -824,7 +831,8 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             uow,
             Substitute.For<IFeatureCache>(),
             CreateLocalizer(),
-            pricing
+            pricing,
+            tenantInfoResolver: internalResolver
         ).Handle(
             new ConvertTrialCommand(encTenantId, SubscriptionType.Monthly),
             CancellationToken.None
@@ -840,7 +848,8 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             Substitute.For<IPublisher>(),
             CreateLocalizer(),
             NullLogger<SuspendSubscriptionCommandHandler>.Instance,
-            fallback
+            fallback,
+            tenantInfoResolver: internalResolver
         ).Handle(new SuspendSubscriptionCommand(encTenantId, "test"), CancellationToken.None);
         suspendRes.IsFailure.Should().BeTrue();
         suspendRes.Error.Type.Should().Be(ErrorType.Forbidden);
@@ -855,7 +864,8 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             NullLogger<CancelSubscriptionCommandHandler>.Instance,
             fallback,
             Substitute.For<IEditionPromotionRepository>(),
-            Substitute.For<IFeatureOverrideRepository>()
+            Substitute.For<IFeatureOverrideRepository>(),
+            tenantInfoResolver: internalResolver
         ).Handle(new CancelSubscriptionCommand(encTenantId, "test"), CancellationToken.None);
         cancelRes.IsFailure.Should().BeTrue();
         cancelRes.Error.Type.Should().Be(ErrorType.Forbidden);
@@ -870,7 +880,8 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             CreateLocalizer(),
             NullLogger<ResumeSubscriptionCommandHandler>.Instance,
             pricing,
-            Substitute.For<IFeatureOverrideRepository>()
+            Substitute.For<IFeatureOverrideRepository>(),
+            tenantInfoResolver: internalResolver
         ).Handle(new ResumeSubscriptionCommand(encTenantId), CancellationToken.None);
         resumeRes.IsFailure.Should().BeTrue();
         resumeRes.Error.Type.Should().Be(ErrorType.Forbidden);
@@ -881,7 +892,8 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             _enc,
             uow,
             CreateLocalizer(),
-            NullLogger<ChangeCurrencyCommandHandler>.Instance
+            NullLogger<ChangeCurrencyCommandHandler>.Instance,
+            tenantInfoResolver: internalResolver
         ).Handle(new ChangeCurrencyCommand(encTenantId, Currency.USD), CancellationToken.None);
         currencyRes.IsFailure.Should().BeTrue();
         currencyRes.Error.Type.Should().Be(ErrorType.Forbidden);
@@ -892,7 +904,8 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             subRepo,
             pricing,
             _enc,
-            CreateLocalizer()
+            CreateLocalizer(),
+            tenantInfoResolver: internalResolver
         ).Handle(
             new CreatePaymentLinkCommand(
                 encTenantId,
@@ -914,7 +927,8 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             Substitute.For<IQrCodeService>(),
             Substitute.For<IEmailSender>(),
             Options.Create(new BrandingSettings()),
-            NullLogger<CreateCheckoutSessionCommandHandler>.Instance
+            NullLogger<CreateCheckoutSessionCommandHandler>.Instance,
+            tenantInfoResolver: internalResolver
         ).Handle(
             new CreateCheckoutSessionCommand(
                 encTenantId,
@@ -938,7 +952,8 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             Substitute.For<IFeatureCache>(),
             Substitute.For<IPublisher>(),
             editionRepo,
-            NullLogger<CancelStripeSubscriptionCommandHandler>.Instance
+            NullLogger<CancelStripeSubscriptionCommandHandler>.Instance,
+            tenantInfoResolver: internalResolver
         ).Handle(new CancelStripeSubscriptionCommand(encTenantId, true), CancellationToken.None);
         cancelStripeRes.IsFailure.Should().BeTrue();
         cancelStripeRes.Error.Type.Should().Be(ErrorType.Forbidden);
@@ -947,7 +962,8 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             gatewayResolver,
             subRepo,
             _enc,
-            NullLogger<CreateBillingPortalCommandHandler>.Instance
+            NullLogger<CreateBillingPortalCommandHandler>.Instance,
+            tenantInfoResolver: internalResolver
         ).Handle(
             new CreateBillingPortalCommand(encTenantId, "https://return"),
             CancellationToken.None
@@ -1004,7 +1020,7 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
     [Fact]
     public async Task ResyncTenantPermissions_BlocksRevokedOrCommercialStateOnInternalTenant_AllowsActiveInternalResync()
     {
-        var tenantId = InternalTenantConstants.ScripeTenantId;
+        var tenantId = TestScripeTenantId;
         var encTenantId = _enc.Encrypt(tenantId);
         var commercialEdition = BuildCommercialEdition();
         var internalEdition = BuildInternalEdition();
@@ -1023,7 +1039,8 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             publisher,
             CreateLocalizer(),
             currentUser,
-            NullLogger<ResyncTenantPermissionsCommandHandler>.Instance
+            NullLogger<ResyncTenantPermissionsCommandHandler>.Instance,
+            tenantInfoResolver: InternalResolver()
         );
 
         // Case 1: Internal tenant pointing to commercial edition -> blocked
@@ -1550,7 +1567,7 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         var internalSub = new TenantSubscription
         {
             Id = internalSubId,
-            TenantId = InternalTenantConstants.ScripeTenantId,
+            TenantId = TestScripeTenantId,
             EditionId = internalEdition.Id,
             Edition = internalEdition,
             Type = SubscriptionType.Monthly,
@@ -1570,6 +1587,8 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
         subRepo.GetByIdAsync(internalSubId, Arg.Any<CancellationToken>()).Returns(internalSub);
         var uow = Substitute.For<IEntitlementsUnitOfWork>();
 
+        var internalResolver = InternalResolver();
+
         // FallbackDowngradeService
         var fallback = new FallbackDowngradeService(
             subRepo,
@@ -1579,11 +1598,12 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             Substitute.For<ISubscriptionPricingService>(),
             Substitute.For<IFeatureOverrideRepository>(),
             Substitute.For<IPublisher>(),
-            NullLogger<FallbackDowngradeService>.Instance
+            NullLogger<FallbackDowngradeService>.Instance,
+            tenantInfoResolver: internalResolver
         );
         var fallbackRes = await fallback.TryDowngradeToFallbackAsync(
             internalSub,
-            InternalTenantConstants.ScripeTenantId,
+            TestScripeTenantId,
             RefundType.None,
             null,
             "test",
@@ -1598,7 +1618,8 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             Substitute.For<IPaymentGatewayResolver>(),
             _enc,
             uow,
-            NullLogger<CancelPendingSignupCheckoutCommandHandler>.Instance
+            NullLogger<CancelPendingSignupCheckoutCommandHandler>.Instance,
+            tenantInfoResolver: internalResolver
         ).Handle(
             new CancelPendingSignupCheckoutCommand(_enc.Encrypt(internalSubId), null),
             CancellationToken.None
@@ -1626,7 +1647,8 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             Substitute.For<IEmailQueue>(),
             Substitute.For<ITenantAdminEmailResolver>(),
             Substitute.For<ITenantUrlResolver>(),
-            NullLogger<AssignEditionCommandHandler>.Instance
+            NullLogger<AssignEditionCommandHandler>.Instance,
+            tenantInfoResolver: InternalResolver()
         );
         var selfSvc = new AssignEditionSelfServiceCommandHandler(
             coreHandler,
@@ -1639,7 +1661,8 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
             uow,
             Options.Create(new SignupSettings()),
             Options.Create(new BrandingSettings()),
-            NullLogger<AssignEditionSelfServiceCommandHandler>.Instance
+            NullLogger<AssignEditionSelfServiceCommandHandler>.Instance,
+            tenantInfoResolver: internalResolver
         );
 
         var rSelf1 = await selfSvc.Handle(
@@ -1655,7 +1678,7 @@ VALUES ({scripeInvoiceId}, {InternalTenantConstants.ScripeTenantId}, {internalSu
 
         var rSelf2 = await selfSvc.Handle(
             new AssignEditionSelfServiceCommand(
-                _enc.Encrypt(InternalTenantConstants.ScripeTenantId),
+                _enc.Encrypt(TestScripeTenantId),
                 _enc.Encrypt(commercialEdition.Id),
                 CheckoutMode: "free"
             ),

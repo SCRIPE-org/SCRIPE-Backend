@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using Core.Domain.ReferenceData;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -124,7 +123,7 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
             );
         }
 
-        if (tenant.IsInternal || tenant.Id == InternalTenantConstants.ScripeTenantId)
+        if (tenant.IsInternal)
         {
             if (_guardianService is not null)
             {

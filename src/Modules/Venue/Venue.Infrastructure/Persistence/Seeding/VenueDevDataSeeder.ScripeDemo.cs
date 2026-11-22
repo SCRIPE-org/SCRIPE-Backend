@@ -12,15 +12,17 @@ namespace Venue.Infrastructure.Persistence.Seeding;
 /// </summary>
 public partial class VenueDevDataSeeder
 {
-    private static IEnumerable<SeedResourceConfig> GetScripeDemoResourceConfigs() =>
+    private static IEnumerable<SeedResourceConfig> GetScripeDemoResourceConfigs(
+        Guid scripeTenantId
+    ) =>
         [
             new()
             {
-                TenantId = InternalTenantConstants.ScripeTenantId,
-                SiteId = DevSeedConstants.ScripeDemoSiteId,
+                TenantId = scripeTenantId,
+                SiteId = DevSeedConstants.GetScripeDemoSiteId(scripeTenantId),
                 VenueCode = "SCRIPE-DEMO-HQ",
                 VenueName = "SCRIPE Demo Arena (Cairo) / ساحة عرض سكرايب (القاهرة)",
-                FacilityId = DevSeedConstants.ScripeDemoArenaFacilityId,
+                FacilityId = DevSeedConstants.GetScripeDemoArenaFacilityId(scripeTenantId),
                 FacilityCode = "DEMO-ARENA-01",
                 FacilityName = "SCRIPE Demo Arena / ساحة عرض سكرايب",
                 ResourceCode = "SCRIPE-DEMO-PITCH",
@@ -29,15 +31,15 @@ public partial class VenueDevDataSeeder
                 TimeZone = InternalTenantConstants.ScripeTimeZone,
                 ImageUrl =
                     "https://images.unsplash.com/photo-1529900748604-07564a03e7a6?auto=format&fit=crop&w=1200&q=80",
-                ResourceId = DevSeedConstants.ScripeDemoPitchResourceId,
+                ResourceId = DevSeedConstants.GetScripeDemoPitchResourceId(scripeTenantId),
             },
             new()
             {
-                TenantId = InternalTenantConstants.ScripeTenantId,
-                SiteId = DevSeedConstants.ScripeDemoSiteId,
+                TenantId = scripeTenantId,
+                SiteId = DevSeedConstants.GetScripeDemoSiteId(scripeTenantId),
                 VenueCode = "SCRIPE-DEMO-HQ",
                 VenueName = "SCRIPE Demo Arena (Cairo) / ساحة عرض سكرايب (القاهرة)",
-                FacilityId = DevSeedConstants.ScripeDemoArenaFacilityId,
+                FacilityId = DevSeedConstants.GetScripeDemoArenaFacilityId(scripeTenantId),
                 FacilityCode = "DEMO-ARENA-01",
                 FacilityName = "SCRIPE Demo Arena / ساحة عرض سكرايب",
                 ResourceCode = "SCRIPE-DEMO-PADEL",
@@ -46,18 +48,18 @@ public partial class VenueDevDataSeeder
                 TimeZone = InternalTenantConstants.ScripeTimeZone,
                 ImageUrl =
                     "https://images.unsplash.com/photo-1626248801379-51a0748a5f96?auto=format&fit=crop&w=1200&q=80",
-                ResourceId = DevSeedConstants.ScripeDemoPadelResourceId,
+                ResourceId = DevSeedConstants.GetScripeDemoPadelResourceId(scripeTenantId),
             },
         ];
 
     private static async Task SeedScripeDemoReservationsAsync(
         VenueDbContext context,
+        Guid scripeTenantId,
         Dictionary<string, SchedulableResource> resources,
         ILogger logger,
         CancellationToken ct
     )
     {
-        var scripeTenantId = InternalTenantConstants.ScripeTenantId;
         var now = DateTime.UtcNow;
         var today = now.Date;
 
@@ -70,9 +72,9 @@ public partial class VenueDevDataSeeder
                 demoPitch.Id,
                 today.AddDays(-3).AddHours(17),
                 today.AddDays(-3).AddHours(19),
-                DevSeedConstants.ScripeDemoClubOrgPartyId,
-                DevSeedConstants.ScripeDemoDirectorPartyId,
-                DevSeedConstants.ScripeDemoDirectorPartyId,
+                DevSeedConstants.GetScripeDemoClubOrgPartyId(scripeTenantId),
+                DevSeedConstants.GetScripeDemoDirectorPartyId(scripeTenantId),
+                DevSeedConstants.GetScripeDemoDirectorPartyId(scripeTenantId),
                 ReservationStatus.Completed,
                 ct
             );
@@ -84,9 +86,9 @@ public partial class VenueDevDataSeeder
                 demoPitch.Id,
                 now.AddMinutes(-25),
                 now.AddMinutes(65),
-                DevSeedConstants.ScripeDemoCoachPartyId,
-                DevSeedConstants.ScripeDemoCoachPartyId,
-                DevSeedConstants.ScripeDemoClubOrgPartyId,
+                DevSeedConstants.GetScripeDemoCoachPartyId(scripeTenantId),
+                DevSeedConstants.GetScripeDemoCoachPartyId(scripeTenantId),
+                DevSeedConstants.GetScripeDemoClubOrgPartyId(scripeTenantId),
                 ReservationStatus.CheckedIn,
                 ct
             );
@@ -98,9 +100,9 @@ public partial class VenueDevDataSeeder
                 demoPitch.Id,
                 today.AddDays(1).AddHours(18),
                 today.AddDays(1).AddHours(20),
-                DevSeedConstants.ScripeDemoClubOrgPartyId,
-                DevSeedConstants.ScripeDemoDirectorPartyId,
-                DevSeedConstants.ScripeDemoDirectorPartyId,
+                DevSeedConstants.GetScripeDemoClubOrgPartyId(scripeTenantId),
+                DevSeedConstants.GetScripeDemoDirectorPartyId(scripeTenantId),
+                DevSeedConstants.GetScripeDemoDirectorPartyId(scripeTenantId),
                 ReservationStatus.Confirmed,
                 ct
             );
@@ -112,9 +114,9 @@ public partial class VenueDevDataSeeder
                 demoPitch.Id,
                 today.AddDays(3).AddHours(16),
                 today.AddDays(3).AddHours(18),
-                DevSeedConstants.ScripeDemoFederationOrgPartyId,
-                DevSeedConstants.ScripeDemoOpsLeadPartyId,
-                DevSeedConstants.ScripeDemoFederationOrgPartyId,
+                DevSeedConstants.GetScripeDemoFederationOrgPartyId(scripeTenantId),
+                DevSeedConstants.GetScripeDemoOpsLeadPartyId(scripeTenantId),
+                DevSeedConstants.GetScripeDemoFederationOrgPartyId(scripeTenantId),
                 ReservationStatus.Requested,
                 ct
             );
@@ -126,9 +128,9 @@ public partial class VenueDevDataSeeder
                 demoPitch.Id,
                 today.AddDays(-6).AddHours(14),
                 today.AddDays(-6).AddHours(16),
-                DevSeedConstants.ScripeDemoCoachPartyId,
-                DevSeedConstants.ScripeDemoCoachPartyId,
-                DevSeedConstants.ScripeDemoCoachPartyId,
+                DevSeedConstants.GetScripeDemoCoachPartyId(scripeTenantId),
+                DevSeedConstants.GetScripeDemoCoachPartyId(scripeTenantId),
+                DevSeedConstants.GetScripeDemoCoachPartyId(scripeTenantId),
                 ReservationStatus.Cancelled,
                 ct
             );
@@ -167,9 +169,9 @@ public partial class VenueDevDataSeeder
                 demoPadel.Id,
                 today.AddDays(2).AddHours(19),
                 today.AddDays(2).AddHours(20).AddMinutes(30),
-                DevSeedConstants.ScripeDemoFederationOrgPartyId,
-                DevSeedConstants.ScripeDemoOpsLeadPartyId,
-                DevSeedConstants.ScripeDemoOpsLeadPartyId,
+                DevSeedConstants.GetScripeDemoFederationOrgPartyId(scripeTenantId),
+                DevSeedConstants.GetScripeDemoOpsLeadPartyId(scripeTenantId),
+                DevSeedConstants.GetScripeDemoOpsLeadPartyId(scripeTenantId),
                 "dev_hold_scripe_006",
                 ct
             );
@@ -181,9 +183,9 @@ public partial class VenueDevDataSeeder
                 demoPadel.Id,
                 today.AddDays(1).AddHours(20),
                 today.AddDays(1).AddHours(21).AddMinutes(30),
-                DevSeedConstants.ScripeDemoCoachPartyId,
-                DevSeedConstants.ScripeDemoDirectorPartyId,
-                DevSeedConstants.ScripeDemoClubOrgPartyId,
+                DevSeedConstants.GetScripeDemoCoachPartyId(scripeTenantId),
+                DevSeedConstants.GetScripeDemoDirectorPartyId(scripeTenantId),
+                DevSeedConstants.GetScripeDemoClubOrgPartyId(scripeTenantId),
                 ReservationStatus.Confirmed,
                 ct
             );

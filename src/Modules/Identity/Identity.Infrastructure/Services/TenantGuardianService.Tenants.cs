@@ -1,7 +1,6 @@
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Entities;
-using Core.Domain.ReferenceData;
 using Identity.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
@@ -81,9 +80,6 @@ public partial class TenantGuardianService
 
     private async Task<bool> IsInternalTenantAsync(Guid tenantId, CancellationToken ct)
     {
-        if (tenantId == InternalTenantConstants.ScripeTenantId)
-            return true;
-
         return await _db
             .Tenants.AsNoTracking()
             .IgnoreQueryFilters()

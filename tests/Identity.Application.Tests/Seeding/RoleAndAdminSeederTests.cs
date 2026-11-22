@@ -465,10 +465,11 @@ public sealed class RoleAndAdminSeederTests
         );
         var hasher = new SimpleTestPasswordHasher();
 
-        // Pre-create admin with PlatformSuperAdminId but customized username and email
+        // Pre-create protected superadmin with customized username and email
+        var customSuperAdminId = Guid.NewGuid();
         var existingCustomAdmin = new Admin
         {
-            Id = Core.Infrastructure.Architecture.DevSeedConstants.PlatformSuperAdminId,
+            Id = customSuperAdminId,
             Username = "corp-admin-custom",
             Email = "corp-security@enterprise.com",
             PasswordHash = hasher.Hash("ExistingImmutablePassword!1"),
@@ -514,9 +515,7 @@ public sealed class RoleAndAdminSeederTests
             // Assert
             var loadedAdmin = await context
                 .Admins.AsNoTracking()
-                .FirstOrDefaultAsync(a =>
-                    a.Id == Core.Infrastructure.Architecture.DevSeedConstants.PlatformSuperAdminId
-                );
+                .FirstOrDefaultAsync(a => a.Id == customSuperAdminId);
 
             loadedAdmin.Should().NotBeNull();
             loadedAdmin!.Username.Should().Be("corp-admin-custom");

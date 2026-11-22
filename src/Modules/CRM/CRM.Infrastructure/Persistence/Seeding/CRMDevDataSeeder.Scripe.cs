@@ -13,12 +13,12 @@ public partial class CRMDevDataSeeder
 {
     private static async Task SeedScripeCrmDataAsync(
         CRMDbContext context,
+        Guid tenantId,
+        Guid adminUserId,
         ILogger logger,
         CancellationToken ct
     )
     {
-        var tenantId = InternalTenantConstants.ScripeTenantId;
-        var adminUserId = InternalTenantConstants.ScripeTenantAdminId;
         var currency = InternalTenantConstants.ScripeCurrencyCode;
         var utcNow = DateTime.UtcNow;
 

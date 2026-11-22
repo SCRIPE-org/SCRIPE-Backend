@@ -20,10 +20,9 @@ public partial class IdentityDevDataSeeder
         CancellationToken ct
     )
     {
-        var scripeTenantId = InternalTenantConstants.ScripeTenantId;
         var utcNow = DateTime.UtcNow;
 
-        await EnsureScripeInternalTenantAndSettingsAsync(context, scripeTenantId, utcNow, ct);
+        var scripeTenantId = await EnsureScripeInternalTenantAndSettingsAsync(context, utcNow, ct);
         await EnsureScripePrimaryDomainAsync(context, scripeTenantId, utcNow, ct);
         var superRoleId = await EnsureScripeSuperAdminRoleAsync(
             context,
@@ -54,6 +53,7 @@ public partial class IdentityDevDataSeeder
             context,
             scripeTenantId,
             superRoleId,
+            scripeAdminId,
             tenantEligiblePerms,
             utcNow,
             ct
@@ -82,16 +82,17 @@ public partial class IdentityDevDataSeeder
         );
     }
 
-    private static async Task EnsureScripeInternalTenantAndSettingsAsync(
+    private static async Task<Guid> EnsureScripeInternalTenantAndSettingsAsync(
         IdentityDbContext context,
-        Guid scripeTenantId,
         DateTime utcNow,
         CancellationToken ct
     )
     {
         var tenant = await context
             .Tenants.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(t => t.Id == scripeTenantId, ct);
+            .FirstOrDefaultAsync(t => t.Code == InternalTenantConstants.ScripeTenantCode, ct);
+
+        var scripeTenantId = tenant?.Id ?? Guid.NewGuid();
 
         if (tenant is null)
         {
@@ -193,6 +194,7 @@ public partial class IdentityDevDataSeeder
         }
 
         await context.SaveChangesAsync(ct);
+        return scripeTenantId;
     }
 
     private static async Task EnsureScripePrimaryDomainAsync(
@@ -213,6 +215,7 @@ public partial class IdentityDevDataSeeder
 
         if (domain is null)
         {
+            var platformSuperAdminId = await ResolvePlatformSuperAdminIdAsync(context, ct);
             await context.TenantDomains.AddAsync(
                 new TenantDomain
                 {
@@ -224,7 +227,7 @@ public partial class IdentityDevDataSeeder
                     IsVerified = true,
                     VerificationToken = $"nxr_{Guid.NewGuid():N}",
                     VerifiedAt = utcNow.AddMonths(-12),
-                    CreatedBy = DevSeedConstants.PlatformSuperAdminId,
+                    CreatedBy = platformSuperAdminId == Guid.Empty ? null : platformSuperAdminId,
                     CreatedAt = utcNow.AddMonths(-12),
                 },
                 ct

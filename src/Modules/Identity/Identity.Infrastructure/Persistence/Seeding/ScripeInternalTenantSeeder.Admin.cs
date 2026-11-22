@@ -21,6 +21,7 @@ public static partial class ScripeInternalTenantSeeder
 
     private static async Task<Guid> EnsureBootstrapAdminAsync(
         IdentityDbContext context,
+        Guid scripeTenantId,
         IPasswordHasher passwordHasher,
         IConfiguration? configuration,
         IHostEnvironment? hostEnvironment,
@@ -33,10 +34,10 @@ public static partial class ScripeInternalTenantSeeder
             .AsNoTracking()
             .FirstOrDefaultAsync(
                 a =>
-                    a.TenantId == InternalTenantConstants.ScripeTenantId
+                    a.TenantId == scripeTenantId
                     && (
-                        a.Id == InternalTenantConstants.ScripeTenantAdminId
-                        || a.Username == InternalTenantConstants.ScripeTenantAdminUsername
+                        a.Username == InternalTenantConstants.ScripeTenantAdminUsername
+                        || (a.IsProtected && a.IsLastSuperAdminInTenant)
                     ),
                 ct
             );
@@ -58,14 +59,14 @@ public static partial class ScripeInternalTenantSeeder
 
         var newAdmin = new Admin
         {
-            Id = InternalTenantConstants.ScripeTenantAdminId,
+            Id = Guid.NewGuid(),
             Username = InternalTenantConstants.ScripeTenantAdminUsername,
             Email = email,
             PasswordHash = passwordHasher.Hash(initialPassword),
             MustChangePassword = mustChangePassword,
             FirstName = "SCRIPE",
             LastName = "Admin",
-            TenantId = InternalTenantConstants.ScripeTenantId,
+            TenantId = scripeTenantId,
             IsSuperAdmin = false,
             IsProtected = true,
             IsLastSuperAdminInTenant = true,
@@ -133,6 +134,7 @@ public static partial class ScripeInternalTenantSeeder
 
     private static async Task EnsureAdminRoleAssignmentAsync(
         IdentityDbContext context,
+        Guid scripeTenantId,
         Guid adminId,
         Guid roleId,
         ILogger logger,
@@ -142,10 +144,7 @@ public static partial class ScripeInternalTenantSeeder
         var existingLink = await context
             .AdminRoles.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
-                ar =>
-                    ar.AdminId == adminId
-                    && ar.RoleId == roleId
-                    && ar.TenantId == InternalTenantConstants.ScripeTenantId,
+                ar => ar.AdminId == adminId && ar.RoleId == roleId && ar.TenantId == scripeTenantId,
                 ct
             );
 
@@ -157,7 +156,7 @@ public static partial class ScripeInternalTenantSeeder
                     Id = Guid.NewGuid(),
                     AdminId = adminId,
                     RoleId = roleId,
-                    TenantId = InternalTenantConstants.ScripeTenantId,
+                    TenantId = scripeTenantId,
                     InheritToChildren = true,
                     IsActive = true,
                     IsDeleted = false,

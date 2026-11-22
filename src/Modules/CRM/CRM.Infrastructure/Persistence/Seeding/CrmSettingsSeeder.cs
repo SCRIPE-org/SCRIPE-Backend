@@ -81,9 +81,7 @@ public static class CrmSettingsSeeder
 
     /// <summary>
     /// Batch-idempotently seeds default <see cref="CrmTenantSettings"/> for a page of tenants
-    /// using resolved tenant-to-currency mappings. Upgrades legacy unconfigured <c>SAR</c> defaults
-    /// on <see cref="InternalTenantConstants.ScripeTenantId"/> to <c>EGP</c> without overwriting
-    /// customized operator settings or any commercial customer tenant configuration.
+    /// using resolved tenant-to-currency mappings.
     /// </summary>
     /// <param name="context">The CRM database context.</param>
     /// <param name="logger">Optional diagnostic logger.</param>
@@ -91,11 +89,41 @@ public static class CrmSettingsSeeder
     /// <param name="defaultCurrencyByTenant">Optional lookup mapping tenant IDs to ISO 4217 currency codes.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task representing the asynchronous seeding operation.</returns>
+    public static Task SeedDefaultTenantSettingsBatchAsync(
+        CRMDbContext context,
+        ILogger? logger,
+        IReadOnlyList<Guid> tenantIds,
+        IReadOnlyDictionary<Guid, string>? defaultCurrencyByTenant,
+        CancellationToken ct = default
+    ) =>
+        SeedDefaultTenantSettingsBatchAsync(
+            context,
+            logger,
+            tenantIds,
+            defaultCurrencyByTenant,
+            internalTenantIds: null,
+            ct
+        );
+
+    /// <summary>
+    /// Batch-idempotently seeds default <see cref="CrmTenantSettings"/> for a page of tenants
+    /// using resolved tenant-to-currency mappings. Upgrades legacy unconfigured <c>SAR</c> defaults
+    /// on internal workspaces to the resolved regional currency (such as <c>EGP</c>) without
+    /// overwriting customized operator settings or any commercial customer tenant configuration.
+    /// </summary>
+    /// <param name="context">The CRM database context.</param>
+    /// <param name="logger">Optional diagnostic logger.</param>
+    /// <param name="tenantIds">Tenant identifiers in the current backfill batch.</param>
+    /// <param name="defaultCurrencyByTenant">Optional lookup mapping tenant IDs to ISO 4217 currency codes.</param>
+    /// <param name="internalTenantIds">Optional set of internal workspace identifiers.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task representing the asynchronous seeding operation.</returns>
     public static async Task SeedDefaultTenantSettingsBatchAsync(
         CRMDbContext context,
         ILogger? logger,
         IReadOnlyList<Guid> tenantIds,
         IReadOnlyDictionary<Guid, string>? defaultCurrencyByTenant,
+        IReadOnlySet<Guid>? internalTenantIds,
         CancellationToken ct = default
     )
     {
@@ -117,9 +145,11 @@ public static class CrmSettingsSeeder
             var changed = false;
             foreach (var tenantId in chunkIds)
             {
+                var isInternal = internalTenantIds?.Contains(tenantId) == true;
                 var resolvedCurrency = ResolveTenantDefaultCurrency(
                     tenantId,
-                    defaultCurrencyByTenant
+                    defaultCurrencyByTenant,
+                    isInternal
                 );
 
                 if (!existingByTenant.TryGetValue(tenantId, out var existing))
@@ -161,7 +191,7 @@ public static class CrmSettingsSeeder
                         rowUpdated = true;
                     }
 
-                    if (tenantId == InternalTenantConstants.ScripeTenantId)
+                    if (isInternal)
                     {
                         if (
                             string.IsNullOrWhiteSpace(existing.BaseCurrencyCode)
@@ -207,7 +237,8 @@ public static class CrmSettingsSeeder
 
     private static string ResolveTenantDefaultCurrency(
         Guid tenantId,
-        IReadOnlyDictionary<Guid, string>? defaultCurrencyByTenant
+        IReadOnlyDictionary<Guid, string>? defaultCurrencyByTenant,
+        bool isInternal
     )
     {
         if (
@@ -219,7 +250,7 @@ public static class CrmSettingsSeeder
             return mapped.Trim().ToUpperInvariant();
         }
 
-        return tenantId == InternalTenantConstants.ScripeTenantId
+        return isInternal
             ? InternalTenantConstants.ScripeCurrencyCode
             : DefaultCommercialCurrencyCode;
     }

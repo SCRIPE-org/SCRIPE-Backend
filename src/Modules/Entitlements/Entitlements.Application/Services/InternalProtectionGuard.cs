@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Domain.ReferenceData;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -15,9 +14,8 @@ namespace Entitlements.Application.Services;
 public static class InternalProtectionGuard
 {
     /// <summary>
-    /// Returns true if <paramref name="tenantId"/> belongs to an internal company workspace.
-    /// Always treats <see cref="InternalTenantConstants.ScripeTenantId"/> as internal even when
-    /// <paramref name="tenantInfoResolver"/> is omitted in unit tests.
+    /// Returns true if <paramref name="tenantId"/> belongs to an internal company workspace
+    /// resolved via <paramref name="tenantInfoResolver"/>.
     /// </summary>
     /// <param name="tenantId">The target tenant identifier.</param>
     /// <param name="tenantInfoResolver">Optional resolver for tenant classification lookups.</param>
@@ -29,9 +27,6 @@ public static class InternalProtectionGuard
         CancellationToken ct = default
     )
     {
-        if (tenantId == InternalTenantConstants.ScripeTenantId)
-            return true;
-
         if (tenantInfoResolver is null)
             return false;
 

@@ -51,6 +51,7 @@ namespace Entitlements.Application.Tests;
 /// </summary>
 public sealed class InternalEditionAndAnalyticsExclusionTests
 {
+    private static readonly Guid TestScripeTenantId = Guid.NewGuid();
     private readonly IIdEncryptionService _enc = new IdEncryptionService(
         Options.Create(new IdEncryptionOptions())
     );
@@ -87,13 +88,13 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
         var resolver = Substitute.For<ITenantInfoResolver>();
         resolver
             .GetInternalTenantIdsAsync(Arg.Any<CancellationToken>())
-            .Returns(new HashSet<Guid> { InternalTenantConstants.ScripeTenantId });
+            .Returns(new HashSet<Guid> { TestScripeTenantId });
 
         resolver
-            .GetByIdAsync(InternalTenantConstants.ScripeTenantId, Arg.Any<CancellationToken>())
+            .GetByIdAsync(TestScripeTenantId, Arg.Any<CancellationToken>())
             .Returns(
                 new TenantBasicInfo(
-                    InternalTenantConstants.ScripeTenantId,
+                    TestScripeTenantId,
                     "SCRIPE",
                     "SCRIPE",
                     IsInternal: true,
@@ -141,9 +142,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
         bool tenantExistsAsInternal
     )
     {
-        var tenantId = tenantExistsAsInternal
-            ? InternalTenantConstants.ScripeTenantId
-            : Guid.NewGuid();
+        var tenantId = tenantExistsAsInternal ? TestScripeTenantId : Guid.NewGuid();
 
         var accountRepo = Substitute.For<ITenantStripeAccountRepository>();
         var connectService = Substitute.For<IStripeConnectService>();
@@ -187,9 +186,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
         bool tenantExistsAsInternal
     )
     {
-        var tenantId = tenantExistsAsInternal
-            ? InternalTenantConstants.ScripeTenantId
-            : Guid.NewGuid();
+        var tenantId = tenantExistsAsInternal ? TestScripeTenantId : Guid.NewGuid();
 
         var accountRepo = Substitute.For<ITenantStripeAccountRepository>();
         accountRepo
@@ -244,9 +241,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
         bool tenantExistsAsInternal
     )
     {
-        var tenantId = tenantExistsAsInternal
-            ? InternalTenantConstants.ScripeTenantId
-            : Guid.NewGuid();
+        var tenantId = tenantExistsAsInternal ? TestScripeTenantId : Guid.NewGuid();
 
         var accountRepo = Substitute.For<ITenantStripeAccountRepository>();
         var existing = new TenantStripeAccount
@@ -292,7 +287,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
     [Fact]
     public async Task SyncCurrentTenantConnectAccount_AndGetDashboardLink_RejectInternalTenant()
     {
-        var tenantId = InternalTenantConstants.ScripeTenantId;
+        var tenantId = TestScripeTenantId;
         var accountRepo = Substitute.For<ITenantStripeAccountRepository>();
         accountRepo
             .GetByTenantIdAsync(tenantId, Arg.Any<CancellationToken>())
@@ -439,7 +434,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
                 new TenantSubscription
                 {
                     Id = Guid.NewGuid(),
-                    TenantId = InternalTenantConstants.ScripeTenantId,
+                    TenantId = TestScripeTenantId,
                     EditionId = internalEditionId,
                     Type = SubscriptionType.Lifetime,
                     Status = SubscriptionStatus.Active,
@@ -453,7 +448,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
                 new TenantSubscription
                 {
                     Id = Guid.NewGuid(),
-                    TenantId = InternalTenantConstants.ScripeTenantId,
+                    TenantId = TestScripeTenantId,
                     EditionId = commercialEditionId,
                     Type = SubscriptionType.Monthly,
                     Status = SubscriptionStatus.Active,
@@ -473,22 +468,13 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
         var repo = new SubscriptionRepository(db, resolver);
 
         (await repo.CountActiveAsync(null, CancellationToken.None)).Should().Be(1);
-        (
-            await repo.CountActiveAsync(
-                InternalTenantConstants.ScripeTenantId,
-                CancellationToken.None
-            )
-        )
-            .Should()
-            .Be(0);
+        (await repo.CountActiveAsync(TestScripeTenantId, CancellationToken.None)).Should().Be(0);
         (await repo.CountTrialingAsync(null, CancellationToken.None)).Should().Be(1);
         (await repo.CountCancelledSinceAsync(now.AddDays(-30), null, CancellationToken.None))
             .Should()
             .Be(1);
         (await repo.ComputeMrrAsync(null, CancellationToken.None)).Should().Be(100m);
-        (await repo.ComputeMrrAsync(InternalTenantConstants.ScripeTenantId, CancellationToken.None))
-            .Should()
-            .Be(0m);
+        (await repo.ComputeMrrAsync(TestScripeTenantId, CancellationToken.None)).Should().Be(0m);
 
         var breakdown = await repo.GetEditionBreakdownAsync(CancellationToken.None);
         breakdown.Should().ContainSingle();
@@ -504,20 +490,14 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
 
         var allActive = await repo.GetAllActiveAsync(CancellationToken.None);
         allActive.Should().HaveCount(2);
-        allActive
-            .Select(s => s.TenantId)
-            .Should()
-            .NotContain(InternalTenantConstants.ScripeTenantId);
+        allActive.Select(s => s.TenantId).Should().NotContain(TestScripeTenantId);
 
         var allSubs = await repo.GetAllSubscriptionsAsync(CancellationToken.None);
         allSubs.Should().HaveCount(3);
-        allSubs.Select(s => s.TenantId).Should().NotContain(InternalTenantConstants.ScripeTenantId);
+        allSubs.Select(s => s.TenantId).Should().NotContain(TestScripeTenantId);
 
         // Runtime lookup for SCRIPE itself must still resolve its Lifetime internal subscription
-        var scripeBase = await repo.GetActiveBaseAsync(
-            InternalTenantConstants.ScripeTenantId,
-            CancellationToken.None
-        );
+        var scripeBase = await repo.GetActiveBaseAsync(TestScripeTenantId, CancellationToken.None);
         scripeBase.Should().NotBeNull();
         scripeBase!.EditionId.Should().Be(internalEditionId);
     }
@@ -570,7 +550,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
                         new()
                         {
                             Id = Guid.NewGuid(),
-                            TenantId = InternalTenantConstants.ScripeTenantId,
+                            TenantId = TestScripeTenantId,
                             Status = InvoiceStatus.Paid,
                             Total = 9000m,
                             PaidAt = now,
@@ -657,7 +637,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
             new()
             {
                 Id = Guid.NewGuid(),
-                TenantId = InternalTenantConstants.ScripeTenantId,
+                TenantId = TestScripeTenantId,
                 EditionId = internalEdition.Id,
                 Edition = internalEdition,
                 Status = SubscriptionStatus.Active,
@@ -734,7 +714,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
             new()
             {
                 Id = Guid.NewGuid(),
-                TenantId = InternalTenantConstants.ScripeTenantId,
+                TenantId = TestScripeTenantId,
                 EditionId = internalEdition.Id,
                 Edition = internalEdition,
                 Status = SubscriptionStatus.Active,
@@ -761,8 +741,8 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
                 new Dictionary<Guid, TenantBasicInfo>
                 {
                     [customerId] = new(customerId, "Al Ahly SC", "ALAHLY"),
-                    [InternalTenantConstants.ScripeTenantId] = new(
-                        InternalTenantConstants.ScripeTenantId,
+                    [TestScripeTenantId] = new(
+                        TestScripeTenantId,
                         "SCRIPE",
                         "SCRIPE",
                         IsInternal: true
@@ -871,7 +851,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
                 new TenantSubscription
                 {
                     Id = Guid.NewGuid(),
-                    TenantId = InternalTenantConstants.ScripeTenantId,
+                    TenantId = TestScripeTenantId,
                     EditionId = internalEditionId,
                     Type = SubscriptionType.Lifetime,
                     Status = SubscriptionStatus.Active,
@@ -898,7 +878,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
                 new Invoice
                 {
                     Id = Guid.NewGuid(),
-                    TenantId = InternalTenantConstants.ScripeTenantId,
+                    TenantId = TestScripeTenantId,
                     InvoiceNumber = "INV-INT-1",
                     SequenceNumber = 2,
                     Status = InvoiceStatus.Paid,
@@ -944,10 +924,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
                 .AnalyticsSnapshots.IgnoreQueryFilters()
                 .AsNoTracking()
                 .ToListAsync();
-            snapshots
-                .Select(s => s.TenantId)
-                .Should()
-                .NotContain(InternalTenantConstants.ScripeTenantId);
+            snapshots.Select(s => s.TenantId).Should().NotContain(TestScripeTenantId);
 
             var aggregate = snapshots.FirstOrDefault(s => s.TenantId == Guid.Empty);
             aggregate.Should().NotBeNull();
@@ -963,7 +940,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
                 new AnalyticsSnapshot
                 {
                     Id = Guid.NewGuid(),
-                    TenantId = InternalTenantConstants.ScripeTenantId,
+                    TenantId = TestScripeTenantId,
                     Month = currentMonthStart,
                     ActiveSubscriptions = 0,
                     HealthScore = 0m,
@@ -978,16 +955,14 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
         await mediator
             .DidNotReceive()
             .Publish(
-                Arg.Is<TenantAtRiskEvent>(e =>
-                    e.TenantId == InternalTenantConstants.ScripeTenantId
-                ),
+                Arg.Is<TenantAtRiskEvent>(e => e.TenantId == TestScripeTenantId),
                 Arg.Any<CancellationToken>()
             );
 
         await using var readDb = CreateDb(options);
         var snapshotRepo = new AnalyticsSnapshotRepository(readDb, tenantResolver);
         var trackedIds = await snapshotRepo.GetTrackedTenantIdsAsync(CancellationToken.None);
-        trackedIds.Should().NotContain(InternalTenantConstants.ScripeTenantId);
+        trackedIds.Should().NotContain(TestScripeTenantId);
 
         var permissions = Substitute.For<IPermissionChecker>();
         permissions.GetCurrentTenantId().Returns((Guid?)null);
@@ -1110,7 +1085,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
                 new TenantSubscription
                 {
                     Id = Guid.NewGuid(),
-                    TenantId = InternalTenantConstants.ScripeTenantId,
+                    TenantId = TestScripeTenantId,
                     EditionId = internalEditionId,
                     Type = SubscriptionType.Lifetime,
                     Status = SubscriptionStatus.Active,
@@ -1162,7 +1137,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
         );
         commercialVer.Status.Should().Be(RolloutStatus.Completed);
 
-        featureCache.DidNotReceive().InvalidateTenant(InternalTenantConstants.ScripeTenantId);
+        featureCache.DidNotReceive().InvalidateTenant(TestScripeTenantId);
         featureCache.Received(1).InvalidateTenant(customerId);
     }
 
@@ -1249,7 +1224,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
                 new TenantStripeAccount
                 {
                     Id = Guid.NewGuid(),
-                    TenantId = InternalTenantConstants.ScripeTenantId,
+                    TenantId = TestScripeTenantId,
                     StripeAccountId = "acct_int_stale",
                     OnboardingStatus = ConnectOnboardingStatus.Complete,
                     ChargesEnabled = true,
@@ -1273,7 +1248,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
                 new PlatformCommission
                 {
                     Id = Guid.NewGuid(),
-                    TenantId = InternalTenantConstants.ScripeTenantId,
+                    TenantId = TestScripeTenantId,
                     StripePaymentIntentId = "pi_int_stale",
                     GrossAmount = 9999m,
                     CommissionAmount = 999m,
@@ -1298,7 +1273,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
                 new Invoice
                 {
                     Id = Guid.NewGuid(),
-                    TenantId = InternalTenantConstants.ScripeTenantId,
+                    TenantId = TestScripeTenantId,
                     InvoiceNumber = "INV-PLAT-INT",
                     SequenceNumber = 2,
                     Status = InvoiceStatus.Paid,
@@ -1346,7 +1321,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
         }
 
         // Even if ambient context is SCRIPE itself, commercial/platform queries exclude SCRIPE records
-        await using (var scripeDb = CreateDb(options, InternalTenantConstants.ScripeTenantId))
+        await using (var scripeDb = CreateDb(options, TestScripeTenantId))
         {
             var connectRepo = new TenantStripeAccountRepository(scripeDb, resolver);
             var (accounts, accountTotal) = await connectRepo.GetPagedAsync(1, 20);

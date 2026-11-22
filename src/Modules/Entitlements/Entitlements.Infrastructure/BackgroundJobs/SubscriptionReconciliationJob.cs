@@ -6,12 +6,12 @@ using Core.Application.Emails;
 using Core.Application.Events;
 using Core.Domain.Abstractions;
 using Core.Domain.Events;
-using Core.Domain.ReferenceData;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using static Core.Application.Emails.ScripeEmailTheme;
@@ -85,10 +85,26 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                 scope.ServiceProvider.GetRequiredService<IDunningNotificationRepository>();
             var tenantInfoResolver = scope.ServiceProvider.GetService<ITenantInfoResolver>();
 
-            var internalTenantIds = new HashSet<Guid> { InternalTenantConstants.ScripeTenantId };
+            var internalTenantIds = new HashSet<Guid>();
             if (tenantInfoResolver is not null)
             {
                 foreach (var internalId in await tenantInfoResolver.GetInternalTenantIdsAsync(ct))
+                    internalTenantIds.Add(internalId);
+            }
+
+            var internalEditionIds = await dbContext
+                .Editions.IgnoreQueryFilters()
+                .Where(e => e.Scope == EditionScope.Internal)
+                .Select(e => e.Id)
+                .ToListAsync(ct);
+            if (internalEditionIds.Count > 0)
+            {
+                var dbInternalTenantIds = await dbContext
+                    .TenantSubscriptions.IgnoreQueryFilters()
+                    .Where(s => internalEditionIds.Contains(s.EditionId))
+                    .Select(s => s.TenantId)
+                    .ToListAsync(ct);
+                foreach (var internalId in dbInternalTenantIds)
                     internalTenantIds.Add(internalId);
             }
 

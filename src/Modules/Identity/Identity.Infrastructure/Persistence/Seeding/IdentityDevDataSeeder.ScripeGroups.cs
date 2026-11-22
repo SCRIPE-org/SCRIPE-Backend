@@ -84,11 +84,13 @@ public partial class IdentityDevDataSeeder
         }
     }
 
-    private static IReadOnlyList<ScripeInternalStaffSpec> GetScripeStaffSpecs() =>
+    private static IReadOnlyList<ScripeInternalStaffSpec> GetScripeStaffSpecs(
+        Guid scripeTenantId
+    ) =>
         [
             new ScripeInternalStaffSpec(
-                AdminId: DevSeedConstants.ScripeCrmManagerAdminId,
-                RoleId: DevSeedConstants.ScripeCrmManagerRoleId,
+                AdminId: DevSeedConstants.GetScripeCrmManagerAdminId(scripeTenantId),
+                RoleId: DevSeedConstants.GetScripeCrmManagerRoleId(scripeTenantId),
                 RoleCode: "T_SCRIPE_CRM_MANAGER",
                 RoleNameEn: "SCRIPE Commercial Director",
                 RoleNameAr: "المدير التجاري لشركة سكرايب",
@@ -109,8 +111,8 @@ public partial class IdentityDevDataSeeder
                     )
             ),
             new ScripeInternalStaffSpec(
-                AdminId: DevSeedConstants.ScripeCrmSalesRepAdminId,
-                RoleId: DevSeedConstants.ScripeCrmSalesRepRoleId,
+                AdminId: DevSeedConstants.GetScripeCrmSalesRepAdminId(scripeTenantId),
+                RoleId: DevSeedConstants.GetScripeCrmSalesRepRoleId(scripeTenantId),
                 RoleCode: "T_SCRIPE_CRM_SALES_REP",
                 RoleNameEn: "SCRIPE Enterprise Account Executive",
                 RoleNameAr: "تنفيذي حسابات المؤسسات - سكرايب",
@@ -137,8 +139,8 @@ public partial class IdentityDevDataSeeder
                 ApplySalesRepFieldRestrictions: true
             ),
             new ScripeInternalStaffSpec(
-                AdminId: DevSeedConstants.ScripeVenueOpsAdminId,
-                RoleId: DevSeedConstants.ScripeVenueOpsRoleId,
+                AdminId: DevSeedConstants.GetScripeVenueOpsAdminId(scripeTenantId),
+                RoleId: DevSeedConstants.GetScripeVenueOpsRoleId(scripeTenantId),
                 RoleCode: "T_SCRIPE_VENUE_OPS",
                 RoleNameEn: "SCRIPE Demo Arena Coordinator",
                 RoleNameAr: "منسق ساحة العرض التجريبية - سكرايب",

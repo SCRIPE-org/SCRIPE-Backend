@@ -8,27 +8,36 @@ public partial class VenueDevDataSeeder
 {
     private static async Task<Dictionary<string, SchedulableResource>> SeedResourceHierarchyAsync(
         VenueDbContext context,
+        Guid? scripeTenantId,
         CancellationToken ct
     )
     {
-        SeedResourceConfig[] resourceConfigs =
+        List<SeedResourceConfig> configs =
         [
             .. GetAhlyResourceConfigs(),
             .. GetCityAndFalconResourceConfigs(),
             .. GetApexAndCommunityResourceConfigs(),
             .. GetArabContractorsResourceConfigs(),
             .. GetExpandedSportsResourceConfigs(),
-            .. GetScripeDemoResourceConfigs(),
         ];
+        if (scripeTenantId.HasValue)
+        {
+            configs.AddRange(GetScripeDemoResourceConfigs(scripeTenantId.Value));
+        }
 
         var resourceMap = new Dictionary<string, SchedulableResource>();
 
-        foreach (var rc in resourceConfigs)
+        foreach (var rc in configs)
         {
             // 1. Venue Profile
             var venue = await context
                 .VenueProfiles.IgnoreQueryFilters()
-                .FirstOrDefaultAsync(v => v.SiteId == rc.SiteId && v.TenantId == rc.TenantId, ct);
+                .FirstOrDefaultAsync(
+                    v =>
+                        v.TenantId == rc.TenantId
+                        && (v.SiteId == rc.SiteId || v.Code == rc.VenueCode),
+                    ct
+                );
             if (venue == null)
             {
                 venue = new VenueProfile
@@ -48,7 +57,12 @@ public partial class VenueDevDataSeeder
             // 2. Physical Facility
             var facility = await context
                 .Facilities.IgnoreQueryFilters()
-                .FirstOrDefaultAsync(f => f.Id == rc.FacilityId, ct);
+                .FirstOrDefaultAsync(
+                    f =>
+                        f.Id == rc.FacilityId
+                        || (f.VenueProfileId == venue.Id && f.Code == rc.FacilityCode),
+                    ct
+                );
             if (facility == null)
             {
                 facility = new Facility

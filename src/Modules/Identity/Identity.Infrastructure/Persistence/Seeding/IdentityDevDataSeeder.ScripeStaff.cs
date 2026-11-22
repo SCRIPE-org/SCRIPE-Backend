@@ -38,7 +38,7 @@ public partial class IdentityDevDataSeeder
         CancellationToken ct
     )
     {
-        var specs = GetScripeStaffSpecs();
+        var specs = GetScripeStaffSpecs(scripeTenantId);
         var adminIds = new List<Guid>(specs.Count);
 
         foreach (var spec in specs)

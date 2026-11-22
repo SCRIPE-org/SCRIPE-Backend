@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Domain.ReferenceData;
 using Core.Infrastructure.Architecture;
 using Microsoft.EntityFrameworkCore;
@@ -860,10 +861,24 @@ public partial class PartyKernelDevDataSeeder : IModuleDevDataSeeder
         // ═════════════════════════════════════════════════════════════════════
         await SeedMergeCandidatesAsync(context, logger, ct);
 
+        var tenantResolver = scope.ServiceProvider.GetService<ITenantInfoResolver>();
+        var scripeTenant = tenantResolver is not null
+            ? await tenantResolver.GetByCodeAsync(InternalTenantConstants.ScripeTenantCode, ct)
+            : null;
+
         // ═════════════════════════════════════════════════════════════════════
         // 8.6. SCRIPE INTERNAL TENANT DEMO PARTIES
         // ═════════════════════════════════════════════════════════════════════
-        await SeedScripeDemoPartiesAsync(context, logger, ct);
+        if (scripeTenant is not null)
+        {
+            await SeedScripeDemoPartiesAsync(context, scripeTenant.Id, logger, ct);
+        }
+        else
+        {
+            logger.LogInformation(
+                "Skipping SCRIPE demo PartyKernel records: internal tenant not resolved."
+            );
+        }
 
         // ═════════════════════════════════════════════════════════════════════
         // 9. RECOMPUTE & INITIALIZE PARTY TENANT USAGE COUNTERS
@@ -873,7 +888,10 @@ public partial class PartyKernelDevDataSeeder : IModuleDevDataSeeder
             await UpsertPartyTenantUsageAsync(context, tenantId, ct);
         }
 
-        await UpsertPartyTenantUsageAsync(context, InternalTenantConstants.ScripeTenantId, ct);
+        if (scripeTenant is not null)
+        {
+            await UpsertPartyTenantUsageAsync(context, scripeTenant.Id, ct);
+        }
         await context.SaveChangesAsync(ct);
 
         logger.LogInformation(
@@ -923,7 +941,12 @@ public partial class PartyKernelDevDataSeeder : IModuleDevDataSeeder
     {
         var existing = await context
             .Parties.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(p => p.Id == partyId, ct);
+            .FirstOrDefaultAsync(
+                p =>
+                    p.Id == partyId
+                    || (p.TenantId == tenantId && p.DisplayName == displayName && !p.IsDeleted),
+                ct
+            );
         if (existing != null)
             return;
 
@@ -1019,7 +1042,12 @@ public partial class PartyKernelDevDataSeeder : IModuleDevDataSeeder
     {
         var existing = await context
             .Parties.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(p => p.Id == partyId, ct);
+            .FirstOrDefaultAsync(
+                p =>
+                    p.Id == partyId
+                    || (p.TenantId == tenantId && p.DisplayName == displayName && !p.IsDeleted),
+                ct
+            );
         if (existing != null)
             return;
 

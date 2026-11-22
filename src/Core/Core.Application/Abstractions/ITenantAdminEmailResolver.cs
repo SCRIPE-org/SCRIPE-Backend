@@ -15,12 +15,13 @@ public interface ITenantAdminEmailResolver
 }
 
 /// <summary>
-/// Lightweight DTO carrying the minimum contact info needed for notifications.
+/// Lightweight DTO carrying the minimum contact info needed for notifications and admin lookup.
 /// Lives in Core so it can be consumed by any module.
 /// </summary>
 public record TenantAdminContact(
     string Email,
     string DisplayName,
     string TenantName,
-    string TenantCode
+    string TenantCode,
+    Guid? AdminId = null
 );

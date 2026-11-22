@@ -56,7 +56,7 @@ public partial class CRMDevDataSeeder
                     HqOutcomeKind = HqOutcomeKind.NewSaaS,
                     LeadId = leadConvertedId,
                     AccountId = accounts.ClubAccountId,
-                    PartyId = DevSeedConstants.ScripeDemoClubOrgPartyId,
+                    PartyId = DevSeedConstants.GetScripeDemoClubOrgPartyId(tenantId),
                     PipelineId = pipeline.Id,
                     StageId = discovery.Id,
                     StageKey = discovery.StageKey,
@@ -103,7 +103,7 @@ public partial class CRMDevDataSeeder
                     DealKind = DealKind.NewBusiness,
                     HqOutcomeKind = HqOutcomeKind.NewSaaS,
                     AccountId = accounts.FederationAccountId,
-                    PartyId = DevSeedConstants.ScripeDemoFederationOrgPartyId,
+                    PartyId = DevSeedConstants.GetScripeDemoFederationOrgPartyId(tenantId),
                     PipelineId = pipeline.Id,
                     StageId = qualification.Id,
                     StageKey = qualification.StageKey,
@@ -114,7 +114,7 @@ public partial class CRMDevDataSeeder
                     EstimatedAmount = 920000m,
                     CurrencyCode = currency,
                     TargetCloseDate = utcNow.AddDays(45),
-                    OwnerUserId = DevSeedConstants.ScripeCrmSalesRepAdminId,
+                    OwnerUserId = DevSeedConstants.GetScripeCrmSalesRepAdminId(tenantId),
                     CreatedAt = utcNow.AddDays(-18),
                     ModifiedAt = utcNow.AddDays(-8),
                 },
@@ -131,7 +131,7 @@ public partial class CRMDevDataSeeder
                     null,
                     discovery.LabelEn,
                     OpportunityStageTransitionKind.Created,
-                    DevSeedConstants.ScripeCrmSalesRepAdminId,
+                    DevSeedConstants.GetScripeCrmSalesRepAdminId(tenantId),
                     utcNow.AddDays(-18),
                     "Federation expansion deal intake."
                 ),
@@ -144,7 +144,7 @@ public partial class CRMDevDataSeeder
                     discovery.LabelEn,
                     qualification.LabelEn,
                     OpportunityStageTransitionKind.AdjacentForward,
-                    DevSeedConstants.ScripeCrmSalesRepAdminId,
+                    DevSeedConstants.GetScripeCrmSalesRepAdminId(tenantId),
                     utcNow.AddDays(-8),
                     "Technical requirements verified across 18 venues."
                 )
@@ -165,7 +165,7 @@ public partial class CRMDevDataSeeder
                     DealKind = DealKind.NewBusiness,
                     HqOutcomeKind = HqOutcomeKind.NewSaaS,
                     AccountId = accounts.AcademyAccountId,
-                    PartyId = DevSeedConstants.ScripeDemoAcademyOrgPartyId,
+                    PartyId = DevSeedConstants.GetScripeDemoAcademyOrgPartyId(tenantId),
                     PipelineId = pipeline.Id,
                     StageId = proposal.Id,
                     StageKey = proposal.StageKey,
@@ -177,7 +177,7 @@ public partial class CRMDevDataSeeder
                     EstimatedAmount = 1250000m,
                     CurrencyCode = currency,
                     TargetCloseDate = utcNow.AddDays(25),
-                    OwnerUserId = DevSeedConstants.ScripeCrmManagerAdminId,
+                    OwnerUserId = DevSeedConstants.GetScripeCrmManagerAdminId(tenantId),
                     CreatedAt = utcNow.AddDays(-24),
                     ModifiedAt = utcNow.AddDays(-4),
                 },
@@ -194,7 +194,7 @@ public partial class CRMDevDataSeeder
                     null,
                     discovery.LabelEn,
                     OpportunityStageTransitionKind.Created,
-                    DevSeedConstants.ScripeCrmManagerAdminId,
+                    DevSeedConstants.GetScripeCrmManagerAdminId(tenantId),
                     utcNow.AddDays(-24),
                     "Direct enterprise proposal opportunity."
                 ),
@@ -207,7 +207,7 @@ public partial class CRMDevDataSeeder
                     discovery.LabelEn,
                     solutionFit.LabelEn,
                     OpportunityStageTransitionKind.OverrideSkipForward,
-                    DevSeedConstants.ScripeCrmManagerAdminId,
+                    DevSeedConstants.GetScripeCrmManagerAdminId(tenantId),
                     utcNow.AddDays(-12),
                     "Passed Demo Arena architecture sign-off.",
                     usedOverride: true
@@ -221,7 +221,7 @@ public partial class CRMDevDataSeeder
                     solutionFit.LabelEn,
                     proposal.LabelEn,
                     OpportunityStageTransitionKind.AdjacentForward,
-                    DevSeedConstants.ScripeCrmManagerAdminId,
+                    DevSeedConstants.GetScripeCrmManagerAdminId(tenantId),
                     utcNow.AddDays(-4),
                     "Formal EGP commercial pricing schedule issued."
                 )
@@ -232,9 +232,9 @@ public partial class CRMDevDataSeeder
             HealSeededOpportunityAccountIfNeeded(
                 existingOpp3,
                 accounts.ClubAccountId,
-                DevSeedConstants.ScripeDemoClubOrgPartyId,
+                DevSeedConstants.GetScripeDemoClubOrgPartyId(tenantId),
                 accounts.AcademyAccountId,
-                DevSeedConstants.ScripeDemoAcademyOrgPartyId
+                DevSeedConstants.GetScripeDemoAcademyOrgPartyId(tenantId)
             );
         }
 
@@ -251,7 +251,7 @@ public partial class CRMDevDataSeeder
                     Title = "Red Sea Resorts Racquet & Aquatics OS Annual Contract",
                     DealKind = DealKind.Expansion,
                     AccountId = accounts.ResortAccountId,
-                    PartyId = DevSeedConstants.ScripeDemoResortOrgPartyId,
+                    PartyId = DevSeedConstants.GetScripeDemoResortOrgPartyId(tenantId),
                     PipelineId = pipeline.Id,
                     StageId = negotiation.Id,
                     StageKey = negotiation.StageKey,
@@ -292,9 +292,9 @@ public partial class CRMDevDataSeeder
             HealSeededOpportunityAccountIfNeeded(
                 existingOpp4,
                 accounts.ClubAccountId,
-                DevSeedConstants.ScripeDemoClubOrgPartyId,
+                DevSeedConstants.GetScripeDemoClubOrgPartyId(tenantId),
                 accounts.ResortAccountId,
-                DevSeedConstants.ScripeDemoResortOrgPartyId
+                DevSeedConstants.GetScripeDemoResortOrgPartyId(tenantId)
             );
         }
 

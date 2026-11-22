@@ -1,3 +1,5 @@
+using Core.Application.Abstractions;
+using Core.Application.Helpers;
 using Core.Domain.ReferenceData;
 using CRM.Domain.Entities;
 using CRM.Domain.Interfaces;
@@ -13,14 +15,20 @@ namespace CRM.Infrastructure.Persistence.Repositories;
 public class CrmSettingsRepository : ICrmSettingsRepository
 {
     private readonly CRMDbContext _context;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     /// <summary>
     /// Initializes a new instance of <see cref="CrmSettingsRepository"/>.
     /// </summary>
     /// <param name="context">The CRM database context.</param>
-    public CrmSettingsRepository(CRMDbContext context)
+    /// <param name="tenantInfoResolver">Optional cross-module tenant metadata resolver for currency defaults.</param>
+    public CrmSettingsRepository(
+        CRMDbContext context,
+        ITenantInfoResolver? tenantInfoResolver = null
+    )
     {
         _context = context;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     /// <summary>
@@ -43,10 +51,21 @@ public class CrmSettingsRepository : ICrmSettingsRepository
             return existing;
         }
 
-        var defaultCurrency =
-            tenantId == InternalTenantConstants.ScripeTenantId
-                ? InternalTenantConstants.ScripeCurrencyCode
-                : "SAR";
+        var defaultCurrency = "SAR";
+        if (_tenantInfoResolver != null)
+        {
+            var tenantInfo = await _tenantInfoResolver.GetByIdAsync(tenantId, ct);
+            if (!string.IsNullOrWhiteSpace(tenantInfo?.CountryCode))
+            {
+                defaultCurrency = CountryCurrencyMap
+                    .Resolve(tenantInfo.CountryCode.Trim())
+                    .ToString();
+            }
+            else if (tenantInfo?.IsInternal == true)
+            {
+                defaultCurrency = InternalTenantConstants.ScripeCurrencyCode;
+            }
+        }
 
         return new CrmTenantSettings
         {

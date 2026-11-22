@@ -1,8 +1,10 @@
 using AstraFlow.Assertions;
+using Core.Application.Abstractions;
 using Core.Domain.ReferenceData;
 using Core.Infrastructure.Architecture;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
 using Venue.Domain.Entities;
 using Venue.Infrastructure.Persistence;
 using Venue.Infrastructure.Persistence.Seeding;
@@ -24,10 +26,25 @@ public sealed class ScripeInternalVenueDevDataSeederTests
     [Fact]
     public async Task SeedDevAsync_SeedsScripeDemoArenaIdempotently_UsingRealScripeDemoParties()
     {
+        var scripeId = Guid.NewGuid();
+        var tenantResolver = Substitute.For<ITenantInfoResolver>();
+        tenantResolver
+            .GetByCodeAsync(InternalTenantConstants.ScripeTenantCode, Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantBasicInfo(
+                    scripeId,
+                    InternalTenantConstants.ScripeTenantName,
+                    InternalTenantConstants.ScripeTenantCode,
+                    IsInternal: true,
+                    CountryCode: InternalTenantConstants.ScripeCountryCode
+                )
+            );
+
         await using var harness = new ReservationRepositoryTestHarness();
 
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddSingleton(tenantResolver);
         services.AddScoped(_ => harness.CreateContext(Guid.Empty));
 
         await using var sp = services.BuildServiceProvider();
@@ -36,13 +53,14 @@ public sealed class ScripeInternalVenueDevDataSeederTests
         await seeder.SeedDevAsync(sp);
         await seeder.SeedDevAsync(sp);
 
-        await using var verifyCtx = harness.CreateContext(InternalTenantConstants.ScripeTenantId);
-        var scripeId = InternalTenantConstants.ScripeTenantId;
+        await using var verifyCtx = harness.CreateContext(scripeId);
 
         var facility = await verifyCtx
             .Facilities.IgnoreQueryFilters()
             .AsNoTracking()
-            .FirstOrDefaultAsync(f => f.Id == DevSeedConstants.ScripeDemoArenaFacilityId);
+            .FirstOrDefaultAsync(f =>
+                f.Id == DevSeedConstants.GetScripeDemoArenaFacilityId(scripeId)
+            );
         facility.Should().NotBeNull();
         facility!.TenantId.Should().Be(scripeId);
 
@@ -54,8 +72,8 @@ public sealed class ScripeInternalVenueDevDataSeederTests
             .Select(r => r.Id)
             .Should()
             .BeEquivalentTo([
-                DevSeedConstants.ScripeDemoPitchResourceId,
-                DevSeedConstants.ScripeDemoPadelResourceId,
+                DevSeedConstants.GetScripeDemoPitchResourceId(scripeId),
+                DevSeedConstants.GetScripeDemoPadelResourceId(scripeId),
             ]);
 
         var reservations = await verifyCtx
@@ -67,11 +85,11 @@ public sealed class ScripeInternalVenueDevDataSeederTests
 
         HashSet<Guid> allowedScripePartyIds =
         [
-            DevSeedConstants.ScripeDemoClubOrgPartyId,
-            DevSeedConstants.ScripeDemoFederationOrgPartyId,
-            DevSeedConstants.ScripeDemoDirectorPartyId,
-            DevSeedConstants.ScripeDemoOpsLeadPartyId,
-            DevSeedConstants.ScripeDemoCoachPartyId,
+            DevSeedConstants.GetScripeDemoClubOrgPartyId(scripeId),
+            DevSeedConstants.GetScripeDemoFederationOrgPartyId(scripeId),
+            DevSeedConstants.GetScripeDemoDirectorPartyId(scripeId),
+            DevSeedConstants.GetScripeDemoOpsLeadPartyId(scripeId),
+            DevSeedConstants.GetScripeDemoCoachPartyId(scripeId),
         ];
 
         foreach (var reservation in reservations)

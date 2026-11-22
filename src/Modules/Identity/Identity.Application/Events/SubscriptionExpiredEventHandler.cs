@@ -1,7 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Events;
 using Core.Domain.Events;
-using Core.Domain.ReferenceData;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -47,10 +46,7 @@ public sealed class SubscriptionExpiredEventHandler : IDomainEventHandler<Subscr
         try
         {
             var tenant = await _tenantRepository.GetByIdAsync(@event.TenantId, cancellationToken);
-            if (
-                tenant?.IsInternal == true
-                || @event.TenantId == InternalTenantConstants.ScripeTenantId
-            )
+            if (tenant?.IsInternal == true)
             {
                 _logger.LogWarning(
                     "Ignoring SubscriptionExpiredEvent for internal tenant {TenantId}.",

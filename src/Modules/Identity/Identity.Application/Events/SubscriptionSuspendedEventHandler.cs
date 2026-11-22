@@ -2,7 +2,6 @@ using AstraFlow.Mediator;
 using Core.Application.Events;
 using Core.Domain.Abstractions;
 using Core.Domain.Events;
-using Core.Domain.ReferenceData;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 
@@ -42,7 +41,7 @@ public sealed class SubscriptionSuspendedEventHandler
         var @event = notification.Event;
 
         var tenant = await _tenantRepository.GetByIdAsync(@event.TenantId, ct);
-        if (tenant?.IsInternal == true || @event.TenantId == InternalTenantConstants.ScripeTenantId)
+        if (tenant?.IsInternal == true)
         {
             _logger.LogWarning(
                 "Ignoring SubscriptionSuspendedEvent for internal tenant {TenantId}.",

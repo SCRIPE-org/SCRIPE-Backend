@@ -50,10 +50,10 @@ public partial class IdentityDevDataSeeder
                 a =>
                     a.TenantId == null
                     && (
-                        a.Id == DevSeedConstants.PlatformSuperAdminId
-                        || a.Username == "superadmin"
+                        a.Username == InternalTenantConstants.PlatformSuperAdminUsername
                         || a.Email == InternalTenantConstants.PlatformSuperAdminEmail
                         || a.Email == "superadmin@scripe-dev.local"
+                        || (a.IsSuperAdmin && a.IsProtected)
                     ),
                 ct
             );
@@ -62,7 +62,7 @@ public partial class IdentityDevDataSeeder
         {
             var superAdmin = new Admin
             {
-                Id = DevSeedConstants.PlatformSuperAdminId,
+                Id = Guid.NewGuid(),
                 Username = "superadmin",
                 Email = "superadmin@scripe-dev.local",
                 FirstName = "Platform",
@@ -238,6 +238,28 @@ public partial class IdentityDevDataSeeder
         return (superAdminId, opsAdminId, auditorAdminId, supportAdminId);
     }
 
+    private static async Task<Guid> ResolvePlatformSuperAdminIdAsync(
+        IdentityDbContext context,
+        CancellationToken ct
+    ) =>
+        await context
+            .Admins.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(a =>
+                !a.IsDeleted
+                && a.TenantId == null
+                && (
+                    a.Username == InternalTenantConstants.PlatformSuperAdminUsername
+                    || a.Email == InternalTenantConstants.PlatformSuperAdminEmail
+                    || a.Email == "superadmin@scripe-dev.local"
+                    || (a.IsSuperAdmin && a.IsProtected)
+                )
+            )
+            .OrderBy(a => a.CreatedAt)
+            .Select(a => (Guid?)a.Id)
+            .FirstOrDefaultAsync(ct)
+        ?? Guid.Empty;
+
     private static async Task UnlockScripeBootstrapAdminInDevAsync(
         IdentityDbContext context,
         string hashedPassword,
@@ -245,15 +267,25 @@ public partial class IdentityDevDataSeeder
         CancellationToken ct
     )
     {
+        var scripeTenantId = await context
+            .Tenants.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(t => !t.IsDeleted && t.Code == InternalTenantConstants.ScripeTenantCode)
+            .Select(t => (Guid?)t.Id)
+            .FirstOrDefaultAsync(ct);
+
+        if (!scripeTenantId.HasValue)
+            return;
+
         var existingScripeAdmin = await context
             .Admins.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 a =>
-                    a.TenantId == InternalTenantConstants.ScripeTenantId
+                    a.TenantId == scripeTenantId.Value
                     && (
-                        a.Id == InternalTenantConstants.ScripeTenantAdminId
-                        || a.Username == InternalTenantConstants.ScripeTenantAdminUsername
+                        a.Username == InternalTenantConstants.ScripeTenantAdminUsername
                         || a.Email == InternalTenantConstants.DefaultScripeTenantAdminEmail
+                        || (a.IsProtected && a.IsSuperAdmin)
                     ),
                 ct
             );

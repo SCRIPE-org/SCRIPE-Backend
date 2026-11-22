@@ -21,9 +21,9 @@ public partial class IdentityDevDataSeeder
     {
         await PurgeStaleSovereignArtifactsAsync(context, logger, ct);
 
-        var targetAdmins = new (Guid AdminId, Guid? TenantId, string StaffCode)[]
+        var platformSuperAdminId = await ResolvePlatformSuperAdminIdAsync(context, ct);
+        var targetAdmins = new List<(Guid AdminId, Guid? TenantId, string StaffCode)>
         {
-            (DevSeedConstants.PlatformSuperAdminId, null, "#SCR-SOV-001"),
             (DevSeedConstants.AhlySuperAdminId, DevSeedConstants.AhlyTenantId, "#SCR-AHLY-01"),
             (DevSeedConstants.CitySuperAdminId, DevSeedConstants.CityTenantId, "#SCR-CITY-01"),
             (
@@ -32,6 +32,10 @@ public partial class IdentityDevDataSeeder
                 "#SCR-ACFC-01"
             ),
         };
+        if (platformSuperAdminId != Guid.Empty)
+        {
+            targetAdmins.Insert(0, (platformSuperAdminId, null, "#SCR-SOV-001"));
+        }
 
         foreach (var target in targetAdmins)
         {

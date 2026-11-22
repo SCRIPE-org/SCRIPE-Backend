@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using Core.Domain.ReferenceData;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -74,7 +73,7 @@ public sealed class RollbackTenantCreationCommandHandler
         if (tenant == null || tenant.IsDeleted)
             return Result.Success(); // idempotent — already gone
 
-        if (tenant.IsInternal || tenant.Id == InternalTenantConstants.ScripeTenantId)
+        if (tenant.IsInternal)
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
                 "Internal company workspaces cannot be rolled back."

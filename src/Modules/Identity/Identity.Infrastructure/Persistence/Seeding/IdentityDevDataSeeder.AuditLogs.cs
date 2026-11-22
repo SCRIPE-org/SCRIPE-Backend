@@ -21,6 +21,8 @@ public partial class IdentityDevDataSeeder
             return;
         }
 
+        var platformSuperAdminId = await ResolvePlatformSuperAdminIdAsync(context, ct);
+
         var sampleLogs = new List<AuditLog>
         {
             new()
@@ -30,7 +32,7 @@ public partial class IdentityDevDataSeeder
                 HttpMethod = "POST",
                 Endpoint = "/api/v1/auth/login",
                 EntityType = "Admin",
-                UserId = DevSeedConstants.PlatformSuperAdminId,
+                UserId = platformSuperAdminId == Guid.Empty ? null : platformSuperAdminId,
                 Username = "superadmin",
                 IsAdmin = true,
                 IpAddress = "192.168.1.100",

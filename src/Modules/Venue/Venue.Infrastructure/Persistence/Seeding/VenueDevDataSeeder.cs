@@ -1,3 +1,5 @@
+using Core.Application.Abstractions;
+using Core.Domain.ReferenceData;
 using Core.Infrastructure.Architecture;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -31,12 +33,33 @@ public partial class VenueDevDataSeeder : IModuleDevDataSeeder
             .CreateLogger("VenueDevDataSeeder");
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<VenueDbContext>();
+        var tenantResolver = scope.ServiceProvider.GetService<ITenantInfoResolver>();
+        var scripeTenant = tenantResolver is not null
+            ? await tenantResolver.GetByCodeAsync(InternalTenantConstants.ScripeTenantCode, ct)
+            : null;
+        var scripeTenantId = scripeTenant?.Id;
 
-        var resourceMap = await SeedResourceHierarchyAsync(context, ct);
+        var resourceMap = await SeedResourceHierarchyAsync(context, scripeTenantId, ct);
 
         await SeedReservationsAsync(context, resourceMap, logger, ct);
-        await SeedExpandedReservationsAsync(context, resourceMap, logger, ct);
-        await SeedScripeDemoReservationsAsync(context, resourceMap, logger, ct);
+        await SeedExpandedReservationsAsync(context, resourceMap, scripeTenantId, logger, ct);
+        if (scripeTenantId.HasValue)
+        {
+            await SeedScripeDemoReservationsAsync(
+                context,
+                scripeTenantId.Value,
+                resourceMap,
+                logger,
+                ct
+            );
+        }
+        else
+        {
+            logger.LogInformation(
+                "Skipping SCRIPE demo Venue reservations: internal tenant not resolved."
+            );
+        }
+
         await SeedBlackoutsAndMaintenanceAsync(context, resourceMap, logger, ct);
 
         logger.LogInformation(

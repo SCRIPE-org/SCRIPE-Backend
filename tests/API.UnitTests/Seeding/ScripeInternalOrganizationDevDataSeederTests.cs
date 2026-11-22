@@ -1,9 +1,11 @@
 using AstraFlow.Assertions;
+using Core.Application.Abstractions;
 using Core.Domain.ReferenceData;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
 using OrganizationCore.Infrastructure.Persistence;
 using OrganizationCore.Infrastructure.Persistence.Seeding;
 
@@ -24,8 +26,22 @@ public sealed class ScripeInternalOrganizationDevDataSeederTests
     [Fact]
     public async Task SeedDevAsync_SeedsScripeOrganizationHierarchyIdempotently_AndKeepsSixCommercialClubs()
     {
+        var scripeId = Guid.NewGuid();
         DevSeedConstants.AllTenantIds.Should().HaveCount(6);
-        DevSeedConstants.AllTenantIds.Should().NotContain(InternalTenantConstants.ScripeTenantId);
+        DevSeedConstants.AllTenantIds.Should().NotContain(scripeId);
+
+        var tenantResolver = Substitute.For<ITenantInfoResolver>();
+        tenantResolver
+            .GetByCodeAsync(InternalTenantConstants.ScripeTenantCode, Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantBasicInfo(
+                    scripeId,
+                    InternalTenantConstants.ScripeTenantName,
+                    InternalTenantConstants.ScripeTenantCode,
+                    IsInternal: true,
+                    CountryCode: InternalTenantConstants.ScripeCountryCode
+                )
+            );
 
         var dbName = $"ScripeOrgDevSeed_{Guid.NewGuid():N}";
         var options = new DbContextOptionsBuilder<SqlServerOrganizationCoreDbContext>()
@@ -34,6 +50,7 @@ public sealed class ScripeInternalOrganizationDevDataSeederTests
 
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddSingleton(tenantResolver);
         services.AddScoped<OrganizationCoreDbContext>(_ => new SqlServerOrganizationCoreDbContext(
             options,
             new DatabaseOptions()
@@ -49,7 +66,6 @@ public sealed class ScripeInternalOrganizationDevDataSeederTests
             options,
             new DatabaseOptions()
         );
-        var scripeId = InternalTenantConstants.ScripeTenantId;
 
         var legalEntities = await verifyCtx
             .LegalEntities.IgnoreQueryFilters()
@@ -70,7 +86,7 @@ public sealed class ScripeInternalOrganizationDevDataSeederTests
             .Where(s => s.TenantId == scripeId && !s.IsDeleted)
             .ToListAsync();
         sites.Should().HaveCount(1);
-        sites[0].Id.Should().Be(DevSeedConstants.ScripeDemoSiteId);
+        sites[0].Id.Should().Be(DevSeedConstants.GetScripeDemoSiteId(scripeId));
 
         var departments = await verifyCtx
             .Departments.IgnoreQueryFilters()

@@ -68,4 +68,11 @@ public sealed class AdminInfoResolver : IAdminInfoResolver
         var name = $"{admin.FirstName ?? string.Empty} {admin.LastName ?? string.Empty}".Trim();
         return string.IsNullOrWhiteSpace(name) ? admin.Username : name;
     }
+
+    /// <inheritdoc />
+    public async Task<Guid?> GetPlatformSuperAdminIdAsync(CancellationToken ct = default)
+    {
+        var admin = await _adminRepository.GetProtectedAdminAsync(null, ct);
+        return admin is { IsSuperAdmin: true, IsDeleted: false } ? admin.Id : null;
+    }
 }
