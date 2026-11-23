@@ -229,7 +229,10 @@ public sealed partial class CustomizationController : ControllerBase
             request.AuthPagesBrandingJson,
             request.DraftAuthPagesBrandingJson,
             request.TermsOfServiceUrl,
-            request.PrivacyPolicyUrl
+            request.PrivacyPolicyUrl,
+            PasswordRequireLowercase: request.PasswordRequireLowercase,
+            PasswordHistoryCount: request.PasswordHistoryCount,
+            CheckBreachedPasswords: request.CheckBreachedPasswords
         );
 
         var result = await _mediator.Send(command);

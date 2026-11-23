@@ -84,6 +84,7 @@ public sealed class AccountSetupController : ControllerBase
     [AllowAnonymous]
     [ProducesResponseType(typeof(ActivateAccountResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ActivateAccount(
         [FromBody] ActivateAccountRequest request,
         CancellationToken ct

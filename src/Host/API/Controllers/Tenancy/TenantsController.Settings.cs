@@ -79,7 +79,10 @@ public sealed partial class TenantsController
             request.SlotConfigJson,
             request.TermsOfServiceUrl,
             request.PrivacyPolicyUrl,
-            VenueOperatorScopeMode: request.VenueOperatorScopeMode
+            VenueOperatorScopeMode: request.VenueOperatorScopeMode,
+            PasswordRequireLowercase: request.PasswordRequireLowercase,
+            PasswordHistoryCount: request.PasswordHistoryCount,
+            CheckBreachedPasswords: request.CheckBreachedPasswords
         );
 
         var result = await _mediator.Send(command);

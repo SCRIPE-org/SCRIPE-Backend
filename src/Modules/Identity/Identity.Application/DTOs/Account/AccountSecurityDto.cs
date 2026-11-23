@@ -1,3 +1,4 @@
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.DTOs.Account;
@@ -39,5 +40,6 @@ public sealed record AccountSecurityDto(
     bool IsTwoFactorFeatureEnabled = true,
     bool IsSsoFeatureEnabled = true,
     bool IsSecurityPageEnabled = true,
-    IReadOnlyList<AvailableSsoProviderDto>? AvailableSsoProviders = null
+    IReadOnlyList<AvailableSsoProviderDto>? AvailableSsoProviders = null,
+    PasswordPolicyDto? PasswordPolicy = null
 );

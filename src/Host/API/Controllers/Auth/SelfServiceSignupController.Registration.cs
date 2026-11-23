@@ -30,8 +30,10 @@ public sealed partial class SelfServiceSignupController
     {
         var result = await _mediator.Send(new SendSignupOtpCommand(body.Email), ct);
 
-        // Always 200 — enumeration-safe
-        return result.IsSuccess ? this.ToIdempotentOkResult(result) : Ok(result.Value);
+        // Always 200 — enumeration-safe (avoid reading result.Value when result.IsFailure)
+        return result.IsSuccess
+            ? this.ToIdempotentOkResult(result)
+            : Ok(new OtpSendResponse(true, null, null));
     }
 
     /// <summary>

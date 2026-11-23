@@ -1,3 +1,5 @@
+using Identity.Application.Abstractions;
+
 namespace Identity.Application.DTOs.Tenant;
 
 /// <summary>
@@ -60,5 +62,6 @@ public record PublicTenantBrandingDto(
     // Versioning
     string? DraftBrandingJson = null,
     int SettingsVersion = 0,
-    string Mode = "my"
+    string Mode = "my",
+    PasswordPolicyDto? PasswordPolicy = null
 );

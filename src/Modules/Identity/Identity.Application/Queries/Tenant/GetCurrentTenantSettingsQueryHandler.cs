@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Application.Services;
 using Identity.Domain.Interfaces;
@@ -17,25 +18,24 @@ public sealed class GetCurrentTenantSettingsQueryHandler
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ICustomizationRepository _customizationRepo;
+    private readonly ISecurityPolicyService _securityPolicyService;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetCurrentTenantSettingsQueryHandler"/>.
     /// </summary>
-    /// <param name="tenantRepository">Repository for querying tenant aggregates and hierarchy relationships.</param>
-    /// <param name="customizationRepo">Repository for querying tenant and system customization settings.</param>
-    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
-    /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
     public GetCurrentTenantSettingsQueryHandler(
         ITenantRepository tenantRepository,
         ICustomizationRepository customizationRepo,
+        ISecurityPolicyService securityPolicyService,
         ICurrentUser currentUser,
         ILocalizer localizer
     )
     {
         _tenantRepository = tenantRepository;
         _customizationRepo = customizationRepo;
+        _securityPolicyService = securityPolicyService;
         _currentUser = currentUser;
         _l = localizer;
     }
@@ -63,8 +63,9 @@ public sealed class GetCurrentTenantSettingsQueryHandler
                 return AccountScopePolicyHelper.Forbidden(_l);
             }
 
-            // System admin → return system defaults as tenant settings
+            // System admin → return effective system defaults as tenant settings
             var sysSettings = await _customizationRepo.GetSystemSettingsAsync(ct);
+            var systemPolicy = await _securityPolicyService.GetEffectivePolicyAsync(null, ct);
             return new TenantSettingsResponse
             {
                 Mode = "system",
@@ -74,13 +75,17 @@ public sealed class GetCurrentTenantSettingsQueryHandler
                 MaxRoles = -1,
                 MaxSubTenants = -1,
                 // Security defaults
-                PasswordMinLength = 8,
-                PasswordRequireUppercase = true,
-                PasswordRequireNumber = true,
-                PasswordRequireSpecial = false,
-                LoginLockoutThreshold = 5,
-                LoginLockoutMinutes = 15,
-                Require2FA = false,
+                PasswordMinLength = systemPolicy.Password.MinLength,
+                PasswordRequireUppercase = systemPolicy.Password.RequireUppercase,
+                PasswordRequireLowercase = systemPolicy.Password.RequireLowercase,
+                PasswordRequireNumber = systemPolicy.Password.RequireDigit,
+                PasswordRequireSpecial = systemPolicy.Password.RequireSpecial,
+                PasswordHistoryCount = systemPolicy.Password.HistoryCount,
+                CheckBreachedPasswords = systemPolicy.Password.CheckBreachedPasswords,
+                PasswordExpiryDays = systemPolicy.Password.ExpiryDays,
+                LoginLockoutThreshold = systemPolicy.Lockout.MaxAttempts,
+                LoginLockoutMinutes = systemPolicy.Lockout.LockoutMinutes,
+                Require2FA = systemPolicy.Mfa.Require2FA,
                 AuditRetentionDays = 90,
                 AuditEnabled = true,
                 // Branding: from system settings
@@ -105,19 +110,17 @@ public sealed class GetCurrentTenantSettingsQueryHandler
             };
         }
 
-        // Fetch tenant with settings and parent settings (for inheritance)
-        var tenant = await _tenantRepository.GetByIdAsync(
-            tenantId.Value,
-            ["Settings", "ParentTenant.Settings"],
-            ct
-        );
+        var tenant = await _tenantRepository.GetByIdWithSettingsReadOnlyAsync(tenantId.Value, ct);
         if (tenant == null || tenant.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
-        // Get effective settings (with inheritance)
-        var settings = GetEffectiveSettings(tenant);
+        // Get effective inherited settings recursively (max depth 10 with cycle guard) and reconciled policy
+        var settings =
+            tenant.Settings
+            ?? await _securityPolicyService.GetEffectiveTenantSettingsAsync(tenantId.Value, ct);
+        var effectivePolicy = await _securityPolicyService.GetEffectivePolicyAsync(tenantId.Value, ct);
 
         // Get system settings for fallback on branding fields
         var systemSettings = await _customizationRepo.GetSystemSettingsAsync(ct);
@@ -130,14 +133,17 @@ public sealed class GetCurrentTenantSettingsQueryHandler
             MaxAdmins = settings?.MaxAdmins ?? -1,
             MaxRoles = settings?.MaxRoles ?? -1,
             MaxSubTenants = settings?.MaxSubTenants ?? -1,
-            PasswordMinLength = settings?.PasswordMinLength ?? 8,
-            PasswordRequireUppercase = settings?.PasswordRequireUppercase ?? true,
-            PasswordRequireNumber = settings?.PasswordRequireNumber ?? true,
-            PasswordRequireSpecial = settings?.PasswordRequireSpecial ?? false,
-            PasswordExpiryDays = settings?.PasswordExpiryDays,
-            LoginLockoutThreshold = settings?.LoginLockoutThreshold ?? 5,
-            LoginLockoutMinutes = settings?.LoginLockoutMinutes ?? 15,
-            Require2FA = settings?.Require2FA ?? false,
+            PasswordMinLength = effectivePolicy.Password.MinLength,
+            PasswordRequireUppercase = effectivePolicy.Password.RequireUppercase,
+            PasswordRequireLowercase = effectivePolicy.Password.RequireLowercase,
+            PasswordRequireNumber = effectivePolicy.Password.RequireDigit,
+            PasswordRequireSpecial = effectivePolicy.Password.RequireSpecial,
+            PasswordHistoryCount = effectivePolicy.Password.HistoryCount,
+            CheckBreachedPasswords = effectivePolicy.Password.CheckBreachedPasswords,
+            PasswordExpiryDays = effectivePolicy.Password.ExpiryDays,
+            LoginLockoutThreshold = effectivePolicy.Lockout.MaxAttempts,
+            LoginLockoutMinutes = effectivePolicy.Lockout.LockoutMinutes,
+            Require2FA = effectivePolicy.Mfa.Require2FA,
             AuditRetentionDays = settings?.AuditRetentionDays ?? 90,
             AuditEnabled = settings?.AuditEnabled ?? true,
             // Branding: tenant → system defaults
@@ -167,20 +173,5 @@ public sealed class GetCurrentTenantSettingsQueryHandler
             SettingsVersion = settings?.SettingsVersion ?? 0,
             IsSafeMode = settings?.IsSafeMode ?? false,
         };
-    }
-
-    private static Identity.Domain.Entities.TenantSettings? GetEffectiveSettings(
-        Identity.Domain.Entities.Tenant tenant
-    )
-    {
-        // If tenant has own settings, use them
-        if (tenant.Settings != null)
-            return tenant.Settings;
-
-        // Otherwise inherit from parent
-        if (tenant.ParentTenant?.Settings != null)
-            return tenant.ParentTenant.Settings;
-
-        return null;
     }
 }

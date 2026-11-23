@@ -171,6 +171,13 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
                     );
 
                     await _adminRepository.AddAsync(superAdminUser, cancellationToken);
+                    await _passwordMutationService.RecordInitialPasswordHistoryAsync(
+                        PasswordPrincipalType.Admin,
+                        adminId,
+                        passwordHash,
+                        tenantId,
+                        cancellationToken
+                    );
 
                     // Save initial Identity entities (tenant, admin, and roles without permissions yet)
                     await _unitOfWork.SaveChangesAsync(cancellationToken);

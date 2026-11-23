@@ -52,6 +52,8 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
     private readonly ISignupSessionRepository _signupSessionRepository;
     private readonly IJwtService _jwtService;
     private readonly IPasswordHasher _passwordHasher;
+    private readonly ITenantPasswordValidator _passwordValidator;
+    private readonly IPasswordMutationService _passwordMutationService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAdminSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
@@ -77,6 +79,8 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         ISignupSessionRepository signupSessionRepository,
         IJwtService jwtService,
         IPasswordHasher passwordHasher,
+        ITenantPasswordValidator passwordValidator,
+        IPasswordMutationService passwordMutationService,
         IIdentityUnitOfWork unitOfWork,
         IAdminSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
@@ -99,6 +103,8 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         _signupSessionRepository = signupSessionRepository;
         _jwtService = jwtService;
         _passwordHasher = passwordHasher;
+        _passwordValidator = passwordValidator;
+        _passwordMutationService = passwordMutationService;
         _unitOfWork = unitOfWork;
         _adminSecurityService = adminSecurityService;
         _permissionCache = permissionCache;
@@ -128,17 +134,21 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         // ═══════════════════════════════════════════════════════════════════
         // Step 1: Validate email verification token
         // ═══════════════════════════════════════════════════════════════════
-        var jwtSecret = _configuration["Jwt:Secret"];
-        if (string.IsNullOrEmpty(jwtSecret))
+        var hmacSecret =
+            _configuration["SignupSecurity:HmacKey"] ?? _configuration["Jwt:Secret"];
+        if (string.IsNullOrEmpty(hmacSecret))
         {
-            return Error.Problem("jwt_not_configured", "Jwt:Secret not configured");
+            return Error.Problem(
+                "signup_hmac_not_configured",
+                "SignupSecurity:HmacKey or Jwt:Secret not configured"
+            );
         }
 
         if (
             !VerifySignupOtpCommandHandler.TryValidateAndExtractNonce(
                 request.EmailVerificationToken,
                 email,
-                jwtSecret,
+                hmacSecret,
                 out var verificationNonce
             )
         )
@@ -152,6 +162,24 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
                 "Email verification token is invalid or expired. Please verify your email again."
             );
         }
+
+        var passwordValidation = await _passwordValidator.ValidateAsync(
+            request.Password,
+            tenantId: null,
+            new PasswordValidationContext(
+                Email: email,
+                Username: request.Username,
+                TenantName: request.WorkspaceName,
+                TenantCode: subdomain
+            ),
+            ct
+        );
+        if (passwordValidation.IsFailure)
+        {
+            return passwordValidation.Error;
+        }
+
+        var jwtSecret = _configuration["Jwt:Secret"] ?? hmacSecret;
 
         if (_cache is not null)
         {

@@ -16,5 +16,8 @@ public sealed class RegisterTenantSelfServiceCommandValidator
         RuleFor(x => x.EditionId)
             .NotEmpty()
             .WithMessage("EditionId is required for self-service signup.");
+        RuleFor(x => x.Password)
+            .NotEmpty()
+            .MaximumLength(128);
     }
 }

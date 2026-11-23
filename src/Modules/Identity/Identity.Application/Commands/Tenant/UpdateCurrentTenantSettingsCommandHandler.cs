@@ -126,10 +126,16 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
             settings.PasswordMinLength = request.PasswordMinLength.Value;
         if (request.PasswordRequireUppercase.HasValue)
             settings.PasswordRequireUppercase = request.PasswordRequireUppercase.Value;
+        if (request.PasswordRequireLowercase.HasValue)
+            settings.PasswordRequireLowercase = request.PasswordRequireLowercase.Value;
         if (request.PasswordRequireNumber.HasValue)
             settings.PasswordRequireNumber = request.PasswordRequireNumber.Value;
         if (request.PasswordRequireSpecial.HasValue)
             settings.PasswordRequireSpecial = request.PasswordRequireSpecial.Value;
+        if (request.PasswordHistoryCount.HasValue)
+            settings.PasswordHistoryCount = request.PasswordHistoryCount.Value;
+        if (request.CheckBreachedPasswords.HasValue)
+            settings.CheckBreachedPasswords = request.CheckBreachedPasswords.Value;
         if (request.PasswordExpiryDays.HasValue)
             settings.PasswordExpiryDays = request.PasswordExpiryDays.Value;
         if (request.LoginLockoutThreshold.HasValue)

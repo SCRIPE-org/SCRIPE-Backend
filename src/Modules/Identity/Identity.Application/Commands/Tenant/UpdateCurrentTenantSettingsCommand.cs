@@ -49,7 +49,10 @@ public sealed record UpdateCurrentTenantSettingsCommand(
     string? TermsOfServiceUrl = null,
     string? PrivacyPolicyUrl = null,
     string? DraftDashboardThemeJson = null,
-    Identity.Domain.Enums.VenueOperatorScopeMode? VenueOperatorScopeMode = null
+    Identity.Domain.Enums.VenueOperatorScopeMode? VenueOperatorScopeMode = null,
+    bool? PasswordRequireLowercase = null,
+    int? PasswordHistoryCount = null,
+    bool? CheckBreachedPasswords = null
 ) : ICommand, IInvalidatesCache, IIdempotentCommand
 {
     /// <summary>Gets or sets the idempotency key for deduplicating duplicate requests.</summary>

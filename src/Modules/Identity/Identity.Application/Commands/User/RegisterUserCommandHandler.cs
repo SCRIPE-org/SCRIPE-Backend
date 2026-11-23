@@ -1,10 +1,13 @@
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
+using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
+using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.User;
@@ -20,9 +23,12 @@ public sealed class RegisterUserCommandHandler
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly IPasswordHasher _passwordHasher;
+    private readonly ITenantPasswordValidator _passwordValidator;
+    private readonly IPasswordMutationService _passwordMutationService;
     private readonly IJwtService _jwtService;
     private readonly ITenantQuotaService _quotaService;
     private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
 
     /// <summary>
@@ -33,9 +39,12 @@ public sealed class RegisterUserCommandHandler
         IRefreshTokenRepository refreshTokenRepository,
         ITenantRepository tenantRepository,
         IPasswordHasher passwordHasher,
+        ITenantPasswordValidator passwordValidator,
+        IPasswordMutationService passwordMutationService,
         IJwtService jwtService,
         ITenantQuotaService quotaService,
         IIdentityUnitOfWork unitOfWork,
+        IAuditService auditService,
         ILocalizer localizer
     )
     {
@@ -43,9 +52,12 @@ public sealed class RegisterUserCommandHandler
         _refreshTokenRepository = refreshTokenRepository;
         _tenantRepository = tenantRepository;
         _passwordHasher = passwordHasher;
+        _passwordValidator = passwordValidator;
+        _passwordMutationService = passwordMutationService;
         _jwtService = jwtService;
         _quotaService = quotaService;
         _unitOfWork = unitOfWork;
+        _auditService = auditService;
         _l = localizer;
     }
 
@@ -100,18 +112,47 @@ public sealed class RegisterUserCommandHandler
             return Error.Validation(ErrorCodes.QuotaExceeded, quotaCheck.Error.Message);
         }
 
+        var normalizedEmail = string.IsNullOrWhiteSpace(request.Email)
+            ? null
+            : request.Email.Trim().ToLowerInvariant();
+        var passwordResult = await _passwordValidator.ValidateAsync(
+            request.Password,
+            tenant.Id,
+            new PasswordValidationContext(
+                TenantId: tenant.Id,
+                Email: normalizedEmail,
+                Username: request.Username,
+                TenantName: tenant.Name,
+                TenantCode: tenant.Code
+            ),
+            ct
+        );
+        if (passwordResult.IsFailure)
+        {
+            return passwordResult.Error;
+        }
+
+        var now = DateTime.UtcNow;
         var user = new Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = request.Username,
             PasswordHash = _passwordHasher.Hash(request.Password),
-            Email = request.Email,
+            PasswordLastChanged = now,
+            Email = normalizedEmail,
             PhoneNumber = request.PhoneNumber,
             TenantId = tenant.Id,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = now,
         };
 
         await _userRepository.AddAsync(user, ct);
+        await _passwordMutationService.RecordInitialPasswordHistoryAsync(
+            PasswordPrincipalType.User,
+            user.Id,
+            user.PasswordHash,
+            tenant.Id,
+            ct
+        );
 
         var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, tenant.Id);
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
@@ -121,17 +162,25 @@ public sealed class RegisterUserCommandHandler
             Id = Guid.NewGuid(),
             UserId = user.Id,
             Token = refreshTokenValue,
-            CreatedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddDays(7),
+            CreatedAt = now,
+            ExpiresAt = now.AddDays(7),
         };
 
         await _refreshTokenRepository.AddAsync(refreshToken, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
+        await _auditService.LogSecurityEventAsync(
+            AuditEventTypes.Create,
+            System.Text.Json.JsonSerializer.Serialize(
+                new { Entity = "User", UserId = user.Id, TenantId = tenant.Id }
+            ),
+            ct
+        );
+
         return new TokenResponse(
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
-            ExpiresAt: DateTime.UtcNow.AddHours(1)
+            ExpiresAt: now.AddHours(1)
         );
     }
 }

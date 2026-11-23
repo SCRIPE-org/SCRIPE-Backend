@@ -198,9 +198,13 @@ public sealed partial class AdminsController
     [PermissionRequired("admins.impersonate")]
     [Obsolete("Use AdminAuthController.Impersonate which supports cookie-based auth")]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Impersonate(string id)
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> Impersonate(
+        string id,
+        [FromHeader(Name = "X-Sudo-Token")] string? sudoToken = null
+    )
     {
-        var command = new ImpersonateAdminCommand(id);
+        var command = new ImpersonateAdminCommand(id, sudoToken);
         var result = await _mediator.Send(command);
 
         return this.ToIdempotentOkResult(result);

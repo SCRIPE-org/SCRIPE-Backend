@@ -1,10 +1,10 @@
+using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Domain.Abstractions;
-using Core.Domain.Entities;
 using Identity.Application.Abstractions;
+using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Admin;
@@ -20,14 +20,9 @@ public sealed class ManualSetupAdminCommandHandler
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IPasswordHasher _passwordHasher;
-    private readonly ITenantPasswordValidator _passwordValidator;
+    private readonly IPasswordMutationService _passwordMutationService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
-    private readonly IAuditService _auditService;
-    private readonly IRefreshTokenRepository _refreshTokenRepository;
-    private readonly IAccountRevocationCache _revocationCache;
-    private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions;
     private readonly ILocalizer _l;
 
     /// <summary>
@@ -36,27 +31,17 @@ public sealed class ManualSetupAdminCommandHandler
     public ManualSetupAdminCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
-        IPasswordHasher passwordHasher,
-        ITenantPasswordValidator passwordValidator,
+        IPasswordMutationService passwordMutationService,
         IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
-        IAuditService auditService,
-        IRefreshTokenRepository refreshTokenRepository,
-        IAccountRevocationCache revocationCache,
-        IAuditHubSubscriptionRegistry auditHubSubscriptions,
         ILocalizer localizer
     )
     {
         _adminRepository = adminRepository;
         _idEncryption = idEncryption;
-        _passwordHasher = passwordHasher;
-        _passwordValidator = passwordValidator;
+        _passwordMutationService = passwordMutationService;
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
-        _auditService = auditService;
-        _refreshTokenRepository = refreshTokenRepository;
-        _revocationCache = revocationCache;
-        _auditHubSubscriptions = auditHubSubscriptions;
         _l = localizer;
     }
 
@@ -86,11 +71,6 @@ public sealed class ManualSetupAdminCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
-        // Manual Setup is for admins still pending the email-invitation flow — the same
-        // guard ResendAccountSetupEmailCommandHandler uses. An already-activated admin
-        // has a real password of their own choosing; changing it is ResetAdminPasswordCommand's
-        // job, not this one's. Without this guard the two commands overlap silently and
-        // Manual Setup would double as an undocumented second reset-password path.
         if (admin.IsAccountActivated)
         {
             return Error.Validation(
@@ -109,70 +89,64 @@ public sealed class ManualSetupAdminCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
-        // Validate password against tenant policy
-        var tenantId = admin.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
-        var passwordResult = await _passwordValidator.ValidateAsync(
+        var recipientEmail = admin.Email;
+        var displayName = admin.FirstName ?? admin.Username;
+        var username = admin.Username;
+        var tenantId =
+            admin.TenantId
+            ?? admin.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+
+        var auditDetail = JsonSerializer.Serialize(
+            new
+            {
+                AdminId = id,
+                Username = username,
+                request.MustChangePassword,
+            }
+        );
+
+        var mutationResult = await _passwordMutationService.MutateAdminPasswordAsync(
+            admin,
             request.NewPassword,
-            tenantId,
+            new PasswordMutationOptions(
+                Kind: PasswordMutationKind.ManualSetup,
+                RevokeAllSessions: true,
+                MarkRevocationCache: true,
+                ClearMustChangePassword: !request.MustChangePassword,
+                SetMustChangePassword: request.MustChangePassword,
+                UnlockAccount: true,
+                CommitUnitOfWork: false,
+                SendNotificationEmail: false,
+                RecordHistory: true,
+                ValidationContext: new PasswordValidationContext(TenantId: tenantId),
+                AuditDetailJson: auditDetail,
+                RevocationReason:
+                    "Account manually set up by administrator — all sessions revoked (OWASP V3.3.3)"
+            ),
             ct
         );
-        if (passwordResult.IsFailure)
+        if (mutationResult.IsFailure)
         {
-            return passwordResult;
+            return mutationResult.Error;
         }
 
-        // Update password hash and tracking fields
-        admin.PasswordHash = _passwordHasher.Hash(request.NewPassword);
-        admin.PasswordLastChanged = DateTime.UtcNow;
-
-        // Complete setup — clears the pending email-invitation state
         admin.IsAccountActivated = true;
         admin.AccountSetupTokenHash = null;
         admin.AccountSetupTokenExpiry = null;
+        admin.AccountSetupTokenFailedAttempts = 0;
 
-        // Clear account lockout state if any
-        admin.FailedLoginAttempts = 0;
-        admin.LockoutEnd = null;
-
-        // Caller-controlled — unlike a forced password reset, manual setup lets the admin
-        // decide whether the target must change this password on next login.
-        admin.MustChangePassword = request.MustChangePassword;
-
-        // OWASP ASVS V3.3.3 parity with ResetAdminPasswordCommandHandler: a credential was
-        // just set by someone other than the account holder, so any existing sessions
-        // (e.g. from a leaked prior setup link) should not remain valid.
-        await _refreshTokenRepository.RevokeAllForAdminAsync(
-            admin.Id,
-            "Account manually set up by administrator — all sessions revoked (OWASP V3.3.3)",
-            ct
-        );
-
-        // GetWithRolesAsync's projection is .AsNoTracking() (single-query perf optimization) —
-        // the mutations above are on a detached instance EF isn't watching. Without this,
-        // SaveChangesAsync has nothing to persist and silently no-ops.
-        //
-        // Tenant/AdminRoles were only needed for the scope/policy checks above — DbSet.Update()
-        // walks the full entity graph and tries to re-attach them, but they're already tracked
-        // elsewhere in this DbContext scope (confirmed live: caused ENTITY_OPERATION_CONFLICT
-        // on Tenant). Clear them first so only the Admin row itself gets attached.
-        admin.Tenant = null;
-        admin.AdminRoles = [];
-        _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);
-        _auditHubSubscriptions.RequestAdminRevocation(admin.Id);
 
-        await _revocationCache.MarkRevokedAsync(admin.Id, ct);
-
-        await _auditService.LogSecurityEventAsync(
-            AuditEventTypes.ManualAccountSetup,
-            System.Text.Json.JsonSerializer.Serialize(
-                new
-                {
-                    AdminId = id,
-                    Username = admin.Username,
-                    request.MustChangePassword,
-                }
-            ),
+        await _passwordMutationService.PublishPasswordChangedSideEffectsAsync(
+            PasswordPrincipalType.Admin,
+            admin.Id,
+            recipientEmail,
+            displayName,
+            username,
+            PasswordMutationKind.ManualSetup,
+            markRevocationCache: true,
+            sendNotificationEmail: false,
+            auditDetailJson: auditDetail,
             ct
         );
 

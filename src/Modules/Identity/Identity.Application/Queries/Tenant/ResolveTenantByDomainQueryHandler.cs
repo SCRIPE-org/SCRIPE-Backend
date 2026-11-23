@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
 
@@ -20,21 +21,18 @@ public sealed partial class ResolveTenantByDomainQueryHandler
     private readonly ITenantRepository _tenantRepository;
     private readonly ITenantDomainRepository _domainRepository;
     private readonly ICustomizationRepository _customizationRepo;
+    private readonly ISecurityPolicyService _securityPolicyService;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
     /// <summary>
     /// Initializes a new instance of <see cref="ResolveTenantByDomainQueryHandler"/>.
     /// </summary>
-    /// <param name="tenantRepository">Repository for retrieving tenant aggregates and settings.</param>
-    /// <param name="domainRepository">Repository for resolving verified custom tenant domains.</param>
-    /// <param name="customizationRepo">Repository for loading platform-wide system branding defaults.</param>
-    /// <param name="idEncryption">Service for encrypting internal tenant identifiers.</param>
-    /// <param name="localizer">Service for localized error messages.</param>
     public ResolveTenantByDomainQueryHandler(
         ITenantRepository tenantRepository,
         ITenantDomainRepository domainRepository,
         ICustomizationRepository customizationRepo,
+        ISecurityPolicyService securityPolicyService,
         IIdEncryptionService idEncryption,
         ILocalizer localizer
     )
@@ -42,6 +40,7 @@ public sealed partial class ResolveTenantByDomainQueryHandler
         _tenantRepository = tenantRepository;
         _domainRepository = domainRepository;
         _customizationRepo = customizationRepo;
+        _securityPolicyService = securityPolicyService;
         _idEncryption = idEncryption;
         _l = localizer;
     }
@@ -153,6 +152,8 @@ public sealed partial class ResolveTenantByDomainQueryHandler
             );
         }
 
+        var passwordPolicy = await _securityPolicyService.GetPasswordPolicyAsync(tenant.Id, ct);
+
         return new PublicTenantBrandingDto(
             TenantId: _idEncryption.Encrypt(tenant.Id),
             Name: tenant.Name,
@@ -178,7 +179,8 @@ public sealed partial class ResolveTenantByDomainQueryHandler
             PrivacyPolicyUrl: settings?.PrivacyPolicyUrl ?? sys?.DefaultPrivacyPolicyUrl,
             IsSafeMode: settings?.IsSafeMode ?? false,
             Status: status,
-            StatusReason: statusReason
+            StatusReason: statusReason,
+            PasswordPolicy: passwordPolicy
         );
     }
 }

@@ -9,6 +9,7 @@ using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands;
 using Identity.Domain.Entities;
+using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -142,6 +143,16 @@ public sealed partial class CreateAdminCommandHandler
                 }
 
                 await _adminRepository.AddAsync(admin, cancellationToken);
+                if (!request.SendSetupEmail)
+                {
+                    await _passwordMutationService.RecordInitialPasswordHistoryAsync(
+                        PasswordPrincipalType.Admin,
+                        admin.Id,
+                        passwordHash,
+                        request.TenantId,
+                        cancellationToken
+                    );
+                }
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
                 return _idEncryption.Encrypt(admin.Id);
@@ -191,10 +202,9 @@ public sealed partial class CreateAdminCommandHandler
                     }
 
                     _logger.LogInformation(
-                        "[DEV] Account setup URL for admin {AdminId} ({Username}): {SetupUrl}",
+                        "Account setup email queued for admin {AdminId} ({Username})",
                         adminId,
-                        username,
-                        accountSetupUrl
+                        username
                     );
 
                     var tenantName = resolvedTenant?.Name ?? "SCRIPE Platform";

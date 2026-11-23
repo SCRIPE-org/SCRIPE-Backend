@@ -16,6 +16,7 @@ public sealed partial class ResolveTenantByDomainQueryHandler
     private async Task<Result<PublicTenantBrandingDto>> ReturnSystemDefaults(CancellationToken ct)
     {
         var sys = await _customizationRepo.GetSystemSettingsAsync(ct);
+        var passwordPolicy = await _securityPolicyService.GetPasswordPolicyAsync(null, ct);
 
         return new PublicTenantBrandingDto(
             TenantId: null!,
@@ -38,7 +39,8 @@ public sealed partial class ResolveTenantByDomainQueryHandler
             PrivacyPolicyUrl: sys?.DefaultPrivacyPolicyUrl,
             IsSafeMode: false,
             Status: null,
-            StatusReason: null
+            StatusReason: null,
+            PasswordPolicy: passwordPolicy
         );
     }
 
