@@ -25,6 +25,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Resources\breached-passwords.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="ITfoxtec.Identity.Saml2" />
     <PackageReference Include="ITfoxtec.Identity.Saml2.MvcCore" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />

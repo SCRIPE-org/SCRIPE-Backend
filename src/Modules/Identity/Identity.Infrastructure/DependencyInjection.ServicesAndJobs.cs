@@ -63,6 +63,8 @@ public static partial class DependencyInjection
         services.AddScoped<ITenantMembershipContextResolver, TenantMembershipContextResolver>();
 
         services.AddScoped<ITenantPasswordValidator, TenantPasswordValidator>();
+        services.AddScoped<ISecurityPolicyService, SecurityPolicyService>();
+        services.AddScoped<IPasswordMutationService, PasswordMutationService>();
         services.AddScoped<IPlatformHealthService, PlatformHealthService>();
         services.AddScoped<ITenantQuotaService, TenantQuotaService>();
 
@@ -79,7 +81,6 @@ public static partial class DependencyInjection
         services.AddScoped<ITenantProvisioner, TenantProvisioner>();
 
         services.AddScoped<IAdminSecurityService, AdminSecurityService>();
-        services.AddMemoryCache();
         services.AddSingleton<IAdminPermissionCache, AdminPermissionCache>();
         services.AddSingleton<IAccountRevocationCache, AccountRevocationCache>();
         services.AddScoped<ITenantGuardianService, TenantGuardianService>();
