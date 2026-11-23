@@ -39,23 +39,44 @@ public sealed class PasskeyValidationAndLocalizationTests
             .Length.Should()
             .Be(200);
 
+        // Positional records MUST carry validation attributes on the primary constructor
+        // parameter rather than `[property: ...]`, which ASP.NET Core MVC rejects at runtime.
+        static ParameterInfo GetRecordParam(Type recordType, string paramName) =>
+            recordType.GetConstructors()[0].GetParameters().Single(p => p.Name == paramName);
+
+        GetRecordParam(typeof(BeginPasskeyRegistrationRequest), nameof(BeginPasskeyRegistrationRequest.DeviceName))
+            .GetCustomAttribute<MaxLengthAttribute>()!
+            .Length.Should()
+            .Be(200);
         typeof(BeginPasskeyRegistrationRequest)
             .GetProperty(nameof(BeginPasskeyRegistrationRequest.DeviceName))!
-            .GetCustomAttribute<MaxLengthAttribute>()!
-            .Length.Should()
-            .Be(200);
+            .GetCustomAttribute<ValidationAttribute>()
+            .Should()
+            .BeNull();
 
+        var completeDeviceParam = GetRecordParam(
+            typeof(CompletePasskeyRegistrationRequest),
+            nameof(CompletePasskeyRegistrationRequest.DeviceName)
+        );
+        completeDeviceParam.GetCustomAttribute<RequiredAttribute>().Should().NotBeNull();
+        completeDeviceParam.GetCustomAttribute<MaxLengthAttribute>()!.Length.Should().Be(200);
         typeof(CompletePasskeyRegistrationRequest)
             .GetProperty(nameof(CompletePasskeyRegistrationRequest.DeviceName))!
-            .GetCustomAttribute<MaxLengthAttribute>()!
-            .Length.Should()
-            .Be(200);
+            .GetCustomAttribute<ValidationAttribute>()
+            .Should()
+            .BeNull();
 
+        var renameParam = GetRecordParam(
+            typeof(RenamePasskeyRequest),
+            nameof(RenamePasskeyRequest.NewName)
+        );
+        renameParam.GetCustomAttribute<RequiredAttribute>().Should().NotBeNull();
+        renameParam.GetCustomAttribute<MaxLengthAttribute>()!.Length.Should().Be(200);
         typeof(RenamePasskeyRequest)
             .GetProperty(nameof(RenamePasskeyRequest.NewName))!
-            .GetCustomAttribute<MaxLengthAttribute>()!
-            .Length.Should()
-            .Be(200);
+            .GetCustomAttribute<ValidationAttribute>()
+            .Should()
+            .BeNull();
 
         var okName = new string('A', 200);
         var tooLongName = new string('A', 201);

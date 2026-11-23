@@ -6,7 +6,7 @@ namespace Identity.Application.DTOs.Auth;
 public sealed record CompletePasskeyRegistrationRequest(
     string AttestationObjectBase64,
     string ClientDataJsonBase64,
-    [property: Required, MaxLength(200)] string DeviceName,
+    [Required, MaxLength(200)] string DeviceName,
     IReadOnlyList<string>? Transports = null,
     object? ClientExtensionResults = null,
     string? ChallengeToken = null,

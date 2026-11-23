@@ -6,6 +6,6 @@ namespace Identity.Application.DTOs.Auth;
 /// <param name="DeviceName">Optional friendly device label.</param>
 /// <param name="Mode">Optional authenticator attachment mode: platform, hybrid, or cross-platform.</param>
 public sealed record BeginPasskeyRegistrationRequest(
-    [property: MaxLength(200)] string? DeviceName = null,
+    [MaxLength(200)] string? DeviceName = null,
     string? Mode = null
 );
