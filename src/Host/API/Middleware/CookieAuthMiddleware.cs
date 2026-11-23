@@ -194,7 +194,8 @@ public partial class CookieAuthMiddleware
         HttpContext context,
         string refreshToken,
         bool staySignedIn,
-        bool clearSudoCookie = true
+        bool clearSudoCookie = true,
+        bool clearOidcSession = true
     )
     {
         AuthCookiePolicy.AppendRefreshTokenCookie(
@@ -207,7 +208,10 @@ public partial class CookieAuthMiddleware
             _options.CookieMaxAge
         );
 
-        DeleteOidcSessionCookie(context);
+        if (clearOidcSession)
+        {
+            DeleteOidcSessionCookie(context);
+        }
 
         if (clearSudoCookie)
         {

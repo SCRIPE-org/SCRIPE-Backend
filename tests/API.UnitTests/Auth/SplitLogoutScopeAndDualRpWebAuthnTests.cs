@@ -189,6 +189,64 @@ public sealed class SplitLogoutScopeAndDualRpWebAuthnTests
         await customDomainAct.Should().ThrowAsync<InvalidOperationException>();
     }
 
+    [Theory]
+    [InlineData("/api/v1/auth/admin/refresh", false, false)]
+    [InlineData("/api/v1/auth/user/refresh", false, false)]
+    [InlineData("/api/v1/auth/sso/handoff", false, true)]
+    [InlineData("/api/v1/auth/oidc/complete-workspace-selection", false, true)]
+    [InlineData("/api/v1/auth/admin/login", true, true)]
+    public async Task CookieAuthMiddleware_PreservesOidcSession_OnRefreshAndFederatedHandoff_WhileClearingOnLogin(
+        string requestPath,
+        bool expectOidcDeleted,
+        bool expectSudoCleared
+    )
+    {
+        var env = Substitute.For<IWebHostEnvironment>();
+        env.EnvironmentName.Returns("Production");
+        var branding = new BrandingSettings();
+
+        var middleware = new CookieAuthMiddleware(
+            async ctx =>
+            {
+                ctx.Response.StatusCode = StatusCodes.Status200OK;
+                ctx.Response.ContentType = "application/json";
+                await ctx.Response.WriteAsync(
+                    """{"accessToken":"at-1","refreshToken":"rt-new","staySignedIn":true}"""
+                );
+            },
+            env,
+            NullLogger<CookieAuthMiddleware>.Instance,
+            MsOptions.Create(new CookieAuthOptions()),
+            MsOptions.Create(branding),
+            federationOptions: MsOptions.Create(new CentralFederationOptions { Enabled = true })
+        );
+
+        var context = new DefaultHttpContext();
+        context.Request.Method = HttpMethods.Post;
+        context.Request.Path = requestPath;
+        context.Request.Scheme = "https";
+        context.Request.Host = new HostString("api.scripe.org");
+        context.Request.ContentType = "application/json";
+        context.Request.Body = new MemoryStream(
+            Encoding.UTF8.GetBytes("""{"refreshToken":"rt-old"}""")
+        );
+        context.Response.Body = new MemoryStream();
+
+        await middleware.InvokeAsync(context);
+
+        var setCookie = context.Response.Headers.SetCookie.ToString();
+        setCookie.Should().Contain($"{branding.RefreshTokenCookie}=rt-new");
+        if (expectOidcDeleted)
+            setCookie.Should().Contain($"{branding.OidcSessionCookie}=;");
+        else
+            setCookie.Should().NotContain(branding.OidcSessionCookie);
+
+        if (expectSudoCleared)
+            setCookie.Should().Contain("scripe_sudo_token=;");
+        else
+            setCookie.Should().NotContain("scripe_sudo_token");
+    }
+
     private static Fido2PasskeyService CreatePasskeyService(string origin, WebAuthnOptions options)
     {
         var context = new DefaultHttpContext();

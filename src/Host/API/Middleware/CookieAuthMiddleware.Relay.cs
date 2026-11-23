@@ -181,11 +181,19 @@ public partial class CookieAuthMiddleware
                 "/refresh",
                 StringComparison.OrdinalIgnoreCase
             );
+            var isFederatedHandoff =
+                path.EndsWith("/sso/handoff", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(
+                    suffix,
+                    "/complete-workspace-selection",
+                    StringComparison.OrdinalIgnoreCase
+                );
             SetRefreshTokenCookie(
                 context,
                 refreshToken,
                 staySignedIn,
-                clearSudoCookie: !isSilentRefresh
+                clearSudoCookie: !isSilentRefresh,
+                clearOidcSession: !isSilentRefresh && !isFederatedHandoff
             );
         }
 
