@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using API.Extensions;
 using Core.Infrastructure.Security;
 using Microsoft.Extensions.Options;
@@ -45,6 +46,7 @@ public class CookieAuthOptions
             "/stop-impersonation",
             "/authentication/verify", // passkeys/authentication/verify
             "/force-change-password", // rotates refresh cookie seamlessly in-session after mcp resolution
+            "/change-password", // rotates refresh cookie in-place during authenticated password change
             "/register", // self-service signup — issues access + refresh tokens
         };
 
@@ -59,6 +61,7 @@ public class CookieAuthOptions
             "/sessions/revoke-all",
             "/stop-impersonation",
             "/force-change-password",
+            "/change-password",
         };
 
     /// <summary>
@@ -78,7 +81,7 @@ public class CookieAuthOptions
 ///
 /// All endpoint matching is convention-based via CookieAuthOptions — no hardcoded paths.
 /// </summary>
-public class CookieAuthMiddleware
+public partial class CookieAuthMiddleware
 {
     private readonly RequestDelegate _next;
     private readonly IWebHostEnvironment _env;
@@ -107,16 +110,21 @@ public class CookieAuthMiddleware
     {
         var path = context.Request.Path.Value?.ToLowerInvariant() ?? "";
         var prefix = _options.AuthPathPrefix.ToLowerInvariant();
+        var isAdminChangePasswordRoute =
+            context.Request.Method == "POST"
+            && IsAdminChangePasswordPath(path);
 
-        // Only process POST requests under the auth path prefix
-        if (context.Request.Method != "POST" || !path.StartsWith(prefix))
+        // Process POST requests under auth prefix OR self-service POST /api/v*/admins/{id}/change-password
+        if (context.Request.Method != "POST" || (!path.StartsWith(prefix) && !isAdminChangePasswordRoute))
         {
             await _next(context);
             return;
         }
 
         // Get the path suffix after the auth prefix (e.g., "/admin/login" → "/login")
-        var suffix = GetRouteSuffix(path, prefix);
+        var suffix = isAdminChangePasswordRoute
+            ? "/change-password"
+            : GetRouteSuffix(path, prefix);
 
         var shouldInjectCookie = MatchesSuffix(suffix, _options.CookieReadSuffixes);
         var shouldInterceptResponse = MatchesSuffix(suffix, _options.TokenResponseSuffixes);
@@ -298,13 +306,15 @@ public class CookieAuthMiddleware
         bool clearSudoCookie = true
     )
     {
-        var cookieOptions = AuthCookiePolicy.CreateHttpOnlyCookieOptions(
+        AuthCookiePolicy.AppendRefreshTokenCookie(
+            context.Response,
             context,
             _env.IsDevelopment(),
-            path: "/", // Must be "/" so Next.js middleware can read it for server-side route guard
-            maxAge: staySignedIn ? _options.CookieMaxAge : null
+            _cookieName,
+            refreshToken,
+            staySignedIn,
+            _options.CookieMaxAge
         );
-        context.Response.Cookies.Append(_cookieName, refreshToken, cookieOptions);
 
         // Invalidate any stale OIDC SSO cookie whenever a new SPA session is established so account
         // switches cannot keep serving the previous user from the browser OidcSession cookie.
@@ -316,24 +326,25 @@ public class CookieAuthMiddleware
         }
     }
 
+    private static bool IsAdminChangePasswordPath(string path) =>
+        AdminChangePasswordPathRegex().IsMatch(path);
+
+    [GeneratedRegex(
+        @"^/api/(?:v\d+/)?admins/[^/]+/change-password$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex AdminChangePasswordPathRegex();
+
     private void ClearRefreshTokenCookie(HttpContext context)
     {
-        // Guard: if the response has already started (e.g., CSRF middleware wrote a 403),
-        // we cannot modify headers/cookies anymore.
-        if (context.Response.HasStarted)
-            return;
-
-        context.Response.Cookies.Delete(
+        AuthCookiePolicy.ClearSessionCookies(
+            context.Response,
+            context,
+            _env.IsDevelopment(),
             _cookieName,
-            AuthCookiePolicy.CreateHttpOnlyCookieOptions(
-                context,
-                _env.IsDevelopment(),
-                path: "/" // Must match the Set path exactly
-            )
+            _oidcSessionCookieName
         );
-
-        DeleteOidcSessionCookie(context);
-        context.Response.ClearSudoCookie(context);
     }
 
     private void DeleteOidcSessionCookie(HttpContext context)

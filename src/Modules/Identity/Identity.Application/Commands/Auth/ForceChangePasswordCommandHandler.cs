@@ -35,6 +35,8 @@ public sealed partial class ForceChangePasswordCommandHandler
     private readonly ILocalizer _l;
     private readonly ILogger<ForceChangePasswordCommandHandler> _logger;
     private readonly IAccountRevocationCache? _accountRevocationCache;
+    private readonly ISecurityPolicyService? _securityPolicyService;
+    private readonly IAdminPasskeyRepository? _adminPasskeyRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ForceChangePasswordCommandHandler"/> class.
@@ -54,7 +56,9 @@ public sealed partial class ForceChangePasswordCommandHandler
         IMapper mapper,
         ILocalizer l,
         ILogger<ForceChangePasswordCommandHandler> logger,
-        IAccountRevocationCache? accountRevocationCache = null
+        IAccountRevocationCache? accountRevocationCache = null,
+        ISecurityPolicyService? securityPolicyService = null,
+        IAdminPasskeyRepository? adminPasskeyRepository = null
     )
     {
         _currentUser = currentUser;
@@ -72,6 +76,8 @@ public sealed partial class ForceChangePasswordCommandHandler
         _l = l;
         _logger = logger;
         _accountRevocationCache = accountRevocationCache;
+        _securityPolicyService = securityPolicyService;
+        _adminPasskeyRepository = adminPasskeyRepository;
     }
 
     /// <summary>
@@ -86,6 +92,14 @@ public sealed partial class ForceChangePasswordCommandHandler
         if (!_currentUser.Id.HasValue || _currentUser.Id.Value == Guid.Empty)
         {
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.notAuthenticated"]);
+        }
+
+        if (_currentUser.IsImpersonating)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                _l["auth.impersonationWriteForbidden"]
+            );
         }
 
         var admin = await _adminRepository.GetByIdAsync(_currentUser.Id.Value, ct);

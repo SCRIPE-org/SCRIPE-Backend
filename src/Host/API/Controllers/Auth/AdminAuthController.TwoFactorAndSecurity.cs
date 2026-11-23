@@ -74,7 +74,7 @@ public sealed partial class AdminAuthController
     public async Task<IActionResult> Verify2FA([FromBody] Verify2FARequest request)
     {
         var command = new Verify2FACommand(
-            request.Identifier,
+            request.Identifier ?? string.Empty,
             request.Password,
             request.Code,
             request.TenantId,
@@ -177,11 +177,18 @@ public sealed partial class AdminAuthController
     [PermissionRequired("admins.impersonate")]
     [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> Impersonate(string id)
+    public async Task<IActionResult> Impersonate(
+        string id,
+        [FromHeader(Name = "X-Sudo-Token")] string? sudoToken = null
+    )
     {
-        var command = new global::Identity.Application.Commands.Admin.ImpersonateAdminCommand(id);
+        var command = new global::Identity.Application.Commands.Admin.ImpersonateAdminCommand(
+            id,
+            sudoToken
+        );
         var result = await _mediator.Send(command);
 
         return this.ToIdempotentOkResult(result);

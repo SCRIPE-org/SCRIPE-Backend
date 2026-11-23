@@ -134,7 +134,8 @@ public sealed partial class UserAuthController : ControllerBase
     /// User logout (invalidate refresh token).
     /// </summary>
     [HttpPost("logout")]
-    [Authorize]
+    [AllowAnonymous]
+    [EnableRateLimiting("token-refresh")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Logout([FromBody] RefreshTokenRequest request)
     {

@@ -76,6 +76,14 @@ public sealed class CompletePasskeyRegistrationHandler
         if (!adminId.HasValue)
             return Error.Unauthorized(ErrorCodes.Unauthorized, "Authentication required");
 
+        if (_currentUser.IsImpersonating)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                "Passkey registration is forbidden while impersonating another administrator."
+            );
+        }
+
         // Atomically consume the challenge on the first verification attempt to block replay races.
         var consumedChallenge = await PasskeyChallengeStore.ConsumeAtomicallyAsync(
             _challengeRepository,

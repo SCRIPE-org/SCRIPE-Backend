@@ -118,12 +118,33 @@ public sealed partial class ImpersonateAdminCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin")); // Mask existence
         }
 
-        if (!admin.IsActive)
+        if (!admin.IsActive || !admin.IsAccountActivated || admin.IsDeleted)
         {
             return Error.Validation(
                 ErrorCodes.AdminCannotImpersonate,
                 _l["admin.cannotImpersonateInactive"]
             );
+        }
+
+        if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+        {
+            var minutes = Math.Max(
+                1,
+                (int)Math.Ceiling((admin.LockoutEnd.Value - DateTime.UtcNow).TotalMinutes)
+            );
+            return Error.Validation(
+                ErrorCodes.AdminCannotImpersonate,
+                _l["auth.accountLocked", new { minutes }]
+            );
+        }
+
+        if (admin.Tenant is { IsActive: false } or { IsDeleted: true } or { IsSuspended: true })
+        {
+            var locKey =
+                admin.Tenant.IsSuspended && admin.Tenant.SuspensionType == "Canceled"
+                    ? "auth.tenantCanceled"
+                    : "auth.tenantSuspended";
+            return Error.Validation(ErrorCodes.AdminCannotImpersonate, _l[locKey]);
         }
 
         // 2. Extract token data using the shared security service

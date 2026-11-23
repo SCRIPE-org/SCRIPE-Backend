@@ -25,6 +25,7 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
     private readonly ILocalizer _l;
     private readonly INotificationService? _notificationService;
     private readonly ILogger<Disable2FACommandHandler>? _logger;
+    private readonly ICurrentUser? _currentUser;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Disable2FACommandHandler"/> class.
@@ -37,7 +38,8 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
         IAuditService auditService,
         ILocalizer localizer,
         INotificationService? notificationService = null,
-        ILogger<Disable2FACommandHandler>? logger = null
+        ILogger<Disable2FACommandHandler>? logger = null,
+        ICurrentUser? currentUser = null
     )
     {
         _adminRepository = adminRepository;
@@ -48,6 +50,7 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
         _l = localizer;
         _notificationService = notificationService;
         _logger = logger;
+        _currentUser = currentUser;
     }
 
     /// <summary>
@@ -55,6 +58,13 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
     /// </summary>
     public async Task<Result<bool>> Handle(Disable2FACommand request, CancellationToken ct)
     {
+        if (_currentUser?.IsImpersonating == true)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                _l["auth.impersonationWriteForbidden"]
+            );
+        }
         var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
         if (admin == null)
         {

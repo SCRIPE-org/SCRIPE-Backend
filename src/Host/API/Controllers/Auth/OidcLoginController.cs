@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Asp.Versioning;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Settings;
 using Core.Infrastructure.Architecture;
@@ -36,6 +37,7 @@ public sealed class OidcLoginController : ControllerBase
     private readonly ISender _mediator;
     private readonly IConfiguration _configuration;
     private readonly IOptions<BrandingSettings>? _brandingOptions;
+    private readonly ITenantUrlResolver? _tenantUrlResolver;
 
     /// <summary>
     /// Initializes a new instance of <see cref="OidcLoginController"/>.
@@ -43,12 +45,14 @@ public sealed class OidcLoginController : ControllerBase
     public OidcLoginController(
         ISender mediator,
         IConfiguration configuration,
-        IOptions<BrandingSettings>? brandingOptions = null
+        IOptions<BrandingSettings>? brandingOptions = null,
+        ITenantUrlResolver? tenantUrlResolver = null
     )
     {
         _mediator = mediator;
         _configuration = configuration;
         _brandingOptions = brandingOptions;
+        _tenantUrlResolver = tenantUrlResolver;
     }
 
     /// <summary>
@@ -59,7 +63,12 @@ public sealed class OidcLoginController : ControllerBase
     [HttpGet("~/oidc/login")]
     public async Task<IActionResult> Login([FromQuery] string? returnUrl)
     {
-        var frontendUrl = _configuration["OpenIddict:FrontendBaseUrl"] ?? "http://localhost:3000";
+        var frontendUrl = (
+            _tenantUrlResolver?.GetPlatformUrl(string.Empty)
+            ?? _configuration["Tenancy:FrontendBaseUrl"]
+            ?? _configuration["OpenIddict:FrontendBaseUrl"]
+            ?? "http://localhost:3000"
+        ).TrimEnd('/');
 
         // Step 1: Check for existing refresh token cookie
         // (set by the SPA's CookieAuthMiddleware when user logged in)

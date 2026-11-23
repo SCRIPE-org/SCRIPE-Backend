@@ -12,6 +12,7 @@ namespace Identity.Application.Commands.Auth;
 /// <param name="GracePhase">Active subscription grace phase, if applicable.</param>
 /// <param name="EditionName">Current tenant edition name, if applicable.</param>
 /// <param name="StaySignedIn">When true the refresh cookie is persistent (consumed by CookieAuthMiddleware and stripped from the body).</param>
+/// <param name="RequireMfaEnrollment">When true, tenant/edition policy requires 2FA enrollment before full API access is granted.</param>
 public sealed record Verify2FAResult(
     string AccessToken,
     string RefreshToken,
@@ -21,5 +22,6 @@ public sealed record Verify2FAResult(
     string? SubscriptionStatus = null,
     string? GracePhase = null,
     string? EditionName = null,
-    bool StaySignedIn = false
+    bool StaySignedIn = false,
+    bool RequireMfaEnrollment = false
 );

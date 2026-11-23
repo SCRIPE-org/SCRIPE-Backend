@@ -21,6 +21,7 @@ public sealed class RegenerateBackupCodesCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser? _currentUser;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RegenerateBackupCodesCommandHandler"/> class.
@@ -30,7 +31,8 @@ public sealed class RegenerateBackupCodesCommandHandler
         ITfaService tfaService,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ICurrentUser? currentUser = null
     )
     {
         _adminRepository = adminRepository;
@@ -38,6 +40,7 @@ public sealed class RegenerateBackupCodesCommandHandler
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
     /// <summary>
@@ -48,6 +51,13 @@ public sealed class RegenerateBackupCodesCommandHandler
         CancellationToken ct
     )
     {
+        if (_currentUser?.IsImpersonating == true)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                _l["auth.impersonationWriteForbidden"]
+            );
+        }
         var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
         if (admin == null)
         {

@@ -151,7 +151,8 @@ public sealed class PasskeyController : ControllerBase
                 body.DeviceInfo,
                 ip,
                 body.ClientExtensionResults,
-                body.ChallengeToken
+                body.ChallengeToken,
+                body.StaySignedIn
             ),
             ct
         );

@@ -30,7 +30,8 @@ public sealed record VerifyPasskeyAuthenticationCommand(
     string? DeviceInfo,
     string? IpAddress,
     object? ClientExtensionResults = null,
-    string? ChallengeToken = null
+    string? ChallengeToken = null,
+    bool StaySignedIn = false
 ) : ICommand<TokenResponse>, IInvalidatesCache, IIdempotentCommand
 {
     /// <summary>Gets the idempotency key for this request.</summary>

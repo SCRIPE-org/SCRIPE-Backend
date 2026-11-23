@@ -49,6 +49,14 @@ public sealed class RenamePasskeyHandler : IRequestHandler<RenamePasskeyCommand,
         if (!adminId.HasValue)
             return Error.Unauthorized(ErrorCodes.Unauthorized, "Authentication required");
 
+        if (_currentUser.IsImpersonating)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                _l["auth.impersonationWriteForbidden"]
+            );
+        }
+
         var passkeyId = _idEncryptionService.TryDecrypt(request.PasskeyId);
         if (!passkeyId.HasValue)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("passkey"));

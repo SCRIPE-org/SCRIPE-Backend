@@ -22,6 +22,14 @@ public sealed partial class SudoService
         CancellationToken ct = default
     )
     {
+        if (_currentUser.IsImpersonating)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                "Sudo verification is not permitted while impersonating another administrator."
+            );
+        }
+
         var lockoutCheck = await EnsureNotLockedOutAsync(adminId, ct);
         if (lockoutCheck.IsFailure)
         {

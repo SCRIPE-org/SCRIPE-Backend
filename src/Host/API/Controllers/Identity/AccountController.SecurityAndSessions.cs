@@ -46,31 +46,17 @@ public sealed partial class AccountController
 
     private void ClearLockdownSessionCookies()
     {
-        if (Response.HasStarted)
-            return;
-
         var isDevelopment = _hostEnvironment?.IsDevelopment() ?? false;
-        var cookieOptions = AuthCookiePolicy.CreateHttpOnlyCookieOptions(
+        var refreshCookieName = _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
+        var oidcCookieName = _brandingOptions?.Value?.OidcSessionCookie ?? "scr.oidc.session";
+
+        AuthCookiePolicy.ClearSessionCookies(
+            Response,
             HttpContext,
             isDevelopment,
-            path: "/"
+            refreshCookieName,
+            oidcCookieName
         );
-
-        var refreshCookieName = _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
-        foreach (
-            var cookieName in new[]
-            {
-                refreshCookieName,
-                "scr_refresh_token",
-                "scr.admin.access",
-                "scr.admin.refresh",
-            }.Distinct(StringComparer.Ordinal)
-        )
-        {
-            Response.Cookies.Delete(cookieName, cookieOptions);
-        }
-
-        Response.ClearSudoCookie(HttpContext);
     }
 
     /// <summary>
@@ -85,18 +71,19 @@ public sealed partial class AccountController
     /// Revokes a specific active administrator session by encrypted identifier.
     /// </summary>
     [HttpDelete("sessions/{sessionId}")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RevokeSession(string sessionId, CancellationToken ct)
     {
         if (!TryGetAdminId(out var userId))
             return Unauthorized();
 
         var result = await _sender.Send(new RevokeSessionCommand(userId, sessionId), ct);
-        return this.ToIdempotentOkResult(result, new { message = "Session revoked." });
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
-    /// Revokes all active sessions for the current administrator.
+    /// Revokes all active sessions for the current administrator and evicts browser session cookies.
     /// </summary>
     [HttpPost("sessions/revoke-all")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -106,6 +93,11 @@ public sealed partial class AccountController
             return Unauthorized();
 
         var result = await _sender.Send(new RevokeAllSessionsCommand(userId, null), ct);
+        if (result.IsSuccess)
+        {
+            ClearLockdownSessionCookies();
+        }
+
         return this.ToIdempotentOkResult(
             result,
             responseBody: new { message = "All sessions revoked." }

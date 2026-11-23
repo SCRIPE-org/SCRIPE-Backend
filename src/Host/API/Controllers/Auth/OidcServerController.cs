@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Asp.Versioning;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Settings;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Queries.GetOidcIdentity;
@@ -36,6 +37,7 @@ public sealed partial class OidcServerController : ControllerBase
     private readonly ILogger<OidcServerController> _logger;
     private readonly ISender _mediator;
     private readonly string _refreshCookieName;
+    private readonly ITenantUrlResolver? _tenantUrlResolver;
 
     /// <summary>
     /// Initializes a new instance of <see cref="OidcServerController"/>.
@@ -46,7 +48,8 @@ public sealed partial class OidcServerController : ControllerBase
         IDataProtectionProvider dataProtectionProvider,
         ILogger<OidcServerController> logger,
         ISender mediator,
-        IOptions<BrandingSettings>? brandingOptions = null
+        IOptions<BrandingSettings>? brandingOptions = null,
+        ITenantUrlResolver? tenantUrlResolver = null
     )
     {
         _applicationManager = applicationManager;
@@ -56,6 +59,7 @@ public sealed partial class OidcServerController : ControllerBase
         _logger = logger;
         _mediator = mediator;
         _refreshCookieName = brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
+        _tenantUrlResolver = tenantUrlResolver;
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -180,8 +184,19 @@ public sealed partial class OidcServerController : ControllerBase
                 var ticketData = $"{userId}|{clientId}|{request.Scope}|{timestamp}";
                 var consentTicket = _protector.Protect(ticketData);
 
-                var frontendUrl =
-                    _configuration["OpenIddict:FrontendBaseUrl"] ?? "http://localhost:3000";
+                var frontendUrl = oauthApp.TenantId.HasValue && _tenantUrlResolver is not null
+                    ? (
+                        await _tenantUrlResolver.GetFrontendBaseUrlAsync(
+                            oauthApp.TenantId.Value,
+                            HttpContext.RequestAborted
+                        )
+                    ).TrimEnd('/')
+                    : (
+                        _tenantUrlResolver?.GetPlatformUrl(string.Empty)
+                        ?? _configuration["Tenancy:FrontendBaseUrl"]
+                        ?? _configuration["OpenIddict:FrontendBaseUrl"]
+                        ?? "http://localhost:3000"
+                    ).TrimEnd('/');
                 var oidcQueryString = BuildOidcQueryString(request);
                 var displayName = oauthApp.DisplayName ?? clientId;
 

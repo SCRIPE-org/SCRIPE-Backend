@@ -79,7 +79,7 @@ public sealed partial class UserAuthController
     public async Task<IActionResult> Verify2FA([FromBody] Verify2FARequest request)
     {
         var command = new VerifyUser2FACommand(
-            request.Identifier,
+            request.Identifier ?? string.Empty,
             request.Password,
             request.Code,
             request.TwoFactorPendingToken,

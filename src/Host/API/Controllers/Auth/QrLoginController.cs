@@ -1,6 +1,7 @@
 using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Settings;
 using Core.Infrastructure.Architecture;
@@ -109,15 +110,13 @@ public sealed class QrLoginController : ControllerBase
         if (!string.IsNullOrEmpty(status.RefreshToken))
         {
             var cookieName = _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
-            Response.Cookies.Append(
+            AuthCookiePolicy.AppendRefreshTokenCookie(
+                Response,
+                HttpContext,
+                _env.IsDevelopment(),
                 cookieName,
                 status.RefreshToken,
-                AuthCookiePolicy.CreateHttpOnlyCookieOptions(
-                    HttpContext,
-                    _env.IsDevelopment(),
-                    path: "/",
-                    maxAge: status.StaySignedIn ? TimeSpan.FromDays(7) : null
-                )
+                status.StaySignedIn
             );
         }
 
@@ -129,7 +128,7 @@ public sealed class QrLoginController : ControllerBase
     /// receives its own tokens on its next status poll (nothing is stored on the session).
     /// </summary>
     [HttpPost("approve")]
-    [Authorize]
+    [AdminOnly]
     [EnableRateLimiting("per-user")]
     [ProducesResponseType(typeof(QrApprovalConfirmation), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -156,7 +155,7 @@ public sealed class QrLoginController : ControllerBase
     /// Reject a QR login session.
     /// </summary>
     [HttpPost("reject")]
-    [Authorize]
+    [AdminOnly]
     [EnableRateLimiting("per-user")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using Core.Application.Abstractions;
@@ -54,9 +55,12 @@ public sealed partial class SudoService : ISudoService
     private readonly byte[] _signingKey;
     private readonly ILogger<SudoService> _logger;
     private readonly IHttpContextAccessor? _httpContextAccessor;
+    private readonly ISecurityPolicyService? _securityPolicyService;
+    private readonly IDistributedLock? _distributedLock;
+    private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> FailureLockByAdmin = new();
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="SudoService"/> class.
+    /// Initializes a new instance of <see cref="SudoService"/> class.
     /// </summary>
     public SudoService(
         IDistributedCache distributedCache,
@@ -73,7 +77,9 @@ public sealed partial class SudoService : ISudoService
         IOptions<JwtOptions> jwtOptions,
         ILogger<SudoService> logger,
         IHttpContextAccessor? httpContextAccessor = null,
-        IConfiguration? configuration = null
+        IConfiguration? configuration = null,
+        ISecurityPolicyService? securityPolicyService = null,
+        IDistributedLock? distributedLock = null
     )
     {
         _distributedCache = distributedCache;
@@ -89,6 +95,8 @@ public sealed partial class SudoService : ISudoService
         _auditService = auditService;
         _logger = logger;
         _httpContextAccessor = httpContextAccessor;
+        _securityPolicyService = securityPolicyService;
+        _distributedLock = distributedLock;
 
         var rawSecret = configuration?["Security:SudoSigningKey"] ?? jwtOptions.Value.Secret;
 

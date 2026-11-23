@@ -37,58 +37,96 @@ public sealed partial class SudoService
     }
 
     /// <inheritdoc />
-    public async Task<Result> RecordFailedAttemptAsync(
+    public Task<Result> RecordFailedAttemptAsync(
         Guid adminId,
         string method,
         CancellationToken ct = default
+    ) => RecordFailedAttemptInternalAsync(adminId, _currentUser.TenantId, method, ct);
+
+    private async Task<Result> RecordFailedAttemptInternalAsync(
+        Guid adminId,
+        Guid? tenantId,
+        string method,
+        CancellationToken ct
     )
     {
-        var failKey = BuildFailureCounterKey(adminId);
-        var currentRaw = await _distributedCache.GetStringAsync(failKey, ct);
-        var count = int.TryParse(currentRaw, out var parsed) ? parsed + 1 : 1;
-
-        await _distributedCache.SetStringAsync(
-            failKey,
-            count.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = LockoutWindow },
-            ct
-        );
-
-        await _auditService.LogSecurityEventAsync(
-            "SudoVerificationFailed",
-            $"AdminId={adminId}; Method={method}; FailureCount={count}",
-            ct
-        );
-
-        if (count >= MaxFailedAttempts)
+        var maxAttempts = MaxFailedAttempts;
+        var lockoutWindow = LockoutWindow;
+        if (_securityPolicyService is not null)
         {
-            var lockUntil = DateTime.UtcNow.Add(LockoutWindow);
+            var policy = await _securityPolicyService.GetEffectivePolicyAsync(tenantId, ct);
+            if (policy.Lockout.MaxAttempts > 0)
+            {
+                maxAttempts = policy.Lockout.MaxAttempts;
+            }
+
+            if (policy.Lockout.LockoutMinutes > 0)
+            {
+                lockoutWindow = TimeSpan.FromMinutes(policy.Lockout.LockoutMinutes);
+            }
+        }
+
+        var localGate = FailureLockByAdmin.GetOrAdd(adminId, static _ => new SemaphoreSlim(1, 1));
+        await localGate.WaitAsync(ct);
+        try
+        {
+            await using var lockHandle = _distributedLock is not null
+                ? await _distributedLock.AcquireAsync(
+                    $"sudo:fail-lock:{adminId:N}",
+                    TimeSpan.FromSeconds(10),
+                    TimeSpan.FromSeconds(5),
+                    ct
+                )
+                : null;
+
+            var failKey = BuildFailureCounterKey(adminId);
+            var currentRaw = await _distributedCache.GetStringAsync(failKey, ct);
+            var count = int.TryParse(currentRaw, out var parsed) ? parsed + 1 : 1;
+
             await _distributedCache.SetStringAsync(
-                BuildLockoutKey(adminId),
-                lockUntil.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
-                new DistributedCacheEntryOptions
-                {
-                    AbsoluteExpirationRelativeToNow = LockoutWindow,
-                },
+                failKey,
+                count.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = lockoutWindow },
                 ct
             );
 
             await _auditService.LogSecurityEventAsync(
-                "SudoBruteForceLockout",
-                $"AdminId={adminId}; Method={method}; LockedUntilUtc={lockUntil:O}",
+                "SudoVerificationFailed",
+                $"AdminId={adminId}; Method={method}; FailureCount={count}",
                 ct
             );
 
-            return Error.Forbidden(
-                "Identity.SudoBruteForceLocked",
-                $"Too many failed Sudo verification attempts. Verification locked until {lockUntil:O}."
+            if (count >= maxAttempts)
+            {
+                var lockUntil = DateTime.UtcNow.Add(lockoutWindow);
+                await _distributedCache.SetStringAsync(
+                    BuildLockoutKey(adminId),
+                    lockUntil.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+                    new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = lockoutWindow },
+                    ct
+                );
+
+                await _auditService.LogSecurityEventAsync(
+                    "SudoBruteForceLockout",
+                    $"AdminId={adminId}; Method={method}; LockedUntilUtc={lockUntil:O}",
+                    ct
+                );
+
+                return Error.Forbidden(
+                    "Identity.SudoBruteForceLocked",
+                    $"Too many failed Sudo verification attempts. Verification locked until {lockUntil:O}."
+                );
+            }
+
+            return Error.Unauthorized(
+                "Identity.SudoVerificationFailed",
+                "Sudo step-up verification failed. Check your credential and try again."
             );
         }
-
-        return Error.Unauthorized(
-            "Identity.SudoVerificationFailed",
-            "Sudo step-up verification failed. Check your credential and try again."
-        );
+        finally
+        {
+            localGate.Release();
+        }
     }
 
     /// <inheritdoc />
@@ -146,100 +184,51 @@ public sealed partial class SudoService
 
     private async Task<bool> GetTenantRequires2FaAsync(Guid? tenantId, CancellationToken ct)
     {
+        if (_securityPolicyService is not null)
+        {
+            var policy = await _securityPolicyService.GetEffectivePolicyAsync(tenantId, ct);
+            return policy.Mfa.Require2FA;
+        }
+
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
             return false;
         }
 
-        var tenant = await _tenantRepository.GetByIdAsync(
-            tenantId.Value,
-            ["Settings", "ParentTenant.Settings"],
-            ct
-        );
+        const int maxHierarchyDepth = 10;
+        var visited = new HashSet<Guid>();
+        Guid? cursorId = tenantId;
 
-        return tenant?.Settings?.Require2FA ?? tenant?.ParentTenant?.Settings?.Require2FA ?? false;
-    }
-
-    private async Task EvictSudoChallengeCacheAsync(
-        string b64Url,
-        string padded,
-        string raw,
-        string challengeToken,
-        CancellationToken ct
-    )
-    {
-        foreach (
-            var variant in new[] { b64Url, padded, raw }
-                .Where(static s => !string.IsNullOrWhiteSpace(s))
-                .Distinct(StringComparer.Ordinal)
-        )
+        for (var depth = 0; depth < maxHierarchyDepth && cursorId.HasValue; depth++)
         {
-            await _distributedCache.RemoveAsync(BuildSudoChallengeKey(variant), ct);
+            if (cursorId.Value == Guid.Empty || !visited.Add(cursorId.Value))
+            {
+                break;
+            }
+
+            var tenant = await _tenantRepository.GetByIdAsync(
+                cursorId.Value,
+                ["Settings", "ParentTenant.Settings"],
+                ct
+            );
+            if (tenant is null)
+            {
+                return false;
+            }
+
+            if (tenant.Settings is not null)
+            {
+                return tenant.Settings.Require2FA;
+            }
+
+            if (tenant.ParentTenant?.Settings is not null)
+            {
+                return tenant.ParentTenant.Settings.Require2FA;
+            }
+
+            cursorId = tenant.ParentTenant?.ParentTenantId ?? tenant.ParentTenantId;
         }
 
-        if (!string.IsNullOrWhiteSpace(challengeToken))
-        {
-            await _distributedCache.RemoveAsync(BuildSudoChallengeTokenKey(challengeToken), ct);
-        }
+        return false;
     }
-
-    private static string? NormalizeOrigin(string? origin) =>
-        string.IsNullOrWhiteSpace(origin) ? null : origin.Trim().TrimEnd('/').ToLowerInvariant();
-
-    private static string ComputeSha256Hex(string raw) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw)));
-
-    private static string BuildTicketKey(string jti) => $"{TicketCachePrefix}{jti}";
-
-    private static string BuildSessionKey(Guid adminId, string sessionHash) =>
-        $"{SessionCachePrefix}{adminId:N}:{sessionHash}";
-
-    private static string BuildFailureCounterKey(Guid adminId) =>
-        $"{FailureCounterPrefix}{adminId:N}";
-
-    private static string BuildLockoutKey(Guid adminId) => $"{LockoutPrefix}{adminId:N}";
-
-    private static string BuildSudoChallengeKey(string challenge) =>
-        $"webauthn:challenge:sudo:{challenge}";
-
-    private static string BuildSudoChallengeTokenKey(string token) =>
-        $"webauthn:token:sudo:{token}";
-
-    private sealed record FactorPolicyEvaluation(
-        string MandatoryFactorPolicy,
-        IReadOnlyList<string> AvailableMethods,
-        bool AllowsPasswordFallback
-    );
-
-    private sealed record SudoTicketPayload(
-        string TicketJti,
-        Guid AdminId,
-        string SessionHash,
-        string MethodUsed,
-        long IssuedAtUnix,
-        long ExpiresAtUnix
-    )
-    {
-        public DateTime ExpiresAtUtc =>
-            DateTimeOffset.FromUnixTimeSeconds(ExpiresAtUnix).UtcDateTime;
-    }
-
-    private sealed record SudoTicketCacheRecord(
-        string TicketJti,
-        Guid AdminId,
-        string SessionHash,
-        string MethodUsed,
-        string TokenSha256,
-        DateTime IssuedAtUtc,
-        DateTime ExpiresAtUtc
-    );
-
-    private sealed record SudoChallengeCacheRecord(
-        Guid AdminId,
-        Guid ChallengeId,
-        string CeremonyType,
-        DateTime ExpiresAtUtc,
-        string? Origin,
-        string ChallengeToken
-    );
 }

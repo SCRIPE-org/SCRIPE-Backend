@@ -290,6 +290,9 @@ public static class MiddlewarePipeline
         // change-password/principal/refresh/logout when JWT contains the "mcp" claim
         app.UseMiddleware<MustChangePasswordMiddleware>();
 
+        // Mandatory 2FA enrollment wall — enforces "mfa_enroll=true" after MustChangePassword completes
+        app.UseMiddleware<RequireMfaEnrollmentMiddleware>();
+
         // P6.3: Request replay protection (timestamp + nonce validation)
         app.UseReplayProtection();
 

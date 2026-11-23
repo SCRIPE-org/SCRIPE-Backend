@@ -74,6 +74,14 @@ public sealed class BeginPasskeyRegistrationHandler
             return Error.Unauthorized(ErrorCodes.Unauthorized, "Authentication required");
         }
 
+        if (_currentUser.IsImpersonating)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                "Passkey registration is forbidden while impersonating another administrator."
+            );
+        }
+
         if (_sudoService is not null)
         {
             var sudoOutcome = await _sudoService.ValidateCurrentSessionElevationAsync(

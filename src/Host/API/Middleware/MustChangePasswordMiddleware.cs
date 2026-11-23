@@ -2,6 +2,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Core.Application.Common;
+using Core.Application.Localization;
 
 namespace API.Middleware;
 
@@ -57,6 +58,12 @@ public sealed partial class MustChangePasswordMiddleware
         MyRegex15(),
         // Health checks are always allowed
         MyRegex16(),
+        // User auth parity & dynamic password policy / branding bootstrap
+        UserChangePasswordRegex(),
+        UserForceChangePasswordRegex(),
+        UserPrincipalRegex(),
+        PasswordPolicyRegex(),
+        CustomizationResolveRegex(),
     ];
 
     public MustChangePasswordMiddleware(RequestDelegate next)
@@ -102,7 +109,7 @@ public sealed partial class MustChangePasswordMiddleware
                     // before the admin could ever act on the must-change-password prompt.
                     var response = new ErrorResponse(
                         (int)HttpStatusCode.Forbidden,
-                        "MUST_CHANGE_PASSWORD",
+                        ErrorCodes.MustChangePassword,
                         "Password change required before accessing the system."
                     );
 
@@ -231,4 +238,39 @@ public sealed partial class MustChangePasswordMiddleware
 
     [GeneratedRegex(@"^/health", RegexOptions.IgnoreCase | RegexOptions.Compiled, "en-US")]
     private static partial Regex MyRegex16();
+
+    [GeneratedRegex(
+        @"^/api/(?:v\d+/)?auth/user/change-password$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex UserChangePasswordRegex();
+
+    [GeneratedRegex(
+        @"^/api/(?:v\d+/)?auth/user/force-change-password$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex UserForceChangePasswordRegex();
+
+    [GeneratedRegex(
+        @"^/api/(?:v\d+/)?auth/user/principal$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex UserPrincipalRegex();
+
+    [GeneratedRegex(
+        @"^/api/(?:v\d+/)?auth/(?:admin|user)/password-policy$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex PasswordPolicyRegex();
+
+    [GeneratedRegex(
+        @"^/api/(?:v\d+/)?customization/resolve$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex CustomizationResolveRegex();
 }

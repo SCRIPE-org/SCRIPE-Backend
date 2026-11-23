@@ -170,7 +170,7 @@ public sealed partial class AdminLoginCommandHandler
                 admin.MustChangePassword = true;
                 await _unitOfWork.SaveChangesAsync(ct);
                 await _auditService.LogSecurityEventAsync(
-                    AuditEventTypes.PasswordChanged,
+                    AuditEventTypes.PasswordExpired,
                     $"Password expired for admin '{request.Identifier}' — forcing change",
                     ct
                 );

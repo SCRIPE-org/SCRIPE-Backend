@@ -23,6 +23,7 @@ public sealed class Enable2FACommandHandler
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
     private readonly IFeatureChecker? _featureChecker;
+    private readonly ICurrentUser? _currentUser;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Enable2FACommandHandler"/> class.
@@ -33,7 +34,8 @@ public sealed class Enable2FACommandHandler
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         ILocalizer localizer,
-        IFeatureChecker? featureChecker = null
+        IFeatureChecker? featureChecker = null,
+        ICurrentUser? currentUser = null
     )
     {
         _adminRepository = adminRepository;
@@ -42,6 +44,7 @@ public sealed class Enable2FACommandHandler
         _auditService = auditService;
         _l = localizer;
         _featureChecker = featureChecker;
+        _currentUser = currentUser;
     }
 
     /// <summary>
@@ -52,6 +55,13 @@ public sealed class Enable2FACommandHandler
         CancellationToken ct
     )
     {
+        if (_currentUser?.IsImpersonating == true)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                _l["auth.impersonationWriteForbidden"]
+            );
+        }
         var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
         if (admin == null)
         {

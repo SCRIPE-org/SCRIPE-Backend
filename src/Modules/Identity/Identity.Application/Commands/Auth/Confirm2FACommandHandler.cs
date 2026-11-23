@@ -25,6 +25,7 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
     private readonly INotificationService? _notificationService;
     private readonly IFeatureChecker? _featureChecker;
     private readonly ILogger<Confirm2FACommandHandler>? _logger;
+    private readonly ICurrentUser? _currentUser;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Confirm2FACommandHandler"/> class.
@@ -37,7 +38,8 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
         ILocalizer localizer,
         INotificationService? notificationService = null,
         IFeatureChecker? featureChecker = null,
-        ILogger<Confirm2FACommandHandler>? logger = null
+        ILogger<Confirm2FACommandHandler>? logger = null,
+        ICurrentUser? currentUser = null
     )
     {
         _adminRepository = adminRepository;
@@ -48,6 +50,7 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
         _notificationService = notificationService;
         _featureChecker = featureChecker;
         _logger = logger;
+        _currentUser = currentUser;
     }
 
     /// <summary>
@@ -55,6 +58,13 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
     /// </summary>
     public async Task<Result<bool>> Handle(Confirm2FACommand request, CancellationToken ct)
     {
+        if (_currentUser?.IsImpersonating == true)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                _l["auth.impersonationWriteForbidden"]
+            );
+        }
         var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
         if (admin == null)
         {

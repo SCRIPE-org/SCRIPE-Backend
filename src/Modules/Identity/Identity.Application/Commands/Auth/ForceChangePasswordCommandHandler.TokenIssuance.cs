@@ -36,64 +36,30 @@ public sealed partial class ForceChangePasswordCommandHandler
             }
         }
 
-        if (existingToken?.ImpersonatorAdminId is Guid impersonatorId)
+        if (existingToken?.ImpersonatorAdminId is not null)
         {
-            if (
-                _accountRevocationCache is not null
-                && await _accountRevocationCache.IsTokenRevokedAsync(
-                    impersonatorId,
-                    existingToken.CreatedAt,
-                    ct
-                )
-            )
-            {
-                return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
-            }
-
-            var impersonator = await _adminRepository.GetWithRolesAsync(impersonatorId, ct);
-            if (
-                impersonator is null
-                || !impersonator.IsActive
-                || impersonator.IsDeleted
-                || !impersonator.IsAccountActivated
-                || (
-                    impersonator.TenantId.HasValue
-                    && impersonator.Tenant is { } impTenant
-                    && (!impTenant.IsActive || impTenant.IsDeleted || impTenant.IsSuspended)
-                )
-            )
-            {
-                return Error.Unauthorized(
-                    ErrorCodes.AccountDeactivated,
-                    _l["auth.accountDeactivated"]
-                );
-            }
-
-            if (impersonator.LockoutEnd.HasValue && impersonator.LockoutEnd > DateTime.UtcNow)
-            {
-                return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
-            }
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                _l["auth.impersonationWriteForbidden"]
+            );
         }
 
-        if (_accountRevocationCache is not null)
-        {
-            await _accountRevocationCache.MarkRevokedAsync(admin.Id, ct);
-        }
+        var revokedAt = _accountRevocationCache is not null
+            ? await _accountRevocationCache.MarkRevokedAsync(admin.Id, ct)
+            : DateTimeOffset.UtcNow;
 
-        var isImpersonatedSession = existingToken?.ImpersonatorAdminId.HasValue == true;
-        var staySignedIn = !isImpersonatedSession && (existingToken?.StaySignedIn ?? false);
+        var staySignedIn = existingToken?.StaySignedIn ?? false;
         var newRefreshTokenValue = _jwtService.GenerateRefreshToken();
-        var issuedAt = DateTime.UtcNow.AddMilliseconds(2);
+        var issuedAtOffset = revokedAt.AddMilliseconds(5);
+        var issuedAt = issuedAtOffset.UtcDateTime;
         var newRefreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
             AdminId = admin.Id,
-            ImpersonatorAdminId = existingToken?.ImpersonatorAdminId,
+            ImpersonatorAdminId = null,
             Token = newRefreshTokenValue,
             CreatedAt = issuedAt,
-            ExpiresAt = isImpersonatedSession
-                ? existingToken!.ExpiresAt
-                : (staySignedIn ? issuedAt.AddDays(7) : issuedAt.AddHours(24)),
+            ExpiresAt = staySignedIn ? issuedAt.AddDays(7) : issuedAt.AddHours(24),
             StaySignedIn = staySignedIn,
             DeviceInfo = request.DeviceInfo ?? existingToken?.DeviceInfo,
             IpAddress = request.IpAddress ?? existingToken?.IpAddress,
@@ -154,13 +120,33 @@ public sealed partial class ForceChangePasswordCommandHandler
             tokenData.IsSystemProtectedAdmin
         );
 
+        var requireMfaEnrollment = false;
+        if (!admin.IsTwoFactorEnabled && _securityPolicyService is not null)
+        {
+            var policy = await _securityPolicyService.GetEffectivePolicyAsync(
+                adminWithRoles.TenantId,
+                ct
+            );
+            if (policy.Mfa.Require2FA)
+            {
+                var hasPasskey =
+                    _adminPasskeyRepository is not null
+                    && (
+                        await _adminPasskeyRepository.GetByAdminIdAsync(admin.Id, ct)
+                    ).Any(p => !p.IsDeleted);
+                requireMfaEnrollment = !hasPasskey;
+            }
+        }
+
         var accessToken = _jwtService.GenerateAdminToken(
             admin.Id,
             admin.Username,
             tokenData.TenantId,
             tokenData.HierarchyPath,
             mustChangePassword: false,
-            impersonatorAdminId: existingToken?.ImpersonatorAdminId
+            impersonatorAdminId: null,
+            requireMfaEnrollment: requireMfaEnrollment,
+            issuedAtUtc: issuedAtOffset
         );
 
         string? subscriptionStatus = null;
@@ -183,7 +169,7 @@ public sealed partial class ForceChangePasswordCommandHandler
         var userProfile = _mapper.Map<AdminResponse>(adminWithRoles);
 
         await _auditService.LogSecurityEventAsync(
-            AuditEventTypes.PasswordChange,
+            AuditEventTypes.PasswordChanged,
             JsonSerializer.Serialize(
                 new
                 {
@@ -200,12 +186,20 @@ public sealed partial class ForceChangePasswordCommandHandler
             admin.Id
         );
 
+        var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc(issuedAtOffset);
+        if (expiresAt == default)
+        {
+            var minutes = _jwtService.ExpiryMinutes > 0 ? _jwtService.ExpiryMinutes : 30;
+            expiresAt = issuedAtOffset.UtcDateTime.AddMinutes(minutes);
+        }
+
         return new TokenResponse(
             AccessToken: accessToken,
             RefreshToken: newRefreshTokenValue,
-            ExpiresAt: DateTime.UtcNow.AddHours(1),
+            ExpiresAt: expiresAt,
             StaySignedIn: staySignedIn,
             MustChangePassword: false,
+            RequireMfaEnrollment: requireMfaEnrollment,
             SubscriptionStatus: subscriptionStatus,
             GracePhase: gracePhase,
             EditionName: editionName,
