@@ -202,8 +202,14 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         if (verificationResult.IsFailure)
             return verificationResult.Error;
 
-        var (verifiedAdmin, mfaSatisfied) = verificationResult.Value;
-        return await IssuePasskeyTokenResponseAsync(verifiedAdmin, mfaSatisfied, request, ct);
+        var (verifiedAdmin, adminWithRoles, mfaSatisfied) = verificationResult.Value;
+        return await IssuePasskeyTokenResponseAsync(
+            verifiedAdmin,
+            mfaSatisfied,
+            request,
+            ct,
+            adminWithRoles
+        );
     }
 
     private async Task<AdminPasskey?> FindPasskeyByAnyEncodingAsync(

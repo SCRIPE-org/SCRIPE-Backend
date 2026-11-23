@@ -7,6 +7,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Caching.Distributed;
 
 namespace Identity.Application.Commands.User;
 
@@ -29,6 +30,7 @@ public sealed class ChangeUserPasswordCommandHandler
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
     private readonly IDistributedLock? _distributedLock;
+    private readonly IDistributedCache? _distributedCache;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ChangeUserPasswordCommandHandler"/> class.
@@ -45,7 +47,8 @@ public sealed class ChangeUserPasswordCommandHandler
         ISecurityPolicyService securityPolicyService,
         IAuditService auditService,
         ILocalizer localizer,
-        IDistributedLock? distributedLock = null
+        IDistributedLock? distributedLock = null,
+        IDistributedCache? distributedCache = null
     )
     {
         _currentUser = currentUser;
@@ -60,6 +63,7 @@ public sealed class ChangeUserPasswordCommandHandler
         _auditService = auditService;
         _l = localizer;
         _distributedLock = distributedLock;
+        _distributedCache = distributedCache;
     }
 
     /// <summary>
@@ -129,17 +133,24 @@ public sealed class ChangeUserPasswordCommandHandler
                 return Error.Validation(ErrorCodes.TwoFactorCodeRequired, _l["twoFactor.codeRequired"]);
             }
 
-            if (user.VerifyTotpCode(code, _tfaService.VerifyCode))
+            var totpStatus = await TotpVerificationGuard.VerifyAndTrackUserTotpAsync(
+                user,
+                code,
+                _tfaService,
+                _distributedCache,
+                ct
+            );
+            if (totpStatus == TotpVerificationStatus.Replayed)
             {
-                if (!user.CheckAndTrackTotpReplay(code, _tfaService.HashCode))
-                {
-                    return Error.Validation(
-                        ErrorCodes.TwoFactorCodeAlreadyUsed,
-                        _l["twoFactor.codeAlreadyUsed"]
-                    );
-                }
+                return Error.Validation(
+                    ErrorCodes.TwoFactorCodeAlreadyUsed,
+                    _l["twoFactor.codeAlreadyUsed"]
+                );
             }
-            else if (!user.VerifyAndConsumeBackupCode(code, _tfaService.HashBackupCode))
+            else if (
+                totpStatus != TotpVerificationStatus.Valid
+                && !user.VerifyAndConsumeBackupCode(code, _tfaService.HashBackupCode)
+            )
             {
                 await AccountLockoutRecordingHelper.RecordUserFailureAsync(
                     user,

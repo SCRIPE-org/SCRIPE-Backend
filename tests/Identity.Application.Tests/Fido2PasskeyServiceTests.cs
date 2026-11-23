@@ -604,6 +604,7 @@ public sealed class Fido2PasskeyServiceTests
         var adminId = Guid.NewGuid();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(adminId);
+        currentUser.IsAdmin.Returns(true);
 
         var sudoService = Substitute.For<ISudoService>();
         sudoService

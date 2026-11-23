@@ -11,7 +11,13 @@ namespace Identity.Application.Commands.Passkey;
 /// </summary>
 public sealed partial class VerifyPasskeyAuthenticationHandler
 {
-    private async Task<Result<(Identity.Domain.Entities.Admin Admin, bool MfaSatisfied)>> VerifyAssertionAndAccountHealthAsync(
+    private async Task<
+        Result<(
+            Identity.Domain.Entities.Admin Admin,
+            Identity.Domain.Entities.Admin? AdminWithRoles,
+            bool MfaSatisfied
+        )>
+    > VerifyAssertionAndAccountHealthAsync(
         AdminPasskey passkey,
         WebAuthnChallenge consumedChallenge,
         byte[]? userHandleBytes,
@@ -65,10 +71,10 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
-        if (!admin.IsActive)
+        if (!admin.IsActive || admin.IsDeleted)
         {
             _logger.LogWarning(
-                "Passkey authentication rejected: admin {AdminId} is deactivated.",
+                "Passkey authentication rejected: admin {AdminId} is deactivated or deleted.",
                 admin.Id
             );
             await _auditService.LogLoginAttemptAsync(
@@ -119,6 +125,13 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
                 AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
             );
         }
+
+        // PK-02: Validate tenant health BEFORE cryptographic assertion verification and counter mutation.
+        var tenantHealth = await ResolveAndValidatePasskeyTenantHealthAsync(admin, ct);
+        if (tenantHealth.IsFailure)
+            return tenantHealth.Error;
+
+        var adminWithRoles = tenantHealth.Value;
 
         try
         {
@@ -205,7 +218,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             passkey.LastUsedAt = DateTime.UtcNow;
             await _unitOfWork.SaveChangesAsync(ct);
 
-            return (admin, mfaSatisfied);
+            return (admin, adminWithRoles, mfaSatisfied);
         }
         catch (Exception ex)
         {

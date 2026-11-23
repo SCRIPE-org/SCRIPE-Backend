@@ -25,6 +25,7 @@ public sealed class UpdateTenantSettingsCommandHandler
     private readonly IPublisher _publisher;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IFeatureChecker? _featureChecker;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateTenantSettingsCommandHandler"/>.
@@ -36,7 +37,8 @@ public sealed class UpdateTenantSettingsCommandHandler
         IIdentityUnitOfWork unitOfWork,
         IPublisher publisher,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IFeatureChecker? featureChecker = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -46,6 +48,7 @@ public sealed class UpdateTenantSettingsCommandHandler
         _publisher = publisher;
         _currentUser = currentUser;
         _l = localizer;
+        _featureChecker = featureChecker;
     }
 
     /// <summary>
@@ -121,6 +124,18 @@ public sealed class UpdateTenantSettingsCommandHandler
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
                 "Quota and audit settings can only be changed by a platform administrator or a parent tenant."
+            );
+        }
+
+        if (
+            request.Require2FA == true
+            && _featureChecker is not null
+            && !await _featureChecker.IsEnabledAsync(tenantId, "Identity.2FA.Enabled", ct)
+        )
+        {
+            return Error.Validation(
+                ErrorCodes.FeatureDisabled,
+                _l["tenant.require2FaFeatureDisabled"]
             );
         }
 

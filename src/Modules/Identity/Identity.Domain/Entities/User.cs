@@ -224,7 +224,7 @@ public class User : AggregateRoot<Guid>, IConcurrencyAwareEntity
         if (LastTwoFactorCodeUsedAt.HasValue)
         {
             var timeSinceLastUse = DateTime.UtcNow - LastTwoFactorCodeUsedAt.Value;
-            if (timeSinceLastUse.TotalSeconds < 60 && LastTwoFactorCodeUsed == hashedCode)
+            if (timeSinceLastUse.TotalSeconds < 180 && LastTwoFactorCodeUsed == hashedCode)
             {
                 return false; // Code was replayed within 60 seconds
             }
@@ -284,17 +284,11 @@ public class User : AggregateRoot<Guid>, IConcurrencyAwareEntity
     /// delete command actually performs.
     /// </param>
     public void RaiseDeletedEvent(bool wasSoftDeleted = true) =>
-        AddDomainEvent(
-            new Core.Domain.Events.EntityDeletedEvent("identity.user", Id, TenantId, wasSoftDeleted)
-        );
+        AddDomainEvent(new Core.Domain.Events.EntityDeletedEvent("identity.user", Id, TenantId, wasSoftDeleted));
 
-    /// <summary>
-    /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.
-    /// </summary>
+    /// <summary>Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.</summary>
     public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();
 
-    /// <summary>
-    /// Advances the optimistic concurrency token on mutation.
-    /// </summary>
+    /// <summary>Advances the optimistic concurrency token on mutation.</summary>
     public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 }

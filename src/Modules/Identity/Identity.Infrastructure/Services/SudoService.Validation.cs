@@ -114,6 +114,18 @@ public sealed partial class SudoService
             );
         }
 
+        var downgradeOutcome = await ValidateCachedMethodAgainstCurrentPolicyAsync(
+            adminId,
+            sessionHash,
+            tokenPayload.TicketJti,
+            cachedRecord.MethodUsed,
+            ct
+        );
+        if (downgradeOutcome is not null)
+        {
+            return downgradeOutcome;
+        }
+
         return new SudoValidationOutcome(
             IsValid: true,
             FailureCode: null,

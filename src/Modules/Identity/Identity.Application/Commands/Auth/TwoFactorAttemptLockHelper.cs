@@ -7,7 +7,7 @@ namespace Identity.Application.Commands.Auth;
 /// Per-principal in-process and optional distributed lock helper ensuring 2FA TOTP replay and
 /// backup-code verification + persistence cannot race under concurrent HTTP requests.
 /// </summary>
-internal static class TwoFactorAttemptLockHelper
+public static class TwoFactorAttemptLockHelper
 {
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> LocalLocks = new(
         StringComparer.Ordinal

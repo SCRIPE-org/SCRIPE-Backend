@@ -98,17 +98,18 @@ public sealed class AuthHostSecurityHardeningTests
     }
 
     [Fact]
-    public async Task CookieAuthMiddleware_ShouldClearRefreshAndOidcSessionCookies_OnRevokeAllAndLogin()
+    public async Task CookieAuthMiddleware_ShouldPreserveCurrentCookiesOnRevokeAll_AndClearOnSuccessfulLogoutOrLogin()
     {
         var options = new CookieAuthOptions();
-        options.CookieClearSuffixes.Should().Contain("/sessions/revoke-all");
+        options.CookieClearSuffixes.Should().NotContain("/sessions/revoke-all");
+        options.CookieClearSuffixes.Should().Contain("/logout");
 
         var env = Substitute.For<IWebHostEnvironment>();
         env.EnvironmentName.Returns("Production");
 
         var branding = Options.Create(new BrandingSettings());
 
-        // 1. /sessions/revoke-all clears both cookies
+        // 1. /sessions/revoke-all revokes OTHER sessions; caller's own cookies must be preserved.
         var revokeMiddleware = new CookieAuthMiddleware(
             _ => Task.CompletedTask,
             env,
@@ -124,10 +125,20 @@ public sealed class AuthHostSecurityHardeningTests
 
         await revokeMiddleware.InvokeAsync(revokeContext);
 
-        var revokeCookies = revokeContext.Response.Headers.SetCookie.ToString();
-        revokeCookies.Should().Contain(branding.Value.RefreshTokenCookie);
-        revokeCookies.Should().Contain(branding.Value.OidcSessionCookie);
-        revokeCookies.Should().Contain("scripe_sudo_token");
+        revokeContext.Response.Headers.SetCookie.ToString().Should().BeEmpty();
+
+        // 1b. /logout clears refresh, OIDC, and sudo cookies on 200 OK
+        var logoutContext = new DefaultHttpContext();
+        logoutContext.Request.Method = HttpMethods.Post;
+        logoutContext.Request.Path = "/api/v1/auth/admin/logout";
+        logoutContext.Response.Body = new MemoryStream();
+
+        await revokeMiddleware.InvokeAsync(logoutContext);
+
+        var logoutCookies = logoutContext.Response.Headers.SetCookie.ToString();
+        logoutCookies.Should().Contain(branding.Value.RefreshTokenCookie);
+        logoutCookies.Should().Contain(branding.Value.OidcSessionCookie);
+        logoutCookies.Should().Contain("scripe_sudo_token");
 
         // 2. /login sets refresh cookie AND expires any prior OidcSession and Sudo cookies
         var loginMiddleware = new CookieAuthMiddleware(

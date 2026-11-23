@@ -23,6 +23,7 @@ public sealed partial class AdminAuthController
     /// </summary>
     [HttpPost("2fa/enable")]
     [AdminOnly]
+    [EnableRateLimiting("Login")]
     [ProducesResponseType(typeof(Enable2FAResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -43,6 +44,7 @@ public sealed partial class AdminAuthController
     /// </summary>
     [HttpPost("2fa/confirm")]
     [AdminOnly]
+    [EnableRateLimiting("Login")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -95,6 +97,7 @@ public sealed partial class AdminAuthController
     /// </summary>
     [HttpPost("2fa/disable")]
     [AdminOnly]
+    [EnableRateLimiting("Login")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -119,6 +122,7 @@ public sealed partial class AdminAuthController
     /// </summary>
     [HttpPost("2fa/backup-codes/regenerate")]
     [AdminOnly]
+    [EnableRateLimiting("Login")]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]

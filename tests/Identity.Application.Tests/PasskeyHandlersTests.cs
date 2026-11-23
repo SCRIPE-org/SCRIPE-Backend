@@ -1230,6 +1230,7 @@ public sealed class PasskeyHandlersTests
         var adminId = Guid.NewGuid();
         var passkeyId = Guid.NewGuid();
         _currentUser.Id.Returns(adminId);
+        _currentUser.IsAdmin.Returns(true);
 
         var credentialIdBytes = new byte[] { 1, 2, 3 };
         var publicKeyBytes = new byte[] { 4, 5, 6 };
@@ -1527,6 +1528,7 @@ public sealed class PasskeyHandlersTests
     {
         var adminId = Guid.NewGuid();
         _currentUser.Id.Returns(adminId);
+        _currentUser.IsAdmin.Returns(true);
 
         var sudoService = Substitute.For<ISudoService>();
         sudoService
@@ -1834,6 +1836,7 @@ public sealed class PasskeyHandlersTests
     {
         var adminId = Guid.NewGuid();
         _currentUser.Id.Returns(adminId);
+        _currentUser.IsAdmin.Returns(true);
 
         var challengeB64Url = WebAuthnChallengeHelper.ToBase64Url(new byte[] { 15, 25, 35, 45 });
         var clientDataJsonBase64 = Convert.ToBase64String(
@@ -1899,6 +1902,7 @@ public sealed class PasskeyHandlersTests
     {
         var adminId = Guid.NewGuid();
         _currentUser.Id.Returns(adminId);
+        _currentUser.IsAdmin.Returns(true);
 
         var credentialIdBytes = new byte[] { 21, 22, 23 };
         var credentialIdB64Url = WebAuthnChallengeHelper.ToBase64Url(credentialIdBytes);

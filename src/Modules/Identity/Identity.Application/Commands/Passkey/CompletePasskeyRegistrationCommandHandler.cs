@@ -33,6 +33,7 @@ public sealed class CompletePasskeyRegistrationHandler
     private readonly IMemoryCache? _cache;
     private readonly INotificationService? _notificationService;
     private readonly IDistributedCache? _distributedCache;
+    private readonly ISudoService? _sudoService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CompletePasskeyRegistrationHandler"/> class.
@@ -48,7 +49,8 @@ public sealed class CompletePasskeyRegistrationHandler
         ILogger<CompletePasskeyRegistrationHandler> logger,
         IMemoryCache? cache = null,
         INotificationService? notificationService = null,
-        IDistributedCache? distributedCache = null
+        IDistributedCache? distributedCache = null,
+        ISudoService? sudoService = null
     )
     {
         _currentUser = currentUser;
@@ -62,6 +64,7 @@ public sealed class CompletePasskeyRegistrationHandler
         _cache = cache;
         _notificationService = notificationService;
         _distributedCache = distributedCache;
+        _sudoService = sudoService;
     }
 
     /// <summary>
@@ -162,6 +165,10 @@ public sealed class CompletePasskeyRegistrationHandler
 
             await _passkeyRepository.AddAsync(passkey, ct);
             await _unitOfWork.SaveChangesAsync(ct);
+
+            // SUDO-01: Clear prior weak-factor Sudo tickets after enrolling a stronger factor.
+            if (_sudoService is not null)
+                await _sudoService.LockAsync(adminId.Value, ct);
 
             await _auditService.LogSecurityEventAsync(
                 AuditEventTypes.PasskeyRegistered,

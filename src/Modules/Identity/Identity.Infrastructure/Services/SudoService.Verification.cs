@@ -2,6 +2,7 @@ using System.Text.Json;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Commands.Passkey;
+using Identity.Application.Commands.Auth;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Microsoft.Extensions.Caching.Distributed;
@@ -146,64 +147,55 @@ public sealed partial class SudoService
             var trimmedCode = request.TotpCode?.Trim();
             if (!string.IsNullOrWhiteSpace(trimmedCode) && admin.IsTwoFactorEnabled)
             {
-                var localGate = FailureLockByAdmin.GetOrAdd(
+                // Serialize 2FA/backup-code state checks per admin using the shared lock key (MFA-04).
+                await using var verifyLock = await TwoFactorAttemptLockHelper.AcquireAsync(
+                    "admin",
                     adminId,
-                    static _ => new SemaphoreSlim(1, 1)
+                    _distributedLock,
+                    ct
                 );
-                await localGate.WaitAsync(ct);
-                try
-                {
-                    await using var verifyLock = _distributedLock is not null
-                        ? await _distributedLock.AcquireAsync(
-                            $"sudo:verify-lock:{adminId:N}",
-                            TimeSpan.FromSeconds(10),
-                            TimeSpan.FromSeconds(5),
-                            ct
-                        )
-                        : null;
 
-                    var trackedAdmin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(
-                        admin.Id,
+                var trackedAdmin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(
+                    admin.Id,
+                    ct
+                );
+                var targetAdmin = trackedAdmin ?? admin;
+
+                if (
+                    targetAdmin.VerifyAndConsumeBackupCode(
+                        trimmedCode,
+                        _tfaService.HashBackupCode
+                    )
+                )
+                {
+                    verified = true;
+                }
+                else
+                {
+                    var totpStatus = await TotpVerificationGuard.VerifyAndTrackAdminTotpAsync(
+                        targetAdmin,
+                        trimmedCode,
+                        _tfaService,
+                        _distributedCache,
                         ct
                     );
-                    var targetAdmin = trackedAdmin ?? admin;
-
-                    if (
-                        targetAdmin.VerifyAndConsumeBackupCode(
-                            trimmedCode,
-                            _tfaService.HashBackupCode
-                        )
-                    )
+                    if (totpStatus == TotpVerificationStatus.Valid)
                     {
                         verified = true;
                     }
-                    else if (
-                        !string.IsNullOrWhiteSpace(targetAdmin.TwoFactorSecret)
-                        && _tfaService.VerifyCode(targetAdmin.TwoFactorSecret, trimmedCode)
-                    )
+                    else if (totpStatus == TotpVerificationStatus.Replayed)
                     {
-                        if (targetAdmin.CheckAndTrackTotpReplay(trimmedCode, _tfaService.HashCode))
-                        {
-                            verified = true;
-                        }
-                        else
-                        {
-                            await _auditService.LogSecurityEventAsync(
-                                "SudoTotpReplayBlocked",
-                                $"AdminId={adminId}",
-                                ct
-                            );
-                        }
-                    }
-
-                    if (verified && trackedAdmin is not null)
-                    {
-                        await _unitOfWork.SaveChangesAsync(ct);
+                        await _auditService.LogSecurityEventAsync(
+                            "SudoTotpReplayBlocked",
+                            $"AdminId={adminId}",
+                            ct
+                        );
                     }
                 }
-                finally
+
+                if (verified && trackedAdmin is not null)
                 {
-                    localGate.Release();
+                    await _unitOfWork.SaveChangesAsync(ct);
                 }
             }
         }

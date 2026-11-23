@@ -8,6 +8,7 @@ using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using AdminEntity = global::Identity.Domain.Entities.Admin;
 using TenantEntity = global::Identity.Domain.Entities.Tenant;
@@ -36,6 +37,7 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
     private readonly IAccountRevocationCache? _revocationCache;
     private readonly IAuditHubSubscriptionRegistry? _auditHubSubscriptions;
     private readonly IDistributedLock? _distributedLock;
+    private readonly IDistributedCache? _distributedCache;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Disable2FACommandHandler"/> class.
@@ -55,7 +57,8 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
         IRefreshTokenRepository? refreshTokenRepository = null,
         IAccountRevocationCache? revocationCache = null,
         IAuditHubSubscriptionRegistry? auditHubSubscriptions = null,
-        IDistributedLock? distributedLock = null
+        IDistributedLock? distributedLock = null,
+        IDistributedCache? distributedCache = null
     )
     {
         _adminRepository = adminRepository;
@@ -73,6 +76,7 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
         _revocationCache = revocationCache;
         _auditHubSubscriptions = auditHubSubscriptions;
         _distributedLock = distributedLock;
+        _distributedCache = distributedCache;
     }
 
     /// <inheritdoc />
@@ -163,31 +167,16 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
             return Error.Validation(ErrorCodes.TwoFactorCodeRequired, _l["twoFactor.codeRequired"]);
 
         var usedBackupCode = false;
-        if (admin.VerifyTotpCode(code, _tfaService.VerifyCode))
-        {
-            if (!admin.CheckAndTrackTotpReplay(code, _tfaService.HashCode))
-            {
-                return Error.Validation(
-                    ErrorCodes.TwoFactorCodeAlreadyUsed,
-                    _l["twoFactor.codeAlreadyUsed"]
-                );
-            }
-        }
-        else if (admin.VerifyAndConsumeBackupCode(code, _tfaService.HashBackupCode))
+        var totpStatus = await TotpVerificationGuard.VerifyAndTrackAdminTotpAsync(admin, code, _tfaService, _distributedCache, ct);
+        if (totpStatus == TotpVerificationStatus.Replayed)
+            return Error.Validation(ErrorCodes.TwoFactorCodeAlreadyUsed, _l["twoFactor.codeAlreadyUsed"]);
+        if (totpStatus != TotpVerificationStatus.Valid && admin.VerifyAndConsumeBackupCode(code, _tfaService.HashBackupCode))
         {
             usedBackupCode = true;
         }
-        else
+        else if (totpStatus != TotpVerificationStatus.Valid)
         {
-            await AccountLockoutRecordingHelper.RecordAdminFailureAsync(
-                admin,
-                policyTenantId,
-                "Invalid 2FA code during 2FA disable",
-                _securityPolicyService,
-                _unitOfWork,
-                _auditService,
-                ct: ct
-            );
+            await AccountLockoutRecordingHelper.RecordAdminFailureAsync(admin, policyTenantId, "Invalid 2FA code during 2FA disable", _securityPolicyService, _unitOfWork, _auditService, ct: ct);
             return Error.Unauthorized(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"]);
         }
 

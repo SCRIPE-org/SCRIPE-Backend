@@ -65,9 +65,9 @@ public class CookieAuthOptions
         };
 
     /// <summary>
-    /// Route suffixes that trigger cookie deletion on response.
+    /// Route suffixes that trigger cookie deletion on successful (2xx/3xx) responses.
     /// </summary>
-    public string[] CookieClearSuffixes { get; set; } = { "/logout", "/sessions/revoke-all" };
+    public string[] CookieClearSuffixes { get; set; } = { "/logout" };
 }
 
 /// <summary>
@@ -139,9 +139,12 @@ public partial class CookieAuthMiddleware
         // Phase 2: Handle response interception
         if (shouldClearCookie && !shouldInterceptResponse)
         {
-            // Logout: clear cookie after request completes
+            // Logout: clear cookies only when logout succeeded (2xx/3xx)
             await _next(context);
-            ClearRefreshTokenCookie(context);
+            if (context.Response.StatusCode is >= 200 and < 400)
+            {
+                ClearRefreshTokenCookie(context);
+            }
             return;
         }
 
@@ -228,8 +231,11 @@ public partial class CookieAuthMiddleware
                             context.Response.ContentLength = modifiedBytes.Length;
                             await originalBodyStream.WriteAsync(modifiedBytes);
 
-                            // Clear cookie on logout even if response had a token
-                            if (shouldClearCookie)
+                            // Clear cookies only on successful (2xx/3xx) logout responses
+                            if (
+                                shouldClearCookie
+                                && context.Response.StatusCode is >= 200 and < 400
+                            )
                             {
                                 ClearRefreshTokenCookie(context);
                             }
@@ -255,8 +261,8 @@ public partial class CookieAuthMiddleware
             memoryStream.Position = 0;
             await memoryStream.CopyToAsync(originalBodyStream);
 
-            // Still clear cookie on logout even if response wasn't 200
-            if (shouldClearCookie)
+            // Clear cookies on logout only when the downstream response succeeded (2xx/3xx)
+            if (shouldClearCookie && context.Response.StatusCode is >= 200 and < 400)
             {
                 ClearRefreshTokenCookie(context);
             }

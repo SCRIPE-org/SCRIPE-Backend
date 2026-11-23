@@ -8,6 +8,7 @@ using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Application.Options;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.Auth;
@@ -32,6 +33,7 @@ public sealed class DisableUser2FACommandHandler
     private readonly IAccountRevocationCache? _revocationCache;
     private readonly ISecurityPolicyService? _securityPolicyService;
     private readonly IDistributedLock? _distributedLock;
+    private readonly IDistributedCache? _distributedCache;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DisableUser2FACommandHandler"/> class.
@@ -49,7 +51,8 @@ public sealed class DisableUser2FACommandHandler
         IRefreshTokenRepository? refreshTokenRepository = null,
         IAccountRevocationCache? revocationCache = null,
         ISecurityPolicyService? securityPolicyService = null,
-        IDistributedLock? distributedLock = null
+        IDistributedLock? distributedLock = null,
+        IDistributedCache? distributedCache = null
     )
     {
         _userRepository = userRepository;
@@ -65,6 +68,7 @@ public sealed class DisableUser2FACommandHandler
         _revocationCache = revocationCache;
         _securityPolicyService = securityPolicyService;
         _distributedLock = distributedLock;
+        _distributedCache = distributedCache;
     }
 
     /// <inheritdoc />
@@ -161,23 +165,30 @@ public sealed class DisableUser2FACommandHandler
         }
 
         var usedBackupCode = false;
-        if (user.VerifyTotpCode(code, _tfaService.VerifyCode))
+        var totpStatus = await TotpVerificationGuard.VerifyAndTrackUserTotpAsync(
+            user,
+            code,
+            _tfaService,
+            _distributedCache,
+            ct
+        );
+        if (totpStatus == TotpVerificationStatus.Replayed)
         {
-            if (!user.CheckAndTrackTotpReplay(code, _tfaService.HashCode))
-            {
-                return Result.Failure<bool>(
-                    Error.Validation(
-                        ErrorCodes.TwoFactorCodeAlreadyUsed,
-                        _l["twoFactor.codeAlreadyUsed"]
-                    )
-                );
-            }
+            return Result.Failure<bool>(
+                Error.Validation(
+                    ErrorCodes.TwoFactorCodeAlreadyUsed,
+                    _l["twoFactor.codeAlreadyUsed"]
+                )
+            );
         }
-        else if (user.VerifyAndConsumeBackupCode(code, _tfaService.HashBackupCode))
+        else if (
+            totpStatus != TotpVerificationStatus.Valid
+            && user.VerifyAndConsumeBackupCode(code, _tfaService.HashBackupCode)
+        )
         {
             usedBackupCode = true;
         }
-        else
+        else if (totpStatus != TotpVerificationStatus.Valid)
         {
             await AccountLockoutRecordingHelper.RecordUserFailureAsync(
                 user,

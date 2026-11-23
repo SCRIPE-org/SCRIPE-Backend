@@ -219,7 +219,8 @@ public sealed class CheckQrSessionStatusCommandHandler
             SubscriptionStatus: tokens.SubscriptionStatus,
             GracePhase: tokens.GracePhase,
             EditionName: tokens.EditionName,
-            MustChangePassword: tokens.MustChangePassword
+            MustChangePassword: tokens.MustChangePassword,
+            RequireMfaEnrollment: tokens.RequireMfaEnrollment
         );
     }
 

@@ -45,20 +45,26 @@ public sealed class TfaService : ITfaService
     }
 
     /// <inheritdoc />
-    public bool VerifyCode(string secret, string code)
+    public bool VerifyCode(string secret, string code) =>
+        VerifyCodeWithStep(secret, code, out _);
+
+    /// <inheritdoc />
+    public bool VerifyCodeWithStep(string secret, string code, out long matchedStep)
     {
-        if (string.IsNullOrEmpty(secret) || string.IsNullOrEmpty(code))
+        matchedStep = 0;
+        if (string.IsNullOrWhiteSpace(secret) || string.IsNullOrWhiteSpace(code))
             return false;
 
         try
         {
             var secretBytes = Base32Encoding.ToBytes(secret);
             var totp = new Totp(secretBytes);
-            // Allow 2 steps either side (60 seconds tolerance)
-            return totp.VerifyTotp(code, out _, new VerificationWindow(2, 2));
+            // Allow 1 step either side (±30 seconds tolerance; max 90s total active window)
+            return totp.VerifyTotp(code.Trim(), out matchedStep, new VerificationWindow(1, 1));
         }
         catch
         {
+            matchedStep = 0;
             return false;
         }
     }

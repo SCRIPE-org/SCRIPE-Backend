@@ -191,27 +191,14 @@ public sealed partial class Verify2FACommandHandler
         if (!admin.IsTwoFactorEnabled || string.IsNullOrEmpty(admin.TwoFactorSecret))
             return Error.Validation(ErrorCodes.TwoFactorNotEnabled, _l["twoFactor.notEnabled"]);
 
-        var isBackupCode = false;
-        if (!admin.VerifyTotpCode(code, _tfaService.VerifyCode))
-        {
-            if (admin.VerifyAndConsumeBackupCode(code, _tfaService.HashBackupCode))
-            {
-                isBackupCode = true;
-            }
-            else
-            {
-                await RecordFailed2FAAttemptAsync(admin, "Invalid 2FA verification code", ct);
-                if (!string.IsNullOrWhiteSpace(pendingToken))
-                    await _pendingTickets.RecordFailureAsync(pendingToken, ct);
-
-                return Error.Validation(
-                    ErrorCodes.TwoFactorInvalidCode,
-                    _l["twoFactor.invalidCode"]
-                );
-            }
-        }
-
-        if (!isBackupCode && !admin.CheckAndTrackTotpReplay(code, _tfaService.HashCode))
+        var totpStatus = await TotpVerificationGuard.VerifyAndTrackAdminTotpAsync(
+            admin,
+            code,
+            _tfaService,
+            _distributedCache,
+            ct
+        );
+        if (totpStatus == TotpVerificationStatus.Replayed)
         {
             await _auditService.LogLoginAttemptAsync(
                 admin.Username,
@@ -224,6 +211,18 @@ public sealed partial class Verify2FACommandHandler
                 ErrorCodes.TwoFactorCodeAlreadyUsed,
                 _l["twoFactor.codeAlreadyUsed"]
             );
+        }
+
+        if (
+            totpStatus != TotpVerificationStatus.Valid
+            && !admin.VerifyAndConsumeBackupCode(code, _tfaService.HashBackupCode)
+        )
+        {
+            await RecordFailed2FAAttemptAsync(admin, "Invalid 2FA verification code", ct);
+            if (!string.IsNullOrWhiteSpace(pendingToken))
+                await _pendingTickets.RecordFailureAsync(pendingToken, ct);
+
+            return Error.Validation(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"]);
         }
 
         return null;

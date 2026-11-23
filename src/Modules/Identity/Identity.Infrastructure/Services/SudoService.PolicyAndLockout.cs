@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Core.Application.Common;
+using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Microsoft.Extensions.Caching.Distributed;
 
@@ -230,5 +231,49 @@ public sealed partial class SudoService
         }
 
         return false;
+    }
+
+    private async Task<SudoValidationOutcome?> ValidateCachedMethodAgainstCurrentPolicyAsync(
+        Guid adminId,
+        string sessionHash,
+        string ticketJti,
+        string cachedMethodUsed,
+        CancellationToken ct
+    )
+    {
+        var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
+        if (admin is null || admin.IsDeleted || !admin.IsActive)
+        {
+            await _distributedCache.RemoveAsync(BuildSessionKey(adminId, sessionHash), ct);
+            await _distributedCache.RemoveAsync(BuildTicketKey(ticketJti), ct);
+            return new SudoValidationOutcome(
+                IsValid: false,
+                FailureCode: "Identity.SudoRevokedOrExpired",
+                FailureMessage: "Sudo ticket is no longer active because the administrator account is unavailable.",
+                MethodUsed: null,
+                ExpiresAtUtc: null
+            );
+        }
+
+        var policyEval = await EvaluateFactorPolicyAsync(admin, ct);
+        if (!policyEval.AvailableMethods.Contains(cachedMethodUsed, StringComparer.Ordinal))
+        {
+            await _distributedCache.RemoveAsync(BuildSessionKey(adminId, sessionHash), ct);
+            await _distributedCache.RemoveAsync(BuildTicketKey(ticketJti), ct);
+            await _auditService.LogSecurityEventAsync(
+                "SudoPolicyDowngradeRefused",
+                $"AdminId={adminId}; CachedMethod={cachedMethodUsed}; Policy={policyEval.MandatoryFactorPolicy}",
+                ct
+            );
+            return new SudoValidationOutcome(
+                IsValid: false,
+                FailureCode: "Identity.SudoPolicyDowngradeRefused",
+                FailureMessage: "Your elevation factor no longer satisfies your account's mandatory authentication policy. Re-authenticate with your strongest enrolled factor.",
+                MethodUsed: null,
+                ExpiresAtUtc: null
+            );
+        }
+
+        return null;
     }
 }

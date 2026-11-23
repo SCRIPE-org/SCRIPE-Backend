@@ -8,6 +8,7 @@ using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.Auth;
@@ -38,6 +39,7 @@ public sealed partial class Verify2FACommandHandler
     private readonly ISecurityPolicyService? _securityPolicyService;
     private readonly IEmailSender? _emailSender;
     private readonly IDistributedLock? _distributedLock;
+    private readonly IDistributedCache? _distributedCache;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Verify2FACommandHandler"/> class.
@@ -61,7 +63,8 @@ public sealed partial class Verify2FACommandHandler
         ISessionIssuerService? sessionIssuerService = null,
         ISecurityPolicyService? securityPolicyService = null,
         IEmailSender? emailSender = null,
-        IDistributedLock? distributedLock = null
+        IDistributedLock? distributedLock = null,
+        IDistributedCache? distributedCache = null
     )
     {
         _adminRepository = adminRepository;
@@ -83,6 +86,7 @@ public sealed partial class Verify2FACommandHandler
         _securityPolicyService = securityPolicyService;
         _emailSender = emailSender;
         _distributedLock = distributedLock;
+        _distributedCache = distributedCache;
     }
 
     /// <summary>

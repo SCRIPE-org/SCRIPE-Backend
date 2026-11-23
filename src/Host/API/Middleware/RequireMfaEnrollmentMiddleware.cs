@@ -33,6 +33,7 @@ public sealed partial class RequireMfaEnrollmentMiddleware
     private static readonly Regex[] ReadOnlyBootstrapPatterns =
     [
         PrincipalProfileRegex(),
+        AccountContextRegex(),
         AccountSecurityRegex(),
         PasskeysListRegex(),
         TwoFactorStatusRegex(),
@@ -138,6 +139,13 @@ public sealed partial class RequireMfaEnrollmentMiddleware
         "en-US"
     )]
     private static partial Regex PrincipalProfileRegex();
+
+    [GeneratedRegex(
+        @"^/api/(?:v\d+/)?account/context$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex AccountContextRegex();
 
     [GeneratedRegex(
         @"^/api/(?:v\d+/)?account/security$",

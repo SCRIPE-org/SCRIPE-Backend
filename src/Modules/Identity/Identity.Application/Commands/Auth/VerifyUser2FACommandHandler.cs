@@ -8,6 +8,7 @@ using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.Auth;
@@ -35,6 +36,7 @@ public sealed partial class VerifyUser2FACommandHandler
     private readonly ISecurityPolicyService? _securityPolicyService;
     private readonly IAuditService? _auditService;
     private readonly IDistributedLock? _distributedLock;
+    private readonly IDistributedCache? _distributedCache;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="VerifyUser2FACommandHandler"/> class.
@@ -53,7 +55,8 @@ public sealed partial class VerifyUser2FACommandHandler
         ISessionIssuerService? sessionIssuerService = null,
         ISecurityPolicyService? securityPolicyService = null,
         IAuditService? auditService = null,
-        IDistributedLock? distributedLock = null
+        IDistributedLock? distributedLock = null,
+        IDistributedCache? distributedCache = null
     )
     {
         _userRepository = userRepository;
@@ -70,6 +73,7 @@ public sealed partial class VerifyUser2FACommandHandler
         _securityPolicyService = securityPolicyService;
         _auditService = auditService;
         _distributedLock = distributedLock;
+        _distributedCache = distributedCache;
     }
 
     /// <summary>
@@ -217,30 +221,15 @@ public sealed partial class VerifyUser2FACommandHandler
             );
         }
 
-        // 5. Verify TOTP or Backup Code and count failures toward lockout (+ ticket failure counter)
-        var isBackupCode = false;
-        if (!user.VerifyTotpCode(request.Code, _tfaService.VerifyCode))
-        {
-            if (user.VerifyAndConsumeBackupCode(request.Code, _tfaService.HashBackupCode))
-            {
-                isBackupCode = true;
-            }
-            else
-            {
-                await RecordUser2FAFailureAsync(user, "Invalid 2FA code", ct);
-                if (isPendingPath)
-                {
-                    await _pendingTickets.RecordFailureAsync(pendingToken!, ct);
-                }
-
-                return Result.Failure<TokenResponse>(
-                    Error.Validation(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"])
-                );
-            }
-        }
-
-        // 6. Prevent TOTP Replay Attacks (hashed, never plaintext)
-        if (!isBackupCode && !user.CheckAndTrackTotpReplay(request.Code, _tfaService.HashCode))
+        // 5. Verify TOTP or Backup Code and prevent TOTP replay across steps/pods
+        var totpStatus = await TotpVerificationGuard.VerifyAndTrackUserTotpAsync(
+            user,
+            request.Code,
+            _tfaService,
+            _distributedCache,
+            ct
+        );
+        if (totpStatus == TotpVerificationStatus.Replayed)
         {
             await LogUserLoginAttemptAsync(user.Username, false, "2FA TOTP replay rejected", ct);
             return Result.Failure<TokenResponse>(
@@ -248,6 +237,22 @@ public sealed partial class VerifyUser2FACommandHandler
                     ErrorCodes.TwoFactorCodeAlreadyUsed,
                     _l["twoFactor.codeAlreadyUsed"]
                 )
+            );
+        }
+
+        if (
+            totpStatus != TotpVerificationStatus.Valid
+            && !user.VerifyAndConsumeBackupCode(request.Code, _tfaService.HashBackupCode)
+        )
+        {
+            await RecordUser2FAFailureAsync(user, "Invalid 2FA code", ct);
+            if (isPendingPath)
+            {
+                await _pendingTickets.RecordFailureAsync(pendingToken!, ct);
+            }
+
+            return Result.Failure<TokenResponse>(
+                Error.Validation(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"])
             );
         }
 

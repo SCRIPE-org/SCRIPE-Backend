@@ -26,5 +26,6 @@ public sealed record QrSessionStatusResponse(
     string? SubscriptionStatus = null,
     string? GracePhase = null,
     string? EditionName = null,
-    bool MustChangePassword = false
+    bool MustChangePassword = false,
+    bool RequireMfaEnrollment = false
 );

@@ -19,6 +19,67 @@ namespace Identity.Application.Commands.Passkey;
 /// </summary>
 public sealed partial class VerifyPasskeyAuthenticationHandler
 {
+    private async Task<Result<Identity.Domain.Entities.Admin?>> ResolveAndValidatePasskeyTenantHealthAsync(
+        Identity.Domain.Entities.Admin admin,
+        CancellationToken ct
+    )
+    {
+        if (!admin.TenantId.HasValue)
+            return Result.Success<Identity.Domain.Entities.Admin?>(null);
+
+        var loaded =
+            admin.Tenant is not null ? admin : await _adminRepository.GetWithRolesAsync(admin.Id, ct);
+        if (loaded is null)
+        {
+            _logger.LogWarning("Passkey authentication failed: admin {AdminId} with roles not found.", admin.Id);
+            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
+        }
+
+        var tenantError = await ValidateTenantRecordAsync(loaded, admin.Username, ct);
+        if (tenantError is not null)
+            return tenantError;
+
+        return Result.Success<Identity.Domain.Entities.Admin?>(loaded);
+    }
+
+    private async Task<Error?> ValidateTenantRecordAsync(
+        Identity.Domain.Entities.Admin loaded,
+        string fallbackUsername,
+        CancellationToken ct
+    )
+    {
+        var auditUsername = loaded.Username ?? fallbackUsername;
+        if (loaded.Tenant is { IsActive: false } or { IsDeleted: true })
+        {
+            await _auditService.LogLoginAttemptAsync(
+                auditUsername,
+                false,
+                true,
+                "Tenant inactive or deleted (passkey)",
+                ct
+            );
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
+        }
+
+        if (loaded.Tenant is { IsSuspended: true })
+        {
+            var locKey =
+                loaded.Tenant.SuspensionType == "Canceled"
+                    ? "auth.tenantCanceled"
+                    : "auth.tenantSuspended";
+            await _auditService.LogLoginAttemptAsync(
+                auditUsername,
+                false,
+                true,
+                "Tenant suspended (passkey)",
+                ct
+            );
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
+        }
+
+        return null;
+    }
+
     /// <summary>
     /// Enforces hybrid MFA policy (AAL2+ passkeys satisfy MFA), primes caches, issues session tokens.
     /// </summary>
@@ -26,38 +87,16 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         Identity.Domain.Entities.Admin admin,
         bool mfaSatisfied,
         VerifyPasskeyAuthenticationCommand request,
-        CancellationToken ct
+        CancellationToken ct,
+        Identity.Domain.Entities.Admin? adminWithRoles = null
     )
     {
-        Identity.Domain.Entities.Admin? adminWithRoles = null;
-        if (admin.TenantId.HasValue)
+        if (admin.TenantId.HasValue && adminWithRoles is null)
         {
-            adminWithRoles = await _adminRepository.GetWithRolesAsync(admin.Id, ct);
-            if (adminWithRoles is null)
-            {
-                _logger.LogWarning(
-                    "Passkey authentication token issuance failed: admin {AdminId} with roles not found.",
-                    admin.Id
-                );
-                return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
-            }
-
-            if (adminWithRoles.Tenant is { IsActive: false } or { IsDeleted: true })
-            {
-                return Error.Unauthorized(
-                    ErrorCodes.AccountDeactivated,
-                    _l["auth.tenantSuspended"]
-                );
-            }
-
-            if (adminWithRoles.Tenant is { IsSuspended: true })
-            {
-                var locKey =
-                    adminWithRoles.Tenant.SuspensionType == "Canceled"
-                        ? "auth.tenantCanceled"
-                        : "auth.tenantSuspended";
-                return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
-            }
+            var tenantCheck = await ResolveAndValidatePasskeyTenantHealthAsync(admin, ct);
+            if (tenantCheck.IsFailure)
+                return tenantCheck.Error;
+            adminWithRoles = tenantCheck.Value;
         }
 
         if (_sessionIssuerService is not null)
@@ -137,18 +176,11 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
-        if (adminWithRoles.Tenant is { IsActive: false } or { IsDeleted: true })
+        if (adminWithRoles.Tenant is not null)
         {
-            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
-        }
-
-        if (adminWithRoles.Tenant is { IsSuspended: true })
-        {
-            var locKey =
-                adminWithRoles.Tenant.SuspensionType == "Canceled"
-                    ? "auth.tenantCanceled"
-                    : "auth.tenantSuspended";
-            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
+            var tenantError = await ValidateTenantRecordAsync(adminWithRoles, admin.Username, ct);
+            if (tenantError is not null)
+                return tenantError;
         }
 
         var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);

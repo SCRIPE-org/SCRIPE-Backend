@@ -50,7 +50,8 @@
     "internalRollbackForbidden": "Internal company workspaces cannot be rolled back.",
     "internalPermissionsProtected": "Internal company workspace permissions are managed by the platform internal edition and cannot be overwritten directly.",
     "internalDomainProtected": "Primary and auto-generated domains of an internal company workspace cannot be removed.",
-    "internalLocaleImmutable": "Country code and time zone of an internal company workspace are fixed and cannot be modified."
+    "internalLocaleImmutable": "Country code and time zone of an internal company workspace are fixed and cannot be modified.",
+    "require2FaFeatureDisabled": "Two-factor authentication enforcement cannot be enabled because the Identity.2FA.Enabled feature is disabled for this workspace."
   },
   "menu": {
     "systemSlugImmutable": "The slug of a built-in system menu item cannot be modified.",

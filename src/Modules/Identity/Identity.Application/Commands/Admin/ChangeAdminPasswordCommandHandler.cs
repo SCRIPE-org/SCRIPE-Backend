@@ -7,6 +7,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using AdminEntity = Identity.Domain.Entities.Admin;
 
@@ -39,6 +40,7 @@ public sealed partial class ChangeAdminPasswordCommandHandler
     private readonly ISessionIssuerService? _sessionIssuerService;
     private readonly ISecurityPolicyService? _securityPolicyService;
     private readonly IDistributedLock? _distributedLock;
+    private readonly IDistributedCache? _distributedCache;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ChangeAdminPasswordCommandHandler"/> class.
@@ -62,7 +64,8 @@ public sealed partial class ChangeAdminPasswordCommandHandler
         IPasswordMutationService? passwordMutationService = null,
         ISessionIssuerService? sessionIssuerService = null,
         ISecurityPolicyService? securityPolicyService = null,
-        IDistributedLock? distributedLock = null
+        IDistributedLock? distributedLock = null,
+        IDistributedCache? distributedCache = null
     )
     {
         _adminRepository = adminRepository;
@@ -84,6 +87,7 @@ public sealed partial class ChangeAdminPasswordCommandHandler
         _sessionIssuerService = sessionIssuerService;
         _securityPolicyService = securityPolicyService;
         _distributedLock = distributedLock;
+        _distributedCache = distributedCache;
     }
 
     /// <inheritdoc />
@@ -214,17 +218,22 @@ public sealed partial class ChangeAdminPasswordCommandHandler
         if (string.IsNullOrEmpty(code))
             return Error.Validation(ErrorCodes.TwoFactorCodeRequired, _l["twoFactor.codeRequired"]);
 
-        if (admin.VerifyTotpCode(code, _tfaService.VerifyCode))
-        {
-            if (!admin.CheckAndTrackTotpReplay(code, _tfaService.HashCode))
-            {
-                return Error.Validation(
-                    ErrorCodes.TwoFactorCodeAlreadyUsed,
-                    _l["twoFactor.codeAlreadyUsed"]
-                );
-            }
-
+        var totpStatus = await TotpVerificationGuard.VerifyAndTrackAdminTotpAsync(
+            admin,
+            code,
+            _tfaService,
+            _distributedCache,
+            ct
+        );
+        if (totpStatus == TotpVerificationStatus.Valid)
             return null;
+
+        if (totpStatus == TotpVerificationStatus.Replayed)
+        {
+            return Error.Validation(
+                ErrorCodes.TwoFactorCodeAlreadyUsed,
+                _l["twoFactor.codeAlreadyUsed"]
+            );
         }
 
         if (admin.VerifyAndConsumeBackupCode(code, _tfaService.HashBackupCode))

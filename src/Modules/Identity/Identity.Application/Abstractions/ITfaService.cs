@@ -17,6 +17,12 @@ public interface ITfaService
     bool VerifyCode(string secret, string code);
 
     /// <summary>
+    /// Verifies a TOTP code against the secret and outputs the matched 30-second UNIX time-step
+    /// for monotonic cross-request replay protection.
+    /// </summary>
+    bool VerifyCodeWithStep(string secret, string code, out long matchedStep);
+
+    /// <summary>
     /// Generates backup codes for account recovery.
     /// </summary>
     List<string> GenerateBackupCodes(int count = 10);

@@ -105,6 +105,23 @@ public sealed class SecurityPolicyService : ISecurityPolicyService
 
             if (_featureChecker is not NoOpFeatureChecker)
             {
+                if (require2Fa)
+                {
+                    var twoFaFeatureEnabled = await _featureChecker.IsEnabledAsync(
+                        tenantId.Value,
+                        "Identity.2FA.Enabled",
+                        ct
+                    );
+                    if (!twoFaFeatureEnabled)
+                    {
+                        _logger.LogWarning(
+                            "Tenant {TenantId} has persisted Require2FA=true while Identity.2FA.Enabled is disabled; evaluating Require2FA as false.",
+                            tenantId.Value
+                        );
+                        require2Fa = false;
+                    }
+                }
+
                 var featureRequire2Fa = await _featureChecker.IsEnabledAsync(
                     tenantId.Value,
                     "Identity.Require2FA",

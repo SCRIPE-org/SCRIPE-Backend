@@ -72,6 +72,22 @@ public sealed class BiometricSudoVerifyHandler
         if (!adminId.HasValue)
             return Error.Unauthorized(ErrorCodes.Unauthorized, "Authentication required");
 
+        if (!_currentUser.IsAdmin)
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Administrator authentication is required for biometric Sudo verification."
+            );
+        }
+
+        if (_currentUser.IsImpersonating)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                "Biometric Sudo verification is forbidden while impersonating another administrator."
+            );
+        }
+
         var lockoutResult = await _sudoService.EnsureNotLockedOutAsync(adminId.Value, ct);
         if (lockoutResult.IsFailure)
             return lockoutResult.Error;
