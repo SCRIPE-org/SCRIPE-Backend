@@ -82,17 +82,20 @@ public sealed class BeginPasskeyAuthenticationHandler
             Guid? tenantId = null;
             if (!string.IsNullOrWhiteSpace(request.TenantId))
             {
-                if (Guid.TryParse(request.TenantId, out var parsed))
+                if (_idEncryption is null)
                 {
-                    tenantId = parsed;
+                    return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID.");
                 }
-                else if (_idEncryption is not null)
+
+                tenantId = _idEncryption.TryDecrypt(request.TenantId);
+                if (tenantId is null)
                 {
-                    tenantId = _idEncryption.TryDecrypt(request.TenantId);
-                    if (tenantId is null)
-                    {
-                        return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID.");
-                    }
+                    return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID.");
+                }
+
+                if (tenantId == Guid.Empty)
+                {
+                    tenantId = null;
                 }
             }
 

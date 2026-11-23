@@ -74,7 +74,7 @@ public sealed partial class AdminLoginCommandHandler
         var workspaceResults =
             new List<(AdminEntity Admin, bool PwdVerified, bool IsLocked, DateTime? LockedUntil)>();
         var anyChanges = false;
-        var freshlyLockedOut = new List<AdminEntity>();
+        var freshlyLockedOut = new List<(AdminEntity Admin, int LockoutMinutes)>();
 
         foreach (var candidate in allAdmins)
         {
@@ -105,10 +105,11 @@ public sealed partial class AdminLoginCommandHandler
                 // that guard is ever restructured.
                 var wasLockedBefore =
                     candidate.LockoutEnd.HasValue && candidate.LockoutEnd > DateTime.UtcNow;
-                candidate.RecordFailedAttempt(
-                    _securityOptions.MaxFailedAttempts,
-                    _securityOptions.LockoutMinutes
+                var (maxAttempts, lockoutMinutes) = await ResolveEffectiveLockoutAsync(
+                    candidate.TenantId,
+                    ct
                 );
+                candidate.RecordFailedAttempt(maxAttempts, lockoutMinutes);
                 var isLockedAfter =
                     candidate.LockoutEnd.HasValue && candidate.LockoutEnd > DateTime.UtcNow;
                 if (isLockedAfter)
@@ -124,7 +125,7 @@ public sealed partial class AdminLoginCommandHandler
 
                     if (!wasLockedBefore)
                     {
-                        freshlyLockedOut.Add(candidate);
+                        freshlyLockedOut.Add((candidate, lockoutMinutes));
                     }
                 }
                 else
@@ -142,9 +143,9 @@ public sealed partial class AdminLoginCommandHandler
 
         // Alert AFTER the lockout is durable — one workspace can lock out independently of
         // the others matched by this email, so each gets its own alert.
-        foreach (var admin in freshlyLockedOut)
+        foreach (var (admin, lockoutMinutes) in freshlyLockedOut)
         {
-            await SendLockoutAlertAsync(admin, ct);
+            await SendLockoutAlertAsync(admin, lockoutMinutes, ct);
         }
 
         var passwordVerifiedAdmins = workspaceResults

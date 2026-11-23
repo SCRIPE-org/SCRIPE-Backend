@@ -147,43 +147,86 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
             );
         }
 
-        var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
+        string accessToken;
+        string refreshTokenValue;
+        DateTime accessExpiresAt;
+        bool requireMfaEnrollment = false;
+        Identity.Application.DTOs.Admin.AdminResponse? userProfile;
 
-        // Prime the server-side permission cache
-        _permissionCache.PrimeCache(
-            adminId,
-            tokenData.Roles,
-            tokenData.Permissions,
-            tokenData.RestrictedFields,
-            tokenData.PermissionScopes,
-            tokenData.IsSystemProtectedAdmin
-        );
-
-        var accessToken = _jwtService.GenerateAdminToken(
-            adminId,
-            email,
-            tokenData.TenantId,
-            tokenData.HierarchyPath,
-            false // Not must-change-password — fresh signup
-        );
-        var refreshTokenValue = _jwtService.GenerateRefreshToken();
-
-        var refreshToken = new RefreshToken
+        if (_sessionIssuerService is not null)
         {
-            Id = Guid.NewGuid(),
-            AdminId = adminId,
-            Token = refreshTokenValue,
-            CreatedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddDays(7),
-            DeviceInfo = request.DeviceInfo,
-            IpAddress = request.IpAddress,
-        };
+            var session = await _sessionIssuerService.IssueAdminSessionAsync(
+                new AdminSessionIssueRequest(
+                    Admin: superAdminUser,
+                    PreloadedAdminWithRoles: adminWithRoles,
+                    StaySignedIn: false,
+                    DeviceInfo: request.DeviceInfo,
+                    IpAddress: request.IpAddress,
+                    EnforceMfaChallenge: false,
+                    CheckPasswordExpiry: false,
+                    EnforceConcurrentSessionLimit: false,
+                    CommitUnitOfWork: true,
+                    RecordLoginActivity: true,
+                    PolicyTenantIdOverride: tenantId
+                ),
+                ct
+            );
+            if (session.IsFailure)
+                return session.Error;
 
-        await _refreshTokenRepository.AddAsync(refreshToken, ct);
+            accessToken = session.Value.Tokens.AccessToken;
+            refreshTokenValue = session.Value.Tokens.RefreshToken;
+            accessExpiresAt = session.Value.Tokens.ExpiresAt;
+            requireMfaEnrollment = session.Value.Tokens.RequireMfaEnrollment;
+            userProfile = session.Value.Tokens.UserProfile;
+        }
+        else
+        {
+            var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
+            _permissionCache.PrimeCache(
+                adminId,
+                tokenData.Roles,
+                tokenData.Permissions,
+                tokenData.RestrictedFields,
+                tokenData.PermissionScopes,
+                tokenData.IsSystemProtectedAdmin
+            );
 
-        // Update last login
-        superAdminUser.LastLoginAt = DateTime.UtcNow;
-        await _unitOfWork.SaveChangesAsync(ct);
+            accessToken = _jwtService.GenerateAdminToken(
+                adminId,
+                email,
+                tokenData.TenantId,
+                tokenData.HierarchyPath,
+                false
+            );
+            refreshTokenValue = _jwtService.GenerateRefreshToken();
+            var now = DateTime.UtcNow;
+
+            var refreshToken = new RefreshToken
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                Token = refreshTokenValue,
+                CreatedAt = now,
+                ExpiresAt = now.AddHours(24),
+                AbsoluteExpiresAt = now.AddHours(24),
+                DeviceInfo = request.DeviceInfo,
+                IpAddress = request.IpAddress,
+            };
+
+            await _refreshTokenRepository.AddAsync(refreshToken, ct);
+            superAdminUser.LastLoginAt = now;
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            accessExpiresAt = _jwtService.GetAccessTokenExpiresAtUtc(new DateTimeOffset(now, TimeSpan.Zero));
+            if (accessExpiresAt == default)
+            {
+                var minutes = _jwtService.ExpiryMinutes > 0 ? _jwtService.ExpiryMinutes : 30;
+                accessExpiresAt = now.AddMinutes(minutes);
+            }
+
+            userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(adminWithRoles);
+        }
 
         // ── Audit + Welcome Email (fire-and-forget) ──
         _ = _auditService.LogSecurityEventAsync(
@@ -234,47 +277,19 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
             subdomain
         );
 
-        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(
-            adminWithRoles
-        );
-
         return new SelfServiceSignupResult(
             Mode: "active",
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
-            ExpiresAt: DateTime.UtcNow.AddHours(1),
+            ExpiresAt: accessExpiresAt,
             TenantId: _idEncryption.Encrypt(tenantId),
             TenantCode: tenantCode,
             TenantName: request.WorkspaceName.Trim(),
             RedirectUrl: "/",
             UserProfile: userProfile,
             CheckoutUrl: null,
-            SignupRef: null
+            SignupRef: null,
+            RequireMfaEnrollment: requireMfaEnrollment
         );
-    }
-
-    /// <summary>
-    /// Generates a signed, opaque signup reference for the frontend to poll.
-    /// Format: base64url(32 random bytes) + "." + base64url(HMAC-SHA256 signature)
-    /// The HMAC key is from SignupSecurity:HmacKey (falls back to Jwt:Secret).
-    /// </summary>
-    private static string GenerateSignupRef(string email, string hmacKey)
-    {
-        var randomBytes = RandomNumberGenerator.GetBytes(32);
-        var payload = Convert
-            .ToBase64String(randomBytes)
-            .Replace('+', '-')
-            .Replace('/', '_')
-            .TrimEnd('=');
-
-        var keyBytes = Encoding.UTF8.GetBytes(hmacKey);
-        var msgBytes = Encoding.UTF8.GetBytes($"{payload}:{email}");
-        var sig = Convert
-            .ToBase64String(HMACSHA256.HashData(keyBytes, msgBytes))
-            .Replace('+', '-')
-            .Replace('/', '_')
-            .TrimEnd('=');
-
-        return $"{payload}.{sig}";
     }
 }

@@ -67,6 +67,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
     private readonly TenancySettings _tenancySettings;
     private readonly ICacheService? _cache;
     private readonly ITenantDomainRepository? _tenantDomainRepository;
+    private readonly ISessionIssuerService? _sessionIssuerService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RegisterTenantSelfServiceCommandHandler"/> class.
@@ -93,7 +94,8 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         ILogger<RegisterTenantSelfServiceCommandHandler> logger,
         IOptions<TenancySettings> tenancySettings,
         ICacheService? cache = null,
-        ITenantDomainRepository? tenantDomainRepository = null
+        ITenantDomainRepository? tenantDomainRepository = null,
+        ISessionIssuerService? sessionIssuerService = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -118,6 +120,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         _tenancySettings = tenancySettings.Value;
         _cache = cache;
         _tenantDomainRepository = tenantDomainRepository;
+        _sessionIssuerService = sessionIssuerService;
     }
 
     /// <summary>
@@ -240,21 +243,13 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
             );
         }
 
-        // ═══════════════════════════════════════════════════════════════════
-        // Step 3: Hash password (Argon2id)
-        // ═══════════════════════════════════════════════════════════════════
+        // Step 3-4: Hash password & parse name
         var passwordHash = _passwordHasher.Hash(request.Password);
-
-        // ═══════════════════════════════════════════════════════════════════
-        // Step 4: Parse full name
-        // ═══════════════════════════════════════════════════════════════════
         var nameParts = request
             .FullName.Trim()
             .Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
         var firstName = nameParts.Length > 0 ? nameParts[0] : "Admin";
         var lastName = nameParts.Length > 1 ? nameParts[1] : string.Empty;
-
-        // ═══════════════════════════════════════════════════════════════════
         var provisionResult = await ProvisionTenantWorkspaceAsync(
             request,
             email,

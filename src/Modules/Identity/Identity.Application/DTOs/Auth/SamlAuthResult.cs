@@ -18,5 +18,6 @@ public sealed record SamlAuthResult(
     bool Linked = false,
     DateTime? ExpiresAt = null,
     bool MustChangePassword = false,
-    bool StaySignedIn = false
+    bool StaySignedIn = false,
+    bool RequireMfaEnrollment = false
 );

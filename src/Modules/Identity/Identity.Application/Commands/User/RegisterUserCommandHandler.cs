@@ -30,6 +30,7 @@ public sealed class RegisterUserCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
+    private readonly ISessionIssuerService? _sessionIssuerService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RegisterUserCommandHandler"/> class.
@@ -45,7 +46,8 @@ public sealed class RegisterUserCommandHandler
         ITenantQuotaService quotaService,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ISessionIssuerService? sessionIssuerService = null
     )
     {
         _userRepository = userRepository;
@@ -59,6 +61,7 @@ public sealed class RegisterUserCommandHandler
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _l = localizer;
+        _sessionIssuerService = sessionIssuerService;
     }
 
     /// <summary>
@@ -154,20 +157,58 @@ public sealed class RegisterUserCommandHandler
             ct
         );
 
-        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, tenant.Id);
-        var refreshTokenValue = _jwtService.GenerateRefreshToken();
-
-        var refreshToken = new RefreshToken
+        TokenResponse tokenResponse;
+        if (_sessionIssuerService is not null)
         {
-            Id = Guid.NewGuid(),
-            UserId = user.Id,
-            Token = refreshTokenValue,
-            CreatedAt = now,
-            ExpiresAt = now.AddDays(7),
-        };
+            var session = await _sessionIssuerService.IssueUserSessionAsync(
+                new UserSessionIssueRequest(
+                    User: user,
+                    StaySignedIn: false,
+                    EnforceMfaChallenge: false,
+                    IssuedAtUtc: new DateTimeOffset(now, TimeSpan.Zero),
+                    CheckPasswordExpiry: false,
+                    EnforceConcurrentSessionLimit: false,
+                    CommitUnitOfWork: true,
+                    RecordLoginActivity: true
+                ),
+                ct
+            );
+            if (session.IsFailure)
+                return session.Error;
 
-        await _refreshTokenRepository.AddAsync(refreshToken, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+            tokenResponse = session.Value.Tokens;
+        }
+        else
+        {
+            var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, tenant.Id);
+            var refreshTokenValue = _jwtService.GenerateRefreshToken();
+
+            var refreshToken = new RefreshToken
+            {
+                Id = Guid.NewGuid(),
+                UserId = user.Id,
+                Token = refreshTokenValue,
+                CreatedAt = now,
+                ExpiresAt = now.AddHours(24),
+                AbsoluteExpiresAt = now.AddHours(24),
+            };
+
+            await _refreshTokenRepository.AddAsync(refreshToken, ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc(new DateTimeOffset(now, TimeSpan.Zero));
+            if (expiresAt == default)
+            {
+                var minutes = _jwtService.ExpiryMinutes > 0 ? _jwtService.ExpiryMinutes : 30;
+                expiresAt = now.AddMinutes(minutes);
+            }
+
+            tokenResponse = new TokenResponse(
+                AccessToken: accessToken,
+                RefreshToken: refreshTokenValue,
+                ExpiresAt: expiresAt
+            );
+        }
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.Create,
@@ -177,10 +218,6 @@ public sealed class RegisterUserCommandHandler
             ct
         );
 
-        return new TokenResponse(
-            AccessToken: accessToken,
-            RefreshToken: refreshTokenValue,
-            ExpiresAt: now.AddHours(1)
-        );
+        return tokenResponse;
     }
 }

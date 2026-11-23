@@ -32,6 +32,7 @@ internal sealed class PasswordlessSessionIssuer
     private readonly ITwoFactorPendingTicketService _twoFactorTickets;
     private readonly ILocalizer _l;
     private readonly ISubscriptionStatusProvider? _subscriptionStatusProvider;
+    private readonly ISessionIssuerService? _sessionIssuerService;
 
     /// <summary>Creates a new issuer bound to the calling handler's dependencies.</summary>
     public PasswordlessSessionIssuer(
@@ -44,7 +45,8 @@ internal sealed class PasswordlessSessionIssuer
         IMapper mapper,
         ITwoFactorPendingTicketService twoFactorTickets,
         ILocalizer localizer,
-        ISubscriptionStatusProvider? subscriptionStatusProvider = null
+        ISubscriptionStatusProvider? subscriptionStatusProvider = null,
+        ISessionIssuerService? sessionIssuerService = null
     )
     {
         _adminRepository = adminRepository;
@@ -57,6 +59,7 @@ internal sealed class PasswordlessSessionIssuer
         _twoFactorTickets = twoFactorTickets;
         _l = localizer;
         _subscriptionStatusProvider = subscriptionStatusProvider;
+        _sessionIssuerService = sessionIssuerService;
     }
 
     /// <summary>
@@ -80,6 +83,29 @@ internal sealed class PasswordlessSessionIssuer
         AdminEntity? preloadedAdminWithRoles = null
     )
     {
+        if (_sessionIssuerService is not null)
+        {
+            var issued = await _sessionIssuerService.IssueAdminSessionAsync(
+                new AdminSessionIssueRequest(
+                    Admin: admin,
+                    PreloadedAdminWithRoles: preloadedAdminWithRoles,
+                    StaySignedIn: staySignedIn,
+                    DeviceInfo: deviceInfo,
+                    IpAddress: ipAddress,
+                    EnforceMfaChallenge: !secondFactorSatisfied,
+                    MfaSatisfied: secondFactorSatisfied,
+                    TwoFactorSource: twoFactorSource,
+                    CheckPasswordExpiry: true,
+                    RecordLoginActivity: true,
+                    DefaultRedirectPath: "/"
+                ),
+                ct
+            );
+            return issued.IsFailure
+                ? Result.Failure<TokenResponse>(issued.Error)
+                : Result.Success(issued.Value.Tokens);
+        }
+
         // SF-2: a passwordless primary factor never replaces the SCRIPE second factor.
         if (
             !secondFactorSatisfied
@@ -121,6 +147,7 @@ internal sealed class PasswordlessSessionIssuer
 
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
         var now = DateTime.UtcNow;
+        var refreshExpiry = staySignedIn ? now.AddDays(7) : now.AddHours(24);
 
         await _refreshTokenRepository.AddAsync(
             new RefreshToken
@@ -129,7 +156,8 @@ internal sealed class PasswordlessSessionIssuer
                 AdminId = admin.Id,
                 Token = refreshTokenValue,
                 CreatedAt = now,
-                ExpiresAt = staySignedIn ? now.AddDays(7) : now.AddHours(24),
+                ExpiresAt = refreshExpiry,
+                AbsoluteExpiresAt = refreshExpiry,
                 StaySignedIn = staySignedIn,
                 DeviceInfo = deviceInfo,
                 IpAddress = ipAddress,
@@ -165,7 +193,7 @@ internal sealed class PasswordlessSessionIssuer
         return new TokenResponse(
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
-            ExpiresAt: now.AddHours(1),
+            ExpiresAt: JwtExpiryHelper.ComputeAccessExpiresAtUtc(_jwtService, now),
             StaySignedIn: staySignedIn,
             MustChangePassword: admin.MustChangePassword,
             SubscriptionStatus: subscriptionStatus,

@@ -34,6 +34,10 @@ public sealed partial class Verify2FACommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ITwoFactorPendingTicketService _pendingTickets;
+    private readonly ISessionIssuerService? _sessionIssuerService;
+    private readonly ISecurityPolicyService? _securityPolicyService;
+    private readonly IEmailSender? _emailSender;
+    private readonly IDistributedLock? _distributedLock;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Verify2FACommandHandler"/> class.
@@ -53,7 +57,11 @@ public sealed partial class Verify2FACommandHandler
         IMapper mapper,
         IIdEncryptionService idEncryption,
         ISubscriptionStatusProvider subscriptionStatusProvider,
-        ITwoFactorPendingTicketService pendingTickets
+        ITwoFactorPendingTicketService pendingTickets,
+        ISessionIssuerService? sessionIssuerService = null,
+        ISecurityPolicyService? securityPolicyService = null,
+        IEmailSender? emailSender = null,
+        IDistributedLock? distributedLock = null
     )
     {
         _adminRepository = adminRepository;
@@ -71,6 +79,10 @@ public sealed partial class Verify2FACommandHandler
         _idEncryption = idEncryption;
         _subscriptionStatusProvider = subscriptionStatusProvider;
         _pendingTickets = pendingTickets;
+        _sessionIssuerService = sessionIssuerService;
+        _securityPolicyService = securityPolicyService;
+        _emailSender = emailSender;
+        _distributedLock = distributedLock;
     }
 
     /// <summary>
@@ -89,7 +101,25 @@ public sealed partial class Verify2FACommandHandler
         if (admin is null)
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
 
-        var eligibilityError = ValidateAdminEligibility(admin);
+        await using var attemptLock = await TwoFactorAttemptLockHelper.AcquireAsync(
+            "admin",
+            admin.Id,
+            _distributedLock,
+            ct
+        );
+        var freshAdmin = await _adminRepository.GetByIdIgnoreFiltersAsync(admin.Id, ct);
+        if (freshAdmin is not null && !ReferenceEquals(freshAdmin, admin))
+        {
+            admin.IsTwoFactorEnabled = freshAdmin.IsTwoFactorEnabled;
+            admin.TwoFactorSecret = freshAdmin.TwoFactorSecret;
+            admin.BackupCodesJson = freshAdmin.BackupCodesJson;
+            admin.LastTwoFactorCodeUsed = freshAdmin.LastTwoFactorCodeUsed;
+            admin.LastTwoFactorCodeUsedAt = freshAdmin.LastTwoFactorCodeUsedAt;
+            admin.FailedLoginAttempts = freshAdmin.FailedLoginAttempts;
+            admin.LockoutEnd = freshAdmin.LockoutEnd;
+        }
+
+        var eligibilityError = await ValidateAdminEligibilityAsync(admin, ct);
         if (eligibilityError is not null)
             return eligibilityError;
 
@@ -98,11 +128,7 @@ public sealed partial class Verify2FACommandHandler
             && !_passwordHasher.Verify(request.Password!, admin.PasswordHash)
         )
         {
-            admin.RecordFailedAttempt(
-                _securityOptions.MaxFailedAttempts,
-                _securityOptions.LockoutMinutes
-            );
-            await _unitOfWork.SaveChangesAsync(ct);
+            await RecordFailed2FAAttemptAsync(admin, "Invalid password during 2FA", ct);
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
@@ -127,6 +153,41 @@ public sealed partial class Verify2FACommandHandler
         var staySignedIn = resolved.IsPendingPath
             ? resolved.Ticket!.StaySignedIn
             : request.StaySignedIn;
+
+        if (_sessionIssuerService is not null)
+        {
+            var session = await _sessionIssuerService.IssueAdminSessionAsync(
+                new AdminSessionIssueRequest(
+                    Admin: admin,
+                    StaySignedIn: staySignedIn,
+                    EnforceMfaChallenge: false,
+                    TrustIdpMfa: true,
+                    MfaSatisfied: true,
+                    CheckPasswordExpiry: true,
+                    EnforceConcurrentSessionLimit: true,
+                    CommitUnitOfWork: true,
+                    RecordLoginActivity: true
+                ),
+                ct
+            );
+            if (session.IsFailure)
+                return session.Error;
+
+            await _auditService.LogLoginAttemptAsync(admin.Username, true, true, null, ct);
+            var issued = session.Value.Tokens;
+            return new Verify2FAResult(
+                AccessToken: issued.AccessToken,
+                RefreshToken: issued.RefreshToken,
+                ExpiresAt: issued.ExpiresAt,
+                UserProfile: issued.UserProfile,
+                MustChangePassword: issued.MustChangePassword,
+                SubscriptionStatus: issued.SubscriptionStatus,
+                GracePhase: issued.GracePhase,
+                EditionName: issued.EditionName,
+                StaySignedIn: issued.StaySignedIn,
+                RequireMfaEnrollment: issued.RequireMfaEnrollment
+            );
+        }
 
         var adminWithRoles = await _adminRepository.GetWithRolesAsync(admin.Id, ct);
         if (adminWithRoles is null)
@@ -160,6 +221,7 @@ public sealed partial class Verify2FACommandHandler
                 Token = refreshTokenValue,
                 CreatedAt = now,
                 ExpiresAt = staySignedIn ? now.AddDays(7) : now.AddHours(24),
+                AbsoluteExpiresAt = staySignedIn ? now.AddDays(30) : now.AddHours(24),
                 StaySignedIn = staySignedIn,
             },
             ct
@@ -192,10 +254,17 @@ public sealed partial class Verify2FACommandHandler
             }
         }
 
+        var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc(new DateTimeOffset(now, TimeSpan.Zero));
+        if (expiresAt == default)
+        {
+            var minutes = _jwtService.ExpiryMinutes > 0 ? _jwtService.ExpiryMinutes : 30;
+            expiresAt = now.AddMinutes(minutes);
+        }
+
         return new Verify2FAResult(
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
-            ExpiresAt: now.AddHours(1),
+            ExpiresAt: expiresAt,
             UserProfile: userProfile,
             MustChangePassword: admin.MustChangePassword,
             SubscriptionStatus: subscriptionStatus,

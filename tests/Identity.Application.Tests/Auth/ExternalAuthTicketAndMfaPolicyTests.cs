@@ -179,6 +179,7 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
             Email = "alice@acme.org",
             PasswordHash = "unused-on-pending-path",
             IsActive = true,
+            IsAccountActivated = true,
             IsTwoFactorEnabled = true,
             TwoFactorSecret = "JBSWY3DPEHPK3PXP",
             Tenant = new Tenant

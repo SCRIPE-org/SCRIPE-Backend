@@ -214,7 +214,8 @@ public sealed partial class Fido2PasskeyService
             CredentialId: result.CredentialId,
             NewSignCount: result.SignCount,
             UserHandle: userHandle,
-            IsBackedUp: result.IsBackedUp
+            IsBackedUp: result.IsBackedUp,
+            UserVerified: parsedAuthData.UserPresent && parsedAuthData.UserVerified
         );
     }
 }

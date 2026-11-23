@@ -48,6 +48,7 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly IAuditService? _auditService;
     private readonly PasswordlessSessionIssuer _sessionIssuer;
 
     /// <summary>
@@ -64,12 +65,15 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
         ILocalizer localizer,
         IMapper mapper,
         ITwoFactorPendingTicketService twoFactorTickets,
-        ISubscriptionStatusProvider? subscriptionStatusProvider = null
+        ISubscriptionStatusProvider? subscriptionStatusProvider = null,
+        ISessionIssuerService? sessionIssuerService = null,
+        IAuditService? auditService = null
     )
     {
         _adminRepository = adminRepository;
         _idEncryption = idEncryption;
         _l = localizer;
+        _auditService = auditService;
         _sessionIssuer = new PasswordlessSessionIssuer(
             adminRepository,
             refreshTokenRepository,
@@ -80,7 +84,8 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
             mapper,
             twoFactorTickets,
             localizer,
-            subscriptionStatusProvider
+            subscriptionStatusProvider,
+            sessionIssuerService
         );
     }
 

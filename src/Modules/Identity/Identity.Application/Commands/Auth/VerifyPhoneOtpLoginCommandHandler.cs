@@ -68,7 +68,8 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
         ILocalizer localizer,
         ILogger<VerifyPhoneOtpLoginCommandHandler> logger,
         IIdEncryptionService idEncryption,
-        ITwoFactorPendingTicketService twoFactorTickets
+        ITwoFactorPendingTicketService twoFactorTickets,
+        ISessionIssuerService? sessionIssuerService = null
     )
     {
         _adminRepository = adminRepository;
@@ -88,7 +89,8 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
             mapper,
             twoFactorTickets,
             localizer,
-            subscriptionStatusProvider
+            subscriptionStatusProvider,
+            sessionIssuerService
         );
     }
 
@@ -232,7 +234,7 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
             StaySignedIn: request.StaySignedIn,
             RequiresWorkspaceSelection: true,
             AvailableWorkspaces: workspaces,
-            DefaultRedirectPath: "/hub"
+            DefaultRedirectPath: "/"
         );
     }
 

@@ -37,6 +37,8 @@ public sealed partial class ForceChangePasswordCommandHandler
     private readonly IAccountRevocationCache? _accountRevocationCache;
     private readonly ISecurityPolicyService? _securityPolicyService;
     private readonly IAdminPasskeyRepository? _adminPasskeyRepository;
+    private readonly IPasswordMutationService? _passwordMutationService;
+    private readonly ISessionIssuerService? _sessionIssuerService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ForceChangePasswordCommandHandler"/> class.
@@ -58,7 +60,9 @@ public sealed partial class ForceChangePasswordCommandHandler
         ILogger<ForceChangePasswordCommandHandler> logger,
         IAccountRevocationCache? accountRevocationCache = null,
         ISecurityPolicyService? securityPolicyService = null,
-        IAdminPasskeyRepository? adminPasskeyRepository = null
+        IAdminPasskeyRepository? adminPasskeyRepository = null,
+        IPasswordMutationService? passwordMutationService = null,
+        ISessionIssuerService? sessionIssuerService = null
     )
     {
         _currentUser = currentUser;
@@ -78,6 +82,8 @@ public sealed partial class ForceChangePasswordCommandHandler
         _accountRevocationCache = accountRevocationCache;
         _securityPolicyService = securityPolicyService;
         _adminPasskeyRepository = adminPasskeyRepository;
+        _passwordMutationService = passwordMutationService;
+        _sessionIssuerService = sessionIssuerService;
     }
 
     /// <summary>
@@ -177,22 +183,31 @@ public sealed partial class ForceChangePasswordCommandHandler
             admin.TenantId
             ?? adminWithRoles.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
-        var passwordResult = await _passwordValidator.ValidateAsync(
-            request.NewPassword,
-            policyTenantId,
-            ct
-        );
-        if (passwordResult.IsFailure)
+        if (_passwordMutationService is null)
         {
-            return passwordResult.Error;
+            var passwordResult = await _passwordValidator.ValidateAsync(
+                request.NewPassword,
+                policyTenantId,
+                ct
+            );
+            if (passwordResult.IsFailure)
+            {
+                return passwordResult.Error;
+            }
+
+            admin.PasswordHash = _passwordHasher.Hash(request.NewPassword);
+            admin.PasswordLastChanged = DateTime.UtcNow;
+            admin.MustChangePassword = false;
+            admin.FailedLoginAttempts = 0;
+            admin.LockoutEnd = null;
         }
 
-        admin.PasswordHash = _passwordHasher.Hash(request.NewPassword);
-        admin.PasswordLastChanged = DateTime.UtcNow;
-        admin.MustChangePassword = false;
-        admin.FailedLoginAttempts = 0;
-        admin.LockoutEnd = null;
-
-        return await RotateSessionAndIssueTokensAsync(admin, adminWithRoles, request, ct);
+        return await RotateSessionAndIssueTokensAsync(
+            admin,
+            adminWithRoles,
+            policyTenantId,
+            request,
+            ct
+        );
     }
 }

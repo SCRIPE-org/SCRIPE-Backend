@@ -118,15 +118,12 @@ public sealed partial class AdminLoginCommandHandler
 
         if (!isPasswordValid)
         {
-            // Same before/after LockoutEnd comparison as the cross-tenant discovery loop:
-            // this call site is also only reached when the admin was not already locked
-            // (the check above returns early otherwise), so wasLockedBefore is always false
-            // in practice — kept explicit rather than assumed.
-            var wasLockedBefore = admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow;
-            admin.RecordFailedAttempt(
-                _securityOptions.MaxFailedAttempts,
-                _securityOptions.LockoutMinutes
+            var (maxAttempts, lockoutMinutes) = await ResolveEffectiveLockoutAsync(
+                admin.TenantId,
+                ct
             );
+            var wasLockedBefore = admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow;
+            admin.RecordFailedAttempt(maxAttempts, lockoutMinutes);
             var wasLocked = admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow;
             if (wasLocked)
             {
@@ -147,15 +144,67 @@ public sealed partial class AdminLoginCommandHandler
 
             if (wasLocked && !wasLockedBefore)
             {
-                await SendLockoutAlertAsync(admin, ct);
+                await SendLockoutAlertAsync(admin, lockoutMinutes, ct);
             }
 
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
+        if (_sessionIssuerService is not null)
+        {
+            var issued = await _sessionIssuerService.IssueAdminSessionAsync(
+                new AdminSessionIssueRequest(
+                    Admin: admin,
+                    StaySignedIn: request.StaySignedIn,
+                    DeviceInfo: request.DeviceInfo,
+                    IpAddress: request.IpAddress,
+                    EnforceMfaChallenge: true,
+                    TwoFactorSource: "login",
+                    CheckPasswordExpiry: true,
+                    EnforceConcurrentSessionLimit: true,
+                    CommitUnitOfWork: true,
+                    RecordLoginActivity: true
+                ),
+                ct
+            );
+            if (issued.IsFailure)
+                return issued.Error;
+
+            if (!issued.Value.UsedPendingTicketChallenge)
+            {
+                _ = _auditService
+                    .LogLoginAttemptAsync(request.Identifier, true, true, null, CancellationToken.None)
+                    .ContinueWith(
+                        t =>
+                            _logger.LogWarning(
+                                t.Exception,
+                                "Audit log failed for login: {Identifier}",
+                                request.Identifier
+                            ),
+                        TaskContinuationOptions.OnlyOnFaulted
+                    );
+            }
+
+            return issued.Value.Tokens;
+        }
+
+        // Check 2FA BEFORE persisting password expiry so stage order remains Credentials -> 2FA -> MustChangePassword.
+        if (admin.IsTwoFactorEnabled)
+        {
+            var pendingToken = _twoFactorTickets is not null
+                ? await _twoFactorTickets.IssueAsync(admin.Id, "login", request.StaySignedIn, ct)
+                : null;
+            return new TokenResponse(
+                AccessToken: string.Empty,
+                RefreshToken: string.Empty,
+                ExpiresAt: DateTime.MinValue,
+                Requires2FA: true,
+                StaySignedIn: request.StaySignedIn,
+                TwoFactorPendingToken: pendingToken
+            );
+        }
+
         // ── Password expiry check ────────────────────────────────────────────────
-        // Platform admins (TenantId = null) are exempt — they use system-level
-        // password policies configured elsewhere. Expiry only applies to tenant admins.
         if (admin.TenantId.HasValue)
         {
             var isExpired = await _tenantPasswordValidator.IsPasswordExpiredAsync(
@@ -165,8 +214,6 @@ public sealed partial class AdminLoginCommandHandler
             );
             if (isExpired && !admin.MustChangePassword)
             {
-                // Mark expired so downstream consumers see it — no need for a separate code path;
-                // the existing MustChangePassword flow handles the redirect to /change-password.
                 admin.MustChangePassword = true;
                 await _unitOfWork.SaveChangesAsync(ct);
                 await _auditService.LogSecurityEventAsync(
@@ -175,18 +222,6 @@ public sealed partial class AdminLoginCommandHandler
                     ct
                 );
             }
-        }
-
-        // Check if 2FA is enabled — return challenge instead of tokens
-        if (admin.IsTwoFactorEnabled)
-        {
-            return new TokenResponse(
-                AccessToken: string.Empty,
-                RefreshToken: string.Empty,
-                ExpiresAt: DateTime.MinValue,
-                Requires2FA: true,
-                StaySignedIn: request.StaySignedIn
-            );
         }
 
         // Load admin with full role/permission graph for token generation

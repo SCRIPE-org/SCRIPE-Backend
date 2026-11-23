@@ -32,6 +32,8 @@ public sealed partial class ProcessOidcCallbackCommandHandler
     private readonly ICacheService _cache;
     private readonly ILocalizer _l;
     private readonly ITwoFactorPendingTicketService? _twoFactorTickets;
+    private readonly ISessionIssuerService? _sessionIssuerService;
+    private readonly IAuditService? _auditService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="ProcessOidcCallbackCommandHandler"/>.
@@ -48,7 +50,9 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         IIdEncryptionService idEncryption,
         ICacheService cache,
         ILocalizer localizer,
-        ITwoFactorPendingTicketService? twoFactorTickets = null
+        ITwoFactorPendingTicketService? twoFactorTickets = null,
+        ISessionIssuerService? sessionIssuerService = null,
+        IAuditService? auditService = null
     )
     {
         _oidcClientService = oidcClientService;
@@ -63,6 +67,8 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         _cache = cache;
         _l = localizer;
         _twoFactorTickets = twoFactorTickets;
+        _sessionIssuerService = sessionIssuerService;
+        _auditService = auditService;
     }
 
     /// <summary>

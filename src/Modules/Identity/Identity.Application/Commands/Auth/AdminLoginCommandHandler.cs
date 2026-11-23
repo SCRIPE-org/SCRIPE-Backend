@@ -60,6 +60,9 @@ public sealed partial class AdminLoginCommandHandler
     private readonly ILogger<AdminLoginCommandHandler> _logger;
     private readonly IEmailSender _emailSender;
     private readonly IAccountSetupService _accountSetupService;
+    private readonly ISessionIssuerService? _sessionIssuerService;
+    private readonly ISecurityPolicyService? _securityPolicyService;
+    private readonly ITwoFactorPendingTicketService? _twoFactorTickets;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AdminLoginCommandHandler"/> class.
@@ -84,7 +87,10 @@ public sealed partial class AdminLoginCommandHandler
         IMapper mapper,
         ILogger<AdminLoginCommandHandler> logger,
         IEmailSender emailSender,
-        IAccountSetupService accountSetupService
+        IAccountSetupService accountSetupService,
+        ISessionIssuerService? sessionIssuerService = null,
+        ISecurityPolicyService? securityPolicyService = null,
+        ITwoFactorPendingTicketService? twoFactorTickets = null
     )
     {
         _adminRepository = adminRepository;
@@ -107,6 +113,9 @@ public sealed partial class AdminLoginCommandHandler
         _logger = logger;
         _emailSender = emailSender;
         _accountSetupService = accountSetupService;
+        _sessionIssuerService = sessionIssuerService;
+        _securityPolicyService = securityPolicyService;
+        _twoFactorTickets = twoFactorTickets;
     }
 
     /// <summary>
@@ -121,6 +130,14 @@ public sealed partial class AdminLoginCommandHandler
         if (!string.IsNullOrWhiteSpace(request.TenantId))
         {
             requestedTenantId = _idEncryption.TryDecrypt(request.TenantId);
+            if (!requestedTenantId.HasValue)
+            {
+                return Error.Validation(
+                    ErrorCodes.InvalidId,
+                    _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+                );
+            }
+
             if (requestedTenantId == Guid.Empty)
                 requestedTenantId = null;
         }

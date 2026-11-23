@@ -39,6 +39,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdentityProviderRepository _idpRepository;
     private readonly ILocalizer _l;
+    private readonly ISessionIssuerService? _sessionIssuerService;
+    private readonly IAuditService? _auditService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AuthenticateExternalSamlUserCommandHandler"/> class.
@@ -53,7 +55,9 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         ITwoFactorPendingTicketService twoFactorTickets,
         IIdentityUnitOfWork unitOfWork,
         IIdentityProviderRepository idpRepository,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ISessionIssuerService? sessionIssuerService = null,
+        IAuditService? auditService = null
     )
     {
         _externalLoginRepository = externalLoginRepository;
@@ -66,6 +70,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         _unitOfWork = unitOfWork;
         _idpRepository = idpRepository;
         _l = localizer;
+        _sessionIssuerService = sessionIssuerService;
+        _auditService = auditService;
     }
 
     /// <summary>

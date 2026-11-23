@@ -185,6 +185,7 @@ public sealed partial class SamlClientController : ControllerBase
                 ExpiresAt = result.ExpiresAt,
                 MustChangePassword = result.MustChangePassword,
                 StaySignedIn = result.StaySignedIn,
+                RequireMfaEnrollment = result.RequireMfaEnrollment,
             },
             SamlLoginCodeLifetime,
             ct
@@ -232,6 +233,7 @@ public sealed partial class SamlClientController : ControllerBase
                 twoFactorPendingToken = authResult.TwoFactorPendingToken,
                 mustChangePassword = authResult.MustChangePassword,
                 staySignedIn = authResult.StaySignedIn,
+                requireMfaEnrollment = authResult.RequireMfaEnrollment,
             }
         );
     }

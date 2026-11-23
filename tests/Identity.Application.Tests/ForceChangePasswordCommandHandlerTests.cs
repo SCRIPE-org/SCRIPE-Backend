@@ -45,11 +45,11 @@ public sealed class ForceChangePasswordCommandHandlerTests
         _localizer[Arg.Any<string>()].Returns(ci => (string)ci[0]);
         _unitOfWork
             .ExecuteInTransactionAsync(
-                Arg.Any<Func<CancellationToken, Task<bool>>>(),
+                Arg.Any<Func<CancellationToken, Task<Result>>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(call =>
-                call.Arg<Func<CancellationToken, Task<bool>>>()(call.Arg<CancellationToken>())
+                call.Arg<Func<CancellationToken, Task<Result>>>()(call.Arg<CancellationToken>())
             );
         _passwordValidator
             .ValidateAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())

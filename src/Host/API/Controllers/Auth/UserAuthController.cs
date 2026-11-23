@@ -46,7 +46,8 @@ public sealed partial class UserAuthController : ControllerBase
             request.Username,
             request.Password,
             request.DeviceInfo,
-            HttpContext.Connection.RemoteIpAddress?.ToString()
+            HttpContext.Connection.RemoteIpAddress?.ToString(),
+            request.StaySignedIn
         );
 
         var result = await _mediator.Send(command);

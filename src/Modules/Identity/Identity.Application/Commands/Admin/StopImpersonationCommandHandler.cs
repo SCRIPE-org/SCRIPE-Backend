@@ -27,6 +27,8 @@ public sealed class StopImpersonationCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
+    private readonly ISessionIssuerService? _sessionIssuerService;
+    private readonly IAccountRevocationCache? _accountRevocationCache;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="StopImpersonationCommandHandler"/> class.
@@ -40,7 +42,9 @@ public sealed class StopImpersonationCommandHandler
         IAdminPermissionCache permissionCache,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ISessionIssuerService? sessionIssuerService = null,
+        IAccountRevocationCache? accountRevocationCache = null
     )
     {
         _adminRepository = adminRepository;
@@ -52,6 +56,8 @@ public sealed class StopImpersonationCommandHandler
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _l = localizer;
+        _sessionIssuerService = sessionIssuerService;
+        _accountRevocationCache = accountRevocationCache;
     }
 
     /// <summary>
@@ -91,6 +97,24 @@ public sealed class StopImpersonationCommandHandler
         }
 
         var impersonatorId = currentToken.ImpersonatorAdminId.Value;
+
+        if (_accountRevocationCache is not null)
+        {
+            var targetRevoked = await _accountRevocationCache.IsTokenRevokedAsync(
+                currentToken.AdminId.Value,
+                currentToken.CreatedAt,
+                ct
+            );
+            var impersonatorRevoked = await _accountRevocationCache.IsTokenRevokedAsync(
+                impersonatorId,
+                currentToken.CreatedAt,
+                ct
+            );
+            if (targetRevoked || impersonatorRevoked)
+            {
+                return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
+            }
+        }
 
         // 2. Load the original admin
         var originalAdmin = await _adminRepository.GetWithRolesAsync(impersonatorId, ct);
@@ -132,24 +156,57 @@ public sealed class StopImpersonationCommandHandler
             tokenData.IsSystemProtectedAdmin
         );
 
-        // 5. Generate new tokens for the original admin
+        // 5. Atomically revoke impersonation token, restore original admin session, and audit
+        if (_sessionIssuerService is not null)
+        {
+            var sessionOutcome = await _unitOfWork.ExecuteInTransactionAsync(
+                async transactionCt =>
+                {
+                    var issued = await _sessionIssuerService.IssueAdminSessionAsync(
+                        new AdminSessionIssueRequest(
+                            Admin: originalAdmin,
+                            PreloadedAdminWithRoles: originalAdmin,
+                            StaySignedIn: currentToken.StaySignedIn,
+                            DeviceInfo: _currentUser.UserAgent ?? "Restored from impersonation",
+                            IpAddress: _currentUser.IpAddress,
+                            ReplaceRefreshToken: currentToken,
+                            ReplaceReason: "Impersonation stopped",
+                            CommitUnitOfWork: false,
+                            RecordLoginActivity: false
+                        ),
+                        transactionCt
+                    );
+                    if (issued.IsFailure)
+                    {
+                        return Result.Failure<TokenResponse>(issued.Error);
+                    }
+
+                    await WriteStopAuditLogAsync(impersonatorId, originalAdmin.Username, transactionCt);
+                    await _unitOfWork.SaveChangesAsync(transactionCt);
+                    return Result.Success(issued.Value.Tokens);
+                },
+                ct
+            );
+            return sessionOutcome;
+        }
+
+        var now = DateTime.UtcNow;
         var accessToken = _jwtService.GenerateAdminToken(
             originalAdmin.Id,
             originalAdmin.Username,
             tokenData.TenantId,
             tokenData.HierarchyPath
         );
-
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
-
         var newRefreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
             AdminId = originalAdmin.Id,
-            ImpersonatorAdminId = null, // Not an impersonation session
+            ImpersonatorAdminId = null,
             Token = refreshTokenValue,
-            CreatedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddDays(7),
+            CreatedAt = now,
+            ExpiresAt = now.AddDays(7),
+            AbsoluteExpiresAt = now.AddDays(7),
             DeviceInfo = _currentUser.UserAgent ?? "Restored from impersonation",
             IpAddress = _currentUser.IpAddress,
         };
@@ -178,30 +235,29 @@ public sealed class StopImpersonationCommandHandler
         if (!rotationSucceeded)
             return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
 
-        // 6. Audit
-        await _auditService.WriteLogAsync(
+        await WriteStopAuditLogAsync(impersonatorId, originalAdmin.Username, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return new TokenResponse(
+            AccessToken: accessToken,
+            RefreshToken: refreshTokenValue,
+            ExpiresAt: JwtExpiryHelper.ComputeAccessExpiresAtUtc(_jwtService, now)
+        );
+    }
+
+    private Task WriteStopAuditLogAsync(Guid impersonatorId, string username, CancellationToken ct) =>
+        _auditService.WriteLogAsync(
             new AuditLog
             {
                 EventType = "StopImpersonation",
                 EntityType = "Admin",
                 EntityId = impersonatorId.ToString(),
-                Metadata =
-                    $"{{ \"details\": \"Admin '{originalAdmin.Username}' restored from impersonation\" }}",
+                Metadata = $"{{ \"details\": \"Admin '{username}' restored from impersonation\" }}",
                 UserId = impersonatorId,
-                Username = originalAdmin.Username,
+                Username = username,
                 IsAdmin = true,
                 Timestamp = DateTime.UtcNow,
             },
             ct
         );
-
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        // 7. Return TokenResponse for CookieAuthMiddleware
-        return new TokenResponse(
-            AccessToken: accessToken,
-            RefreshToken: refreshTokenValue,
-            ExpiresAt: DateTime.UtcNow.AddHours(1)
-        );
-    }
 }

@@ -1,0 +1,183 @@
+using Core.Application.Common;
+using Core.Application.Localization;
+using Identity.Application.Abstractions;
+using Identity.Application.DTOs.Auth;
+using Identity.Domain.Entities;
+
+namespace Identity.Application.Commands.Auth;
+
+/// <summary>
+/// Authoritative session-issuer rotation bridge for <see cref="RefreshTokenCommandHandler"/>.
+/// </summary>
+public sealed partial class RefreshTokenCommandHandler
+{
+    private async Task<Result<TokenResponse>> RotateViaSessionIssuerAsync(
+        RefreshToken token,
+        RefreshTokenCommand request,
+        CancellationToken ct
+    )
+    {
+        if (token.AdminId.HasValue)
+        {
+            var admin = await _adminRepository.GetWithRolesAsync(token.AdminId.Value, ct);
+            if (admin is null)
+                return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
+
+            var targetHealth = ValidateAdminSessionEligibility(admin);
+            if (targetHealth.IsFailure)
+                return targetHealth.Error;
+
+            if (token.ImpersonatorAdminId.HasValue)
+            {
+                var impersonator = await _adminRepository.GetWithRolesAsync(
+                    token.ImpersonatorAdminId.Value,
+                    ct
+                );
+                if (impersonator is null)
+                    return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
+
+                var impersonatorHealth = ValidateAdminSessionEligibility(impersonator);
+                if (impersonatorHealth.IsFailure)
+                    return impersonatorHealth.Error;
+            }
+
+            var session = await _sessionIssuerService!.IssueAdminSessionAsync(
+                new AdminSessionIssueRequest(
+                    Admin: admin,
+                    PreloadedAdminWithRoles: admin,
+                    StaySignedIn: token.StaySignedIn,
+                    DeviceInfo: request.DeviceInfo,
+                    IpAddress: request.IpAddress,
+                    ReplaceRefreshToken: token,
+                    ReplaceReason: "Replaced by new token",
+                    EnforceMfaChallenge: false,
+                    ImpersonatorAdminId: token.ImpersonatorAdminId,
+                    CheckPasswordExpiry: false,
+                    EnforceConcurrentSessionLimit: false,
+                    CommitUnitOfWork: true
+                ),
+                ct
+            );
+            if (session.IsFailure)
+            {
+                if (session.Error.Code == ErrorCodes.SessionRevoked)
+                {
+                    var latestToken = await _refreshTokenRepository.GetByTokenAsync(
+                        request.RefreshToken,
+                        ct
+                    );
+                    if (latestToken?.ReplacedByToken != null)
+                        await RevokeAccountSessionsAsync(latestToken, ct);
+                }
+
+                return session.Error;
+            }
+
+            var response = session.Value.Tokens;
+            if (response.UserProfile is not null && session.Value.AdminTokenData is { } tokenData)
+            {
+                var restrictedFields =
+                    tokenData.RestrictedFields.Count > 0 ? tokenData.RestrictedFields : null;
+                response = response with
+                {
+                    UserProfile = response.UserProfile with
+                    {
+                        Permissions = tokenData.Permissions,
+                        RestrictedFields =
+                            restrictedFields != null && restrictedFields.Count > 0
+                                ? new Dictionary<string, List<string>>(restrictedFields)
+                                : response.UserProfile.RestrictedFields,
+                    },
+                };
+            }
+
+            return response;
+        }
+
+        if (token.UserId.HasValue)
+        {
+            var userResult = await LoadEligibleUserAsync(token.UserId.Value, ct);
+            if (userResult.IsFailure)
+                return userResult.Error;
+
+            var session = await _sessionIssuerService!.IssueUserSessionAsync(
+                new UserSessionIssueRequest(
+                    User: userResult.Value,
+                    StaySignedIn: token.StaySignedIn,
+                    DeviceInfo: request.DeviceInfo,
+                    IpAddress: request.IpAddress,
+                    ReplaceRefreshToken: token,
+                    ReplaceReason: "Replaced by new token",
+                    EnforceMfaChallenge: false,
+                    CheckPasswordExpiry: false,
+                    EnforceConcurrentSessionLimit: false,
+                    CommitUnitOfWork: true
+                ),
+                ct
+            );
+            if (session.IsFailure)
+            {
+                if (session.Error.Code == ErrorCodes.SessionRevoked)
+                {
+                    var latestToken = await _refreshTokenRepository.GetByTokenAsync(
+                        request.RefreshToken,
+                        ct
+                    );
+                    if (latestToken?.ReplacedByToken != null)
+                        await RevokeAccountSessionsAsync(latestToken, ct);
+                }
+
+                return session.Error;
+            }
+
+            return session.Value.Tokens;
+        }
+
+        return Error.Unauthorized(ErrorCodes.SessionInvalidToken, _l["session.invalidToken"]);
+    }
+
+    private async Task<Result<Identity.Domain.Entities.User>> LoadEligibleUserAsync(
+        Guid userId,
+        CancellationToken ct
+    )
+    {
+        var user =
+            await _userRepository.GetByIdIgnoreFiltersAsync(userId, ct)
+            ?? await _userRepository.GetByIdAsync(userId, ct);
+        if (user == null)
+            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"));
+
+        if (!user.IsActive || user.IsDeleted || !user.IsAccountActivated)
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
+
+        if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
+            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
+
+        if (user.Tenant is not null)
+        {
+            if (!user.Tenant.IsActive || user.Tenant.IsDeleted)
+            {
+                return Error.Unauthorized(
+                    ErrorCodes.AccountDeactivated,
+                    _l["auth.tenantDeactivated"]
+                );
+            }
+
+            if (user.Tenant.IsSuspended)
+            {
+                var isCanceled = user.Tenant.SuspensionType == "Canceled";
+                var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
+                return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
+            }
+        }
+        else if (
+            _tenantRepository is not null
+            && !await _tenantRepository.IsActiveTenantAsync(user.TenantId, ct)
+        )
+        {
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
+        }
+
+        return user;
+    }
+}

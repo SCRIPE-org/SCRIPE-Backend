@@ -1,10 +1,10 @@
 using System.Text.Json;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Domain.Entities;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
+using Identity.Domain.Enums;
 using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Auth;
@@ -17,6 +17,7 @@ public sealed partial class ForceChangePasswordCommandHandler
     private async Task<Result<TokenResponse>> RotateSessionAndIssueTokensAsync(
         Identity.Domain.Entities.Admin admin,
         Identity.Domain.Entities.Admin adminWithRoles,
+        Guid? policyTenantId,
         ForceChangePasswordCommand request,
         CancellationToken ct
     )
@@ -25,12 +26,7 @@ public sealed partial class ForceChangePasswordCommandHandler
         if (!string.IsNullOrWhiteSpace(request.RefreshToken))
         {
             var candidate = await _refreshTokenRepository.GetByTokenAsync(request.RefreshToken, ct);
-            if (
-                candidate is not null
-                && candidate.AdminId == admin.Id
-                && candidate.RevokedAt is null
-                && candidate.ExpiresAt > DateTime.UtcNow
-            )
+            if (candidate is not null && candidate.AdminId == admin.Id && candidate.IsActive)
             {
                 existingToken = candidate;
             }
@@ -44,166 +40,170 @@ public sealed partial class ForceChangePasswordCommandHandler
             );
         }
 
-        var revokedAt = _accountRevocationCache is not null
-            ? await _accountRevocationCache.MarkRevokedAsync(admin.Id, ct)
-            : DateTimeOffset.UtcNow;
-
-        var staySignedIn = existingToken?.StaySignedIn ?? false;
-        var newRefreshTokenValue = _jwtService.GenerateRefreshToken();
-        var issuedAtOffset = revokedAt.AddMilliseconds(5);
-        var issuedAt = issuedAtOffset.UtcDateTime;
-        var newRefreshToken = new RefreshToken
+        if (_passwordMutationService is not null && _sessionIssuerService is not null)
         {
-            Id = Guid.NewGuid(),
-            AdminId = admin.Id,
-            ImpersonatorAdminId = null,
-            Token = newRefreshTokenValue,
-            CreatedAt = issuedAt,
-            ExpiresAt = staySignedIn ? issuedAt.AddDays(7) : issuedAt.AddHours(24),
-            StaySignedIn = staySignedIn,
-            DeviceInfo = request.DeviceInfo ?? existingToken?.DeviceInfo,
-            IpAddress = request.IpAddress ?? existingToken?.IpAddress,
-        };
+            return await RotateWithAuthoritativeServicesAsync(
+                admin,
+                adminWithRoles,
+                policyTenantId,
+                existingToken,
+                request,
+                ct
+            );
+        }
 
-        if (existingToken is not null)
+        return await RotateLegacyFallbackAsync(
+            admin,
+            adminWithRoles,
+            policyTenantId,
+            existingToken,
+            request,
+            ct
+        );
+    }
+
+    private async Task<Result<TokenResponse>> RotateWithAuthoritativeServicesAsync(
+        Identity.Domain.Entities.Admin admin,
+        Identity.Domain.Entities.Admin adminWithRoles,
+        Guid? policyTenantId,
+        RefreshToken? existingToken,
+        ForceChangePasswordCommand request,
+        CancellationToken ct
+    )
+    {
+        var validationContext = new PasswordValidationContext(
+            TenantId: policyTenantId,
+            Email: admin.Email,
+            Username: admin.Username,
+            FirstName: admin.FirstName,
+            LastName: admin.LastName,
+            TenantName: adminWithRoles.Tenant?.Name,
+            TenantCode: adminWithRoles.Tenant?.Code
+        );
+
+        var candidateCheck = await _passwordMutationService!.ValidatePasswordCandidateAsync(
+            PasswordPrincipalType.Admin,
+            admin.Id,
+            admin.PasswordHash,
+            request.NewPassword,
+            policyTenantId,
+            validationContext,
+            checkCurrentAndHistory: true,
+            ct
+        );
+        if (candidateCheck.IsFailure)
         {
-            var rotated = await _unitOfWork.ExecuteInTransactionAsync(
-                async transactionCt =>
+            return candidateCheck.Error;
+        }
+
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync(
+            async txCt =>
+            {
+                var mutation = await _passwordMutationService.MutateAdminPasswordAsync(
+                    admin,
+                    request.NewPassword,
+                    new PasswordMutationOptions(
+                        Kind: PasswordMutationKind.ForceChange,
+                        RevokeAllSessions: false,
+                        MarkRevocationCache: false,
+                        SendNotificationEmail: false,
+                        CommitUnitOfWork: false,
+                        RecordHistory: true,
+                        ValidationContext: validationContext
+                    ),
+                    txCt
+                );
+                if (mutation.IsFailure)
+                {
+                    return Result.Failure(mutation.Error);
+                }
+
+                if (existingToken is not null)
                 {
                     var revoked = await _refreshTokenRepository.TryRevokeAsync(
                         existingToken.Id,
                         "Replaced by forced first-login password change",
-                        newRefreshTokenValue,
-                        transactionCt
+                        ct: txCt
                     );
                     if (!revoked)
-                        return false;
+                    {
+                        return Result.Failure(
+                            Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"])
+                        );
+                    }
+                }
 
-                    await _refreshTokenRepository.RevokeAllForAdminAsync(
-                        admin.Id,
-                        "Password changed on forced first login",
-                        transactionCt
-                    );
-                    await _refreshTokenRepository.AddAsync(newRefreshToken, transactionCt);
-                    await _unitOfWork.SaveChangesAsync(transactionCt);
-                    return true;
-                },
-                ct
-            );
+                await _refreshTokenRepository.RevokeAllForAdminAsync(
+                    admin.Id,
+                    "Password changed on forced first login",
+                    txCt
+                );
+                await _unitOfWork.SaveChangesAsync(txCt);
+                return Result.Success();
+            },
+            ct
+        );
 
-            if (!rotated)
-            {
-                return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
-            }
-        }
-        else
+        if (txResult.IsFailure)
         {
-            await _refreshTokenRepository.RevokeAllForAdminAsync(
-                admin.Id,
-                "Password changed on forced first login",
-                ct
-            );
-            await _refreshTokenRepository.AddAsync(newRefreshToken, ct);
-            await _unitOfWork.SaveChangesAsync(ct);
+            return Result.Failure<TokenResponse>(txResult.Error);
         }
 
+        var auditDetail = JsonSerializer.Serialize(
+            new
+            {
+                AdminId = admin.Id,
+                Username = admin.Username,
+                Method = "ForceChangePassword",
+            }
+        );
+        var displayName = $"{admin.FirstName} {admin.LastName}".Trim();
+        var revokedAt = await _passwordMutationService.PublishPasswordChangedSideEffectsAsync(
+            PasswordPrincipalType.Admin,
+            admin.Id,
+            admin.Email,
+            string.IsNullOrWhiteSpace(displayName) ? admin.Username : displayName,
+            admin.Username,
+            PasswordMutationKind.ForceChange,
+            markRevocationCache: true,
+            sendNotificationEmail: true,
+            auditDetailJson: auditDetail,
+            ct: ct
+        );
+
+        var issuedAtOffset = (revokedAt ?? DateTimeOffset.UtcNow).AddMilliseconds(5);
         adminWithRoles.MustChangePassword = false;
         adminWithRoles.PasswordLastChanged = admin.PasswordLastChanged;
 
-        var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
-        _permissionCache.PrimeCache(
-            admin.Id,
-            tokenData.Roles,
-            tokenData.Permissions,
-            tokenData.RestrictedFields,
-            tokenData.PermissionScopes,
-            tokenData.IsSystemProtectedAdmin
-        );
-
-        var requireMfaEnrollment = false;
-        if (!admin.IsTwoFactorEnabled && _securityPolicyService is not null)
-        {
-            var policy = await _securityPolicyService.GetEffectivePolicyAsync(
-                adminWithRoles.TenantId,
-                ct
-            );
-            if (policy.Mfa.Require2FA)
-            {
-                var hasPasskey =
-                    _adminPasskeyRepository is not null
-                    && (
-                        await _adminPasskeyRepository.GetByAdminIdAsync(admin.Id, ct)
-                    ).Any(p => !p.IsDeleted);
-                requireMfaEnrollment = !hasPasskey;
-            }
-        }
-
-        var accessToken = _jwtService.GenerateAdminToken(
-            admin.Id,
-            admin.Username,
-            tokenData.TenantId,
-            tokenData.HierarchyPath,
-            mustChangePassword: false,
-            impersonatorAdminId: null,
-            requireMfaEnrollment: requireMfaEnrollment,
-            issuedAtUtc: issuedAtOffset
-        );
-
-        string? subscriptionStatus = null;
-        string? gracePhase = null;
-        string? editionName = null;
-        if (admin.TenantId.HasValue)
-        {
-            var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                admin.TenantId.Value,
-                ct
-            );
-            if (subInfo is not null)
-            {
-                subscriptionStatus = subInfo.Status;
-                gracePhase = subInfo.GracePhase;
-                editionName = subInfo.EditionName;
-            }
-        }
-
-        var userProfile = _mapper.Map<AdminResponse>(adminWithRoles);
-
-        await _auditService.LogSecurityEventAsync(
-            AuditEventTypes.PasswordChanged,
-            JsonSerializer.Serialize(
-                new
-                {
-                    AdminId = admin.Id,
-                    Username = admin.Username,
-                    Method = "ForceChangePassword",
-                }
+        var session = await _sessionIssuerService!.IssueAdminSessionAsync(
+            new AdminSessionIssueRequest(
+                Admin: admin,
+                PreloadedAdminWithRoles: adminWithRoles,
+                StaySignedIn: existingToken?.StaySignedIn ?? false,
+                DeviceInfo: request.DeviceInfo ?? existingToken?.DeviceInfo,
+                IpAddress: request.IpAddress ?? existingToken?.IpAddress,
+                ReplaceRefreshToken: null,
+                EnforceMfaChallenge: false,
+                ImpersonatorAdminId: null,
+                IssuedAtUtc: issuedAtOffset,
+                CheckPasswordExpiry: false,
+                EnforceConcurrentSessionLimit: false,
+                CommitUnitOfWork: true,
+                ForceMustChangePasswordFalse: true,
+                PolicyTenantIdOverride: policyTenantId
             ),
             ct
         );
+        if (session.IsFailure)
+        {
+            return session.Error;
+        }
 
         _logger.LogInformation(
             "Admin {AdminId} completed forced first-login password change in active session",
             admin.Id
         );
 
-        var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc(issuedAtOffset);
-        if (expiresAt == default)
-        {
-            var minutes = _jwtService.ExpiryMinutes > 0 ? _jwtService.ExpiryMinutes : 30;
-            expiresAt = issuedAtOffset.UtcDateTime.AddMinutes(minutes);
-        }
-
-        return new TokenResponse(
-            AccessToken: accessToken,
-            RefreshToken: newRefreshTokenValue,
-            ExpiresAt: expiresAt,
-            StaySignedIn: staySignedIn,
-            MustChangePassword: false,
-            RequireMfaEnrollment: requireMfaEnrollment,
-            SubscriptionStatus: subscriptionStatus,
-            GracePhase: gracePhase,
-            EditionName: editionName,
-            UserProfile: userProfile
-        );
+        return session.Value.Tokens;
     }
 }

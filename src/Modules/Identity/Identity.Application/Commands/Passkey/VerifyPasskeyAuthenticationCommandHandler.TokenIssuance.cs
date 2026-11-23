@@ -20,10 +20,11 @@ namespace Identity.Application.Commands.Passkey;
 public sealed partial class VerifyPasskeyAuthenticationHandler
 {
     /// <summary>
-    /// Enforces two-factor challenge, primes the permission cache, stores the refresh token, and builds the token response.
+    /// Enforces hybrid MFA policy (AAL2+ passkeys satisfy MFA), primes caches, issues session tokens.
     /// </summary>
     private async Task<Result<TokenResponse>> IssuePasskeyTokenResponseAsync(
         Identity.Domain.Entities.Admin admin,
+        bool mfaSatisfied,
         VerifyPasskeyAuthenticationCommand request,
         CancellationToken ct
     )
@@ -59,10 +60,61 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             }
         }
 
-        if (admin.IsTwoFactorEnabled)
+        if (_sessionIssuerService is not null)
+        {
+            var session = await _sessionIssuerService.IssueAdminSessionAsync(
+                new AdminSessionIssueRequest(
+                    Admin: admin,
+                    PreloadedAdminWithRoles: adminWithRoles,
+                    StaySignedIn: request.StaySignedIn,
+                    DeviceInfo: request.DeviceInfo,
+                    IpAddress: request.IpAddress,
+                    EnforceMfaChallenge: true,
+                    TrustIdpMfa: false,
+                    MfaSatisfied: mfaSatisfied,
+                    TwoFactorSource: "passkey",
+                    CheckPasswordExpiry: true,
+                    EnforceConcurrentSessionLimit: true,
+                    CommitUnitOfWork: true,
+                    RecordLoginActivity: true
+                ),
+                ct
+            );
+            if (session.IsFailure)
+                return session.Error;
+
+            if (session.Value.UsedPendingTicketChallenge)
+            {
+                await _unitOfWork.SaveChangesAsync(ct);
+                return session.Value.Tokens;
+            }
+
+            _ = _auditService
+                .LogLoginAttemptAsync(
+                    admin.Username,
+                    true,
+                    true,
+                    mfaSatisfied ? "Passkey (AAL2+)" : "Passkey (UP)",
+                    CancellationToken.None
+                )
+                .ContinueWith(
+                    t =>
+                        _logger.LogWarning(
+                            t.Exception,
+                            "Audit log failed for passkey login: {Username}",
+                            admin.Username
+                        ),
+                    TaskContinuationOptions.OnlyOnFaulted
+                );
+
+            _logger.LogInformation("Admin {AdminId} logged in via passkey (AAL2+)", admin.Id);
+            return session.Value.Tokens;
+        }
+
+        if (HybridMfaPolicy.RequiresSecondFactor(admin, trustIdpMfa: false, mfaSatisfied: mfaSatisfied))
         {
             var pendingToken = _twoFactorTickets is not null
-                ? await _twoFactorTickets.IssueAsync(admin.Id, "passkey", false, ct)
+                ? await _twoFactorTickets.IssueAsync(admin.Id, "passkey", request.StaySignedIn, ct)
                 : null;
             await _unitOfWork.SaveChangesAsync(ct);
             return new TokenResponse(
@@ -70,6 +122,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
                 RefreshToken: null!,
                 ExpiresAt: DateTime.MinValue,
                 Requires2FA: true,
+                StaySignedIn: request.StaySignedIn,
                 TwoFactorPendingToken: pendingToken
             );
         }
@@ -118,19 +171,22 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
+        var now = DateTime.UtcNow;
         var refreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
             AdminId = admin.Id,
             Token = refreshTokenValue,
-            CreatedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddDays(7),
+            CreatedAt = now,
+            ExpiresAt = request.StaySignedIn ? now.AddDays(7) : now.AddHours(24),
+            AbsoluteExpiresAt = request.StaySignedIn ? now.AddDays(30) : now.AddHours(24),
+            StaySignedIn = request.StaySignedIn,
             DeviceInfo = request.DeviceInfo,
             IpAddress = request.IpAddress,
         };
         await _refreshTokenRepository.AddAsync(refreshToken, ct);
 
-        admin.LastLoginAt = DateTime.UtcNow;
+        admin.LastLoginAt = now;
         admin.FailedLoginAttempts = 0;
         admin.LockoutEnd = null;
         await _unitOfWork.SaveChangesAsync(ct);
@@ -140,7 +196,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
                 admin.Username,
                 true,
                 true,
-                "Passkey (AAL2+)",
+                mfaSatisfied ? "Passkey (AAL2+)" : "Passkey (UP)",
                 CancellationToken.None
             )
             .ContinueWith(
@@ -177,10 +233,18 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
 
         _logger.LogInformation("Admin {AdminId} logged in via passkey (AAL2+)", admin.Id);
 
+        var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc(new DateTimeOffset(now, TimeSpan.Zero));
+        if (expiresAt == default)
+        {
+            var minutes = _jwtService.ExpiryMinutes > 0 ? _jwtService.ExpiryMinutes : 30;
+            expiresAt = now.AddMinutes(minutes);
+        }
+
         return new TokenResponse(
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
-            ExpiresAt: DateTime.UtcNow.AddHours(1),
+            ExpiresAt: expiresAt,
+            StaySignedIn: request.StaySignedIn,
             MustChangePassword: admin.MustChangePassword,
             SubscriptionStatus: subscriptionStatus,
             GracePhase: gracePhase,

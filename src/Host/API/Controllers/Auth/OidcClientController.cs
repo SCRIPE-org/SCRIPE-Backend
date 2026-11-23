@@ -248,5 +248,6 @@ public sealed class OidcClientController : ControllerBase
                 twoFactorPendingToken = authResult.TwoFactorPendingToken,
                 staySignedIn = authResult.StaySignedIn,
                 mustChangePassword = authResult.MustChangePassword,
+                requireMfaEnrollment = authResult.RequireMfaEnrollment,
             };
 }

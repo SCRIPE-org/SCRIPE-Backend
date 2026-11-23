@@ -1,5 +1,6 @@
 using Core.Application.Common;
 using Core.Application.Localization;
+using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using IdentityProviderEntity = Identity.Domain.Entities.IdentityProvider;
 
@@ -79,7 +80,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             Linked: false,
             ExpiresAt: session.ExpiresAt,
             MustChangePassword: session.MustChangePassword,
-            StaySignedIn: session.StaySignedIn
+            StaySignedIn: session.StaySignedIn,
+            RequireMfaEnrollment: session.RequireMfaEnrollment
         );
     }
 
@@ -142,6 +144,68 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             );
         }
 
+        if (_sessionIssuerService is not null)
+        {
+            var issued = await _sessionIssuerService.IssueUserSessionAsync(
+                new UserSessionIssueRequest(
+                    User: user,
+                    StaySignedIn: false,
+                    IpAddress: request.IpAddress,
+                    EnforceMfaChallenge: true,
+                    TrustIdpMfa: provider.TrustIdpMfa,
+                    MfaSatisfied: request.MfaSatisfied,
+                    TwoFactorSource: TwoFactorSource,
+                    CheckPasswordExpiry: true,
+                    CommitUnitOfWork: true,
+                    RecordLoginActivity: true
+                ),
+                ct
+            );
+            if (issued.IsFailure)
+            {
+                return Result.Failure<SamlAuthResult>(issued.Error);
+            }
+
+            var tokens = issued.Value.Tokens;
+            if (tokens.Requires2FA)
+            {
+                if (needsLink)
+                    await _unitOfWork.SaveChangesAsync(ct);
+                else if (matchedLogin is not null)
+                    await _externalLoginRepository.MarkUsedAsync(matchedLogin.Id, provider.Id, now, ct);
+
+                return new SamlAuthResult(
+                    AccessToken: string.Empty,
+                    RefreshToken: string.Empty,
+                    Type: "user",
+                    SubscriptionStatus: null,
+                    GracePhase: null,
+                    EditionName: null,
+                    Requires2FA: true,
+                    TwoFactorPendingToken: tokens.TwoFactorPendingToken,
+                    ExpiresAt: DateTime.MinValue
+                );
+            }
+
+            if (!needsLink && matchedLogin is not null)
+                await _externalLoginRepository.MarkUsedAsync(matchedLogin.Id, provider.Id, now, ct);
+
+            await TryLogSamlUserAttemptAsync(user.Username, true, $"SAML ({provider.Name})");
+
+            return new SamlAuthResult(
+                AccessToken: tokens.AccessToken ?? string.Empty,
+                RefreshToken: tokens.RefreshToken ?? string.Empty,
+                Type: "user",
+                SubscriptionStatus: null,
+                GracePhase: null,
+                EditionName: null,
+                ExpiresAt: tokens.ExpiresAt,
+                MustChangePassword: tokens.MustChangePassword,
+                StaySignedIn: tokens.StaySignedIn,
+                RequireMfaEnrollment: tokens.RequireMfaEnrollment
+            );
+        }
+
         if (user.IsTwoFactorEnabled && !(provider.TrustIdpMfa || request.MfaSatisfied))
         {
             if (needsLink)
@@ -179,6 +243,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 Token = refreshTokenValue,
                 CreatedAt = now,
                 ExpiresAt = now.AddDays(7),
+                AbsoluteExpiresAt = now.AddDays(7),
                 IpAddress = request.IpAddress,
             },
             ct
@@ -190,6 +255,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         if (!needsLink && matchedLogin is not null)
             await _externalLoginRepository.MarkUsedAsync(matchedLogin.Id, provider.Id, now, ct);
 
+        await TryLogSamlUserAttemptAsync(user.Username, true, $"SAML ({provider.Name})");
+
         return new SamlAuthResult(
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
@@ -197,7 +264,18 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             SubscriptionStatus: null,
             GracePhase: null,
             EditionName: null,
-            ExpiresAt: now.AddHours(1)
+            ExpiresAt: JwtExpiryHelper.ComputeAccessExpiresAtUtc(_jwtService, now)
         );
+    }
+
+    private async Task TryLogSamlUserAttemptAsync(string identifier, bool success, string reason)
+    {
+        if (_auditService is null)
+            return;
+        try
+        {
+            await _auditService.LogLoginAttemptAsync(identifier, success, false, reason, CancellationToken.None);
+        }
+        catch { }
     }
 }

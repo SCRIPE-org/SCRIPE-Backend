@@ -24,7 +24,8 @@ public sealed record OidcAuthResult(
     string? TwoFactorPendingToken = null,
     bool StaySignedIn = false,
     bool MustChangePassword = false,
-    bool Linked = false
+    bool Linked = false,
+    bool RequireMfaEnrollment = false
 )
 {
     /// <summary>
@@ -56,6 +57,7 @@ public sealed record OidcAuthResult(
                 GracePhase: session.GracePhase,
                 EditionName: session.EditionName,
                 StaySignedIn: session.StaySignedIn,
-                MustChangePassword: session.MustChangePassword
+                MustChangePassword: session.MustChangePassword,
+                RequireMfaEnrollment: session.RequireMfaEnrollment
             );
 }
