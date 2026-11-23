@@ -17,18 +17,21 @@ public sealed class SubscriptionExpiredEventHandler : IDomainEventHandler<Subscr
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILogger<SubscriptionExpiredEventHandler> _logger;
+    private readonly IVerifiedOriginEvaluator? _verifiedOriginEvaluator;
 
     public SubscriptionExpiredEventHandler(
         IAdminRepository adminRepository,
         ITenantRepository tenantRepository,
         IIdentityUnitOfWork unitOfWork,
-        ILogger<SubscriptionExpiredEventHandler> logger
+        ILogger<SubscriptionExpiredEventHandler> logger,
+        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null
     )
     {
         _adminRepository = adminRepository;
         _tenantRepository = tenantRepository;
         _unitOfWork = unitOfWork;
         _logger = logger;
+        _verifiedOriginEvaluator = verifiedOriginEvaluator;
     }
 
     public async Task Handle(
@@ -137,6 +140,11 @@ public sealed class SubscriptionExpiredEventHandler : IDomainEventHandler<Subscr
             }
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _verifiedOriginEvaluator.EvictTenantHierarchyAsync(
+                @event.TenantId,
+                descendantIds,
+                cancellationToken
+            );
 
             _logger.LogInformation(
                 "Successfully suspended Tenant {TenantId} due to subscription expiration.",

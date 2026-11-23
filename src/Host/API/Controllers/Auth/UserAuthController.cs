@@ -1,4 +1,5 @@
 using API.Extensions;
+using API.Security;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Common;
@@ -8,6 +9,7 @@ using global::Identity.Application.Commands.Auth;
 using global::Identity.Application.Commands.User;
 using global::Identity.Application.DTOs.Auth;
 using global::Identity.Application.DTOs.User;
+using global::Identity.Application.Options;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -26,17 +28,20 @@ public sealed partial class UserAuthController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly IOptions<BrandingSettings>? _brandingOptions;
+    private readonly IOptions<CentralFederationOptions>? _federationOptions;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UserAuthController"/>.
     /// </summary>
     public UserAuthController(
         ISender mediator,
-        IOptions<BrandingSettings>? brandingOptions = null
+        IOptions<BrandingSettings>? brandingOptions = null,
+        IOptions<CentralFederationOptions>? federationOptions = null
     )
     {
         _mediator = mediator;
         _brandingOptions = brandingOptions;
+        _federationOptions = federationOptions;
     }
 
     /// <summary>
@@ -139,13 +144,13 @@ public sealed partial class UserAuthController : ControllerBase
     }
 
     /// <summary>
-    /// User logout (invalidate refresh token and evict session cookies).
+    /// User logout (invalidate refresh token and evict session cookies honoring <c>LogoutScope</c>).
     /// </summary>
     [HttpPost("logout")]
     [AllowAnonymous]
     [EnableRateLimiting("token-refresh")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> Logout([FromBody] RefreshTokenRequest? request = null)
+    public async Task<IActionResult> Logout([FromBody] LogoutRequest? request = null)
     {
         var refreshToken = ResolveRefreshToken(request?.RefreshToken);
 
@@ -156,6 +161,12 @@ public sealed partial class UserAuthController : ControllerBase
 
         if (HttpContext is not null && Response is not null)
         {
+            var clearOidcSession = AuthLogoutScopeHelper.ShouldClearOidcSession(
+                request?.LogoutScope,
+                _federationOptions
+            );
+            HttpContext.Items[AuthLogoutScopeHelper.ClearOidcSessionItemKey] = clearOidcSession;
+
             var hostEnv =
                 HttpContext.RequestServices?.GetService(typeof(Microsoft.Extensions.Hosting.IHostEnvironment))
                 as Microsoft.Extensions.Hosting.IHostEnvironment;
@@ -171,7 +182,8 @@ public sealed partial class UserAuthController : ControllerBase
                 HttpContext,
                 isDev,
                 refreshCookieName,
-                oidcCookieName
+                oidcCookieName,
+                clearOidcSession: clearOidcSession
             );
         }
 

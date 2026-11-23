@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Events;
 using Core.Domain.Abstractions;
 using Core.Domain.Events;
@@ -18,18 +19,21 @@ public sealed class SubscriptionResumedEventHandler : IDomainEventHandler<Subscr
     private readonly ITenantRepository _tenantRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<SubscriptionResumedEventHandler> _logger;
+    private readonly IVerifiedOriginEvaluator? _verifiedOriginEvaluator;
 
     public SubscriptionResumedEventHandler(
         IAdminRepository adminRepository,
         ITenantRepository tenantRepository,
         IUnitOfWork unitOfWork,
-        ILogger<SubscriptionResumedEventHandler> logger
+        ILogger<SubscriptionResumedEventHandler> logger,
+        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null
     )
     {
         _adminRepository = adminRepository;
         _tenantRepository = tenantRepository;
         _unitOfWork = unitOfWork;
         _logger = logger;
+        _verifiedOriginEvaluator = verifiedOriginEvaluator;
     }
 
     public async Task Handle(
@@ -133,5 +137,6 @@ public sealed class SubscriptionResumedEventHandler : IDomainEventHandler<Subscr
         }
 
         await _unitOfWork.SaveChangesAsync(ct);
+        await _verifiedOriginEvaluator.EvictTenantHierarchyAsync(@event.TenantId, descendantIds, ct);
     }
 }

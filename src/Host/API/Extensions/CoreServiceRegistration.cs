@@ -1,8 +1,10 @@
+using API.Middleware;
 using AstraFlow.AspNetCore;
 using AstraFlow.OpenTelemetry;
 using Core.Infrastructure;
 using Core.Infrastructure.Observability;
 using Core.Infrastructure.Storage;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace API.Extensions;
 
@@ -55,5 +57,9 @@ public static class CoreServiceRegistration
 
         // Blob Storage Abstraction (Phase 10) — Local, Azure, S3 or MinIO by config
         builder.Services.AddBlobStorage(builder.Configuration);
+
+        // SEC-RELAY-01: First-party custom-domain session relay authenticator
+        builder.Services.TryAddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<SessionRelayAuthenticator>();
     }
 }

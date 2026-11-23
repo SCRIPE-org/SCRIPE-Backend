@@ -30,6 +30,7 @@ public sealed class RemoveTenantDomainCommandHandler
     private readonly ICurrentUser? _currentUser;
     private readonly IDataScopeService? _dataScopeService;
     private readonly ITenantRepository? _tenantRepository;
+    private readonly IVerifiedOriginEvaluator? _verifiedOriginEvaluator;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RemoveTenantDomainCommandHandler"/> class.
@@ -41,7 +42,8 @@ public sealed class RemoveTenantDomainCommandHandler
         ILocalizer l,
         ICurrentUser? currentUser = null,
         IDataScopeService? dataScopeService = null,
-        ITenantRepository? tenantRepository = null
+        ITenantRepository? tenantRepository = null,
+        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null
     )
     {
         _domainRepo = domainRepo;
@@ -51,6 +53,7 @@ public sealed class RemoveTenantDomainCommandHandler
         _currentUser = currentUser;
         _dataScopeService = dataScopeService;
         _tenantRepository = tenantRepository;
+        _verifiedOriginEvaluator = verifiedOriginEvaluator;
     }
 
     /// <summary>
@@ -116,6 +119,10 @@ public sealed class RemoveTenantDomainCommandHandler
 
         _domainRepo.Delete(domain);
         await _unitOfWork.SaveChangesAsync(ct); // Persist delete to DB
+        if (_verifiedOriginEvaluator is not null)
+        {
+            await _verifiedOriginEvaluator.EvictDomainAsync(domain.Domain, ct);
+        }
         return Result.Success();
     }
 }

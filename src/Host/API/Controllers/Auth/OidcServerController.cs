@@ -1,9 +1,11 @@
 using System.Security.Claims;
+using API.Security;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Settings;
 using Core.Infrastructure.Architecture;
+using global::Identity.Application.Options;
 using global::Identity.Application.Queries.GetOidcIdentity;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
@@ -38,6 +40,8 @@ public sealed partial class OidcServerController : ControllerBase
     private readonly ISender _mediator;
     private readonly string _refreshCookieName;
     private readonly ITenantUrlResolver? _tenantUrlResolver;
+    private readonly IOptions<CentralFederationOptions>? _federationOptions;
+    private readonly IOptions<TenancySettings>? _tenancyOptions;
 
     /// <summary>
     /// Initializes a new instance of <see cref="OidcServerController"/>.
@@ -49,7 +53,9 @@ public sealed partial class OidcServerController : ControllerBase
         ILogger<OidcServerController> logger,
         ISender mediator,
         IOptions<BrandingSettings>? brandingOptions = null,
-        ITenantUrlResolver? tenantUrlResolver = null
+        ITenantUrlResolver? tenantUrlResolver = null,
+        IOptions<CentralFederationOptions>? federationOptions = null,
+        IOptions<TenancySettings>? tenancyOptions = null
     )
     {
         _applicationManager = applicationManager;
@@ -60,6 +66,8 @@ public sealed partial class OidcServerController : ControllerBase
         _mediator = mediator;
         _refreshCookieName = brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
         _tenantUrlResolver = tenantUrlResolver;
+        _federationOptions = federationOptions;
+        _tenancyOptions = tenancyOptions;
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -184,19 +192,25 @@ public sealed partial class OidcServerController : ControllerBase
                 var ticketData = $"{userId}|{clientId}|{request.Scope}|{timestamp}";
                 var consentTicket = _protector.Protect(ticketData);
 
-                var frontendUrl = oauthApp.TenantId.HasValue && _tenantUrlResolver is not null
-                    ? (
-                        await _tenantUrlResolver.GetFrontendBaseUrlAsync(
-                            oauthApp.TenantId.Value,
-                            HttpContext.RequestAborted
-                        )
-                    ).TrimEnd('/')
-                    : (
-                        _tenantUrlResolver?.GetPlatformUrl(string.Empty)
-                        ?? _configuration["Tenancy:FrontendBaseUrl"]
-                        ?? _configuration["OpenIddict:FrontendBaseUrl"]
-                        ?? "http://localhost:3000"
-                    ).TrimEnd('/');
+                var decoupleInteractive =
+                    _federationOptions?.Value
+                        is { Enabled: true, DecoupleIdpInteractiveFrontendUrl: true };
+                var frontendUrl =
+                    !decoupleInteractive
+                    && oauthApp.TenantId.HasValue
+                    && _tenantUrlResolver is not null
+                        ? (
+                            await _tenantUrlResolver.GetFrontendBaseUrlAsync(
+                                oauthApp.TenantId.Value,
+                                HttpContext.RequestAborted
+                            )
+                        ).TrimEnd('/')
+                        : OidcInteractiveUrlResolver.ResolveInteractiveFrontendBaseUrl(
+                            _configuration,
+                            _tenantUrlResolver,
+                            _federationOptions,
+                            _tenancyOptions
+                        );
                 var oidcQueryString = BuildOidcQueryString(request);
                 var displayName = oauthApp.DisplayName ?? clientId;
 
@@ -262,31 +276,5 @@ public sealed partial class OidcServerController : ControllerBase
             );
 
         return SignIn(oidcPrincipal, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
-    }
-
-    private static bool IsConsentDenied(IFormCollection form)
-    {
-        if (
-            string.Equals(form["decision"].ToString(), "deny", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(
-                form["consent_action"].ToString(),
-                "deny",
-                StringComparison.OrdinalIgnoreCase
-            )
-        )
-        {
-            return true;
-        }
-
-        var denyFlag = form["deny"].ToString();
-        if (
-            string.Equals(denyFlag, "true", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(denyFlag, "1", StringComparison.Ordinal)
-        )
-        {
-            return true;
-        }
-
-        return form.ContainsKey("submit.Deny");
     }
 }

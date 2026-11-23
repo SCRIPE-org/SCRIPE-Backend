@@ -15,7 +15,7 @@ namespace Identity.Application.Events;
 /// Updates the tenant's permissions in the Identity module based on the new subscription.
 /// Also auto-syncs the tenant's super admin role to have all available permissions.
 /// </summary>
-public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<SubscriptionChangedEvent>
+public sealed partial class SubscriptionChangedEventHandler : IDomainEventHandler<SubscriptionChangedEvent>
 {
     private readonly ITenantPermissionManager _tenantPermissionManager;
     private readonly ITenantPermissionRepository _tenantPermissionRepo;
@@ -24,6 +24,7 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
     private readonly Core.Domain.Abstractions.IUnitOfWork _unitOfWork;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILogger<SubscriptionChangedEventHandler> _logger;
+    private readonly IVerifiedOriginEvaluator? _verifiedOriginEvaluator;
 
     public SubscriptionChangedEventHandler(
         ITenantPermissionManager tenantPermissionManager,
@@ -32,7 +33,8 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
         IRoleRepository roleRepository,
         Core.Domain.Abstractions.IUnitOfWork unitOfWork,
         IAdminPermissionCache permissionCache,
-        ILogger<SubscriptionChangedEventHandler> logger
+        ILogger<SubscriptionChangedEventHandler> logger,
+        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null
     )
     {
         _tenantPermissionManager = tenantPermissionManager;
@@ -42,6 +44,7 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
         _unitOfWork = unitOfWork;
         _permissionCache = permissionCache;
         _logger = logger;
+        _verifiedOriginEvaluator = verifiedOriginEvaluator;
     }
 
     public async Task Handle(
@@ -138,6 +141,13 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
 
                 // H-11: Invalidate admin permission cache so admins reload on next request
                 _permissionCache.InvalidateAll();
+                if (_verifiedOriginEvaluator is not null)
+                {
+                    await _verifiedOriginEvaluator.EvictTenantDomainsAsync(
+                        @event.TenantId,
+                        cancellationToken
+                    );
+                }
                 return;
             }
 
@@ -217,6 +227,13 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
 
             // H-11: Invalidate admin permission cache so admins reload updated permissions
             _permissionCache.InvalidateAll();
+            if (_verifiedOriginEvaluator is not null)
+            {
+                await _verifiedOriginEvaluator.EvictTenantDomainsAsync(
+                    @event.TenantId,
+                    cancellationToken
+                );
+            }
         }
         catch (Exception ex)
         {
@@ -228,67 +245,5 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
 
             throw;
         }
-    }
-
-    /// <summary>
-    /// Auto-syncs the tenant's super admin role to have ALL tenant permissions.
-    /// Pattern: find role → unlock → nuke old perms → add all new → lock.
-    /// </summary>
-    private async Task SyncSuperAdminRolePermissionsAsync(Guid tenantId, CancellationToken ct)
-    {
-        var superAdminRole = await _roleRepository.GetTenantSuperAdminRoleAsync(tenantId, ct);
-        if (superAdminRole == null)
-        {
-            _logger.LogWarning(
-                "No super admin role found for Tenant {TenantId} — skipping role permission sync",
-                tenantId
-            );
-            return;
-        }
-
-        // Get all tenant permission IDs (the full pool)
-        var tenantPermissionIds = await _tenantPermissionRepo.GetPermissionIdsForTenantAsync(
-            tenantId,
-            ct
-        );
-        var permIdList = tenantPermissionIds.ToList();
-
-        // Unlock → Nuke → Add → Lock
-        // 1. Unlock the role so Guardian triggers don't block permission changes
-        // Must use filter-bypassing method since this runs from system admin context
-        var trackedRole = await _roleRepository.GetByIdIgnoringFiltersAsync(superAdminRole.Id, ct);
-        if (trackedRole == null)
-            return;
-
-        trackedRole.IsPermissionLocked = false;
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        // 2. Remove all existing role permissions
-        await _roleRepository.RemoveAllPermissionsDirectAsync(superAdminRole.Id, ct);
-
-        // 3. Add all tenant permissions to the super admin role
-        if (permIdList.Count > 0)
-        {
-            var newRolePermissions = permIdList.Select(permId => new RolePermission
-            {
-                Id = Guid.NewGuid(),
-                RoleId = superAdminRole.Id,
-                PermissionId = permId,
-                ScopeOverride = "hierarchy", // Super admin sees all children
-                RestrictedFieldsJson = "[]",
-            });
-
-            await _roleRepository.AddPermissionsDirectAsync(newRolePermissions, ct);
-        }
-
-        // 4. Re-lock the role
-        trackedRole.IsPermissionLocked = true;
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        _logger.LogInformation(
-            "Synced super admin role for Tenant {TenantId}: {Count} permissions assigned",
-            tenantId,
-            permIdList.Count
-        );
     }
 }

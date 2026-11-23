@@ -30,6 +30,7 @@ public sealed partial class AddTenantDomainCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly TenancySettings _tenancySettings;
+    private readonly IVerifiedOriginEvaluator? _verifiedOriginEvaluator;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AddTenantDomainCommandHandler"/> class.
@@ -42,7 +43,8 @@ public sealed partial class AddTenantDomainCommandHandler
         IFeatureChecker featureChecker,
         ICurrentUser currentUser,
         ILocalizer l,
-        IOptions<TenancySettings> tenancySettings
+        IOptions<TenancySettings> tenancySettings,
+        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null
     )
     {
         _tenantRepo = tenantRepo;
@@ -53,6 +55,7 @@ public sealed partial class AddTenantDomainCommandHandler
         _currentUser = currentUser;
         _l = l;
         _tenancySettings = tenancySettings.Value;
+        _verifiedOriginEvaluator = verifiedOriginEvaluator;
     }
 
     /// <summary>
@@ -181,6 +184,10 @@ public sealed partial class AddTenantDomainCommandHandler
         try
         {
             await _unitOfWork.SaveChangesAsync(ct); // Persist changes to DB
+            if (_verifiedOriginEvaluator is not null)
+            {
+                await _verifiedOriginEvaluator.EvictDomainAsync(targetDomain.Domain, ct);
+            }
         }
         catch (Exception ex) when (ex.GetType().Name == "DbUpdateException")
         {

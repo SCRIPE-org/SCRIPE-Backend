@@ -31,6 +31,7 @@ public sealed class VerifyTenantDomainCommandHandler
     private readonly TenancySettings _tenancySettings;
     private readonly ICurrentUser? _currentUser;
     private readonly IDataScopeService? _dataScopeService;
+    private readonly IVerifiedOriginEvaluator? _verifiedOriginEvaluator;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="VerifyTenantDomainCommandHandler"/> class.
@@ -43,7 +44,8 @@ public sealed class VerifyTenantDomainCommandHandler
         ILocalizer l,
         IOptions<TenancySettings> tenancySettings,
         ICurrentUser? currentUser = null,
-        IDataScopeService? dataScopeService = null
+        IDataScopeService? dataScopeService = null,
+        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null
     )
     {
         _domainRepo = domainRepo;
@@ -54,6 +56,7 @@ public sealed class VerifyTenantDomainCommandHandler
         _tenancySettings = tenancySettings.Value;
         _currentUser = currentUser;
         _dataScopeService = dataScopeService;
+        _verifiedOriginEvaluator = verifiedOriginEvaluator;
     }
 
     /// <summary>
@@ -137,6 +140,11 @@ public sealed class VerifyTenantDomainCommandHandler
                 _domainRepo.Update(domain);
                 await _unitOfWork.SaveChangesAsync(ct);
             }
+        }
+
+        if (_verifiedOriginEvaluator is not null)
+        {
+            await _verifiedOriginEvaluator.EvictDomainAsync(domain.Domain, ct);
         }
 
         return new TenantDomainResponse(

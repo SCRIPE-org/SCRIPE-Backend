@@ -163,7 +163,7 @@ public static class AuthCookiePolicy
     }
 
     /// <summary>
-    /// Clears all SPA session cookies (refresh token cookies, OIDC SSO session cookies,
+    /// Clears all SPA session cookies (refresh token cookies, optional OIDC SSO session cookies,
     /// and the <c>/api</c>-scoped <c>scripe_sudo_token</c> elevation cookie) using matching
     /// path and environment/subdomain security attributes.
     /// </summary>
@@ -172,7 +172,8 @@ public static class AuthCookiePolicy
         HttpContext? httpContext,
         bool isDevelopment,
         string? refreshCookieName = null,
-        string? oidcSessionCookieName = null
+        string? oidcSessionCookieName = null,
+        bool clearOidcSession = true
     )
     {
         ArgumentNullException.ThrowIfNull(response);
@@ -203,19 +204,22 @@ public static class AuthCookiePolicy
             response.Cookies.Delete(cookieName!, rootCookieOptions);
         }
 
-        var oidcCookieOptions = CreateHttpOnlyCookieOptions(
-            httpContext,
-            isDevelopment,
-            path: "/",
-            preserveHttpsSecureInDev: true
-        );
-        foreach (
-            var oidcName in new[] { oidcSessionCookieName, "scr.oidc.session" }
-                .Where(static name => !string.IsNullOrWhiteSpace(name))
-                .Distinct(StringComparer.Ordinal)
-        )
+        if (clearOidcSession)
         {
-            response.Cookies.Delete(oidcName!, oidcCookieOptions);
+            var oidcCookieOptions = CreateHttpOnlyCookieOptions(
+                httpContext,
+                isDevelopment,
+                path: "/",
+                preserveHttpsSecureInDev: true
+            );
+            foreach (
+                var oidcName in new[] { oidcSessionCookieName, "scr.oidc.session" }
+                    .Where(static name => !string.IsNullOrWhiteSpace(name))
+                    .Distinct(StringComparer.Ordinal)
+            )
+            {
+                response.Cookies.Delete(oidcName!, oidcCookieOptions);
+            }
         }
 
         response.Cookies.Delete(

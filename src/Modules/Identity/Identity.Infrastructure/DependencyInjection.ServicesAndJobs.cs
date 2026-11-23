@@ -50,6 +50,7 @@ public static partial class DependencyInjection
         services.AddScoped<IWebAuthnService, Fido2PasskeyService>();
         services.AddScoped<ISudoService, SudoService>();
         services.AddScoped<ITenantUrlResolver, TenantUrlResolver>();
+        services.AddScoped<IVerifiedOriginEvaluator, VerifiedOriginEvaluator>();
 
         services.AddHttpClient<IExternalAuthService, ExternalAuthService>();
         services

@@ -1,10 +1,12 @@
 using System.Security.Claims;
+using API.Security;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Settings;
 using Core.Infrastructure.Architecture;
+using global::Identity.Application.Options;
 using global::Identity.Application.Queries.GetOidcIdentity;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
@@ -38,6 +40,8 @@ public sealed class OidcLoginController : ControllerBase
     private readonly IConfiguration _configuration;
     private readonly IOptions<BrandingSettings>? _brandingOptions;
     private readonly ITenantUrlResolver? _tenantUrlResolver;
+    private readonly IOptions<CentralFederationOptions>? _federationOptions;
+    private readonly IOptions<TenancySettings>? _tenancyOptions;
 
     /// <summary>
     /// Initializes a new instance of <see cref="OidcLoginController"/>.
@@ -46,13 +50,17 @@ public sealed class OidcLoginController : ControllerBase
         ISender mediator,
         IConfiguration configuration,
         IOptions<BrandingSettings>? brandingOptions = null,
-        ITenantUrlResolver? tenantUrlResolver = null
+        ITenantUrlResolver? tenantUrlResolver = null,
+        IOptions<CentralFederationOptions>? federationOptions = null,
+        IOptions<TenancySettings>? tenancyOptions = null
     )
     {
         _mediator = mediator;
         _configuration = configuration;
         _brandingOptions = brandingOptions;
         _tenantUrlResolver = tenantUrlResolver;
+        _federationOptions = federationOptions;
+        _tenancyOptions = tenancyOptions;
     }
 
     /// <summary>
@@ -63,12 +71,12 @@ public sealed class OidcLoginController : ControllerBase
     [HttpGet("~/oidc/login")]
     public async Task<IActionResult> Login([FromQuery] string? returnUrl)
     {
-        var frontendUrl = (
-            _tenantUrlResolver?.GetPlatformUrl(string.Empty)
-            ?? _configuration["Tenancy:FrontendBaseUrl"]
-            ?? _configuration["OpenIddict:FrontendBaseUrl"]
-            ?? "http://localhost:3000"
-        ).TrimEnd('/');
+        var frontendUrl = OidcInteractiveUrlResolver.ResolveInteractiveFrontendBaseUrl(
+            _configuration,
+            _tenantUrlResolver,
+            _federationOptions,
+            _tenancyOptions
+        );
 
         // Step 1: Check for existing refresh token cookie
         // (set by the SPA's CookieAuthMiddleware when user logged in)

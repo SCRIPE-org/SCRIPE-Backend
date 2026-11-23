@@ -29,6 +29,7 @@ public sealed class SetPrimaryDomainCommandHandler
     private readonly ILocalizer _l;
     private readonly ICurrentUser? _currentUser;
     private readonly IDataScopeService? _dataScopeService;
+    private readonly IVerifiedOriginEvaluator? _verifiedOriginEvaluator;
 
     /// <summary>
     /// Initializes a new instance of <see cref="SetPrimaryDomainCommandHandler"/>.
@@ -39,7 +40,8 @@ public sealed class SetPrimaryDomainCommandHandler
         IIdEncryptionService idEncryption,
         ILocalizer l,
         ICurrentUser? currentUser = null,
-        IDataScopeService? dataScopeService = null
+        IDataScopeService? dataScopeService = null,
+        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null
     )
     {
         _domainRepo = domainRepo;
@@ -48,6 +50,7 @@ public sealed class SetPrimaryDomainCommandHandler
         _l = l;
         _currentUser = currentUser;
         _dataScopeService = dataScopeService;
+        _verifiedOriginEvaluator = verifiedOriginEvaluator;
     }
 
     /// <summary>
@@ -139,6 +142,10 @@ public sealed class SetPrimaryDomainCommandHandler
         try
         {
             await _unitOfWork.SaveChangesAsync(ct); // Persist all primary flag changes to DB
+            if (_verifiedOriginEvaluator is not null)
+            {
+                await _verifiedOriginEvaluator.EvictDomainAsync(domain.Domain, ct);
+            }
         }
         catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
         {
