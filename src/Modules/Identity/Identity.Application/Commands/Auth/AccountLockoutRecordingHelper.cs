@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Localization;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -15,6 +16,31 @@ internal static class AccountLockoutRecordingHelper
 {
     private const int DefaultMaxAttempts = 5;
     private const int DefaultLockoutMinutes = 15;
+
+    public static string FormatAccountLockedMessage(
+        ILocalizer localizer,
+        DateTime? lockoutEndUtc,
+        int fallbackMinutes = DefaultLockoutMinutes
+    )
+    {
+        var minutes = fallbackMinutes > 0 ? fallbackMinutes : DefaultLockoutMinutes;
+        if (lockoutEndUtc.HasValue)
+        {
+            var remaining = lockoutEndUtc.Value - DateTime.UtcNow;
+            if (remaining > TimeSpan.Zero)
+                minutes = Math.Max(1, (int)Math.Ceiling(remaining.TotalMinutes));
+        }
+
+        var formatted = localizer["auth.accountLocked", new { minutes }];
+        if (!string.IsNullOrWhiteSpace(formatted))
+            return formatted;
+
+        var fallback = localizer["auth.accountLocked"];
+        if (!string.IsNullOrWhiteSpace(fallback))
+            return fallback.Replace("{minutes}", minutes.ToString(), StringComparison.Ordinal);
+
+        return $"Account is locked due to multiple failed login attempts. Please try again after {minutes} minutes";
+    }
 
     public static async Task RecordAdminFailureAsync(
         AdminEntity admin,

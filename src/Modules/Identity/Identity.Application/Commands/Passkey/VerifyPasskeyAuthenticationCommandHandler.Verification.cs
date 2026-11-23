@@ -1,5 +1,6 @@
 using Core.Application.Common;
 using Core.Application.Localization;
+using Identity.Application.Commands.Auth;
 using Identity.Domain.Entities;
 using Microsoft.Extensions.Logging;
 
@@ -113,7 +114,10 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
                 "Account locked out (passkey)",
                 ct
             );
-            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.accountLocked"]);
+            return Error.Unauthorized(
+                ErrorCodes.InvalidCredentials,
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+            );
         }
 
         try

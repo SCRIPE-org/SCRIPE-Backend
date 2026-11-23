@@ -242,4 +242,33 @@ public sealed class TenantLockoutAndMfaHardeningTests
         result.Error.Code.Should().Be(ErrorCodes.SessionRevoked);
         await _adminRepo.DidNotReceive().GetWithRolesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public void FormatAccountLockedMessage_ShouldRenderNumericMinutes_NeverLiteralPlaceholder()
+    {
+        var templateLocalizer = Substitute.For<ILocalizer>();
+        templateLocalizer["auth.accountLocked", Arg.Any<object>()].Returns(c =>
+        {
+            var args = c.ArgAt<object>(1);
+            var mins = args.GetType().GetProperty("minutes")?.GetValue(args);
+            return $"Account is locked. Please try again after {mins} minutes";
+        });
+
+        var tenMinMsg = AccountLockoutRecordingHelper.FormatAccountLockedMessage(
+            templateLocalizer,
+            DateTime.UtcNow.AddMinutes(9).AddSeconds(20)
+        );
+        tenMinMsg.Should().Contain("10 minutes");
+        tenMinMsg.Should().NotContain("{minutes}");
+
+        var legacyOnlyLocalizer = Substitute.For<ILocalizer>();
+        legacyOnlyLocalizer["auth.accountLocked"]
+            .Returns("Account is locked. Please try again after {minutes} minutes");
+        var fallbackMsg = AccountLockoutRecordingHelper.FormatAccountLockedMessage(
+            legacyOnlyLocalizer,
+            DateTime.UtcNow.AddMinutes(4)
+        );
+        fallbackMsg.Should().Contain("4 minutes");
+        fallbackMsg.Should().NotContain("{minutes}");
+    }
 }

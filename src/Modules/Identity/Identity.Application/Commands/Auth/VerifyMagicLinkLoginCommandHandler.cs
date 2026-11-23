@@ -182,7 +182,9 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
                     IsPlatformAdmin: a.TenantId == null,
                     IsActivated: a.IsAccountActivated,
                     IsDisabled: isLocked,
-                    DisabledReason: isLocked ? _l["auth.accountLocked"] : null,
+                    DisabledReason: isLocked
+                        ? AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, a.LockoutEnd)
+                        : null,
                     IsPasswordVerified: true, // Magic link = credentials already verified
                     IsLocked: isLocked,
                     LockedUntil: isLocked ? a.LockoutEnd : null

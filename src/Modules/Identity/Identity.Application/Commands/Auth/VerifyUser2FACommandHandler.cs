@@ -188,7 +188,10 @@ public sealed partial class VerifyUser2FACommandHandler
         if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
         {
             return Result.Failure<TokenResponse>(
-                Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"])
+                Error.Unauthorized(
+                    ErrorCodes.AccountLocked,
+                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
+                )
             );
         }
 

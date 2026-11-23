@@ -107,7 +107,10 @@ public sealed partial class AdminLoginCommandHandler
                 $"Account locked until {admin.LockoutEnd:g}",
                 ct
             );
-            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
+            return Error.Unauthorized(
+                ErrorCodes.AccountLocked,
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+            );
         }
 
         // Verify password

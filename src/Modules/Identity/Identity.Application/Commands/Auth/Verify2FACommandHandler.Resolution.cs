@@ -175,7 +175,7 @@ public sealed partial class Verify2FACommandHandler
                 $"Account locked until {admin.LockoutEnd:g} (2FA)",
                 ct
             );
-            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
+            return Error.Unauthorized(ErrorCodes.AccountLocked, AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd));
         }
 
         return null;

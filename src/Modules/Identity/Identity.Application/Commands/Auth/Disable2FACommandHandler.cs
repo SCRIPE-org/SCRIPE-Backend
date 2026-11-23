@@ -259,7 +259,12 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
 
         if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
-            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
+        {
+            return Error.Unauthorized(
+                ErrorCodes.AccountLocked,
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+            );
+        }
 
         return null;
     }

@@ -382,6 +382,7 @@ public static class RateLimitingConfiguration
                 context =>
                 {
                     var clientIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                    var endpointKey = (context.Request.Path.Value ?? "unknown").TrimEnd('/').ToLowerInvariant();
                     var permitLimit = settings.PasswordResetLimit > 0 ? settings.PasswordResetLimit : 5;
                     var windowMinutes =
                         settings.PasswordResetWindowMinutes > 0
@@ -389,7 +390,7 @@ public static class RateLimitingConfiguration
                             : 15;
 
                     return RateLimitPartition.GetFixedWindowLimiter(
-                        $"password-reset:{clientIp}",
+                        $"password-reset:{endpointKey}:{clientIp}",
                         _ => new FixedWindowRateLimiterOptions
                         {
                             PermitLimit = permitLimit,

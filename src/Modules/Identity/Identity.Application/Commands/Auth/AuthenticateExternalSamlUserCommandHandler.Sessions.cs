@@ -131,7 +131,10 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         if (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTime.UtcNow)
         {
             return Result.Failure<SamlAuthResult>(
-                Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"])
+                Error.Unauthorized(
+                    ErrorCodes.AccountLocked,
+                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
+                )
             );
         }
 

@@ -164,7 +164,15 @@ public sealed partial class AdminLoginCommandHandler
                 "All matching accounts are locked",
                 ct
             );
-            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
+            var earliestLockout = workspaceResults
+                .Where(r => r.IsLocked && r.LockedUntil.HasValue)
+                .OrderBy(r => r.LockedUntil)
+                .Select(r => r.LockedUntil)
+                .FirstOrDefault();
+            return Error.Unauthorized(
+                ErrorCodes.AccountLocked,
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, earliestLockout)
+            );
         }
 
         // ── Security Check: If no password is verified for any workspace, return invalid credentials ──

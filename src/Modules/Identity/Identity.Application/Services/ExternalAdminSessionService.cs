@@ -2,6 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -86,7 +87,12 @@ public sealed class ExternalAdminSessionService : IExternalAdminSessionService
         }
 
         if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
-            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
+        {
+            return Error.Unauthorized(
+                ErrorCodes.AccountLocked,
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+            );
+        }
 
         if (_sessionIssuerService is not null)
         {

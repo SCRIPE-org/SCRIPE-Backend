@@ -56,7 +56,10 @@ public sealed class ConfirmUser2FACommandHandler
         if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
         {
             return Result.Failure<bool>(
-                Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"])
+                Error.Unauthorized(
+                    ErrorCodes.AccountLocked,
+                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
+                )
             );
         }
 

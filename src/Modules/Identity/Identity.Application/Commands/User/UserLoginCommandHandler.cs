@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands.Auth;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
 using Identity.Domain.Entities;
@@ -84,10 +85,7 @@ public sealed class UserLoginCommandHandler
             await LogAttemptAsync(request.Username, false, $"Account locked until {user.LockoutEnd:g}", ct);
             return Error.Unauthorized(
                 ErrorCodes.AccountLocked,
-                _l[
-                    "auth.accountLocked",
-                    new { minutes = (int)(user.LockoutEnd.Value - DateTime.UtcNow).TotalMinutes }
-                ]
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
             );
         }
 

@@ -82,7 +82,10 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
         if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
         {
             await TryLogMagicLinkAttemptAsync(admin.Username, false, "Account locked");
-            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
+            return Error.Unauthorized(
+                ErrorCodes.AccountLocked,
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+            );
         }
 
         // Single-use, atomic: ONE conditional UPDATE clears the hash on ALL records sharing it.

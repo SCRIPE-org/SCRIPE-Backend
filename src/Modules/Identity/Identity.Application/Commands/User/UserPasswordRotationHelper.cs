@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands.Auth;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
@@ -37,7 +38,12 @@ internal static class UserPasswordRotationHelper
             return Error.Unauthorized(ErrorCodes.AccountNotActivated, l["auth.accountNotActivated"]);
 
         if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
-            return Error.Unauthorized(ErrorCodes.AccountLocked, l["auth.accountLocked"]);
+        {
+            return Error.Unauthorized(
+                ErrorCodes.AccountLocked,
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(l, user.LockoutEnd)
+            );
+        }
 
         return null;
     }

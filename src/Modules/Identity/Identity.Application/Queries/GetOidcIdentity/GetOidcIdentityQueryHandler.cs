@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands.Auth;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.GetOidcIdentity;
@@ -101,7 +102,7 @@ public sealed class GetOidcIdentityQueryHandler
             {
                 return Error.Unauthorized(
                     ErrorCodes.AccountLocked,
-                    _l["auth.accountLocked"] ?? "Account is locked"
+                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
                 );
             }
 
@@ -186,7 +187,7 @@ public sealed class GetOidcIdentityQueryHandler
             {
                 return Error.Unauthorized(
                     ErrorCodes.AccountLocked,
-                    _l["auth.accountLocked"] ?? "Account is locked"
+                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
                 );
             }
 

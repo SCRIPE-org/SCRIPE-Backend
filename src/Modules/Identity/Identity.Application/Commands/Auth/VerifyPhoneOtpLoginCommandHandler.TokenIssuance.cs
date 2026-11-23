@@ -72,7 +72,10 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
                 "Account locked out",
                 ct
             );
-            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
+            return Error.Unauthorized(
+                ErrorCodes.AccountLocked,
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+            );
         }
 
         // Single-use + attempt cap are enforced atomically inside IOtpService.

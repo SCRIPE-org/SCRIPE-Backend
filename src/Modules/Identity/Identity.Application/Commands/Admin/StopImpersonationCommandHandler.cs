@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands.Auth;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -140,7 +141,10 @@ public sealed class StopImpersonationCommandHandler
 
         if (originalAdmin.LockoutEnd.HasValue && originalAdmin.LockoutEnd > DateTime.UtcNow)
         {
-            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
+            return Error.Unauthorized(
+                ErrorCodes.AccountLocked,
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, originalAdmin.LockoutEnd)
+            );
         }
 
         // 3. Extract token data for the original admin

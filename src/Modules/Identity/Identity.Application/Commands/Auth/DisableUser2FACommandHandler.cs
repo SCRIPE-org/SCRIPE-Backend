@@ -108,7 +108,14 @@ public sealed class DisableUser2FACommandHandler
             return Result.Failure<bool>(Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user")));
 
         if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
-            return Result.Failure<bool>(Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]));
+        {
+            return Result.Failure<bool>(
+                Error.Unauthorized(
+                    ErrorCodes.AccountLocked,
+                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
+                )
+            );
+        }
 
         if (!_passwordHasher.Verify(request.Password, user.PasswordHash))
         {

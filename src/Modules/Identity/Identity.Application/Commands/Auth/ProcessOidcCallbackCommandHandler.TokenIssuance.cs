@@ -87,7 +87,10 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         {
             await TryLogOidcUserAttemptAsync(user.Username, false, "User locked out");
             return Result.Failure<OidcAuthResult>(
-                Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"])
+                Error.Unauthorized(
+                    ErrorCodes.AccountLocked,
+                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
+                )
             );
         }
 
