@@ -134,9 +134,9 @@ public partial class Admin : AggregateRoot<Guid>, IConcurrencyAwareEntity
     /// <summary>Indicates whether two-factor authentication (TOTP) is enforced for this account.</summary>
     public bool IsTwoFactorEnabled { get; set; }
 
-    /// <summary>Base32 encoded secret key used for TOTP code generation.</summary>
+    /// <summary>Base32 encoded or encrypted (<c>$tfa1$</c>) secret key used for TOTP code generation.</summary>
     [AuditRedacted]
-    [MaxLength(100)]
+    [MaxLength(512)]
     public string? TwoFactorSecret { get; set; }
 
     /// <summary>JSON-serialized list of hashed one-time backup recovery codes.</summary>

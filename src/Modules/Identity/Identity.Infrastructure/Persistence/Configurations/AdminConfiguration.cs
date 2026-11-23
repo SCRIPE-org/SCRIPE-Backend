@@ -37,7 +37,7 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
         builder.Property(a => a.PasswordResetTokenExpiry).IsRequired(false);
 
         // 2FA Fields
-        builder.Property(a => a.TwoFactorSecret).HasMaxLength(100);
+        builder.Property(a => a.TwoFactorSecret).HasMaxLength(512);
         builder.Property(a => a.IsTwoFactorEnabled).HasDefaultValue(false);
         builder.Property(a => a.BackupCodesJson).HasMaxLength(2000);
         builder.Property(a => a.LastTwoFactorCodeUsed).HasMaxLength(100);

@@ -665,8 +665,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnName("TENANT_ID");
 
                     b.Property<string>("TwoFactorSecret")
-                        .HasMaxLength(100)
-                        .HasColumnType("VARCHAR2(100)")
+                        .HasMaxLength(512)
+                        .HasColumnType("VARCHAR2(512)")
                         .HasColumnName("TWO_FACTOR_SECRET");
 
                     b.Property<string>("Username")
@@ -911,11 +911,21 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(2048)")
                         .HasColumnName("PUBLIC_KEY");
 
+                    b.Property<string>("RegistrationOrigin")
+                        .HasMaxLength(255)
+                        .HasColumnType("VARCHAR2(255)")
+                        .HasColumnName("REGISTRATION_ORIGIN");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .HasMaxLength(16)
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ROW_VERSION");
+
+                    b.Property<string>("RpId")
+                        .HasMaxLength(253)
+                        .HasColumnType("VARCHAR2(253)")
+                        .HasColumnName("RP_ID");
 
                     b.Property<long>("SignatureCounter")
                         .HasColumnType("NUMBER(10)")
@@ -935,8 +945,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("AdminId");
 
-                    b.HasIndex("CredentialId")
-                        .IsUnique();
+                    b.HasIndex("CredentialId");
 
                     b.ToTable("ADMIN_PASSKEYS", "IDENTITY");
                 });
@@ -5458,8 +5467,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnName("TENANT_ID");
 
                     b.Property<string>("TwoFactorSecret")
-                        .HasMaxLength(100)
-                        .HasColumnType("VARCHAR2(100)")
+                        .HasMaxLength(512)
+                        .HasColumnType("VARCHAR2(512)")
                         .HasColumnName("TWO_FACTOR_SECRET");
 
                     b.Property<string>("Username")
@@ -5802,6 +5811,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasMaxLength(300)
                         .HasColumnType("VARCHAR2(300)")
                         .HasColumnName("ORIGIN");
+
+                    b.Property<string>("RpId")
+                        .HasMaxLength(253)
+                        .HasColumnType("VARCHAR2(253)")
+                        .HasColumnName("RP_ID");
 
                     b.HasKey("Id");
 

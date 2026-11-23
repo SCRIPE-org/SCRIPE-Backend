@@ -111,7 +111,7 @@ public sealed class CompletePasskeyRegistrationHandler
 
         // Derive authoritative attachment mode from the server-stored CredentialCreateOptions JSON,
         // ignoring client attestationMode tampering if it conflicts.
-        var serverAttachmentMode = ResolveAttachmentModeFromOptionsJson(
+        var (serverAttachmentMode, resolvedRpId) = ResolveCeremonyMetadataFromOptionsJson(
             consumedChallenge.OptionsJson
         );
 
@@ -160,6 +160,8 @@ public sealed class CompletePasskeyRegistrationHandler
                 DeviceType = verified.DeviceType,
                 IsBackedUp = verified.IsBackedUp,
                 UserHandle = adminId.Value.ToByteArray(),
+                RpId = consumedChallenge.RpId ?? resolvedRpId,
+                RegistrationOrigin = consumedChallenge.Origin,
                 LastUsedAt = null,
             };
 
@@ -256,29 +258,31 @@ public sealed class CompletePasskeyRegistrationHandler
             && await _passkeyRepository.CredentialExistsAsync(stdBase64, ct);
     }
 
-    private static string ResolveAttachmentModeFromOptionsJson(string optionsJson)
+    private static (string AttachmentMode, string? RpId) ResolveCeremonyMetadataFromOptionsJson(string optionsJson)
     {
+        var attachmentMode = "hybrid";
+        string? rpId = null;
         try
         {
             using var doc = JsonDocument.Parse(optionsJson);
-            if (
-                doc.RootElement.TryGetProperty("authenticatorSelection", out var sel)
-                && sel.TryGetProperty("authenticatorAttachment", out var attachment)
-                && attachment.ValueKind == JsonValueKind.String
-            )
+            if (doc.RootElement.TryGetProperty("authenticatorSelection", out var sel)
+                && sel.TryGetProperty("authenticatorAttachment", out var att)
+                && att.ValueKind == JsonValueKind.String
+                && att.GetString()?.Trim().ToLowerInvariant() is ("platform" or "cross-platform") and var mode)
             {
-                var value = attachment.GetString()?.Trim().ToLowerInvariant();
-                if (value == "platform")
-                    return "platform";
-                if (value == "cross-platform")
-                    return "cross-platform";
+                attachmentMode = mode;
+            }
+
+            if (doc.RootElement.TryGetProperty("rp", out var rp)
+                && rp.TryGetProperty("id", out var idProp)
+                && idProp.ValueKind == JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(idProp.GetString()))
+            {
+                rpId = idProp.GetString()!.Trim().ToLowerInvariant();
             }
         }
-        catch (JsonException)
-        {
-            // Fall back safely to hybrid when JSON cannot be parsed.
-        }
+        catch (JsonException) { }
 
-        return "hybrid";
+        return (attachmentMode, rpId);
     }
 }

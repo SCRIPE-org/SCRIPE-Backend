@@ -99,9 +99,9 @@ public class User : AggregateRoot<Guid>, IConcurrencyAwareEntity
     public Guid TenantId { get; set; }
 
     // 2FA Fields
-    /// <summary>Base32-encoded TOTP secret key.</summary>
+    /// <summary>Base32-encoded or encrypted (<c>$tfa1$</c>) TOTP secret key.</summary>
     [AuditRedacted]
-    [MaxLength(100)]
+    [MaxLength(512)]
     public string? TwoFactorSecret { get; set; }
 
     /// <summary>Whether two-factor authentication is enabled for this user.</summary>

@@ -32,7 +32,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.ImagePath).HasMaxLength(500);
 
         // 2FA Fields
-        builder.Property(u => u.TwoFactorSecret).HasMaxLength(100);
+        builder.Property(u => u.TwoFactorSecret).HasMaxLength(512);
         builder.Property(u => u.IsTwoFactorEnabled).HasDefaultValue(false);
         builder.Property(u => u.BackupCodesJson).HasMaxLength(2000);
         builder.Property(u => u.LastTwoFactorCodeUsed).HasMaxLength(100);

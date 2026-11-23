@@ -665,8 +665,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("tenant_id");
 
                     b.Property<string>("TwoFactorSecret")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
                         .HasColumnName("two_factor_secret");
 
                     b.Property<string>("Username")
@@ -910,11 +910,21 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(2048)")
                         .HasColumnName("public_key");
 
+                    b.Property<string>("RegistrationOrigin")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("registration_origin");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .HasMaxLength(16)
                         .HasColumnType("bytea")
                         .HasColumnName("row_version");
+
+                    b.Property<string>("RpId")
+                        .HasMaxLength(253)
+                        .HasColumnType("character varying(253)")
+                        .HasColumnName("rp_id");
 
                     b.Property<long>("SignatureCounter")
                         .HasColumnType("bigint")
@@ -935,7 +945,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("AdminId");
 
                     b.HasIndex("CredentialId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"is_deleted\" = false");
 
                     b.ToTable("admin_passkeys", "identity");
                 });
@@ -5453,8 +5464,8 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("tenant_id");
 
                     b.Property<string>("TwoFactorSecret")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
                         .HasColumnName("two_factor_secret");
 
                     b.Property<string>("Username")
@@ -5795,6 +5806,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
                         .HasColumnName("origin");
+
+                    b.Property<string>("RpId")
+                        .HasMaxLength(253)
+                        .HasColumnType("character varying(253)")
+                        .HasColumnName("rp_id");
 
                     b.HasKey("Id");
 

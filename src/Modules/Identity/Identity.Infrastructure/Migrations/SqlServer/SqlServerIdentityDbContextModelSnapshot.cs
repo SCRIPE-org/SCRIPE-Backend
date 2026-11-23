@@ -665,8 +665,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnName("TenantId");
 
                     b.Property<string>("TwoFactorSecret")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)")
                         .HasColumnName("TwoFactorSecret");
 
                     b.Property<string>("Username")
@@ -911,11 +911,21 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(2048)")
                         .HasColumnName("PublicKey");
 
+                    b.Property<string>("RegistrationOrigin")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
+                        .HasColumnName("RegistrationOrigin");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .HasMaxLength(16)
                         .HasColumnType("varbinary(16)")
                         .HasColumnName("RowVersion");
+
+                    b.Property<string>("RpId")
+                        .HasMaxLength(253)
+                        .HasColumnType("nvarchar(253)")
+                        .HasColumnName("RpId");
 
                     b.Property<long>("SignatureCounter")
                         .HasColumnType("bigint")
@@ -936,7 +946,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.HasIndex("AdminId");
 
                     b.HasIndex("CredentialId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = 0");
 
                     b.ToTable("AdminPasskeys", "identity");
                 });
@@ -5459,8 +5470,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnName("TenantId");
 
                     b.Property<string>("TwoFactorSecret")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)")
                         .HasColumnName("TwoFactorSecret");
 
                     b.Property<string>("Username")
@@ -5803,6 +5814,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)")
                         .HasColumnName("Origin");
+
+                    b.Property<string>("RpId")
+                        .HasMaxLength(253)
+                        .HasColumnType("nvarchar(253)")
+                        .HasColumnName("RpId");
 
                     b.HasKey("Id");
 

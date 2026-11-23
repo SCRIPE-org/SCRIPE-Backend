@@ -24,10 +24,12 @@ public class AdminPasskeyConfiguration : IEntityTypeConfiguration<AdminPasskey>
         builder.Property(p => p.DeviceType).HasMaxLength(32);
         builder.Property(p => p.IsBackedUp).HasDefaultValue(false);
         builder.Property(p => p.UserHandle).HasMaxLength(256);
+        builder.Property(p => p.RpId).HasMaxLength(253);
+        builder.Property(p => p.RegistrationOrigin).HasMaxLength(255);
         builder.Property(p => p.RowVersion).HasMaxLength(16).IsConcurrencyToken();
 
-        // Unique constraint on credential ID (globally unique per WebAuthn spec)
-        builder.HasIndex(p => p.CredentialId).IsUnique();
+        // Active-only uniqueness for CredentialId is configured per provider in IdentityDbContext.Indexes.cs
+        // so soft-deleted passkeys never block re-registration of the same authenticator credential (PK-01).
 
         // Index for admin lookups (list passkeys, exclude during registration)
         builder.HasIndex(p => p.AdminId);
