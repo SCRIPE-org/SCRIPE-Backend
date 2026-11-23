@@ -6,6 +6,7 @@ using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Distributed;
@@ -123,7 +124,11 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             );
             return Error.Unauthorized(
                 ErrorCodes.InvalidCredentials,
-                "No valid authentication challenge found. Please restart login."
+                IdentityLocalizationFallback.Get(
+                    _l,
+                    "passkey.authChallengeInvalid",
+                    "No valid authentication challenge found. Please restart login."
+                )
             );
         }
 

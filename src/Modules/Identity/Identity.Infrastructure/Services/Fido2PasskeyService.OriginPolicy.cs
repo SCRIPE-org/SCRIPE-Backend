@@ -60,8 +60,19 @@ public sealed partial class Fido2PasskeyService
         foreach (var item in _options.Origins)
             TryAddPattern(item);
 
-        if (patterns.Count == 0 && seen.Add("https://localhost:3000"))
-            patterns.Add("https://localhost:3000");
+        if (patterns.Count == 0)
+        {
+            if (_allowLocalhostFallbackOrigin && seen.Add("https://localhost:3000"))
+            {
+                patterns.Add("https://localhost:3000");
+            }
+            else
+            {
+                throw new InvalidOperationException(
+                    "No valid WebAuthn origins are configured. Configure WebAuthn:Origin or WebAuthn:AllowedOrigins."
+                );
+            }
+        }
 
         return patterns;
     }

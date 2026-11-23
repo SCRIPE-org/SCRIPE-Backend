@@ -110,9 +110,9 @@ public sealed partial class Fido2PasskeyService
     private static UserVerificationRequirement ParseUserVerification(string? uv) =>
         uv?.Trim().ToLowerInvariant() switch
         {
-            "required" => UserVerificationRequirement.Required,
+            "preferred" => UserVerificationRequirement.Preferred,
             "discouraged" => UserVerificationRequirement.Discouraged,
-            _ => UserVerificationRequirement.Preferred,
+            _ => UserVerificationRequirement.Required,
         };
 
     private static byte[] ExtractCredentialIdFromAttestationObject(byte[] attestationObject)

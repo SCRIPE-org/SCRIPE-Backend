@@ -1,6 +1,7 @@
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Commands.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Microsoft.Extensions.Logging;
 
@@ -146,7 +147,11 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
                 );
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    "Invalid passkey credential format in storage."
+                    IdentityLocalizationFallback.Get(
+                        _l,
+                        "passkey.invalidStoredCredential",
+                        "Invalid passkey credential format in storage."
+                    )
                 );
             }
 
@@ -197,7 +202,11 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
                     );
                     return Error.Unauthorized(
                         ErrorCodes.InvalidCredentials,
-                        "No valid authentication challenge found. Please restart login."
+                        IdentityLocalizationFallback.Get(
+                            _l,
+                            "passkey.authChallengeInvalid",
+                            "No valid authentication challenge found. Please restart login."
+                        )
                     );
                 }
 

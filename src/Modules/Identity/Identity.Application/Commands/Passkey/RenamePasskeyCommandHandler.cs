@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 
@@ -47,13 +48,22 @@ public sealed class RenamePasskeyHandler : IRequestHandler<RenamePasskeyCommand,
     {
         var adminId = _currentUser.Id;
         if (!adminId.HasValue)
-            return Error.Unauthorized(ErrorCodes.Unauthorized, "Authentication required");
+        {
+            return Error.Unauthorized(
+                ErrorCodes.Unauthorized,
+                IdentityLocalizationFallback.Get(_l, "auth.notAuthenticated", "Authentication required")
+            );
+        }
 
         if (_currentUser.IsImpersonating)
         {
             return Error.Forbidden(
                 ErrorCodes.ImpersonationWriteForbidden,
-                _l["auth.impersonationWriteForbidden"]
+                IdentityLocalizationFallback.Get(
+                    _l,
+                    "auth.impersonationWriteForbidden",
+                    "Personal preferences and pinned workspaces cannot be modified while impersonating another administrator."
+                )
             );
         }
 
@@ -66,7 +76,16 @@ public sealed class RenamePasskeyHandler : IRequestHandler<RenamePasskeyCommand,
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("passkey"));
 
         if (passkey.AdminId != adminId.Value)
-            return Error.Forbidden(ErrorCodes.Forbidden, "You can only rename your own passkeys.");
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                IdentityLocalizationFallback.Get(
+                    _l,
+                    "passkey.renameOwnOnly",
+                    "You can only rename your own passkeys."
+                )
+            );
+        }
 
         if (
             request.RowVersion is { Length: > 0 }

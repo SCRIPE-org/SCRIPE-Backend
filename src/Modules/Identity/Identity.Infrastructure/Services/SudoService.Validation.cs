@@ -26,64 +26,26 @@ public sealed partial class SudoService
     {
         var sessionHash = ResolveCurrentSessionHash();
         if (string.IsNullOrEmpty(sessionHash))
-        {
-            return new SudoValidationOutcome(
-                IsValid: false,
-                FailureCode: "Identity.SessionContextMissing",
-                FailureMessage: "Active authenticated session claim ('sid' or 'jti') is required to verify Sudo elevation.",
-                MethodUsed: null,
-                ExpiresAtUtc: null
-            );
-        }
+            return InvalidSudoOutcome("Identity.SessionContextMissing", L("sudo.sessionClaimRequired", "Active authenticated session claim ('sid' or 'jti') is required to verify Sudo elevation."));
 
         var rawToken = ResolvePresentedSudoToken(explicitToken);
 
         if (string.IsNullOrWhiteSpace(rawToken))
-        {
-            return new SudoValidationOutcome(
-                IsValid: false,
-                FailureCode: "Identity.SudoRequired",
-                FailureMessage: "Cryptographic X-Sudo-Token or step-up verification ticket is required for this protected operation.",
-                MethodUsed: null,
-                ExpiresAtUtc: null
-            );
-        }
+            return InvalidSudoOutcome("Identity.SudoRequired", L("sudo.required", "Cryptographic X-Sudo-Token or step-up verification ticket is required for this protected operation."));
 
         if (!TryVerifyTokenSignature(rawToken, out var tokenPayload) || tokenPayload is null)
-        {
-            return new SudoValidationOutcome(
-                IsValid: false,
-                FailureCode: "Identity.SudoTokenInvalid",
-                FailureMessage: "Provided Sudo ticket failed cryptographic signature verification.",
-                MethodUsed: null,
-                ExpiresAtUtc: null
-            );
-        }
+            return InvalidSudoOutcome("Identity.SudoTokenInvalid", L("sudo.tokenInvalid", "Provided Sudo ticket failed cryptographic signature verification."));
 
         var now = DateTime.UtcNow;
         if (tokenPayload.ExpiresAtUtc <= now)
-        {
-            return new SudoValidationOutcome(
-                IsValid: false,
-                FailureCode: "Identity.SudoExpired",
-                FailureMessage: "Sudo elevation ticket has expired. Re-verify to continue.",
-                MethodUsed: null,
-                ExpiresAtUtc: null
-            );
-        }
+            return InvalidSudoOutcome("Identity.SudoExpired", L("sudo.expired", "Sudo elevation ticket has expired. Re-verify to continue."));
 
         if (
             tokenPayload.AdminId != adminId
             || !string.Equals(tokenPayload.SessionHash, sessionHash, StringComparison.Ordinal)
         )
         {
-            return new SudoValidationOutcome(
-                IsValid: false,
-                FailureCode: "Identity.SudoSessionMismatch",
-                FailureMessage: "Sudo ticket is bound to a different administrator or authentication session.",
-                MethodUsed: null,
-                ExpiresAtUtc: null
-            );
+            return InvalidSudoOutcome("Identity.SudoSessionMismatch", L("sudo.sessionMismatch", "Sudo ticket is bound to a different administrator or authentication session."));
         }
 
         var cachedRecord = await GetTicketRecordByJtiAsync(tokenPayload.TicketJti, ct);
@@ -105,13 +67,7 @@ public sealed partial class SudoService
             || cachedRecord.ExpiresAtUtc <= now
         )
         {
-            return new SudoValidationOutcome(
-                IsValid: false,
-                FailureCode: "Identity.SudoRevokedOrExpired",
-                FailureMessage: "Sudo ticket is no longer active in distributed session state.",
-                MethodUsed: null,
-                ExpiresAtUtc: null
-            );
+            return InvalidSudoOutcome("Identity.SudoRevokedOrExpired", L("sudo.revokedOrExpired", "Sudo ticket is no longer active in distributed session state."));
         }
 
         var downgradeOutcome = await ValidateCachedMethodAgainstCurrentPolicyAsync(

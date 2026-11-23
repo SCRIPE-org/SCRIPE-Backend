@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
@@ -28,6 +29,7 @@ public sealed class BeginPasskeyRegistrationHandler
     private readonly IMemoryCache? _cache;
     private readonly IDistributedCache? _distributedCache;
     private readonly ISudoService? _sudoService;
+    private readonly ILocalizer? _l;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="BeginPasskeyRegistrationHandler"/> class.
@@ -42,7 +44,8 @@ public sealed class BeginPasskeyRegistrationHandler
         ILogger<BeginPasskeyRegistrationHandler> logger,
         IMemoryCache? cache = null,
         IDistributedCache? distributedCache = null,
-        ISudoService? sudoService = null
+        ISudoService? sudoService = null,
+        ILocalizer? localizer = null
     )
     {
         _currentUser = currentUser;
@@ -55,6 +58,7 @@ public sealed class BeginPasskeyRegistrationHandler
         _cache = cache;
         _distributedCache = distributedCache;
         _sudoService = sudoService;
+        _l = localizer;
     }
 
     /// <summary>
@@ -71,14 +75,21 @@ public sealed class BeginPasskeyRegistrationHandler
             _logger.LogWarning(
                 "Passkey registration begin rejected: missing authenticated admin context."
             );
-            return Error.Unauthorized(ErrorCodes.Unauthorized, "Authentication required");
+            return Error.Unauthorized(
+                ErrorCodes.Unauthorized,
+                IdentityLocalizationFallback.Get(_l, "auth.notAuthenticated", "Authentication required")
+            );
         }
 
         if (_currentUser.IsImpersonating)
         {
             return Error.Forbidden(
                 ErrorCodes.ImpersonationWriteForbidden,
-                "Passkey registration is forbidden while impersonating another administrator."
+                IdentityLocalizationFallback.Get(
+                    _l,
+                    "passkey.impersonationForbidden",
+                    "Passkey registration is forbidden while impersonating another administrator."
+                )
             );
         }
 
@@ -94,7 +105,11 @@ public sealed class BeginPasskeyRegistrationHandler
                 return Error.Forbidden(
                     sudoOutcome.FailureCode ?? "Identity.SudoRequired",
                     sudoOutcome.FailureMessage
-                        ?? "Cryptographic Sudo elevation is required before registering a passkey."
+                        ?? IdentityLocalizationFallback.Get(
+                            _l,
+                            "sudo.requiredForPasskeyRegistration",
+                            "Cryptographic Sudo elevation is required before registering a passkey."
+                        )
                 );
             }
         }
@@ -106,7 +121,10 @@ public sealed class BeginPasskeyRegistrationHandler
                 "Passkey registration begin rejected: admin {AdminId} not found.",
                 adminId.Value
             );
-            return Error.NotFound(ErrorCodes.NotFound, "Admin not found");
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                IdentityLocalizationFallback.NotFound(_l, "admin", "Admin not found")
+            );
         }
 
         var existingPasskeys = await _passkeyRepository.GetByAdminIdAsync(adminId.Value, ct);
@@ -151,7 +169,8 @@ public sealed class BeginPasskeyRegistrationHandler
             beginResult.AttachmentMode,
             _distributedCache,
             _cache,
-            ct
+            ct,
+            _webAuthnService.ChallengeTtl
         );
 
         _logger.LogInformation(

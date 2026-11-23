@@ -7,6 +7,7 @@ using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Distributed;
@@ -34,6 +35,7 @@ public sealed class CompletePasskeyRegistrationHandler
     private readonly INotificationService? _notificationService;
     private readonly IDistributedCache? _distributedCache;
     private readonly ISudoService? _sudoService;
+    private readonly ILocalizer? _l;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CompletePasskeyRegistrationHandler"/> class.
@@ -50,7 +52,8 @@ public sealed class CompletePasskeyRegistrationHandler
         IMemoryCache? cache = null,
         INotificationService? notificationService = null,
         IDistributedCache? distributedCache = null,
-        ISudoService? sudoService = null
+        ISudoService? sudoService = null,
+        ILocalizer? localizer = null
     )
     {
         _currentUser = currentUser;
@@ -65,6 +68,7 @@ public sealed class CompletePasskeyRegistrationHandler
         _notificationService = notificationService;
         _distributedCache = distributedCache;
         _sudoService = sudoService;
+        _l = localizer;
     }
 
     /// <summary>
@@ -77,13 +81,13 @@ public sealed class CompletePasskeyRegistrationHandler
     {
         var adminId = _currentUser.Id;
         if (!adminId.HasValue)
-            return Error.Unauthorized(ErrorCodes.Unauthorized, "Authentication required");
+            return Error.Unauthorized(ErrorCodes.Unauthorized, L("auth.notAuthenticated", "Authentication required"));
 
         if (_currentUser.IsImpersonating)
         {
             return Error.Forbidden(
                 ErrorCodes.ImpersonationWriteForbidden,
-                "Passkey registration is forbidden while impersonating another administrator."
+                L("passkey.impersonationForbidden", "Passkey registration is forbidden while impersonating another administrator.")
             );
         }
 
@@ -104,7 +108,7 @@ public sealed class CompletePasskeyRegistrationHandler
             return Result.Failure<PasskeyRegistrationResult>(
                 Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    "No valid registration challenge found. Please restart registration."
+                    L("passkey.registrationChallengeInvalid", "No valid registration challenge found. Please restart registration.")
                 )
             );
         }
@@ -136,7 +140,7 @@ public sealed class CompletePasskeyRegistrationHandler
             if (await CredentialExistsAnyEncodingAsync(verified.CredentialId, ct))
             {
                 return Result.Failure<PasskeyRegistrationResult>(
-                    Error.Conflict(ErrorCodes.AlreadyExists, "This passkey is already registered.")
+                    Error.Conflict(ErrorCodes.AlreadyExists, L("passkey.alreadyRegistered", "This passkey is already registered."))
                 );
             }
 
@@ -238,11 +242,14 @@ public sealed class CompletePasskeyRegistrationHandler
             return Result.Failure<PasskeyRegistrationResult>(
                 Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    "Passkey registration failed. The attestation response was invalid."
+                    L("passkey.registrationFailed", "Passkey registration failed. The attestation response was invalid.")
                 )
             );
         }
     }
+
+    private string L(string key, string fallback) =>
+        IdentityLocalizationFallback.Get(_l, key, fallback);
 
     private async Task<bool> CredentialExistsAnyEncodingAsync(
         byte[] credentialId,

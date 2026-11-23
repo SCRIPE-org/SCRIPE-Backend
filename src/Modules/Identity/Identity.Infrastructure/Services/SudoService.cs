@@ -6,6 +6,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Caching.Distributed;
@@ -57,6 +58,8 @@ public sealed partial class SudoService : ISudoService
     private readonly IHttpContextAccessor? _httpContextAccessor;
     private readonly ISecurityPolicyService? _securityPolicyService;
     private readonly IDistributedLock? _distributedLock;
+    private readonly ILocalizer? _l;
+    private readonly TimeSpan _challengeTtl;
     private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> FailureLockByAdmin = new();
 
     /// <summary>
@@ -79,7 +82,9 @@ public sealed partial class SudoService : ISudoService
         IHttpContextAccessor? httpContextAccessor = null,
         IConfiguration? configuration = null,
         ISecurityPolicyService? securityPolicyService = null,
-        IDistributedLock? distributedLock = null
+        IDistributedLock? distributedLock = null,
+        ILocalizer? localizer = null,
+        IOptions<WebAuthnOptions>? webAuthnOptions = null
     )
     {
         _distributedCache = distributedCache;
@@ -97,6 +102,15 @@ public sealed partial class SudoService : ISudoService
         _httpContextAccessor = httpContextAccessor;
         _securityPolicyService = securityPolicyService;
         _distributedLock = distributedLock;
+        _l = localizer;
+        var configuredTtl = webAuthnOptions?.Value?.ChallengeTtlSeconds ?? 0;
+        _challengeTtl = configuredTtl > 0
+            ? TimeSpan.FromSeconds(configuredTtl)
+            : (
+                webAuthnService.ChallengeTtl > TimeSpan.Zero
+                    ? webAuthnService.ChallengeTtl
+                    : TimeSpan.FromMinutes(5)
+            );
 
         var rawSecret = configuration?["Security:SudoSigningKey"] ?? jwtOptions.Value.Secret;
 
@@ -217,7 +231,10 @@ public sealed partial class SudoService : ISudoService
         var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
         if (admin is null || admin.IsDeleted)
         {
-            return Error.NotFound(ErrorCodes.NotFound, "Administrator not found.");
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                IdentityLocalizationFallback.NotFound(_l, "admin", "Administrator not found.")
+            );
         }
 
         var passkeys = await _passkeyRepository.GetByAdminIdAsync(adminId, ct);
@@ -235,10 +252,28 @@ public sealed partial class SudoService : ISudoService
         {
             return Error.Validation(
                 "Identity.LastCredentialLocked",
-                "Cannot remove the sole enrolled passkey while multi-factor authentication is mandated or no password fallback protects your account."
+                L(
+                    "sudo.lastCredentialLocked",
+                    "Cannot remove the sole enrolled passkey while multi-factor authentication is mandated or no password fallback protects your account."
+                )
             );
         }
 
         return Result.Success();
     }
+
+    private string L(string key, string fallback) =>
+        IdentityLocalizationFallback.Get(_l, key, fallback);
+
+    private string L(string key, object args, string fallback) =>
+        IdentityLocalizationFallback.Get(_l, key, args, fallback);
+
+    private static SudoValidationOutcome InvalidSudoOutcome(string code, string message) =>
+        new(
+            IsValid: false,
+            FailureCode: code,
+            FailureMessage: message,
+            MethodUsed: null,
+            ExpiresAtUtc: null
+        );
 }

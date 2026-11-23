@@ -30,7 +30,11 @@ public sealed partial class SudoService
         {
             return Error.Forbidden(
                 "Identity.SudoBruteForceLocked",
-                $"Sudo verification is temporarily locked until {lockedUntilUtc:O} after repeated failed attempts."
+                L(
+                    "sudo.bruteForceLockedUntil",
+                    new { lockedUntil = lockedUntilUtc.ToString("O") },
+                    $"Sudo verification is temporarily locked until {lockedUntilUtc:O} after repeated failed attempts."
+                )
             );
         }
 
@@ -38,11 +42,23 @@ public sealed partial class SudoService
     }
 
     /// <inheritdoc />
-    public Task<Result> RecordFailedAttemptAsync(
+    public async Task<Result> RecordFailedAttemptAsync(
         Guid adminId,
         string method,
         CancellationToken ct = default
-    ) => RecordFailedAttemptInternalAsync(adminId, _currentUser.TenantId, method, ct);
+    )
+    {
+        Guid? ownerTenantId = null;
+        if (_securityPolicyService is not null)
+        {
+            var admin =
+                await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(adminId, ct)
+                ?? await _adminRepository.GetWithRolesAsync(adminId, ct);
+            ownerTenantId = admin?.TenantId;
+        }
+
+        return await RecordFailedAttemptInternalAsync(adminId, ownerTenantId, method, ct);
+    }
 
     private async Task<Result> RecordFailedAttemptInternalAsync(
         Guid adminId,
@@ -115,13 +131,20 @@ public sealed partial class SudoService
 
                 return Error.Forbidden(
                     "Identity.SudoBruteForceLocked",
-                    $"Too many failed Sudo verification attempts. Verification locked until {lockUntil:O}."
+                    L(
+                        "sudo.tooManyFailedAttemptsLocked",
+                        new { lockedUntil = lockUntil.ToString("O") },
+                        $"Too many failed Sudo verification attempts. Verification locked until {lockUntil:O}."
+                    )
                 );
             }
 
             return Error.Unauthorized(
                 "Identity.SudoVerificationFailed",
-                "Sudo step-up verification failed. Check your credential and try again."
+                L(
+                    "sudo.verificationFailed",
+                    "Sudo step-up verification failed. Check your credential and try again."
+                )
             );
         }
         finally
@@ -246,12 +269,9 @@ public sealed partial class SudoService
         {
             await _distributedCache.RemoveAsync(BuildSessionKey(adminId, sessionHash), ct);
             await _distributedCache.RemoveAsync(BuildTicketKey(ticketJti), ct);
-            return new SudoValidationOutcome(
-                IsValid: false,
-                FailureCode: "Identity.SudoRevokedOrExpired",
-                FailureMessage: "Sudo ticket is no longer active because the administrator account is unavailable.",
-                MethodUsed: null,
-                ExpiresAtUtc: null
+            return InvalidSudoOutcome(
+                "Identity.SudoRevokedOrExpired",
+                L("sudo.ticketAccountUnavailable", "Sudo ticket is no longer active because the administrator account is unavailable.")
             );
         }
 
@@ -265,12 +285,9 @@ public sealed partial class SudoService
                 $"AdminId={adminId}; CachedMethod={cachedMethodUsed}; Policy={policyEval.MandatoryFactorPolicy}",
                 ct
             );
-            return new SudoValidationOutcome(
-                IsValid: false,
-                FailureCode: "Identity.SudoPolicyDowngradeRefused",
-                FailureMessage: "Your elevation factor no longer satisfies your account's mandatory authentication policy. Re-authenticate with your strongest enrolled factor.",
-                MethodUsed: null,
-                ExpiresAtUtc: null
+            return InvalidSudoOutcome(
+                "Identity.SudoPolicyDowngradeRefused",
+                L("sudo.policyDowngradeRefused", "Your elevation factor no longer satisfies your account's mandatory authentication policy. Re-authenticate with your strongest enrolled factor.")
             );
         }
 

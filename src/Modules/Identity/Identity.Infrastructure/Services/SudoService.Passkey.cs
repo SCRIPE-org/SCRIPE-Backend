@@ -26,7 +26,10 @@ public sealed partial class SudoService
         {
             return Error.Forbidden(
                 ErrorCodes.ImpersonationWriteForbidden,
-                "Sudo verification is not permitted while impersonating another administrator."
+                L(
+                    "sudo.impersonationForbidden",
+                    "Sudo verification is not permitted while impersonating another administrator."
+                )
             );
         }
 
@@ -41,7 +44,7 @@ public sealed partial class SudoService
         {
             return Error.Unauthorized(
                 ErrorCodes.NotAuthenticated,
-                "Administrator account is inactive."
+                L("sudo.adminAccountInactive", "Administrator account is inactive.")
             );
         }
 
@@ -58,7 +61,10 @@ public sealed partial class SudoService
         {
             return Error.Validation(
                 "Identity.PasskeyNotEnrolled",
-                "No active enrolled passkeys were found for this administrator."
+                L(
+                    "sudo.noEnrolledPasskeys",
+                    "No active enrolled passkeys were found for this administrator."
+                )
             );
         }
 
@@ -85,7 +91,7 @@ public sealed partial class SudoService
             RandomNumberGenerator.GetBytes(32)
         );
         var normalizedOrigin = NormalizeOrigin(beginResult.ResolvedOrigin);
-        var challengeTtl = TimeSpan.FromMinutes(5);
+        var challengeTtl = _challengeTtl;
         var expiresAtUtc = DateTime.UtcNow.Add(challengeTtl);
 
         var challengeEntity = new WebAuthnChallenge

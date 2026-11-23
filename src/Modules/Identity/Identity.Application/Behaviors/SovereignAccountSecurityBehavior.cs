@@ -46,11 +46,30 @@ public sealed class SovereignAccountSecurityBehavior<TRequest, TResponse>
     )
     {
         var reqNamespace = typeof(TRequest).Namespace ?? string.Empty;
-        if (!reqNamespace.Contains("Identity.Application", StringComparison.Ordinal))
+        var isIdentityRequest = reqNamespace.Contains(
+            "Identity.Application",
+            StringComparison.Ordinal
+        );
+        var sudoCmd = request as ISovereignSudoProtectedCommand;
+        var requiresStrictSudo = sudoCmd is { EnforceStrictStepUp: true };
+
+        if (!isIdentityRequest && !requiresStrictSudo)
             return await next();
 
         if (_currentUser.Id is not Guid adminId)
+        {
+            if (requiresStrictSudo)
+            {
+                return CreateFailureResponse(
+                    Error.Unauthorized(
+                        ErrorCodes.NotAuthenticated,
+                        "Authentication is required for this security operation."
+                    )
+                );
+            }
+
             return await next();
+        }
 
         var (allowed, reason) = await _securityEvaluator.EvaluateIpAllowlistAsync(
             adminId,
@@ -68,7 +87,7 @@ public sealed class SovereignAccountSecurityBehavior<TRequest, TResponse>
             );
         }
 
-        if (request is ISovereignSudoProtectedCommand sudoCmd && sudoCmd.EnforceStrictStepUp)
+        if (requiresStrictSudo && sudoCmd is not null)
         {
             var outcome = await _sudoService.ValidateCurrentSessionElevationAsync(
                 adminId,

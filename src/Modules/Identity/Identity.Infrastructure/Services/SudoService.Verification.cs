@@ -62,7 +62,10 @@ public sealed partial class SudoService
         {
             return Error.Forbidden(
                 ErrorCodes.ImpersonationWriteForbidden,
-                "Sudo verification is not permitted while impersonating another administrator."
+                L(
+                    "sudo.impersonationForbidden",
+                    "Sudo verification is not permitted while impersonating another administrator."
+                )
             );
         }
 
@@ -71,7 +74,10 @@ public sealed partial class SudoService
         {
             return Error.Unauthorized(
                 "Identity.SessionContextMissing",
-                "Current authentication session lacks a valid 'sid' or 'jti' claim required to bind a Sudo ticket."
+                L(
+                    "sudo.sessionContextMissing",
+                    "Current authentication session lacks a valid 'sid' or 'jti' claim required to bind a Sudo ticket."
+                )
             );
         }
 
@@ -86,7 +92,7 @@ public sealed partial class SudoService
         {
             return Error.Unauthorized(
                 ErrorCodes.NotAuthenticated,
-                "Administrator account is inactive."
+                L("sudo.adminAccountInactive", "Administrator account is inactive.")
             );
         }
 
@@ -97,7 +103,7 @@ public sealed partial class SudoService
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "Sudo method must be 'passkey', 'totp', or 'password'."
+                L("sudo.invalidMethod", "Sudo method must be 'passkey', 'totp', or 'password'.")
             );
         }
 
@@ -116,7 +122,10 @@ public sealed partial class SudoService
             {
                 return Error.Forbidden(
                     "Identity.SudoPolicyDowngradeRefused",
-                    "Account security policy requires a FIDO2 Passkey for Sudo step-up. Fallback to a weaker factor is prohibited."
+                    L(
+                        "sudo.policyRequiresPasskey",
+                        "Account security policy requires a FIDO2 Passkey for Sudo step-up. Fallback to a weaker factor is prohibited."
+                    )
                 );
             }
 
@@ -124,13 +133,20 @@ public sealed partial class SudoService
             {
                 return Error.Forbidden(
                     "Identity.SudoPolicyDowngradeRefused",
-                    "Account or tenant security policy mandates multi-factor step-up (Passkey or TOTP). Password-only Sudo fallback is prohibited."
+                    L(
+                        "sudo.policyRequiresTwoFactor",
+                        "Account or tenant security policy mandates multi-factor step-up (Passkey or TOTP). Password-only Sudo fallback is prohibited."
+                    )
                 );
             }
 
             return Error.Forbidden(
                 "Identity.SudoFactorNotAvailable",
-                $"Verification factor '{method}' is not enrolled or permitted under security policy '{policyEval.MandatoryFactorPolicy}'."
+                L(
+                    "sudo.factorNotAvailable",
+                    new { method, policy = policyEval.MandatoryFactorPolicy },
+                    $"Verification factor '{method}' is not enrolled or permitted under security policy '{policyEval.MandatoryFactorPolicy}'."
+                )
             );
         }
 

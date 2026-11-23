@@ -27,16 +27,21 @@ internal static class PasskeyChallengeStore
         string? attachmentMode,
         IDistributedCache? distributedCache,
         IMemoryCache? memoryCache,
-        CancellationToken ct
+        CancellationToken ct,
+        TimeSpan? challengeTtl = null
     )
     {
+        var effectiveTtl =
+            challengeTtl.HasValue && challengeTtl.Value > TimeSpan.Zero
+                ? challengeTtl.Value
+                : ChallengeTtl;
         var b64Url = WebAuthnChallengeHelper.ToBase64Url(challengeBytes);
         var stdBase64 = Convert.ToBase64String(challengeBytes);
         var challengeToken = WebAuthnChallengeHelper.ToBase64Url(
             RandomNumberGenerator.GetBytes(32)
         );
         var challengeId = Guid.NewGuid();
-        var expiresAt = DateTime.UtcNow.Add(ChallengeTtl);
+        var expiresAt = DateTime.UtcNow.Add(effectiveTtl);
 
         var entity = new WebAuthnChallenge
         {
@@ -71,7 +76,7 @@ internal static class PasskeyChallengeStore
             var payload = JsonSerializer.Serialize(cacheRecord);
             var options = new DistributedCacheEntryOptions
             {
-                AbsoluteExpirationRelativeToNow = ChallengeTtl,
+                AbsoluteExpirationRelativeToNow = effectiveTtl,
             };
             await distributedCache.SetStringAsync(
                 BuildDistributedKey(ceremonyType, b64Url),
@@ -89,8 +94,8 @@ internal static class PasskeyChallengeStore
 
         if (memoryCache is not null)
         {
-            memoryCache.Set($"passkey_challenge:{b64Url}", cacheRecord, ChallengeTtl);
-            memoryCache.Set($"passkey_challenge:{stdBase64}", cacheRecord, ChallengeTtl);
+            memoryCache.Set($"passkey_challenge:{b64Url}", cacheRecord, effectiveTtl);
+            memoryCache.Set($"passkey_challenge:{stdBase64}", cacheRecord, effectiveTtl);
         }
 
         return challengeToken;

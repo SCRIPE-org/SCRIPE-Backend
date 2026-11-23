@@ -8,6 +8,11 @@ namespace Identity.Application.Abstractions;
 public interface IWebAuthnService
 {
     /// <summary>
+    /// Configured lifetime of issued WebAuthn challenges (defaults to 300 seconds / 5 minutes).
+    /// </summary>
+    TimeSpan ChallengeTtl => TimeSpan.FromMinutes(5);
+
+    /// <summary>
     /// Begin a registration ceremony using default attachment policy.
     /// </summary>
     /// <param name="adminId">Unique identifier of the admin registering a credential.</param>
