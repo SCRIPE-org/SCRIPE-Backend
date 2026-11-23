@@ -21,6 +21,7 @@ public sealed class SendPhoneVerificationCommandHandler
     private readonly IOtpService _otpService;
     private readonly ISmsSender _smsSender;
     private readonly IUserRepository _userRepository;
+    private readonly ISecurityPolicyService _securityPolicyService;
     private readonly ILogger<SendPhoneVerificationCommandHandler>? _logger;
 
     /// <summary>
@@ -31,6 +32,7 @@ public sealed class SendPhoneVerificationCommandHandler
         ISmsSender smsSender,
         IUserRepository userRepository,
         ILocalizer localizer,
+        ISecurityPolicyService securityPolicyService,
         ILogger<SendPhoneVerificationCommandHandler>? logger = null
     )
     {
@@ -38,6 +40,7 @@ public sealed class SendPhoneVerificationCommandHandler
         _smsSender = smsSender;
         _userRepository = userRepository;
         _ = localizer;
+        _securityPolicyService = securityPolicyService;
         _logger = logger;
     }
 
@@ -49,16 +52,18 @@ public sealed class SendPhoneVerificationCommandHandler
         CancellationToken ct
     )
     {
+        var phoneNumber = request.PhoneNumber.Trim();
+
         // Uniform anti-enumeration response across missing, inactive, or already-verified phones
-        var user = await _userRepository.GetByPhoneNumberAsync(request.PhoneNumber, ct);
+        var user = await _userRepository.GetByPhoneNumberAsync(phoneNumber, ct);
         if (user is null || user.IsDeleted || !user.IsActive || user.IsPhoneVerified)
         {
             return new OtpSendResponse(true, null, null);
         }
 
-        // Enforce per-recipient OTP cooldown silently (IP phone-otp-send limiter handles 429 uniformly)
+        // Key PhoneVerification challenges by normalized phone number so cooldown and verify lookups agree.
         var canSend = await _otpService.CanSendOtpAsync(
-            request.PhoneNumber,
+            phoneNumber,
             OtpPurpose.PhoneVerification,
             ct
         );
@@ -71,17 +76,20 @@ public sealed class SendPhoneVerificationCommandHandler
         var code = await _otpService.GenerateOtpAsync(
             user.Id,
             null,
-            user.Email ?? request.PhoneNumber,
-            request.PhoneNumber,
+            phoneNumber,
+            phoneNumber,
             OtpPurpose.PhoneVerification,
             ct
         );
 
+        var policy = await _securityPolicyService.GetEffectivePolicyAsync(user.TenantId, ct);
+        var expiryMinutes = Math.Max(1, policy?.Verification.OtpExpirationMinutes ?? 10);
+
         try
         {
             await _smsSender.SendSmsAsync(
-                request.PhoneNumber,
-                $"Your verification code is: {code}",
+                phoneNumber,
+                $"Your Scripe verification code is: {code}. It expires in {expiryMinutes} minute{(expiryMinutes == 1 ? string.Empty : "s")}.",
                 ct
             );
         }

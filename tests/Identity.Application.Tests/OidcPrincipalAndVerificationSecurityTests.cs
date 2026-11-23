@@ -2,6 +2,7 @@ using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Domain.Enums;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Queries.GetOidcIdentity;
@@ -290,17 +291,31 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
             .GetByPhoneNumberAsync("+201000000001", Arg.Any<CancellationToken>())
             .Returns(verifiedUser);
 
+        var securityPolicy = Substitute.For<ISecurityPolicyService>();
+        securityPolicy
+            .GetEffectivePolicyAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(ci => new EffectiveSecurityPolicyDto(
+                ci.Arg<Guid?>(),
+                new PasswordPolicyDto(8, 128, true, false, true, false, null, 5, true),
+                new LockoutPolicyDto(5, 15),
+                new MfaPolicyDto(false),
+                new SessionPolicyDto(30, 7, 60, null),
+                new VerificationPolicyDto(10, 10, 3, 30, 5, 60)
+            ));
+
         var sendEmailHandler = new SendEmailVerificationCommandHandler(
             otpService,
             emailSender,
             _userRepo,
-            _localizer
+            _localizer,
+            securityPolicy
         );
         var sendPhoneHandler = new SendPhoneVerificationCommandHandler(
             otpService,
             smsSender,
             _userRepo,
-            _localizer
+            _localizer,
+            securityPolicy
         );
 
         var missingEmailRes = await sendEmailHandler.Handle(
@@ -385,5 +400,88 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
         phoneRes.IsSuccess.Should().BeFalse();
         phoneRes.Error.Type.Should().Be(ErrorType.Validation);
         phoneRes.Error.Code.Should().Be(ErrorCodes.OtpInvalidOrExpired);
+    }
+
+    [Fact]
+    public async Task VerificationSendHandlers_ShouldIncludeDynamicOtpExpiryMinutesInSmsAndEmail()
+    {
+        var tenantId = Guid.NewGuid();
+        var otpService = Substitute.For<IOtpService>();
+        var emailSender = Substitute.For<IEmailSender>();
+        var scopedEmailSender = Substitute.For<IEmailSender>();
+        emailSender.ForRole(EmailSenderRole.Auth).Returns(scopedEmailSender);
+        var smsSender = Substitute.For<ISmsSender>();
+        var securityPolicy = Substitute.For<ISecurityPolicyService>();
+        securityPolicy
+            .GetEffectivePolicyAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(new EffectiveSecurityPolicyDto(
+                tenantId,
+                new PasswordPolicyDto(8, 128, true, false, true, false, null, 5, true),
+                new LockoutPolicyDto(5, 15),
+                new MfaPolicyDto(false),
+                new SessionPolicyDto(30, 7, 60, null),
+                new VerificationPolicyDto(17, 10, 3, 30, 5, 60)
+            ));
+
+        var pendingUser = new User
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Username = "pending1",
+            FirstName = "Omar",
+            Email = "omar@club.com",
+            PhoneNumber = "+201012345678",
+            IsActive = true,
+            IsEmailVerified = false,
+            IsPhoneVerified = false,
+        };
+
+        _userRepo.GetByEmailAsync("omar@club.com", null, Arg.Any<CancellationToken>()).Returns(pendingUser);
+        _userRepo.GetByPhoneNumberAsync("+201012345678", Arg.Any<CancellationToken>()).Returns(pendingUser);
+        otpService.CanSendOtpAsync(Arg.Any<string>(), Arg.Any<OtpPurpose>(), Arg.Any<CancellationToken>())
+            .Returns(new OtpSendCheckResult(true));
+        otpService.GenerateOtpAsync(
+                pendingUser.Id,
+                null,
+                Arg.Any<string>(),
+                Arg.Any<string?>(),
+                Arg.Any<OtpPurpose>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns("847291");
+
+        var emailRes = await new SendEmailVerificationCommandHandler(
+            otpService,
+            emailSender,
+            _userRepo,
+            _localizer,
+            securityPolicy
+        ).Handle(new SendEmailVerificationCommand("omar@club.com"), CancellationToken.None);
+
+        var phoneRes = await new SendPhoneVerificationCommandHandler(
+            otpService,
+            smsSender,
+            _userRepo,
+            _localizer,
+            securityPolicy
+        ).Handle(new SendPhoneVerificationCommand("+201012345678"), CancellationToken.None);
+
+        emailRes.IsSuccess.Should().BeTrue();
+        phoneRes.IsSuccess.Should().BeTrue();
+        await scopedEmailSender.Received(1).SendTemplatedEmailAsync(
+            "omar@club.com",
+            "EmailVerification",
+            Arg.Is<Dictionary<string, string>>(d =>
+                d["Code"] == "847291"
+                && d["ExpiresInMinutes"] == "17"
+                && d["ExpiryMinutes"] == "17"
+            ),
+            Arg.Any<CancellationToken>()
+        );
+        await smsSender.Received(1).SendSmsAsync(
+            "+201012345678",
+            Arg.Is<string>(m => m.Contains("847291") && m.Contains("17 minutes")),
+            Arg.Any<CancellationToken>()
+        );
     }
 }

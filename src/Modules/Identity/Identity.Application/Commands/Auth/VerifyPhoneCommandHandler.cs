@@ -41,8 +41,10 @@ public sealed class VerifyPhoneCommandHandler : IRequestHandler<VerifyPhoneComma
     /// </summary>
     public async Task<Result> Handle(VerifyPhoneCommand request, CancellationToken ct)
     {
+        var phoneNumber = request.PhoneNumber.Trim();
+
         var result = await _otpService.VerifyOtpAsync(
-            request.PhoneNumber,
+            phoneNumber,
             request.Code,
             OtpPurpose.PhoneVerification,
             ct
@@ -55,7 +57,7 @@ public sealed class VerifyPhoneCommandHandler : IRequestHandler<VerifyPhoneComma
             );
         }
 
-        var user = await _userRepository.GetByPhoneNumberAsync(request.PhoneNumber, ct);
+        var user = await _userRepository.GetByPhoneNumberAsync(phoneNumber, ct);
         if (user is null || user.IsDeleted)
         {
             // Return the exact same error as an invalid OTP to prevent account enumeration (no 404 vs 422 oracle).
@@ -68,7 +70,7 @@ public sealed class VerifyPhoneCommandHandler : IRequestHandler<VerifyPhoneComma
         _userRepository.Update(user);
 
         await _otpService.InvalidateAllOtpsAsync(
-            request.PhoneNumber,
+            phoneNumber,
             OtpPurpose.PhoneVerification,
             ct
         );

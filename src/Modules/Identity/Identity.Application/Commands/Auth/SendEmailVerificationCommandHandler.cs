@@ -1,3 +1,4 @@
+using System.Globalization;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -22,6 +23,7 @@ public sealed class SendEmailVerificationCommandHandler
     private readonly IOtpService _otpService;
     private readonly IEmailSender _emailSender;
     private readonly IUserRepository _userRepository;
+    private readonly ISecurityPolicyService _securityPolicyService;
     private readonly ILogger<SendEmailVerificationCommandHandler>? _logger;
 
     /// <summary>
@@ -32,6 +34,7 @@ public sealed class SendEmailVerificationCommandHandler
         IEmailSender emailSender,
         IUserRepository userRepository,
         ILocalizer localizer,
+        ISecurityPolicyService securityPolicyService,
         ILogger<SendEmailVerificationCommandHandler>? logger = null
     )
     {
@@ -39,6 +42,7 @@ public sealed class SendEmailVerificationCommandHandler
         _emailSender = emailSender;
         _userRepository = userRepository;
         _ = localizer;
+        _securityPolicyService = securityPolicyService;
         _logger = logger;
     }
 
@@ -78,6 +82,10 @@ public sealed class SendEmailVerificationCommandHandler
             ct
         );
 
+        var policy = await _securityPolicyService.GetEffectivePolicyAsync(user.TenantId, ct);
+        var expiryMinutes = Math.Max(1, policy?.Verification.OtpExpirationMinutes ?? 10);
+        var expiryText = expiryMinutes.ToString(CultureInfo.InvariantCulture);
+
         try
         {
             await _emailSender
@@ -89,6 +97,8 @@ public sealed class SendEmailVerificationCommandHandler
                     {
                         { "Code", code },
                         { "UserName", user.FirstName ?? user.Username },
+                        { "ExpiresInMinutes", expiryText },
+                        { "ExpiryMinutes", expiryText },
                     },
                     ct
                 );

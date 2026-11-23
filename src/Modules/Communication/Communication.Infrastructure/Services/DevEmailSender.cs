@@ -74,6 +74,17 @@ public sealed class DevEmailSender : IEmailSender
         return Task.CompletedTask;
     }
 
+    private static readonly string[] SensitiveTemplateKeys =
+    [
+        "Code",
+        "OtpCode",
+        "ResetLink",
+        "ResetUrl",
+        "SetupUrl",
+        "MagicLinkUrl",
+        "ResetGrantToken",
+    ];
+
     public Task SendTemplatedEmailAsync(
         string recipient,
         string templateName,
@@ -81,26 +92,19 @@ public sealed class DevEmailSender : IEmailSender
         CancellationToken cancellationToken = default
     )
     {
-        var code = templateData.TryGetValue("Code", out var c) ? c : null;
-        if (!string.IsNullOrWhiteSpace(code))
-        {
-            _logger.LogInformation(
-                "[DEV EMAIL] To: {Recipient} | Template: {Template} | Role: {Role} | Verification Code: {Code}",
-                recipient,
-                templateName,
-                _role,
-                code
-            );
-        }
-        else
-        {
-            _logger.LogInformation(
-                "[DEV EMAIL] To: {Recipient} | Template: {Template} | Role: {Role}",
-                recipient,
-                templateName,
-                _role
-            );
-        }
+        var safeRecipient = EmailHeaderSanitizer.SanitizeAddress(recipient);
+        var safeTemplate = EmailHeaderSanitizer.Sanitize(templateName);
+        var hasCredential = SensitiveTemplateKeys.Any(k =>
+            templateData.TryGetValue(k, out var val) && !string.IsNullOrWhiteSpace(val)
+        );
+
+        _logger.LogInformation(
+            "[DEV EMAIL] To: {Recipient} | Template: {Template} | Role: {Role} | Credential: {CredentialState}",
+            safeRecipient,
+            safeTemplate,
+            _role,
+            hasCredential ? "[REDACTED]" : "none"
+        );
 
         return Task.CompletedTask;
     }

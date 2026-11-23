@@ -89,4 +89,45 @@ public sealed class ScripeEmailTemplateServiceTests
             .Should()
             .Be("We received your Enterprise Bcc: evil@attacker.example request — SCRIPE");
     }
+
+    [Fact]
+    public void Render_PasswordResetAndMagicLink_HonorDynamicExpiryFragmentAndArabicRtl()
+    {
+        var otpData = new Dictionary<string, string>
+        {
+            ["UserName"] = "Taylor",
+            ["Code"] = "654321",
+            ["ExpiresInMinutes"] = "25",
+        };
+        var (_, otpHtml, otpText) = _service.Render("PasswordReset", otpData);
+        otpHtml.Should().Contain("25 minutes");
+        otpText.Should().Contain("25 minutes");
+
+        var magicData = new Dictionary<string, string>
+        {
+            ["UserName"] = "Nadia",
+            ["ResetUrl"] = "https://portal.scripe.org/reset-password#token=tok-123&email=nadia%40club.test",
+            ["ExpiresInMinutes"] = "15",
+            ["Language"] = "ar",
+        };
+        var (arSubject, arHtml, arText) = _service.Render("PasswordResetMagicLink", magicData);
+        arSubject.Should().Contain("SCRIPE");
+        arHtml.Should().Contain("#token=tok-123&amp;email=nadia%40club.test");
+        arHtml.Should().Contain("15 دقيقة");
+        arHtml.Should().Contain("dir=\"rtl\"");
+        arText.Should().Contain("#token=tok-123&email=nadia%40club.test");
+        arText.Should().Contain("15 دقيقة");
+
+        var magicLoginData = new Dictionary<string, string>
+        {
+            ["UserName"] = "Sam",
+            ["MagicLinkUrl"] = "https://portal.scripe.org/magic#token=login-1&email=sam%40club.test",
+            ["ExpiresInMinutes"] = "18<script>",
+        };
+        var (_, loginHtml, loginText) = _service.Render("MagicLinkLogin", magicLoginData);
+        loginHtml.Should().Contain("18&lt;script&gt; minutes");
+        loginHtml.Should().Contain("#token=login-1&amp;email=sam%40club.test");
+        loginHtml.Should().NotContain("<script>");
+        loginText.Should().Contain("#token=login-1&email=sam%40club.test");
+    }
 }

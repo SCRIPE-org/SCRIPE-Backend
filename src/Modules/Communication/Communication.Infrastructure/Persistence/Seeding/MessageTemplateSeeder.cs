@@ -199,7 +199,7 @@ public static class MessageTemplateSeeder
                 )
                 + Button("{{ResetUrl}}", "Reset Password")
                 + Callout(
-                    "⏳ For your security, this link expires in <strong>{{ExpiryHours}} hour(s)</strong> and can only be used once.",
+                    "⏳ For your security, this link expires in <strong>{{ExpiryMinutes}} minute(s)</strong> and can only be used once.",
                     Tone.Brand
                 )
                 + Muted(
@@ -216,7 +216,7 @@ public static class MessageTemplateSeeder
                 )
                 + Button("{{ResetUrl}}", "إعادة تعيين كلمة المرور")
                 + Callout(
-                    "⏳ لحمايتك، تنتهي صلاحية هذا الرابط خلال <strong>{{ExpiryHours}} ساعة/ساعتين/ساعات</strong> ويمكن استخدامه مرة واحدة فقط.",
+                    "⏳ لحمايتك، تنتهي صلاحية هذا الرابط خلال <strong>{{ExpiryMinutes}} دقيقة</strong> ويمكن استخدامه مرة واحدة فقط.",
                     Tone.Brand,
                     rtl: true
                 )
@@ -502,7 +502,7 @@ public static class MessageTemplateSeeder
         const string schWelcome =
             @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed Hassan""},{""key"":""Username"",""type"":""text"",""required"":true,""sample"":""ahmed.admin""},{""key"":""CompanyName"",""type"":""text"",""required"":true,""sample"":""SCRIPE""},{""key"":""LoginUrl"",""type"":""text"",""required"":false,""sample"":""https://admin.scripe.org/login""}]";
         const string schReset =
-            @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""ResetUrl"",""type"":""text"",""required"":true,""sample"":""https://admin.scripe.org/reset?token=abc""},{""key"":""ExpiryHours"",""type"":""number"",""required"":false,""sample"":""1""}]";
+            @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""ResetUrl"",""type"":""text"",""required"":true,""sample"":""https://admin.scripe.org/reset-password#token=abc""},{""key"":""ExpiryMinutes"",""type"":""number"",""required"":false,""sample"":""15""}]";
         const string schVerify =
             @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""VerificationUrl"",""type"":""text"",""required"":true,""sample"":""https://admin.scripe.org/verify?token=xyz""}]";
         const string schInvoice =

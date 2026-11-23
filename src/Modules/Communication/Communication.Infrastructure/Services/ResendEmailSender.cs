@@ -204,7 +204,7 @@ public sealed class ResendEmailSender : IEmailSender
             cc,
             bcc,
             attachments,
-            devVerificationCode: null,
+            hasRedactedCredential: false,
             cancellationToken
         );
     }
@@ -216,27 +216,19 @@ public sealed class ResendEmailSender : IEmailSender
         IEnumerable<string>? cc,
         IEnumerable<string>? bcc,
         IEnumerable<EmailAttachment>? attachments,
-        string? devVerificationCode,
+        bool hasRedactedCredential,
         CancellationToken cancellationToken
     )
     {
         var safeRecipient = EmailHeaderSanitizer.SanitizeAddress(recipient);
         var safeSubject = EmailHeaderSanitizer.Sanitize(subject);
-        var safeDevCode =
-            _isDevelopment && !string.IsNullOrWhiteSpace(devVerificationCode)
-                ? EmailHeaderSanitizer.Sanitize(devVerificationCode)
-                : null;
-        if (string.IsNullOrWhiteSpace(safeDevCode))
-        {
-            safeDevCode = null;
-        }
 
         if (IsMissingOrPlaceholderApiKey(_apiKey))
         {
             RecordEmailTelemetry("unconfigured", HttpStatusCode.Unauthorized, isTransient: false);
             if (_isDevelopment)
             {
-                LogDevFallbackUnconfigured(safeRecipient, safeSubject, safeDevCode);
+                LogDevFallbackUnconfigured(safeRecipient, safeSubject, hasRedactedCredential);
                 return;
             }
 
@@ -347,7 +339,7 @@ public sealed class ResendEmailSender : IEmailSender
 
                 if (_isDevelopment)
                 {
-                    LogDevFallbackRejected(statusCode, safeRecipient, safeSubject, safeDevCode);
+                    LogDevFallbackRejected(statusCode, safeRecipient, safeSubject, hasRedactedCredential);
                     return;
                 }
 
@@ -397,7 +389,7 @@ public sealed class ResendEmailSender : IEmailSender
 
             if (_isDevelopment)
             {
-                LogDevFallbackTransportFailure(ex, safeRecipient, safeSubject, safeDevCode);
+                LogDevFallbackTransportFailure(ex, safeRecipient, safeSubject, hasRedactedCredential);
                 return;
             }
 
@@ -420,21 +412,31 @@ public sealed class ResendEmailSender : IEmailSender
         }
     }
 
+    private static readonly string[] SensitiveTemplateKeys =
+    [
+        "Code",
+        "OtpCode",
+        "ResetLink",
+        "ResetUrl",
+        "SetupUrl",
+        "MagicLinkUrl",
+        "ResetGrantToken",
+    ];
+
     private void LogDevFallbackUnconfigured(
         string safeRecipient,
         string safeSubject,
-        string? safeDevCode
+        bool hasRedactedCredential
     )
     {
-        if (safeDevCode is not null)
+        if (hasRedactedCredential)
         {
             _logger.LogWarning(
                 "[DEV EMAIL FALLBACK] Resend API key is missing or placeholder in Development. "
-                    + "Logging email locally without calling Resend API -> To: {Recipient} | Subject: {Subject} | Role: {Role} | Verification Code: {Code}",
+                    + "Logging email locally without calling Resend API -> To: {Recipient} | Subject: {Subject} | Role: {Role} | Credential: [REDACTED]",
                 safeRecipient,
                 safeSubject,
-                _role,
-                safeDevCode
+                _role
             );
             return;
         }
@@ -452,19 +454,18 @@ public sealed class ResendEmailSender : IEmailSender
         HttpStatusCode statusCode,
         string safeRecipient,
         string safeSubject,
-        string? safeDevCode
+        bool hasRedactedCredential
     )
     {
-        if (safeDevCode is not null)
+        if (hasRedactedCredential)
         {
             _logger.LogWarning(
                 "[DEV EMAIL FALLBACK] Resend API returned {StatusCode} in Development; "
-                    + "falling back locally instead of throwing unhandled exception -> To: {Recipient} | Subject: {Subject} | Role: {Role} | Verification Code: {Code}",
+                    + "falling back locally instead of throwing unhandled exception -> To: {Recipient} | Subject: {Subject} | Role: {Role} | Credential: [REDACTED]",
                 statusCode,
                 safeRecipient,
                 safeSubject,
-                _role,
-                safeDevCode
+                _role
             );
             return;
         }
@@ -483,19 +484,18 @@ public sealed class ResendEmailSender : IEmailSender
         Exception ex,
         string safeRecipient,
         string safeSubject,
-        string? safeDevCode
+        bool hasRedactedCredential
     )
     {
-        if (safeDevCode is not null)
+        if (hasRedactedCredential)
         {
             _logger.LogWarning(
                 ex,
                 "[DEV EMAIL FALLBACK] Transport failure reaching Resend in Development; "
-                    + "falling back locally -> To: {Recipient} | Subject: {Subject} | Role: {Role} | Verification Code: {Code}",
+                    + "falling back locally -> To: {Recipient} | Subject: {Subject} | Role: {Role} | Credential: [REDACTED]",
                 safeRecipient,
                 safeSubject,
-                _role,
-                safeDevCode
+                _role
             );
             return;
         }
@@ -529,8 +529,8 @@ public sealed class ResendEmailSender : IEmailSender
     }
 
     /// <summary>
-    /// Renders and dispatches a named transactional email template via Resend, propagating a
-    /// sanitized verification code for development fallback logging only when running in Development.
+    /// Renders and dispatches a named transactional email template via Resend, redacting
+    /// embedded credentials such as OTP codes or reset tokens from fallback logs.
     /// </summary>
     /// <param name="recipient">Primary recipient email address.</param>
     /// <param name="templateName">Registered email template identifier.</param>
@@ -545,19 +545,9 @@ public sealed class ResendEmailSender : IEmailSender
     )
     {
         var (subject, htmlBody, _) = _templateService.Render(templateName, templateData, _logoUrl);
-        string? devVerificationCode = null;
-        if (
-            _isDevelopment
-            && templateData.TryGetValue("Code", out var rawCode)
-            && !string.IsNullOrWhiteSpace(rawCode)
-        )
-        {
-            var sanitized = EmailHeaderSanitizer.Sanitize(rawCode);
-            if (!string.IsNullOrWhiteSpace(sanitized))
-            {
-                devVerificationCode = sanitized;
-            }
-        }
+        var hasRedactedCredential = SensitiveTemplateKeys.Any(k =>
+            templateData.TryGetValue(k, out var val) && !string.IsNullOrWhiteSpace(val)
+        );
 
         await SendEmailInternalAsync(
             recipient,
@@ -566,7 +556,7 @@ public sealed class ResendEmailSender : IEmailSender
             cc: null,
             bcc: null,
             attachments: null,
-            devVerificationCode: devVerificationCode,
+            hasRedactedCredential: hasRedactedCredential,
             cancellationToken: cancellationToken
         );
     }

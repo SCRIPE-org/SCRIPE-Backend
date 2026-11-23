@@ -57,6 +57,7 @@ public sealed partial class ScripeEmailTemplateService : IScripeEmailTemplateSer
     {
         var userName = data.TryGetValue("UserName", out var name) ? name : "User";
         var code = data.TryGetValue("Code", out var c) ? c : "";
+        var expiryMinutes = ResolveExpiryMinutes(data);
 
         return templateName switch
         {
@@ -68,23 +69,36 @@ public sealed partial class ScripeEmailTemplateService : IScripeEmailTemplateSer
                     userName: userName,
                     intro: "Use the verification code below to confirm your email address:",
                     code: code,
-                    expiryNote: "⏳ This code expires in <strong>10 minutes</strong>. Never share it with anyone.",
+                    expiryNote: $"⏳ This code expires in <strong>{H(expiryMinutes)} minutes</strong>. Never share it with anyone.",
                     preheader: "Your email verification code is inside.",
                     logoUrl: logoUrl
                 )
             ),
             "PasswordReset" => (
-                "Reset your password — SCRIPE",
-                BuildCodeEmail(
-                    title: "Password reset code",
-                    tagline: "A secure code to get you back in",
-                    userName: userName,
-                    intro: "We received a request to reset your SCRIPE password. Use the verification code below to complete the reset:",
-                    code: code,
-                    expiryNote: "⏳ This code expires in <strong>10 minutes</strong>. If you didn't request a reset, you can safely ignore this email — your password will not change.",
-                    preheader: "Your password reset code is inside.",
-                    logoUrl: logoUrl
-                )
+                IsArabic(data)
+                    ? "إعادة تعيين كلمة المرور — SCRIPE"
+                    : "Reset your password — SCRIPE",
+                IsArabic(data)
+                    ? BuildCodeEmailAr(
+                        title: "رمز إعادة تعيين كلمة المرور",
+                        tagline: "رمز آمن لاستعادة الوصول إلى حسابك",
+                        userName: userName,
+                        intro: "تلقينا طلبًا لإعادة تعيين كلمة المرور الخاصة بحسابك في SCRIPE. استخدم رمز التحقق أدناه لإتمام العملية:",
+                        code: code,
+                        expiryNote: $"⏳ تنتهي صلاحية هذا الرمز خلال <strong>{H(expiryMinutes)} دقيقة</strong>. إذا لم تطلب إعادة التعيين، يمكنك تجاهل هذه الرسالة بأمان — لن تتغير كلمة المرور.",
+                        preheader: "رمز إعادة تعيين كلمة المرور الخاص بك بالداخل.",
+                        logoUrl: logoUrl
+                    )
+                    : BuildCodeEmail(
+                        title: "Password reset code",
+                        tagline: "A secure code to get you back in",
+                        userName: userName,
+                        intro: "We received a request to reset your SCRIPE password. Use the verification code below to complete the reset:",
+                        code: code,
+                        expiryNote: $"⏳ This code expires in <strong>{H(expiryMinutes)} minutes</strong>. If you didn't request a reset, you can safely ignore this email — your password will not change.",
+                        preheader: "Your password reset code is inside.",
+                        logoUrl: logoUrl
+                    )
             ),
             "SignupVerification" => (
                 "Verify your email address — SCRIPE",
@@ -94,7 +108,7 @@ public sealed partial class ScripeEmailTemplateService : IScripeEmailTemplateSer
                     userName: userName,
                     intro: "Thanks for starting your signup with SCRIPE. Enter the 6-digit code below to verify your email address:",
                     code: code,
-                    expiryNote: "⏳ This code expires in <strong>10 minutes</strong>. If you didn't make this request, you can safely ignore this email.",
+                    expiryNote: $"⏳ This code expires in <strong>{H(expiryMinutes)} minutes</strong>. If you didn't make this request, you can safely ignore this email.",
                     preheader: "Your SCRIPE signup verification code is inside.",
                     logoUrl: logoUrl
                 )
@@ -202,7 +216,8 @@ public sealed partial class ScripeEmailTemplateService : IScripeEmailTemplateSer
     {
         var userName = data.TryGetValue("UserName", out var name) ? name : "User";
         var magicLinkUrl = data.TryGetValue("MagicLinkUrl", out var url) ? url : "#";
-        var expiryMinutes = data.TryGetValue("ExpiryMinutes", out var exp) ? exp : "10";
+        var safeMagicLinkUrl = H(magicLinkUrl);
+        var expiryMinutes = ResolveExpiryMinutes(data);
         var workspaceCount = data.TryGetValue("WorkspaceCount", out var count) ? count : "1";
 
         var workspaceText =
@@ -219,10 +234,10 @@ public sealed partial class ScripeEmailTemplateService : IScripeEmailTemplateSer
                     + P(
                         $"We received a request to sign in to SCRIPE with a magic link. Click the button below to {workspaceText} instantly — no password needed."
                     )
-                    + Button(magicLinkUrl, "Sign In Instantly")
-                    + LinkFallback(magicLinkUrl)
+                    + Button(safeMagicLinkUrl, "Sign In Instantly")
+                    + LinkFallback(safeMagicLinkUrl)
                     + Callout(
-                        $"⏳ This link expires in <strong>{expiryMinutes} minutes</strong> and can only be used once."
+                        $"⏳ This link expires in <strong>{H(expiryMinutes)} minutes</strong> and can only be used once."
                     )
                     + Muted(
                         "Didn't request this link? You can safely ignore this email — no one can sign in without it."
@@ -475,14 +490,83 @@ public sealed partial class ScripeEmailTemplateService : IScripeEmailTemplateSer
         );
     }
 
+    private static string ResolveExpiryMinutes(IDictionary<string, string> data)
+    {
+        if (data.TryGetValue("ExpiresInMinutes", out var exp) && !string.IsNullOrWhiteSpace(exp))
+            return exp.Trim();
+        if (data.TryGetValue("ExpiryMinutes", out var expAlt) && !string.IsNullOrWhiteSpace(expAlt))
+            return expAlt.Trim();
+        return "10";
+    }
+
+    private static bool IsArabic(IDictionary<string, string> data) =>
+        data.TryGetValue("Language", out var lang)
+        && lang.Trim().StartsWith("ar", StringComparison.OrdinalIgnoreCase);
+
+    private static string BuildCodeEmailAr(
+        string title,
+        string tagline,
+        string userName,
+        string intro,
+        string code,
+        string expiryNote,
+        string preheader,
+        string? logoUrl
+    ) =>
+        Page(
+            title,
+            tagline,
+            P($"مرحبًا {Strong(userName)}،", rtl: true)
+                + P(intro, rtl: true)
+                + CodeBox(code)
+                + Callout(expiryNote, rtl: true)
+                + Muted(
+                    "أُرسلت بواسطة أمان SCRIPE. لا تشارك هذا الرمز أبدًا — لن يطلبه فريقنا منك مطلقًا."
+                ),
+            logoUrl,
+            rtl: true,
+            preheader: preheader
+        );
+
     private static (string Subject, string Body) BuildPasswordResetMagicLinkTemplate(
         IDictionary<string, string> data,
         string? logoUrl
     )
     {
         var userName = data.TryGetValue("UserName", out var name) ? name : "User";
-        var resetLink = data.TryGetValue("ResetLink", out var rl) ? rl : "#";
-        var expiryMinutes = data.TryGetValue("ExpiresInMinutes", out var exp) ? exp : "10";
+        var resetLink = data.TryGetValue("ResetLink", out var rl)
+            ? rl
+            : (data.TryGetValue("ResetUrl", out var ru) ? ru : "#");
+        var safeResetLink = H(resetLink);
+        var expiryMinutes = ResolveExpiryMinutes(data);
+
+        if (IsArabic(data))
+        {
+            return (
+                "إعادة تعيين كلمة المرور — SCRIPE",
+                Page(
+                    "إعادة تعيين كلمة المرور",
+                    "رابط آمن لإعادة التعيين بنقرة واحدة",
+                    P($"مرحبًا {Strong(userName)}،", rtl: true)
+                        + P(
+                            "تلقينا طلبًا لإعادة تعيين كلمة مرور حسابك في SCRIPE. اضغط على الزر أدناه لاختيار كلمة مرور جديدة:",
+                            rtl: true
+                        )
+                        + Button(safeResetLink, "إعادة تعيين كلمة المرور")
+                        + LinkFallback(safeResetLink)
+                        + Callout(
+                            $"⏳ تنتهي صلاحية هذا الرابط خلال <strong>{H(expiryMinutes)} دقيقة</strong> ويمكن استخدامه مرة واحدة فقط.",
+                            rtl: true
+                        )
+                        + Muted(
+                            "لم تطلب إعادة التعيين؟ يمكنك تجاهل هذه الرسالة بأمان — لن تتغير كلمة المرور."
+                        ),
+                    logoUrl,
+                    rtl: true,
+                    preheader: "رابط إعادة تعيين كلمة المرور الآمن بالداخل."
+                )
+            );
+        }
 
         return (
             "Reset your password — SCRIPE",
@@ -493,10 +577,10 @@ public sealed partial class ScripeEmailTemplateService : IScripeEmailTemplateSer
                     + P(
                         "We received a request to reset your SCRIPE password. Click the button below to choose a new one:"
                     )
-                    + Button(resetLink, "Reset My Password")
-                    + LinkFallback(resetLink)
+                    + Button(safeResetLink, "Reset My Password")
+                    + LinkFallback(safeResetLink)
                     + Callout(
-                        $"⏳ This link expires in <strong>{expiryMinutes} minutes</strong> and can only be used once."
+                        $"⏳ This link expires in <strong>{H(expiryMinutes)} minutes</strong> and can only be used once."
                     )
                     + Muted(
                         "Didn't request a reset? You can safely ignore this email — your password will not change."
@@ -513,6 +597,27 @@ public sealed partial class ScripeEmailTemplateService : IScripeEmailTemplateSer
     )
     {
         var userName = data.TryGetValue("UserName", out var name) ? name : "User";
+        if (IsArabic(data))
+        {
+            return (
+                "تم تغيير كلمة المرور — SCRIPE",
+                Page(
+                    "تم تغيير كلمة المرور",
+                    "تأكيد لسجلاتك الأمنية",
+                    P($"مرحبًا {Strong(userName)}،", rtl: true)
+                        + P("يؤكد هذا البريد أنه تم تغيير كلمة مرور حسابك في SCRIPE للتو.", rtl: true)
+                        + Callout(
+                            "إذا لم تكن أنت من قام بهذا التغيير، تواصل مع الدعم فورًا — قد يكون حسابك معرضًا للخطر.",
+                            EmailTone.Danger,
+                            rtl: true
+                        )
+                        + Muted("أُرسلت بواسطة أمان SCRIPE. هذا إشعار أمني وليس رسالة ترويجية."),
+                    logoUrl,
+                    rtl: true,
+                    preheader: "تم تغيير كلمة مرور حسابك في SCRIPE."
+                )
+            );
+        }
 
         return (
             "Your password was changed — SCRIPE",

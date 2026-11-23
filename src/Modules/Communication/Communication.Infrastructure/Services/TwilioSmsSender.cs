@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using Communication.Infrastructure.Settings;
 using Core.Application.Abstractions;
+using Core.Application.Emails;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -60,18 +61,19 @@ public sealed class TwilioSmsSender : ISmsSender
                 )
             );
 
+        var safePhone = EmailHeaderSanitizer.Sanitize(phoneNumber);
         try
         {
             var response = await _httpClient.PostAsync(url, content, cancellationToken);
             response.EnsureSuccessStatusCode();
-            _logger.LogInformation("SMS sent to {PhoneNumber}", phoneNumber);
+            _logger.LogInformation("SMS sent to {PhoneNumber}", safePhone);
         }
         catch (Exception ex)
         {
             _logger.LogError(
                 "Failed to send SMS to {PhoneNumber}: {Reason}",
-                phoneNumber,
-                ex.Message
+                safePhone,
+                EmailHeaderSanitizer.Sanitize(ex.Message)
             );
             throw;
         }
