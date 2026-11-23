@@ -30,6 +30,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
     private readonly IIdentityUnitOfWork? _unitOfWork;
     private readonly IExternalAuthHandoffStore? _handoffStore;
     private readonly IOptions<CentralFederationOptions>? _federationOptions;
+    private readonly IExternalRedirectUriValidator? _redirectUriValidator;
 
     /// <summary>
     /// Initializes a new instance of <see cref="CompleteOidcWorkspaceSelectionCommandHandler"/>.
@@ -44,7 +45,8 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
         ITenantDomainRepository? tenantDomainRepository = null,
         IIdentityUnitOfWork? unitOfWork = null,
         IExternalAuthHandoffStore? handoffStore = null,
-        IOptions<CentralFederationOptions>? federationOptions = null
+        IOptions<CentralFederationOptions>? federationOptions = null,
+        IExternalRedirectUriValidator? redirectUriValidator = null
     )
     {
         _cache = cache;
@@ -57,6 +59,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
         _unitOfWork = unitOfWork;
         _handoffStore = handoffStore;
         _federationOptions = federationOptions;
+        _redirectUriValidator = redirectUriValidator;
     }
 
     /// <summary>

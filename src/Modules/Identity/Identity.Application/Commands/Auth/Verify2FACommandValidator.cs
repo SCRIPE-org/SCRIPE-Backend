@@ -17,6 +17,8 @@ public sealed class Verify2FACommandValidator : AbstractValidator<Verify2FAComma
         RuleFor(v => v.TwoFactorCode).NotEmpty().MaximumLength(200);
         RuleFor(v => v.Password).MaximumLength(200);
         RuleFor(v => v.TwoFactorPendingToken).MaximumLength(200);
+        RuleFor(v => v.ReturnOrigin).MaximumLength(2000).When(v => v.ReturnOrigin is not null);
+        RuleFor(v => v.ReturnPath).MaximumLength(2000).When(v => v.ReturnPath is not null);
 
         When(
             v => string.IsNullOrWhiteSpace(v.TwoFactorPendingToken),

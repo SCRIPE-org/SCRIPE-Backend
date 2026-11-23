@@ -195,7 +195,15 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                     Requires2FA: true,
                     TwoFactorPendingToken: tokens.TwoFactorPendingToken,
                     ExpiresAt: DateTime.MinValue,
-                    StaySignedIn: request.StaySignedIn
+                    StaySignedIn: request.StaySignedIn,
+                    Email: email,
+                    ProviderName: provider.Name,
+                    ProviderKey: request.Subject,
+                    IdentityProviderId: provider.Id.ToString("D"),
+                    ReturnOrigin: request.ReturnOrigin,
+                    ReturnPath: request.ReturnPath,
+                    TargetTenantId: user.TenantId,
+                    TargetTenantCode: user.Tenant?.Code ?? request.TargetTenantCode
                 );
             }
 
@@ -214,7 +222,15 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 ExpiresAt: tokens.ExpiresAt,
                 MustChangePassword: tokens.MustChangePassword,
                 StaySignedIn: tokens.StaySignedIn,
-                RequireMfaEnrollment: tokens.RequireMfaEnrollment
+                RequireMfaEnrollment: tokens.RequireMfaEnrollment,
+                Email: email,
+                ProviderName: provider.Name,
+                ProviderKey: request.Subject,
+                IdentityProviderId: provider.Id.ToString("D"),
+                ReturnOrigin: request.ReturnOrigin,
+                ReturnPath: request.ReturnPath,
+                TargetTenantId: user.TenantId,
+                TargetTenantCode: user.Tenant?.Code ?? request.TargetTenantCode
             );
         }
 

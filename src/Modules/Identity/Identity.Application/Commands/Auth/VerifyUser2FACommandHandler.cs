@@ -37,6 +37,10 @@ public sealed partial class VerifyUser2FACommandHandler
     private readonly IAuditService? _auditService;
     private readonly IDistributedLock? _distributedLock;
     private readonly IDistributedCache? _distributedCache;
+    private readonly IExternalAuthHandoffStore? _handoffStore;
+    private readonly IExternalRedirectUriValidator? _redirectUriValidator;
+    private readonly ITenantDomainRepository? _tenantDomainRepository;
+    private readonly IOptions<CentralFederationOptions>? _federationOptions;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="VerifyUser2FACommandHandler"/> class.
@@ -56,7 +60,11 @@ public sealed partial class VerifyUser2FACommandHandler
         ISecurityPolicyService? securityPolicyService = null,
         IAuditService? auditService = null,
         IDistributedLock? distributedLock = null,
-        IDistributedCache? distributedCache = null
+        IDistributedCache? distributedCache = null,
+        IExternalAuthHandoffStore? handoffStore = null,
+        IExternalRedirectUriValidator? redirectUriValidator = null,
+        ITenantDomainRepository? tenantDomainRepository = null,
+        IOptions<CentralFederationOptions>? federationOptions = null
     )
     {
         _userRepository = userRepository;
@@ -74,6 +82,10 @@ public sealed partial class VerifyUser2FACommandHandler
         _auditService = auditService;
         _distributedLock = distributedLock;
         _distributedCache = distributedCache;
+        _handoffStore = handoffStore;
+        _redirectUriValidator = redirectUriValidator;
+        _tenantDomainRepository = tenantDomainRepository;
+        _federationOptions = federationOptions;
     }
 
     /// <summary>
@@ -151,53 +163,16 @@ public sealed partial class VerifyUser2FACommandHandler
             ct
         );
         user = await _userRepository.GetByIdTrackedWithTenantAsync(user.Id, ct) ?? user;
-        var freshUser = await _userRepository.GetByIdIgnoreFiltersAsync(user.Id, ct);
-        if (freshUser is not null && !ReferenceEquals(freshUser, user))
-        {
-            user.IsTwoFactorEnabled = freshUser.IsTwoFactorEnabled;
-            user.TwoFactorSecret = freshUser.TwoFactorSecret;
-            user.BackupCodesJson = freshUser.BackupCodesJson;
-            user.LastTwoFactorCodeUsed = freshUser.LastTwoFactorCodeUsed;
-            user.LastTwoFactorCodeUsedAt = freshUser.LastTwoFactorCodeUsedAt;
-            user.FailedLoginAttempts = freshUser.FailedLoginAttempts;
-            user.LockoutEnd = freshUser.LockoutEnd;
-        }
+        SyncFreshUserState(user, await _userRepository.GetByIdIgnoreFiltersAsync(user.Id, ct));
 
-        // 1. Check tenant suspension / deactivation FIRST
-        if (user.Tenant is not null && user.Tenant.IsSuspended)
-        {
-            var isCanceled = user.Tenant.SuspensionType == "Canceled";
-            var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
-            return Result.Failure<TokenResponse>(
-                Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey])
-            );
-        }
+        var eligibilityError = ValidateUserEligibility(user);
+        if (eligibilityError is not null)
+            return Result.Failure<TokenResponse>(eligibilityError);
 
-        if (user.Tenant is not null && (!user.Tenant.IsActive || user.Tenant.IsDeleted))
-        {
-            return Result.Failure<TokenResponse>(
-                Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"])
-            );
-        }
-
-        // 2. Block inactive or unactivated users
-        if (!user.IsActive || !user.IsAccountActivated)
-        {
-            return Result.Failure<TokenResponse>(
-                Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"])
-            );
-        }
-
-        // 3. Enforce account lockout BEFORE checking password or TOTP (blocks oracle probing)
-        if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
-        {
-            return Result.Failure<TokenResponse>(
-                Error.Unauthorized(
-                    ErrorCodes.AccountLocked,
-                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
-                )
-            );
-        }
+        var handoffOriginResult = await ValidateHandoffOriginAsync(request, isPendingPath, user, ct);
+        if (handoffOriginResult.IsFailure)
+            return handoffOriginResult.Error;
+        var handoffOrigin = handoffOriginResult.Value;
 
         // 4. Verify password on password-based path and count failed attempts toward lockout
         if (
@@ -287,10 +262,11 @@ public sealed partial class VerifyUser2FACommandHandler
                 return session.Error;
 
             await LogUserLoginAttemptAsync(user.Username, true, null, ct);
-            return session.Value.Tokens;
+            return await FinalizeUser2FAResultAsync(session.Value.Tokens, user, ticket, handoffOrigin, ct);
         }
 
         // 8. Fallback token issuance when ISessionIssuerService is not injected (unit tests)
-        return await IssueUser2FAFallbackTokensAsync(user, staySignedIn, ct);
+        var fallback = await IssueUser2FAFallbackTokensAsync(user, staySignedIn, ct);
+        return await FinalizeUser2FAResultAsync(fallback, user, ticket, handoffOrigin, ct);
     }
 }

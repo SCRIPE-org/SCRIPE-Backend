@@ -46,6 +46,7 @@ public sealed record OidcAuthResult(
         session.Requires2FA
             ? new OidcAuthResult(
                 RequiresWorkspaceSelection: false,
+                Type: "admin",
                 ProviderName: providerName,
                 Email: email,
                 Requires2FA: true,

@@ -11,5 +11,7 @@ public sealed record Verify2FARequest(
     string Code,
     string? TenantId = null,
     string? TwoFactorPendingToken = null,
-    bool StaySignedIn = false
+    bool StaySignedIn = false,
+    string? ReturnOrigin = null,
+    string? ReturnPath = null
 );

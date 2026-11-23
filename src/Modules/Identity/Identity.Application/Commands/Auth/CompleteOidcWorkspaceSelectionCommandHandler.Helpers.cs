@@ -45,11 +45,43 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
         CancellationToken ct
     )
     {
+        // Hybrid-2FA MUST complete centrally on auth.scripe.org BEFORE minting a final handoff
+        // ticket back to a verified custom domain or cross-origin workspace (#227/#228).
         if (
-            _federationOptions?.Value.IsUnifiedHandoffActive != true
+            baseResult.Requires2FA
+            || _federationOptions?.Value.IsUnifiedHandoffActive != true
             || _handoffStore is null
             || string.IsNullOrWhiteSpace(loginData.ReturnOrigin)
         )
+        {
+            return null;
+        }
+
+        if (
+            !Uri.TryCreate(loginData.ReturnOrigin.Trim(), UriKind.Absolute, out var originUri)
+            || !string.IsNullOrEmpty(originUri.UserInfo)
+        )
+        {
+            return null;
+        }
+
+        var normalizedOrigin = originUri.GetLeftPart(UriPartial.Authority);
+        if (
+            _redirectUriValidator is not null
+            && !await _redirectUriValidator.IsAllowedAsync(normalizedOrigin, ct)
+        )
+        {
+            return null;
+        }
+
+        var ownershipError = await PostMfaHandoffHelper.ValidateTenantOriginOwnershipAsync(
+            originUri,
+            chosen.TenantId,
+            chosen.Tenant?.Code ?? loginData.TargetTenantCode,
+            _tenantDomainRepository,
+            ct
+        );
+        if (ownershipError is not null)
         {
             return null;
         }
@@ -60,7 +92,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
                 State = ExternalAuthTokenHash.NewToken(),
                 Protocol = protocol,
                 Purpose = ExternalAuthPurposes.Login,
-                ReturnOrigin = loginData.ReturnOrigin,
+                ReturnOrigin = normalizedOrigin,
                 ReturnPath = sanitizedPath,
                 TargetTenantId = chosen.TenantId,
                 TargetTenantCode = chosen.Tenant?.Code ?? loginData.TargetTenantCode,
@@ -70,8 +102,8 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
                 Email = baseResult.Email,
                 ProviderKey = loginData.ProviderKey,
                 IdentityProviderId = loginData.ProviderId,
-                Requires2FA = baseResult.Requires2FA,
-                TwoFactorPendingToken = baseResult.TwoFactorPendingToken,
+                Requires2FA = false,
+                TwoFactorPendingToken = null,
                 AccessToken = baseResult.AccessToken,
                 RefreshToken = baseResult.RefreshToken,
                 ExpiresAt = baseResult.ExpiresAt,

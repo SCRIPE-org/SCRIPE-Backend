@@ -120,6 +120,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             {
                 return new OidcAuthResult(
                     RequiresWorkspaceSelection: false,
+                    Type: "user",
                     ProviderName: userInfo.ProviderName,
                     Email: userInfo.Email,
                     Requires2FA: true,
@@ -161,6 +162,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             );
             return new OidcAuthResult(
                 RequiresWorkspaceSelection: false,
+                Type: "user",
                 ProviderName: userInfo.ProviderName,
                 Email: userInfo.Email,
                 Requires2FA: true,

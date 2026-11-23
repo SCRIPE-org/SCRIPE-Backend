@@ -40,6 +40,10 @@ public sealed partial class Verify2FACommandHandler
     private readonly IEmailSender? _emailSender;
     private readonly IDistributedLock? _distributedLock;
     private readonly IDistributedCache? _distributedCache;
+    private readonly IExternalAuthHandoffStore? _handoffStore;
+    private readonly IExternalRedirectUriValidator? _redirectUriValidator;
+    private readonly ITenantDomainRepository? _tenantDomainRepository;
+    private readonly IOptions<CentralFederationOptions>? _federationOptions;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Verify2FACommandHandler"/> class.
@@ -64,7 +68,11 @@ public sealed partial class Verify2FACommandHandler
         ISecurityPolicyService? securityPolicyService = null,
         IEmailSender? emailSender = null,
         IDistributedLock? distributedLock = null,
-        IDistributedCache? distributedCache = null
+        IDistributedCache? distributedCache = null,
+        IExternalAuthHandoffStore? handoffStore = null,
+        IExternalRedirectUriValidator? redirectUriValidator = null,
+        ITenantDomainRepository? tenantDomainRepository = null,
+        IOptions<CentralFederationOptions>? federationOptions = null
     )
     {
         _adminRepository = adminRepository;
@@ -87,6 +95,10 @@ public sealed partial class Verify2FACommandHandler
         _emailSender = emailSender;
         _distributedLock = distributedLock;
         _distributedCache = distributedCache;
+        _handoffStore = handoffStore;
+        _redirectUriValidator = redirectUriValidator;
+        _tenantDomainRepository = tenantDomainRepository;
+        _federationOptions = federationOptions;
     }
 
     /// <summary>
@@ -126,6 +138,16 @@ public sealed partial class Verify2FACommandHandler
         var eligibilityError = await ValidateAdminEligibilityAsync(admin, ct);
         if (eligibilityError is not null)
             return eligibilityError;
+
+        var handoffOriginResult = await ValidateHandoffOriginAsync(
+            request,
+            resolved.IsPendingPath,
+            admin,
+            ct
+        );
+        if (handoffOriginResult.IsFailure)
+            return handoffOriginResult.Error;
+        var handoffOrigin = handoffOriginResult.Value;
 
         if (
             !resolved.IsPendingPath
@@ -179,7 +201,7 @@ public sealed partial class Verify2FACommandHandler
 
             await _auditService.LogLoginAttemptAsync(admin.Username, true, true, null, ct);
             var issued = session.Value.Tokens;
-            return new Verify2FAResult(
+            var issuedResult = new Verify2FAResult(
                 AccessToken: issued.AccessToken,
                 RefreshToken: issued.RefreshToken,
                 ExpiresAt: issued.ExpiresAt,
@@ -191,90 +213,21 @@ public sealed partial class Verify2FACommandHandler
                 StaySignedIn: issued.StaySignedIn,
                 RequireMfaEnrollment: issued.RequireMfaEnrollment
             );
-        }
-
-        var adminWithRoles = await _adminRepository.GetWithRolesAsync(admin.Id, ct);
-        if (adminWithRoles is null)
-            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
-
-        var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
-        _permissionCache.PrimeCache(
-            admin.Id,
-            tokenData.Roles,
-            tokenData.Permissions,
-            tokenData.RestrictedFields,
-            tokenData.PermissionScopes,
-            tokenData.IsSystemProtectedAdmin
-        );
-
-        var accessToken = _jwtService.GenerateAdminToken(
-            admin.Id,
-            admin.Username,
-            tokenData.TenantId,
-            tokenData.HierarchyPath,
-            admin.MustChangePassword
-        );
-        var refreshTokenValue = _jwtService.GenerateRefreshToken();
-        var now = DateTime.UtcNow;
-
-        await _refreshTokenRepository.AddAsync(
-            new RefreshToken
-            {
-                Id = Guid.NewGuid(),
-                AdminId = admin.Id,
-                Token = refreshTokenValue,
-                CreatedAt = now,
-                ExpiresAt = staySignedIn ? now.AddDays(7) : now.AddHours(24),
-                AbsoluteExpiresAt = staySignedIn ? now.AddDays(30) : now.AddHours(24),
-                StaySignedIn = staySignedIn,
-            },
-            ct
-        );
-
-        admin.LastLoginAt = now;
-        admin.ResetFailedAttempts();
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        await _auditService.LogLoginAttemptAsync(admin.Username, true, true, null, ct);
-
-        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(
-            adminWithRoles
-        );
-
-        string? subscriptionStatus = null;
-        string? gracePhase = null;
-        string? editionName = null;
-        if (admin.TenantId.HasValue)
-        {
-            var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                admin.TenantId.Value,
+            return await FinalizeVerify2FAResultAsync(
+                issuedResult,
+                admin,
+                resolved.Ticket,
+                handoffOrigin,
                 ct
             );
-            if (subInfo is not null)
-            {
-                subscriptionStatus = subInfo.Status;
-                gracePhase = subInfo.GracePhase;
-                editionName = subInfo.EditionName;
-            }
         }
 
-        var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc(new DateTimeOffset(now, TimeSpan.Zero));
-        if (expiresAt == default)
-        {
-            var minutes = _jwtService.ExpiryMinutes > 0 ? _jwtService.ExpiryMinutes : 30;
-            expiresAt = now.AddMinutes(minutes);
-        }
-
-        return new Verify2FAResult(
-            AccessToken: accessToken,
-            RefreshToken: refreshTokenValue,
-            ExpiresAt: expiresAt,
-            UserProfile: userProfile,
-            MustChangePassword: admin.MustChangePassword,
-            SubscriptionStatus: subscriptionStatus,
-            GracePhase: gracePhase,
-            EditionName: editionName,
-            StaySignedIn: staySignedIn
+        return await IssueFallbackAdmin2FASessionAsync(
+            admin,
+            staySignedIn,
+            resolved.Ticket,
+            handoffOrigin,
+            ct
         );
     }
 }

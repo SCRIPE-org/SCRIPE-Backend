@@ -18,6 +18,8 @@ public sealed class VerifyUser2FACommandValidator : AbstractValidator<VerifyUser
         RuleFor(v => v.Password).MaximumLength(200);
         RuleFor(v => v.TwoFactorPendingToken).MaximumLength(200);
         RuleFor(v => v.Username).MaximumLength(200).When(v => v.Username is not null);
+        RuleFor(v => v.ReturnOrigin).MaximumLength(2000).When(v => v.ReturnOrigin is not null);
+        RuleFor(v => v.ReturnPath).MaximumLength(2000).When(v => v.ReturnPath is not null);
 
         When(
             v => string.IsNullOrWhiteSpace(v.TwoFactorPendingToken),

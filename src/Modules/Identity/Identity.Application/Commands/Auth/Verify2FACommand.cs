@@ -14,7 +14,9 @@ public sealed record Verify2FACommand(
     string TwoFactorCode,
     string? TenantId = null,
     string? TwoFactorPendingToken = null,
-    bool StaySignedIn = false
+    bool StaySignedIn = false,
+    string? ReturnOrigin = null,
+    string? ReturnPath = null
 ) : ICommand<Verify2FAResult>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse
 {
     /// <summary>Gets the idempotency key for this request.</summary>

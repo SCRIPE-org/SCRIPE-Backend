@@ -86,7 +86,9 @@ public sealed partial class UserAuthController
             request.Password,
             request.Code,
             request.TwoFactorPendingToken,
-            request.StaySignedIn
+            request.StaySignedIn,
+            request.ReturnOrigin,
+            request.ReturnPath
         );
 
         var result = await _mediator.Send(command);
