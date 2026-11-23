@@ -122,7 +122,7 @@ WORKDIR "/src/src/Host/API"
 RUN dotnet publish "API.csproj" -c Release --no-restore -o /app/publish
 
 # Runtime stage
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 
 # Install curl for health checks
