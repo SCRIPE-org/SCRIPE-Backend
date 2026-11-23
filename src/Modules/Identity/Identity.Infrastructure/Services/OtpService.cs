@@ -52,8 +52,19 @@ public sealed partial class OtpService : IOtpService
         string? phoneNumber,
         OtpPurpose purpose,
         CancellationToken ct = default
+    ) => (await GenerateOtpWithMetadataAsync(userId, adminId, email, phoneNumber, purpose, ct)).Code;
+
+    /// <inheritdoc />
+    public async Task<OtpIssueResult> GenerateOtpWithMetadataAsync(
+        Guid? userId,
+        Guid? adminId,
+        string email,
+        string? phoneNumber,
+        OtpPurpose purpose,
+        CancellationToken ct = default
     )
     {
+        email = email.Trim().ToLowerInvariant();
         await _otpRepository.InvalidateAllAsync(email, (int)purpose, ct);
 
         var code = GenerateCode(_settings.CodeLength);
@@ -76,7 +87,47 @@ public sealed partial class OtpService : IOtpService
         await _otpRepository.AddAsync(otp, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        return code;
+        return new OtpIssueResult(code, otp.Id);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> ConsumeByIdAsync(
+        Guid otpId,
+        string email,
+        OtpPurpose purpose,
+        string? expectedCode = null,
+        CancellationToken ct = default
+    )
+    {
+        email = email.Trim().ToLowerInvariant();
+        var now = DateTime.UtcNow;
+
+        if (!string.IsNullOrEmpty(expectedCode))
+        {
+            var otp = await _otpRepository.GetLatestValidAsync(email, (int)purpose, ct);
+            if (
+                otp is null
+                || otp.Id != otpId
+                || otp.IsUsed
+                || otp.ExpiresAt <= now
+                || otp.Attempts >= otp.MaxAttempts
+                || !MatchesCode(otp, expectedCode)
+            )
+            {
+                return false;
+            }
+
+            return await _otpRepository.TryConsumeAsync(
+                otp.Id,
+                otp.Code,
+                email,
+                (int)purpose,
+                now,
+                ct
+            );
+        }
+
+        return await _otpRepository.TryConsumeByIdAsync(otpId, email, (int)purpose, now, ct);
     }
 
     /// <inheritdoc />
@@ -102,11 +153,8 @@ public sealed partial class OtpService : IOtpService
         CancellationToken ct = default
     )
     {
-        // Offset windowStart because OtpCode exposes ExpiresAt rather than CreatedAt.
-        var expiryMinutes = GetExpirationMinutes(purpose);
-        var windowStart = DateTime.UtcNow.AddMinutes(
-            -(_settings.ResendWindowMinutes - expiryMinutes)
-        );
+        email = email.Trim().ToLowerInvariant();
+        var windowStart = DateTime.UtcNow.AddMinutes(-Math.Max(1, _settings.ResendWindowMinutes));
         var recentCount = await _otpRepository.CountRecentAsync(
             email,
             (int)purpose,
@@ -135,6 +183,7 @@ public sealed partial class OtpService : IOtpService
         CancellationToken ct = default
     )
     {
+        email = email.Trim().ToLowerInvariant();
         await _otpRepository.InvalidateAllAsync(email, (int)purpose, ct);
         await _unitOfWork.SaveChangesAsync(ct);
     }
@@ -145,8 +194,10 @@ public sealed partial class OtpService : IOtpService
         OtpPurpose purpose,
         bool consumeOnMatch,
         CancellationToken ct
-    ) =>
-        _unitOfWork.ExecuteInTransactionAsync(
+    )
+    {
+        email = email.Trim().ToLowerInvariant();
+        return _unitOfWork.ExecuteInTransactionAsync(
             async transactionCt =>
             {
                 var otp = await _otpRepository.GetLatestValidAsync(
@@ -210,10 +261,11 @@ public sealed partial class OtpService : IOtpService
                     );
                 }
 
-                return new OtpVerificationResult(true);
+                return new OtpVerificationResult(true, OtpId: otp.Id);
             },
             ct
         );
+    }
 
     private int GetExpirationMinutes(OtpPurpose purpose) =>
         purpose == OtpPurpose.PasswordReset

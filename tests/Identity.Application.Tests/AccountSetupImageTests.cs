@@ -54,6 +54,12 @@ public sealed class AccountSetupImageTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(true);
+        _unitOfWork
+            .ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => ci.Arg<Func<CancellationToken, Task<Result>>>()(ci.Arg<CancellationToken>()));
 
         _passwordHasher.Hash(Arg.Any<string>()).Returns("hashed_password");
     }

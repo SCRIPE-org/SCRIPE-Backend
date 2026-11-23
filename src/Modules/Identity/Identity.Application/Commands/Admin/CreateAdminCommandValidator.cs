@@ -13,6 +13,9 @@ public sealed class CreateAdminCommandValidator : AbstractValidator<CreateAdminC
     /// </summary>
     public CreateAdminCommandValidator()
     {
-        // Specific rules were not generated
+        RuleFor(v => v.Password)
+            .NotEmpty()
+            .MaximumLength(128)
+            .When(v => !v.SendSetupEmail);
     }
 }

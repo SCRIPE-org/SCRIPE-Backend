@@ -27,6 +27,30 @@ public interface IOtpService
     );
 
     /// <summary>
+    /// Generates and persists a new OTP code, returning both the raw code and persisted record ID.
+    /// </summary>
+    Task<OtpIssueResult> GenerateOtpWithMetadataAsync(
+        Guid? userId,
+        Guid? adminId,
+        string email,
+        string? phoneNumber,
+        OtpPurpose purpose,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
+    /// Atomically consumes a previously verified OTP code within an outer unit-of-work transaction
+    /// without starting a nested transaction. Validates <paramref name="expectedCode"/> when provided.
+    /// </summary>
+    Task<bool> ConsumeByIdAsync(
+        Guid otpId,
+        string email,
+        OtpPurpose purpose,
+        string? expectedCode = null,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
     /// Verify an OTP code.
     /// </summary>
     /// <param name="email">Email address associated with OTP.</param>

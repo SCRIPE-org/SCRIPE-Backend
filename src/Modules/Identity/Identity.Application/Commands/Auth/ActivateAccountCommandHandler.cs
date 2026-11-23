@@ -131,36 +131,30 @@ public sealed partial class ActivateAccountCommandHandler
             new { AdminId = admin.Id, Username = username, Action = "AccountActivated" }
         );
 
-        // Validate policy & stage password/history BEFORE consuming the setup token (HTTP 422 preserves token).
-        var mutationResult = await _passwordMutationService.MutateAdminPasswordAsync(
-            admin,
+        // Validate policy & history BEFORE saving custom fields/images or consuming setup token (HTTP 422 preserves token).
+        var validationContext = new PasswordValidationContext(
+            TenantId: admin.TenantId,
+            Email: admin.Email,
+            Username: admin.Username,
+            FirstName: request.FirstName ?? admin.FirstName,
+            LastName: request.LastName ?? admin.LastName,
+            TenantName: admin.Tenant?.Name,
+            TenantCode: admin.Tenant?.Code
+        );
+        var validationResult = await _passwordMutationService.ValidatePasswordCandidateAsync(
+            PasswordPrincipalType.Admin,
+            admin.Id,
+            admin.PasswordHash,
             request.Password,
-            new PasswordMutationOptions(
-                Kind: PasswordMutationKind.AccountActivation,
-                RevokeAllSessions: false,
-                MarkRevocationCache: true,
-                ClearMustChangePassword: true,
-                UnlockAccount: true,
-                CommitUnitOfWork: false,
-                SendNotificationEmail: true,
-                RecordHistory: true,
-                ValidationContext: new PasswordValidationContext(
-                    TenantId: admin.TenantId,
-                    Email: admin.Email,
-                    Username: admin.Username,
-                    FirstName: request.FirstName ?? admin.FirstName,
-                    LastName: request.LastName ?? admin.LastName,
-                    TenantName: admin.Tenant?.Name,
-                    TenantCode: admin.Tenant?.Code
-                ),
-                AuditDetailJson: auditDetail
-            ),
+            admin.TenantId,
+            validationContext,
+            checkCurrentAndHistory: true,
             ct
         );
-        if (mutationResult.IsFailure)
+        if (validationResult.IsFailure)
         {
             await _adminRepository.TryIncrementSetupTokenFailedAttemptsAsync(admin.Id, 5, ct);
-            return mutationResult.Error;
+            return validationResult.Error;
         }
 
         if (
@@ -184,42 +178,75 @@ public sealed partial class ActivateAccountCommandHandler
             }
         }
 
-        var consumed = await _adminRepository.TryConsumeSetupTokenAsync(
-            admin.Id,
-            tokenHash,
-            DateTime.UtcNow,
-            ct
-        );
-        if (!consumed)
-        {
-            return Error.Validation(ErrorCodes.OtpInvalidOrExpired, "Invalid or expired setup link");
-        }
-
-        admin.IsAccountActivated = true;
-        admin.AccountSetupTokenHash = null;
-        admin.AccountSetupTokenExpiry = null;
-        admin.AccountSetupTokenFailedAttempts = 0;
-
-        if (!string.IsNullOrWhiteSpace(request.FirstName))
-        {
-            admin.FirstName = request.FirstName.Trim();
-        }
-
-        if (request.LastName != null)
-        {
-            admin.LastName = request.LastName.Trim();
-        }
-
-        if (request.PhoneNumber != null)
-        {
-            admin.PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber)
-                ? null
-                : request.PhoneNumber.Trim();
-        }
-
         await ApplyProfileImageAsync(admin, request.ProfileImageUrl, ct);
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        var mutationOptions = new PasswordMutationOptions(
+            Kind: PasswordMutationKind.AccountActivation,
+            RevokeAllSessions: false,
+            MarkRevocationCache: true,
+            ClearMustChangePassword: true,
+            UnlockAccount: true,
+            CommitUnitOfWork: false,
+            SendNotificationEmail: true,
+            RecordHistory: true,
+            ValidationContext: validationContext,
+            AuditDetailJson: auditDetail
+        );
+
+        var now = DateTime.UtcNow;
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result>(
+            async txCt =>
+            {
+                if (!await _adminRepository.TryConsumeSetupTokenAsync(admin.Id, tokenHash, now, txCt))
+                {
+                    return Error.Validation(
+                        ErrorCodes.OtpInvalidOrExpired,
+                        "Invalid or expired setup link"
+                    );
+                }
+
+                var mutationResult = await _passwordMutationService.MutateAdminPasswordAsync(
+                    admin,
+                    request.Password,
+                    mutationOptions,
+                    txCt
+                );
+                if (mutationResult.IsFailure)
+                {
+                    return mutationResult.Error;
+                }
+
+                admin.IsAccountActivated = true;
+                admin.AccountSetupTokenHash = null;
+                admin.AccountSetupTokenExpiry = null;
+                admin.AccountSetupTokenFailedAttempts = 0;
+
+                if (!string.IsNullOrWhiteSpace(request.FirstName))
+                {
+                    admin.FirstName = request.FirstName.Trim();
+                }
+
+                if (request.LastName != null)
+                {
+                    admin.LastName = request.LastName.Trim();
+                }
+
+                if (request.PhoneNumber != null)
+                {
+                    admin.PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber)
+                        ? null
+                        : request.PhoneNumber.Trim();
+                }
+
+                await _unitOfWork.SaveChangesAsync(txCt);
+                return Result.Success();
+            },
+            ct
+        );
+        if (txResult.IsFailure)
+        {
+            return txResult.Error;
+        }
 
         await _passwordMutationService.PublishPasswordChangedSideEffectsAsync(
             PasswordPrincipalType.Admin,

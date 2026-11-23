@@ -74,7 +74,7 @@ public partial class AdminRepository
         var normalized = email.Trim().ToLowerInvariant();
         return await AsQueryable()
             .IgnoreQueryFilters()
-            .Include(a => a.Tenant)
+            .Include(a => a.Tenant).ThenInclude(t => t!.Settings)
             .Where(a => !a.IsDeleted && a.Email.ToLower() == normalized)
             .OrderBy(a => a.TenantId == null ? 0 : 1)
             .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
@@ -122,7 +122,7 @@ public partial class AdminRepository
         var normalized = email.Trim().ToLowerInvariant();
         return await AsQueryable()
             .IgnoreQueryFilters()
-            .Include(a => a.Tenant)
+            .Include(a => a.Tenant).ThenInclude(t => t!.Settings)
             .Where(a =>
                 !a.IsDeleted
                 && a.IsActive

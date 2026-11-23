@@ -540,7 +540,6 @@ public sealed class IdempotencyGovernanceTests
             "SendSignupOtpCommand",
             "SendEmailVerificationCommand",
             "SendPhoneVerificationCommand",
-            "AdminVerifyResetOtpCommand",
             "ResetPasswordWithOtpCommand",
             "AdminResetPasswordWithOtpCommand",
             "ChangeAdminPasswordCommand",

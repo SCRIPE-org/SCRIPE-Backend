@@ -967,6 +967,13 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         activatePolicySvc
             .GetPasswordPolicyAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(new PasswordPolicyDto(8, 128, true, false, true, false, null, 5, true));
+        var activateUnitOfWork = Substitute.For<IIdentityUnitOfWork>();
+        activateUnitOfWork
+            .ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => ci.Arg<Func<CancellationToken, Task<Result>>>()(ci.Arg<CancellationToken>()));
         var activateMutationSvc = new PasswordMutationService(
             Substitute.For<IPasswordHasher>(),
             pwVal,
@@ -975,7 +982,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
             adminRepo,
             Substitute.For<IUserRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
-            Substitute.For<IIdentityUnitOfWork>(),
+            activateUnitOfWork,
             Substitute.For<IAccountRevocationCache>(),
             Substitute.For<IAuditHubSubscriptionRegistry>(),
             Substitute.For<IAuditService>(),
@@ -987,7 +994,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         var activateHandler = new ActivateAccountCommandHandler(
             adminRepo,
             activateMutationSvc,
-            Substitute.For<IIdentityUnitOfWork>(),
+            activateUnitOfWork,
             tenantRepository: tenantRepo
         );
 
@@ -1007,16 +1014,25 @@ public sealed class AuthSsoPasskeySignupSecurityTests
     [Fact]
     public async Task PasswordResetUser2faAndDeviceHijack_ShouldEnforceAllSecurityControls()
     {
-        // 1. ResetPasswordWithOtpCommandHandler calls Update(user) & validates password policy
+        // 1. ResetPasswordWithOtpCommandHandler calls MarkPasswordCredentialsUpdated(user) & validates password policy BEFORE burning OTP
         var userRepo = Substitute.For<IUserRepository>();
         var otp = Substitute.For<IOtpService>();
-        otp.VerifyOtpAsync(
+        var resetOtpId = Guid.NewGuid();
+        otp.PeekOtpAsync(
                 "u@t.test",
                 "123456",
                 OtpPurpose.PasswordReset,
                 Arg.Any<CancellationToken>()
             )
-            .Returns(new OtpVerificationResult(true));
+            .Returns(new OtpVerificationResult(true, OtpId: resetOtpId));
+        otp.ConsumeByIdAsync(
+                resetOtpId,
+                "u@t.test",
+                OtpPurpose.PasswordReset,
+                "123456",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         var user = new User
         {
             Id = Guid.NewGuid(),
@@ -1025,23 +1041,57 @@ public sealed class AuthSsoPasskeySignupSecurityTests
             TenantId = Guid.NewGuid(),
             IsActive = true,
         };
-        userRepo.GetByEmailAsync("u@t.test", ct: Arg.Any<CancellationToken>()).Returns(user);
+        userRepo
+            .GetByEmailForPasswordResetAsync("u@t.test", null, Arg.Any<CancellationToken>())
+            .Returns(user);
         var pwVal = Substitute.For<ITenantPasswordValidator>();
         pwVal
             .ValidateAsync("weak", user.TenantId, Arg.Any<CancellationToken>())
             .Returns(Result.Failure(Error.Validation("weak_pw", "Weak")));
+        pwVal
+            .ValidateAsync(
+                "weak",
+                user.TenantId,
+                Arg.Any<PasswordValidationContext?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(Result.Failure(Error.Validation("weak_pw", "Weak")));
+
+        var resetPolicySvc = Substitute.For<ISecurityPolicyService>();
+        resetPolicySvc
+            .GetPasswordPolicyAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(new PasswordPolicyDto(8, 128, true, false, true, false, null, 0, false));
+        var resetUnitOfWork = Substitute.For<IIdentityUnitOfWork>();
+        resetUnitOfWork
+            .ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => ci.Arg<Func<CancellationToken, Task<Result>>>()(ci.Arg<CancellationToken>()));
+        var resetMutationSvc = new PasswordMutationService(
+            Substitute.For<IPasswordHasher>(),
+            pwVal,
+            resetPolicySvc,
+            Substitute.For<IPasswordHistoryRepository>(),
+            Substitute.For<IAdminRepository>(),
+            userRepo,
+            Substitute.For<IRefreshTokenRepository>(),
+            resetUnitOfWork,
+            Substitute.For<IAccountRevocationCache>(),
+            Substitute.For<IAuditHubSubscriptionRegistry>(),
+            Substitute.For<IAuditService>(),
+            Substitute.For<IEmailSender>(),
+            Substitute.For<ICurrentUser>(),
+            CreateLocalizer(),
+            NullLogger<PasswordMutationService>.Instance
+        );
 
         var resetHandler = new ResetPasswordWithOtpCommandHandler(
             otp,
             userRepo,
-            Substitute.For<IPasswordHasher>(),
-            Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<IRefreshTokenRepository>(),
-            Substitute.For<IAccountRevocationCache>(),
-            Substitute.For<IEmailSender>(),
-            NullLogger<ResetPasswordWithOtpCommandHandler>.Instance,
-            CreateLocalizer(),
-            pwVal
+            resetMutationSvc,
+            resetUnitOfWork,
+            CreateLocalizer()
         );
 
         var weakReset = await resetHandler.Handle(
@@ -1049,15 +1099,31 @@ public sealed class AuthSsoPasskeySignupSecurityTests
             CancellationToken.None
         );
         weakReset.IsSuccess.Should().BeFalse();
+        await otp.DidNotReceive()
+            .ConsumeByIdAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                OtpPurpose.PasswordReset,
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            );
         pwVal
             .ValidateAsync("Strong@123", user.TenantId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        pwVal
+            .ValidateAsync(
+                "Strong@123",
+                user.TenantId,
+                Arg.Any<PasswordValidationContext?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result.Success());
         var okReset = await resetHandler.Handle(
             new ResetPasswordWithOtpCommand("u@t.test", "123456", "Strong@123"),
             CancellationToken.None
         );
         okReset.IsSuccess.Should().BeTrue();
-        userRepo.Received(1).Update(user);
+        userRepo.Received(1).MarkPasswordCredentialsUpdated(user);
 
         // 2. ConfirmUser2FACommandHandler records failed attempts and blocks TOTP replay
         var tfa = new TfaService();

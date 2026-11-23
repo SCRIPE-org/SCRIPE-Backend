@@ -113,6 +113,44 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
         return true;
     }
 
+    /// <inheritdoc />
+    public async Task<bool> TryConsumeByIdAsync(
+        Guid otpId,
+        string expectedEmail,
+        int purpose,
+        DateTime at,
+        CancellationToken ct = default
+    )
+    {
+        var normalizedEmail = expectedEmail.Trim().ToLowerInvariant();
+        var changed = await Context
+            .Set<OtpCode>()
+            .Where(otp =>
+                otp.Id == otpId
+                && otp.Email.ToLower() == normalizedEmail
+                && otp.Purpose == purpose
+                && !otp.IsDeleted
+                && !otp.IsUsed
+                && otp.ExpiresAt > at
+                && otp.Attempts < otp.MaxAttempts
+            )
+            .ExecuteUpdateAsync(setters => setters.SetProperty(otp => otp.IsUsed, true), ct);
+
+        if (changed != 1)
+            return false;
+
+        var otp = await LoadForAuditAsync(otpId, ct);
+        if (otp is not null)
+        {
+            var entry = Context.Entry(otp);
+            entry.Property(entity => entity.IsUsed).OriginalValue = false;
+            entry.Property(entity => entity.IsUsed).IsModified = true;
+            otp.ModifiedAt = at;
+        }
+
+        return true;
+    }
+
     private async Task<OtpCode?> LoadForAuditAsync(Guid otpId, CancellationToken ct)
     {
         var tracked = Context

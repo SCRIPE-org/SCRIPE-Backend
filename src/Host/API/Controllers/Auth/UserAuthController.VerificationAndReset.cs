@@ -1,7 +1,9 @@
 using API.Extensions;
 using Core.Application.Common;
+using global::Identity.Application.Abstractions;
 using global::Identity.Application.Commands.Auth;
 using global::Identity.Application.DTOs.Auth;
+using global::Identity.Application.Queries.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -105,6 +107,27 @@ public sealed partial class UserAuthController
         }
 
         return Accepted(UniformAcceptedOtpResponse);
+    }
+
+    /// <summary>
+    /// Resolve effective password policy rules for mobile/user recovery or signup forms.
+    /// Falls back safely to system policy defaults when tenant hints are absent, invalid, or inactive.
+    /// </summary>
+    [HttpGet("password-policy")]
+    [AllowAnonymous]
+    [EnableRateLimiting("read-api")]
+    [ProducesResponseType(typeof(PasswordPolicyDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetPasswordPolicy(
+        [FromQuery] string? tenantId = null,
+        [FromQuery] string? tenantCode = null,
+        CancellationToken ct = default
+    )
+    {
+        var result = await _mediator.Send(
+            new GetPublicPasswordPolicyQuery(tenantId, tenantCode),
+            ct
+        );
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>

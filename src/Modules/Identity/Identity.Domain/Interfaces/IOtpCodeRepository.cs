@@ -31,6 +31,18 @@ public interface IOtpCodeRepository : IRepository<OtpCode, Guid>
         CancellationToken ct = default
     );
 
+    /// <summary>
+    /// Atomically consumes an active OTP code by identifier and normalized email without requiring
+    /// the raw code hash, used when consuming the backing OTP for an authenticated reset grant.
+    /// </summary>
+    Task<bool> TryConsumeByIdAsync(
+        Guid otpId,
+        string expectedEmail,
+        int purpose,
+        DateTime at,
+        CancellationToken ct = default
+    );
+
     /// <summary>Counts OTP codes issued for an email and purpose since <paramref name="since"/>.</summary>
     Task<int> CountRecentAsync(
         string email,

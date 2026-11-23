@@ -210,6 +210,10 @@ public sealed class PasswordResetTokenRepository : IPasswordResetTokenRepository
                 row.ConsumedAt = utcNow;
                 row.ModifiedAt = utcNow;
             }
+            if (rows.Count > 0)
+            {
+                await _context.SaveChangesAsync(ct);
+            }
             return;
         }
 

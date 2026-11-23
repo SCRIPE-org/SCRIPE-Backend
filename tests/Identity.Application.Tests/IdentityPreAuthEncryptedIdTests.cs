@@ -10,8 +10,10 @@ using Identity.Application.Options;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 
@@ -114,8 +116,10 @@ public sealed class IdentityPreAuthEncryptedIdTests
             Substitute.For<IOtpService>(),
             Substitute.For<IEmailSender>(),
             Substitute.For<IAdminRepository>(),
+            Substitute.For<IPasswordResetTokenRepository>(),
+            Substitute.For<ITenantUrlResolver>(),
+            Substitute.For<ISecurityPolicyService>(),
             _realIdEncryption,
-            Substitute.For<IConfiguration>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<ILogger<AdminRequestPasswordResetCommandHandler>>()
         );
@@ -130,20 +134,93 @@ public sealed class IdentityPreAuthEncryptedIdTests
         result.Value.Sent.Should().BeTrue();
     }
 
+    private static IPasswordMutationService CreateAdminResetMutationService(
+        IAdminRepository adminRepository,
+        IIdentityUnitOfWork? unitOfWork = null,
+        IRefreshTokenRepository? refreshTokenRepository = null,
+        IAccountRevocationCache? revocationCache = null,
+        IAuditHubSubscriptionRegistry? auditHubSubscriptions = null
+    )
+    {
+        var passwordHasher = Substitute.For<IPasswordHasher>();
+        passwordHasher.Hash(Arg.Any<string>()).Returns("new-hash");
+
+        var validator = Substitute.For<ITenantPasswordValidator>();
+        validator
+            .ValidateAsync(
+                Arg.Any<string>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<PasswordValidationContext?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(Result.Success());
+        validator
+            .ValidateAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+
+        var policyService = Substitute.For<ISecurityPolicyService>();
+        policyService
+            .GetPasswordPolicyAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(new PasswordPolicyDto(8, 128, true, false, true, false, null, 0, false));
+
+        return new PasswordMutationService(
+            passwordHasher,
+            validator,
+            policyService,
+            Substitute.For<IPasswordHistoryRepository>(),
+            adminRepository,
+            Substitute.For<IUserRepository>(),
+            refreshTokenRepository ?? Substitute.For<IRefreshTokenRepository>(),
+            unitOfWork ?? Substitute.For<IIdentityUnitOfWork>(),
+            revocationCache ?? Substitute.For<IAccountRevocationCache>(),
+            auditHubSubscriptions ?? Substitute.For<IAuditHubSubscriptionRegistry>(),
+            Substitute.For<IAuditService>(),
+            Substitute.For<IEmailSender>(),
+            Substitute.For<ICurrentUser>(),
+            Localizer(),
+            NullLogger<PasswordMutationService>.Instance
+        );
+    }
+
+    private static IIdentityUnitOfWork CreateTxUnitOfWork()
+    {
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        uow.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result<PasswordMutationKind>>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result<PasswordMutationKind>>>>()(
+                    ci.Arg<CancellationToken>()
+                )
+            );
+        return uow;
+    }
+
     // ── AdminResetPasswordWithOtpCommandHandler (bulk TenantIds) ─────────────
 
     [Fact]
-    public async Task AdminResetPasswordWithOtp_OneMalformedTenantIdAmongValid_DoesNotCrash_OtherStillProcessed()
+    public async Task AdminResetPasswordWithOtp_MalformedTenantIdInList_DoesNotCrash_FailsClosedWithInvalidId()
     {
+        var otpId = Guid.NewGuid();
         var otpService = Substitute.For<IOtpService>();
         otpService
-            .VerifyOtpAsync(
+            .PeekOtpAsync(
                 Arg.Any<string>(),
                 Arg.Any<string>(),
                 Arg.Any<Identity.Domain.Enums.OtpPurpose>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(new OtpVerificationResult(true, null));
+            .Returns(new OtpVerificationResult(true, null, OtpId: otpId));
+        otpService
+            .ConsumeByIdAsync(
+                otpId,
+                Arg.Any<string>(),
+                Identity.Domain.Enums.OtpPurpose.PasswordReset,
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
 
         var validTenantId = Guid.NewGuid();
         var admin = new Admin
@@ -153,6 +230,8 @@ public sealed class IdentityPreAuthEncryptedIdTests
             Username = "someone",
             Email = "someone@example.com",
             PasswordHash = "old-hash",
+            IsActive = true,
+            IsAccountActivated = true,
         };
 
         var adminRepository = Substitute.For<IAdminRepository>();
@@ -160,17 +239,14 @@ public sealed class IdentityPreAuthEncryptedIdTests
             .GetAllByEmailForPasswordResetAsync("someone@example.com", Arg.Any<CancellationToken>())
             .Returns(new List<Admin> { admin });
 
+        var uow = CreateTxUnitOfWork();
         var handler = new AdminResetPasswordWithOtpCommandHandler(
             otpService,
             adminRepository,
-            Substitute.For<IPasswordHasher>(),
-            Substitute.For<IIdentityUnitOfWork>(),
+            Substitute.For<IPasswordResetTokenRepository>(),
+            CreateAdminResetMutationService(adminRepository, uow),
+            uow,
             _realIdEncryption,
-            Substitute.For<IRefreshTokenRepository>(),
-            Substitute.For<IAccountRevocationCache>(),
-            Substitute.For<IAuditHubSubscriptionRegistry>(),
-            Substitute.For<IEmailSender>(),
-            Substitute.For<ILogger<AdminResetPasswordWithOtpCommandHandler>>(),
             Localizer()
         );
 
@@ -184,11 +260,16 @@ public sealed class IdentityPreAuthEncryptedIdTests
         var act = async () => await handler.Handle(command, CancellationToken.None);
         await act.Should()
             .NotThrowAsync(
-                "one malformed entry in the bulk TenantIds list must not crash the whole password-reset request"
+                "malformed encrypted tenantId entries must fail closed with 422 instead of throwing 500"
             );
 
         var result = await handler.Handle(command, CancellationToken.None);
-        result.IsSuccess.Should().BeTrue();
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidId);
+        admin.PasswordHash.Should().Be("old-hash");
+        await otpService
+            .DidNotReceiveWithAnyArgs()
+            .ConsumeByIdAsync(default, default!, default, default, default);
     }
 
     /// <summary>
@@ -199,15 +280,25 @@ public sealed class IdentityPreAuthEncryptedIdTests
     [Fact]
     public async Task AdminResetPasswordWithOtp_MarksEveryResetAdmin_InAccountRevocationCache()
     {
+        var otpId = Guid.NewGuid();
         var otpService = Substitute.For<IOtpService>();
         otpService
-            .VerifyOtpAsync(
+            .PeekOtpAsync(
                 Arg.Any<string>(),
                 Arg.Any<string>(),
                 Arg.Any<Identity.Domain.Enums.OtpPurpose>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(new OtpVerificationResult(true, null));
+            .Returns(new OtpVerificationResult(true, null, OtpId: otpId));
+        otpService
+            .ConsumeByIdAsync(
+                otpId,
+                Arg.Any<string>(),
+                Identity.Domain.Enums.OtpPurpose.PasswordReset,
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
 
         var adminA = new Admin
         {
@@ -216,6 +307,8 @@ public sealed class IdentityPreAuthEncryptedIdTests
             Username = "a",
             Email = "shared@example.com",
             PasswordHash = "old",
+            IsActive = true,
+            IsAccountActivated = true,
         };
         var adminB = new Admin
         {
@@ -224,6 +317,8 @@ public sealed class IdentityPreAuthEncryptedIdTests
             Username = "b",
             Email = "shared@example.com",
             PasswordHash = "old",
+            IsActive = true,
+            IsAccountActivated = true,
         };
 
         var adminRepository = Substitute.For<IAdminRepository>();
@@ -231,20 +326,24 @@ public sealed class IdentityPreAuthEncryptedIdTests
             .GetAllByEmailForPasswordResetAsync("shared@example.com", Arg.Any<CancellationToken>())
             .Returns(new List<Admin> { adminA, adminB });
 
+        var refreshTokenRepository = Substitute.For<IRefreshTokenRepository>();
         var revocationCache = Substitute.For<IAccountRevocationCache>();
         var auditHubSubscriptions = Substitute.For<IAuditHubSubscriptionRegistry>();
+        var uow = CreateTxUnitOfWork();
 
         var handler = new AdminResetPasswordWithOtpCommandHandler(
             otpService,
             adminRepository,
-            Substitute.For<IPasswordHasher>(),
-            Substitute.For<IIdentityUnitOfWork>(),
+            Substitute.For<IPasswordResetTokenRepository>(),
+            CreateAdminResetMutationService(
+                adminRepository,
+                uow,
+                refreshTokenRepository,
+                revocationCache,
+                auditHubSubscriptions
+            ),
+            uow,
             _realIdEncryption,
-            Substitute.For<IRefreshTokenRepository>(),
-            revocationCache,
-            auditHubSubscriptions,
-            Substitute.For<IEmailSender>(),
-            Substitute.For<ILogger<AdminResetPasswordWithOtpCommandHandler>>(),
             Localizer()
         );
 
@@ -258,6 +357,12 @@ public sealed class IdentityPreAuthEncryptedIdTests
         var result = await handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
+        await refreshTokenRepository
+            .Received(1)
+            .RevokeAllForAdminAsync(adminA.Id, Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await refreshTokenRepository
+            .Received(1)
+            .RevokeAllForAdminAsync(adminB.Id, Arg.Any<string?>(), Arg.Any<CancellationToken>());
         await revocationCache.Received(1).MarkRevokedAsync(adminA.Id);
         await revocationCache.Received(1).MarkRevokedAsync(adminB.Id);
         auditHubSubscriptions.Received(1).RequestAdminRevocation(adminA.Id);
