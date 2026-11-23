@@ -16,6 +16,16 @@ namespace API.Middleware;
 /// </summary>
 public partial class CookieAuthMiddleware
 {
+    /// <summary><see cref="HttpContext.Items"/> key indicating a browser session cookie was consumed on this request.</summary>
+    public const string CookieConsumedContextKey = "Scripe.CookieAuth.CookieConsumed";
+
+    private bool HasIncomingSessionCookie(HttpContext context) =>
+        !string.IsNullOrEmpty(context.Request.Cookies[_cookieName])
+        || !string.IsNullOrEmpty(context.Request.Cookies["scr_refresh_token"])
+        || (
+            !string.IsNullOrEmpty(_oidcSessionCookieName)
+            && !string.IsNullOrEmpty(context.Request.Cookies[_oidcSessionCookieName])
+        );
     private async Task<SessionRelayValidationOutcome> ValidateRelayRequestAsync(HttpContext context)
     {
         if (!SessionRelayAuthenticator.HasAnyRelayHeader(context.Request))
@@ -168,7 +178,9 @@ public partial class CookieAuthMiddleware
 
         if (relayAuthenticated)
         {
-            var maxAgeSeconds = Math.Max(1L, (long)_options.CookieMaxAge.TotalSeconds);
+            var maxAgeSeconds = staySignedIn
+                ? Math.Max(1L, (long)_options.CookieMaxAge.TotalSeconds)
+                : 0L;
             context.Response.Headers[SessionRelayAuthenticator.ResponseRefreshTokenHeader] =
                 refreshToken;
             context.Response.Headers[SessionRelayAuthenticator.ResponseRefreshMaxAgeHeader] =
@@ -181,11 +193,19 @@ public partial class CookieAuthMiddleware
                 "/refresh",
                 StringComparison.OrdinalIgnoreCase
             );
-            var isFederatedHandoff =
-                path.EndsWith("/sso/handoff", StringComparison.OrdinalIgnoreCase)
+            var preserveOidcSession =
+                isSilentRefresh
+                || path.EndsWith("/sso/handoff", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(
                     suffix,
                     "/complete-workspace-selection",
+                    StringComparison.OrdinalIgnoreCase
+                )
+                || string.Equals(suffix, "/2fa/verify", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(suffix, "/change-password", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(
+                    suffix,
+                    "/force-change-password",
                     StringComparison.OrdinalIgnoreCase
                 );
             SetRefreshTokenCookie(
@@ -193,7 +213,7 @@ public partial class CookieAuthMiddleware
                 refreshToken,
                 staySignedIn,
                 clearSudoCookie: !isSilentRefresh,
-                clearOidcSession: !isSilentRefresh && !isFederatedHandoff
+                clearOidcSession: !preserveOidcSession
             );
         }
 

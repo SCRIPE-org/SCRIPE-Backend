@@ -58,6 +58,7 @@ public sealed partial class SelfServiceSignupController
     /// </summary>
     [HttpGet("check-subdomain")]
     [AllowAnonymous]
+    [EnableRateLimiting("read-api")]
     [ProducesResponseType(typeof(SubdomainCheckResult), StatusCodes.Status200OK)]
     public async Task<IActionResult> CheckSubdomain(
         [FromQuery] string subdomain,

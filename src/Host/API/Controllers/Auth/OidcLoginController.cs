@@ -150,10 +150,25 @@ public sealed class OidcLoginController : ControllerBase
 
     /// <summary>
     /// Sign out the OIDC session (used by "Switch Account" on consent page).
+    /// Guards GET against subresource (&lt;img&gt;/&lt;iframe&gt;) and cross-site untrusted-origin logout CSRF.
     /// </summary>
     [HttpGet("~/oidc/logout")]
+    [HttpPost("~/oidc/logout")]
     public async Task<IActionResult> Logout([FromQuery] string? returnUrl)
     {
+        if (HttpMethods.IsGet(Request.Method) && !await IsSafeInteractiveOidcLogoutGetAsync())
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                new
+                {
+                    statusCode = StatusCodes.Status403Forbidden,
+                    errorCode = "OIDC_LOGOUT_CSRF_BLOCKED",
+                    message = "Cross-site or non-navigation GET logout requests are forbidden.",
+                }
+            );
+        }
+
         await HttpContext.SignOutAsync("OidcSession");
 
         if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
@@ -161,5 +176,97 @@ public sealed class OidcLoginController : ControllerBase
             return Redirect(returnUrl);
         }
         return Redirect("/");
+    }
+
+    private async Task<bool> IsSafeInteractiveOidcLogoutGetAsync()
+    {
+        var secFetchMode = Request.Headers["Sec-Fetch-Mode"].FirstOrDefault();
+        if (
+            !string.IsNullOrEmpty(secFetchMode)
+            && !string.Equals(secFetchMode, "navigate", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return false;
+        }
+
+        var secFetchDest = Request.Headers["Sec-Fetch-Dest"].FirstOrDefault();
+        if (
+            !string.IsNullOrEmpty(secFetchDest)
+            && !string.Equals(secFetchDest, "document", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return false;
+        }
+
+        var sourceOrigin = ResolveRequestSourceOrigin();
+        var secFetchSite = Request.Headers["Sec-Fetch-Site"].FirstOrDefault();
+        var isCrossSite = string.Equals(
+            secFetchSite,
+            "cross-site",
+            StringComparison.OrdinalIgnoreCase
+        );
+
+        if (isCrossSite)
+        {
+            return !string.IsNullOrEmpty(sourceOrigin)
+                && await IsTrustedLogoutOriginAsync(sourceOrigin);
+        }
+
+        if (!string.IsNullOrEmpty(sourceOrigin))
+        {
+            return await IsTrustedLogoutOriginAsync(sourceOrigin);
+        }
+
+        return true;
+    }
+
+    private string? ResolveRequestSourceOrigin()
+    {
+        var origin = Request.Headers.Origin.FirstOrDefault();
+        if (!string.IsNullOrWhiteSpace(origin))
+            return origin.Trim();
+
+        var referer = Request.Headers.Referer.FirstOrDefault();
+        if (
+            !string.IsNullOrWhiteSpace(referer)
+            && Uri.TryCreate(referer, UriKind.Absolute, out var refUri)
+        )
+        {
+            return refUri.GetLeftPart(UriPartial.Authority);
+        }
+
+        return null;
+    }
+
+    private Task<bool> IsTrustedLogoutOriginAsync(string sourceOrigin)
+    {
+        if (Request.Host.HasValue)
+        {
+            var sameAuthority = $"{Request.Scheme}://{Request.Host.Value}";
+            if (
+                string.Equals(
+                    sourceOrigin.TrimEnd('/'),
+                    sameAuthority.TrimEnd('/'),
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+            {
+                return Task.FromResult(true);
+            }
+        }
+
+        var allowedOrigins =
+            _configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+        var env = HttpContext.RequestServices?.GetService<IWebHostEnvironment>();
+        var allowDevLocalhost =
+            env is not null && (env.IsDevelopment() || env.IsEnvironment("Testing"));
+
+        return CorsOriginValidator.IsOriginOrVerifiedDomainAllowedAsync(
+            sourceOrigin,
+            allowedOrigins,
+            allowDevLocalhost,
+            HttpContext.RequestServices,
+            HttpContext.RequestAborted
+        );
     }
 }

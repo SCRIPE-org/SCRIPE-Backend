@@ -92,6 +92,11 @@ public partial class CookieAuthMiddleware
             await InjectRefreshTokenFromCookie(context);
         }
 
+        if (!relayAuthenticated && shouldClearCookie && HasIncomingSessionCookie(context))
+        {
+            context.Items[CookieConsumedContextKey] = true;
+        }
+
         if (shouldClearCookie && !shouldInterceptResponse)
         {
             await _next(context);
@@ -263,6 +268,7 @@ public partial class CookieAuthMiddleware
         if (string.IsNullOrEmpty(cookieRefreshToken))
             return;
 
+        context.Items[CookieConsumedContextKey] = true;
         context.Request.EnableBuffering();
         var bodyText = await new StreamReader(context.Request.Body, leaveOpen: true).ReadToEndAsync();
         context.Request.Body.Position = 0;

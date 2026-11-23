@@ -1,15 +1,18 @@
+using Core.Infrastructure.Security;
 using Microsoft.Extensions.Configuration;
 
 namespace API.Extensions;
 
 /// <summary>
-/// Validates non-development SAML entity/callback authority and central federation
-/// S2S session relay secrets so production hosts fail closed rather than falling back
-/// to request Host headers or weak HMAC keys (<c>SEC-SAML-01</c>, <c>SEC-RELAY-01</c>).
+/// Validates non-development SAML entity/callback authority, central federation S2S session relay
+/// secrets, and baseline host/rate-limiting hardening so production/staging hosts fail closed
+/// (<c>SEC-SAML-01</c>, <c>SEC-RELAY-01</c>).
 /// </summary>
 internal static class CentralFederationSecretValidator
 {
     private const string PlaceholderPrefix = "change-this";
+    private const string DevSecretPrefix = "SCRIPE_DEV_";
+    private const string DevMarkerToken = "not_for_production";
     private const string RelaySecretKey = "Authentication:CentralFederation:SessionRelayHmacSecret";
     private const string RelayFlagKey =
         "Authentication:CentralFederation:EnableCustomDomainFirstPartySessionRelay";
@@ -18,7 +21,7 @@ internal static class CentralFederationSecretValidator
 
     /// <summary>
     /// Appends startup validation errors when running outside Development/Testing and required
-    /// SAML authority settings or session relay HMAC keys are missing, weak, or hardcoded.
+    /// SAML authority settings, session relay HMAC keys, or host/rate-limit guards are unsafe.
     /// </summary>
     internal static void Validate(
         IHostEnvironment environment,
@@ -30,12 +33,30 @@ internal static class CentralFederationSecretValidator
         if (environment.IsDevelopment() || environment.IsEnvironment("Testing"))
             return;
 
+        ValidateHostHardening(configuration, errors);
         ValidateSamlAuthority(configuration, errors);
         ValidateSessionRelaySecret(
             configuration,
             errors,
             isConfiguredInProductionAppSettings
         );
+    }
+
+    private static void ValidateHostHardening(IConfiguration configuration, List<string> errors)
+    {
+        if (!configuration.GetValue<bool>("RateLimiting:Enabled", defaultValue: true))
+        {
+            errors.Add(
+                "RateLimiting:Enabled cannot be false outside Development/Testing. Set 'RateLimiting__Enabled=true'."
+            );
+        }
+
+        if (string.Equals(configuration["AllowedHosts"]?.Trim(), "*", StringComparison.Ordinal))
+        {
+            errors.Add(
+                "AllowedHosts cannot be wildcard '*' outside Development/Testing. Configure explicit hostnames in AllowedHosts."
+            );
+        }
     }
 
     private static void ValidateSamlAuthority(IConfiguration configuration, List<string> errors)
@@ -94,10 +115,10 @@ internal static class CentralFederationSecretValidator
                 "Authentication:CentralFederation:SessionRelayHmacSecret is missing while EnableCustomDomainFirstPartySessionRelay is true. Set 'Authentication__CentralFederation__SessionRelayHmacSecret' (min 32 chars)."
             );
         }
-        else if (relaySecret.StartsWith(PlaceholderPrefix, StringComparison.OrdinalIgnoreCase))
+        else if (IsDevelopmentOrPlaceholderSecret(relaySecret))
         {
             errors.Add(
-                "Authentication:CentralFederation:SessionRelayHmacSecret contains a placeholder value. Set a strong secret (min 32 chars)."
+                "Authentication:CentralFederation:SessionRelayHmacSecret contains a development or placeholder value. Set a strong production secret (min 32 chars)."
             );
         }
         else if (relaySecret.Length < 32)
@@ -106,5 +127,16 @@ internal static class CentralFederationSecretValidator
                 $"Authentication:CentralFederation:SessionRelayHmacSecret is too short ({relaySecret.Length} chars). Must be at least 32 characters for HMAC-SHA256."
             );
         }
+    }
+
+    internal static bool IsDevelopmentOrPlaceholderSecret(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return false;
+
+        var trimmed = value.Trim();
+        return InternalApiKeyProvider.IsKnownDevelopmentOrPlaceholderKey(trimmed)
+            || trimmed.StartsWith(DevSecretPrefix, StringComparison.OrdinalIgnoreCase)
+            || trimmed.Contains(DevMarkerToken, StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -183,6 +183,7 @@ public sealed partial class AdminAuthController : ControllerBase
     /// </summary>
     [HttpGet("sessions")]
     [AdminOnly]
+    [EnableRateLimiting("read-api")]
     [ProducesResponseType(typeof(IReadOnlyList<ActiveSessionResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetSessions(
         [FromHeader(Name = "X-Refresh-Token")] string? currentToken = null
@@ -207,6 +208,7 @@ public sealed partial class AdminAuthController : ControllerBase
     /// </summary>
     [HttpDelete("sessions/{tokenId}")]
     [AdminOnly]
+    [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
@@ -227,6 +229,7 @@ public sealed partial class AdminAuthController : ControllerBase
     /// </summary>
     [HttpPost("sessions/revoke-all")]
     [AdminOnly]
+    [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     public async Task<IActionResult> RevokeAllSessions([FromBody] RefreshTokenRequest request)
     {

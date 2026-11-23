@@ -154,6 +154,7 @@ public sealed partial class AdminAuthController
     /// </summary>
     [HttpGet("security-log")]
     [AdminOnly]
+    [EnableRateLimiting("read-api")]
     [ProducesResponseType(typeof(IReadOnlyList<SecurityLogEntry>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetSecurityLog(
         [FromQuery] int page = 1,

@@ -25,6 +25,7 @@ public sealed partial class AdminAuthController
     /// </summary>
     [HttpGet("external-logins")]
     [AdminOnly]
+    [EnableRateLimiting("read-api")]
     [ProducesResponseType(typeof(IReadOnlyList<ExternalLoginItemDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetExternalLogins(CancellationToken ct = default)
     {
@@ -96,6 +97,7 @@ public sealed partial class AdminAuthController
     /// </summary>
     [HttpDelete("external-logins/{externalLoginId}")]
     [AdminOnly]
+    [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UnlinkExternalAccount(

@@ -5,9 +5,10 @@ namespace API.Middleware;
 
 /// <summary>
 /// Enterprise-grade CSRF Protection Middleware implementing OWASP Signed Double-Submit Cookie
-/// with Sec-Fetch-Metadata + Origin validation (including dynamic verified tenant custom domains
-/// via <see cref="API.Security.CorsOriginValidator.IsOriginOrVerifiedDomainAllowedAsync"/>),
-/// Bearer/API-Key bypass, and <c>__Host-</c> cookie enforcement.
+/// with Sec-Fetch-Metadata + always-on Origin validation (including dynamic verified tenant custom
+/// domains via <see cref="API.Security.CorsOriginValidator.IsOriginOrVerifiedDomainAllowedAsync"/>),
+/// cookie-consuming <c>[AllowAnonymous]</c> endpoint protection, Bearer/API-Key/Relay bypass,
+/// and <c>__Host-</c> cookie enforcement.
 /// </summary>
 public sealed partial class CsrfMiddleware
 {
@@ -63,60 +64,65 @@ public sealed partial class CsrfMiddleware
             }
         }
 
-        // Layer 1: Sec-Fetch-Metadata + static/dynamic verified Origin validation
+        // Layer 1: Sec-Fetch-Metadata + unconditional Origin validation whenever Origin is supplied
         var secFetchSite = context.Request.Headers["Sec-Fetch-Site"].FirstOrDefault();
-        if (!string.IsNullOrEmpty(secFetchSite))
+        var secFetchMode = context.Request.Headers["Sec-Fetch-Mode"].FirstOrDefault();
+        var isCrossSite = string.Equals(
+            secFetchSite,
+            "cross-site",
+            StringComparison.OrdinalIgnoreCase
+        );
+
+        if (
+            isCrossSite
+            && !string.Equals(secFetchMode, "cors", StringComparison.OrdinalIgnoreCase)
+        )
         {
-            if (string.Equals(secFetchSite, "cross-site", StringComparison.OrdinalIgnoreCase))
+            _logger.LogWarning(
+                "CSRF blocked by Sec-Fetch-Metadata: cross-site + {Mode} for {Method} {Path}",
+                secFetchMode ?? "(none)",
+                method,
+                path
+            );
+            await WriteForbiddenAsync(
+                context,
+                "CSRF_CROSS_SITE_BLOCKED",
+                "Cross-site non-CORS requests are not allowed."
+            );
+            return;
+        }
+
+        var origin = context.Request.Headers.Origin.FirstOrDefault();
+        var originVerifiedTrusted = false;
+        if (!string.IsNullOrEmpty(origin) || isCrossSite)
+        {
+            var isSameOriginBrowserCall =
+                string.Equals(secFetchSite, "same-origin", StringComparison.OrdinalIgnoreCase)
+                && IsSameRequestAuthority(context, origin);
+
+            originVerifiedTrusted =
+                !string.IsNullOrEmpty(origin)
+                && (isSameOriginBrowserCall || await IsOriginTrustedAsync(context, origin));
+
+            if (!originVerifiedTrusted)
             {
-                var secFetchMode = context.Request.Headers["Sec-Fetch-Mode"].FirstOrDefault();
-                if (string.Equals(secFetchMode, "cors", StringComparison.OrdinalIgnoreCase))
-                {
-                    var origin = context.Request.Headers.Origin.FirstOrDefault();
-                    if (!string.IsNullOrEmpty(origin) && await IsOriginTrustedAsync(context, origin))
-                    {
-                        _logger.LogDebug(
-                            "CSRF Layer 1: Allowed cross-site CORS request from trusted origin {Origin} for {Method} {Path}",
-                            origin,
-                            method,
-                            path
-                        );
-                    }
-                    else
-                    {
-                        _logger.LogWarning(
-                            "CSRF blocked: cross-site CORS request from untrusted origin {Origin} for {Method} {Path}",
-                            context.Request.Headers.Origin.FirstOrDefault() ?? "(none)",
-                            method,
-                            path
-                        );
-                        await WriteForbiddenAsync(
-                            context,
-                            "CSRF_UNTRUSTED_ORIGIN",
-                            "Request origin is not in the trusted origins list."
-                        );
-                        return;
-                    }
-                }
-                else
-                {
-                    _logger.LogWarning(
-                        "CSRF blocked by Sec-Fetch-Metadata: cross-site + {Mode} for {Method} {Path}",
-                        secFetchMode ?? "(none)",
-                        method,
-                        path
-                    );
-                    await WriteForbiddenAsync(
-                        context,
-                        "CSRF_CROSS_SITE_BLOCKED",
-                        "Cross-site non-CORS requests are not allowed."
-                    );
-                    return;
-                }
+                _logger.LogWarning(
+                    "CSRF blocked: untrusted origin {Origin} (Sec-Fetch-Site={SecFetchSite}) for {Method} {Path}",
+                    origin ?? "(none)",
+                    secFetchSite ?? "(none)",
+                    method,
+                    path
+                );
+                await WriteForbiddenAsync(
+                    context,
+                    "CSRF_UNTRUSTED_ORIGIN",
+                    "Request origin is not in the trusted origins list."
+                );
+                return;
             }
         }
 
-        // Layer 2: Bearer & API Key bypass
+        // Layer 2: Bearer, API Key & HMAC-authenticated Session Relay bypass
         var authHeader = context.Request.Headers.Authorization.FirstOrDefault();
         if (
             !string.IsNullOrEmpty(authHeader)
@@ -139,9 +145,44 @@ public sealed partial class CsrfMiddleware
             return;
         }
 
-        // Layer 2.5: Unauthenticated requests bypass
+        if (
+            context.Items.TryGetValue(
+                SessionRelayAuthenticator.AuthenticatedContextKey,
+                out var relayObj
+            )
+            && relayObj is true
+        )
+        {
+            await _next(context);
+            return;
+        }
+
+        // Layer 2.5: Unauthenticated requests bypass UNLESS consuming/clearing a browser session cookie
         if (context.User.Identity?.IsAuthenticated != true)
         {
+            if (IsCookieConsumingRequest(context, path))
+            {
+                var cookieHeaderToken = context.Request.Headers[_options.HeaderName].FirstOrDefault();
+                var hasValidCsrfToken =
+                    !string.IsNullOrEmpty(cookieHeaderToken)
+                    && ValidateHmacToken(cookieHeaderToken, string.Empty);
+
+                if (!originVerifiedTrusted && !hasValidCsrfToken)
+                {
+                    _logger.LogWarning(
+                        "CSRF blocked: cookie-consuming request without trusted Origin or valid CSRF token for {Method} {Path}",
+                        method,
+                        path
+                    );
+                    await WriteForbiddenAsync(
+                        context,
+                        "CSRF_COOKIE_ORIGIN_REQUIRED",
+                        "Cookie-authenticated session endpoints require a trusted Origin header or valid CSRF token."
+                    );
+                    return;
+                }
+            }
+
             await _next(context);
             return;
         }
@@ -194,4 +235,55 @@ public sealed partial class CsrfMiddleware
             context.RequestServices,
             context.RequestAborted
         );
+
+    private static bool IsSameRequestAuthority(HttpContext context, string? origin)
+    {
+        if (string.IsNullOrWhiteSpace(origin) || !context.Request.Host.HasValue)
+            return false;
+
+        var requestOrigin = $"{context.Request.Scheme}://{context.Request.Host.Value}";
+        return string.Equals(
+            origin.TrimEnd('/'),
+            requestOrigin.TrimEnd('/'),
+            StringComparison.OrdinalIgnoreCase
+        );
+    }
+
+    private static bool IsCookieConsumingRequest(HttpContext context, string path)
+    {
+        if (
+            context.Items.TryGetValue(
+                CookieAuthMiddleware.CookieConsumedContextKey,
+                out var consumed
+            )
+            && consumed is true
+        )
+        {
+            return true;
+        }
+
+        var isCookieEndpoint =
+            path.EndsWith("/refresh", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith("/logout", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith("/stop-impersonation", StringComparison.OrdinalIgnoreCase);
+
+        if (!isCookieEndpoint || context.Request.Cookies.Count == 0)
+            return false;
+
+        foreach (var cookie in context.Request.Cookies)
+        {
+            if (
+                (
+                    cookie.Key.EndsWith("_refresh_token", StringComparison.OrdinalIgnoreCase)
+                    || cookie.Key.EndsWith(".oidc.session", StringComparison.OrdinalIgnoreCase)
+                )
+                && !string.IsNullOrEmpty(cookie.Value)
+            )
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

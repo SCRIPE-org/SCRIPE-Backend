@@ -26,6 +26,7 @@ public sealed partial class UserAuthController
     /// </summary>
     [HttpPost("2fa/enable")]
     [Authorize]
+    [EnableRateLimiting("Login")]
     [ProducesResponseType(typeof(Enable2FAResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status403Forbidden)]
@@ -131,6 +132,7 @@ public sealed partial class UserAuthController
     /// </summary>
     [HttpGet("external-logins")]
     [Authorize]
+    [EnableRateLimiting("read-api")]
     [ProducesResponseType(typeof(IReadOnlyList<ExternalLoginItemDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetExternalLogins(CancellationToken ct = default)
     {
@@ -166,6 +168,7 @@ public sealed partial class UserAuthController
     /// </summary>
     [HttpDelete("external-logins/{externalLoginId}")]
     [Authorize]
+    [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UnlinkExternalAccount(

@@ -64,6 +64,7 @@ public sealed partial class MustChangePasswordMiddleware
         UserPrincipalRegex(),
         PasswordPolicyRegex(),
         CustomizationResolveRegex(),
+        SudoStepUpRegex(),
     ];
 
     public MustChangePasswordMiddleware(RequestDelegate next)
@@ -273,4 +274,11 @@ public sealed partial class MustChangePasswordMiddleware
         "en-US"
     )]
     private static partial Regex CustomizationResolveRegex();
+
+    [GeneratedRegex(
+        @"^/api/(?:v\d+/)?auth/(?:sudo/(?:status|verify|lock|passkey/begin)|passkeys/sudo(?:/begin|-verify))$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex SudoStepUpRegex();
 }
