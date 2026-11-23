@@ -12,7 +12,7 @@ namespace Identity.Application.Commands.Admin;
 /// </summary>
 public sealed record ChangeAdminPasswordCommand(
     string AdminId,
-    string CurrentPassword,
+    string? CurrentPassword,
     string NewPassword,
     string? TwoFactorCode = null,
     string? RefreshToken = null,

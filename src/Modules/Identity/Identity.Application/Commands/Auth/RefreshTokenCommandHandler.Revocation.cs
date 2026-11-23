@@ -1,3 +1,5 @@
+using System.Text.Json;
+using Core.Domain.Entities;
 using Identity.Domain.Entities;
 
 namespace Identity.Application.Commands.Auth;
@@ -9,6 +11,7 @@ public sealed partial class RefreshTokenCommandHandler
 {
     private async Task RevokeAccountSessionsAsync(RefreshToken token, CancellationToken ct)
     {
+        var accountId = token.AdminId ?? token.UserId;
         await _unitOfWork.ExecuteInTransactionAsync(
             async transactionCt =>
             {
@@ -29,7 +32,6 @@ public sealed partial class RefreshTokenCommandHandler
                     );
                 }
 
-                var accountId = token.AdminId ?? token.UserId;
                 if (accountId.HasValue)
                 {
                     // Persist the access-token cutoff before UnitOfWork saves and commits the
@@ -43,6 +45,26 @@ public sealed partial class RefreshTokenCommandHandler
         if (token.AdminId.HasValue)
         {
             _permissionCache.InvalidateAdmin(token.AdminId.Value);
+            _auditHubSubscriptions?.RequestAdminRevocation(token.AdminId.Value);
+        }
+
+        if (_auditService is not null && accountId.HasValue)
+        {
+            await _auditService.LogSecurityEventAsync(
+                AuditEventTypes.RefreshTokenReuseDetected,
+                JsonSerializer.Serialize(
+                    new
+                    {
+                        AccountId = accountId.Value,
+                        AdminId = token.AdminId,
+                        UserId = token.UserId,
+                        TokenId = token.Id,
+                        DeviceInfo = token.DeviceInfo,
+                        IpAddress = token.IpAddress,
+                    }
+                ),
+                ct
+            );
         }
     }
 }

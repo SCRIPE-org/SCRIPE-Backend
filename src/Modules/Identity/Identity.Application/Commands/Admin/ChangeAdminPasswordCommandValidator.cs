@@ -14,7 +14,7 @@ public sealed class ChangeAdminPasswordCommandValidator
     public ChangeAdminPasswordCommandValidator()
     {
         RuleFor(v => v.AdminId).NotEmpty();
-        RuleFor(v => v.CurrentPassword).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.CurrentPassword).MaximumLength(200).When(v => v.CurrentPassword != null);
         RuleFor(v => v.NewPassword).NotEmpty().MaximumLength(200);
         RuleFor(v => v.TwoFactorCode).MaximumLength(200).When(v => v.TwoFactorCode != null);
     }

@@ -10,7 +10,7 @@ namespace Identity.Application.Commands.Auth;
 /// Command payload record used to disable two-factor authentication for an administrator.
 /// Requires cryptographic session-bound Sudo step-up verification.
 /// </summary>
-public sealed record Disable2FACommand(Guid AdminId, string Password, string TwoFactorCode)
+public sealed record Disable2FACommand(Guid AdminId, string? Password, string? TwoFactorCode = null)
     : ICommand<bool>,
         IInvalidatesCache,
         IIdempotentCommand,

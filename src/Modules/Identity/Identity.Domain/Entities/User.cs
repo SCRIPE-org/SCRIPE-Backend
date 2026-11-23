@@ -206,9 +206,7 @@ public class User : AggregateRoot<Guid>, IConcurrencyAwareEntity
         }
 
         var backupCodes = ValueObjects.BackupCodes.Deserialize(BackupCodesJson);
-        var inputHash = hashBackupCode(rawCode);
-
-        if (backupCodes.Consume(inputHash))
+        if (backupCodes.VerifyAndConsume(rawCode, hashBackupCode))
         {
             BackupCodesJson = backupCodes.Serialize();
             return true;

@@ -10,7 +10,7 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed record DisableUser2FACommand(
     Guid UserId,
-    string Password,
+    string? Password,
     string? TwoFactorCode = null
 )
     : ICommand<bool>,

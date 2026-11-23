@@ -94,8 +94,13 @@ public sealed class Enable2FACommandHandler
         var backupCodes = _tfaService.GenerateBackupCodes(10);
         var hashedBackupCodes = backupCodes.Select(_tfaService.HashBackupCode).ToList();
 
+        // Protect TOTP secret at rest while returning plaintext setup key/QR once for enrollment.
+        var persistedSecret = _tfaService.ProtectSecret(setupInfo.Secret);
+        if (string.IsNullOrEmpty(persistedSecret))
+            persistedSecret = setupInfo.Secret;
+
         // Store secret and hashed backup codes (NOT enabled yet - user must verify first)
-        admin.EnableTwoFactor(setupInfo.Secret, hashedBackupCodes);
+        admin.EnableTwoFactor(persistedSecret, hashedBackupCodes);
 
         _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);

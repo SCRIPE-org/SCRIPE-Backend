@@ -38,6 +38,7 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
     private readonly IAuditHubSubscriptionRegistry? _auditHubSubscriptions;
     private readonly IDistributedLock? _distributedLock;
     private readonly IDistributedCache? _distributedCache;
+    private readonly ISudoService? _sudoService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Disable2FACommandHandler"/> class.
@@ -58,7 +59,8 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
         IAccountRevocationCache? revocationCache = null,
         IAuditHubSubscriptionRegistry? auditHubSubscriptions = null,
         IDistributedLock? distributedLock = null,
-        IDistributedCache? distributedCache = null
+        IDistributedCache? distributedCache = null,
+        ISudoService? sudoService = null
     )
     {
         _adminRepository = adminRepository;
@@ -77,6 +79,7 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
         _auditHubSubscriptions = auditHubSubscriptions;
         _distributedLock = distributedLock;
         _distributedCache = distributedCache;
+        _sudoService = sudoService;
     }
 
     /// <inheritdoc />
@@ -127,17 +130,18 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
             return healthError;
 
         policyTenantId ??= admin.TenantId;
-
-        if (!_passwordHasher.Verify(request.Password, admin.PasswordHash))
+        var hasLocalPassword = !string.IsNullOrEmpty(admin.PasswordHash);
+        if (
+            hasLocalPassword
+            && (
+                string.IsNullOrEmpty(request.Password)
+                || !_passwordHasher.Verify(request.Password, admin.PasswordHash!)
+            )
+        )
         {
             await AccountLockoutRecordingHelper.RecordAdminFailureAsync(
-                admin,
-                policyTenantId,
-                "Invalid password during 2FA disable",
-                _securityPolicyService,
-                _unitOfWork,
-                _auditService,
-                ct: ct
+                admin, policyTenantId, "Invalid password during 2FA disable",
+                _securityPolicyService, _unitOfWork, _auditService, ct: ct
             );
             return Error.Unauthorized(ErrorCodes.PasswordIncorrect, _l["password.incorrect"]);
         }
@@ -145,39 +149,46 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
         if (!admin.IsTwoFactorEnabled)
             return Error.Validation(ErrorCodes.TwoFactorNotEnabled, _l["twoFactor.notEnabled"]);
 
+        var hasPasskey = _passkeyRepository is not null
+            && (await _passkeyRepository.GetByAdminIdAsync(admin.Id, ct)).Any(p => !p.IsDeleted);
+
         if (_securityPolicyService is not null)
         {
             var policy = await _securityPolicyService.GetEffectivePolicyAsync(policyTenantId, ct);
-            if (policy.Mfa.Require2FA)
-            {
-                var hasPasskey = _passkeyRepository is not null
-                    && (await _passkeyRepository.GetByAdminIdAsync(admin.Id, ct)).Any(p => !p.IsDeleted);
-                if (!hasPasskey)
-                {
-                    return Error.Forbidden(
-                        ErrorCodes.MfaEnrollmentRequired,
-                        _l["twoFactor.cannotDisableRequiredPolicy"]
-                    );
-                }
-            }
+            if (policy.Mfa.Require2FA && !hasPasskey)
+                return Error.Forbidden(ErrorCodes.MfaEnrollmentRequired, _l["twoFactor.cannotDisableRequiredPolicy"]);
         }
 
         var code = request.TwoFactorCode?.Trim();
-        if (string.IsNullOrWhiteSpace(code))
-            return Error.Validation(ErrorCodes.TwoFactorCodeRequired, _l["twoFactor.codeRequired"]);
-
         var usedBackupCode = false;
-        var totpStatus = await TotpVerificationGuard.VerifyAndTrackAdminTotpAsync(admin, code, _tfaService, _distributedCache, ct);
-        if (totpStatus == TotpVerificationStatus.Replayed)
-            return Error.Validation(ErrorCodes.TwoFactorCodeAlreadyUsed, _l["twoFactor.codeAlreadyUsed"]);
-        if (totpStatus != TotpVerificationStatus.Valid && admin.VerifyAndConsumeBackupCode(code, _tfaService.HashBackupCode))
+        if (string.IsNullOrWhiteSpace(code))
         {
-            usedBackupCode = true;
+            if (hasLocalPassword || !hasPasskey || _sudoService is null)
+                return Error.Validation(ErrorCodes.TwoFactorCodeRequired, _l["twoFactor.codeRequired"]);
+
+            var sudo = await _sudoService.ValidateCurrentSessionElevationAsync(admin.Id, null, ct);
+            if (!sudo.IsValid || !string.Equals(sudo.MethodUsed, "passkey", StringComparison.OrdinalIgnoreCase))
+            {
+                return Error.Forbidden(
+                    sudo.FailureCode ?? "Identity.SudoRequired",
+                    sudo.FailureMessage ?? "Passkey Sudo elevation or TOTP code is required."
+                );
+            }
         }
-        else if (totpStatus != TotpVerificationStatus.Valid)
+        else
         {
-            await AccountLockoutRecordingHelper.RecordAdminFailureAsync(admin, policyTenantId, "Invalid 2FA code during 2FA disable", _securityPolicyService, _unitOfWork, _auditService, ct: ct);
-            return Error.Unauthorized(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"]);
+            var totpStatus = await TotpVerificationGuard.VerifyAndTrackAdminTotpAsync(admin, code, _tfaService, _distributedCache, ct);
+            if (totpStatus == TotpVerificationStatus.Replayed)
+                return Error.Validation(ErrorCodes.TwoFactorCodeAlreadyUsed, _l["twoFactor.codeAlreadyUsed"]);
+            if (totpStatus != TotpVerificationStatus.Valid && admin.VerifyAndConsumeBackupCode(code, _tfaService.HashBackupCode))
+            {
+                usedBackupCode = true;
+            }
+            else if (totpStatus != TotpVerificationStatus.Valid)
+            {
+                await AccountLockoutRecordingHelper.RecordAdminFailureAsync(admin, policyTenantId, "Invalid 2FA code during 2FA disable", _securityPolicyService, _unitOfWork, _auditService, ct: ct);
+                return Error.Unauthorized(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"]);
+            }
         }
 
         admin.DisableTwoFactor();
@@ -185,15 +196,12 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
         _adminRepository.Update(admin);
 
         if (_refreshTokenRepository is not null)
-        {
-            await _refreshTokenRepository.RevokeAllForAdminAsync(
-                admin.Id,
-                "2FA disabled — sessions revoked",
-                ct
-            );
-        }
+            await _refreshTokenRepository.RevokeAllForAdminAsync(admin.Id, "2FA disabled — sessions revoked", ct);
 
         await _unitOfWork.SaveChangesAsync(ct);
+
+        if (_sudoService is not null)
+            await _sudoService.LockAsync(admin.Id, ct);
 
         _auditHubSubscriptions?.RequestAdminRevocation(admin.Id);
         if (_revocationCache is not null)
@@ -201,9 +209,7 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.TwoFactorDisabled,
-            JsonSerializer.Serialize(
-                new { AdminId = admin.Id, Username = admin.Username, UsedBackupCode = usedBackupCode }
-            ),
+            JsonSerializer.Serialize(new { AdminId = admin.Id, Username = admin.Username, UsedBackupCode = usedBackupCode }),
             ct
         );
 

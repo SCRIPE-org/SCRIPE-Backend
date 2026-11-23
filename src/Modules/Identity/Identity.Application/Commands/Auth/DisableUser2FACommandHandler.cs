@@ -121,7 +121,13 @@ public sealed class DisableUser2FACommandHandler
             );
         }
 
-        if (!_passwordHasher.Verify(request.Password, user.PasswordHash))
+        if (
+            !string.IsNullOrEmpty(user.PasswordHash)
+            && (
+                string.IsNullOrEmpty(request.Password)
+                || !_passwordHasher.Verify(request.Password, user.PasswordHash)
+            )
+        )
         {
             await AccountLockoutRecordingHelper.RecordUserFailureAsync(
                 user,

@@ -31,6 +31,8 @@ public sealed partial class RefreshTokenCommandHandler
     private readonly IMapper _mapper;
     private readonly ITenantRepository? _tenantRepository;
     private readonly ISessionIssuerService? _sessionIssuerService;
+    private readonly IAuditService? _auditService;
+    private readonly IAuditHubSubscriptionRegistry? _auditHubSubscriptions;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RefreshTokenCommandHandler"/> class.
@@ -48,7 +50,9 @@ public sealed partial class RefreshTokenCommandHandler
         ILocalizer localizer,
         IMapper mapper,
         ITenantRepository? tenantRepository = null,
-        ISessionIssuerService? sessionIssuerService = null
+        ISessionIssuerService? sessionIssuerService = null,
+        IAuditService? auditService = null,
+        IAuditHubSubscriptionRegistry? auditHubSubscriptions = null
     )
     {
         _refreshTokenRepository = refreshTokenRepository;
@@ -64,6 +68,8 @@ public sealed partial class RefreshTokenCommandHandler
         _mapper = mapper;
         _tenantRepository = tenantRepository;
         _sessionIssuerService = sessionIssuerService;
+        _auditService = auditService;
+        _auditHubSubscriptions = auditHubSubscriptions;
     }
 
     /// <summary>
@@ -223,6 +229,15 @@ public sealed partial class RefreshTokenCommandHandler
 
             return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
         }
+
+        var expiryMinutes = _jwtService.ExpiryMinutes > 0 ? _jwtService.ExpiryMinutes : 30;
+        await SessionJtiBindingHelper.TryBindAsync(
+            _accountRevocationCache,
+            newRefreshToken.Id,
+            accessToken,
+            TimeSpan.FromMinutes(expiryMinutes),
+            ct
+        );
 
         var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc();
         if (expiresAt == default)

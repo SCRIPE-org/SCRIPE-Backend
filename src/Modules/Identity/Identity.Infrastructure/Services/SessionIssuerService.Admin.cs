@@ -2,6 +2,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands.Auth;
 using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
@@ -194,6 +195,14 @@ public sealed partial class SessionIssuerService
         {
             return Result.Failure<SessionIssueResult>(persistResult.Error);
         }
+
+        await SessionJtiBindingHelper.TryBindAsync(
+            _accountRevocationCache,
+            newRefreshToken.Id,
+            accessToken,
+            TimeSpan.FromMinutes(accessMinutes),
+            ct
+        );
 
         if (passwordNewlyExpired)
         {

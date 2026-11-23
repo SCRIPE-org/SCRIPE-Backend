@@ -6,7 +6,7 @@ namespace Identity.Application.DTOs.Admin;
 /// Request DTO for changing own password
 /// </summary>
 public sealed record ChangePasswordRequest(
-    [Required] string CurrentPassword,
+    string? CurrentPassword,
     [Required] string NewPassword,
     string? TwoFactorCode = null,
     string? RefreshToken = null

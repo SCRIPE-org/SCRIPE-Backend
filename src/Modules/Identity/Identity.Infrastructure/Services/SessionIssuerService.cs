@@ -29,6 +29,7 @@ public sealed partial class SessionIssuerService : ISessionIssuerService
     private readonly ILocalizer _l;
     private readonly ILogger<SessionIssuerService> _logger;
     private readonly ISubscriptionStatusProvider? _subscriptionStatusProvider;
+    private readonly IAccountRevocationCache? _accountRevocationCache;
 
     /// <summary>
     /// Initializes a new instance of <see cref="SessionIssuerService"/>.
@@ -48,7 +49,8 @@ public sealed partial class SessionIssuerService : ISessionIssuerService
         IMapper mapper,
         ILocalizer localizer,
         ILogger<SessionIssuerService> logger,
-        ISubscriptionStatusProvider? subscriptionStatusProvider = null
+        ISubscriptionStatusProvider? subscriptionStatusProvider = null,
+        IAccountRevocationCache? accountRevocationCache = null
     )
     {
         _adminRepository = adminRepository;
@@ -66,5 +68,6 @@ public sealed partial class SessionIssuerService : ISessionIssuerService
         _l = localizer;
         _logger = logger;
         _subscriptionStatusProvider = subscriptionStatusProvider;
+        _accountRevocationCache = accountRevocationCache;
     }
 }

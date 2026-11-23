@@ -51,4 +51,20 @@ public interface IAccountRevocationCache
     /// (for example via single-device logout).
     /// </summary>
     Task<bool> IsJtiRevokedAsync(string jti, CancellationToken ct = default);
+
+    /// <summary>
+    /// Associates a <see cref="Guid"/> refresh-token session identifier with its currently active
+    /// JWT <c>jti</c> claim so single-session revocation can invalidate only that session's access token.
+    /// </summary>
+    Task BindSessionJtiAsync(
+        Guid refreshTokenId,
+        string jti,
+        TimeSpan lifetime,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Resolves the most recently bound JWT <c>jti</c> claim for a refresh-token session, if tracked.
+    /// </summary>
+    Task<string?> GetSessionJtiAsync(Guid refreshTokenId, CancellationToken ct = default);
 }

@@ -41,4 +41,14 @@ public interface ITfaService
     /// Hashes a 2FA code to prevent replay attacks.
     /// </summary>
     string HashCode(string code);
+
+    /// <summary>
+    /// Encrypts a plaintext Base32 TOTP secret using the <c>$tfa1$</c> envelope prefix when configured.
+    /// </summary>
+    string ProtectSecret(string secret);
+
+    /// <summary>
+    /// Decrypts a <c>$tfa1$</c>-protected TOTP secret, or returns legacy unprefixed Base32 secrets as-is.
+    /// </summary>
+    string UnprotectSecret(string protectedOrPlainSecret);
 }

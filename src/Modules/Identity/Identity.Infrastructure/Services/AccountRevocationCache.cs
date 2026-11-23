@@ -98,4 +98,32 @@ public sealed class AccountRevocationCache : IAccountRevocationCache
 
         return await _cache.ExistsAsync($"token-jti-revoked:{jti}", ct);
     }
+
+    /// <inheritdoc />
+    public async Task BindSessionJtiAsync(
+        Guid refreshTokenId,
+        string jti,
+        TimeSpan lifetime,
+        CancellationToken ct = default
+    )
+    {
+        if (refreshTokenId == Guid.Empty || string.IsNullOrWhiteSpace(jti))
+        {
+            return;
+        }
+
+        var effectiveLifetime = lifetime > TimeSpan.Zero ? lifetime : TimeSpan.FromMinutes(30);
+        await _cache.SetAsync($"session-jti:{refreshTokenId:N}", jti, effectiveLifetime, ct);
+    }
+
+    /// <inheritdoc />
+    public Task<string?> GetSessionJtiAsync(Guid refreshTokenId, CancellationToken ct = default)
+    {
+        if (refreshTokenId == Guid.Empty)
+        {
+            return Task.FromResult<string?>(null);
+        }
+
+        return _cache.GetAsync<string>($"session-jti:{refreshTokenId:N}", ct);
+    }
 }
