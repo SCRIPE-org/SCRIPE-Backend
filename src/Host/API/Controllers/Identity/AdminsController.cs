@@ -5,12 +5,14 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Application.Settings;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Abstractions;
 using global::Identity.Application.DTOs.Admin;
 using global::Identity.Application.Queries.Admin;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 
 namespace API.Controllers;
 
@@ -29,19 +31,22 @@ public sealed partial class AdminsController : ControllerBase
     private readonly IStreamSender _streamSender;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
+    private readonly IOptions<BrandingSettings>? _brandingOptions;
 
     /// <summary>Initializes a new instance of <see cref="AdminsController"/>.</summary>
     public AdminsController(
         ISender mediator,
         IStreamSender streamSender,
         IIdEncryptionService idEncryption,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IOptions<BrandingSettings>? brandingOptions = null
     )
     {
         _mediator = mediator;
         _streamSender = streamSender;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
+        _brandingOptions = brandingOptions;
     }
 
     /// <summary>

@@ -2,6 +2,7 @@ using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Settings;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.Auth;
 using global::Identity.Application.Commands.User;
@@ -10,6 +11,7 @@ using global::Identity.Application.DTOs.User;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 
 namespace API.Controllers;
 
@@ -23,13 +25,18 @@ namespace API.Controllers;
 public sealed partial class UserAuthController : ControllerBase
 {
     private readonly ISender _mediator;
+    private readonly IOptions<BrandingSettings>? _brandingOptions;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UserAuthController"/>.
     /// </summary>
-    public UserAuthController(ISender mediator)
+    public UserAuthController(
+        ISender mediator,
+        IOptions<BrandingSettings>? brandingOptions = null
+    )
     {
         _mediator = mediator;
+        _brandingOptions = brandingOptions;
     }
 
     /// <summary>
@@ -132,16 +139,118 @@ public sealed partial class UserAuthController : ControllerBase
     }
 
     /// <summary>
-    /// User logout (invalidate refresh token).
+    /// User logout (invalidate refresh token and evict session cookies).
     /// </summary>
     [HttpPost("logout")]
     [AllowAnonymous]
     [EnableRateLimiting("token-refresh")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> Logout([FromBody] RefreshTokenRequest request)
+    public async Task<IActionResult> Logout([FromBody] RefreshTokenRequest? request = null)
     {
-        var command = new RevokeRefreshTokenCommand(request.RefreshToken);
-        await _mediator.Send(command);
+        var refreshToken = ResolveRefreshToken(request?.RefreshToken);
+
+        if (!string.IsNullOrWhiteSpace(refreshToken))
+        {
+            await _mediator.Send(new RevokeRefreshTokenCommand(refreshToken));
+        }
+
+        if (HttpContext is not null && Response is not null)
+        {
+            var hostEnv =
+                HttpContext.RequestServices?.GetService(typeof(Microsoft.Extensions.Hosting.IHostEnvironment))
+                as Microsoft.Extensions.Hosting.IHostEnvironment;
+            var isDev = string.Equals(
+                hostEnv?.EnvironmentName,
+                Microsoft.Extensions.Hosting.Environments.Development,
+                StringComparison.OrdinalIgnoreCase
+            );
+            var refreshCookieName = _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
+            var oidcCookieName = _brandingOptions?.Value?.OidcSessionCookie ?? "scr.oidc.session";
+            Core.Infrastructure.Security.AuthCookiePolicy.ClearSessionCookies(
+                Response,
+                HttpContext,
+                isDev,
+                refreshCookieName,
+                oidcCookieName
+            );
+        }
+
         return NoContent();
+    }
+
+    /// <summary>
+    /// Change authenticated end-user password and rotate active session tokens in-place.
+    /// </summary>
+    [HttpPost("change-password")]
+    [Microsoft.AspNetCore.Authorization.Authorize]
+    [EnableRateLimiting("mutation-api")]
+    [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ChangePassword(
+        [FromBody] UserChangePasswordRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var refreshToken = ResolveRefreshToken(request.RefreshToken);
+
+        var result = await _mediator.Send(
+            new ChangeUserPasswordCommand(
+                request.CurrentPassword,
+                request.NewPassword,
+                request.ConfirmPassword,
+                request.TwoFactorCode,
+                refreshToken,
+                Request?.Headers.UserAgent.ToString(),
+                HttpContext?.Connection.RemoteIpAddress?.ToString()
+            ),
+            ct
+        );
+
+        return this.ToIdempotentOkResult(result);
+    }
+
+    /// <summary>
+    /// Completes mandatory first-login or expired password change for an authenticated end-user
+    /// (<c>mcp=true</c>), rotating session tokens in-place.
+    /// </summary>
+    [HttpPost("force-change-password")]
+    [Microsoft.AspNetCore.Authorization.Authorize]
+    [EnableRateLimiting("per-user")]
+    [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ForceChangePassword(
+        [FromBody] ForceChangePasswordRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var refreshToken = ResolveRefreshToken(request.RefreshToken);
+
+        var result = await _mediator.Send(
+            new ForceUserChangePasswordCommand(
+                request.NewPassword,
+                request.ConfirmPassword,
+                refreshToken,
+                Request?.Headers.UserAgent.ToString(),
+                HttpContext?.Connection.RemoteIpAddress?.ToString()
+            ),
+            ct
+        );
+
+        return this.ToIdempotentOkResult(result);
+    }
+
+    private string? ResolveRefreshToken(string? bodyToken)
+    {
+        if (!string.IsNullOrWhiteSpace(bodyToken))
+            return bodyToken;
+
+        var refreshCookieName = _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
+        return Request?.Headers["X-Refresh-Token"].FirstOrDefault()
+            ?? Request?.Cookies[refreshCookieName]
+            ?? Request?.Cookies["scr_refresh_token"];
     }
 }

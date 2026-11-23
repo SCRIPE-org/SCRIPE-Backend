@@ -5,15 +5,19 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
+using Core.Domain.Enums;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
+using AdminEntity = global::Identity.Domain.Entities.Admin;
+using TenantEntity = global::Identity.Domain.Entities.Tenant;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Handler for disabling 2FA.
-/// Requires password + valid TOTP code or backup code.
+/// Handler for disabling administrator 2FA.
+/// Requires current password, serialized TOTP (with replay protection) or backup code,
+/// enforces mandatory tenant/edition MFA policy, and revokes existing sessions.
 /// </summary>
 public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand, Result<bool>>
 {
@@ -26,6 +30,12 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
     private readonly INotificationService? _notificationService;
     private readonly ILogger<Disable2FACommandHandler>? _logger;
     private readonly ICurrentUser? _currentUser;
+    private readonly ISecurityPolicyService? _securityPolicyService;
+    private readonly IAdminPasskeyRepository? _passkeyRepository;
+    private readonly IRefreshTokenRepository? _refreshTokenRepository;
+    private readonly IAccountRevocationCache? _revocationCache;
+    private readonly IAuditHubSubscriptionRegistry? _auditHubSubscriptions;
+    private readonly IDistributedLock? _distributedLock;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Disable2FACommandHandler"/> class.
@@ -39,7 +49,13 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
         ILocalizer localizer,
         INotificationService? notificationService = null,
         ILogger<Disable2FACommandHandler>? logger = null,
-        ICurrentUser? currentUser = null
+        ICurrentUser? currentUser = null,
+        ISecurityPolicyService? securityPolicyService = null,
+        IAdminPasskeyRepository? passkeyRepository = null,
+        IRefreshTokenRepository? refreshTokenRepository = null,
+        IAccountRevocationCache? revocationCache = null,
+        IAuditHubSubscriptionRegistry? auditHubSubscriptions = null,
+        IDistributedLock? distributedLock = null
     )
     {
         _adminRepository = adminRepository;
@@ -51,11 +67,15 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
         _notificationService = notificationService;
         _logger = logger;
         _currentUser = currentUser;
+        _securityPolicyService = securityPolicyService;
+        _passkeyRepository = passkeyRepository;
+        _refreshTokenRepository = refreshTokenRepository;
+        _revocationCache = revocationCache;
+        _auditHubSubscriptions = auditHubSubscriptions;
+        _distributedLock = distributedLock;
     }
 
-    /// <summary>
-    /// Handles the disable2 f a operation.
-    /// </summary>
+    /// <inheritdoc />
     public async Task<Result<bool>> Handle(Disable2FACommand request, CancellationToken ct)
     {
         if (_currentUser?.IsImpersonating == true)
@@ -65,98 +85,206 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
                 _l["auth.impersonationWriteForbidden"]
             );
         }
-        var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
-        if (admin == null)
-        {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-        }
 
-        // Verify password for security
+        if (_currentUser is null || !_currentUser.Id.HasValue || _currentUser.Id.Value == Guid.Empty)
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+
+        var isSelf = _currentUser.Id.Value == request.AdminId;
+        if (!isSelf && !_currentUser.HasPermission("admins.manage"))
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+
+        var adminWithRoles = await _adminRepository.GetWithRolesAsync(request.AdminId, ct);
+        if (adminWithRoles is null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+
+        var policyTenantId =
+            adminWithRoles.TenantId
+            ?? adminWithRoles.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+
+        if (!isSelf && !HasDelegatedManageAccess(policyTenantId))
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+
+        await using var attemptLock = await TwoFactorAttemptLockHelper.AcquireAsync(
+            "admin",
+            request.AdminId,
+            _distributedLock,
+            ct
+        );
+
+        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(request.AdminId, ct);
+        if (admin == null || admin.IsDeleted)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+
+        if (isSelf && !HasSelfTenantAccess(admin, adminWithRoles))
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+
+        var healthError = ValidateAdminAndTenantHealth(admin, adminWithRoles.Tenant);
+        if (healthError is not null)
+            return healthError;
+
+        policyTenantId ??= admin.TenantId;
+
         if (!_passwordHasher.Verify(request.Password, admin.PasswordHash))
         {
+            await AccountLockoutRecordingHelper.RecordAdminFailureAsync(
+                admin,
+                policyTenantId,
+                "Invalid password during 2FA disable",
+                _securityPolicyService,
+                _unitOfWork,
+                _auditService,
+                ct: ct
+            );
             return Error.Unauthorized(ErrorCodes.PasswordIncorrect, _l["password.incorrect"]);
         }
 
         if (!admin.IsTwoFactorEnabled)
-        {
             return Error.Validation(ErrorCodes.TwoFactorNotEnabled, _l["twoFactor.notEnabled"]);
-        }
 
-        // ── Verify TOTP code or backup code ──────────────────
-        if (string.IsNullOrWhiteSpace(request.TwoFactorCode))
+        if (_securityPolicyService is not null)
         {
-            return Error.Validation(ErrorCodes.TwoFactorCodeRequired, _l["twoFactor.codeRequired"]);
-        }
-
-        bool codeVerified = false;
-        bool usedBackupCode = false;
-
-        // Try TOTP first
-        if (!string.IsNullOrEmpty(admin.TwoFactorSecret))
-        {
-            codeVerified = admin.VerifyTotpCode(request.TwoFactorCode, _tfaService.VerifyCode);
-        }
-
-        // If TOTP didn't match, try backup codes
-        if (!codeVerified)
-        {
-            if (admin.VerifyAndConsumeBackupCode(request.TwoFactorCode, _tfaService.HashBackupCode))
+            var policy = await _securityPolicyService.GetEffectivePolicyAsync(policyTenantId, ct);
+            if (policy.Mfa.Require2FA)
             {
-                codeVerified = true;
-                usedBackupCode = true;
+                var hasPasskey = _passkeyRepository is not null
+                    && (await _passkeyRepository.GetByAdminIdAsync(admin.Id, ct)).Any(p => !p.IsDeleted);
+                if (!hasPasskey)
+                {
+                    return Error.Forbidden(
+                        ErrorCodes.MfaEnrollmentRequired,
+                        _l["twoFactor.cannotDisableRequiredPolicy"]
+                    );
+                }
             }
         }
 
-        if (!codeVerified)
+        var code = request.TwoFactorCode?.Trim();
+        if (string.IsNullOrWhiteSpace(code))
+            return Error.Validation(ErrorCodes.TwoFactorCodeRequired, _l["twoFactor.codeRequired"]);
+
+        var usedBackupCode = false;
+        if (admin.VerifyTotpCode(code, _tfaService.VerifyCode))
         {
+            if (!admin.CheckAndTrackTotpReplay(code, _tfaService.HashCode))
+            {
+                return Error.Validation(
+                    ErrorCodes.TwoFactorCodeAlreadyUsed,
+                    _l["twoFactor.codeAlreadyUsed"]
+                );
+            }
+        }
+        else if (admin.VerifyAndConsumeBackupCode(code, _tfaService.HashBackupCode))
+        {
+            usedBackupCode = true;
+        }
+        else
+        {
+            await AccountLockoutRecordingHelper.RecordAdminFailureAsync(
+                admin,
+                policyTenantId,
+                "Invalid 2FA code during 2FA disable",
+                _securityPolicyService,
+                _unitOfWork,
+                _auditService,
+                ct: ct
+            );
             return Error.Unauthorized(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"]);
         }
 
-        // Clear 2FA data
         admin.DisableTwoFactor();
-
+        admin.ResetFailedAttempts();
         _adminRepository.Update(admin);
+
+        if (_refreshTokenRepository is not null)
+        {
+            await _refreshTokenRepository.RevokeAllForAdminAsync(
+                admin.Id,
+                "2FA disabled — sessions revoked",
+                ct
+            );
+        }
+
         await _unitOfWork.SaveChangesAsync(ct);
+
+        _auditHubSubscriptions?.RequestAdminRevocation(admin.Id);
+        if (_revocationCache is not null)
+            await _revocationCache.MarkRevokedAsync(admin.Id, ct);
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.TwoFactorDisabled,
             JsonSerializer.Serialize(
-                new
-                {
-                    AdminId = admin.Id,
-                    Username = admin.Username,
-                    UsedBackupCode = usedBackupCode,
-                }
+                new { AdminId = admin.Id, Username = admin.Username, UsedBackupCode = usedBackupCode }
             ),
             ct
         );
 
-        if (_notificationService is not null)
-        {
-            try
-            {
-                await _notificationService.SendAsync(
-                    "Two-Factor Authentication (2FA) Disabled",
-                    "TOTP Multi-Factor Authentication was disabled on your enterprise account.",
-                    Core.Domain.Enums.NotificationType.Warning,
-                    Core.Domain.Enums.NotificationTarget.User,
-                    userId: admin.Id,
-                    tenantId: admin.TenantId,
-                    category: Core.Domain.Enums.NotificationCategory.Security,
-                    actionUrl: "/account/security",
-                    ct: ct
-                );
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                _logger?.LogWarning(
-                    ex,
-                    "Post-commit 2FA disablement notification failed for admin {AdminId}.",
-                    admin.Id
-                );
-            }
-        }
-
+        await NotifyDisablementAsync(admin.Id, policyTenantId, ct);
         return true;
+    }
+
+    private bool HasDelegatedManageAccess(Guid? policyTenantId)
+    {
+        if (_currentUser is null || !_currentUser.HasPermission("admins.manage"))
+            return false;
+
+        return policyTenantId.HasValue
+            ? _currentUser.HasPermissionForTenant("admins.manage", policyTenantId)
+            : !_currentUser.TenantId.HasValue;
+    }
+
+    private bool HasSelfTenantAccess(AdminEntity admin, AdminEntity adminWithRoles)
+    {
+        if (_currentUser?.TenantId is not { } currentTenantId || currentTenantId == Guid.Empty)
+            return true;
+
+        if (admin.TenantId.HasValue)
+            return admin.TenantId.Value == currentTenantId;
+
+        return adminWithRoles.AdminRoles.Any(ar =>
+            !ar.TenantId.HasValue || ar.TenantId == currentTenantId
+        );
+    }
+
+    private Error? ValidateAdminAndTenantHealth(AdminEntity admin, TenantEntity? rolesTenant)
+    {
+        if (!admin.IsActive)
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
+        if (!admin.IsAccountActivated)
+            return Error.Unauthorized(ErrorCodes.AccountNotActivated, _l["auth.accountNotActivated"]);
+
+        var tenant = admin.Tenant ?? rolesTenant;
+        if (tenant is { IsActive: false } or { IsDeleted: true })
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"]);
+        if (tenant is { IsSuspended: true })
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
+
+        if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
+
+        return null;
+    }
+
+    private async Task NotifyDisablementAsync(Guid adminId, Guid? tenantId, CancellationToken ct)
+    {
+        if (_notificationService is null)
+            return;
+        try
+        {
+            await _notificationService.SendAsync(
+                "Two-Factor Authentication (2FA) Disabled",
+                "TOTP Multi-Factor Authentication was disabled on your enterprise account.",
+                NotificationType.Warning,
+                NotificationTarget.User,
+                userId: adminId,
+                tenantId: tenantId,
+                category: NotificationCategory.Security,
+                actionUrl: "/account/security",
+                ct: ct
+            );
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger?.LogWarning(ex, "Post-commit 2FA disablement notification failed for admin {AdminId}.", adminId);
+        }
     }
 }

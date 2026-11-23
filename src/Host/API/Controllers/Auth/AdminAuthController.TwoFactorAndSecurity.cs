@@ -59,7 +59,10 @@ public sealed partial class AdminAuthController
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
-        return this.ToIdempotentOkResult(result, new { message = "2FA enabled successfully" });
+        return this.ToIdempotentOkResult(
+            result,
+            new { message = "2FA enabled successfully", refreshRequired = true }
+        );
     }
 
     /// <summary>

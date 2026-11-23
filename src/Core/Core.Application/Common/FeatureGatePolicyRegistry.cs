@@ -30,6 +30,8 @@ public static class FeatureGatePolicyRegistry
         "BootstrapAdminPinsCommand",
         "CancelPendingSignupCheckoutCommand",
         "ChangeAdminPasswordCommand",
+        "ChangeUserPasswordCommand",
+        "ForceUserChangePasswordCommand",
         "CompleteOidcWorkspaceSelectionCommand",
         "CompletePasskeyRegistrationCommand",
         "CompleteSamlLoginCommand",

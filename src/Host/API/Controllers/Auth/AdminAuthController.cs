@@ -104,16 +104,46 @@ public sealed partial class AdminAuthController : ControllerBase
     }
 
     /// <summary>
-    /// Admin logout (invalidate refresh token).
+    /// Admin logout (invalidate refresh token and evict session cookies).
     /// </summary>
     [HttpPost("logout")]
     [AllowAnonymous]
     [EnableRateLimiting("token-refresh")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> Logout([FromBody] RefreshTokenRequest request)
+    public async Task<IActionResult> Logout([FromBody] RefreshTokenRequest? request = null)
     {
-        var command = new RevokeRefreshTokenCommand(request.RefreshToken);
-        await _mediator.Send(command);
+        var cookieName = _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
+        var oidcCookieName = _brandingOptions?.Value?.OidcSessionCookie ?? "scr.oidc.session";
+        var refreshToken = !string.IsNullOrWhiteSpace(request?.RefreshToken)
+            ? request.RefreshToken
+            : Request?.Headers["X-Refresh-Token"].FirstOrDefault()
+                ?? Request?.Cookies[cookieName]
+                ?? Request?.Cookies["scr_refresh_token"];
+
+        if (!string.IsNullOrWhiteSpace(refreshToken))
+        {
+            await _mediator.Send(new RevokeRefreshTokenCommand(refreshToken));
+        }
+
+        if (HttpContext is not null && Response is not null)
+        {
+            var hostEnv =
+                HttpContext.RequestServices?.GetService(typeof(Microsoft.Extensions.Hosting.IHostEnvironment))
+                as Microsoft.Extensions.Hosting.IHostEnvironment;
+            var isDev = string.Equals(
+                hostEnv?.EnvironmentName,
+                Microsoft.Extensions.Hosting.Environments.Development,
+                StringComparison.OrdinalIgnoreCase
+            );
+            Core.Infrastructure.Security.AuthCookiePolicy.ClearSessionCookies(
+                Response,
+                HttpContext,
+                isDev,
+                cookieName,
+                oidcCookieName
+            );
+        }
+
         return NoContent();
     }
 

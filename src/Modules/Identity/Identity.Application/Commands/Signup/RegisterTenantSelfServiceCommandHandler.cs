@@ -26,7 +26,7 @@ namespace Identity.Application.Commands.Signup;
 /// Orchestrates self-service signup registration (Identity-only transaction):
 ///   1. Validate email verification token (HMAC-signed, 15-min TTL)
 ///   2. Validate subdomain (format + reserved + uniqueness)
-///   3. Hash password (Argon2id)
+///   3. Hash password (SHA-256 pre-hash + BCrypt)
 ///   4. Create Tenant + TenantSettings (eager — GAP-C3)
 ///   5. Create Super Admin role (0 permissions — populated by edition bridge)
 ///   6. Create Default role (0 permissions)

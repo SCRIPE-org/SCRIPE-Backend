@@ -6,9 +6,13 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Disables 2FA for User. Requires password for confirmation.
+/// Disables 2FA for User. Requires current password and (when self-disabling with TOTP enabled) a valid TOTP/backup code.
 /// </summary>
-public sealed record DisableUser2FACommand(Guid UserId, string Password)
+public sealed record DisableUser2FACommand(
+    Guid UserId,
+    string Password,
+    string? TwoFactorCode = null
+)
     : ICommand<bool>,
         IInvalidatesCache,
         IIdempotentCommand

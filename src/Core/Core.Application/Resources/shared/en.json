@@ -265,7 +265,8 @@
     "notInitiated": "2FA setup has not been initiated",
     "codeRequired": "Two-factor authentication code is required",
     "codeAlreadyUsed": "2FA code already used. Please wait for a new code",
-    "pendingTokenExclusive": "Password cannot be supplied together with a pending 2FA token"
+    "pendingTokenExclusive": "Password cannot be supplied together with a pending 2FA token",
+    "cannotDisableRequiredPolicy": "Two-factor authentication cannot be disabled while your organization security policy requires MFA and no passkey is enrolled"
   },
   "session": {
     "alreadyRevoked": "Session already revoked",
