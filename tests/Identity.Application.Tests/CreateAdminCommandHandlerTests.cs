@@ -967,6 +967,7 @@ public sealed class CreateAdminCommandHandlerTests
             _idEncryption,
             _unitOfWork,
             _passwordValidator,
+            Substitute.For<IPasswordMutationService>(),
             _quotaService,
             _dataScopeService,
             _currentUser,

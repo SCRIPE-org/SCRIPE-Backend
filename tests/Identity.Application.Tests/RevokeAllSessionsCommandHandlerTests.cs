@@ -131,7 +131,11 @@ public sealed class RevokeAllSessionsCommandHandlerTests
             );
         _revocationCache
             .MarkRevokedAsync(_adminId, Arg.Any<CancellationToken>())
-            .Returns(Task.FromException(new InvalidOperationException("Cache unavailable")));
+            .Returns(
+                Task.FromException<DateTimeOffset>(
+                    new InvalidOperationException("Cache unavailable")
+                )
+            );
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             _handler.Handle(

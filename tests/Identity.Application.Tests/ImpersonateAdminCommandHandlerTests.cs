@@ -101,6 +101,7 @@ public sealed class ImpersonateAdminCommandHandlerTests
             Username = "target",
             Email = "target@example.com",
             IsActive = true,
+            IsAccountActivated = true,
             IsSuperAdmin = targetIsSuperAdmin,
             TenantId = TenantA,
         };

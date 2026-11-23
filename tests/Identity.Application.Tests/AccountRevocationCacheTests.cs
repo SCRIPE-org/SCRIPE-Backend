@@ -56,6 +56,22 @@ public sealed class AccountRevocationCacheTests
     }
 
     /// <summary>
+    /// Verifies MarkRevokedAsync returns the exact persisted cutoff so callers issuing
+    /// surviving replacement tokens can stamp them strictly after the cutoff without clock skew.
+    /// </summary>
+    [Fact]
+    public async Task MarkRevokedAsync_ShouldReturnPersistedCutoff_AndSurvivingTokenAfterCutoffIsAllowed()
+    {
+        var cache = NewCache();
+        var revokedAt = await cache.MarkRevokedAsync(_accountId);
+
+        (await cache.IsTokenRevokedAsync(_accountId, revokedAt.UtcDateTime)).Should().BeTrue();
+        (await cache.IsTokenRevokedAsync(_accountId, revokedAt.AddMilliseconds(5).UtcDateTime))
+            .Should()
+            .BeFalse();
+    }
+
+    /// <summary>
     /// Verifies explicit cutoff timestamps are preserved accurately by <see cref="AccountRevocationCache.MarkRevokedAtAsync"/>.
     /// </summary>
     [Fact]
@@ -67,6 +83,22 @@ public sealed class AccountRevocationCacheTests
 
         (await cache.IsTokenRevokedAsync(_accountId, cutoff.AddMinutes(-1))).Should().BeTrue();
         (await cache.IsTokenRevokedAsync(_accountId, cutoff.AddMinutes(1))).Should().BeFalse();
+    }
+
+    /// <summary>
+    /// Verifies single-device JTI blacklisting rejects only the revoked token identifier while leaving sibling JTIs valid.
+    /// </summary>
+    [Fact]
+    public async Task MarkJtiRevokedAsync_ShouldIsolateRevokedJtiFromOtherDevices()
+    {
+        var cache = NewCache();
+        var deviceAJti = Guid.NewGuid().ToString("N");
+        var deviceBJti = Guid.NewGuid().ToString("N");
+
+        await cache.MarkJtiRevokedAsync(deviceAJti, TimeSpan.FromMinutes(30));
+
+        (await cache.IsJtiRevokedAsync(deviceAJti)).Should().BeTrue();
+        (await cache.IsJtiRevokedAsync(deviceBJti)).Should().BeFalse();
     }
 
     /// <summary>

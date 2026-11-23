@@ -102,7 +102,17 @@ public sealed class ForceChangePasswordCommandHandlerTests
         );
         _adminSecurityService.ExtractTokenData(Arg.Any<Admin>()).Returns(tokenData);
         _jwtService
-            .GenerateAdminToken(admin.Id, admin.Username, admin.TenantId, "/", false)
+            .GenerateAdminToken(
+                admin.Id,
+                admin.Username,
+                admin.TenantId,
+                "/",
+                false,
+                null,
+                Arg.Any<bool>(),
+                Arg.Any<DateTimeOffset?>(),
+                Arg.Any<int?>()
+            )
             .Returns("rotated-access-jwt");
         _jwtService.GenerateRefreshToken().Returns("rotated-refresh-token");
         _mapper
@@ -219,7 +229,7 @@ public sealed class ForceChangePasswordCommandHandlerTests
         await _auditService
             .Received(1)
             .LogSecurityEventAsync(
-                AuditEventTypes.PasswordChange,
+                AuditEventTypes.PasswordChanged,
                 Arg.Any<string>(),
                 Arg.Any<CancellationToken>()
             );

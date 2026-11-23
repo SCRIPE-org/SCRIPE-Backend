@@ -5,6 +5,8 @@ using Identity.Application.Abstractions;
 using Identity.Application.Commands.Admin;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Infrastructure.Services;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
 namespace Identity.Application.Tests;
@@ -39,17 +41,33 @@ public sealed class ManualSetupAdminCommandHandlerTests
         _dataScopeService
             .GetAccessibleTenantIdsAsync("admins.reset_password", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
+        var policyService = Substitute.For<ISecurityPolicyService>();
+        policyService
+            .GetPasswordPolicyAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(new PasswordPolicyDto(8, 128, true, false, true, false, null, 5, true));
+        var mutationService = new PasswordMutationService(
+            _passwordHasher,
+            _passwordValidator,
+            policyService,
+            Substitute.For<IPasswordHistoryRepository>(),
+            _adminRepository,
+            Substitute.For<IUserRepository>(),
+            _refreshTokenRepository,
+            _unitOfWork,
+            _revocationCache,
+            _auditHubSubscriptions,
+            _auditService,
+            Substitute.For<IEmailSender>(),
+            Substitute.For<ICurrentUser>(),
+            _localizer,
+            NullLogger<PasswordMutationService>.Instance
+        );
         _handler = new ManualSetupAdminCommandHandler(
             _adminRepository,
             _idEncryption,
-            _passwordHasher,
-            _passwordValidator,
+            mutationService,
             _unitOfWork,
             _dataScopeService,
-            _auditService,
-            _refreshTokenRepository,
-            _revocationCache,
-            _auditHubSubscriptions,
             _localizer
         );
     }
@@ -70,7 +88,7 @@ public sealed class ManualSetupAdminCommandHandlerTests
         _passwordHasher.Hash("NewPassword@123").Returns("new-hash");
         _revocationCache
             .MarkRevokedAsync(_adminId, Arg.Any<CancellationToken>())
-            .Returns(Task.FromException(new InvalidOperationException("Cache unavailable")));
+            .Returns(Task.FromException<DateTimeOffset>(new InvalidOperationException("Cache unavailable")));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             _handler.Handle(

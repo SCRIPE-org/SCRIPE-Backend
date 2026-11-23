@@ -42,7 +42,11 @@ public sealed class DeviceRevokedEventHandlerTests
         var @event = new DeviceRevokedEvent(Guid.NewGuid(), adminId, null);
         _revocationCache
             .MarkRevokedAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(Task.FromException(new InvalidOperationException("Cache unavailable")));
+            .Returns(
+                Task.FromException<DateTimeOffset>(
+                    new InvalidOperationException("Cache unavailable")
+                )
+            );
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             _handler.Handle(

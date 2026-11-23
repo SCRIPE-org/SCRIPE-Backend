@@ -569,6 +569,19 @@ public sealed class AuthSsoPasskeySignupSecurityTests
             )
             .Returns(false); // already consumed
 
+        var signupPwVal = Substitute.For<ITenantPasswordValidator>();
+        signupPwVal
+            .ValidateAsync(
+                Arg.Any<string>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<PasswordValidationContext?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(Result.Success());
+        signupPwVal
+            .ValidateAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+
         var handler = new RegisterTenantSelfServiceCommandHandler(
             Substitute.For<ITenantRepository>(),
             Substitute.For<IRoleRepository>(),
@@ -577,6 +590,8 @@ public sealed class AuthSsoPasskeySignupSecurityTests
             Substitute.For<ISignupSessionRepository>(),
             Substitute.For<IJwtService>(),
             Substitute.For<IPasswordHasher>(),
+            signupPwVal,
+            Substitute.For<IPasswordMutationService>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IAdminSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
@@ -934,16 +949,44 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         };
         var adminRepo = Substitute.For<IAdminRepository>();
         adminRepo.GetBySetupTokenHashAsync(tokHash, Arg.Any<CancellationToken>()).Returns(admin);
+        adminRepo
+            .TryConsumeSetupTokenAsync(
+                admin.Id,
+                tokHash,
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         var pwVal = Substitute.For<ITenantPasswordValidator>();
         pwVal
             .ValidateAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
         tenantRepo.IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns(true);
 
-        var activateHandler = new ActivateAccountCommandHandler(
-            adminRepo,
+        var activatePolicySvc = Substitute.For<ISecurityPolicyService>();
+        activatePolicySvc
+            .GetPasswordPolicyAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(new PasswordPolicyDto(8, 128, true, false, true, false, null, 5, true));
+        var activateMutationSvc = new PasswordMutationService(
             Substitute.For<IPasswordHasher>(),
             pwVal,
+            activatePolicySvc,
+            Substitute.For<IPasswordHistoryRepository>(),
+            adminRepo,
+            Substitute.For<IUserRepository>(),
+            Substitute.For<IRefreshTokenRepository>(),
+            Substitute.For<IIdentityUnitOfWork>(),
+            Substitute.For<IAccountRevocationCache>(),
+            Substitute.For<IAuditHubSubscriptionRegistry>(),
+            Substitute.For<IAuditService>(),
+            Substitute.For<IEmailSender>(),
+            Substitute.For<ICurrentUser>(),
+            CreateLocalizer(),
+            NullLogger<PasswordMutationService>.Instance
+        );
+        var activateHandler = new ActivateAccountCommandHandler(
+            adminRepo,
+            activateMutationSvc,
             Substitute.For<IIdentityUnitOfWork>(),
             tenantRepository: tenantRepo
         );

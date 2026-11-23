@@ -8,6 +8,8 @@ using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Infrastructure.Services;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Xunit;
 
@@ -44,7 +46,53 @@ public sealed class AccountSetupImageTests
             .ValidateAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
 
+        _adminRepository
+            .TryConsumeSetupTokenAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+
         _passwordHasher.Hash(Arg.Any<string>()).Returns("hashed_password");
+    }
+
+    private ActivateAccountCommandHandler CreateActivateHandler(
+        IImageService? imageService = null,
+        IMediaFileRegistrar? mediaRegistrar = null
+    )
+    {
+        var policyService = Substitute.For<ISecurityPolicyService>();
+        policyService
+            .GetPasswordPolicyAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(new PasswordPolicyDto(8, 128, true, false, true, true, null, 5, true));
+        var localizer = Substitute.For<ILocalizer>();
+        localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
+        var mutationService = new PasswordMutationService(
+            _passwordHasher,
+            _passwordValidator,
+            policyService,
+            Substitute.For<IPasswordHistoryRepository>(),
+            _adminRepository,
+            Substitute.For<IUserRepository>(),
+            Substitute.For<IRefreshTokenRepository>(),
+            _unitOfWork,
+            Substitute.For<IAccountRevocationCache>(),
+            Substitute.For<IAuditHubSubscriptionRegistry>(),
+            Substitute.For<IAuditService>(),
+            Substitute.For<IEmailSender>(),
+            Substitute.For<ICurrentUser>(),
+            localizer,
+            NullLogger<PasswordMutationService>.Instance
+        );
+        return new ActivateAccountCommandHandler(
+            _adminRepository,
+            mutationService,
+            _unitOfWork,
+            imageService: imageService,
+            mediaFileRegistrar: mediaRegistrar
+        );
     }
 
     /// <summary>
@@ -82,14 +130,7 @@ public sealed class AccountSetupImageTests
             )
             .Returns("/FileHost/admins-images/johndoe.webp?v=123");
 
-        var handlerWithImages = new ActivateAccountCommandHandler(
-            _adminRepository,
-            _passwordHasher,
-            _passwordValidator,
-            _unitOfWork,
-            imageService: imageService,
-            mediaFileRegistrar: mediaRegistrar
-        );
+        var handlerWithImages = CreateActivateHandler(imageService, mediaRegistrar);
 
         // Small 1x1 png base64
         var base64Png =
@@ -154,12 +195,7 @@ public sealed class AccountSetupImageTests
             .Returns(admin);
 
         // Handler without image service
-        var handlerNoImages = new ActivateAccountCommandHandler(
-            _adminRepository,
-            _passwordHasher,
-            _passwordValidator,
-            _unitOfWork
-        );
+        var handlerNoImages = CreateActivateHandler();
 
         var longString = new string('a', 600);
 
