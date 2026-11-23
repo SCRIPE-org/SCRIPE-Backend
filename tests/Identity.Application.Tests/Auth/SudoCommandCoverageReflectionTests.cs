@@ -9,24 +9,31 @@ using Identity.Application.Commands.Admin;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Commands.IdentityProvider;
 using Identity.Application.Commands.OAuthApplication;
+using Identity.Application.Commands.Tenant;
 using Identity.Application.DTOs.Account;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.DTOs.OAuthApplication;
+using Identity.Domain.Entities;
+using Identity.Domain.Enums;
+using Identity.Domain.Interfaces;
 using NSubstitute;
 using Xunit;
 
 namespace Identity.Application.Tests.Auth;
 
 /// <summary>
-/// Reflection coverage and conditional enforcement tests for SUDO-02 verifying sensitive
-/// mutations implement <see cref="ISovereignSudoProtectedCommand"/> and block non-PIN plan actions
-/// ONLY on <c>RotateSupportPin</c>.
+/// Reflection coverage, conditional enforcement, and fail-closed CIDR allowlist tests verifying
+/// sensitive mutations implement <see cref="ISovereignSudoProtectedCommand"/> and block
+/// step-up/IP bypasses accurately.
 /// </summary>
 public sealed class SudoCommandCoverageReflectionTests
 {
     [Theory]
     [InlineData(typeof(RevokeSessionCommand))]
     [InlineData(typeof(ChangeAdminPasswordCommand))]
+    [InlineData(typeof(ResetAdminPasswordCommand))]
+    [InlineData(typeof(AssignRoleToAdminCommand))]
+    [InlineData(typeof(SyncAdminRolesCommand))]
     [InlineData(typeof(UpdateAccountDossierCommand))]
     [InlineData(typeof(TransferProtectionCommand))]
     [InlineData(typeof(CreateIdentityProviderCommand))]
@@ -37,6 +44,8 @@ public sealed class SudoCommandCoverageReflectionTests
     [InlineData(typeof(DeleteOAuthApplicationCommand))]
     [InlineData(typeof(RegenerateOAuthSecretCommand))]
     [InlineData(typeof(CreateAccountPlanActionCommand))]
+    [InlineData(typeof(UpdateCurrentTenantSettingsCommand))]
+    [InlineData(typeof(UpdateTenantSettingsCommand))]
     public void SensitiveAccountSecurityCommands_ShouldImplementISovereignSudoProtectedCommand(
         Type commandType
     )
@@ -123,6 +132,81 @@ public sealed class SudoCommandCoverageReflectionTests
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>()
             );
+    }
+
+    [Fact]
+    public void AdminRoleAndPasswordCommands_ShouldAlwaysEnforceStrictStepUp()
+    {
+        new ResetAdminPasswordCommand("enc-admin", "Strong#Pass9").EnforceStrictStepUp.Should().BeTrue();
+        new AssignRoleToAdminCommand("enc-admin", "enc-role", null).EnforceStrictStepUp.Should().BeTrue();
+        new SyncAdminRolesCommand("enc-admin", Array.Empty<RoleAssignmentDto>())
+            .EnforceStrictStepUp.Should()
+            .BeTrue();
+    }
+
+    [Fact]
+    public void UpdateTenantSettingsCommands_ShouldEnforceStrictStepUp_OnlyForSecurityPolicyMutations()
+    {
+        new UpdateCurrentTenantSettingsCommand(
+            CompanyName: "Nile Sporting Club",
+            PrimaryColor: "#C6FF00"
+        )
+            .EnforceStrictStepUp.Should()
+            .BeFalse();
+        new UpdateTenantSettingsCommand(
+            TenantId: "enc-tenant",
+            CompanyName: "Nile Sporting Club",
+            LogoUrl: "https://cdn.scripe.org/logo.svg"
+        )
+            .EnforceStrictStepUp.Should()
+            .BeFalse();
+
+        new UpdateCurrentTenantSettingsCommand(Require2FA: false).EnforceStrictStepUp.Should().BeTrue();
+        new UpdateCurrentTenantSettingsCommand(PasswordMinLength: 12)
+            .EnforceStrictStepUp.Should()
+            .BeTrue();
+        new UpdateCurrentTenantSettingsCommand(IdentityProviderMode: "custom")
+            .EnforceStrictStepUp.Should()
+            .BeTrue();
+        new UpdateTenantSettingsCommand("enc-tenant", AuditEnabled: false)
+            .EnforceStrictStepUp.Should()
+            .BeTrue();
+        new UpdateTenantSettingsCommand("enc-tenant", CheckBreachedPasswords: false)
+            .EnforceStrictStepUp.Should()
+            .BeTrue();
+        new UpdateTenantSettingsCommand(
+            "enc-tenant",
+            VenueOperatorScopeMode: VenueOperatorScopeMode.Restricted
+        )
+            .EnforceStrictStepUp.Should()
+            .BeTrue();
+    }
+
+    [Fact]
+    public async Task SovereignAccountSecurityEvaluator_ShouldFailClosedOnLoopbackAndUnparseableIps_WhenAllowlistConfigured()
+    {
+        var adminId = Guid.NewGuid();
+        var repo = Substitute.For<ISovereignAccountRepository>();
+        var evaluator = new SovereignAccountSecurityEvaluator(repo);
+
+        repo.GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns((AdminSecurityProfile?)null);
+        (await evaluator.EvaluateIpAllowlistAsync(adminId, "127.0.0.1")).Allowed.Should().BeTrue();
+        (await evaluator.EvaluateIpAllowlistAsync(adminId, null)).Allowed.Should().BeTrue();
+
+        repo.GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(new AdminSecurityProfile { AdminId = adminId, AllowedCidrsJson = "[\"10.24.0.0/16\"]" });
+
+        (await evaluator.EvaluateIpAllowlistAsync(adminId, "10.24.5.12")).Allowed.Should().BeTrue();
+        (await evaluator.EvaluateIpAllowlistAsync(adminId, "127.0.0.1")).Allowed.Should().BeFalse();
+        (await evaluator.EvaluateIpAllowlistAsync(adminId, "::1")).Allowed.Should().BeFalse();
+        (await evaluator.EvaluateIpAllowlistAsync(adminId, "")).Allowed.Should().BeFalse();
+        (await evaluator.EvaluateIpAllowlistAsync(adminId, "invalid-ip")).Allowed.Should().BeFalse();
+        (await evaluator.EvaluateIpAllowlistAsync(adminId, null)).Allowed.Should().BeFalse();
+
+        repo.GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(new AdminSecurityProfile { AdminId = adminId, AllowedCidrsJson = "[\"127.0.0.1/32\"]" });
+        (await evaluator.EvaluateIpAllowlistAsync(adminId, "127.0.0.1")).Allowed.Should().BeTrue();
     }
 
     internal static (

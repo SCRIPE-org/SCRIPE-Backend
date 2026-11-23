@@ -226,4 +226,61 @@ public sealed class ResetAdminPasswordCommandHandlerTests
             .RevokeAllForAdminAsync(default, default, default);
         await _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default);
     }
+
+    [Fact]
+    public async Task Handle_ShouldForwardPrincipalAndTenantIdentifiersToPasswordValidationContext()
+    {
+        var tenantId = Guid.NewGuid();
+        var admin = new Admin
+        {
+            Id = _adminId,
+            TenantId = tenantId,
+            Username = "nileadmin",
+            Email = "nileadmin@nileclub.test",
+            FirstName = "Omar",
+            LastName = "Hassan",
+            PasswordHash = "old-hash",
+            IsAccountActivated = true,
+            Tenant = new Tenant
+            {
+                Id = tenantId,
+                Name = "Nile Sporting Club",
+                Code = "nileclub",
+            },
+        };
+        _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _passwordValidator
+            .ValidateAsync(
+                Arg.Any<string>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<PasswordValidationContext?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(Result.Success());
+        _passwordHasher.Hash("StrongReset#99").Returns("new-hash");
+
+        var result = await _handler.Handle(
+            new ResetAdminPasswordCommand(EncryptedId, "StrongReset#99"),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        await _passwordValidator
+            .Received(1)
+            .ValidateAsync(
+                "StrongReset#99",
+                tenantId,
+                Arg.Is<PasswordValidationContext?>(ctx =>
+                    ctx != null
+                    && ctx.TenantId == tenantId
+                    && ctx.Username == "nileadmin"
+                    && ctx.Email == "nileadmin@nileclub.test"
+                    && ctx.FirstName == "Omar"
+                    && ctx.LastName == "Hassan"
+                    && ctx.TenantName == "Nile Sporting Club"
+                    && ctx.TenantCode == "nileclub"
+                ),
+                Arg.Any<CancellationToken>()
+            );
+    }
 }

@@ -79,6 +79,9 @@ public sealed class ResetAdminPasswordCommandHandler
         var tenantId =
             admin.TenantId
             ?? admin.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+        var resolvedTenant =
+            admin.Tenant
+            ?? admin.AdminRoles.FirstOrDefault(ar => ar.Tenant is not null)?.Tenant;
 
         var auditDetail = JsonSerializer.Serialize(new { AdminId = id, Username = username });
         var mutationResult = await _passwordMutationService.MutateAdminPasswordAsync(
@@ -94,7 +97,15 @@ public sealed class ResetAdminPasswordCommandHandler
                 CommitUnitOfWork: false,
                 SendNotificationEmail: true,
                 RecordHistory: true,
-                ValidationContext: new PasswordValidationContext(TenantId: tenantId),
+                ValidationContext: new PasswordValidationContext(
+                    TenantId: tenantId,
+                    Email: admin.Email,
+                    Username: admin.Username,
+                    FirstName: admin.FirstName,
+                    LastName: admin.LastName,
+                    TenantName: resolvedTenant?.Name,
+                    TenantCode: resolvedTenant?.Code
+                ),
                 AuditDetailJson: auditDetail,
                 RevocationReason:
                     "Password reset by administrator — all sessions revoked (OWASP V3.3.3)"

@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Idempotency;
+using Identity.Application.Behaviors;
 
 namespace Identity.Application.Commands.Tenant;
 
@@ -53,8 +54,31 @@ public sealed record UpdateCurrentTenantSettingsCommand(
     bool? PasswordRequireLowercase = null,
     int? PasswordHistoryCount = null,
     bool? CheckBreachedPasswords = null
-) : ICommand, IInvalidatesCache, IIdempotentCommand
+) : ICommand, IInvalidatesCache, IIdempotentCommand, ISovereignSudoProtectedCommand
 {
+    /// <inheritdoc />
+    public string? StepUpToken { get; init; }
+
+    /// <summary>
+    /// Enforces strict Sudo elevation strictly when security-policy, authentication, audit,
+    /// or operational scope fields are modified, keeping routine branding edits frictionless.
+    /// </summary>
+    public bool EnforceStrictStepUp =>
+        PasswordMinLength.HasValue
+        || PasswordRequireUppercase.HasValue
+        || PasswordRequireLowercase.HasValue
+        || PasswordRequireNumber.HasValue
+        || PasswordRequireSpecial.HasValue
+        || PasswordExpiryDays.HasValue
+        || PasswordHistoryCount.HasValue
+        || CheckBreachedPasswords.HasValue
+        || LoginLockoutThreshold.HasValue
+        || LoginLockoutMinutes.HasValue
+        || Require2FA.HasValue
+        || AuditRetentionDays.HasValue
+        || AuditEnabled.HasValue
+        || !string.IsNullOrWhiteSpace(IdentityProviderMode)
+        || VenueOperatorScopeMode.HasValue;
     /// <summary>Gets or sets the idempotency key for deduplicating duplicate requests.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
