@@ -65,6 +65,7 @@ public static partial class DependencyInjection
         services.AddScoped<ITenantPasswordValidator, TenantPasswordValidator>();
         services.AddScoped<ISecurityPolicyService, SecurityPolicyService>();
         services.AddScoped<IPasswordMutationService, PasswordMutationService>();
+        services.AddScoped<ISessionIssuerService, SessionIssuerService>();
         services.AddScoped<IPlatformHealthService, PlatformHealthService>();
         services.AddScoped<ITenantQuotaService, TenantQuotaService>();
 

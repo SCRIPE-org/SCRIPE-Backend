@@ -30,15 +30,20 @@ public partial class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         CancellationToken ct = default
     )
     {
-        // Tracked intentionally so login handlers can record FailedLoginAttempts.
+        // Tracked intentionally so login handlers can record FailedLoginAttempts;
+        // bypasses ambient tenant filter during pre-auth lookups while excluding soft-deleted rows.
         var trimmed = identifier.Trim();
         var normalized = trimmed.ToLowerInvariant();
         return await AsQueryable()
+            .IgnoreQueryFilters()
             .Include(a => a.Tenant)
             .FirstOrDefaultAsync(
                 a =>
-                    a.Username.ToLower() == normalized
-                    || a.Email.ToLower() == normalized,
+                    !a.IsDeleted
+                    && (
+                        a.Username.ToLower() == normalized
+                        || a.Email.ToLower() == normalized
+                    ),
                 ct
             );
     }

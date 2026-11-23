@@ -86,7 +86,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     )
     {
         var tokens = await AsQueryable()
-            .Where(new RefreshTokenNonRevokedByAdminSpec(adminId))
+            .Where(rt => (rt.AdminId == adminId || rt.ImpersonatorAdminId == adminId) && rt.RevokedAt == null)
             .ToListAsync(ct);
 
         foreach (var token in tokens)
@@ -119,6 +119,42 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     }
 
     /// <inheritdoc />
+    public async Task<List<RefreshToken>> GetActiveTrackedByAdminIdAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
+    {
+        return await AsQueryable()
+            .Where(new RefreshTokenActiveByAdminSpec(adminId))
+            .OrderBy(rt => rt.CreatedAt)
+            .ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<List<RefreshToken>> GetActiveByUserIdAsync(
+        Guid userId,
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .Where(new RefreshTokenActiveByUserSpec(userId))
+            .OrderByDescending(rt => rt.CreatedAt)
+            .ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<List<RefreshToken>> GetActiveTrackedByUserIdAsync(
+        Guid userId,
+        CancellationToken ct = default
+    )
+    {
+        return await AsQueryable()
+            .Where(new RefreshTokenActiveByUserSpec(userId))
+            .OrderBy(rt => rt.CreatedAt)
+            .ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
     public async Task RevokeAllExceptAsync(
         Guid adminId,
         string exceptToken,
@@ -129,6 +165,26 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
         var hashedToken = HashToken(exceptToken);
         var tokens = await AsQueryable()
             .Where(new RefreshTokenNonRevokedByAdminSpec(adminId))
+            .Where(rt => rt.Token != hashedToken)
+            .ToListAsync(ct);
+
+        foreach (var token in tokens)
+        {
+            token.Revoke(reason);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task RevokeAllExceptForUserAsync(
+        Guid userId,
+        string exceptToken,
+        string reason,
+        CancellationToken ct = default
+    )
+    {
+        var hashedToken = HashToken(exceptToken);
+        var tokens = await AsQueryable()
+            .Where(new RefreshTokenNonRevokedByUserSpec(userId))
             .Where(rt => rt.Token != hashedToken)
             .ToListAsync(ct);
 

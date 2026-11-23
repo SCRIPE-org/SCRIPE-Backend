@@ -158,15 +158,16 @@ public sealed partial class SudoService
     private string? ResolveCurrentSessionHash()
     {
         var principal = _httpContextAccessor?.HttpContext?.User;
-        var sessionId =
-            principal?.FindFirst("sid")?.Value
-            ?? principal?.FindFirst(ClaimTypes.Sid)?.Value
-            ?? _currentUser.GetClaim("sid")
-            ?? _currentUser.GetClaim(ClaimTypes.Sid)
-            ?? principal?.FindFirst(JwtRegisteredClaimNames.Jti)?.Value
-            ?? principal?.FindFirst("jti")?.Value
-            ?? _currentUser.GetClaim("jti")
-            ?? _currentUser.GetClaim(JwtRegisteredClaimNames.Jti);
+        string? sessionId = FirstNonWhiteSpace(
+            principal?.FindFirst("sid")?.Value,
+            principal?.FindFirst(ClaimTypes.Sid)?.Value,
+            _currentUser.GetClaim("sid"),
+            _currentUser.GetClaim(ClaimTypes.Sid),
+            principal?.FindFirst(JwtRegisteredClaimNames.Jti)?.Value,
+            principal?.FindFirst("jti")?.Value,
+            _currentUser.GetClaim("jti"),
+            _currentUser.GetClaim(JwtRegisteredClaimNames.Jti)
+        );
 
         if (string.IsNullOrWhiteSpace(sessionId))
         {
@@ -174,6 +175,19 @@ public sealed partial class SudoService
         }
 
         return ComputeSha256Hex(sessionId.Trim());
+    }
+
+    private static string? FirstNonWhiteSpace(params string?[] candidates)
+    {
+        foreach (var candidate in candidates)
+        {
+            if (!string.IsNullOrWhiteSpace(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
     }
 
     private async Task<SudoTicketCacheRecord?> GetActiveSessionRecordAsync(

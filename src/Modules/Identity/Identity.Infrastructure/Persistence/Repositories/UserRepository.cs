@@ -27,11 +27,17 @@ public partial class UserRepository : Repository<User, Guid>, IUserRepository
     )
     {
         // Tracked intentionally so login handlers can record FailedLoginAttempts.
+        var normalized = identifier.Trim().ToLowerInvariant();
         return await AsQueryable()
             .IgnoreQueryFilters()
             .Include(u => u.Tenant)
             .FirstOrDefaultAsync(
-                u => !u.IsDeleted && (u.Username == identifier || u.Email == identifier),
+                u =>
+                    !u.IsDeleted
+                    && (
+                        u.Username.ToLower() == normalized
+                        || (u.Email != null && u.Email.ToLower() == normalized)
+                    ),
                 ct
             );
     }

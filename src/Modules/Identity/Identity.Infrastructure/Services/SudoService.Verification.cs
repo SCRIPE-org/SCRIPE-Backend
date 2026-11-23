@@ -134,7 +134,6 @@ public sealed partial class SudoService
         }
 
         var verified = false;
-        var requiresAdminPersistence = false;
         if (method == "password")
         {
             verified =
@@ -147,29 +146,64 @@ public sealed partial class SudoService
             var trimmedCode = request.TotpCode?.Trim();
             if (!string.IsNullOrWhiteSpace(trimmedCode) && admin.IsTwoFactorEnabled)
             {
-                if (admin.VerifyAndConsumeBackupCode(trimmedCode, _tfaService.HashBackupCode))
+                var localGate = FailureLockByAdmin.GetOrAdd(
+                    adminId,
+                    static _ => new SemaphoreSlim(1, 1)
+                );
+                await localGate.WaitAsync(ct);
+                try
                 {
-                    verified = true;
-                    requiresAdminPersistence = true;
-                }
-                else if (
-                    !string.IsNullOrWhiteSpace(admin.TwoFactorSecret)
-                    && _tfaService.VerifyCode(admin.TwoFactorSecret, trimmedCode)
-                )
-                {
-                    if (admin.CheckAndTrackTotpReplay(trimmedCode, _tfaService.HashCode))
+                    await using var verifyLock = _distributedLock is not null
+                        ? await _distributedLock.AcquireAsync(
+                            $"sudo:verify-lock:{adminId:N}",
+                            TimeSpan.FromSeconds(10),
+                            TimeSpan.FromSeconds(5),
+                            ct
+                        )
+                        : null;
+
+                    var trackedAdmin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(
+                        admin.Id,
+                        ct
+                    );
+                    var targetAdmin = trackedAdmin ?? admin;
+
+                    if (
+                        targetAdmin.VerifyAndConsumeBackupCode(
+                            trimmedCode,
+                            _tfaService.HashBackupCode
+                        )
+                    )
                     {
                         verified = true;
-                        requiresAdminPersistence = true;
                     }
-                    else
+                    else if (
+                        !string.IsNullOrWhiteSpace(targetAdmin.TwoFactorSecret)
+                        && _tfaService.VerifyCode(targetAdmin.TwoFactorSecret, trimmedCode)
+                    )
                     {
-                        await _auditService.LogSecurityEventAsync(
-                            "SudoTotpReplayBlocked",
-                            $"AdminId={adminId}",
-                            ct
-                        );
+                        if (targetAdmin.CheckAndTrackTotpReplay(trimmedCode, _tfaService.HashCode))
+                        {
+                            verified = true;
+                        }
+                        else
+                        {
+                            await _auditService.LogSecurityEventAsync(
+                                "SudoTotpReplayBlocked",
+                                $"AdminId={adminId}",
+                                ct
+                            );
+                        }
                     }
+
+                    if (verified && trackedAdmin is not null)
+                    {
+                        await _unitOfWork.SaveChangesAsync(ct);
+                    }
+                }
+                finally
+                {
+                    localGate.Release();
                 }
             }
         }
@@ -187,18 +221,6 @@ public sealed partial class SudoService
                 ct
             );
             return failureResult.Error;
-        }
-
-        if (requiresAdminPersistence)
-        {
-            var trackedAdmin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(admin.Id, ct);
-            if (trackedAdmin is not null)
-            {
-                trackedAdmin.BackupCodesJson = admin.BackupCodesJson;
-                trackedAdmin.LastTwoFactorCodeUsed = admin.LastTwoFactorCodeUsed;
-                trackedAdmin.LastTwoFactorCodeUsedAt = admin.LastTwoFactorCodeUsedAt;
-                await _unitOfWork.SaveChangesAsync(ct);
-            }
         }
 
         await ResetFailedAttemptsAsync(adminId, ct);
