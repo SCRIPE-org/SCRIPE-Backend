@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -11,8 +12,8 @@ namespace Identity.Application.Commands.Auth;
 
 /// <summary>
 /// Initiates a user password reset via email OTP using normalized email lookups, active/activated
-/// eligibility filtering, dynamic <see cref="ISecurityPolicyService"/> expiration metadata, and a
-/// uniform 202 Accepted response to prevent enumeration or rate-limit status oracles.
+/// eligibility filtering, tenant-scoped resolution, dynamic <see cref="ISecurityPolicyService"/>
+/// expiration metadata, and a uniform 202 Accepted response to prevent enumeration or status oracles.
 /// </summary>
 public sealed class RequestPasswordResetCommandHandler
     : IRequestHandler<RequestPasswordResetCommand, Result<OtpSendResponse>>
@@ -24,6 +25,9 @@ public sealed class RequestPasswordResetCommandHandler
     private readonly IUserRepository _userRepository;
     private readonly ISecurityPolicyService _securityPolicyService;
     private readonly ILogger<RequestPasswordResetCommandHandler> _logger;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IIdEncryptionService? _idEncryption;
+    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RequestPasswordResetCommandHandler"/> class.
@@ -33,7 +37,10 @@ public sealed class RequestPasswordResetCommandHandler
         IEmailSender emailSender,
         IUserRepository userRepository,
         ISecurityPolicyService securityPolicyService,
-        ILogger<RequestPasswordResetCommandHandler> logger
+        ILogger<RequestPasswordResetCommandHandler> logger,
+        ICurrentUser? currentUser = null,
+        IIdEncryptionService? idEncryption = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _otpService = otpService;
@@ -41,6 +48,9 @@ public sealed class RequestPasswordResetCommandHandler
         _userRepository = userRepository;
         _securityPolicyService = securityPolicyService;
         _logger = logger;
+        _currentUser = currentUser;
+        _idEncryption = idEncryption;
+        _tenantRepository = tenantRepository;
     }
 
     /// <summary>
@@ -51,13 +61,34 @@ public sealed class RequestPasswordResetCommandHandler
         CancellationToken ct
     )
     {
+        var (invalidScope, activeTenantId) = await UserAmbientTenantResolver.ResolveAsync(
+            request.TenantId,
+            request.TenantCode,
+            _currentUser,
+            _idEncryption,
+            _tenantRepository,
+            ct
+        );
+        if (invalidScope)
+        {
+            return UniformAcceptedResponse;
+        }
+
         var normalizedEmail = PasswordRecoveryHelpers.NormalizeEmail(request.Email);
         var user = await _userRepository.GetByEmailForPasswordResetAsync(
             normalizedEmail,
-            tenantId: null,
+            activeTenantId,
             ct
         );
-        if (user is null || !PasswordRecoveryHelpers.IsEligibleUser(user))
+        if (
+            user is null
+            || !PasswordRecoveryHelpers.IsEligibleUser(user)
+            || !await UserAmbientTenantResolver.IsEligibleForVerificationAsync(
+                user,
+                _tenantRepository,
+                ct
+            )
+        )
         {
             return UniformAcceptedResponse;
         }

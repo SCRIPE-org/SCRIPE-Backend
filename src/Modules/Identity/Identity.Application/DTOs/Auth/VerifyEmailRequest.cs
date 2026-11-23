@@ -7,5 +7,7 @@ namespace Identity.Application.DTOs.Auth;
 /// </summary>
 public sealed record VerifyEmailRequest(
     [Required] [EmailAddress] string Email,
-    [Required] [StringLength(10, MinimumLength = 4)] string Code
+    [Required] [StringLength(10, MinimumLength = 4)] string Code,
+    string? TenantId = null,
+    string? TenantCode = null
 );

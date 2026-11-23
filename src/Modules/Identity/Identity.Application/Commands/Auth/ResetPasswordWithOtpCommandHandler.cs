@@ -1,15 +1,17 @@
 using System.Text.Json;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Completes a user password reset using an email OTP code.
+/// Completes a user password reset using an email OTP code within the resolved active tenant scope.
 /// Validates complexity, history, and breached-password policy BEFORE consuming the OTP so
 /// HTTP 422 failures never burn a valid OTP, then atomically consumes the OTP and mutates the
 /// user password inside a single transaction, revokes active sessions, and notifies.
@@ -22,6 +24,9 @@ public sealed class ResetPasswordWithOtpCommandHandler
     private readonly IPasswordMutationService _passwordMutationService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IIdEncryptionService? _idEncryption;
+    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ResetPasswordWithOtpCommandHandler"/> class.
@@ -31,7 +36,10 @@ public sealed class ResetPasswordWithOtpCommandHandler
         IUserRepository userRepository,
         IPasswordMutationService passwordMutationService,
         IIdentityUnitOfWork unitOfWork,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ICurrentUser? currentUser = null,
+        IIdEncryptionService? idEncryption = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _otpService = otpService;
@@ -39,6 +47,9 @@ public sealed class ResetPasswordWithOtpCommandHandler
         _passwordMutationService = passwordMutationService;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _currentUser = currentUser;
+        _idEncryption = idEncryption;
+        _tenantRepository = tenantRepository;
     }
 
     /// <summary>
@@ -46,6 +57,19 @@ public sealed class ResetPasswordWithOtpCommandHandler
     /// </summary>
     public async Task<Result> Handle(ResetPasswordWithOtpCommand request, CancellationToken ct)
     {
+        var (invalidScope, activeTenantId) = await UserAmbientTenantResolver.ResolveAsync(
+            request.TenantId,
+            request.TenantCode,
+            _currentUser,
+            _idEncryption,
+            _tenantRepository,
+            ct
+        );
+        if (invalidScope)
+        {
+            return Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"]);
+        }
+
         var normalizedEmail = PasswordRecoveryHelpers.NormalizeEmail(request.Email);
 
         // Peek first so wrong codes count attempts while valid codes are NOT consumed on HTTP 422.
@@ -62,10 +86,18 @@ public sealed class ResetPasswordWithOtpCommandHandler
 
         var user = await _userRepository.GetByEmailForPasswordResetAsync(
             normalizedEmail,
-            tenantId: null,
+            activeTenantId,
             ct
         );
-        if (user is null || !PasswordRecoveryHelpers.IsEligibleUser(user))
+        if (
+            user is null
+            || !PasswordRecoveryHelpers.IsEligibleUser(user)
+            || !await UserAmbientTenantResolver.IsEligibleForVerificationAsync(
+                user,
+                _tenantRepository,
+                ct
+            )
+        )
         {
             return Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"]);
         }

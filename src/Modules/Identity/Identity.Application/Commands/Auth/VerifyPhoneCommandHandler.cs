@@ -1,8 +1,9 @@
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 
@@ -10,8 +11,8 @@ namespace Identity.Application.Commands.Auth;
 
 /// <summary>
 /// Handler for <see cref="VerifyPhoneCommand"/>.
-/// Returns a uniform <c>OTP_INVALID_OR_EXPIRED</c> validation error for both invalid OTP codes
-/// and missing/deleted accounts so phone number existence cannot be enumerated.
+/// Scopes verification to the active tenant, enforces principal and tenant health, mutates tracked
+/// entities without clobbering navigation concurrency tokens, and returns uniform errors on failure.
 /// </summary>
 public sealed class VerifyPhoneCommandHandler : IRequestHandler<VerifyPhoneCommand, Result>
 {
@@ -19,6 +20,9 @@ public sealed class VerifyPhoneCommandHandler : IRequestHandler<VerifyPhoneComma
     private readonly IUserRepository _userRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IIdEncryptionService? _idEncryption;
+    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="VerifyPhoneCommandHandler"/> class.
@@ -27,13 +31,19 @@ public sealed class VerifyPhoneCommandHandler : IRequestHandler<VerifyPhoneComma
         IOtpService otpService,
         IUserRepository userRepository,
         IIdentityUnitOfWork unitOfWork,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ICurrentUser? currentUser = null,
+        IIdEncryptionService? idEncryption = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _otpService = otpService;
         _userRepository = userRepository;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _currentUser = currentUser;
+        _idEncryption = idEncryption;
+        _tenantRepository = tenantRepository;
     }
 
     /// <summary>
@@ -41,15 +51,28 @@ public sealed class VerifyPhoneCommandHandler : IRequestHandler<VerifyPhoneComma
     /// </summary>
     public async Task<Result> Handle(VerifyPhoneCommand request, CancellationToken ct)
     {
-        var phoneNumber = request.PhoneNumber.Trim();
+        var (invalidScope, activeTenantId) = await UserAmbientTenantResolver.ResolveAsync(
+            request.TenantId,
+            request.TenantCode,
+            _currentUser,
+            _idEncryption,
+            _tenantRepository,
+            ct
+        );
+        if (invalidScope)
+        {
+            return Result.Failure(
+                Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"])
+            );
+        }
 
+        var phoneNumber = request.PhoneNumber.Trim();
         var result = await _otpService.VerifyOtpAsync(
             phoneNumber,
             request.Code,
             OtpPurpose.PhoneVerification,
             ct
         );
-
         if (!result.IsValid)
         {
             return Result.Failure(
@@ -57,24 +80,41 @@ public sealed class VerifyPhoneCommandHandler : IRequestHandler<VerifyPhoneComma
             );
         }
 
-        var user = await _userRepository.GetByPhoneNumberAsync(phoneNumber, ct);
-        if (user is null || user.IsDeleted)
+        var trackedUser = await _userRepository.GetByPhoneForVerificationAsync(
+            phoneNumber,
+            activeTenantId,
+            ct
+        );
+        var user = trackedUser ?? await _userRepository.GetByPhoneNumberAsync(phoneNumber, ct);
+        if (activeTenantId.HasValue && user is not null && user.TenantId != activeTenantId.Value)
         {
-            // Return the exact same error as an invalid OTP to prevent account enumeration (no 404 vs 422 oracle).
+            user = null;
+        }
+
+        if (
+            !await UserAmbientTenantResolver.IsEligibleForVerificationAsync(
+                user,
+                _tenantRepository,
+                ct
+            )
+        )
+        {
             return Result.Failure(
                 Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"])
             );
         }
 
         user.IsPhoneVerified = true;
-        _userRepository.Update(user);
+        if (trackedUser is null)
+        {
+            _userRepository.Update(user);
+        }
 
         await _otpService.InvalidateAllOtpsAsync(
             phoneNumber,
             OtpPurpose.PhoneVerification,
             ct
         );
-
         await _unitOfWork.SaveChangesAsync(ct);
 
         return Result.Success();

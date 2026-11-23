@@ -8,5 +8,7 @@ namespace Identity.Application.DTOs.Auth;
 public sealed record ResetPasswordWithOtpRequest(
     [Required] [EmailAddress] string Email,
     [Required] string Code,
-    [Required] string NewPassword
+    [Required] string NewPassword,
+    string? TenantId = null,
+    string? TenantCode = null
 );

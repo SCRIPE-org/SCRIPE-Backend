@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -12,8 +13,8 @@ namespace Identity.Application.Commands.Auth;
 
 /// <summary>
 /// Handler for <see cref="SendPhoneVerificationCommand"/>.
-/// Always returns a uniform <see cref="OtpSendResponse"/> (<c>Sent = true</c>) across unknown,
-/// already-verified, cooldown-suppressed, and eligible phone numbers to prevent account enumeration.
+/// Scopes lookups to the active tenant (or prioritizes unverified accounts across tenants when unscoped)
+/// and returns a uniform <see cref="OtpSendResponse"/> (<c>Sent = true</c>) to prevent enumeration.
 /// </summary>
 public sealed class SendPhoneVerificationCommandHandler
     : IRequestHandler<SendPhoneVerificationCommand, Result<OtpSendResponse>>
@@ -23,6 +24,9 @@ public sealed class SendPhoneVerificationCommandHandler
     private readonly IUserRepository _userRepository;
     private readonly ISecurityPolicyService _securityPolicyService;
     private readonly ILogger<SendPhoneVerificationCommandHandler>? _logger;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IIdEncryptionService? _idEncryption;
+    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SendPhoneVerificationCommandHandler"/> class.
@@ -33,7 +37,10 @@ public sealed class SendPhoneVerificationCommandHandler
         IUserRepository userRepository,
         ILocalizer localizer,
         ISecurityPolicyService securityPolicyService,
-        ILogger<SendPhoneVerificationCommandHandler>? logger = null
+        ILogger<SendPhoneVerificationCommandHandler>? logger = null,
+        ICurrentUser? currentUser = null,
+        IIdEncryptionService? idEncryption = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _otpService = otpService;
@@ -42,6 +49,9 @@ public sealed class SendPhoneVerificationCommandHandler
         _ = localizer;
         _securityPolicyService = securityPolicyService;
         _logger = logger;
+        _currentUser = currentUser;
+        _idEncryption = idEncryption;
+        _tenantRepository = tenantRepository;
     }
 
     /// <summary>
@@ -52,22 +62,46 @@ public sealed class SendPhoneVerificationCommandHandler
         CancellationToken ct
     )
     {
-        var phoneNumber = request.PhoneNumber.Trim();
-
-        // Uniform anti-enumeration response across missing, inactive, or already-verified phones
-        var user = await _userRepository.GetByPhoneNumberAsync(phoneNumber, ct);
-        if (user is null || user.IsDeleted || !user.IsActive || user.IsPhoneVerified)
+        var (invalidScope, activeTenantId) = await UserAmbientTenantResolver.ResolveAsync(
+            request.TenantId,
+            request.TenantCode,
+            _currentUser,
+            _idEncryption,
+            _tenantRepository,
+            ct
+        );
+        if (invalidScope)
         {
             return new OtpSendResponse(true, null, null);
         }
 
-        // Key PhoneVerification challenges by normalized phone number so cooldown and verify lookups agree.
+        var phoneNumber = request.PhoneNumber.Trim();
+        var user =
+            await _userRepository.GetByPhoneForVerificationAsync(phoneNumber, activeTenantId, ct)
+            ?? await _userRepository.GetByPhoneNumberAsync(phoneNumber, ct);
+
+        if (activeTenantId.HasValue && user is not null && user.TenantId != activeTenantId.Value)
+        {
+            user = null;
+        }
+
+        if (
+            !await UserAmbientTenantResolver.IsEligibleForVerificationAsync(
+                user,
+                _tenantRepository,
+                ct
+            )
+            || user.IsPhoneVerified
+        )
+        {
+            return new OtpSendResponse(true, null, null);
+        }
+
         var canSend = await _otpService.CanSendOtpAsync(
             phoneNumber,
             OtpPurpose.PhoneVerification,
             ct
         );
-
         if (!canSend.CanSend)
         {
             return new OtpSendResponse(true, null, null);

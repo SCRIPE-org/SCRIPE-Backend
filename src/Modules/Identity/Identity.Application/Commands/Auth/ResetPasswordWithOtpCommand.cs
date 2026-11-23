@@ -8,7 +8,13 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Command payload record used to reset a user password using an OTP.
 /// </summary>
-public sealed record ResetPasswordWithOtpCommand(string Email, string Code, string NewPassword)
+public sealed record ResetPasswordWithOtpCommand(
+    string Email,
+    string Code,
+    string NewPassword,
+    string? TenantId = null,
+    string? TenantCode = null
+)
     : ICommand,
         IInvalidatesCache,
         IIdempotentCommand

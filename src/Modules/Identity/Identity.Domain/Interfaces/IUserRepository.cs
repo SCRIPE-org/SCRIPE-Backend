@@ -40,6 +40,28 @@ public interface IUserRepository : IRepository<User, Guid>
     );
 
     /// <summary>
+    /// Retrieves a tracked, active user (including owning <see cref="Tenant"/>) by email for
+    /// email-verification workflows, scoped to <paramref name="tenantId"/> when provided and
+    /// prioritizing unverified accounts otherwise.
+    /// </summary>
+    Task<User?> GetByEmailForVerificationAsync(
+        string email,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Retrieves a tracked, active user (including owning <see cref="Tenant"/>) by phone number for
+    /// phone-verification workflows, scoped to <paramref name="tenantId"/> when provided and
+    /// prioritizing unverified accounts otherwise.
+    /// </summary>
+    Task<User?> GetByPhoneForVerificationAsync(
+        string phoneNumber,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
     /// Safely attaches a detached <see cref="User"/> without severing tracked navigations,
     /// marking only mutated password and lockout scalar fields as modified.
     /// </summary>
