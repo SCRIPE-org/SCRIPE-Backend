@@ -71,10 +71,11 @@ public partial class AdminRepository
         CancellationToken ct = default
     )
     {
+        var normalized = email.Trim().ToLowerInvariant();
         return await AsQueryable()
             .IgnoreQueryFilters()
             .Include(a => a.Tenant)
-            .Where(a => !a.IsDeleted && a.Email == email)
+            .Where(a => !a.IsDeleted && a.Email.ToLower() == normalized)
             .OrderBy(a => a.TenantId == null ? 0 : 1)
             .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
             .AsNoTracking()
@@ -82,7 +83,7 @@ public partial class AdminRepository
     }
 
     /// <summary>
-    /// Retrieves a tracked administrator by email across tenants for password reset initiation.
+    /// Retrieves a tracked, recovery-eligible administrator by normalized email across active workspaces.
     /// </summary>
     public async Task<Admin?> GetByEmailForPasswordResetAsync(
         string email,
@@ -90,10 +91,17 @@ public partial class AdminRepository
         CancellationToken ct = default
     )
     {
+        var normalized = email.Trim().ToLowerInvariant();
         var query = AsQueryable()
             .IgnoreQueryFilters()
             .Include(a => a.Tenant)
-            .Where(a => !a.IsDeleted && a.Email == email);
+            .Where(a =>
+                !a.IsDeleted
+                && a.IsActive
+                && a.IsAccountActivated
+                && a.Email.ToLower() == normalized
+                && (a.Tenant == null || (a.Tenant.IsActive && !a.Tenant.IsSuspended && !a.Tenant.IsDeleted))
+            );
 
         if (tenantId.HasValue)
         {
@@ -104,17 +112,24 @@ public partial class AdminRepository
     }
 
     /// <summary>
-    /// Retrieves all tracked administrator records matching an email across tenants for unified password reset.
+    /// Retrieves all tracked, recovery-eligible administrator records matching a normalized email across active workspaces.
     /// </summary>
     public async Task<IReadOnlyList<Admin>> GetAllByEmailForPasswordResetAsync(
         string email,
         CancellationToken ct = default
     )
     {
+        var normalized = email.Trim().ToLowerInvariant();
         return await AsQueryable()
             .IgnoreQueryFilters()
             .Include(a => a.Tenant)
-            .Where(a => !a.IsDeleted && a.Email == email)
+            .Where(a =>
+                !a.IsDeleted
+                && a.IsActive
+                && a.IsAccountActivated
+                && a.Email.ToLower() == normalized
+                && (a.Tenant == null || (a.Tenant.IsActive && !a.Tenant.IsSuspended && !a.Tenant.IsDeleted))
+            )
             .OrderBy(a => a.TenantId == null ? 0 : 1)
             .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
             .ToListAsync(ct);
@@ -207,11 +222,11 @@ public partial class AdminRepository
         CancellationToken ct = default
     )
     {
-        return await AsQueryable()
-            .IgnoreQueryFilters()
+        var normalized = email.Trim().ToLowerInvariant();
+        return await AsQueryable().IgnoreQueryFilters()
             .Include(a => a.Tenant)
                 .ThenInclude(t => t!.Settings)
-            .Where(a => !a.IsDeleted && a.Email == email)
+            .Where(a => !a.IsDeleted && a.Email.ToLower() == normalized)
             .OrderBy(a => a.TenantId == null ? 0 : 1)
             .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
             .ToListAsync(ct);

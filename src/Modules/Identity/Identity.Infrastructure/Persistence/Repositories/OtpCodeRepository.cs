@@ -41,12 +41,13 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
         CancellationToken ct = default
     )
     {
+        var normalizedEmail = expectedEmail.Trim().ToLowerInvariant();
         var changed = await Context
             .Set<OtpCode>()
             .Where(otp =>
                 otp.Id == otpId
                 && otp.Code == expectedCode
-                && otp.Email == expectedEmail
+                && otp.Email.ToLower() == normalizedEmail
                 && otp.Purpose == purpose
                 && !otp.IsDeleted
                 && !otp.IsUsed
@@ -83,12 +84,13 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
         CancellationToken ct = default
     )
     {
+        var normalizedEmail = expectedEmail.Trim().ToLowerInvariant();
         var changed = await Context
             .Set<OtpCode>()
             .Where(otp =>
                 otp.Id == otpId
                 && otp.Code == expectedCode
-                && otp.Email == expectedEmail
+                && otp.Email.ToLower() == normalizedEmail
                 && otp.Purpose == purpose
                 && !otp.IsDeleted
                 && !otp.IsUsed
@@ -136,9 +138,10 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
         CancellationToken ct = default
     )
     {
+        var normalizedEmail = email.Trim().ToLowerInvariant();
         return await AsNoTracking()
-            .Where(o => o.Email == email && o.Purpose == purpose)
-            .Where(o => o.ExpiresAt > since)
+            .Where(o => o.Email.ToLower() == normalizedEmail && o.Purpose == purpose)
+            .Where(o => o.CreatedAt >= since)
             .CountAsync(ct);
     }
 

@@ -458,6 +458,12 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("datetime2")
                         .HasColumnName("AccountSetupTokenExpiry");
 
+                    b.Property<int>("AccountSetupTokenFailedAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("AccountSetupTokenFailedAttempts");
+
                     b.Property<string>("AccountSetupTokenHash")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)")
@@ -2854,6 +2860,187 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.ToTable("OtpCodes", "identity");
                 });
 
+            modelBuilder.Entity("Identity.Domain.Entities.PasswordHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatedBy");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DeletedAt");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DeletedBy");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ModifiedAt");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ModifiedBy");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Notes");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("PasswordHash");
+
+                    b.Property<Guid>("PrincipalId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PrincipalId");
+
+                    b.Property<int>("PrincipalType")
+                        .HasColumnType("int")
+                        .HasColumnName("PrincipalType");
+
+                    b.Property<DateTime>("RecordedAtUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("RecordedAtUtc");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PrincipalType", "PrincipalId", "RecordedAtUtc")
+                        .HasDatabaseName("IX_PwdHist_Principal_RecAt");
+
+                    b.ToTable("PasswordHistories", "identity");
+                });
+
+            modelBuilder.Entity("Identity.Domain.Entities.PasswordResetToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<string>("AllowedTenantIdsJson")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
+                        .HasColumnName("AllowedTenantIdsJson");
+
+                    b.Property<DateTime?>("ConsumedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ConsumedAt");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatedBy");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DeletedAt");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DeletedBy");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ExpiresAt");
+
+                    b.Property<int>("FailedAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("FailedAttempts");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsConsumed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("IsConsumed");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ModifiedAt");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ModifiedBy");
+
+                    b.Property<string>("NormalizedEmail")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)")
+                        .HasColumnName("NormalizedEmail");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Notes");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("Purpose");
+
+                    b.Property<Guid?>("ScopedTenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ScopedTenantId");
+
+                    b.Property<Guid?>("SourceCredentialId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("SourceCredentialId");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("TokenHash");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("IX_PwdResetTok_Expires");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PwdResetTok_Hash");
+
+                    b.HasIndex("NormalizedEmail", "Purpose", "IsConsumed", "ExpiresAt")
+                        .HasDatabaseName("IX_PwdResetTok_Email_State");
+
+                    b.ToTable("PasswordResetTokens", "identity");
+                });
+
             modelBuilder.Entity("Identity.Domain.Entities.Permission", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3217,6 +3404,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
+
+                    b.Property<DateTime?>("AbsoluteExpiresAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("AbsoluteExpiresAt");
 
                     b.Property<Guid?>("AdminId")
                         .HasColumnType("uniqueidentifier")
@@ -4684,6 +4875,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("AuthPagesBrandingJson");
 
+                    b.Property<bool>("CheckBreachedPasswords")
+                        .HasColumnType("bit")
+                        .HasColumnName("CheckBreachedPasswords");
+
                     b.Property<string>("CompanyName")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)")
@@ -4815,9 +5010,21 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("int")
                         .HasColumnName("PasswordExpiryDays");
 
+                    b.Property<int>("PasswordHistoryCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(5)
+                        .HasColumnName("PasswordHistoryCount");
+
                     b.Property<int>("PasswordMinLength")
                         .HasColumnType("int")
                         .HasColumnName("PasswordMinLength");
+
+                    b.Property<bool>("PasswordRequireLowercase")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("PasswordRequireLowercase");
 
                     b.Property<bool>("PasswordRequireNumber")
                         .HasColumnType("bit")
@@ -5065,6 +5272,12 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("datetime2")
                         .HasColumnName("AccountSetupTokenExpiry");
 
+                    b.Property<int>("AccountSetupTokenFailedAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("AccountSetupTokenFailedAttempts");
+
                     b.Property<string>("AccountSetupTokenHash")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)")
@@ -5221,6 +5434,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)")
                         .HasColumnName("PasswordHash");
+
+                    b.Property<DateTime?>("PasswordLastChanged")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("PasswordLastChanged");
 
                     b.Property<string>("PhoneNumber")
                         .HasMaxLength(20)

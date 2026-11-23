@@ -214,4 +214,16 @@ public partial class TenantRepository : Repository<Tenant, Guid>, ITenantReposit
             .Select(t => (Guid?)t.Id)
             .FirstOrDefaultAsync(ct);
     }
+
+    /// <inheritdoc />
+    public async Task<Tenant?> GetByIdWithSettingsReadOnlyAsync(
+        Guid id,
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTrackingIgnoreFilters()
+            .Include(t => t.Settings)
+            .Where(t => !t.IsDeleted && t.Id == id)
+            .FirstOrDefaultAsync(ct);
+    }
 }

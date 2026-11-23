@@ -172,4 +172,10 @@ public abstract partial class IdentityDbContext
 
     /// <summary>Gets the administrator delegation grants set.</summary>
     public DbSet<AdminDelegation> AdminDelegations => Set<AdminDelegation>();
+
+    /// <summary>Gets the salted password history records set.</summary>
+    public DbSet<PasswordHistory> PasswordHistories => Set<PasswordHistory>();
+
+    /// <summary>Gets the password reset and grant tokens set.</summary>
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
 }

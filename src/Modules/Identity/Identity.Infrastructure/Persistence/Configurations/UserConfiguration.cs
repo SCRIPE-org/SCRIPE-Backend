@@ -41,6 +41,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.IsAccountActivated).HasDefaultValue(true);
         builder.Property(u => u.MustChangePassword).HasDefaultValue(false);
         builder.Property(u => u.AccountSetupTokenHash).HasMaxLength(200);
+        builder.Property(u => u.AccountSetupTokenFailedAttempts).HasDefaultValue(0);
 
         builder.HasIndex(u => u.Username).IsUnique();
         builder.HasIndex(u => u.Email).IsUnique();

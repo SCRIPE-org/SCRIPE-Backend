@@ -66,6 +66,7 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
         });
         // Index for token lookup during account activation
         builder.HasIndex(a => a.AccountSetupTokenHash);
+        builder.Property(a => a.AccountSetupTokenFailedAttempts).HasDefaultValue(0);
         // Index for magic-link token lookup
         builder.HasIndex(a => a.MagicLinkTokenHash);
         // Index for magic-link password-reset token lookup
