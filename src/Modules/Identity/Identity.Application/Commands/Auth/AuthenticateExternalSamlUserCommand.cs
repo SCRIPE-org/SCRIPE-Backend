@@ -20,6 +20,11 @@ namespace Identity.Application.Commands.Auth;
 /// <param name="Purpose"><see cref="ExternalAuthPurposes.Login"/> or <see cref="ExternalAuthPurposes.Link"/>.</param>
 /// <param name="LinkAdminId">For link: the admin that receives the external identity (from the ticket).</param>
 /// <param name="LinkTenantId">For link: the tenant of that admin (from the ticket; <c>null</c> for platform admins).</param>
+/// <param name="StaySignedIn">Persistent session flag carried from the initiating SAML state ticket.</param>
+/// <param name="TargetTenantId">Optional target tenant identifier captured at initiation.</param>
+/// <param name="ReturnOrigin">Optional validated return origin captured at initiation.</param>
+/// <param name="ReturnPath">Optional sanitized relative return path captured at initiation.</param>
+/// <param name="TargetTenantCode">Optional target tenant code captured at initiation.</param>
 public sealed record AuthenticateExternalSamlUserCommand(
     Guid ProviderId,
     string Subject,
@@ -29,7 +34,12 @@ public sealed record AuthenticateExternalSamlUserCommand(
     bool MfaSatisfied = false,
     string Purpose = ExternalAuthPurposes.Login,
     Guid? LinkAdminId = null,
-    Guid? LinkTenantId = null
+    Guid? LinkTenantId = null,
+    bool StaySignedIn = false,
+    Guid? TargetTenantId = null,
+    string? ReturnOrigin = null,
+    string? ReturnPath = null,
+    string? TargetTenantCode = null
 ) : ICommand<SamlAuthResult>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse
 {
     /// <summary>Gets the idempotency key for this request.</summary>

@@ -34,9 +34,24 @@ public sealed class ExternalAuthStateTicket
 
     /// <summary>
     /// Free-form, non-security-relevant data the initiating controller wants back after the callback
-    /// (for example the SAML post-login frontend origin that was validated at initiation time).
+    /// (for example the SAML/OIDC post-login frontend origin that was validated at initiation time).
     /// </summary>
     public string? ReturnOrigin { get; set; }
+
+    /// <summary>Sanitized relative return path within <see cref="ReturnOrigin"/> (<c>GAP-04</c>).</summary>
+    public string? ReturnPath { get; set; }
+
+    /// <summary>Optional target tenant ID captured from the originating workspace.</summary>
+    public Guid? TargetTenantId { get; set; }
+
+    /// <summary>Optional target tenant code captured from the originating workspace.</summary>
+    public string? TargetTenantCode { get; set; }
+
+    /// <summary>Persistent session preference persisted across external IdP round-trip.</summary>
+    public bool StaySignedIn { get; set; }
+
+    /// <summary>Expected principal type (<c>admin</c> or <c>user</c>).</summary>
+    public string? ExpectedPrincipalType { get; set; }
 
     /// <summary>UTC creation timestamp.</summary>
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;

@@ -24,9 +24,10 @@ public sealed partial class ProcessOidcCallbackCommandHandler
     )
     {
         var tempToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var tokenHash = ExternalAuthTokenHash.Hash(tempToken);
 
         await _cache.SetAsync(
-            $"sso-login-selection:{tempToken}",
+            $"auth:ext-ws-select:{tokenHash}",
             new SsoTempLoginData
             {
                 Email = userInfo.Email ?? string.Empty,
@@ -38,6 +39,10 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 TrustIdpMfa = userInfo.TrustIdpMfa,
                 MfaSatisfied = userInfo.MfaSatisfied,
                 StaySignedIn = staySignedIn,
+                ReturnOrigin = userInfo.ReturnOrigin,
+                ReturnPath = userInfo.ReturnPath,
+                Protocol = userInfo.Protocol,
+                TargetTenantCode = userInfo.TargetTenantCode,
             },
             TimeSpan.FromMinutes(WorkspaceTicketMinutes),
             ct

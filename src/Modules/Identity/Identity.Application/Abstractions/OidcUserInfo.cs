@@ -70,4 +70,25 @@ public class OidcUserInfo
 
     /// <summary>Whether the IdP is enabled for end-user authentication (<c>IdentityProvider.EnabledForUsers</c>).</summary>
     public bool EnabledForUsers { get; init; } = true;
+
+    /// <summary>Validated origin to return to after central callback handoff.</summary>
+    public string? ReturnOrigin { get; init; }
+
+    /// <summary>Sanitized relative return path captured at initiation.</summary>
+    public string? ReturnPath { get; init; }
+
+    /// <summary>Optional target tenant identifier captured at initiation.</summary>
+    public Guid? TargetTenantId { get; init; }
+
+    /// <summary>Optional target tenant code captured at initiation.</summary>
+    public string? TargetTenantCode { get; init; }
+
+    /// <summary>Persistent session preference persisted in the state ticket.</summary>
+    public bool StaySignedIn { get; init; }
+
+    /// <summary>Expected principal type (<c>admin</c> or <c>user</c>).</summary>
+    public string? ExpectedPrincipalType { get; init; }
+
+    /// <summary>Federation protocol resolved from ticket (<c>oidc</c> or <c>oauth2</c>).</summary>
+    public string Protocol { get; init; } = "oidc";
 }

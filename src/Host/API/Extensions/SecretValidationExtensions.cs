@@ -331,6 +331,13 @@ public static class SecretValidationExtensions
             }
         }
 
+        CentralFederationSecretValidator.Validate(
+            builder.Environment,
+            config,
+            errors,
+            IsConfiguredInProductionAppSettings
+        );
+
         // ─── Throw if any issues ─────────────────────────────────────
         if (errors.Count > 0)
         {

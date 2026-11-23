@@ -62,7 +62,9 @@ public sealed partial class AdminAuthController
             new InitiateAdminExternalLoginLinkCommand(
                 request.IdentityProviderId,
                 request.RedirectUri,
-                defaultCallback
+                defaultCallback,
+                request.ReturnOrigin,
+                request.ReturnPath
             ),
             ct
         );

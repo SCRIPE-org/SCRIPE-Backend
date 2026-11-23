@@ -42,7 +42,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             source: TwoFactorSource,
             trustIdpMfa: provider.TrustIdpMfa,
             mfaSatisfied: request.MfaSatisfied,
-            staySignedIn: false,
+            staySignedIn: request.StaySignedIn,
             ipAddress: request.IpAddress,
             ct: ct
         );
@@ -81,7 +81,15 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             ExpiresAt: session.ExpiresAt,
             MustChangePassword: session.MustChangePassword,
             StaySignedIn: session.StaySignedIn,
-            RequireMfaEnrollment: session.RequireMfaEnrollment
+            RequireMfaEnrollment: session.RequireMfaEnrollment,
+            Email: email,
+            ProviderName: provider.Name,
+            ProviderKey: request.Subject,
+            IdentityProviderId: provider.Id.ToString("D"),
+            ReturnOrigin: request.ReturnOrigin,
+            ReturnPath: request.ReturnPath,
+            TargetTenantId: request.TargetTenantId,
+            TargetTenantCode: request.TargetTenantCode
         );
     }
 
@@ -152,7 +160,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             var issued = await _sessionIssuerService.IssueUserSessionAsync(
                 new UserSessionIssueRequest(
                     User: user,
-                    StaySignedIn: false,
+                    StaySignedIn: request.StaySignedIn,
                     IpAddress: request.IpAddress,
                     EnforceMfaChallenge: true,
                     TrustIdpMfa: provider.TrustIdpMfa,
@@ -186,7 +194,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                     EditionName: null,
                     Requires2FA: true,
                     TwoFactorPendingToken: tokens.TwoFactorPendingToken,
-                    ExpiresAt: DateTime.MinValue
+                    ExpiresAt: DateTime.MinValue,
+                    StaySignedIn: request.StaySignedIn
                 );
             }
 
@@ -219,7 +228,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             var pendingToken = await _twoFactorTickets.IssueForUserAsync(
                 user.Id,
                 TwoFactorSource,
-                staySignedIn: false,
+                staySignedIn: request.StaySignedIn,
                 ct
             );
             return new SamlAuthResult(
@@ -231,7 +240,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 EditionName: null,
                 Requires2FA: true,
                 TwoFactorPendingToken: pendingToken,
-                ExpiresAt: DateTime.MinValue
+                ExpiresAt: DateTime.MinValue,
+                StaySignedIn: request.StaySignedIn
             );
         }
 
@@ -267,7 +277,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             SubscriptionStatus: null,
             GracePhase: null,
             EditionName: null,
-            ExpiresAt: JwtExpiryHelper.ComputeAccessExpiresAtUtc(_jwtService, now)
+            ExpiresAt: JwtExpiryHelper.ComputeAccessExpiresAtUtc(_jwtService, now),
+            StaySignedIn: request.StaySignedIn
         );
     }
 

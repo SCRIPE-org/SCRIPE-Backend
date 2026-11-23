@@ -110,6 +110,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                     a.IsActive
                     && a.IsAccountActivated
                     && !a.IsDeleted
+                    && (!userInfo.TargetTenantId.HasValue || a.TenantId == userInfo.TargetTenantId.Value)
                     && (
                         a.Tenant == null
                         || (a.Tenant.IsActive && !a.Tenant.IsSuspended && !a.Tenant.IsDeleted)
@@ -184,7 +185,13 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         }
 
         var allMatchingAdmins = await _adminRepository.FindByEmailAcrossTenantsAsync(email, ct);
-        return allMatchingAdmins.Where(a => a.IsActive && a.IsAccountActivated).ToList();
+        return allMatchingAdmins
+            .Where(a =>
+                a.IsActive
+                && a.IsAccountActivated
+                && (!userInfo.TargetTenantId.HasValue || a.TenantId == userInfo.TargetTenantId.Value)
+            )
+            .ToList();
     }
 
     /// <summary>

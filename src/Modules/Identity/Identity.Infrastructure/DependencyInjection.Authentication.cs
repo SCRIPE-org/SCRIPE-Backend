@@ -31,6 +31,10 @@ public static partial class DependencyInjection
             Services.ExternalAuthStateStore
         >();
         services.AddSingleton<
+            Identity.Application.Abstractions.IExternalAuthHandoffStore,
+            Services.ExternalAuthHandoffStore
+        >();
+        services.AddSingleton<
             Identity.Application.Abstractions.ITwoFactorPendingTicketService,
             Services.TwoFactorPendingTicketService
         >();

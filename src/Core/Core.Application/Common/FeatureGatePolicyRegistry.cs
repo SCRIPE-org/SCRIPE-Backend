@@ -48,6 +48,7 @@ public static class FeatureGatePolicyRegistry
         "InitiateOidcChallengeCommand",
         "PrepareChangePlanCommand",
         "ProcessOidcCallbackCommand",
+        "RedeemExternalAuthHandoffCommand",
         "RefreshTokenCommand",
         "RegenerateBackupCodesCommand",
         "RegisterDeviceCommand",

@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
@@ -41,6 +42,9 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
     private readonly ILocalizer _l;
     private readonly ISessionIssuerService? _sessionIssuerService;
     private readonly IAuditService? _auditService;
+    private readonly ITenantDomainRepository? _tenantDomainRepository;
+    private readonly ICacheService? _cache;
+    private readonly IIdEncryptionService? _idEncryption;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AuthenticateExternalSamlUserCommandHandler"/> class.
@@ -57,7 +61,10 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         IIdentityProviderRepository idpRepository,
         ILocalizer localizer,
         ISessionIssuerService? sessionIssuerService = null,
-        IAuditService? auditService = null
+        IAuditService? auditService = null,
+        ITenantDomainRepository? tenantDomainRepository = null,
+        ICacheService? cache = null,
+        IIdEncryptionService? idEncryption = null
     )
     {
         _externalLoginRepository = externalLoginRepository;
@@ -72,6 +79,9 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         _l = localizer;
         _sessionIssuerService = sessionIssuerService;
         _auditService = auditService;
+        _tenantDomainRepository = tenantDomainRepository;
+        _cache = cache;
+        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -115,15 +125,39 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         Guid? userId = matchedLogin?.UserId;
         var needsLink = false;
 
+        if (provider.TenantId is null)
+        {
+            if (matchedLogin is null && email is null)
+                return NoLinkedAccount();
+
+            var globalResolution = await ResolveGlobalSamlAsync(
+                provider,
+                request,
+                email ?? string.Empty,
+                matchedLogin,
+                ct
+            );
+            if (globalResolution.ImmediateResult is not null)
+                return globalResolution.ImmediateResult;
+
+            if (globalResolution.Handled)
+            {
+                adminId = globalResolution.AdminId;
+                matchedLogin = globalResolution.MatchedLogin;
+                needsLink = globalResolution.NeedsLink;
+            }
+        }
+
         // 2. Signature-validated, tenant-scoped e-mail auto-link when no subject link exists yet.
-        if (matchedLogin is null)
+        if (matchedLogin is null && !adminId.HasValue)
         {
             if (email is null)
                 return NoLinkedAccount();
 
-            var existingAdmin = provider.EnabledForAdmins
-                ? await _adminRepository.GetByEmailAsync(email, provider.TenantId, ct)
-                : null;
+            var existingAdmin =
+                provider.EnabledForAdmins && provider.TenantId.HasValue
+                    ? await _adminRepository.GetByEmailAsync(email, provider.TenantId, ct)
+                    : null;
             if (existingAdmin is not null)
             {
                 var existingForAdmin = await FindAdminLoginAsync(existingAdmin.Id, provider, ct);

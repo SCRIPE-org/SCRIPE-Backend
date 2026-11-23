@@ -1,21 +1,23 @@
-using System.Security.Cryptography;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Options;
+using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
 /// Completes an SSO login for the workspace the user picked. The single-use ticket created by
-/// <see cref="ProcessOidcCallbackCommandHandler"/> binds the exact admin set, provider, subject and MFA facts; the
-/// selected tenant can only be one of those admins, the <c>(IdentityProviderId, ProviderKey)</c> link must exist, and
-/// the shared <see cref="IExternalAdminSessionService"/> applies lockout / suspension / hybrid MFA.
+/// <see cref="ProcessOidcCallbackCommandHandler"/> or <see cref="AuthenticateExternalSamlUserCommandHandler"/>
+/// binds the exact admin set, provider, subject and MFA facts; the selected tenant can only be one of
+/// those admins, and the shared <see cref="IExternalAdminSessionService"/> applies lockout / suspension / hybrid MFA.
 /// </summary>
-public sealed class CompleteOidcWorkspaceSelectionCommandHandler
+public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
     : IRequestHandler<CompleteOidcWorkspaceSelectionCommand, Result<OidcAuthResult>>
 {
     private readonly ICacheService _cache;
@@ -24,6 +26,10 @@ public sealed class CompleteOidcWorkspaceSelectionCommandHandler
     private readonly IExternalLoginRepository _externalLoginRepository;
     private readonly IExternalAdminSessionService _adminSessionService;
     private readonly ILocalizer _l;
+    private readonly ITenantDomainRepository? _tenantDomainRepository;
+    private readonly IIdentityUnitOfWork? _unitOfWork;
+    private readonly IExternalAuthHandoffStore? _handoffStore;
+    private readonly IOptions<CentralFederationOptions>? _federationOptions;
 
     /// <summary>
     /// Initializes a new instance of <see cref="CompleteOidcWorkspaceSelectionCommandHandler"/>.
@@ -34,7 +40,11 @@ public sealed class CompleteOidcWorkspaceSelectionCommandHandler
         IAdminRepository adminRepository,
         IExternalLoginRepository externalLoginRepository,
         IExternalAdminSessionService adminSessionService,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ITenantDomainRepository? tenantDomainRepository = null,
+        IIdentityUnitOfWork? unitOfWork = null,
+        IExternalAuthHandoffStore? handoffStore = null,
+        IOptions<CentralFederationOptions>? federationOptions = null
     )
     {
         _cache = cache;
@@ -43,17 +53,30 @@ public sealed class CompleteOidcWorkspaceSelectionCommandHandler
         _externalLoginRepository = externalLoginRepository;
         _adminSessionService = adminSessionService;
         _l = localizer;
+        _tenantDomainRepository = tenantDomainRepository;
+        _unitOfWork = unitOfWork;
+        _handoffStore = handoffStore;
+        _federationOptions = federationOptions;
     }
 
     /// <summary>
-    /// Completes OIDC authentication for the selected administrator workspace.
+    /// Completes external SSO authentication for the selected administrator workspace.
     /// </summary>
     public async Task<Result<OidcAuthResult>> Handle(
         CompleteOidcWorkspaceSelectionCommand request,
         CancellationToken ct
     )
     {
-        var cacheKey = $"sso-login-selection:{request.Token}";
+        if (string.IsNullOrWhiteSpace(request.Token))
+        {
+            return Result.Failure<OidcAuthResult>(
+                Error.Validation(ErrorCodes.ValidationFailed, _l["auth.sessionExpired"])
+            );
+        }
+
+        var tokenHash = ExternalAuthTokenHash.Hash(request.Token.Trim());
+        var cacheKey = $"auth:ext-ws-select:{tokenHash}";
+        var usedKey = $"auth:ext-ws-select-used:{tokenHash}";
         var loginData = await _cache.GetAsync<SsoTempLoginData>(cacheKey, ct);
         if (
             loginData is null
@@ -66,8 +89,6 @@ public sealed class CompleteOidcWorkspaceSelectionCommandHandler
             );
         }
 
-        // An empty TenantId is the Platform workspace (the picker sends "" for it). A NON-empty value that fails to
-        // decrypt is a tampered/invalid request and must never degrade into the Platform Admin workspace.
         Guid? targetTenantId = null;
         if (!string.IsNullOrWhiteSpace(request.TenantId))
         {
@@ -85,7 +106,14 @@ public sealed class CompleteOidcWorkspaceSelectionCommandHandler
 
         var offered = await _adminRepository.GetByIdsWithTenantAsync(loginData.AdminIds, ct);
         var chosen = offered.FirstOrDefault(a =>
-            a.IsActive && a.IsAccountActivated && a.TenantId == targetTenantId
+            a.IsActive
+            && a.IsAccountActivated
+            && !a.IsDeleted
+            && a.TenantId == targetTenantId
+            && (
+                a.Tenant is null
+                || (a.Tenant.IsActive && !a.Tenant.IsSuspended && !a.Tenant.IsDeleted)
+            )
         );
         if (chosen is null)
         {
@@ -100,10 +128,16 @@ public sealed class CompleteOidcWorkspaceSelectionCommandHandler
             loginData.ProviderName,
             ct
         );
-        if (
-            link is null
-            || !string.Equals(link.ProviderKey, loginData.ProviderKey, StringComparison.Ordinal)
-        )
+        if (link is not null)
+        {
+            if (!string.Equals(link.ProviderKey, loginData.ProviderKey, StringComparison.Ordinal))
+            {
+                return Result.Failure<OidcAuthResult>(
+                    Error.Validation(ErrorCodes.ValidationFailed, _l["sso.subjectMismatch"])
+                );
+            }
+        }
+        else if (!await CanAutoLinkSelectedWorkspaceAsync(chosen, loginData, ct))
         {
             return Result.Failure<OidcAuthResult>(
                 Error.Validation(ErrorCodes.ValidationFailed, _l["sso.subjectMismatch"])
@@ -112,7 +146,7 @@ public sealed class CompleteOidcWorkspaceSelectionCommandHandler
 
         // Single use: exactly one concurrent redemption wins, replays fail.
         var claimed = await _cache.TryAddAsync(
-            $"sso-login-selection-used:{request.Token}",
+            usedKey,
             new RedeemedMarker(),
             TimeSpan.FromMinutes(15),
             ct
@@ -125,16 +159,43 @@ public sealed class CompleteOidcWorkspaceSelectionCommandHandler
             );
         }
 
-        await _externalLoginRepository.MarkUsedAsync(
-            link.Id,
-            loginData.IdentityProviderId,
-            DateTime.UtcNow,
-            ct
-        );
+        if (link is not null)
+        {
+            await _externalLoginRepository.MarkUsedAsync(
+                link.Id,
+                loginData.IdentityProviderId,
+                DateTime.UtcNow,
+                ct
+            );
+        }
+        else
+        {
+            await _externalLoginRepository.AddAsync(
+                new ExternalLogin
+                {
+                    Id = Guid.NewGuid(),
+                    IdentityProviderId = loginData.IdentityProviderId,
+                    ProviderName = loginData.ProviderName,
+                    ProviderKey = loginData.ProviderKey,
+                    Email = loginData.Email,
+                    AdminId = chosen.Id,
+                    LinkedAt = DateTime.UtcNow,
+                    LastUsedAt = DateTime.UtcNow,
+                },
+                ct
+            );
+            if (_unitOfWork is not null)
+                await _unitOfWork.SaveChangesAsync(ct);
+        }
+
+        var protocol = string.IsNullOrWhiteSpace(loginData.Protocol) ? "oidc" : loginData.Protocol;
+        var source = string.Equals(protocol, "saml", StringComparison.OrdinalIgnoreCase)
+            ? "saml"
+            : "oidc";
 
         var outcome = await _adminSessionService.CompleteLoginAsync(
             chosen.Id,
-            source: "oidc",
+            source: source,
             trustIdpMfa: loginData.TrustIdpMfa,
             mfaSatisfied: loginData.MfaSatisfied,
             staySignedIn: loginData.StaySignedIn,
@@ -144,15 +205,31 @@ public sealed class CompleteOidcWorkspaceSelectionCommandHandler
         if (!outcome.IsSuccess)
             return Result.Failure<OidcAuthResult>(outcome.Error);
 
-        return OidcAuthResult.FromExternalLogin(
+        var baseResult = OidcAuthResult.FromExternalLogin(
             outcome.Value,
             loginData.ProviderName,
             loginData.Email
         );
-    }
+        var sanitizedPath = ReturnPathSanitizer.Sanitize(loginData.ReturnPath);
+        var issuedHandoff = await TryCreateHandoffAsync(
+            chosen,
+            loginData,
+            baseResult,
+            protocol,
+            sanitizedPath,
+            ct
+        );
 
-    private sealed class RedeemedMarker
-    {
-        public bool Used { get; set; } = true;
+        return baseResult with
+        {
+            ProviderKey = loginData.ProviderKey,
+            IdentityProviderId = loginData.ProviderId,
+            ReturnOrigin = loginData.ReturnOrigin,
+            ReturnPath = sanitizedPath,
+            TargetTenantId = chosen.TenantId,
+            TargetTenantCode = chosen.Tenant?.Code ?? loginData.TargetTenantCode,
+            HandoffCode = issuedHandoff?.Code,
+            HandoffState = issuedHandoff?.State,
+        };
     }
 }

@@ -82,28 +82,54 @@ public sealed partial class ProcessOidcCallbackCommandHandler
     {
         try
         {
-            var providerIdGuid = _idEncryption.TryDecrypt(request.ProviderId);
-            if (providerIdGuid is null)
+            OidcUserInfo userInfo;
+            string effectiveProviderId;
+
+            if (request.CentralStateOnly)
             {
-                return Result.Failure<OidcAuthResult>(
-                    Error.Validation(
-                        ErrorCodes.InvalidId,
-                        _l["entity.invalidId", new { entity = _l.Entity("identityProvider") }]
-                    )
+                userInfo = await _oidcClientService.HandleCentralCallbackAsync(
+                    request.Code,
+                    request.State,
+                    ct
                 );
+                effectiveProviderId = _idEncryption.Encrypt(userInfo.IdentityProviderId);
+            }
+            else
+            {
+                var providerIdGuid = _idEncryption.TryDecrypt(request.ProviderId);
+                if (providerIdGuid is null)
+                {
+                    return Result.Failure<OidcAuthResult>(
+                        Error.Validation(
+                            ErrorCodes.InvalidId,
+                            _l["entity.invalidId", new { entity = _l.Entity("identityProvider") }]
+                        )
+                    );
+                }
+
+                // Consumes the single-use server-side state ticket and verifies nonce / PKCE / redirect URI.
+                userInfo = await _oidcClientService.HandleCallbackAsync(
+                    providerIdGuid.Value,
+                    request.Code,
+                    request.State,
+                    request.CallbackUrl,
+                    ct
+                );
+                effectiveProviderId = request.ProviderId;
             }
 
-            // Consumes the single-use server-side state ticket and verifies nonce / PKCE / redirect URI.
-            var userInfo = await _oidcClientService.HandleCallbackAsync(
-                providerIdGuid.Value,
-                request.Code,
-                request.State,
-                request.CallbackUrl,
-                ct
-            );
+            var effectiveRequest = request with
+            {
+                ProviderId = effectiveProviderId,
+                StaySignedIn = request.StaySignedIn || userInfo.StaySignedIn,
+            };
 
+            Result<OidcAuthResult> result;
             if (userInfo.Purpose == ExternalAuthPurposes.Link)
-                return await LinkExternalIdentityAsync(userInfo, ct);
+            {
+                result = await LinkExternalIdentityAsync(userInfo, ct);
+                return AttachTicketMetadata(result, userInfo, effectiveProviderId);
+            }
 
             if (!userInfo.EnabledForAdmins && !userInfo.EnabledForUsers)
             {
@@ -115,7 +141,10 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             // (IdentityProviderId, ProviderKey) first — the stable IdP subject, never the email.
             var linkedLogins = await FindLinkedLoginsAsync(userInfo, ct);
             if (linkedLogins.Count > 0)
-                return await SignInExistingLoginsAsync(linkedLogins, userInfo, request, ct);
+            {
+                result = await SignInExistingLoginsAsync(linkedLogins, userInfo, effectiveRequest, ct);
+                return AttachTicketMetadata(result, userInfo, effectiveProviderId);
+            }
 
             var noLinkedAccount = new OidcAuthResult(
                 RequiresWorkspaceSelection: false,
@@ -124,7 +153,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 Email: userInfo.Email,
                 Name: userInfo.Name,
                 ProviderKey: userInfo.Subject,
-                IdentityProviderId: request.ProviderId
+                IdentityProviderId: effectiveProviderId
             );
 
             if (string.IsNullOrEmpty(userInfo.Email))
@@ -136,7 +165,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
 
             // An unverified email proves nothing about mailbox ownership: never auto-link on it.
             if (!userInfo.EmailVerified)
-                return noLinkedAccount;
+                return AttachTicketMetadata(noLinkedAccount, userInfo, effectiveProviderId);
 
             var activeAdmins = userInfo.EnabledForAdmins
                 ? await ResolveActiveAdminsAsync(userInfo, ct)
@@ -147,44 +176,44 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 if (ensured is not null)
                     return Result.Failure<OidcAuthResult>(ensured);
 
-                if (activeAdmins.Count > 1)
-                {
-                    return await CreateWorkspaceSelectionResultAsync(
-                        activeAdmins,
-                        userInfo,
-                        request.ProviderId,
-                        request.StaySignedIn,
-                        ct
-                    );
-                }
-
-                return await CompleteAdminLoginAsync(
-                    activeAdmins[0].Id,
-                    userInfo,
-                    request.StaySignedIn,
-                    request.IpAddress,
-                    ct
-                );
+                result =
+                    activeAdmins.Count > 1
+                        ? await CreateWorkspaceSelectionResultAsync(
+                            activeAdmins,
+                            userInfo,
+                            effectiveProviderId,
+                            effectiveRequest.StaySignedIn,
+                            ct
+                        )
+                        : await CompleteAdminLoginAsync(
+                            activeAdmins[0].Id,
+                            userInfo,
+                            effectiveRequest.StaySignedIn,
+                            effectiveRequest.IpAddress,
+                            ct
+                        );
+                return AttachTicketMetadata(result, userInfo, effectiveProviderId);
             }
 
             if (!userInfo.EnabledForUsers)
-                return noLinkedAccount;
+                return AttachTicketMetadata(noLinkedAccount, userInfo, effectiveProviderId);
 
             var autoLink = await FindOrAutoLinkUserAsync(userInfo, ct);
             if (autoLink.Failure is not null)
                 return Result.Failure<OidcAuthResult>(autoLink.Failure);
             if (autoLink.Login?.UserId is { } userId)
             {
-                return await IssueUserTokensAsync(
+                result = await IssueUserTokensAsync(
                     userId,
                     userInfo,
-                    request.StaySignedIn,
-                    request.IpAddress,
+                    effectiveRequest.StaySignedIn,
+                    effectiveRequest.IpAddress,
                     ct
                 );
+                return AttachTicketMetadata(result, userInfo, effectiveProviderId);
             }
 
-            return noLinkedAccount;
+            return AttachTicketMetadata(noLinkedAccount, userInfo, effectiveProviderId);
         }
         catch (InvalidOperationException ex)
         {
@@ -192,5 +221,27 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 Error.Validation(ErrorCodes.ValidationFailed, ex.Message)
             );
         }
+    }
+
+    private static Result<OidcAuthResult> AttachTicketMetadata(
+        Result<OidcAuthResult> result,
+        OidcUserInfo userInfo,
+        string encryptedProviderId
+    )
+    {
+        if (result.IsFailure)
+            return result;
+
+        var val = result.Value;
+        return val with
+        {
+            ProviderKey = val.ProviderKey ?? userInfo.Subject,
+            IdentityProviderId = val.IdentityProviderId ?? encryptedProviderId,
+            ReturnOrigin = val.ReturnOrigin ?? userInfo.ReturnOrigin,
+            ReturnPath = val.ReturnPath ?? userInfo.ReturnPath,
+            TargetTenantId = val.TargetTenantId ?? userInfo.TargetTenantId,
+            TargetTenantCode = val.TargetTenantCode ?? userInfo.TargetTenantCode,
+            ExpectedLinkAdminId = val.ExpectedLinkAdminId ?? userInfo.LinkAdminId,
+        };
     }
 }

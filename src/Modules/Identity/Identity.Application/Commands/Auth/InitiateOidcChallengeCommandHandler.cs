@@ -46,11 +46,31 @@ public sealed class InitiateOidcChallengeCommandHandler
                 );
             }
 
-            var result = await _oidcClientService.CreateChallengeAsync(
-                providerIdGuid.Value,
-                request.CallbackUrl,
-                ct: ct
-            );
+            var hasContext =
+                !string.IsNullOrWhiteSpace(request.ReturnOrigin)
+                || !string.IsNullOrWhiteSpace(request.ReturnPath)
+                || !string.IsNullOrWhiteSpace(request.TargetTenantId)
+                || !string.IsNullOrWhiteSpace(request.TargetTenantCode)
+                || request.StaySignedIn;
+
+            var result = hasContext
+                ? await _oidcClientService.CreateChallengeWithContextAsync(
+                    providerIdGuid.Value,
+                    request.CallbackUrl,
+                    new ExternalLoginInitiationContext(
+                        request.ReturnOrigin,
+                        request.ReturnPath,
+                        request.TargetTenantId,
+                        request.TargetTenantCode,
+                        request.StaySignedIn
+                    ),
+                    ct: ct
+                )
+                : await _oidcClientService.CreateChallengeAsync(
+                    providerIdGuid.Value,
+                    request.CallbackUrl,
+                    ct: ct
+                );
 
             return new OidcChallengeResultDto(
                 AuthorizationUrl: result.AuthorizationUrl,

@@ -51,8 +51,20 @@ public sealed class SamlProtocolServicesTests
     private static string ExportPfxBase64(X509Certificate2 cert, string password) =>
         Convert.ToBase64String(cert.Export(X509ContentType.Pfx, password));
 
-    private static IConfiguration BuildConfig(Dictionary<string, string?>? values = null) =>
-        new ConfigurationBuilder().AddInMemoryCollection(values ?? []).Build();
+    private static IConfiguration BuildConfig(Dictionary<string, string?>? values = null)
+    {
+        var merged = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Saml:SpBaseUrl"] = $"https://{SpHost}",
+            ["Saml:IdpEntityId"] = $"https://{SpHost}/api/v1/auth/saml/metadata",
+        };
+        if (values is not null)
+        {
+            foreach (var (key, value) in values)
+                merged[key] = value;
+        }
+        return new ConfigurationBuilder().AddInMemoryCollection(merged).Build();
+    }
 
     private static IHostEnvironment BuildEnv(string environmentName)
     {

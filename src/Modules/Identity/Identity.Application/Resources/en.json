@@ -28,6 +28,9 @@
     "invalidTenantId": "Invalid tenant identifier.",
     "invalidOtp": "Invalid or expired verification code.",
     "impersonationWriteForbidden": "Personal preferences and pinned workspaces cannot be modified while impersonating another administrator.",
+    "ssoHandoffInvalid": "This sign-in continuation ticket is invalid or has expired. Please try signing in again.",
+    "ssoHandoffStateMismatch": "Sign-in handoff verification failed due to a mismatched security state.",
+    "ssoHandoffDisabled": "Central sign-in handoff is not enabled on this server.",
     "magicLink": {
       "invalidOrExpired": "This sign-in link is invalid or has expired."
     }

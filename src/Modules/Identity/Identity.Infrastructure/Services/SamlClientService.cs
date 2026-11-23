@@ -36,6 +36,7 @@ public partial class SamlClientService : ISamlClientService
     private readonly IConfiguration _configuration;
     private readonly ILogger<SamlClientService> _logger;
     private readonly bool _allowHttpSsoUrls;
+    private readonly bool _allowRequestHostFallback;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SamlClientService"/> class.
@@ -64,6 +65,9 @@ public partial class SamlClientService : ISamlClientService
         _allowHttpSsoUrls =
             (probeOptions?.AllowPrivateNetworks ?? false)
             || (hostEnvironment?.IsDevelopment() ?? false);
+        _allowRequestHostFallback =
+            (hostEnvironment?.IsDevelopment() ?? false)
+            || (hostEnvironment?.IsEnvironment("Testing") ?? false);
     }
 
     /// <inheritdoc />
@@ -78,6 +82,7 @@ public partial class SamlClientService : ISamlClientService
             linkAdminId: null,
             linkTenantId: null,
             redirectUri,
+            context: null,
             ct
         );
 
@@ -108,6 +113,7 @@ public partial class SamlClientService : ISamlClientService
             linkAdminId,
             linkTenantId,
             redirectUri,
+            context: null,
             ct
         );
     }
@@ -229,67 +235,5 @@ public partial class SamlClientService : ISamlClientService
             );
             return SamlAssertionResult.Failure("saml_invalid_response", ticket, providerFallback);
         }
-    }
-
-    private async Task<Result<string>> CreateRequestUrlAsync(
-        Guid providerId,
-        string purpose,
-        Guid? linkAdminId,
-        Guid? linkTenantId,
-        string? redirectUri,
-        CancellationToken ct
-    )
-    {
-        var httpContext = _httpContextAccessor.HttpContext;
-        if (httpContext is null)
-        {
-            return Result.Failure<string>(
-                Error.Problem("A HTTP request context is required to create a SAML request.")
-            );
-        }
-
-        var provider = await _idpRepository.GetByIdAsync(providerId, ct);
-        if (provider is null || !provider.IsActive)
-        {
-            return Result.Failure<string>(
-                Error.NotFound(
-                    "SAML_PROVIDER_NOT_FOUND",
-                    "Identity provider not found or inactive."
-                )
-            );
-        }
-
-        var configResult = BuildConfiguration(
-            provider,
-            httpContext.Request,
-            forAcsValidation: false
-        );
-        if (!configResult.IsSuccess)
-            return Result.Failure<string>(configResult.Error);
-
-        var spUrls = ResolveSpUrls(httpContext.Request, provider.Id);
-        var saml2AuthnRequest = new Saml2AuthnRequest(configResult.Value)
-        {
-            AssertionConsumerServiceUrl = new Uri(spUrls.AcsUrl),
-        };
-
-        var ticket = new ExternalAuthStateTicket
-        {
-            Protocol = SamlProtocol,
-            IdentityProviderId = provider.Id,
-            Purpose = purpose,
-            // The AuthnRequest id: the IdP response must echo it in InResponseTo.
-            Nonce = saml2AuthnRequest.IdAsString,
-            RedirectUri = spUrls.AcsUrl,
-            LinkAdminId = linkAdminId,
-            LinkTenantId = linkTenantId,
-            ReturnOrigin = await ResolveReturnOriginAsync(provider, redirectUri, ct),
-        };
-        var relayState = await _stateStore.CreateAsync(ticket, ct);
-
-        var binding = new Saml2RedirectBinding { RelayState = relayState };
-        binding.Bind(saml2AuthnRequest);
-
-        return Result.Success(binding.RedirectLocation.AbsoluteUri);
     }
 }

@@ -31,9 +31,10 @@ public sealed partial class SamlServerController
             if (string.IsNullOrEmpty(samlRequestValue))
                 return this.BadRequestError("Invalid SAML Request: Missing SAMLRequest");
 
-            var handle = Guid.NewGuid().ToString("N");
+            var handle = Identity.Application.Abstractions.ExternalAuthTokenHash.NewToken();
+            var hash = Identity.Application.Abstractions.ExternalAuthTokenHash.Hash(handle);
             await _cache.SetAsync(
-                ResumeKeyPrefix + handle,
+                ResumeKeyPrefix + hash,
                 new SamlPendingSsoRequest
                 {
                     SamlRequest = samlRequestValue,

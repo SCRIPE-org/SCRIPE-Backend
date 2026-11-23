@@ -1,8 +1,11 @@
 using Core.Application.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Options;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Identity.Infrastructure.Services;
 
@@ -27,6 +30,9 @@ public sealed partial class OidcClientService : IOidcClientService
     private readonly IExternalRedirectUriValidator _redirectUriValidator;
     private readonly ILogger<OidcClientService> _logger;
     private readonly bool _allowPrivateNetworks;
+    private readonly IOptions<CentralFederationOptions>? _federationOptions;
+    private readonly ITenantUrlResolver? _tenantUrlResolver;
+    private readonly IConfiguration? _configuration;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="OidcClientService"/> class.
@@ -38,7 +44,10 @@ public sealed partial class OidcClientService : IOidcClientService
         IExternalAuthStateStore stateStore,
         IExternalRedirectUriValidator redirectUriValidator,
         ILogger<OidcClientService> logger,
-        IdpConnectionProbeOptions? probeOptions = null
+        IdpConnectionProbeOptions? probeOptions = null,
+        IOptions<CentralFederationOptions>? federationOptions = null,
+        ITenantUrlResolver? tenantUrlResolver = null,
+        IConfiguration? configuration = null
     )
     {
         _idpRepository = idpRepository;
@@ -48,98 +57,29 @@ public sealed partial class OidcClientService : IOidcClientService
         _redirectUriValidator = redirectUriValidator;
         _logger = logger;
         _allowPrivateNetworks = probeOptions?.AllowPrivateNetworks ?? false;
+        _federationOptions = federationOptions;
+        _tenantUrlResolver = tenantUrlResolver;
+        _configuration = configuration;
     }
 
     /// <inheritdoc />
-    public async Task<OidcChallengeResult> CreateChallengeAsync(
+    public Task<OidcChallengeResult> CreateChallengeAsync(
         Guid identityProviderId,
         string callbackUrl,
         string purpose = ExternalAuthPurposes.Login,
         Guid? linkAdminId = null,
         Guid? linkTenantId = null,
         CancellationToken ct = default
-    )
-    {
-        if (!ExternalAuthPurposes.IsValid(purpose))
-            throw new InvalidOperationException("Unsupported SSO purpose");
-        if (purpose == ExternalAuthPurposes.Link && linkAdminId is null)
-            throw new InvalidOperationException("An account link requires the target admin");
-        if (
-            purpose == ExternalAuthPurposes.Login
-            && (linkAdminId is not null || linkTenantId is not null)
-        )
-            throw new InvalidOperationException("A login challenge cannot carry a link target");
-
-        var idp = await LoadAndValidateProviderAsync(identityProviderId, ct);
-        var protocol = ResolveProtocol(idp);
-        var endpoints = await ResolveEndpointsAsync(idp, protocol, ct);
-
-        // A provider that pins its own registered redirect URI is authoritative; otherwise the caller-supplied
-        // URI must belong to the platform / tenant origin allow-list (no open redirect, no code exfiltration).
-        var redirectUri = idp.RedirectUri;
-        if (string.IsNullOrWhiteSpace(redirectUri))
-        {
-            if (!await _redirectUriValidator.IsAllowedAsync(callbackUrl, ct))
-                throw new InvalidOperationException("Redirect URI is not allowed");
-            redirectUri = callbackUrl;
-        }
-
-        var codeVerifier = GenerateCodeVerifier();
-        var nonce = protocol == ProtocolOidc ? GenerateCodeVerifier() : null;
-
-        var state = await _stateStore.CreateAsync(
-            new ExternalAuthStateTicket
-            {
-                Protocol = protocol,
-                IdentityProviderId = identityProviderId,
-                Purpose = purpose,
-                Nonce = nonce,
-                CodeVerifier = codeVerifier,
-                RedirectUri = redirectUri,
-                LinkAdminId = linkAdminId,
-                LinkTenantId = linkTenantId,
-            },
-            ct
-        );
-
-        var queryParameters = new Dictionary<string, string?>
-        {
-            ["client_id"] = idp.ClientId,
-            ["response_type"] = "code",
-            ["redirect_uri"] = redirectUri,
-            ["state"] = state,
-            ["code_challenge"] = GenerateCodeChallenge(codeVerifier),
-            ["code_challenge_method"] = "S256",
-        };
-
-        var scopes = string.IsNullOrWhiteSpace(idp.Scopes)
-            ? (protocol == ProtocolOidc ? "openid profile email" : null)
-            : idp.Scopes;
-        if (scopes is not null)
-            queryParameters["scope"] = scopes;
-        if (nonce is not null)
-            queryParameters["nonce"] = nonce;
-
-        var authUrl = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
-            endpoints.AuthorizationEndpoint,
-            queryParameters
-        );
-
-        _logger.LogInformation(
-            "Created {Protocol} {Purpose} challenge for provider {ProviderId} ({ProviderName})",
-            protocol,
-            purpose,
+    ) =>
+        CreateChallengeWithContextAsync(
             identityProviderId,
-            idp.Name
+            callbackUrl,
+            context: null,
+            purpose: purpose,
+            linkAdminId: linkAdminId,
+            linkTenantId: linkTenantId,
+            ct: ct
         );
-
-        return new OidcChallengeResult
-        {
-            AuthorizationUrl = authUrl,
-            CodeVerifier = codeVerifier,
-            State = state,
-        };
-    }
 
     /// <inheritdoc />
     public async Task<OidcUserInfo> HandleCallbackAsync(
@@ -172,54 +112,14 @@ public sealed partial class OidcClientService : IOidcClientService
                 "Redirect URI does not match the one used at challenge time"
             );
 
-        var endpoints = await ResolveEndpointsAsync(idp, protocol, ct);
-        var tokenResult = await ExchangeAuthorizationCodeAsync(
+        return await CompleteCallbackWithTicketAsync(
             idp,
-            endpoints,
+            protocol,
+            ticket,
             authorizationCode,
             redirectUri,
-            ticket.CodeVerifier
-                ?? throw new InvalidOperationException("SSO state is missing its PKCE verifier"),
             ct
         );
-
-        var claimMapping = ParseClaimMapping(idp.ClaimMappingJson);
-        var identity =
-            protocol == ProtocolOidc
-                ? await ResolveOidcIdentityAsync(
-                    idp,
-                    endpoints,
-                    tokenResult,
-                    ticket,
-                    claimMapping,
-                    ct
-                )
-                : await ResolveOAuth2IdentityAsync(idp, endpoints, tokenResult, claimMapping, ct);
-
-        _logger.LogInformation(
-            "{Protocol} callback successful for provider {ProviderId}, purpose {Purpose}",
-            protocol,
-            identityProviderId,
-            ticket.Purpose
-        );
-
-        return new OidcUserInfo
-        {
-            Subject = identity.Subject,
-            Email = identity.Email,
-            EmailVerified = identity.EmailVerified,
-            MfaSatisfied = identity.MfaSatisfied,
-            Name = identity.Name,
-            ProviderName = idp.Slug,
-            IdentityProviderId = identityProviderId,
-            TenantId = idp.TenantId,
-            TrustIdpMfa = idp.TrustIdpMfa,
-            EnabledForAdmins = idp.EnabledForAdmins,
-            EnabledForUsers = idp.EnabledForUsers,
-            Purpose = ticket.Purpose,
-            LinkAdminId = ticket.LinkAdminId,
-            LinkTenantId = ticket.LinkTenantId,
-        };
     }
 
     private async Task<IdentityProvider> LoadAndValidateProviderAsync(

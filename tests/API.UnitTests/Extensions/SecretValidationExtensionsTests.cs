@@ -30,6 +30,8 @@ public sealed class SecretValidationExtensionsTests
                 ["Security:InternalApiKey"] = "unit-test-internal-api-key-with-at-least-32-chars",
                 ["Verification:VerifierKey"] = verifierKey,
                 ["Email:Mode"] = "Dev",
+                ["Saml:SpBaseUrl"] = "https://api.scripe.org",
+                ["Saml:IdpEntityId"] = "https://api.scripe.org/api/v1/auth/saml/metadata",
             }
         );
         return builder;

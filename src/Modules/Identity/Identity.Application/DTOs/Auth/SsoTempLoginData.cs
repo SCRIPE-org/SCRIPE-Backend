@@ -31,4 +31,22 @@ public class SsoTempLoginData
 
     /// <summary>Gets or sets whether the resulting session should persist.</summary>
     public bool StaySignedIn { get; set; }
+
+    /// <summary>Gets or sets the validated return origin captured at initiation.</summary>
+    public string? ReturnOrigin { get; set; }
+
+    /// <summary>Gets or sets the sanitized relative return path captured at initiation.</summary>
+    public string? ReturnPath { get; set; }
+
+    /// <summary>Gets or sets the protocol (<c>oidc</c>, <c>oauth2</c>, or <c>saml</c>).</summary>
+    public string? Protocol { get; set; }
+
+    /// <summary>Gets or sets an optional pre-resolved target tenant code.</summary>
+    public string? TargetTenantCode { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether verified-domain auto-linking is authorized upon workspace choice
+    /// (used exclusively by Global SAML cross-tenant verified-domain matching).
+    /// </summary>
+    public bool AllowVerifiedDomainAutoLink { get; set; }
 }

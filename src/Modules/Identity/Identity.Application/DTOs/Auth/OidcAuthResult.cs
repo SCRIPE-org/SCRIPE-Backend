@@ -25,7 +25,14 @@ public sealed record OidcAuthResult(
     bool StaySignedIn = false,
     bool MustChangePassword = false,
     bool Linked = false,
-    bool RequireMfaEnrollment = false
+    bool RequireMfaEnrollment = false,
+    string? ReturnOrigin = null,
+    string? ReturnPath = null,
+    Guid? TargetTenantId = null,
+    string? TargetTenantCode = null,
+    Guid? ExpectedLinkAdminId = null,
+    string? HandoffCode = null,
+    string? HandoffState = null
 )
 {
     /// <summary>

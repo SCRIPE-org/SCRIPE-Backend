@@ -10,13 +10,14 @@ namespace Identity.Application.Commands.Auth;
 /// Contains fields such as ProviderId, Code, CodeVerifier, State, CallbackUrl, and IpAddress.
 /// </summary>
 public sealed record ProcessOidcCallbackCommand(
-    string ProviderId, // Encrypted
+    string ProviderId, // Encrypted (empty when CentralStateOnly is true)
     string Code,
     string? CodeVerifier, // Legacy/informational: the PKCE verifier now lives in the server-side state ticket
     string State,
     string CallbackUrl,
     string? IpAddress,
-    bool StaySignedIn = false
+    bool StaySignedIn = false,
+    bool CentralStateOnly = false
 ) : ICommand<OidcAuthResult>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse
 {
     /// <summary>Gets the idempotency key for this request.</summary>

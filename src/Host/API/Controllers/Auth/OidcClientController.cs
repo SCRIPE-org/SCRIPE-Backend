@@ -1,12 +1,16 @@
 using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
+using Core.Application.Settings;
 using Core.Infrastructure.Architecture;
-using Identity.Application.Commands.Auth;
-using Identity.Application.Queries.IdentityProvider;
+using global::Identity.Application.Abstractions;
+using global::Identity.Application.Commands.Auth;
+using global::Identity.Application.Options;
+using global::Identity.Application.Queries.IdentityProvider;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 
 namespace API.Controllers;
 
@@ -20,16 +24,36 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/auth/oidc")]
 [BelongsToModule("Auth")]
 [EnableRateLimiting("Login")]
-public sealed class OidcClientController : ControllerBase
+public sealed partial class OidcClientController : ControllerBase
 {
     private readonly ISender _mediator;
+    private readonly IOptions<CentralFederationOptions>? _federationOptions;
+    private readonly IOptions<TenancySettings>? _tenancySettings;
+    private readonly IExternalAuthStateStore? _stateStore;
+    private readonly IExternalAuthHandoffStore? _handoffStore;
+    private readonly IExternalRedirectUriValidator? _redirectUriValidator;
+    private readonly IConfiguration? _configuration;
 
     /// <summary>
     /// Initializes a new instance of <see cref="OidcClientController"/>.
     /// </summary>
-    public OidcClientController(ISender mediator)
+    public OidcClientController(
+        ISender mediator,
+        IOptions<CentralFederationOptions>? federationOptions = null,
+        IOptions<TenancySettings>? tenancySettings = null,
+        IExternalAuthStateStore? stateStore = null,
+        IExternalAuthHandoffStore? handoffStore = null,
+        IExternalRedirectUriValidator? redirectUriValidator = null,
+        IConfiguration? configuration = null
+    )
     {
         _mediator = mediator;
+        _federationOptions = federationOptions;
+        _tenancySettings = tenancySettings;
+        _stateStore = stateStore;
+        _handoffStore = handoffStore;
+        _redirectUriValidator = redirectUriValidator;
+        _configuration = configuration;
     }
 
     /// <summary>
@@ -96,15 +120,53 @@ public sealed class OidcClientController : ControllerBase
         CancellationToken ct
     )
     {
-        var callbackUrl =
-            request.RedirectUri ?? $"{Request.Scheme}://{Request.Host}/api/v1/auth/oidc/callback";
+        var useCentral = _federationOptions?.Value.IsCentralOidcCallbackActive ?? false;
+        var apiBase = _configuration?["Saml:SpBaseUrl"]?.Trim().TrimEnd('/');
+        var canonicalCallback = !string.IsNullOrEmpty(apiBase)
+            ? $"{apiBase}/api/v1/auth/oidc/callback"
+            : $"{Request.Scheme}://{Request.Host}/api/v1/auth/oidc/callback";
+
+        var callbackUrl = useCentral
+            ? canonicalCallback
+            : (request.RedirectUri ?? $"{Request.Scheme}://{Request.Host}/api/v1/auth/oidc/callback");
+
+        var returnOrigin = request.ReturnOrigin;
+        if (
+            useCentral
+            && string.IsNullOrWhiteSpace(returnOrigin)
+            && !string.IsNullOrWhiteSpace(request.RedirectUri)
+            && Uri.TryCreate(request.RedirectUri, UriKind.Absolute, out var redirectUri)
+        )
+        {
+            returnOrigin = redirectUri.GetLeftPart(UriPartial.Authority);
+        }
 
         var result = await _mediator.Send(
-            new InitiateOidcChallengeCommand(request.ProviderId, callbackUrl),
+            new InitiateOidcChallengeCommand(
+                request.ProviderId,
+                callbackUrl,
+                returnOrigin,
+                request.ReturnPath,
+                request.TargetTenantId,
+                request.TargetTenantCode,
+                request.StaySignedIn
+            ),
             ct
         );
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
+
+        if (useCentral || result.Value.CodeVerifier is null)
+        {
+            return this.ToIdempotentOkResult(
+                result,
+                new
+                {
+                    authorizationUrl = result.Value.AuthorizationUrl,
+                    state = result.Value.State,
+                }
+            );
+        }
 
         return this.ToIdempotentOkResult(
             result,
@@ -217,37 +279,4 @@ public sealed class OidcClientController : ControllerBase
 
         return this.ToIdempotentOkResult(result, ToSessionBody(result.Value));
     }
-
-    /// <summary>
-    /// Shapes the session/second-factor/link outcome. <c>refreshToken</c> and <c>staySignedIn</c> are consumed and
-    /// stripped by <c>CookieAuthMiddleware</c> (httpOnly cookie); a pending second factor carries
-    /// <c>twoFactorPendingToken</c> and no tokens; a link carries <c>linked = true</c> and no tokens.
-    /// </summary>
-    private static object ToSessionBody(
-        Identity.Application.Commands.Auth.OidcAuthResult authResult
-    ) =>
-        authResult.Linked
-            ? new
-            {
-                linked = true,
-                providerName = authResult.ProviderName,
-                email = authResult.Email,
-            }
-            : new
-            {
-                type = authResult.Type,
-                accessToken = authResult.AccessToken,
-                refreshToken = authResult.RefreshToken,
-                expiresAt = authResult.ExpiresAt,
-                providerName = authResult.ProviderName,
-                email = authResult.Email,
-                subscriptionStatus = authResult.SubscriptionStatus,
-                gracePhase = authResult.GracePhase,
-                editionName = authResult.EditionName,
-                requires2FA = authResult.Requires2FA,
-                twoFactorPendingToken = authResult.TwoFactorPendingToken,
-                staySignedIn = authResult.StaySignedIn,
-                mustChangePassword = authResult.MustChangePassword,
-                requireMfaEnrollment = authResult.RequireMfaEnrollment,
-            };
 }

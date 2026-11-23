@@ -55,4 +55,16 @@ public sealed class TenancySettings
     /// Default: "http://localhost:3000".
     /// </summary>
     public string DevFrontendBaseUrl { get; init; } = "http://localhost:3000";
+
+    /// <summary>
+    /// Canonical central auth UI base URL (e.g. "https://auth.scripe.org") used for workspace/MFA
+    /// continuation routes (<c>/sso/continue</c>). Falls back to <see cref="FrontendBaseUrl"/> when unset.
+    /// </summary>
+    public string? AuthBaseUrl { get; init; }
+
+    /// <summary>
+    /// Resolves the canonical trimmed base URL for central auth continuation UI routes.
+    /// </summary>
+    public string GetEffectiveAuthBaseUrl() =>
+        (string.IsNullOrWhiteSpace(AuthBaseUrl) ? FrontendBaseUrl : AuthBaseUrl).TrimEnd('/');
 }

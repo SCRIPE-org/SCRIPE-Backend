@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Core.Application.Common;
 using global::Identity.Application.Abstractions;
+using global::Identity.Application.Commands.Auth;
+using global::Identity.Application.DTOs.Auth;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -56,10 +58,107 @@ public sealed partial class SamlClientController
         return _urlResolver.GetPlatformUrl(string.Empty).TrimEnd('/');
     }
 
+    private async Task<IActionResult> IssueLegacyLoginCodeRedirectAsync(
+        string origin,
+        SamlAuthResult result,
+        CancellationToken ct
+    )
+    {
+        var code = Guid.NewGuid().ToString("N");
+        var exchangeState = Guid.NewGuid().ToString("N");
+        await _cache.SetAsync(
+            $"saml-login-code:{code}",
+            new SamlPendingLoginData
+            {
+                State = exchangeState,
+                AccessToken = result.AccessToken,
+                RefreshToken = result.RefreshToken,
+                Type = result.Type,
+                SubscriptionStatus = result.SubscriptionStatus,
+                GracePhase = result.GracePhase,
+                EditionName = result.EditionName,
+                Requires2FA = result.Requires2FA,
+                TwoFactorPendingToken = result.TwoFactorPendingToken,
+                ExpiresAt = result.ExpiresAt,
+                MustChangePassword = result.MustChangePassword,
+                StaySignedIn = result.StaySignedIn,
+                RequireMfaEnrollment = result.RequireMfaEnrollment,
+            },
+            SamlLoginCodeLifetime,
+            ct
+        );
+
+        return Redirect($"{origin}{FrontendCallbackPath}?code={code}&state={exchangeState}");
+    }
+
     private IActionResult FailureRedirect(string origin, bool isLink, string code)
     {
+        if (_federationOptions?.Value.IsUnifiedHandoffActive ?? false)
+        {
+            return Redirect(
+                $"{origin.TrimEnd('/')}{CentralCallbackPath}?error_code={Uri.EscapeDataString(code)}"
+            );
+        }
+
         var path = isLink ? FrontendCallbackPath : FrontendLoginPath;
         return Redirect($"{origin}{path}?error={Uri.EscapeDataString(code)}");
+    }
+
+    private async Task<IActionResult> RedirectViaUnifiedHandoffAsync(
+        string origin,
+        string returnPath,
+        bool isLink,
+        ExternalAuthStateTicket ticket,
+        SamlAuthResult result,
+        CancellationToken ct
+    )
+    {
+        var needsContinuation =
+            !isLink && (result.RequiresWorkspaceSelection || result.Requires2FA);
+
+        var handoff = await _handoffStore!.CreateAsync(
+            new ExternalAuthHandoffTicket
+            {
+                State = ExternalAuthTokenHash.NewToken(),
+                Protocol = "saml",
+                Purpose = isLink ? ExternalAuthPurposes.Link : ExternalAuthPurposes.Login,
+                ReturnOrigin = origin,
+                ReturnPath = returnPath,
+                TargetTenantId = result.TargetTenantId ?? ticket.TargetTenantId,
+                TargetTenantCode = result.TargetTenantCode ?? ticket.TargetTenantCode,
+                StaySignedIn = isLink ? false : result.StaySignedIn || ticket.StaySignedIn,
+                PrincipalType = string.IsNullOrWhiteSpace(result.Type) ? "admin" : result.Type,
+                ExpectedLinkAdminId = isLink ? ticket.LinkAdminId : null,
+                Linked = isLink,
+                ProviderName = result.ProviderName,
+                Email = result.Email,
+                ProviderKey = result.ProviderKey,
+                IdentityProviderId = result.IdentityProviderId,
+                RequiresWorkspaceSelection = !isLink && result.RequiresWorkspaceSelection,
+                WorkspaceSelectionToken = !isLink ? result.WorkspaceSelectionToken : null,
+                AvailableWorkspaces = !isLink ? result.AvailableWorkspaces : null,
+                Requires2FA = !isLink && result.Requires2FA,
+                TwoFactorPendingToken = !isLink ? result.TwoFactorPendingToken : null,
+                AccessToken = isLink ? null : result.AccessToken,
+                RefreshToken = isLink ? null : result.RefreshToken,
+                ExpiresAt = isLink ? null : result.ExpiresAt,
+                SubscriptionStatus = isLink ? null : result.SubscriptionStatus,
+                GracePhase = isLink ? null : result.GracePhase,
+                EditionName = isLink ? null : result.EditionName,
+                MustChangePassword = !isLink && result.MustChangePassword,
+                RequireMfaEnrollment = !isLink && result.RequireMfaEnrollment,
+            },
+            ct
+        );
+
+        var authBase =
+            _tenancySettings?.Value.GetEffectiveAuthBaseUrl()
+            ?? _urlResolver.GetPlatformUrl(string.Empty).TrimEnd('/');
+        var targetBase = needsContinuation ? authBase : origin.TrimEnd('/');
+        var targetPath = needsContinuation ? CentralContinuePath : CentralCallbackPath;
+        return Redirect(
+            $"{targetBase}{targetPath}?code={Uri.EscapeDataString(handoff.Code)}&state={Uri.EscapeDataString(handoff.State)}"
+        );
     }
 
     private static string MapFailureCode(Error error) =>

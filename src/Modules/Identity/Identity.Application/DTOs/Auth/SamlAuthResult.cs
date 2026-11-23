@@ -19,5 +19,17 @@ public sealed record SamlAuthResult(
     DateTime? ExpiresAt = null,
     bool MustChangePassword = false,
     bool StaySignedIn = false,
-    bool RequireMfaEnrollment = false
+    bool RequireMfaEnrollment = false,
+    bool RequiresWorkspaceSelection = false,
+    string? WorkspaceSelectionToken = null,
+    IReadOnlyList<OidcWorkspaceDto>? AvailableWorkspaces = null,
+    string? Email = null,
+    string? ProviderName = null,
+    string? ProviderKey = null,
+    string? IdentityProviderId = null,
+    string? ReturnOrigin = null,
+    string? ReturnPath = null,
+    Guid? TargetTenantId = null,
+    string? TargetTenantCode = null,
+    Guid? ExpectedLinkAdminId = null
 );
