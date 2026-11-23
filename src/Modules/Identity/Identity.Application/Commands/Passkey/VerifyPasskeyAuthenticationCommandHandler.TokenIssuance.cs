@@ -27,19 +27,30 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         if (!admin.TenantId.HasValue)
             return Result.Success<Identity.Domain.Entities.Admin?>(null);
 
-        var loaded =
-            admin.Tenant is not null ? admin : await _adminRepository.GetWithRolesAsync(admin.Id, ct);
-        if (loaded is null)
+        if (admin.Tenant is not null)
         {
+            var inlineTenantError = await ValidateTenantRecordAsync(admin, admin.Username, ct);
+            if (inlineTenantError is not null)
+                return inlineTenantError;
+        }
+
+        // Always load the full role/permission/tenant graph so EF fixup on admin.Tenant
+        // never bypasses GetWithRolesAsync and mints a permissionless session.
+        var loadedWithRoles = await _adminRepository.GetWithRolesAsync(admin.Id, ct);
+        if (loadedWithRoles is null)
+        {
+            if (admin.Tenant is not null)
+                return Result.Success<Identity.Domain.Entities.Admin?>(null);
+
             _logger.LogWarning("Passkey authentication failed: admin {AdminId} with roles not found.", admin.Id);
             return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
-        var tenantError = await ValidateTenantRecordAsync(loaded, admin.Username, ct);
+        var tenantError = await ValidateTenantRecordAsync(loadedWithRoles, admin.Username, ct);
         if (tenantError is not null)
             return tenantError;
 
-        return Result.Success<Identity.Domain.Entities.Admin?>(loaded);
+        return Result.Success<Identity.Domain.Entities.Admin?>(loadedWithRoles);
     }
 
     private async Task<Error?> ValidateTenantRecordAsync(
