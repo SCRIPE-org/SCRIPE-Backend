@@ -183,7 +183,8 @@ internal static class UserPasswordRotationHelper
                 EnforceConcurrentSessionLimit: true,
                 CommitUnitOfWork: true,
                 ForceMustChangePasswordFalse: true,
-                RecordLoginActivity: false
+                RecordLoginActivity: false,
+                AbsoluteExpiresAtOverride: existingToken?.AbsoluteExpiresAt
             ),
             ct
         );

@@ -26,7 +26,8 @@ public sealed partial class SessionIssuerService
         bool staySignedIn,
         bool isImpersonation,
         RefreshToken? replaceToken,
-        DateTime nowUtc
+        DateTime nowUtc,
+        DateTime? absoluteExpiresAtOverride = null
     )
     {
         if (isImpersonation)
@@ -101,6 +102,12 @@ public sealed partial class SessionIssuerService
                 }
             }
         }
+        else if (absoluteExpiresAtOverride.HasValue)
+        {
+            if (absoluteExpiresAtOverride.Value <= nowUtc)
+                return Error.Unauthorized(ErrorCodes.SessionExpired, _l["session.expired"]);
+            absoluteMax = absoluteExpiresAtOverride.Value;
+        }
         else
         {
             absoluteMax = staySignedIn
@@ -113,62 +120,47 @@ public sealed partial class SessionIssuerService
     }
 
     private async Task PruneConcurrentAdminSessionsAsync(
-        Guid adminId,
-        SessionPolicyDto sessionPolicy,
-        bool isImpersonation,
-        bool isRotation,
-        bool enforceLimit,
-        string? ipAddress,
-        CancellationToken ct
-    )
+        Guid adminId, SessionPolicyDto sessionPolicy, bool isImpersonation, bool isRotation,
+        bool enforceLimit, string? ipAddress, int accessTokenMinutes, CancellationToken ct)
     {
-        if (
-            isImpersonation
-            || isRotation
-            || !enforceLimit
-            || sessionPolicy.MaxConcurrentSessions is not > 0
-        )
-        {
+        if (isImpersonation || isRotation || !enforceLimit || sessionPolicy.MaxConcurrentSessions is not > 0)
             return;
-        }
 
         var active = await _refreshTokenRepository.GetActiveTrackedByAdminIdAsync(adminId, ct);
-        RevokeExcessTrackedSessions(active, sessionPolicy.MaxConcurrentSessions.Value, ipAddress);
+        await RevokeExcessTrackedSessionsAsync(
+            active, sessionPolicy.MaxConcurrentSessions.Value, ipAddress, accessTokenMinutes, ct);
     }
 
     private async Task PruneConcurrentUserSessionsAsync(
-        Guid userId,
-        SessionPolicyDto sessionPolicy,
-        bool isRotation,
-        bool enforceLimit,
-        string? ipAddress,
-        CancellationToken ct
-    )
+        Guid userId, SessionPolicyDto sessionPolicy, bool isRotation,
+        bool enforceLimit, string? ipAddress, int accessTokenMinutes, CancellationToken ct)
     {
         if (isRotation || !enforceLimit || sessionPolicy.MaxConcurrentSessions is not > 0)
-        {
             return;
-        }
 
         var active = await _refreshTokenRepository.GetActiveTrackedByUserIdAsync(userId, ct);
-        RevokeExcessTrackedSessions(active, sessionPolicy.MaxConcurrentSessions.Value, ipAddress);
+        await RevokeExcessTrackedSessionsAsync(
+            active, sessionPolicy.MaxConcurrentSessions.Value, ipAddress, accessTokenMinutes, ct);
     }
 
-    private static void RevokeExcessTrackedSessions(
-        List<RefreshToken>? activeOldestFirst,
-        int maxConcurrentSessions,
-        string? ipAddress
-    )
+    private async Task RevokeExcessTrackedSessionsAsync(
+        List<RefreshToken>? activeOldestFirst, int maxConcurrentSessions,
+        string? ipAddress, int accessTokenMinutes, CancellationToken ct)
     {
         if (activeOldestFirst is null || activeOldestFirst.Count < maxConcurrentSessions)
-        {
             return;
-        }
 
+        var jtiLifetime = TimeSpan.FromMinutes(Math.Max(1, accessTokenMinutes));
         var toEvictCount = activeOldestFirst.Count - (maxConcurrentSessions - 1);
         for (var i = 0; i < toEvictCount && i < activeOldestFirst.Count; i++)
         {
-            activeOldestFirst[i].Revoke("Concurrent session limit exceeded", ipAddress);
+            var evicted = activeOldestFirst[i];
+            evicted.Revoke("Concurrent session limit exceeded", ipAddress);
+            if (_accountRevocationCache is null)
+                continue;
+            var sessionJti = await _accountRevocationCache.GetSessionJtiAsync(evicted.Id, ct);
+            if (!string.IsNullOrWhiteSpace(sessionJti))
+                await _accountRevocationCache.MarkJtiRevokedAsync(sessionJti, jtiLifetime, ct);
         }
     }
 

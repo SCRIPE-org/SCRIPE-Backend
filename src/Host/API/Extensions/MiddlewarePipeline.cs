@@ -298,6 +298,7 @@ public static class MiddlewarePipeline
 
         // Validate tenant context switching permission (returns 403 if unauthorized)
         app.UseTenantContextValidation();
+        app.Use(RequireMfaEnrollmentMiddleware.EnforcePostTenantContextAsync);
 
         // Unified idempotency header extraction (Idempotency-Key / X-Idempotency-Key) and replay signaling
         app.UseIdempotencyContext();

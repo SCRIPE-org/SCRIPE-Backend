@@ -65,7 +65,8 @@ public sealed partial class SessionIssuerService
             effectiveStaySignedIn,
             request.ImpersonatorAdminId.HasValue,
             request.ReplaceRefreshToken,
-            now
+            now,
+            request.AbsoluteExpiresAtOverride
         );
         if (refreshWindowResult.IsFailure)
         {
@@ -186,6 +187,7 @@ public sealed partial class SessionIssuerService
                     request.ReplaceRefreshToken is not null,
                     request.EnforceConcurrentSessionLimit,
                     request.IpAddress,
+                    accessMinutes,
                     txCt
                 ),
             commitUnitOfWork: request.CommitUnitOfWork,

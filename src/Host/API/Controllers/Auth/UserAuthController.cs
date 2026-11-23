@@ -99,6 +99,7 @@ public sealed partial class UserAuthController : ControllerBase
     /// </summary>
     [HttpPost("register")]
     [AllowAnonymous]
+    [EnableRateLimiting("Login")]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
@@ -161,8 +162,10 @@ public sealed partial class UserAuthController : ControllerBase
 
         if (HttpContext is not null && Response is not null)
         {
+            var requestedLogoutScope =
+                request?.LogoutScope ?? Request?.Query["logoutScope"].FirstOrDefault();
             var clearOidcSession = AuthLogoutScopeHelper.ShouldClearOidcSession(
-                request?.LogoutScope,
+                requestedLogoutScope,
                 _federationOptions
             );
             HttpContext.Items[AuthLogoutScopeHelper.ClearOidcSessionItemKey] = clearOidcSession;

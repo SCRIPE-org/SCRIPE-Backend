@@ -52,7 +52,7 @@ public sealed partial class RefreshTokenCommandHandler
                     ReplaceReason: "Replaced by new token",
                     EnforceMfaChallenge: false,
                     ImpersonatorAdminId: token.ImpersonatorAdminId,
-                    CheckPasswordExpiry: false,
+                    CheckPasswordExpiry: !token.ImpersonatorAdminId.HasValue,
                     EnforceConcurrentSessionLimit: false,
                     CommitUnitOfWork: true
                 ),
@@ -109,7 +109,7 @@ public sealed partial class RefreshTokenCommandHandler
                     ReplaceRefreshToken: token,
                     ReplaceReason: "Replaced by new token",
                     EnforceMfaChallenge: false,
-                    CheckPasswordExpiry: false,
+                    CheckPasswordExpiry: true,
                     EnforceConcurrentSessionLimit: false,
                     CommitUnitOfWork: true
                 ),

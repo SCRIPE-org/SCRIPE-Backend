@@ -39,6 +39,7 @@ public sealed class SessionIssuerServiceSecurityTests
     private readonly IAuditService _audit = Substitute.For<IAuditService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly IAccountRevocationCache _revCache = Substitute.For<IAccountRevocationCache>();
 
     private SessionIssuerService CreateIssuer()
     {
@@ -62,7 +63,8 @@ public sealed class SessionIssuerServiceSecurityTests
 
         return new SessionIssuerService(
             _adminRepo, _userRepo, _refreshRepo, _passkeyRepo, _jwtService, _adminSec,
-            _permCache, _policySvc, _tickets, _uow, _audit, _mapper, _l, NullLogger<SessionIssuerService>.Instance);
+            _permCache, _policySvc, _tickets, _uow, _audit, _mapper, _l, NullLogger<SessionIssuerService>.Instance,
+            accountRevocationCache: _revCache);
     }
 
     private static EffectiveSecurityPolicyDto Policy(
@@ -85,6 +87,7 @@ public sealed class SessionIssuerServiceSecurityTests
         var older = new RefreshToken { Id = Guid.NewGuid(), AdminId = adminId, Token = "old-1", CreatedAt = DateTime.UtcNow.AddHours(-3), ExpiresAt = DateTime.UtcNow.AddHours(3) };
         var newer = new RefreshToken { Id = Guid.NewGuid(), AdminId = adminId, Token = "old-2", CreatedAt = DateTime.UtcNow.AddHours(-1), ExpiresAt = DateTime.UtcNow.AddHours(5) };
         _refreshRepo.GetActiveTrackedByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([older, newer]);
+        _revCache.GetSessionJtiAsync(older.Id, Arg.Any<CancellationToken>()).Returns("jti-evicted-oldest");
 
         RefreshToken? persisted = null;
         _refreshRepo.When(r => r.AddAsync(Arg.Any<RefreshToken>(), Arg.Any<CancellationToken>()))
@@ -98,6 +101,7 @@ public sealed class SessionIssuerServiceSecurityTests
         (persisted.AbsoluteExpiresAt!.Value - persisted.CreatedAt).Should().BeCloseTo(TimeSpan.FromHours(24), TimeSpan.FromSeconds(5));
         older.RevokedAt.HasValue.Should().BeTrue();
         newer.RevokedAt.HasValue.Should().BeFalse();
+        await _revCache.Received(1).MarkJtiRevokedAsync("jti-evicted-oldest", TimeSpan.FromMinutes(25), Arg.Any<CancellationToken>());
         _jwtService.Received(1).GenerateAdminToken(adminId, "ops", tenantId, "", false, null, false, Arg.Any<DateTimeOffset?>(), 25);
     }
 
@@ -222,5 +226,55 @@ public sealed class SessionIssuerServiceSecurityTests
         captured!.ForceMustChangePasswordFalse.Should().BeTrue();
         captured.PolicyTenantIdOverride.Should().Be(roleTenantId);
         captured.IssuedAtUtc.Should().Be(revokedAt.AddMilliseconds(5));
+    }
+
+    [Fact]
+    public async Task SessionCeilingOverride_RefreshExpiryCheck_And_SwitchTenantGuards_ShouldEnforcePolicy()
+    {
+        var adminId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var admin = new Admin { Id = adminId, Username = "sw", Email = "sw@t.test", TenantId = tenantId, IsActive = true, IsAccountActivated = true };
+        var issuer = CreateIssuer();
+        _policySvc.GetEffectivePolicyAsync(tenantId, Arg.Any<CancellationToken>()).Returns(Policy(refreshDays: 7, require2Fa: true));
+
+        var ceiling = DateTime.UtcNow.AddHours(6);
+        var capped = await issuer.IssueAdminSessionAsync(
+            new AdminSessionIssueRequest(admin, admin, StaySignedIn: true, AbsoluteExpiresAtOverride: ceiling));
+        capped.IsSuccess.Should().BeTrue();
+        capped.Value.IssuedRefreshToken!.AbsoluteExpiresAt.Should().Be(ceiling);
+        capped.Value.IssuedRefreshToken.ExpiresAt.Should().Be(ceiling);
+
+        var sessionMock = Substitute.For<ISessionIssuerService>();
+        AdminSessionIssueRequest? refreshReq = null;
+        sessionMock.IssueAdminSessionAsync(Arg.Do<AdminSessionIssueRequest>(r => refreshReq = r), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(new SessionIssueResult(new TokenResponse("j", "r", DateTime.UtcNow.AddMinutes(30), MustChangePassword: true), null, null, false)));
+        var rt = new RefreshToken { Id = Guid.NewGuid(), AdminId = adminId, Token = "rt-1", CreatedAt = DateTime.UtcNow, ExpiresAt = DateTime.UtcNow.AddDays(1) };
+        _refreshRepo.GetByTokenAsync("rt-1", Arg.Any<CancellationToken>()).Returns(rt);
+        _adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        var refreshHandler = new RefreshTokenCommandHandler(
+            _refreshRepo, _adminRepo, _userRepo, _jwtService, _uow, _adminSec, _permCache, _revCache,
+            Substitute.For<ISubscriptionStatusProvider>(), _l, _mapper, null, sessionMock);
+        var refRes = await refreshHandler.Handle(new RefreshTokenCommand("rt-1", "dev", "1.1.1.1"), CancellationToken.None);
+        refRes.IsSuccess.Should().BeTrue();
+        refreshReq!.CheckPasswordExpiry.Should().BeTrue();
+
+        var memberships = Substitute.For<ITenantMembershipRepository>();
+        var idEnc = Substitute.For<IIdEncryptionService>();
+        var pub = Substitute.For<AstraFlow.Mediator.IPublisher>();
+        var cu = Substitute.For<ICurrentUser>();
+        cu.Id.Returns(adminId);
+        cu.IsImpersonating.Returns(true);
+        idEnc.TryDecrypt("enc-t").Returns(tenantId);
+        memberships.ExistsActiveAsync(adminId, tenantId, Arg.Any<CancellationToken>()).Returns(true);
+        _adminRepo.GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+
+        var switchHandler = new Identity.Application.Commands.IdentityContext.SwitchTenantContextCommandHandler(
+            memberships, cu, idEnc, pub, _l, _policySvc, _adminRepo, _passkeyRepo);
+        var impRes = await switchHandler.Handle(new Identity.Application.Commands.IdentityContext.SwitchTenantContextCommand("enc-t"), CancellationToken.None);
+        impRes.Error.Code.Should().Be(ErrorCodes.ImpersonationWriteForbidden);
+
+        cu.IsImpersonating.Returns(false);
+        var mfaRes = await switchHandler.Handle(new Identity.Application.Commands.IdentityContext.SwitchTenantContextCommand("enc-t"), CancellationToken.None);
+        mfaRes.Error.Code.Should().Be(ErrorCodes.MfaEnrollmentRequired);
     }
 }

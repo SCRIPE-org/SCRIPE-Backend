@@ -26,5 +26,6 @@ public sealed record AdminSessionIssueRequest(
     bool RecordLoginActivity = false,
     Guid? PolicyTenantIdOverride = null,
     string DefaultRedirectPath = "/",
-    string? LastWorkspaceKey = null
+    string? LastWorkspaceKey = null,
+    DateTime? AbsoluteExpiresAtOverride = null
 );

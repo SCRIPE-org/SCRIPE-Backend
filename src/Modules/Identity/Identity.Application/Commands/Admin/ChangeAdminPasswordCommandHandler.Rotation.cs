@@ -143,6 +143,8 @@ public sealed partial class ChangeAdminPasswordCommandHandler
             return txResult.Error;
 
         _auditHubSubscriptions.RequestAdminRevocation(trackedAdmin.Id);
+        if (_sudoService is not null)
+            await _sudoService.LockAsync(trackedAdmin.Id, ct);
         var auditDetail = JsonSerializer.Serialize(
             new { AdminId = trackedAdmin.Id, Username = adminWithRoles.Username, Method = "SelfChange" }
         );
@@ -177,7 +179,8 @@ public sealed partial class ChangeAdminPasswordCommandHandler
                 CommitUnitOfWork: true,
                 ForceMustChangePasswordFalse: true,
                 RecordLoginActivity: false,
-                PolicyTenantIdOverride: policyTenantId
+                PolicyTenantIdOverride: policyTenantId,
+                AbsoluteExpiresAtOverride: existingToken?.AbsoluteExpiresAt
             ),
             ct
         );
@@ -209,6 +212,8 @@ public sealed partial class ChangeAdminPasswordCommandHandler
         await _unitOfWork.SaveChangesAsync(ct);
         _auditHubSubscriptions.RequestAdminRevocation(admin.Id);
         await _revocationCache.MarkRevokedAsync(admin.Id, ct);
+        if (_sudoService is not null)
+            await _sudoService.LockAsync(admin.Id, ct);
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.PasswordChanged,

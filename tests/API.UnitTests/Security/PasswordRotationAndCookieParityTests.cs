@@ -19,6 +19,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -233,5 +234,65 @@ public sealed class PasswordRotationAndCookieParityTests
 
         await adminsCtrl.ChangePassword("enc-id", new ChangePasswordRequest("Old!1", "New!2"));
         adminChange!.RefreshToken.Should().Be("custom-admin-rt");
+    }
+
+    [Fact]
+    public async Task UserLogoutScope_And_MembershipModeMfaWall_ShouldRespectCentralFederationAndTargetPolicy()
+    {
+        var sender = Substitute.For<ISender>();
+        sender.Send(Arg.Any<RevokeRefreshTokenCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
+        var branding = Microsoft.Extensions.Options.Options.Create(new BrandingSettings { CookiePrefix = "scripe" });
+        var fedOpts = Microsoft.Extensions.Options.Options.Create(
+            new global::Identity.Application.Options.CentralFederationOptions { Enabled = true });
+
+        var appLogoutCtx = new DefaultHttpContext { Request = { Headers = { Cookie = "scripe_refresh_token=rt-app" } } };
+        var userCtrl = new UserAuthController(sender, branding, fedOpts)
+        {
+            ControllerContext = new ControllerContext { HttpContext = appLogoutCtx },
+        };
+        await userCtrl.Logout(new LogoutRequest("rt-app", "app"));
+        var appCookies = appLogoutCtx.Response.Headers.SetCookie.ToString();
+        appCookies.Should().Contain("scripe_refresh_token=;");
+        appCookies.Should().NotContain("scripe.oidc.session=;");
+
+        var centralLogoutCtx = new DefaultHttpContext { Request = { QueryString = new QueryString("?logoutScope=central") } };
+        userCtrl.ControllerContext = new ControllerContext { HttpContext = centralLogoutCtx };
+        await userCtrl.Logout(null);
+        centralLogoutCtx.Response.Headers.SetCookie.ToString().Should().Contain("scripe.oidc.session=;");
+
+        var adminId = Guid.NewGuid();
+        var targetTenantId = Guid.NewGuid();
+        var policySvc = Substitute.For<global::Identity.Application.Abstractions.ISecurityPolicyService>();
+        policySvc.GetEffectivePolicyAsync(targetTenantId, Arg.Any<CancellationToken>()).Returns(
+            new global::Identity.Application.Abstractions.EffectiveSecurityPolicyDto(
+                targetTenantId,
+                new(8, 128, false, false, false, false, null, 0, false),
+                new(5, 15),
+                new(Require2FA: true),
+                new(30, 7, 60, null),
+                new(10, 10, 3, 15, 5, 60)));
+        var adminRepo = Substitute.For<global::Identity.Domain.Interfaces.IAdminRepository>();
+        adminRepo.GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(new global::Identity.Domain.Entities.Admin { Id = adminId, IsActive = true, IsAccountActivated = true, IsTwoFactorEnabled = false });
+
+        var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection();
+        services.AddSingleton(policySvc);
+        services.AddSingleton(adminRepo);
+        using var sp = services.BuildServiceProvider();
+
+        var mfaMw = new RequireMfaEnrollmentMiddleware(_ => Task.CompletedTask);
+        var switchedHttp = new DefaultHttpContext
+        {
+            RequestServices = sp,
+            Request = { Method = HttpMethods.Get, Path = "/api/v1/crm/leads" },
+            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, adminId.ToString())], "Test")),
+        };
+        switchedHttp.Items[Core.Application.Constants.TenantContextRequestItemKeys.ValidatedContextMode] =
+            Core.Application.Constants.TenantContextRequestItemKeys.MembershipMode;
+        switchedHttp.Items[Core.Application.Constants.TenantContextRequestItemKeys.ValidatedTenantId] = targetTenantId;
+        switchedHttp.Response.Body = new MemoryStream();
+
+        await mfaMw.InvokeAsync(switchedHttp);
+        switchedHttp.Response.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
     }
 }

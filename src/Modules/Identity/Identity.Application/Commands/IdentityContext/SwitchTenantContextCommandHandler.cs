@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
+using Identity.Application.Abstractions;
 using Identity.Domain.Events;
 using Identity.Domain.Interfaces;
 
@@ -19,6 +20,9 @@ public sealed class SwitchTenantContextCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
+    private readonly ISecurityPolicyService? _securityPolicyService;
+    private readonly IAdminRepository? _adminRepository;
+    private readonly IAdminPasskeyRepository? _passkeyRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SwitchTenantContextCommandHandler"/> class.
@@ -28,7 +32,10 @@ public sealed class SwitchTenantContextCommandHandler
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         IPublisher publisher,
-        ILocalizer l
+        ILocalizer l,
+        ISecurityPolicyService? securityPolicyService = null,
+        IAdminRepository? adminRepository = null,
+        IAdminPasskeyRepository? passkeyRepository = null
     )
     {
         _memberships = memberships;
@@ -36,6 +43,9 @@ public sealed class SwitchTenantContextCommandHandler
         _idEncryption = idEncryption;
         _publisher = publisher;
         _l = l;
+        _securityPolicyService = securityPolicyService;
+        _adminRepository = adminRepository;
+        _passkeyRepository = passkeyRepository;
     }
 
     /// <summary>
@@ -46,6 +56,14 @@ public sealed class SwitchTenantContextCommandHandler
         if (!_currentUser.Id.HasValue)
         {
             return Error.Unauthorized();
+        }
+
+        if (_currentUser.IsImpersonating)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                _l["auth.impersonationWriteForbidden"]
+            );
         }
 
         var targetTenantIdDecrypted = _idEncryption.TryDecrypt(request.TargetTenantId);
@@ -66,6 +84,29 @@ public sealed class SwitchTenantContextCommandHandler
         if (!hasActiveMembership)
         {
             return Error.Forbidden(_l["identityContext.noMembership"]);
+        }
+
+        if (_securityPolicyService is not null && _adminRepository is not null)
+        {
+            var policy = await _securityPolicyService.GetEffectivePolicyAsync(targetTenantId, ct);
+            if (policy.Mfa.Require2FA)
+            {
+                var admin =
+                    await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(_currentUser.Id.Value, ct)
+                    ?? await _adminRepository.GetWithRolesAsync(_currentUser.Id.Value, ct)
+                    ?? await _adminRepository.GetByIdAsync(_currentUser.Id.Value, ct);
+                var hasPasskey =
+                    _passkeyRepository is not null
+                    && (await _passkeyRepository.GetByAdminIdAsync(_currentUser.Id.Value, ct))
+                        .Any(p => !p.IsDeleted);
+                if (admin is null || (!admin.IsTwoFactorEnabled && !hasPasskey))
+                {
+                    return Error.Forbidden(
+                        ErrorCodes.MfaEnrollmentRequired,
+                        "Multi-factor authentication enrollment is required before switching into this workspace."
+                    );
+                }
+            }
         }
 
         await _publisher.Publish(

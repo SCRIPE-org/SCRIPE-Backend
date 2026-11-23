@@ -21,5 +21,6 @@ public sealed record UserSessionIssueRequest(
     bool EnforceConcurrentSessionLimit = true,
     bool CommitUnitOfWork = true,
     bool ForceMustChangePasswordFalse = false,
-    bool RecordLoginActivity = false
+    bool RecordLoginActivity = false,
+    DateTime? AbsoluteExpiresAtOverride = null
 );
