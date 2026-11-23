@@ -70,7 +70,10 @@
     "incorrect": "Current password is incorrect",
     "changed": "Password changed successfully",
     "tooCommon": "This password is too common. Please choose a stronger password",
-    "sameAsCurrent": "New password must be different from current password"
+    "sameAsCurrent": "New password must be different from current password",
+    "historyReuse": "You cannot reuse any of your last {count} passwords",
+    "containsPersonalInfo": "Password must not contain your name, email, username, or workspace identifier",
+    "impersonationForbidden": "Password and security credentials cannot be modified while impersonating another administrator"
   },
   "quota": {
     "exceeded": "{resource} quota limit reached ({current}/{max}). Contact your administrator to increase the limit",

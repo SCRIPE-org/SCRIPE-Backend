@@ -13,11 +13,13 @@ namespace Core.Application.Abstractions;
 public interface IAccountRevocationCache
 {
     /// <summary>
-    /// Record that everything issued to this account before now must be rejected.
+    /// Record that everything issued to this account before now must be rejected, and return
+    /// the exact UTC cutoff persisted by the cache so callers rotating a surviving session
+    /// can stamp replacement tokens deterministically after that cutoff.
     /// Call this whenever a device, session, or refresh token is revoked out from under an
     /// otherwise-still-valid access token.
     /// </summary>
-    Task MarkRevokedAsync(Guid accountId, CancellationToken ct = default);
+    Task<DateTimeOffset> MarkRevokedAsync(Guid accountId, CancellationToken ct = default);
 
     /// <summary>
     /// Record a specific UTC cutoff, used when a durable revocation timestamp must be retried
@@ -36,4 +38,17 @@ public interface IAccountRevocationCache
         DateTime tokenIssuedAtUtc,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Marks a single JWT token identifier (<c>jti</c>) as revoked for the remaining
+    /// <paramref name="lifetime"/> without invalidating other active devices/sessions
+    /// belonging to the same account (used by single-device logout).
+    /// </summary>
+    Task MarkJtiRevokedAsync(string jti, TimeSpan lifetime, CancellationToken ct = default);
+
+    /// <summary>
+    /// Returns true if the supplied JWT token identifier (<c>jti</c>) was explicitly revoked
+    /// (for example via single-device logout).
+    /// </summary>
+    Task<bool> IsJtiRevokedAsync(string jti, CancellationToken ct = default);
 }

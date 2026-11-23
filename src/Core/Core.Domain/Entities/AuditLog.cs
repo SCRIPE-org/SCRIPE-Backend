@@ -176,6 +176,7 @@ public static class AuditEventTypes
     public const string SessionRevoked = "SessionRevoked";
     public const string PrivilegeEscalationAttempt = "PrivilegeEscalationAttempt";
     public const string PasswordReset = "PasswordReset";
+    public const string PasswordExpired = "PasswordExpired";
     public const string AdminImpersonation = "AdminImpersonation";
     public const string PasswordChanged = "PasswordChanged";
     public const string AdminStatusChanged = "AdminStatusChanged";
@@ -186,6 +187,9 @@ public static class AuditEventTypes
     public const string BackupCodesRegenerated = "BackupCodesRegenerated";
     public const string AllSessionsRevoked = "AllSessionsRevoked";
     public const string ManualAccountSetup = "ManualAccountSetup";
+
+    /// <summary>Audit event emitted when a principal completes account activation setup.</summary>
+    public const string AccountActivated = "AccountActivated";
 
     // Guardian Protection Events
     public const string GuardianAdminDeleteBlocked = "GuardianAdminDeleteBlocked";

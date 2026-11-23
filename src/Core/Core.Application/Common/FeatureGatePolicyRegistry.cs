@@ -12,16 +12,12 @@ public static class FeatureGatePolicyRegistry
     // Category C: Public / Auth / Bootstrap (Prevent lockout on authentication and seeding)
     public static readonly HashSet<string> PublicAuthBootstrapCommands = new()
     {
-        "LoginCommand",
         "AdminLoginCommand",
         "RegisterUserCommand",
         "VerifyEmailCommand",
-        "ResetPasswordCommand",
-        "ForgotPasswordCommand",
         "SeedDatabaseCommand",
         "SeedSystemPermissionsCommand",
         "VerifyOtpCommand",
-        "ResendOtpCommand",
         "ExchangePluginTokenCommand",
         "AbandonSignupSessionCommand",
         "ActivateAccountCommand",

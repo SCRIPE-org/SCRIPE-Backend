@@ -19,7 +19,7 @@ public sealed class OtpValidByEmailSpec : Specification<OtpCode>
     /// <param name="purpose">The numeric OTP purpose code.</param>
     public OtpValidByEmailSpec(string email, int purpose)
     {
-        _email = email;
+        _email = email.Trim().ToLowerInvariant();
         _purpose = purpose;
     }
 
@@ -29,7 +29,7 @@ public sealed class OtpValidByEmailSpec : Specification<OtpCode>
     /// <returns>An expression matching valid <see cref="OtpCode"/> entities.</returns>
     public override Expression<Func<OtpCode, bool>> ToExpression() =>
         o =>
-            o.Email == _email
+            o.Email.ToLower() == _email
             && o.Purpose == _purpose
             && !o.IsUsed
             && o.ExpiresAt > DateTime.UtcNow;

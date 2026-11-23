@@ -176,6 +176,12 @@ public interface ICurrentUser
         string.Equals(GetClaim("mcp"), "true", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
+    /// Whether the current principal carries the <c>mfa_enroll=true</c> mandatory 2FA enrollment claim.
+    /// </summary>
+    bool RequireMfaEnrollment =>
+        string.Equals(GetClaim("mfa_enroll"), "true", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     /// Whether the current request is authenticated via a Personal Access Token (<c>auth_method=pat</c>).
     /// </summary>
     bool IsPersonalAccessToken =>

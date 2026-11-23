@@ -30,6 +30,22 @@ public interface IUserRepository : IRepository<User, Guid>
     Task<User?> GetByIdIgnoreFiltersAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>
+    /// Retrieves a tracked, recovery-eligible user by normalized email across active workspaces,
+    /// including the owning Tenant navigation, for password reset flows.
+    /// </summary>
+    Task<User?> GetByEmailForPasswordResetAsync(
+        string email,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Safely attaches a detached <see cref="User"/> without severing tracked navigations,
+    /// marking only mutated password and lockout scalar fields as modified.
+    /// </summary>
+    void MarkPasswordCredentialsUpdated(User user);
+
+    /// <summary>
     /// Loads a tracked, non-deleted user together with its owning Tenant by ID,
     /// bypassing ambient tenant query filters. Used by external login and passwordless 2FA completion.
     /// </summary>

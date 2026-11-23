@@ -92,6 +92,9 @@ public partial class Admin : AggregateRoot<Guid>, IConcurrencyAwareEntity
     /// <summary>Expiry timestamp for the account setup token.</summary>
     public DateTime? AccountSetupTokenExpiry { get; set; }
 
+    /// <summary>Number of failed validation attempts against the current setup token.</summary>
+    public int AccountSetupTokenFailedAttempts { get; set; }
+
     /// <summary>SHA-256 hash of the one-time magic link authentication token.</summary>
     [AuditRedacted]
     [MaxLength(64)]

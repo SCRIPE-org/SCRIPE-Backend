@@ -137,6 +137,9 @@ public class User : AggregateRoot<Guid>, IConcurrencyAwareEntity
     /// </summary>
     public bool MustChangePassword { get; set; }
 
+    /// <summary>UTC timestamp of the last password change for expiry policy checks.</summary>
+    public DateTime? PasswordLastChanged { get; set; }
+
     /// <summary>SHA-256 hash of the one-time bulk account activation token.</summary>
     [AuditRedacted]
     [MaxLength(200)]
@@ -144,6 +147,9 @@ public class User : AggregateRoot<Guid>, IConcurrencyAwareEntity
 
     /// <summary>Expiry UTC timestamp for the account setup token.</summary>
     public DateTime? AccountSetupTokenExpiry { get; set; }
+
+    /// <summary>Number of failed validation attempts against the current setup token.</summary>
+    public int AccountSetupTokenFailedAttempts { get; set; }
 
     /// <summary>Navigation property to the owning tenant.</summary>
     public virtual Tenant Tenant { get; set; } = default!;

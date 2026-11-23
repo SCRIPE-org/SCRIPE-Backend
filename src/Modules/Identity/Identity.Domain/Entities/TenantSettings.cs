@@ -55,6 +55,11 @@ public class TenantSettings : AuditableEntity<Guid>, IConcurrencyAwareEntity
     public bool PasswordRequireUppercase { get; set; } = true;
 
     /// <summary>
+    /// Require lowercase letter in password
+    /// </summary>
+    public bool PasswordRequireLowercase { get; set; }
+
+    /// <summary>
     /// Require number in password
     /// </summary>
     public bool PasswordRequireNumber { get; set; } = true;
@@ -63,6 +68,16 @@ public class TenantSettings : AuditableEntity<Guid>, IConcurrencyAwareEntity
     /// Require special character in password
     /// </summary>
     public bool PasswordRequireSpecial { get; set; }
+
+    /// <summary>
+    /// Number of previous passwords remembered to prevent reuse (0..24)
+    /// </summary>
+    public int PasswordHistoryCount { get; set; } = 5;
+
+    /// <summary>
+    /// Reject passwords found on the embedded breached/common password denylist
+    /// </summary>
+    public bool CheckBreachedPasswords { get; set; } = true;
 
     /// <summary>
     /// Days until password expires (null = never)
