@@ -69,7 +69,8 @@ public sealed partial class IdentityPermissionProvider
                 "عرض الملف التعريفي والإحصائيات الأساسية لمساحة عمل المستأجر الخاصة.",
                 "View Own Tenant Profile",
                 "عرض ملف المستأجر الخاص",
-                "Tenant Management"
+                "Tenant Management",
+                IsGloballyAvailable: true
             ),
             new PermissionDefinition(
                 "tenants",

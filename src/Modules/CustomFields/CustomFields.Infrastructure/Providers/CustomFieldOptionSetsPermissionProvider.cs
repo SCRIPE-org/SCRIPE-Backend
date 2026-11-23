@@ -33,7 +33,8 @@ public sealed class CustomFieldOptionSetsPermissionProvider : IModulePermissionP
                 NameEn: "View Option Sets",
                 NameAr: "عرض مجموعات الخيارات",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled"
             ),
             new(
                 Resource: "custom-field-option-sets",
@@ -43,7 +44,8 @@ public sealed class CustomFieldOptionSetsPermissionProvider : IModulePermissionP
                 NameEn: "Create Option Set",
                 NameAr: "إنشاء مجموعة خيارات",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled"
             ),
             new(
                 Resource: "custom-field-option-sets",
@@ -53,7 +55,8 @@ public sealed class CustomFieldOptionSetsPermissionProvider : IModulePermissionP
                 NameEn: "Update Option Set",
                 NameAr: "تعديل مجموعة الخيارات",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled"
             ),
             new(
                 Resource: "custom-field-option-sets",
@@ -63,7 +66,8 @@ public sealed class CustomFieldOptionSetsPermissionProvider : IModulePermissionP
                 NameEn: "Delete Option Set",
                 NameAr: "حذف مجموعة الخيارات",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled"
             ),
             new(
                 Resource: "custom-field-option-sets",
@@ -73,7 +77,8 @@ public sealed class CustomFieldOptionSetsPermissionProvider : IModulePermissionP
                 NameEn: "Publish Option Set Version",
                 NameAr: "نشر إصدار مجموعة الخيارات",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled"
             ),
             new(
                 Resource: "custom-field-option-sets",
@@ -83,7 +88,8 @@ public sealed class CustomFieldOptionSetsPermissionProvider : IModulePermissionP
                 NameEn: "Bind Field To Option Set",
                 NameAr: "ربط حقل بمجموعة خيارات",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled"
             ),
         }.AsReadOnly();
 }

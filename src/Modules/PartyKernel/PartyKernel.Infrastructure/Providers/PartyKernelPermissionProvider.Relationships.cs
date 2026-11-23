@@ -23,7 +23,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "View Contact Roles",
                 NameAr: "عرض أدوار جهات الاتصال",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             new(
                 Resource: "party-roles",
@@ -33,7 +34,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "Assign Contact Roles",
                 NameAr: "تعيين أدوار جهات الاتصال",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             new(
                 Resource: "party-roles",
@@ -43,7 +45,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "Update Contact Roles",
                 NameAr: "تعديل أدوار جهات الاتصال",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             new(
                 Resource: "party-roles",
@@ -53,7 +56,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "Delete Contact Roles",
                 NameAr: "حذف أدوار جهات الاتصال",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             // ── Contact Relationships (Party Relationships) ──
             new(
@@ -64,7 +68,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "View Contact Relationships",
                 NameAr: "عرض علاقات جهات الاتصال",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             new(
                 Resource: "party-relationships",
@@ -74,7 +79,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "Create Contact Relationships",
                 NameAr: "إنشاء علاقات جهات الاتصال",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             new(
                 Resource: "party-relationships",
@@ -84,7 +90,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "Update Contact Relationships",
                 NameAr: "تعديل علاقات جهات الاتصال",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             new(
                 Resource: "party-relationships",
@@ -94,7 +101,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "Delete Contact Relationships",
                 NameAr: "حذف علاقات جهات الاتصال",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             // ── Contact Methods (Contact Points) ──
             new(
@@ -105,7 +113,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "View Contact Methods",
                 NameAr: "عرض وسائل الاتصال",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             new(
                 Resource: "contact-points",
@@ -115,7 +124,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "Create Contact Methods",
                 NameAr: "إضافة وسائل الاتصال",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             new(
                 Resource: "contact-points",
@@ -125,7 +135,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "Update Contact Methods",
                 NameAr: "تعديل وسائل الاتصال",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             new(
                 Resource: "contact-points",
@@ -135,7 +146,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "Delete Contact Methods",
                 NameAr: "حذف وسائل الاتصال",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             // ── Duplicate Review Candidates (Merge Candidates) ──
             new(
@@ -146,7 +158,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "View Duplicate Candidates",
                 NameAr: "عرض مرشحي التكرار",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             new(
                 Resource: "merge-candidates",
@@ -156,7 +169,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "Create Duplicate Candidates",
                 NameAr: "إنشاء مرشحي التكرار",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             new(
                 Resource: "merge-candidates",
@@ -166,7 +180,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "Update Duplicate Candidates",
                 NameAr: "تحديث مرشحي التكرار",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             new(
                 Resource: "merge-candidates",
@@ -176,7 +191,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "Delete Duplicate Candidates",
                 NameAr: "حذف مرشحي التكرار",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             // ── Contact Points Data Exchange (.import / .export) ──
             new(
@@ -198,7 +214,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "Export Contact Methods",
                 NameAr: "تصدير وسائل الاتصال",
                 Category: "Contacts Data Exchange",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
         };
 }

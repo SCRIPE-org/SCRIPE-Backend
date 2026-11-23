@@ -16,7 +16,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "View Venue Dashboard",
                 NameAr: "عرض لوحة تحكم المنشآت",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "venue-attention",
@@ -26,7 +27,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "View Venue Attention",
                 NameAr: "عرض تنبيهات تشغيل المنشأة",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "venue.scope",
@@ -36,7 +38,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Override Venue Operational Scope",
                 NameAr: "تجاوز نطاق تشغيل المنشأة",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "venue-reports",
@@ -46,7 +49,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "View Venue Reports",
                 NameAr: "عرض تقارير المنشأة",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             // ── VenueProfile Management ──
             new(
@@ -57,7 +61,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "View Venue Profiles",
                 NameAr: "عرض ملفات المنشآت",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "venue-profiles",
@@ -67,7 +72,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Create Venue Profile",
                 NameAr: "إنشاء ملف منشأة",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "venue-profiles",
@@ -77,7 +83,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Update Venue Profile",
                 NameAr: "تعديل ملف منشأة",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "venue-profiles",
@@ -87,7 +94,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Delete Venue Profile",
                 NameAr: "حذف ملف منشأة",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             // ── Facility Management ──
             new(
@@ -98,7 +106,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "View Facilities",
                 NameAr: "عرض المنشآت",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "facilities",
@@ -108,7 +117,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Create Facility",
                 NameAr: "إنشاء منشأة",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "facilities",
@@ -118,7 +128,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Update Facility",
                 NameAr: "تعديل منشأة",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "facilities",
@@ -128,7 +139,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Delete Facility",
                 NameAr: "حذف منشأة",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
         ];
 }

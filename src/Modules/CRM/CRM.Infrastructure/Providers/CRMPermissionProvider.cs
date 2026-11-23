@@ -51,6 +51,7 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 DescriptionAr: "عرض لوحة النظرة العامة والمؤشرات الرئيسية لإدارة علاقات العملاء",
                 Category: "CRM Overview",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             // === 2..5: crm.leads (HTTP Route/Action) ===
@@ -63,6 +64,7 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 DescriptionAr: "عرض العملاء المحتملين ضمن النطاق المعين",
                 Category: "CRM Leads",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             new(
@@ -74,6 +76,7 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 DescriptionAr: "إنشاء عملاء محتملين جدد",
                 Category: "CRM Leads",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             new(
@@ -85,6 +88,7 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 DescriptionAr: "تعديل بيانات العميل المحتمل ضمن النطاق",
                 Category: "CRM Leads",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             new(
@@ -96,6 +100,7 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 DescriptionAr: "تأهيل أو استبعاد العميل المحتمل",
                 Category: "CRM Leads",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             // === 5..7: crm.accounts (HTTP Route/Action) ===
@@ -108,6 +113,7 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 DescriptionAr: "عرض الحسابات التجارية ضمن النطاق المعين",
                 Category: "CRM Accounts",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             new(
@@ -119,6 +125,7 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 DescriptionAr: "إنشاء حساب تجاري جديد مرتبط بمنظمة",
                 Category: "CRM Accounts",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             new(
@@ -130,6 +137,7 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 DescriptionAr: "تحديث البيانات التجارية للحساب",
                 Category: "CRM Accounts",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             // === 8..9: crm.contacts (HTTP Route/Action) ===
@@ -142,6 +150,7 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 DescriptionAr: "عرض جهات الاتصال ضمن النطاق المعين",
                 Category: "CRM Contacts",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             new(
@@ -153,6 +162,7 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 DescriptionAr: "إنشاء جهة اتصال تجارية جديدة",
                 Category: "CRM Contacts",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             // === 10..16: crm.opportunities (HTTP Route/Action) ===
@@ -165,6 +175,7 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 DescriptionAr: "عرض الفرص البيعية ضمن النطاق المعين",
                 Category: "CRM Opportunities",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             new(
@@ -176,6 +187,7 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 DescriptionAr: "إنشاء فرص بيعية تجارية",
                 Category: "CRM Opportunities",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             new(
@@ -187,6 +199,7 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 DescriptionAr: "تحديث معلمات الفرصة البيعية باستثناء المرحلة والحالة",
                 Category: "CRM Opportunities",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             new(
@@ -198,6 +211,7 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 DescriptionAr: "التقدم بالفرصة عبر مراحل خط البيع",
                 Category: "CRM Opportunities",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             new(
@@ -209,6 +223,7 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 DescriptionAr: "إغلاق الفرصة كفوز أو خسارة أو إلغاء",
                 Category: "CRM Opportunities",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             new(
@@ -220,6 +235,7 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 DescriptionAr: "صلاحية إدارية لتخطي أو إرجاع مرحلة الفرصة",
                 Category: "CRM Opportunities",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: ManagerAndAdminRoles
             ),
             new(
@@ -231,6 +247,7 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 DescriptionAr: "صلاحية إدارية لإعادة فتح فرصة مغلقة",
                 Category: "CRM Opportunities",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: ManagerAndAdminRoles
             ),
             // === 17: crm.records (HTTP Route/Action) ===
@@ -243,6 +260,7 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 DescriptionAr: "إعادة تعيين مالك السجل أو فريقه",
                 Category: "CRM Administration",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: ManagerAndAdminRoles
             ),
         ];

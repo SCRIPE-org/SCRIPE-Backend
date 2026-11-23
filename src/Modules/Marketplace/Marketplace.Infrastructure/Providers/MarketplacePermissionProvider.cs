@@ -44,7 +44,8 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
                 "View App Listings",
                 "عرض التطبيقات",
                 "Marketplace",
-                "Marketplace"
+                "Marketplace",
+                RequiredFeature: "Marketplace.Enabled"
             ),
             new(
                 "applistings",
@@ -54,7 +55,8 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
                 "Create App Listings",
                 "إنشاء تطبيقات",
                 "Marketplace",
-                "Marketplace"
+                "Marketplace",
+                RequiredFeature: "Marketplace.Enabled"
             ),
             new(
                 "applistings",
@@ -64,7 +66,8 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
                 "Update App Listings",
                 "تعديل تطبيقات",
                 "Marketplace",
-                "Marketplace"
+                "Marketplace",
+                RequiredFeature: "Marketplace.Enabled"
             ),
             new(
                 "applistings",
@@ -74,7 +77,8 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
                 "Delete App Listings",
                 "حذف تطبيقات",
                 "Marketplace",
-                "Marketplace"
+                "Marketplace",
+                RequiredFeature: "Marketplace.Enabled"
             ),
             // ── App Submissions ───────────────────────────────────────────────────────────
             new(
@@ -85,7 +89,9 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
                 "View App Submissions",
                 "عرض تقديمات التطبيقات",
                 "Marketplace",
-                "Marketplace"
+                "Marketplace",
+                RequiredFeature: "Marketplace.Enabled",
+                RequiredAnyFeatures: ["Marketplace.Enabled", "Marketplace.SubmitApps"]
             ),
             new(
                 "appsubmissions",
@@ -95,7 +101,9 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
                 "Create App Submissions",
                 "إنشاء تقديمات للتطبيقات",
                 "Marketplace",
-                "Marketplace"
+                "Marketplace",
+                RequiredFeature: "Marketplace.Enabled",
+                RequiredAnyFeatures: ["Marketplace.Enabled", "Marketplace.SubmitApps"]
             ),
             new(
                 "appsubmissions",
@@ -105,7 +113,9 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
                 "Review App Submissions",
                 "مراجعة تقديمات التطبيقات",
                 "Marketplace",
-                "Marketplace"
+                "Marketplace",
+                RequiredFeature: "Marketplace.Enabled",
+                RequiredAnyFeatures: ["Marketplace.Enabled", "Marketplace.SubmitApps"]
             ),
             // ── Developer Profiles ────────────────────────────────────────────────────────
             new(
@@ -116,7 +126,9 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
                 "View Developer Profiles",
                 "عرض ملفات المطورين",
                 "Marketplace",
-                "Marketplace"
+                "Marketplace",
+                RequiredFeature: "Marketplace.Enabled",
+                RequiredAnyFeatures: ["Marketplace.Enabled", "Marketplace.SubmitApps"]
             ),
             new(
                 "developerprofiles",
@@ -126,7 +138,9 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
                 "Register Developer",
                 "تسجيل مطور",
                 "Marketplace",
-                "Marketplace"
+                "Marketplace",
+                RequiredFeature: "Marketplace.Enabled",
+                RequiredAnyFeatures: ["Marketplace.Enabled", "Marketplace.SubmitApps"]
             ),
             new(
                 "developerprofiles",
@@ -136,7 +150,9 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
                 "Update Developer",
                 "تحديث المطور",
                 "Marketplace",
-                "Marketplace"
+                "Marketplace",
+                RequiredFeature: "Marketplace.Enabled",
+                RequiredAnyFeatures: ["Marketplace.Enabled", "Marketplace.SubmitApps"]
             ),
             new(
                 "developerprofiles",
@@ -146,7 +162,8 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
                 "Verify Developer",
                 "توثيق المطور",
                 "Marketplace",
-                "Marketplace"
+                "Marketplace",
+                RequiredFeature: "Marketplace.Enabled"
             ),
             // ── App Reviews ───────────────────────────────────────────────────────────────
             new(
@@ -157,7 +174,9 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
                 "View Reviews",
                 "عرض التقييمات",
                 "Marketplace",
-                "Marketplace"
+                "Marketplace",
+                RequiredFeature: "Marketplace.Enabled",
+                RequiredAnyFeatures: ["Marketplace.Enabled", "Marketplace.Reviews"]
             ),
             new(
                 "appreviews",
@@ -167,7 +186,9 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
                 "Create Review",
                 "إضافة تقييم",
                 "Marketplace",
-                "Marketplace"
+                "Marketplace",
+                RequiredFeature: "Marketplace.Enabled",
+                RequiredAnyFeatures: ["Marketplace.Enabled", "Marketplace.Reviews"]
             ),
             new(
                 "appreviews",
@@ -177,7 +198,9 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
                 "Delete Review",
                 "حذف تقييم",
                 "Marketplace",
-                "Marketplace"
+                "Marketplace",
+                RequiredFeature: "Marketplace.Enabled",
+                RequiredAnyFeatures: ["Marketplace.Enabled", "Marketplace.Reviews"]
             ),
             // NOTE: appreviews has no real "update" action -- a review's own Rating/Title/
             // Content are immutable once posted (create/delete only, same shape as
@@ -195,7 +218,9 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
                 "Update Review Custom Fields",
                 "تحديث الحقول المخصصة للتقييم",
                 "Marketplace",
-                "Marketplace"
+                "Marketplace",
+                RequiredFeature: "Marketplace.Enabled",
+                RequiredAnyFeatures: ["Marketplace.Enabled", "Marketplace.Reviews"]
             ),
             // ── Financials ────────────────────────────────────────────────────────────────
             new(
@@ -206,7 +231,8 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
                 "View Purchases",
                 "عرض المشتريات",
                 "Marketplace",
-                "Marketplace"
+                "Marketplace",
+                RequiredFeature: "Marketplace.Enabled"
             ),
             new(
                 "apppurchases",
@@ -216,7 +242,8 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
                 "Create Purchases",
                 "إنشاء مشتريات",
                 "Marketplace",
-                "Marketplace"
+                "Marketplace",
+                RequiredFeature: "Marketplace.Enabled"
             ),
             new(
                 "developerpayouts",
@@ -226,7 +253,8 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
                 "View Payouts",
                 "عرض المدفوعات",
                 "Marketplace",
-                "Marketplace"
+                "Marketplace",
+                RequiredFeature: "Marketplace.Enabled"
             ),
             new(
                 "developerpayouts",
@@ -237,6 +265,7 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
                 "معالجة المدفوعات",
                 "Marketplace",
                 "Marketplace",
+                RequiredFeature: "Marketplace.Enabled",
                 PlatformOnly: true
             ),
             new(
@@ -248,6 +277,7 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
                 "إدارة إعدادات السوق",
                 "Marketplace",
                 "Marketplace",
+                RequiredFeature: "Marketplace.Enabled",
                 PlatformOnly: true
             ),
         }.AsReadOnly();

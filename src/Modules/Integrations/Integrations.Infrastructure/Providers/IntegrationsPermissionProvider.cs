@@ -31,7 +31,8 @@ public sealed class IntegrationsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Integrations",
                 NameAr: "عرض Integrations",
                 Category: "Integrations Management",
-                RequiredModule: "Integrations"
+                RequiredModule: "Integrations",
+                RequiredFeature: "Integrations.Enabled"
             ),
             new(
                 Resource: "integrations",
@@ -41,7 +42,8 @@ public sealed class IntegrationsPermissionProvider : IModulePermissionProvider
                 NameEn: "Create Integration",
                 NameAr: "إنشاء Integration",
                 Category: "Integrations Management",
-                RequiredModule: "Integrations"
+                RequiredModule: "Integrations",
+                RequiredFeature: "Integrations.Enabled"
             ),
             new(
                 Resource: "integrations",
@@ -51,7 +53,8 @@ public sealed class IntegrationsPermissionProvider : IModulePermissionProvider
                 NameEn: "Update Integration",
                 NameAr: "تعديل Integration",
                 Category: "Integrations Management",
-                RequiredModule: "Integrations"
+                RequiredModule: "Integrations",
+                RequiredFeature: "Integrations.Enabled"
             ),
             new(
                 Resource: "integrations",
@@ -61,7 +64,8 @@ public sealed class IntegrationsPermissionProvider : IModulePermissionProvider
                 NameEn: "Delete Integration",
                 NameAr: "حذف Integration",
                 Category: "Integrations Management",
-                RequiredModule: "Integrations"
+                RequiredModule: "Integrations",
+                RequiredFeature: "Integrations.Enabled"
             ),
             // ── API Keys Management ──
             new(
@@ -72,7 +76,8 @@ public sealed class IntegrationsPermissionProvider : IModulePermissionProvider
                 NameEn: "View API Keys",
                 NameAr: "عرض مفاتيح واجهة برمجة التطبيقات",
                 Category: "Integrations Management",
-                RequiredModule: "Integrations"
+                RequiredModule: "Integrations",
+                RequiredFeature: "Integrations.ApiKeys.Enabled"
             ),
             new(
                 Resource: "apikeys",
@@ -82,7 +87,8 @@ public sealed class IntegrationsPermissionProvider : IModulePermissionProvider
                 NameEn: "Create API Key",
                 NameAr: "إنشاء مفتاح واجهة برمجة التطبيقات",
                 Category: "Integrations Management",
-                RequiredModule: "Integrations"
+                RequiredModule: "Integrations",
+                RequiredFeature: "Integrations.ApiKeys.Enabled"
             ),
             new(
                 Resource: "apikeys",
@@ -92,7 +98,8 @@ public sealed class IntegrationsPermissionProvider : IModulePermissionProvider
                 NameEn: "Revoke API Key",
                 NameAr: "إلغاء تنشيط مفتاح واجهة برمجة التطبيقات",
                 Category: "Integrations Management",
-                RequiredModule: "Integrations"
+                RequiredModule: "Integrations",
+                RequiredFeature: "Integrations.ApiKeys.Enabled"
             ),
             new(
                 Resource: "apikeys",
@@ -102,7 +109,8 @@ public sealed class IntegrationsPermissionProvider : IModulePermissionProvider
                 NameEn: "Update API Key",
                 NameAr: "تحديث مفتاح واجهة برمجة التطبيقات",
                 Category: "Integrations Management",
-                RequiredModule: "Integrations"
+                RequiredModule: "Integrations",
+                RequiredFeature: "Integrations.ApiKeys.Enabled"
             ),
             // ── Webhooks Management ──
             new(
@@ -113,7 +121,8 @@ public sealed class IntegrationsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Webhooks",
                 NameAr: "عرض الويب هوك",
                 Category: "Integrations Management",
-                RequiredModule: "Integrations"
+                RequiredModule: "Integrations",
+                RequiredFeature: "Integrations.Webhooks.Enabled"
             ),
             new(
                 Resource: "webhooks",
@@ -123,7 +132,8 @@ public sealed class IntegrationsPermissionProvider : IModulePermissionProvider
                 NameEn: "Create Webhook",
                 NameAr: "إنشاء ويب هوك",
                 Category: "Integrations Management",
-                RequiredModule: "Integrations"
+                RequiredModule: "Integrations",
+                RequiredFeature: "Integrations.Webhooks.Enabled"
             ),
             new(
                 Resource: "webhooks",
@@ -133,7 +143,8 @@ public sealed class IntegrationsPermissionProvider : IModulePermissionProvider
                 NameEn: "Update Webhook",
                 NameAr: "تعديل ويب هوك",
                 Category: "Integrations Management",
-                RequiredModule: "Integrations"
+                RequiredModule: "Integrations",
+                RequiredFeature: "Integrations.Webhooks.Enabled"
             ),
             new(
                 Resource: "webhooks",
@@ -143,7 +154,8 @@ public sealed class IntegrationsPermissionProvider : IModulePermissionProvider
                 NameEn: "Delete Webhook",
                 NameAr: "حذف ويب هوك",
                 Category: "Integrations Management",
-                RequiredModule: "Integrations"
+                RequiredModule: "Integrations",
+                RequiredFeature: "Integrations.Webhooks.Enabled"
             ),
         }.AsReadOnly();
 }
