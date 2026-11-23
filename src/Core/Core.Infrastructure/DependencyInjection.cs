@@ -687,6 +687,21 @@ public static class DependencyInjection
                                     return;
                                 }
 
+                                var jtiClaim =
+                                    context.Principal?.FindFirst(JwtRegisteredClaimNames.Jti)?.Value
+                                    ?? context.Principal?.FindFirst("jti")?.Value;
+                                if (
+                                    !string.IsNullOrWhiteSpace(jtiClaim)
+                                    && await revocationCache.IsJtiRevokedAsync(
+                                        jtiClaim,
+                                        context.HttpContext.RequestAborted
+                                    )
+                                )
+                                {
+                                    context.Fail("Token has been revoked.");
+                                    return;
+                                }
+
                                 var impClaim = context.Principal?.FindFirst("imp")?.Value;
                                 if (
                                     Guid.TryParse(impClaim, out var impersonatorId)

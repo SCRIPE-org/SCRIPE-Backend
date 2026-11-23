@@ -68,6 +68,15 @@ public class RateLimitingSettings
 
     /// <summary>QR poll limit: max QR session status checks per minute per session (generous for polling).</summary>
     public int QrPollLimit { get; set; } = 60;
+
+    /// <summary>Password reset / recovery limit: max attempts per window per IP.</summary>
+    public int PasswordResetLimit { get; set; } = 5;
+
+    /// <summary>Password reset limiter window duration in minutes.</summary>
+    public int PasswordResetWindowMinutes { get; set; } = 15;
+
+    /// <summary>Token refresh / logout limit: max requests per minute per IP.</summary>
+    public int TokenRefreshLimit { get; set; } = 20;
 }
 
 /// <summary>
@@ -373,13 +382,18 @@ public static class RateLimitingConfiguration
                 context =>
                 {
                     var clientIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                    var permitLimit = settings.PasswordResetLimit > 0 ? settings.PasswordResetLimit : 5;
+                    var windowMinutes =
+                        settings.PasswordResetWindowMinutes > 0
+                            ? settings.PasswordResetWindowMinutes
+                            : 15;
 
                     return RateLimitPartition.GetFixedWindowLimiter(
                         $"password-reset:{clientIp}",
                         _ => new FixedWindowRateLimiterOptions
                         {
-                            PermitLimit = 5,
-                            Window = TimeSpan.FromMinutes(15),
+                            PermitLimit = permitLimit,
+                            Window = TimeSpan.FromMinutes(windowMinutes),
                             QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
                             QueueLimit = 0,
                         }
@@ -395,12 +409,13 @@ public static class RateLimitingConfiguration
                 context =>
                 {
                     var clientIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                    var permitLimit = settings.TokenRefreshLimit > 0 ? settings.TokenRefreshLimit : 20;
 
                     return RateLimitPartition.GetSlidingWindowLimiter(
                         $"token-refresh:{clientIp}",
                         _ => new SlidingWindowRateLimiterOptions
                         {
-                            PermitLimit = 20,
+                            PermitLimit = permitLimit,
                             Window = TimeSpan.FromMinutes(1),
                             SegmentsPerWindow = 4,
                             QueueProcessingOrder = QueueProcessingOrder.OldestFirst,

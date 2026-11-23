@@ -66,6 +66,14 @@ public class CurrentUserService : ICurrentUser
         string.Equals(User?.FindFirst("mcp")?.Value, "true", StringComparison.OrdinalIgnoreCase);
 
     /// <inheritdoc />
+    public bool RequireMfaEnrollment =>
+        string.Equals(
+            User?.FindFirst("mfa_enroll")?.Value,
+            "true",
+            StringComparison.OrdinalIgnoreCase
+        );
+
+    /// <inheritdoc />
     public string? PatScopeKey
     {
         get

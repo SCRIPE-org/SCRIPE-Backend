@@ -32,6 +32,22 @@ public sealed class JwtService : IJwtService
         _key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.Secret));
     }
 
+    /// <inheritdoc />
+    public int ExpiryMinutes => ResolveExpiryMinutes(null);
+
+    /// <inheritdoc />
+    public int RefreshExpiryDays => _options.RefreshExpiryDays > 0 ? _options.RefreshExpiryDays : 7;
+
+    /// <inheritdoc />
+    public DateTime GetAccessTokenExpiresAtUtc(
+        DateTimeOffset? issuedAtUtc = null,
+        int? expiryMinutesOverride = null
+    )
+    {
+        var issuedAt = (issuedAtUtc ?? DateTimeOffset.UtcNow).ToUniversalTime();
+        return issuedAt.UtcDateTime.AddMinutes(ResolveExpiryMinutes(expiryMinutesOverride));
+    }
+
     /// <summary>
     /// Generate a lean admin token with only identity + scoping claims.
     /// Authorization data (permissions, roles, FLS, scopes) lives in the server-side cache.
@@ -43,7 +59,10 @@ public sealed class JwtService : IJwtService
         Guid? tenantId,
         string? hierarchyPath = null,
         bool mustChangePassword = false,
-        Guid? impersonatorAdminId = null
+        Guid? impersonatorAdminId = null,
+        bool requireMfaEnrollment = false,
+        DateTimeOffset? issuedAtUtc = null,
+        int? expiryMinutesOverride = null
     )
     {
         var claims = new List<Claim>
@@ -75,12 +94,18 @@ public sealed class JwtService : IJwtService
             claims.Add(new Claim("mcp", "true"));
         }
 
+        // Mandatory 2FA enrollment wall claim — enforced after MustChangePassword
+        if (requireMfaEnrollment)
+        {
+            claims.Add(new Claim("mfa_enroll", "true"));
+        }
+
         // NOTE: Roles, permissions, restricted_fields, and permission_scopes
         // are NO LONGER in the JWT token. They are resolved from the
         // IAdminPermissionCache on each request. This keeps the token lean
         // and allows instant permission changes without re-login.
 
-        return GenerateToken(claims);
+        return GenerateToken(claims, issuedAtUtc, expiryMinutesOverride);
     }
 
     /// <summary>
@@ -89,8 +114,20 @@ public sealed class JwtService : IJwtService
     /// <param name="userId">Unique identifier of the user.</param>
     /// <param name="username">Authenticated username claim value.</param>
     /// <param name="tenantId">Optional tenant identifier claim.</param>
+    /// <param name="mustChangePassword">Whether user requests are restricted until password change.</param>
+    /// <param name="requireMfaEnrollment">Whether user requests are restricted until 2FA enrollment completes.</param>
+    /// <param name="issuedAtUtc">Optional explicit UTC issuance timestamp for deterministic cutoff ordering.</param>
+    /// <param name="expiryMinutesOverride">Optional access token TTL override in minutes.</param>
     /// <returns>A serialized JWT access token string.</returns>
-    public string GenerateUserToken(Guid userId, string username, Guid? tenantId = null)
+    public string GenerateUserToken(
+        Guid userId,
+        string username,
+        Guid? tenantId = null,
+        bool mustChangePassword = false,
+        bool requireMfaEnrollment = false,
+        DateTimeOffset? issuedAtUtc = null,
+        int? expiryMinutesOverride = null
+    )
     {
         var claims = new List<Claim>
         {
@@ -105,7 +142,17 @@ public sealed class JwtService : IJwtService
             claims.Add(new Claim("tenantId", tenantId.Value.ToString()));
         }
 
-        return GenerateToken(claims);
+        if (mustChangePassword)
+        {
+            claims.Add(new Claim("mcp", "true"));
+        }
+
+        if (requireMfaEnrollment)
+        {
+            claims.Add(new Claim("mfa_enroll", "true"));
+        }
+
+        return GenerateToken(claims, issuedAtUtc, expiryMinutesOverride);
     }
 
     /// <summary>
@@ -164,10 +211,20 @@ public sealed class JwtService : IJwtService
         }
     }
 
-    private string GenerateToken(IEnumerable<Claim> claims)
+    private int ResolveExpiryMinutes(int? expiryMinutesOverride) =>
+        expiryMinutesOverride is > 0
+            ? expiryMinutesOverride.Value
+            : (_options.ExpiryMinutes > 0 ? _options.ExpiryMinutes : 30);
+
+    private string GenerateToken(
+        IEnumerable<Claim> claims,
+        DateTimeOffset? issuedAtUtc = null,
+        int? expiryMinutesOverride = null
+    )
     {
         var credentials = new SigningCredentials(_key, SecurityAlgorithms.HmacSha256);
-        var issuedAt = DateTimeOffset.UtcNow;
+        var issuedAt = (issuedAtUtc ?? DateTimeOffset.UtcNow).ToUniversalTime();
+        var expiryMinutes = ResolveExpiryMinutes(expiryMinutesOverride);
 
         // Keep standard NumericDate seconds for JWT interoperability and add signed millisecond
         // precision for the account-wide revocation cutoff.
@@ -191,7 +248,7 @@ public sealed class JwtService : IJwtService
             issuer: _options.Issuer,
             audience: _options.Audience,
             claims: allClaims,
-            expires: issuedAt.UtcDateTime.AddMinutes(_options.ExpiryMinutes),
+            expires: issuedAt.UtcDateTime.AddMinutes(expiryMinutes),
             signingCredentials: credentials
         );
 

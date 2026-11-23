@@ -105,6 +105,36 @@ public static class AuthCookiePolicy
     }
 
     /// <summary>
+    /// Appends the refresh-token <c>HttpOnly</c> cookie scoped to <c>/</c> using
+    /// consistent security attributes and optional persistence lifetime.
+    /// </summary>
+    public static void AppendRefreshTokenCookie(
+        HttpResponse response,
+        HttpContext? httpContext,
+        bool isDevelopment,
+        string cookieName,
+        string refreshToken,
+        bool staySignedIn,
+        TimeSpan? persistentMaxAge = null
+    )
+    {
+        ArgumentNullException.ThrowIfNull(response);
+        if (response.HasStarted || string.IsNullOrWhiteSpace(refreshToken))
+        {
+            return;
+        }
+
+        var effectiveName = string.IsNullOrWhiteSpace(cookieName) ? "scr_refresh_token" : cookieName;
+        var maxAge = staySignedIn ? (persistentMaxAge ?? TimeSpan.FromDays(7)) : (TimeSpan?)null;
+
+        response.Cookies.Append(
+            effectiveName,
+            refreshToken,
+            CreateHttpOnlyCookieOptions(httpContext, isDevelopment, path: "/", maxAge: maxAge)
+        );
+    }
+
+    /// <summary>
     /// Applies the resolved <c>SameSite</c> and <c>Secure</c> attributes onto an existing
     /// <see cref="CookieOptions"/> instance (such as ASP.NET Core cookie authentication events).
     /// </summary>
@@ -130,6 +160,73 @@ public static class AuthCookiePolicy
         );
         cookieOptions.SameSite = sameSite;
         cookieOptions.Secure = secure;
+    }
+
+    /// <summary>
+    /// Clears all SPA session cookies (refresh token cookies, OIDC SSO session cookies,
+    /// and the <c>/api</c>-scoped <c>scripe_sudo_token</c> elevation cookie) using matching
+    /// path and environment/subdomain security attributes.
+    /// </summary>
+    public static void ClearSessionCookies(
+        HttpResponse response,
+        HttpContext? httpContext,
+        bool isDevelopment,
+        string? refreshCookieName = null,
+        string? oidcSessionCookieName = null
+    )
+    {
+        ArgumentNullException.ThrowIfNull(response);
+
+        if (response.HasStarted)
+        {
+            return;
+        }
+
+        var rootCookieOptions = CreateHttpOnlyCookieOptions(
+            httpContext,
+            isDevelopment,
+            path: "/"
+        );
+
+        foreach (
+            var cookieName in new[]
+            {
+                refreshCookieName,
+                "scr_refresh_token",
+                "scr.admin.access",
+                "scr.admin.refresh",
+            }
+                .Where(static name => !string.IsNullOrWhiteSpace(name))
+                .Distinct(StringComparer.Ordinal)
+        )
+        {
+            response.Cookies.Delete(cookieName!, rootCookieOptions);
+        }
+
+        var oidcCookieOptions = CreateHttpOnlyCookieOptions(
+            httpContext,
+            isDevelopment,
+            path: "/",
+            preserveHttpsSecureInDev: true
+        );
+        foreach (
+            var oidcName in new[] { oidcSessionCookieName, "scr.oidc.session" }
+                .Where(static name => !string.IsNullOrWhiteSpace(name))
+                .Distinct(StringComparer.Ordinal)
+        )
+        {
+            response.Cookies.Delete(oidcName!, oidcCookieOptions);
+        }
+
+        response.Cookies.Delete(
+            "scripe_sudo_token",
+            CreateHttpOnlyCookieOptions(
+                httpContext,
+                isDevelopment,
+                path: "/api",
+                preserveHttpsSecureInDev: true
+            )
+        );
     }
 
     private static string? TryResolveOriginOrRefererHost(HttpRequest? request)
