@@ -3,9 +3,10 @@
 **Document Status:** Finalized Operator & Release Engineering Index (Post-Hardening & Live Multi-DB Verified)  
 **Branch:** `feat/central-identity-federation`  
 **Companion Operator Runbooks (Single Source of Truth Index):**  
-- **Edge, DNS, Cloudflare, Railway/Vercel & Production Env Blueprint:** [`DEVOPS_CLOUDFLARE_PRODUCTION_HANDOFF_BLUEPRINT.md`](./DEVOPS_CLOUDFLARE_PRODUCTION_HANDOFF_BLUEPRINT.md) *(commits `85fad8ec1`, `339f54f81`, `b2ab95ac1` — DNS/TLS/HSTS/WAF/Transform Rules, `ForwardedHeaders`, env/secret matrices, 7-step `curl`/`dig` smoke checks)*  
+- **Edge, DNS, Cloudflare, Railway/Vercel & Production Env Blueprint:** [`DEVOPS_CLOUDFLARE_PRODUCTION_HANDOFF_BLUEPRINT.md`](./DEVOPS_CLOUDFLARE_PRODUCTION_HANDOFF_BLUEPRINT.md) *(commits `85fad8ec1`, `339f54f81`, `b2ab95ac1`, `feac50f72` — DNS/TLS/HSTS/WAF/Transform Rules, `ForwardedHeaders`, env/secret matrices, 7-step `curl`/`dig` smoke checks)*  
 - **Real Cloud & Enterprise IdP Setup Runbook:** [`REAL_PROVIDER_INTEGRATION_RUNBOOK.md`](./REAL_PROVIDER_INTEGRATION_RUNBOOK.md) *(commit `d8049149a` — live public discovery/JWKS/DNS/TLS audit + step-by-step setup for Google, Microsoft Entra ID, GitHub, Enterprise OIDC, Enterprise SAML 2.0, and `User`-only `ExternalAuth:*`; probe caveats A & B resolved in backend commit `56945412d`)*  
-- **Architecture & Release Certification Docs:** [`CENTRAL_FEDERATION_ARCHITECTURE_ADR.md`](./CENTRAL_FEDERATION_ARCHITECTURE_ADR.md) · [`SECURITY_REGRESSION_REPORT.md`](./SECURITY_REGRESSION_REPORT.md) · [`AUTHENTICATION_E2E_MATRIX.md`](./AUTHENTICATION_E2E_MATRIX.md) · [`IDENTITY_FINAL_GO_NO_GO.md`](./IDENTITY_FINAL_GO_NO_GO.md)
+- **Track A Architecture & Release Certification Docs:** [`CENTRAL_FEDERATION_ARCHITECTURE_ADR.md`](./CENTRAL_FEDERATION_ARCHITECTURE_ADR.md) · [`SECURITY_REGRESSION_REPORT.md`](./SECURITY_REGRESSION_REPORT.md) · [`AUTHENTICATION_E2E_MATRIX.md`](./AUTHENTICATION_E2E_MATRIX.md) · [`IDENTITY_FINAL_GO_NO_GO.md`](./IDENTITY_FINAL_GO_NO_GO.md)  
+- **Track B Enterprise Security Assurance Package (Unified Release Companion):** [`SECURITY_DEPLOYMENT_VERIFICATION.md`](../enterprise-assurance/SECURITY_DEPLOYMENT_VERIFICATION.md) *(HTTP framing, Kestrel/Next.js header layering, `/hangfire` & `/metrics` gating, live edge drift)* · [`SECURITY_REGRESSION_TEST_MATRIX.md`](../enterprise-assurance/SECURITY_REGRESSION_TEST_MATRIX.md) *(4-layer security regression & 4-tier domain × 9-tier identity verification)* · [`SECURITY_GO_NO_GO.md`](../enterprise-assurance/SECURITY_GO_NO_GO.md) *(platform-wide security release verdict)*
 
 ---
 
@@ -125,7 +126,7 @@ Because local/repo environments contain **zero** non-production OAuth2/OIDC or S
 ## 6. Post-Deploy Smoke Checks & Instant Rollback
 
 ### 6.1 Post-Deploy Verification Checklist
-Run the full 7-step command script in [`DEVOPS_CLOUDFLARE_PRODUCTION_HANDOFF_BLUEPRINT.md §3`](./DEVOPS_CLOUDFLARE_PRODUCTION_HANDOFF_BLUEPRINT.md) verifying:
+Run the full 7-step command script in [`DEVOPS_CLOUDFLARE_PRODUCTION_HANDOFF_BLUEPRINT.md §3`](./DEVOPS_CLOUDFLARE_PRODUCTION_HANDOFF_BLUEPRINT.md) alongside the edge framing, header layering (`COOP`, 365d HSTS, nonce CSP, SAML POST-binding CSP, `AddServerHeader = false`), `/metrics` (`401`/`403`), and `/hangfire` verification criteria in [`SECURITY_DEPLOYMENT_VERIFICATION.md`](../enterprise-assurance/SECURITY_DEPLOYMENT_VERIFICATION.md) and [`SECURITY_REGRESSION_TEST_MATRIX.md`](../enterprise-assurance/SECURITY_REGRESSION_TEST_MATRIX.md), verifying:
 1. `auth.scripe.org`, `admin.scripe.org`, and `api.scripe.org` DNS resolution.
 2. Direct-to-origin lockout (`403`) vs. `/health/ready` (`200`).
 3. `GET https://api.scripe.org/.well-known/openid-configuration` (`200`, `"issuer":"https://api.scripe.org/"`), `/.well-known/jwks` (`200`), and `/api/v1/auth/saml/metadata` (`entityID="https://api.scripe.org/..."` over `https://`).
