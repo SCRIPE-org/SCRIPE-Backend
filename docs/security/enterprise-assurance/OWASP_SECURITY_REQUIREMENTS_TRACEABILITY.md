@@ -13,6 +13,7 @@
 - [`SECURITY_HEADERS_AND_BROWSER_POLICY.md`](./SECURITY_HEADERS_AND_BROWSER_POLICY.md) — Areas A/B/C nonce CSP, CSS/SVG/XSS/CSV & `postMessage` policy
 - [`DOMAIN_AND_TENANT_SECURITY_MATRIX.md`](./DOMAIN_AND_TENANT_SECURITY_MATRIX.md) — Area F 19-module & multi-domain tenant isolation matrix
 - [`SECURITY_CI_GATES_REPORT.md`](./SECURITY_CI_GATES_REPORT.md) — Area J & Section 8 permanent CLI/CI/supply-chain gates
+- [`SECURITY_REGRESSION_TEST_MATRIX.md`](./SECURITY_REGRESSION_TEST_MATRIX.md) — Phase S3 4-layer regression & 4-tier domain × 9-tier identity live Chromium verification (`efc0c6219` / `FE d8ec386ad`)
 - [`../auth-remediation/owasp-asvs-5-compliance-matrix.md`](../auth-remediation/owasp-asvs-5-compliance-matrix.md) — Track 1 Auth deep ASVS v5.0.0 V6/V7/V10 baseline
 
 ---
@@ -35,13 +36,13 @@ This traceability matrix maps SCRIPE platform controls **strictly against stable
   2. Live `api.scripe.org` on Railway requires `ForwardedHeaders__KnownNetworks__0` + `ForwardedHeaders__ForwardLimit=2` (fixing live OpenIddict `ID2083` `400` on `/.well-known/openid-configuration`), `GeoIp__OriginVerificationSecret`, and deployment of hardened backend build `>= 64215a462` (superseding `51480e2a7` with synchronized feature-edition entitlements).
   3. `auth.scripe.org` DNS/Vercel domain attachment (`ENOTFOUND` during read-only probe).
   4. Carried `ASVS 5.0.0 V10.2.2` SSO Login-CSRF browser-bound state-nonce correlation prior to global production SSO activation (`SECURITY_THREAT_MODEL.md` §3.6).
-  5. **Live Phase S3 Chromium Verification In Progress:** Unmocked live Chromium verification (`@sec-qa` `SCRIPE-Frontend/e2e/platform-security-assurance-matrix.spec.ts` + `e2e/central-federation-and-account-security.spec.ts` -> `SECURITY_REGRESSION_TEST_MATRIX.md`) is currently executing in parallel during Phase S3; verified live browser telemetry will be consolidated by `@sec-qa` / `@sec-architect` into `SECURITY_REGRESSION_TEST_MATRIX.md` and `SECURITY_GO_NO_GO.md` and is **not** claimed closed in this document (§8).
+  5. **Phase S3 Live Unmocked Chromium Verification Reconciled:** Executed and passed `100%` locally against live `.NET 10 :5035` + `Next.js 16.4.6 :3000` (`@sec-qa` `FE d8ec386ad` / `BE efc0c6219`, reconciled in §8); production cloud verification completes upon item 1–3 cutover (`Vercel` / `Railway` / `auth.scripe.org`).
 
 ### 1.3 Status Taxonomy
 - **`Verified (Code + Tests)`** — Implemented across Phase S2 (or certified Track 1/2 baseline) and proven via targeted automated unit/security tests + independent code review.
 - **`Verified (Code + Live Edge/Baseline)`** — Verified in codebase/pipeline and live probe telemetry (`SECURITY_DEPLOYMENT_VERIFICATION.md`); runtime production effect completes upon cloud deployment.
 - **`Conditional / Compensating`** — Strong compensating controls verified in place with explicit mathematical, config, or legacy-compatibility residual documented cleanly in Section 7.
-- **`Pending Live S3 / External Ops`** — Awaiting Phase S3 live unmocked Chromium execution (`@sec-qa`) or external cloud cutover.
+- **`Pending External Ops`** — Verified in committed code & local live E2E; awaiting external cloud deployment / DNS cutover.
 
 ---
 
@@ -97,7 +98,7 @@ This traceability matrix maps SCRIPE platform controls **strictly against stable
 | **WSTG-ERRH** (Error Handling) | `GlobalExceptionHandler`, `MessageTemplates`/`PaymentGatewaySettings`/`Uploads` `ex.Message` scrub, `ErrorHandler` 50-entry redaction/purge, generic domain lookup `404` | `ApiPaginationUploadAndOnboardingSecurityTests`, `TelemetryGateAndErrorHygiene.test.tsx` | **Verified** |
 | **WSTG-CRYP** (Cryptography) | `FixedTimeEquals` (Paymob HMAC, Onboarding cookie, CSRF, CF Origin), `$tfa1$`/`IdEncryption` AES-GCM, CSPRNG tokens, Prod OpenIddict/SAML certs, NU1510/`Pkcs`/`Xml`/`Cbor` floors | `BillingWebhookSecurityTests`, `PasswordHasherAndValidatorTests`, `AuditRedactionAndTelemetryPrivacyTests` | **Verified** *(see §7 for `IdEncryption` legacy fallback)* |
 | **WSTG-BUSL** (Business Logic) | Paymob/PayPal webhook secret override elimination, PayPal `EventId` dedup across `CANCELLED`/`SUSPENDED`, `OnboardingSessionGuard` `SessionRef` scope, `DownloadService.PublicSessions` SHA-256 dedup, `GrantOperationalScope` anti-self-grant | `BillingWebhookSecurityTests`, `ApiPaginationUploadAndOnboardingSecurityTests`, `DownloadServiceSecurityHardeningTests`, `OperationalScopeAndMembershipHardeningTests` | **Verified** |
-| **WSTG-CLNT** (Client-Side) | Per-request nonce CSP, framing (`SAMEORIGIN` preview-only), 6-pass `sanitizeCss`, `isSafeInlineIconSvg`, `DOMPurify` hooks, `WidgetCustom`/`Email` sandboxes, `postMessage` (`origin`+`source`+schema), `PluginFrame`/`PluginBridge`/`PluginNavigationBridge` | `proxy-security-headers.test.ts`, `sanitize-xss-and-css-hardening.test.ts`, `studio-postmessage-security.test.tsx`, `PluginBridgeAndFrameSecurity.test.tsx`, `FE-035..036` | **Verified** *(live Chromium matrix in Phase S3)* |
+| **WSTG-CLNT** (Client-Side) | Per-request nonce CSP, framing (`SAMEORIGIN` preview-only), 6-pass `sanitizeCss`, `isSafeInlineIconSvg`, `DOMPurify` hooks, `WidgetCustom`/`Email` sandboxes, `postMessage` (`origin`+`source`+schema), `PluginFrame`/`PluginBridge`/`PluginNavigationBridge` | `proxy-security-headers.test.ts`, `sanitize-xss-and-css-hardening.test.ts`, `studio-postmessage-security.test.tsx`, `PluginBridgeAndFrameSecurity.test.tsx`, `FE-035..036`, live Chromium `[S3-E2E-01]`–`[S3-E2E-03]` (`FE d8ec386ad` / `BE efc0c6219`) | **Verified** *(live Chromium `4/4`; `0` non-`eval` CSP violations)* |
 | **WSTG-APIT** (API Testing) | SSRF `SsrfSafeHttpClientHandlerFactory` (DNS rebinding + no redirects), `FallbackPolicy`, `plugin_token` isolation to `/plugin-api/*`, tiered rate limiting (`export-heavy`, `mutation-api`, `public-discovery`, `Login`) | `SsrfSafeHttpClientHandlerFactoryTests`, `IdentityHttpClientSsrfHardeningTests`, `PluginTokenIsolationSecurityTests`, `EndpointAuthorizationFallbackTests`, `RateLimitingAndHostSecretHardeningTests` | **Verified** |
 
 ---
@@ -174,8 +175,14 @@ To prevent overclaiming compliance, the following verified conditions remain exp
 
 ## 8. Phase S3 Verification Reconciliation (`@sec-qa` & Static Re-Checks)
 
-- **Directly Re-Verified in Phase S3 (`owasp-auditor`, `2026-11-24`):**
+- **Directly Re-Verified by `owasp-auditor` (`2026-11-24`):**
   - `node --test d:\01_PROJECTS\SCRIPE\.github\tests\*.mjs` (**`6/6` passed**: checkout token persistence, Gitleaks pinned archive + Go RE2 allowlist/no-lookaround regression check, PR lint permissions, and submodule sync allowlist validation).
-  - Security-hunk diff audit of post-S2 backend commit `64215a462` (`AuditHub.cs`, `TenantMembershipContextResolver.cs`, `DynamicPermissionPolicyProvider.cs`, `PermissionAuthorizationHandler.cs`, `TenantContextMiddleware.cs`, `CurrentUserService.cs`) confirming zero regression on Phase S2 controls.
-- **Parallel Live Chromium Execution (`@sec-qa` — In Progress):**
-  > Live unmocked `.NET 10 :5035` + `Next.js 16 :3000` execution of `SCRIPE-Frontend/e2e/platform-security-assurance-matrix.spec.ts` and Track 2 `e2e/central-federation-and-account-security.spec.ts` is actively running under `@sec-qa`. Live pass/fail/skipped counts and any runtime findings surfaced during live execution will be recorded in `SECURITY_REGRESSION_TEST_MATRIX.md` by `@sec-qa` and consolidated into `SECURITY_GO_NO_GO.md` by `@sec-architect`; they are intentionally **not** pre-claimed complete in this traceability matrix.
+  - Security-hunk diff audit of post-S2 backend commit `64215a462` (`AuditHub.cs`, `TenantMembershipContextResolver.cs`, `DynamicPermissionPolicyProvider.cs`, `PermissionAuthorizationHandler.cs`, `TenantContextMiddleware.cs`, `CurrentUserService.cs`) confirming zero regression on Phase S2 controls, plus direct read inspection of `@sec-qa`'s [`SECURITY_REGRESSION_TEST_MATRIX.md`](./SECURITY_REGRESSION_TEST_MATRIX.md) (`efc0c6219`) and [`e2e/platform-security-assurance-matrix.spec.ts`](../../../../SCRIPE-Frontend/e2e/platform-security-assurance-matrix.spec.ts) (`FE d8ec386ad`, `299` lines).
+- **Reconciled Live Phase S3 4-Layer Security QA (`@sec-qa` — `FE d8ec386ad` / `BE efc0c6219`, `#475`):**
+  1. **Layer 1 (Backend `.NET 10` xUnit):** **`318/318`** reported in `#475` (`165/165` `API.UnitTests`, `33/33` `Identity.Application.Tests`, `72/72` `Core.Application.Tests`, `48/48` domain isolation suites; summarized as `310+` across `36` classes in `SECURITY_REGRESSION_TEST_MATRIX.md`).
+  2. **Layer 2 (Frontend `Vitest v4.1.12`):** **`13/13` files, `65/65` tests passed (`0` failed)**.
+  3. **Layer 3 (Live Unmocked Local Chromium against `.NET 10 :5035` + `Next.js 16.4.6 :3000`):** **`8/8` scenarios passed (`0` failed):**
+     - `e2e/platform-security-assurance-matrix.spec.ts` (`4/4` in `19.9s`): `[S3-E2E-01]` nonce CSP + `DENY`/`SAMEORIGIN` iframe + `no-store` + backend `/health/ready`/`/.well-known/openid-configuration`/`/metrics` (`0` non-`eval` enforced `securitypolicyviolation` events per `:23` `e.blockedURI !== "eval"` guard accommodating Zod v4's caught `Function("")` JIT probe); `[S3-E2E-02]` cross-origin/wrong-source `postMessage`, XSS, & `__proto__` rejection; `[S3-E2E-03]` static-only `sw.js`, cold `/login` & logout storage purge, foreign `scr_pending_settings` rejection; `[S3-E2E-04]` 4-tier domain × 9-tier identity checks, SQLi `400`/`404`, pagination clamping, and live `HTTP 429` passkey rate limiting.
+     - `e2e/central-federation-and-account-security.spec.ts` (`4/4`): WebAuthn passkeys/Sudo (`52.4s`), 2FA/backup codes/mandatory MFA EN+AR (`26.5s`), global `SudoVerificationModal` (`18.3s`), and central `/sso/continue` + BFF `/api/auth/session/*` + split logout (`22.4s`).
+  4. **Layer 4 (Permanent CLI/CI Gates):** `scripe arch-check --rules BE-040,BE-041,BE-042,FE-035,FE-036 --json` (`overallScore: 100`, `0` violations) + `.github/tests/*.mjs` (`6/6`).
+- **Companion Phase S3 Consolidation (`@sec-architect` `e1a196eb7`):** Finalized [`JSENTINEL_FINDINGS_TRACEABILITY_MATRIX.md`](./JSENTINEL_FINDINGS_TRACEABILITY_MATRIX.md) (`48/48`, `11/11`, `70/70`, `26/26`) and `SECURITY_REMEDIATION_REPORT.md`; awaiting only `@sec-reviewer` `INDEPENDENT_SECURITY_REVIEW.md` & `@sec-architect` `SECURITY_GO_NO_GO.md` co-signature plus §7 external cloud cutover.
