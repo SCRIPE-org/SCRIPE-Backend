@@ -41,6 +41,13 @@ public sealed partial class OtpService : IOtpService
             );
         }
 
+        if (_settings.CodeLength is < 6 or > 10)
+        {
+            throw new InvalidOperationException(
+                "Verification:CodeLength must be configured between 6 and 10 digits."
+            );
+        }
+
         _codeVerifierKey = Encoding.UTF8.GetBytes(_settings.VerifierKey);
     }
 

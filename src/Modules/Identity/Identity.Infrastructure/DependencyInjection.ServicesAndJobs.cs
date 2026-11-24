@@ -18,7 +18,7 @@ namespace Identity.Infrastructure;
 /// </summary>
 public static partial class DependencyInjection
 {
-    private static void AddIdentityServicesAndJobs(
+    internal static void AddIdentityServicesAndJobs(
         this IServiceCollection services,
         IConfiguration configuration
     )
@@ -35,9 +35,11 @@ public static partial class DependencyInjection
         services.AddSingleton<IJwtService, JwtService>();
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
 
-        services.Configure<VerificationSettings>(
-            configuration.GetSection(VerificationSettings.SectionName)
-        );
+        services
+            .AddOptions<VerificationSettings>()
+            .Bind(configuration.GetSection(VerificationSettings.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
         services.Configure<ExternalAuthSettings>(
             configuration.GetSection(ExternalAuthSettings.SectionName)
         );

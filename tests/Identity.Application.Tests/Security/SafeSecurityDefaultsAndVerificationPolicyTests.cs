@@ -2,9 +2,16 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Cryptography;
 using AstraFlow.Assertions;
 using Core.Application.Settings;
+using Core.Domain.Abstractions;
 using Core.Infrastructure.Services;
+using Identity.Domain.Interfaces;
+using Identity.Infrastructure;
+using Identity.Infrastructure.Services;
 using Identity.Infrastructure.Settings;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using NSubstitute;
 using Xunit;
 using MsOptions = Microsoft.Extensions.Options.Options;
 
@@ -100,6 +107,80 @@ public sealed class SafeSecurityDefaultsAndVerificationPolicyTests
     }
 
     [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(11)]
+    public void OtpService_Constructor_RejectsCodeLengthOutsideSixToTenRange(int invalidLength)
+    {
+        Action construct = () =>
+            _ = new OtpService(
+                Substitute.For<IOtpCodeRepository>(),
+                Substitute.For<IUnitOfWork>(),
+                MsOptions.Create(
+                    new VerificationSettings
+                    {
+                        VerifierKey = "unit-test-otp-verifier-key-with-32-chars",
+                        CodeLength = invalidLength,
+                    }
+                )
+            );
+
+        construct
+            .Should()
+            .Throw<InvalidOperationException>()
+            .WithMessage("*Verification:CodeLength*");
+    }
+
+    [Fact]
+    public void IdentityServicesAndJobs_EnforcesVerificationSettingsDataAnnotationsOnStart()
+    {
+        var invalidConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["Verification:VerifierKey"] = "unit-test-otp-verifier-key-with-32-chars",
+                    ["Verification:CodeLength"] = "4",
+                }
+            )
+            .Build();
+
+        var invalidServices = new ServiceCollection();
+        invalidServices.AddLogging();
+        invalidServices.AddIdentityServicesAndJobs(invalidConfig);
+        using var invalidProvider = invalidServices.BuildServiceProvider();
+
+        Action validateInvalidOnStart = () =>
+            invalidProvider.GetRequiredService<IStartupValidator>().Validate();
+        validateInvalidOnStart.Should().Throw<OptionsValidationException>();
+
+        Action resolveInvalidOptions = () =>
+            _ = invalidProvider.GetRequiredService<IOptions<VerificationSettings>>().Value;
+        resolveInvalidOptions.Should().Throw<OptionsValidationException>();
+
+        var validConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["Verification:VerifierKey"] = "unit-test-otp-verifier-key-with-32-chars",
+                    ["Verification:CodeLength"] = "6",
+                }
+            )
+            .Build();
+
+        var validServices = new ServiceCollection();
+        validServices.AddLogging();
+        validServices.AddIdentityServicesAndJobs(validConfig);
+        using var validProvider = validServices.BuildServiceProvider();
+
+        validProvider.GetRequiredService<IStartupValidator>().Validate();
+        validProvider
+            .GetRequiredService<IOptions<VerificationSettings>>()
+            .Value.CodeLength.Should()
+            .Be(6);
+    }
+
+    [Theory]
     [InlineData("appsettings.example.json")]
     [InlineData("appsettings.Oracle.example.json")]
     [InlineData("appsettings.PostgreSQL.example.json")]
@@ -139,14 +220,33 @@ public sealed class SafeSecurityDefaultsAndVerificationPolicyTests
         text.Should().Contain("DataProtection__DefaultKeyLifetimeDays=90");
     }
 
-    private static string ResolveBackendRoot()
+    private static string ResolveBackendRoot(
+        [System.Runtime.CompilerServices.CallerFilePath] string callerFile = ""
+    )
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "SCRIPE.sln")) && !Directory.Exists(Path.Combine(dir.FullName, "src", "Host", "API")))
+        foreach (var start in new[] { AppContext.BaseDirectory, Path.GetDirectoryName(callerFile) })
         {
-            dir = dir.Parent;
+            if (string.IsNullOrEmpty(start))
+            {
+                continue;
+            }
+
+            var dir = new DirectoryInfo(start);
+            while (
+                dir is not null
+                && !File.Exists(Path.Combine(dir.FullName, "SCRIPE.sln"))
+                && !Directory.Exists(Path.Combine(dir.FullName, "src", "Host", "API"))
+            )
+            {
+                dir = dir.Parent;
+            }
+
+            if (dir is not null)
+            {
+                return dir.FullName;
+            }
         }
-        dir.Should().NotBeNull("SCRIPE-Backend root directory must be resolvable");
-        return dir!.FullName;
+
+        throw new InvalidOperationException("SCRIPE-Backend root directory must be resolvable.");
     }
 }
