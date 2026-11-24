@@ -13,13 +13,10 @@ public static partial class HostConfiguration
     /// </summary>
     public static void ConfigureHostDefaults(this WebApplicationBuilder builder)
     {
-        // P2.6: Kestrel server limits — defense against oversized uploads and connection exhaustion
-        builder.WebHost.ConfigureKestrel(options =>
-        {
-            options.Limits.MaxRequestBodySize = 55 * 1024 * 1024; // 55 MB (supports 50MB video upload)
-            options.Limits.MaxConcurrentConnections = 1000;
-            options.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(30);
-        });
+        // P2.6: Kestrel server limits & banner suppression — defense against oversized uploads,
+        // connection exhaustion, and Server: Kestrel version disclosure.
+        builder.WebHost.ConfigureKestrel(ConfigureKestrelOptions);
+        builder.Services.AddSecurityConfiguration();
 
         // S0.8: Secrets provider chain — override priority: UserSecrets > EnvVars > Secrets.json > appsettings.local.json > .env > appsettings.json
         var brandingEnvPrefix = builder.Configuration["Branding:EnvironmentPrefix"] ?? "SCRIPE_";
@@ -87,6 +84,21 @@ public static partial class HostConfiguration
             brandingServiceName,
             brandingMetricsPrefix
         );
+    }
+
+    /// <summary>
+    /// Configures Kestrel server limits and disables the <c>Server</c> response banner.
+    /// </summary>
+    public static void ConfigureKestrelOptions(KestrelServerOptions options)
+    {
+        options.AddServerHeader = false;
+        options.Limits.MaxRequestBodySize = 55 * 1024 * 1024; // 55 MB (supports 50MB video upload)
+        options.Limits.MaxConcurrentConnections = 1000;
+        options.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(30);
+        options.Limits.MaxRequestHeaderCount = 100;
+        options.Limits.MaxRequestHeadersTotalSize = 32 * 1024;
+        options.Limits.MaxRequestLineSize = 8 * 1024;
+        options.Limits.KeepAliveTimeout = TimeSpan.FromSeconds(120);
     }
 
     private static string? ResolveDotEnvFilePath(string fileName)
