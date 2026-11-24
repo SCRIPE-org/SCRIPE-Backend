@@ -56,6 +56,15 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         if (!outcome.IsSuccess)
             return Result.Failure<OidcAuthResult>(outcome.Error);
 
+        var targetTenantCode = admin is null
+            ? null
+            : await ExternalProviderTenantPolicy.ResolveTenantCodeAsync(
+                admin.TenantId,
+                admin.Tenant,
+                _tenantRepository,
+                ct
+            );
+
         return OidcAuthResult.FromExternalLogin(
                 outcome.Value,
                 userInfo.ProviderName,
@@ -63,7 +72,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             ) with
             {
                 TargetTenantId = admin?.TenantId,
-                TargetTenantCode = admin?.Tenant?.Code,
+                TargetTenantCode = targetTenantCode,
             };
     }
 

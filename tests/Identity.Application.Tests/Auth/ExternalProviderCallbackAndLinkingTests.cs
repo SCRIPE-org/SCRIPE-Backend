@@ -145,5 +145,101 @@ public sealed class ExternalProviderCallbackAndLinkingTests
         var linkHandler = new LinkAdminExternalAccountCommandHandler(linkExt, idpRepo, Substitute.For<IIdentityUnitOfWork>(), adminLinkRepo);
         var linkResult = await linkHandler.Handle(new LinkAdminExternalAccountCommand(ahlyAdmin.Id, oktaBId, "okta", "shared-sub", ahlyAdmin.Email, "Alice"), CancellationToken.None);
         linkResult.IsSuccess.Should().BeTrue();
+
+        // Global OIDC purpose=link rejects custom-mode tenant admin (#307 #2)
+        adminRepo.GetByIdIgnoreFiltersAsync(falconAdmin.Id, Arg.Any<CancellationToken>()).Returns(falconAdmin);
+        oidcClient.HandleCallbackAsync(globalIdpId, "c-link", "s-link", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new OidcUserInfo
+            {
+                Subject = "sub-link-blocked",
+                Email = falconAdmin.Email,
+                EmailVerified = true,
+                IdentityProviderId = globalIdpId,
+                ProviderName = "google",
+                TenantId = null,
+                EnabledForAdmins = true,
+                Purpose = ExternalAuthPurposes.Link,
+                LinkAdminId = falconAdmin.Id,
+                LinkTenantId = falcon.Id,
+            });
+        var blockedOidcLink = await handler.Handle(new ProcessOidcCallbackCommand(encGlobal, "c-link", null, "s-link", "https://cb", null), CancellationToken.None);
+        blockedOidcLink.IsFailure.Should().BeTrue();
+        blockedOidcLink.Error.Code.Should().Be(ErrorCodes.Forbidden);
+    }
+
+    [Fact]
+    public async Task SamlAdminAndOidcLink_ResolvePrincipalTenantCode_WhenAdminNavPropertyOmitted()
+    {
+        var club = new Tenant { Id = Guid.NewGuid(), Code = "cluba", Name = "Club A", IsActive = true };
+        var adminNoNav = new Admin { Id = Guid.NewGuid(), TenantId = club.Id, Tenant = null, Email = "ceo@cluba.com", IsActive = true, IsAccountActivated = true };
+        var samlProvider = new IdentityProvider { Id = Guid.NewGuid(), TenantId = club.Id, Name = "Okta Club A", Slug = "okta-cluba", Protocol = "saml", IsActive = true, EnabledForAdmins = true };
+
+        var idpRepo = Substitute.For<IIdentityProviderRepository>();
+        idpRepo.GetByIdAsync(samlProvider.Id, Arg.Any<CancellationToken>()).Returns(samlProvider);
+        var extRepo = Substitute.For<IExternalLoginRepository>();
+        extRepo.ListByIdentityProviderAndKeyAsync(samlProvider.Id, "saml-sub-1", Arg.Any<CancellationToken>())
+            .Returns([new ExternalLogin { Id = Guid.NewGuid(), AdminId = adminNoNav.Id, IdentityProviderId = samlProvider.Id, ProviderKey = "saml-sub-1" }]);
+        var adminRepo = Substitute.For<IAdminRepository>();
+        adminRepo.GetByIdIgnoreFiltersAsync(adminNoNav.Id, Arg.Any<CancellationToken>()).Returns(adminNoNav);
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo.GetByIdWithSettingsAsync(club.Id, Arg.Any<CancellationToken>()).Returns(club);
+
+        var sessionSvc = Substitute.For<IExternalAdminSessionService>();
+        sessionSvc.CompleteLoginAsync(adminNoNav.Id, Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(new ExternalAdminLoginOutcome(false, null, "jwt-a", "ref-a", DateTime.UtcNow.AddMinutes(15), false, false, "Active", null, "Enterprise")));
+
+        var samlHandler = new AuthenticateExternalSamlUserCommandHandler(
+            extRepo, adminRepo, Substitute.For<IUserRepository>(), Substitute.For<IRefreshTokenRepository>(),
+            Substitute.For<IJwtService>(), sessionSvc, Substitute.For<ITwoFactorPendingTicketService>(),
+            Substitute.For<IIdentityUnitOfWork>(), idpRepo, CreateLocalizer(),
+            idEncryption: CreateStrictIdEncryption(), tenantRepository: tenantRepo);
+
+        var samlRes = await samlHandler.Handle(
+            new AuthenticateExternalSamlUserCommand(samlProvider.Id, "saml-sub-1", "ceo@cluba.com", "CEO", null, false, TargetTenantId: null, TargetTenantCode: null),
+            CancellationToken.None);
+        samlRes.IsSuccess.Should().BeTrue();
+        samlRes.Value.TargetTenantId.Should().Be(club.Id);
+        samlRes.Value.TargetTenantCode.Should().Be("cluba");
+
+        // Reject anonymous/wrong-caller legacy POST OIDC link while resolving TargetTenantCode when caller matches
+        var oidcClient = Substitute.For<IOidcClientService>();
+        var oidcIdpId = Guid.NewGuid();
+        var strictEnc = CreateStrictIdEncryption();
+        var encOidc = strictEnc.Encrypt(oidcIdpId);
+        oidcClient.HandleCallbackAsync(oidcIdpId, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new OidcUserInfo
+            {
+                Subject = "sub-oidc-link",
+                Email = adminNoNav.Email,
+                EmailVerified = true,
+                IdentityProviderId = oidcIdpId,
+                ProviderName = "okta-cluba",
+                TenantId = club.Id,
+                EnabledForAdmins = true,
+                Purpose = ExternalAuthPurposes.Link,
+                LinkAdminId = adminNoNav.Id,
+                LinkTenantId = club.Id,
+            });
+        var linkExtRepo = Substitute.For<IExternalLoginRepository>();
+        linkExtRepo.ListByIdentityProviderAndKeyAsync(oidcIdpId, "sub-oidc-link", Arg.Any<CancellationToken>()).Returns([]);
+        linkExtRepo.ListLegacyBySlugAndKeyAsync("okta-cluba", "sub-oidc-link", Arg.Any<CancellationToken>()).Returns([]);
+        var oidcHandler = new ProcessOidcCallbackCommandHandler(
+            oidcClient, linkExtRepo, adminRepo, Substitute.For<IUserRepository>(),
+            Substitute.For<IRefreshTokenRepository>(), Substitute.For<IJwtService>(), sessionSvc,
+            Substitute.For<IIdentityUnitOfWork>(), strictEnc, CreateCache(), CreateLocalizer(), tenantRepository: tenantRepo);
+
+        var anonBlocked = await oidcHandler.Handle(
+            new ProcessOidcCallbackCommand(encOidc, "c-anon", null, "s-anon", "https://cb", null, RequireAuthenticatedLinkCaller: true, AuthenticatedCallerId: null),
+            CancellationToken.None);
+        anonBlocked.IsFailure.Should().BeTrue();
+        anonBlocked.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        await linkExtRepo.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+
+        var callerOk = await oidcHandler.Handle(
+            new ProcessOidcCallbackCommand(encOidc, "c-ok", null, "s-ok", "https://cb", null, RequireAuthenticatedLinkCaller: true, AuthenticatedCallerId: adminNoNav.Id),
+            CancellationToken.None);
+        callerOk.IsSuccess.Should().BeTrue();
+        callerOk.Value.TargetTenantId.Should().Be(club.Id);
+        callerOk.Value.TargetTenantCode.Should().Be("cluba");
     }
 }

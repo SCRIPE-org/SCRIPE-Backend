@@ -43,10 +43,6 @@ public static partial class DependencyInjection
             Services.ExternalRedirectUriValidator
         >();
         services.AddScoped<
-            Identity.Application.Abstractions.ITenantOriginOwnershipValidator,
-            Services.TenantOriginOwnershipValidator
-        >();
-        services.AddScoped<
             Identity.Application.Abstractions.IExternalAdminSessionService,
             Identity.Application.Services.ExternalAdminSessionService
         >();

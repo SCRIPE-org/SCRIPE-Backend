@@ -19,14 +19,16 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         Guid adminId,
         ExternalLogin? matchedLogin,
         bool needsLink,
-        CancellationToken ct
+        CancellationToken ct,
+        Identity.Domain.Entities.Admin? preloadedAdmin = null
     )
     {
+        var resolvedAdmin = preloadedAdmin ?? await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
+
         // A tenant-registered IdP must never sign in an account belonging to another tenant.
         if (provider.TenantId.HasValue && !needsLink)
         {
-            var tenantCheck = await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
-            if (tenantCheck is not null && tenantCheck.TenantId != provider.TenantId)
+            if (resolvedAdmin is not null && resolvedAdmin.TenantId != provider.TenantId)
             {
                 return Result.Failure<SamlAuthResult>(
                     Error.Unauthorized(
@@ -68,6 +70,25 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             );
         }
 
+        var effectiveTenantId = resolvedAdmin is not null
+            ? resolvedAdmin.TenantId
+            : (provider.TenantId ?? request.TargetTenantId);
+        var effectiveTenantCode = resolvedAdmin is not null
+            ? (
+                await ExternalProviderTenantPolicy.ResolveTenantCodeAsync(
+                    resolvedAdmin.TenantId,
+                    resolvedAdmin.Tenant,
+                    _tenantRepository,
+                    ct
+                )
+                ?? (resolvedAdmin.TenantId == request.TargetTenantId ? request.TargetTenantCode : null)
+            )
+            : (
+                !provider.TenantId.HasValue || provider.TenantId == request.TargetTenantId
+                    ? request.TargetTenantCode
+                    : null
+            );
+
         var session = outcome.Value;
         return new SamlAuthResult(
             AccessToken: session.AccessToken,
@@ -89,8 +110,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             IdentityProviderId: provider.Id.ToString("D"),
             ReturnOrigin: request.ReturnOrigin,
             ReturnPath: request.ReturnPath,
-            TargetTenantId: request.TargetTenantId,
-            TargetTenantCode: request.TargetTenantCode
+            TargetTenantId: effectiveTenantId,
+            TargetTenantCode: effectiveTenantCode
         );
     }
 

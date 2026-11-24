@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
@@ -200,6 +201,14 @@ public sealed partial class OidcClientController : ControllerBase
         var callbackUrl =
             request.RedirectUri ?? $"{Request.Scheme}://{Request.Host}/api/v1/auth/oidc/callback";
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+        Guid? authenticatedCallerId = null;
+        if (User?.Identity?.IsAuthenticated == true)
+        {
+            var rawCallerId =
+                User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
+            if (Guid.TryParse(rawCallerId, out var parsedCallerId))
+                authenticatedCallerId = parsedCallerId;
+        }
 
         var result = await _mediator.Send(
             new ProcessOidcCallbackCommand(
@@ -209,7 +218,9 @@ public sealed partial class OidcClientController : ControllerBase
                 request.State,
                 callbackUrl,
                 ip,
-                request.StaySignedIn
+                request.StaySignedIn,
+                RequireAuthenticatedLinkCaller: true,
+                AuthenticatedCallerId: authenticatedCallerId
             ),
             ct
         );

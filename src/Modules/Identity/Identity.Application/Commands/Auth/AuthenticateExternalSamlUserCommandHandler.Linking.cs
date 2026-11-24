@@ -70,6 +70,15 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             );
         }
 
+        var targetTenantCode =
+            await ExternalProviderTenantPolicy.ResolveTenantCodeAsync(
+                admin.TenantId,
+                admin.Tenant,
+                _tenantRepository,
+                ct
+            )
+            ?? (admin.TenantId == request.TargetTenantId ? request.TargetTenantCode : null);
+
         var linked = new SamlAuthResult(
             AccessToken: string.Empty,
             RefreshToken: string.Empty,
@@ -85,7 +94,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             ReturnOrigin: request.ReturnOrigin,
             ReturnPath: request.ReturnPath,
             TargetTenantId: admin.TenantId,
-            TargetTenantCode: admin.Tenant?.Code ?? request.TargetTenantCode,
+            TargetTenantCode: targetTenantCode,
             ExpectedLinkAdminId: admin.Id,
             DeferExternalLinkCommit: request.DeferLinkCommit,
             RawIdentityProviderId: provider.Id,

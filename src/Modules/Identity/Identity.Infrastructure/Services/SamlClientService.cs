@@ -247,12 +247,21 @@ public partial class SamlClientService : ISamlClientService
                 foreach (var confirmation in confirmations)
                 {
                     var recipient = confirmation.SubjectConfirmationData?.Recipient?.OriginalString;
-                    if (
-                        !string.IsNullOrWhiteSpace(recipient)
-                        && !string.Equals(
-                            recipient.TrimEnd('/'),
-                            expectedAcsUrl.TrimEnd('/'),
+                    var isBearer =
+                        confirmation.Method is null
+                        || confirmation.Method.OriginalString.EndsWith(
+                            ":bearer",
                             StringComparison.OrdinalIgnoreCase
+                        );
+                    if (
+                        (isBearer && string.IsNullOrWhiteSpace(recipient))
+                        || (
+                            !string.IsNullOrWhiteSpace(recipient)
+                            && !string.Equals(
+                                recipient.TrimEnd('/'),
+                                expectedAcsUrl.TrimEnd('/'),
+                                StringComparison.OrdinalIgnoreCase
+                            )
                         )
                     )
                     {

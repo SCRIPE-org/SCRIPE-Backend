@@ -82,7 +82,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 adminId.Value,
                 matchedLogin,
                 needsLink,
-                ct
+                ct,
+                resolvedAdmin
             );
             await BindTwoFactorReturnContextIfNeededAsync(adminOutcome, ct);
             return adminOutcome;

@@ -51,6 +51,10 @@ public static partial class DependencyInjection
         services.AddScoped<ISudoService, SudoService>();
         services.AddScoped<ITenantUrlResolver, TenantUrlResolver>();
         services.AddScoped<IVerifiedOriginEvaluator, VerifiedOriginEvaluator>();
+        services.AddScoped<
+            ITenantOriginOwnershipValidator,
+            TenantOriginOwnershipValidator
+        >();
 
         services.AddHttpClient<IExternalAuthService, ExternalAuthService>();
         services

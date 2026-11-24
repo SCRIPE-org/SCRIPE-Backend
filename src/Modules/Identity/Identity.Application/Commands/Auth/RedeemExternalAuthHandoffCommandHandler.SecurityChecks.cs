@@ -38,37 +38,33 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
             var admin =
                 await _adminRepository.GetWithRolesAsync(callerId, ct)
                 ?? await _adminRepository.GetByIdIgnoreFiltersAsync(callerId, ct);
-            if (admin is not null)
-            {
-                var adminError = ValidateAdminState(admin);
-                if (adminError is not null)
-                    return Result.Failure<ExternalAuthHandoffResultDto>(adminError);
-
-                var tenantError = await ValidateTenantHealthAsync(
-                    admin.Tenant,
-                    admin.TenantId ?? ticket.TargetTenantId,
-                    ct
+            if (admin is null)
+                return Result.Failure<ExternalAuthHandoffResultDto>(
+                    Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"])
                 );
-                if (tenantError is not null)
-                    return Result.Failure<ExternalAuthHandoffResultDto>(tenantError);
-            }
+
+            var adminError = ValidateAdminState(admin);
+            if (adminError is not null)
+                return Result.Failure<ExternalAuthHandoffResultDto>(adminError);
+
+            var tenantError = await ValidateTenantHealthAsync(admin.Tenant, admin.TenantId ?? ticket.TargetTenantId, ct);
+            if (tenantError is not null)
+                return Result.Failure<ExternalAuthHandoffResultDto>(tenantError);
         }
 
         if (ticket.PendingExternalLink is { } pendingLink)
         {
             if (pendingLink.AdminId != callerId)
-            {
-                return Result.Failure<ExternalAuthHandoffResultDto>(
-                    Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
-                );
-            }
+                return Result.Failure<ExternalAuthHandoffResultDto>(Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]));
 
-            if (_externalLoginRepository is not null && _unitOfWork is not null)
-            {
-                var linkError = await CommitDeferredExternalLinkAsync(pendingLink, ct);
-                if (linkError is not null)
-                    return Result.Failure<ExternalAuthHandoffResultDto>(linkError);
-            }
+            if (_externalLoginRepository is null || _unitOfWork is null)
+                return Result.Failure<ExternalAuthHandoffResultDto>(
+                    Error.Validation("SSO_LINK_UNAVAILABLE", _l["sso.linkTargetUnavailable"])
+                );
+
+            var linkError = await CommitDeferredExternalLinkAsync(pendingLink, ct);
+            if (linkError is not null)
+                return Result.Failure<ExternalAuthHandoffResultDto>(linkError);
         }
 
         return new ExternalAuthHandoffResultDto(

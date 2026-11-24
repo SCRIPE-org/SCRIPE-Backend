@@ -223,5 +223,23 @@ public sealed class CentralCallbackOriginAndLinkTests
         await handoffCtrl.RedeemHandoff(new RedeemExternalAuthHandoffRequest("c", "s"), CancellationToken.None);
         sent.Should().NotBeNull();
         sent!.RequestOrigin.Should().Be("https://portal.cluba.com");
+
+        // Legacy POST /oidc/callback marks RequireAuthenticatedLinkCaller=true with caller ClaimTypes.NameIdentifier (#308 #2)
+        ProcessOidcCallbackCommand? sentOidc = null;
+        var postMediator = Substitute.For<ISender>();
+        postMediator.Send(Arg.Do<ProcessOidcCallbackCommand>(c => sentOidc = c), Arg.Any<CancellationToken>())
+            .Returns(Result.Failure<OidcAuthResult>(Error.Forbidden(ErrorCodes.Forbidden, "forbidden")));
+        var oidcCtrl = new OidcClientController(postMediator) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
+        await oidcCtrl.Callback(new OidcCallbackRequest("enc-idp", "code-1", null, "state-1", "https://app.scripe.org/cb"), CancellationToken.None);
+        sentOidc.Should().NotBeNull();
+        sentOidc!.RequireAuthenticatedLinkCaller.Should().BeTrue();
+        sentOidc.AuthenticatedCallerId.Should().BeNull();
+
+        var callerGuid = Guid.NewGuid();
+        oidcCtrl.ControllerContext.HttpContext.User = new ClaimsPrincipal(
+            new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, callerGuid.ToString())], "Bearer"));
+        await oidcCtrl.Callback(new OidcCallbackRequest("enc-idp", "code-2", null, "state-2", "https://app.scripe.org/cb"), CancellationToken.None);
+        sentOidc!.RequireAuthenticatedLinkCaller.Should().BeTrue();
+        sentOidc.AuthenticatedCallerId.Should().Be(callerGuid);
     }
 }

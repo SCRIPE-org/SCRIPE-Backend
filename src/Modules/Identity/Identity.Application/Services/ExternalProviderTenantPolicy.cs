@@ -164,6 +164,23 @@ public static partial class ExternalProviderTenantPolicy
         return allowed;
     }
 
+    internal static async Task<string?> ResolveTenantCodeAsync(
+        Guid? tenantId,
+        TenantEntity? loadedTenant,
+        ITenantRepository? tenantRepository,
+        CancellationToken ct
+    )
+    {
+        if (!string.IsNullOrWhiteSpace(loadedTenant?.Code))
+            return loadedTenant.Code;
+        if (!tenantId.HasValue || tenantRepository is null)
+            return null;
+
+        var fetched = await tenantRepository.GetByIdWithSettingsAsync(tenantId.Value, ct)
+            ?? await tenantRepository.GetByIdAsync(tenantId.Value, ct);
+        return fetched?.Code;
+    }
+
     private static async Task<TenantEntity?> ResolveTenantWithSettingsAsync(
         Guid tenantId,
         TenantEntity? loadedTenant,

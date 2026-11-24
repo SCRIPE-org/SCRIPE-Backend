@@ -137,7 +137,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             Result<OidcAuthResult> result;
             if (userInfo.Purpose == ExternalAuthPurposes.Link)
             {
-                result = await LinkExternalIdentityAsync(userInfo, request.DeferLinkCommit, ct);
+                result = await LinkExternalIdentityAsync(userInfo, request, ct);
                 return AttachTicketMetadata(result, userInfo, effectiveProviderId);
             }
 
@@ -200,7 +200,8 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                             userInfo,
                             effectiveRequest.StaySignedIn,
                             effectiveRequest.IpAddress,
-                            ct
+                            ct,
+                            activeAdmins[0]
                         );
                 return await FinalizeCallbackResultAsync(result, userInfo, effectiveProviderId, ct);
             }

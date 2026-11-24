@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 
 namespace Identity.Application.Commands.Auth;
@@ -80,7 +81,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
     /// </summary>
     private async Task<Result<OidcAuthResult>> LinkExternalIdentityAsync(
         OidcUserInfo userInfo,
-        bool deferLinkCommit,
+        ProcessOidcCallbackCommand request,
         CancellationToken ct
     )
     {
@@ -95,6 +96,16 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         if (userInfo.LinkAdminId is not { } adminId)
             return Failure("sso.linkTargetUnavailable");
 
+        if (
+            request.RequireAuthenticatedLinkCaller
+            && (!request.AuthenticatedCallerId.HasValue || request.AuthenticatedCallerId.Value != adminId)
+        )
+        {
+            return Result.Failure<OidcAuthResult>(
+                Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
+            );
+        }
+
         var admin = await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
         if (
             admin is null
@@ -107,6 +118,23 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         )
         {
             return Failure("sso.linkTargetUnavailable");
+        }
+
+        if (
+            !await ExternalProviderTenantPolicy.IsProviderAllowedForPrincipalAsync(
+                userInfo.TenantId,
+                admin.TenantId,
+                admin.Tenant,
+                _tenantRepository,
+                ct,
+                userInfo.ProviderName,
+                _idpRepository
+            )
+        )
+        {
+            return Result.Failure<OidcAuthResult>(
+                Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
+            );
         }
 
         var bySubject = await _externalLoginRepository.ListByIdentityProviderAndKeyAsync(
@@ -137,7 +165,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         )
             return Failure("sso.subjectMismatch");
 
-        if (mine is null && !deferLinkCommit)
+        if (mine is null && !request.DeferLinkCommit)
         {
             await _externalLoginRepository.AddAsync(
                 new ExternalLogin
@@ -155,6 +183,13 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             await _unitOfWork.SaveChangesAsync(ct);
         }
 
+        var targetTenantCode = await ExternalProviderTenantPolicy.ResolveTenantCodeAsync(
+            admin.TenantId,
+            admin.Tenant,
+            _tenantRepository,
+            ct
+        );
+
         return new OidcAuthResult(
             RequiresWorkspaceSelection: false,
             ProviderName: userInfo.ProviderName,
@@ -162,9 +197,9 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             Name: userInfo.Name,
             Linked: true,
             TargetTenantId: admin.TenantId,
-            TargetTenantCode: admin.Tenant?.Code,
+            TargetTenantCode: targetTenantCode,
             ExpectedLinkAdminId: admin.Id,
-            DeferExternalLinkCommit: deferLinkCommit && mine is null,
+            DeferExternalLinkCommit: request.DeferLinkCommit && mine is null,
             RawIdentityProviderId: userInfo.IdentityProviderId
         );
     }
