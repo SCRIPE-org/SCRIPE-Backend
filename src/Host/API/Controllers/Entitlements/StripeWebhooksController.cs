@@ -4,6 +4,7 @@ using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -40,6 +41,7 @@ public class StripeWebhooksController : ControllerBase
     /// </summary>
     /// <returns>200 OK if processed (or gracefully rejected), 400 if signature invalid.</returns>
     [HttpPost]
+    [AllowAnonymous]
     [RequestSizeLimit(1_048_576)]
     public async Task<IActionResult> HandleWebhook()
     {

@@ -67,7 +67,7 @@ public sealed partial class OidcClientController : ControllerBase
     /// </summary>
     [HttpGet("providers/admin")]
     [AllowAnonymous]
-    [EnableRateLimiting("read-api")]
+    [EnableRateLimiting("public-discovery")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAdminProviders(
         [FromQuery]
@@ -92,7 +92,7 @@ public sealed partial class OidcClientController : ControllerBase
     /// </summary>
     [HttpGet("providers/user")]
     [AllowAnonymous]
-    [EnableRateLimiting("read-api")]
+    [EnableRateLimiting("public-discovery")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetUserProviders(
         [FromQuery]

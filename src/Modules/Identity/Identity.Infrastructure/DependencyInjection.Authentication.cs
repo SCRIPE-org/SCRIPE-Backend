@@ -75,7 +75,7 @@ public static partial class DependencyInjection
                 options => ConfigureOidcSessionCookie(options, configuration, environment)
             );
 
-        services.AddAuthorization();
+        services.AddIdentityFallbackAuthorization();
 
         services
             .AddOpenIddict()

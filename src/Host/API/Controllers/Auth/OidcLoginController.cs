@@ -9,6 +9,7 @@ using Core.Infrastructure.Architecture;
 using global::Identity.Application.Options;
 using global::Identity.Application.Queries.GetOidcIdentity;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
@@ -69,6 +70,7 @@ public sealed class OidcLoginController : ControllerBase
     /// without requiring a second login (seamless SSO).
     /// </summary>
     [HttpGet("~/oidc/login")]
+    [AllowAnonymous]
     public async Task<IActionResult> Login([FromQuery] string? returnUrl)
     {
         var frontendUrl = OidcInteractiveUrlResolver.ResolveInteractiveFrontendBaseUrl(
@@ -154,6 +156,7 @@ public sealed class OidcLoginController : ControllerBase
     /// </summary>
     [HttpGet("~/oidc/logout")]
     [HttpPost("~/oidc/logout")]
+    [AllowAnonymous]
     public async Task<IActionResult> Logout([FromQuery] string? returnUrl)
     {
         if (HttpMethods.IsGet(Request.Method) && !await IsSafeInteractiveOidcLogoutGetAsync())

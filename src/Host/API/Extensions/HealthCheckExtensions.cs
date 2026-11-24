@@ -68,12 +68,13 @@ public static class HealthCheckExtensions
         // If this fails, K8s kills and restarts the pod.
         // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         app.MapHealthChecks(
-            "/health/live",
-            new HealthCheckOptions
-            {
-                Predicate = _ => false, // No checks — just 200 if process runs
-            }
-        );
+                "/health/live",
+                new HealthCheckOptions
+                {
+                    Predicate = _ => false, // No checks — just 200 if process runs
+                }
+            )
+            .AllowAnonymous();
 
         // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         // /health/startup — Kubernetes STARTUP probe
@@ -81,13 +82,14 @@ public static class HealthCheckExtensions
         // K8s uses this to know when the pod is ready to receive traffic.
         // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         app.MapHealthChecks(
-            "/health/startup",
-            new HealthCheckOptions
-            {
-                Predicate = check => check.Tags.Contains("startup"),
-                ResponseWriter = WriteJsonResponse,
-            }
-        );
+                "/health/startup",
+                new HealthCheckOptions
+                {
+                    Predicate = check => check.Tags.Contains("startup"),
+                    ResponseWriter = WriteJsonResponse,
+                }
+            )
+            .AllowAnonymous();
 
         // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         // /health/ready — Kubernetes READINESS probe
@@ -95,13 +97,14 @@ public static class HealthCheckExtensions
         // If this fails, K8s removes the pod from load balancer endpoints.
         // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         app.MapHealthChecks(
-            "/health/ready",
-            new HealthCheckOptions
-            {
-                Predicate = check => check.Tags.Contains("ready"),
-                ResponseWriter = WriteJsonResponse,
-            }
-        );
+                "/health/ready",
+                new HealthCheckOptions
+                {
+                    Predicate = check => check.Tags.Contains("ready"),
+                    ResponseWriter = WriteJsonResponse,
+                }
+            )
+            .AllowAnonymous();
 
         // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         // /health — Detailed health (requires authentication)

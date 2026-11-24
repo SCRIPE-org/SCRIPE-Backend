@@ -4,6 +4,7 @@ using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.Billing.ProcessPaymobWebhook;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -42,6 +43,7 @@ public class PaymobWebhooksController : ControllerBase
     /// Receives and processes Paymob transaction callbacks.
     /// </summary>
     [HttpPost]
+    [AllowAnonymous]
     [RequestSizeLimit(1_048_576)]
     public async Task<IActionResult> HandleWebhook()
     {

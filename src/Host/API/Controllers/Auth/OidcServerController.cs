@@ -9,6 +9,7 @@ using global::Identity.Application.Options;
 using global::Identity.Application.Queries.GetOidcIdentity;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -89,6 +90,7 @@ public sealed partial class OidcServerController : ControllerBase
     /// </summary>
     [HttpGet("~/connect/authorize")]
     [HttpPost("~/connect/authorize")]
+    [AllowAnonymous]
     [IgnoreAntiforgeryToken] // We use our own custom cryptographically secure consent_ticket to prevent CSRF
     public async Task<IActionResult> Authorize()
     {

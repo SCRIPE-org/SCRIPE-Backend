@@ -4,6 +4,7 @@ using global::Identity.Application.Queries.ValidateOidcClientCredentials;
 using global::Identity.Application.Queries.ValidateOidcTokenPrincipal;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
@@ -24,6 +25,7 @@ public sealed partial class OidcServerController
     /// after re-validating live principal, tenant, and OAuth application status.
     /// </summary>
     [HttpPost("~/connect/token")]
+    [AllowAnonymous]
     public async Task<IActionResult> Exchange()
     {
         var request =

@@ -27,7 +27,9 @@ public sealed class OidcAndPasskeyRateLimitingTests
     [Theory]
     [InlineData(nameof(OidcClientController.GetAdminProviders))]
     [InlineData(nameof(OidcClientController.GetUserProviders))]
-    public void OidcDiscoveryEndpoints_ShouldUseReadApiRateLimitAndAllowAnonymous(string actionName)
+    public void OidcDiscoveryEndpoints_ShouldUsePublicDiscoveryRateLimitAndAllowAnonymous(
+        string actionName
+    )
     {
         var method = typeof(OidcClientController).GetMethod(
             actionName,
@@ -37,7 +39,7 @@ public sealed class OidcAndPasskeyRateLimitingTests
 
         var rateLimit = method!.GetCustomAttribute<EnableRateLimitingAttribute>();
         rateLimit.Should().NotBeNull();
-        rateLimit!.PolicyName.Should().Be("read-api");
+        rateLimit!.PolicyName.Should().Be("public-discovery");
 
         method!.GetCustomAttribute<AllowAnonymousAttribute>().Should().NotBeNull();
     }
