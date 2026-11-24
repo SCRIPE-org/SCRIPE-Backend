@@ -1,5 +1,3 @@
-using System.Net;
-using System.Net.Sockets;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Compliance;
 using Core.Infrastructure.BackgroundJobs;
@@ -101,7 +99,7 @@ public static partial class DependencyInjection
         services.AddScoped<IUserDataRestrictor, IdentityUserDataRestrictor>();
     }
 
-    private static void AddIdentityWebhooks(this IServiceCollection services)
+    internal static void AddIdentityWebhooks(this IServiceCollection services)
     {
         services.AddScoped<IWebhookDeliveryEngine, WebhookDeliveryEngine>();
         services.AddScoped<IWebhookService, WebhookService>();
@@ -115,47 +113,11 @@ public static partial class DependencyInjection
                 }
             )
             .ConfigurePrimaryHttpMessageHandler(() =>
-                new SocketsHttpHandler
-                {
-                    // Connect-time SSRF validation prevents DNS rebinding TOCTOU attacks.
-                    UseProxy = false,
-                    ConnectCallback = ConnectWithSsrfGuardAsync,
-                    PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-                }
+                SsrfSafeHttpClientHandlerFactory.Create(
+                    pooledConnectionLifetime: TimeSpan.FromMinutes(5),
+                    allowPrivateNetworks: false
+                )
             );
-    }
-
-    private static async ValueTask<Stream> ConnectWithSsrfGuardAsync(
-        SocketsHttpConnectionContext context,
-        CancellationToken ct
-    )
-    {
-        var addresses = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, ct);
-
-        foreach (var addr in addresses)
-        {
-            if (WebhookDeliveryEngine.IsPrivateOrReservedIp(addr))
-                throw new InvalidOperationException(
-                    $"SSRF blocked: connection to private IP {addr} via {context.DnsEndPoint.Host}"
-                );
-        }
-
-        if (addresses.Length == 0)
-            throw new InvalidOperationException(
-                $"SSRF blocked: no valid addresses for {context.DnsEndPoint.Host}"
-            );
-
-        var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
-        try
-        {
-            await socket.ConnectAsync(addresses[0], context.DnsEndPoint.Port, ct);
-            return new NetworkStream(socket, ownsSocket: true);
-        }
-        catch
-        {
-            socket.Dispose();
-            throw;
-        }
     }
 
     private static void AddIdentityBackgroundJobs(this IServiceCollection services)
