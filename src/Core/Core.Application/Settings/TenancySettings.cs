@@ -31,17 +31,17 @@ public sealed class TenancySettings
 
     /// <summary>
     /// DNS TXT record hostname prefix for domain verification.
-    /// e.g. "_scr-verify" → TXT record: _scr-verify.{domain}
+    /// e.g. "_scripe-verify" → TXT record: _scripe-verify.{domain}
     /// Change when rebranding (e.g. "_myapp-verify").
     /// </summary>
-    public string VerificationPrefix { get; init; } = "_scr-verify";
+    public string VerificationPrefix { get; init; } = "_scripe-verify";
 
     /// <summary>
     /// Prefix for verification tokens.
-    /// e.g. "scr_" → token: scr_abc123...
+    /// e.g. "nxr_" → token: nxr_abc123...
     /// Change when rebranding (e.g. "myapp_").
     /// </summary>
-    public string TokenPrefix { get; init; } = "scr_";
+    public string TokenPrefix { get; init; } = "nxr_";
 
     /// <summary>
     /// Frontend base URL used for building account setup links,

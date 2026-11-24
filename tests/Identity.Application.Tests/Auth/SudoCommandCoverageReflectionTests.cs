@@ -9,10 +9,12 @@ using Identity.Application.Commands.Admin;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Commands.IdentityProvider;
 using Identity.Application.Commands.OAuthApplication;
+using Identity.Application.Commands.Role;
 using Identity.Application.Commands.Tenant;
 using Identity.Application.DTOs.Account;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.DTOs.OAuthApplication;
+using Identity.Application.DTOs.Role;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
@@ -34,6 +36,7 @@ public sealed class SudoCommandCoverageReflectionTests
     [InlineData(typeof(ResetAdminPasswordCommand))]
     [InlineData(typeof(AssignRoleToAdminCommand))]
     [InlineData(typeof(SyncAdminRolesCommand))]
+    [InlineData(typeof(AssignPermissionsToRoleCommand))]
     [InlineData(typeof(UpdateAccountDossierCommand))]
     [InlineData(typeof(TransferProtectionCommand))]
     [InlineData(typeof(CreateIdentityProviderCommand))]
@@ -135,13 +138,47 @@ public sealed class SudoCommandCoverageReflectionTests
     }
 
     [Fact]
-    public void AdminRoleAndPasswordCommands_ShouldAlwaysEnforceStrictStepUp()
+    public async Task AdminRoleAndPasswordCommands_ShouldAlwaysEnforceStrictStepUp()
     {
         new ResetAdminPasswordCommand("enc-admin", "Strong#Pass9").EnforceStrictStepUp.Should().BeTrue();
         new AssignRoleToAdminCommand("enc-admin", "enc-role", null).EnforceStrictStepUp.Should().BeTrue();
         new SyncAdminRolesCommand("enc-admin", Array.Empty<RoleAssignmentDto>())
             .EnforceStrictStepUp.Should()
             .BeTrue();
+        var assignPermsCmd = new AssignPermissionsToRoleCommand(
+            "enc-role",
+            Array.Empty<PermissionAssignment>()
+        )
+        {
+            StepUpToken = "sudo-tok-1",
+        };
+        assignPermsCmd.EnforceStrictStepUp.Should().BeTrue();
+
+        var adminId = Guid.NewGuid();
+        var (unauthUser, unauthEval, unauthSudo) = CreateSecurityMocks(adminId, elevated: false);
+        var blockedBehavior = new SovereignAccountSecurityBehavior<
+            AssignPermissionsToRoleCommand,
+            Result<bool>
+        >(unauthUser, unauthEval, unauthSudo);
+        var blockedResult = await blockedBehavior.Handle(
+            assignPermsCmd,
+            () => Task.FromResult(Result.Success(true)),
+            CancellationToken.None
+        );
+        blockedResult.IsFailure.Should().BeTrue();
+        blockedResult.Error.Code.Should().Be("Identity.SudoRequired");
+
+        var (elevUser, elevEval, elevSudo) = CreateSecurityMocks(adminId, elevated: true);
+        var allowedBehavior = new SovereignAccountSecurityBehavior<
+            AssignPermissionsToRoleCommand,
+            Result<bool>
+        >(elevUser, elevEval, elevSudo);
+        var allowedResult = await allowedBehavior.Handle(
+            assignPermsCmd,
+            () => Task.FromResult(Result.Success(true)),
+            CancellationToken.None
+        );
+        allowedResult.IsSuccess.Should().BeTrue();
     }
 
     [Fact]

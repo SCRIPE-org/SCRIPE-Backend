@@ -7,43 +7,6 @@ using Microsoft.Extensions.Options;
 namespace Core.Infrastructure.Services;
 
 /// <summary>
-/// Configuration options for ID encryption.
-/// Values are loaded from <c>IdEncryption</c> in appsettings, user secrets, or environment variables.
-/// </summary>
-public class IdEncryptionOptions
-{
-    public const string SectionName = "IdEncryption";
-
-    /// <summary>
-    /// Primary symmetric key used for AES-GCM ID encryption. Override with <c>IdEncryption__Key</c>.
-    /// </summary>
-    public string Key { get; set; } = "your-32-character-secret-key-here!";
-
-    /// <summary>
-    /// Operational name for the active key. Override with <c>IdEncryption__KeyName</c>.
-    /// </summary>
-    public string KeyName { get; set; } = "default";
-
-    /// <summary>
-    /// Minimum configured key length. AES-GCM uses the first 32 UTF-8 bytes as the AES-256 key.
-    /// Override with <c>IdEncryption__MinimumKeyLength</c>.
-    /// </summary>
-    public int MinimumKeyLength { get; set; } = 32;
-
-    /// <summary>
-    /// Reject known placeholder key fragments when the host environment is Production.
-    /// Override with <c>IdEncryption__RejectPlaceholderKeysInProduction</c>.
-    /// </summary>
-    public bool RejectPlaceholderKeysInProduction { get; set; } = true;
-
-    /// <summary>
-    /// Allows decrypting legacy plaintext string values when they are not valid encrypted payloads.
-    /// Override with <c>IdEncryption__AllowLegacyPlaintextStringFallback</c>.
-    /// </summary>
-    public bool AllowLegacyPlaintextStringFallback { get; set; } = true;
-}
-
-/// <summary>
 /// AES-GCM authenticated encryption service for IDs.
 /// Encrypts Guid and int IDs to URL-safe base64 strings.
 ///
