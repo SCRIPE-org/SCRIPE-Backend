@@ -78,7 +78,6 @@ public class UploadsController : ControllerBase
     private readonly ILocalizer _l;
     private readonly IFeatureChecker? _featureChecker;
     private readonly IMediaStorageUsageReader? _storageUsageReader;
-    private readonly IPermissionCatalogCache? _permissionCatalog;
 
     private static readonly HashSet<string> AllowedImageExtensions = new(
         StringComparer.OrdinalIgnoreCase
@@ -116,8 +115,7 @@ public class UploadsController : ControllerBase
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
         IFeatureChecker? featureChecker = null,
-        IMediaStorageUsageReader? storageUsageReader = null,
-        IPermissionCatalogCache? permissionCatalog = null
+        IMediaStorageUsageReader? storageUsageReader = null
     )
     {
         _uploadService = uploadService;
@@ -130,7 +128,6 @@ public class UploadsController : ControllerBase
         _l = localizer;
         _featureChecker = featureChecker;
         _storageUsageReader = storageUsageReader;
-        _permissionCatalog = permissionCatalog;
     }
 
     /// <summary>
@@ -388,24 +385,7 @@ public class UploadsController : ControllerBase
             );
         }
 
-        var ownerUpdatePermission = $"{entityType.PermissionResource}.update";
-        if (
-            _featureChecker is not null
-            && _permissionCatalog is not null
-            && _currentUser.EffectiveTenantId is { } effectiveTenantId
-            && effectiveTenantId != Guid.Empty
-            && !await _permissionCatalog.IsPermissionFeatureEnabledAsync(
-                ownerUpdatePermission,
-                _featureChecker,
-                effectiveTenantId,
-                ct
-            )
-        )
-        {
-            return Refuse(Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]));
-        }
-
-        if (!_currentUser.HasPermission(ownerUpdatePermission))
+        if (!_currentUser.HasPermission($"{entityType.PermissionResource}.update"))
         {
             return Refuse(Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]));
         }
