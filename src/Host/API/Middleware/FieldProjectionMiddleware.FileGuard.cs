@@ -5,17 +5,15 @@ namespace API.Middleware;
 public partial class FieldProjectionMiddleware
 {
     /// <summary>
-    /// Route prefixes that return a FILE and are known NOT to apply field-level security — finding
-    /// F-4. This is a frozen inventory of existing debt, not a permission list.
+    /// Route prefixes that return a raw blob or subject-scoped archive with no structured entity
+    /// fields subject to role field-level security (FLS). All structured entity exports enforce
+    /// <c>IRestrictedFieldsResolver</c> inside their handlers and set
+    /// <c>FieldLevelSecurityKeys.SelfEnforced</c> on the response context.
     /// </summary>
     private static readonly string[] FileResponseEndpointsWithoutFieldSecurity =
     [
         "/compliance/dsr", // DSR export bundle — subject-scoped by construction
-        "/compliance/reports", // regulator report PDFs
-        "/analytics", // analytics export + report PDF
-        "/invoices", // invoice PDFs
-        "/subscriptions", // subscription + commission exports
-        "/downloads", // media file streaming
+        "/downloads", // media file streaming — raw binary blob
     ];
 
     /// <summary>

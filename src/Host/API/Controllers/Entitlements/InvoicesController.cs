@@ -3,6 +3,7 @@ using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Application.DataExchange;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.Billing.SendInvoiceEmail;
 using Entitlements.Application.DTOs;
@@ -114,6 +115,7 @@ public class InvoicesController : ControllerBase
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
+        HttpContext.Items[FieldLevelSecurityKeys.SelfEnforced] = true;
         return File(result.Value, "application/pdf", $"invoice-{id}.pdf");
     }
 

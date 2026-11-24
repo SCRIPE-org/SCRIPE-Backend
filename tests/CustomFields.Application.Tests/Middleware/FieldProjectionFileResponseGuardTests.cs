@@ -2,6 +2,7 @@ using System.Text;
 using API.Filters;
 using API.Middleware;
 using Core.Application.Abstractions;
+using Core.Application.DataExchange;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -110,7 +111,8 @@ public sealed class FieldProjectionFileResponseGuardTests
         string? contentType,
         string[] restrictedFields,
         string environmentName = "Development",
-        int statusCode = 200
+        int statusCode = 200,
+        bool selfEnforced = false
     )
     {
         var context = new DefaultHttpContext();
@@ -129,6 +131,10 @@ public sealed class FieldProjectionFileResponseGuardTests
             {
                 ctx.Response.StatusCode = statusCode;
                 ctx.Response.ContentType = contentType;
+                if (selfEnforced)
+                {
+                    ctx.Items[FieldLevelSecurityKeys.SelfEnforced] = true;
+                }
                 await ctx.Response.Body.WriteAsync(new byte[] { 1, 2, 3 });
             },
             NullLogger<FieldProjectionMiddleware>.Instance,
@@ -211,28 +217,20 @@ public sealed class FieldProjectionFileResponseGuardTests
     [Fact]
     public async Task AnInventoriedEndpoint_ShouldNotThrow_EvenThoughItIsUnenforced()
     {
-        // Existing debt is frozen, not fixed. It logs rather than throwing, because breaking a live
-        // export would be a worse outcome than reporting the gap.
-        var ex = await RunAsync("/api/v1/analytics/export", "text/csv", new[] { "ipAddress" });
+        // Raw media blob streaming carries no structured entity fields to filter.
+        var ex = await RunAsync("/api/v1/downloads/some/file.pdf", "application/pdf", new[] { "ipAddress" });
 
         ex.Should().BeNull();
     }
 
     [Theory]
     [InlineData("/api/v1/compliance/dsr/123/download")]
-    [InlineData("/api/v1/compliance/reports/456/export")]
-    [InlineData("/api/v1/analytics/export")]
-    [InlineData("/api/v1/invoices/789/pdf")]
-    [InlineData("/api/v1/subscriptions/export")]
     [InlineData("/api/v1/downloads/some/file.pdf")]
     public async Task EveryInventoriedEndpoint_ShouldBeRecognised(string path)
     {
-        // Pins the inventory against the real routes. A typo in a prefix would make an existing
-        // export throw in Development the moment a restricted admin used it -- a self-inflicted
-        // outage -- so each entry is asserted against a realistic path.
         var ex = await RunAsync(path, "application/pdf", new[] { "salary" });
 
-        ex.Should().BeNull($"'{path}' is in the frozen inventory and must not throw");
+        ex.Should().BeNull($"'{path}' is in the raw-blob/subject-scoped inventory and must not throw");
     }
 
     [Theory]
@@ -240,13 +238,36 @@ public sealed class FieldProjectionFileResponseGuardTests
     [InlineData("/api/v1/dashboard/export/overview")]
     [InlineData("/api/v1/dashboard/export/analytics")]
     [InlineData("/api/v1/dashboard/export/security")]
-    public async Task AuditAndDashboardExports_RemovedFromAllowlist_ShouldThrowWhenNotSelfEnforced(
+    [InlineData("/api/v1/compliance/reports/456/download")]
+    [InlineData("/api/v1/analytics/export")]
+    [InlineData("/api/v1/analytics/generate-report")]
+    [InlineData("/api/v1/invoices/789/pdf")]
+    [InlineData("/api/v1/subscriptions/export")]
+    [InlineData("/api/v1/tenants/abc/subscription/receipt")]
+    public async Task GraduatedExports_RemovedFromAllowlist_ShouldThrowWhenNotSelfEnforced(
         string path
     )
     {
         var ex = await RunAsync(path, "text/csv", new[] { "ipAddress" });
 
         ex.Should().BeOfType<InvalidOperationException>();
+    }
+
+    [Theory]
+    [InlineData("/api/v1/compliance/reports/456/download", "text/csv")]
+    [InlineData("/api/v1/analytics/export", "text/csv")]
+    [InlineData("/api/v1/analytics/generate-report", "application/pdf")]
+    [InlineData("/api/v1/invoices/789/pdf", "application/pdf")]
+    [InlineData("/api/v1/subscriptions/export", "text/csv")]
+    [InlineData("/api/v1/tenants/abc/subscription/receipt", "application/pdf")]
+    public async Task GraduatedExports_WhenSelfEnforced_ShouldPassMiddlewareCleanly(
+        string path,
+        string contentType
+    )
+    {
+        var ex = await RunAsync(path, contentType, new[] { "title" }, selfEnforced: true);
+
+        ex.Should().BeNull();
     }
 
     [Fact]

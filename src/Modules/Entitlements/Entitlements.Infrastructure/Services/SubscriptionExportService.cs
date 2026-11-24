@@ -53,6 +53,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             "GBP" => "£",
             "TRY" => "₺",
             "INR" => "₹",
+            "[REDACTED]" => string.Empty,
             _ => string.IsNullOrWhiteSpace(currencyCode) ? "$" : StripLineBreaks(currencyCode),
         };
 
@@ -1905,7 +1906,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                             .FontColor(Color.FromHex(Primary));
                     });
 
-                if (data.Currency != "USD")
+                if (data.Currency != "USD" && data.Currency != "[REDACTED]")
                 {
                     col.Item()
                         .PaddingTop(2)
@@ -1971,7 +1972,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
                                 t.Span("Currency: ").FontSize(8).FontColor(Colors.Grey.Darken1);
                                 t.Span(data.Currency).FontSize(8).Bold();
                             });
-                        if (data.Currency != "USD")
+                        if (data.Currency != "USD" && data.Currency != "[REDACTED]")
                         {
                             col.Item()
                                 .PaddingTop(2)

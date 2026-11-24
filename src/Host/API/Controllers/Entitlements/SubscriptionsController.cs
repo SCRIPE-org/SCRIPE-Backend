@@ -3,6 +3,7 @@ using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Application.DataExchange;
 using Core.Application.Localization;
 using Core.Domain.Enums;
 using Core.Infrastructure.Architecture;
@@ -389,6 +390,7 @@ public class SubscriptionsController : ControllerBase
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
+        HttpContext.Items[FieldLevelSecurityKeys.SelfEnforced] = true;
         return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
     }
 
@@ -463,6 +465,7 @@ public class SubscriptionsController : ControllerBase
         if (result.IsFailure)
             return this.ErrorResult(result.Error);
 
+        HttpContext.Items[FieldLevelSecurityKeys.SelfEnforced] = true;
         return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
     }
 }

@@ -7,6 +7,7 @@ using Compliance.Application.Queries.Reports;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Application.DataExchange;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -92,11 +93,13 @@ public class ComplianceReportsController(
         if (reportId == Guid.Empty)
             return this.BadRequestError("Invalid report ID format.");
 
-        // If a real local blob URL exists, validate strict local redirect before issuing 302
+        // If a real local blob URL exists, validate strict local redirect before issuing 302.
+        // Skip the static redirect whenever the caller has FLS restrictions on compliance reports
+        // so DownloadComplianceReportQuery produces an FLS-redacted export instead.
         var peek = await mediator.Send(new GetComplianceReportByIdQuery(reportId), ct);
         if (!peek.IsSuccess)
             return this.ErrorResult(peek.Error);
-        if (!string.IsNullOrEmpty(peek.Value.FileUrl))
+        if (!string.IsNullOrEmpty(peek.Value.FileUrl) && !HasComplianceReportFieldRestrictions())
         {
             if (!IsSafeLocalRedirectUrl(peek.Value.FileUrl))
                 return this.BadRequestError("Invalid report download URL.");
@@ -113,7 +116,50 @@ public class ComplianceReportsController(
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
+        HttpContext.Items[FieldLevelSecurityKeys.SelfEnforced] = true;
         return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
+    }
+
+    private bool HasComplianceReportFieldRestrictions()
+    {
+        if (currentUser.IsSystemProtectedAdmin)
+        {
+            return false;
+        }
+
+        if (
+            HttpContext.Items["RestrictedFields"] is HashSet<string> itemRestrictions
+            && itemRestrictions.Count > 0
+        )
+        {
+            return true;
+        }
+
+        var restricted = currentUser.RestrictedFields;
+        if (restricted is null || restricted.Count == 0)
+        {
+            return false;
+        }
+
+        foreach (var kv in restricted)
+        {
+            if (
+                (
+                    string.Equals(kv.Key, "compliance_reports", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(
+                        kv.Key,
+                        "compliance.reports",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                && kv.Value is { Count: > 0 }
+            )
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private bool IsSafeLocalRedirectUrl(string url) =>

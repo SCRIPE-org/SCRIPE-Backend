@@ -8,6 +8,7 @@ using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Receipts.GenerateSubscriptionReceipt;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Receipts.GenerateSubscriptionReceipt;
@@ -27,6 +28,7 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly IPermissionChecker? _permissionChecker;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GenerateSubscriptionReceiptQueryHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -36,7 +38,8 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
         ICurrencyExchangeService exchangeService,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
-        IPermissionChecker? permissionChecker = null
+        IPermissionChecker? permissionChecker = null,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -47,6 +50,7 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
         _idEncryption = idEncryption;
         _currentUser = currentUser;
         _permissionChecker = permissionChecker;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<ExportResult>> Handle(
@@ -197,10 +201,20 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
             GeneratedBy = _currentUser.Username,
         };
 
+        var restrictedFields =
+            await SubscriptionExportRedactionHelper.ResolveRestrictedFieldsAsync(
+                _restrictedFieldsResolver,
+                _currentUser,
+                ct
+            );
+        receiptData = SubscriptionExportRedactionHelper.ScrubReceipt(receiptData, restrictedFields);
+
         // ── 7. Generate PDF ──
         var pdfBytes = await _exportService.GenerateReceiptPdfAsync(receiptData, ct);
 
-        var tenantSlug = tenantInfo.Code.Replace(" ", "-");
+        var tenantSlug = SubscriptionExportRedactionHelper.IsTenantCodeRestricted(restrictedFields)
+            ? "redacted"
+            : tenantInfo.Code.Replace(" ", "-");
         var timestamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
 
         return new ExportResult(

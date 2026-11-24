@@ -8,6 +8,7 @@ using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Subscriptions.ExportSubscriptions;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
 
@@ -25,13 +26,15 @@ public sealed class ExportSubscriptionsQueryHandler
     private readonly ISubscriptionExportService _exportService;
     private readonly ICurrentUser _currentUser;
     private readonly ICurrencyExchangeService _exchangeService;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public ExportSubscriptionsQueryHandler(
         ISubscriptionRepository subscriptionRepo,
         ITenantInfoResolver tenantInfoResolver,
         ISubscriptionExportService exportService,
         ICurrentUser currentUser,
-        ICurrencyExchangeService exchangeService
+        ICurrencyExchangeService exchangeService,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -39,6 +42,7 @@ public sealed class ExportSubscriptionsQueryHandler
         _exportService = exportService;
         _currentUser = currentUser;
         _exchangeService = exchangeService;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<ExportResult>> Handle(
@@ -303,6 +307,14 @@ public sealed class ExportSubscriptionsQueryHandler
             CurrencyDistribution = currencyDist,
             EditionDistribution = editionDist,
         };
+
+        var restrictedFields =
+            await SubscriptionExportRedactionHelper.ResolveRestrictedFieldsAsync(
+                _restrictedFieldsResolver,
+                _currentUser,
+                ct
+            );
+        exportData = SubscriptionExportRedactionHelper.ScrubExport(exportData, restrictedFields);
 
         var timestamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
         return format switch
