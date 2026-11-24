@@ -116,5 +116,5 @@ Reconciled directly against [`SECURITY_REGRESSION_TEST_MATRIX.md`](./SECURITY_RE
    - Deploy hardened backend (`>= 64215a462` / `efc0c6219`, including `51480e2a7`) to Railway with `ForwardedHeaders__KnownNetworks__0` (`ForwardLimit=2`) and `GeoIp__OriginVerificationSecret`.
 3. **Documented Post-Launch / Conditional Follow-Ups (Non-Blocking for Code Merge; Explicit per Standard):**
    - Address `V10.2.2` SSO Login-CSRF browser-bound state-nonce prior to global production external-SSO activation.
-   - Set `IdEncryption__AllowLegacyPlaintextStringFallback=false` in Production once legacy clients complete encrypted-ID migration.
-   - Address `OtpService` `7`-digit upgrade / `PasswordResetExpirationMinutes <= 10` for strict L2/L3 numeric-OTP entropy & TTL if required by external assessors, and migrate remaining `6` F-4 binary export prefixes (`FieldProjectionMiddleware.FileGuard.cs`) to cell-level FLS filtering.
+   - Verify `IdEncryption__AllowLegacyPlaintextStringFallback=false` stays active in Production (`appsettings.Production.json:397` already sets `false` via `cc11ad9e5`; plan eventual C# class default flip from `true` at `IdEncryptionService.cs:43` once Dev/test fixtures are migrated).
+   - Address `OtpService` `7`-digit upgrade / `PasswordResetExpirationMinutes <= 10` for strict L2/L3 numeric-OTP entropy & TTL if required by external assessors, and migrate remaining `6` F-4 binary export prefixes (`FieldProjectionMiddleware.FileGuard.cs:11-19`) to cell-level FLS filtering.
