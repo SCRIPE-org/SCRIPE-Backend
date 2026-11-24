@@ -43,6 +43,7 @@ public class CookieAuthOptions
         "/force-change-password",
         "/change-password",
         "/register",
+        "/complete-session",
     ];
 
     /// <summary>

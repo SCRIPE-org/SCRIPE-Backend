@@ -90,6 +90,10 @@ public sealed partial class AdminAuthController
         );
 
         var result = await _mediator.Send(command);
+        if (result.IsSuccess && result.Value.IsExternalSsoFlow && HttpContext is not null)
+        {
+            HttpContext.Items[API.Security.AuthLogoutScopeHelper.PreserveOidcSessionItemKey] = true;
+        }
 
         return this.ToIdempotentOkResult(result);
     }

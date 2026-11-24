@@ -201,7 +201,14 @@ public partial class CookieAuthMiddleware
                     "/complete-workspace-selection",
                     StringComparison.OrdinalIgnoreCase
                 )
-                || string.Equals(suffix, "/2fa/verify", StringComparison.OrdinalIgnoreCase)
+                || (
+                    string.Equals(suffix, "/2fa/verify", StringComparison.OrdinalIgnoreCase)
+                    && context.Items.TryGetValue(
+                        AuthLogoutScopeHelper.PreserveOidcSessionItemKey,
+                        out var preserve
+                    )
+                    && preserve is true
+                )
                 || string.Equals(suffix, "/change-password", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(
                     suffix,

@@ -194,6 +194,11 @@ public sealed partial class Verify2FACommandHandler
         var staySignedIn = resolved.IsPendingPath
             ? resolved.Ticket!.StaySignedIn
             : request.StaySignedIn;
+        var isExternalSsoFlow =
+            resolved.IsPendingPath
+            && Identity.Application.Services.PostMfaHandoffHelper.IsFederatedSsoSource(
+                resolved.Ticket?.Source
+            );
 
         if (_sessionIssuerService is not null)
         {
@@ -226,7 +231,8 @@ public sealed partial class Verify2FACommandHandler
                 GracePhase: issued.GracePhase,
                 EditionName: issued.EditionName,
                 StaySignedIn: issued.StaySignedIn,
-                RequireMfaEnrollment: issued.RequireMfaEnrollment
+                RequireMfaEnrollment: issued.RequireMfaEnrollment,
+                IsExternalSsoFlow: isExternalSsoFlow
             );
             return await FinalizeVerify2FAResultAsync(
                 issuedResult,
@@ -237,12 +243,17 @@ public sealed partial class Verify2FACommandHandler
             );
         }
 
-        return await IssueFallbackAdmin2FASessionAsync(
+        var fallbackResult = await IssueFallbackAdmin2FASessionAsync(
             admin,
             staySignedIn,
             resolved.Ticket,
             handoffOrigin,
             ct
         );
+        return fallbackResult.IsSuccess && isExternalSsoFlow
+            ? Result<Verify2FAResult>.Success(
+                fallbackResult.Value with { IsExternalSsoFlow = true }
+            )
+            : fallbackResult;
     }
 }

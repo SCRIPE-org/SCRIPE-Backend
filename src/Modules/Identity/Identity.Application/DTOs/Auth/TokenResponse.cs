@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Identity.Application.DTOs.Auth;
 
 /// <summary>
@@ -23,6 +25,7 @@ namespace Identity.Application.DTOs.Auth;
 /// <param name="HandoffState">CSRF-bound state paired with <paramref name="HandoffCode"/>.</param>
 /// <param name="ReturnOrigin">Verified target origin for post-MFA handoff redemption.</param>
 /// <param name="ReturnPath">Sanitized relative destination path on <paramref name="ReturnOrigin"/>.</param>
+/// <param name="IsExternalSsoFlow">Server-internal flag indicating completion of a federated SSO (<c>oidc</c>/<c>oauth2</c>/<c>saml</c>) pending-ticket 2FA challenge so <c>scr.oidc.session</c> is preserved.</param>
 public sealed record TokenResponse(
     string AccessToken,
     string RefreshToken,
@@ -43,7 +46,8 @@ public sealed record TokenResponse(
     string? HandoffCode = null,
     string? HandoffState = null,
     string? ReturnOrigin = null,
-    string? ReturnPath = null
+    string? ReturnPath = null,
+    [property: JsonIgnore] bool IsExternalSsoFlow = false
 )
 {
     /// <summary>

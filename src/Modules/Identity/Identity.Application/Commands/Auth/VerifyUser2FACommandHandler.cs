@@ -262,6 +262,7 @@ public sealed partial class VerifyUser2FACommandHandler
         }
 
         var staySignedIn = isPendingPath ? ticket!.StaySignedIn : request.StaySignedIn;
+        var isExternalSsoFlow = isPendingPath && Services.PostMfaHandoffHelper.IsFederatedSsoSource(ticket?.Source);
         if (_sessionIssuerService is not null)
         {
             var session = await _sessionIssuerService.IssueUserSessionAsync(
@@ -284,11 +285,11 @@ public sealed partial class VerifyUser2FACommandHandler
                 return session.Error;
 
             await LogUserLoginAttemptAsync(user.Username, true, null, ct);
-            return await FinalizeUser2FAResultAsync(session.Value.Tokens, user, ticket, handoffOrigin, ct);
+            var issuedTokens = session.Value.Tokens with { IsExternalSsoFlow = isExternalSsoFlow };
+            return await FinalizeUser2FAResultAsync(issuedTokens, user, ticket, handoffOrigin, ct);
         }
 
-        // 8. Fallback token issuance when ISessionIssuerService is not injected (unit tests)
         var fallback = await IssueUser2FAFallbackTokensAsync(user, staySignedIn, ct);
-        return await FinalizeUser2FAResultAsync(fallback, user, ticket, handoffOrigin, ct);
+        return await FinalizeUser2FAResultAsync(fallback with { IsExternalSsoFlow = isExternalSsoFlow }, user, ticket, handoffOrigin, ct);
     }
 }

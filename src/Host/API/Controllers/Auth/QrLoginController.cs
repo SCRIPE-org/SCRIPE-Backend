@@ -1,4 +1,6 @@
+using System.Globalization;
 using API.Extensions;
+using API.Middleware;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
@@ -8,6 +10,7 @@ using Core.Infrastructure.Architecture;
 using Core.Infrastructure.Security;
 using Identity.Application.Commands.QrLogin;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Options;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -23,6 +26,7 @@ namespace API.Controllers;
 ///   1. POST /session              → Create QR session (desktop, no auth; optional ENCRYPTED tenantId, empty = platform)
 ///   2. GET  /session/{id}/status  → Poll session status (desktop, no auth); on the single poll that collects an
 ///      approved session the access token is in the body and the refresh token is set as the httpOnly cookie
+///      (or emitted via <c>X-Scripe-Relay-Refresh-Token</c> / <c>X-Scripe-Relay-Refresh-MaxAge</c> for verified S2S session relay)
 ///   3. POST /approve              → Approve session from authenticated device (mobile; same tenant as the session)
 ///   4. POST /reject               → Reject session from authenticated device (mobile; same tenant as the session)
 ///
@@ -38,6 +42,9 @@ public sealed class QrLoginController : ControllerBase
     private readonly ISender _mediator;
     private readonly IHostEnvironment _env;
     private readonly IOptions<BrandingSettings>? _brandingOptions;
+    private readonly SessionRelayAuthenticator? _relayAuthenticator;
+    private readonly IOptions<CookieAuthOptions>? _cookieAuthOptions;
+    private readonly IOptions<CentralFederationOptions>? _federationOptions;
 
     /// <summary>
     /// Initializes a new instance of <see cref="QrLoginController"/>.
@@ -45,12 +52,18 @@ public sealed class QrLoginController : ControllerBase
     public QrLoginController(
         ISender mediator,
         IHostEnvironment env,
-        IOptions<BrandingSettings>? brandingOptions = null
+        IOptions<BrandingSettings>? brandingOptions = null,
+        SessionRelayAuthenticator? relayAuthenticator = null,
+        IOptions<CookieAuthOptions>? cookieAuthOptions = null,
+        IOptions<CentralFederationOptions>? federationOptions = null
     )
     {
         _mediator = mediator;
         _env = env;
         _brandingOptions = brandingOptions;
+        _relayAuthenticator = relayAuthenticator;
+        _cookieAuthOptions = cookieAuthOptions;
+        _federationOptions = federationOptions;
     }
 
     /// <summary>
@@ -79,7 +92,8 @@ public sealed class QrLoginController : ControllerBase
     }
 
     /// <summary>
-    /// Poll the current status of a QR login session.
+    /// Poll the current status of a QR login session. Supports authenticated custom-domain S2S
+    /// session relay (<c>X-Scripe-Session-Relay-*</c>) before consuming approved single-use sessions.
     /// </summary>
     [HttpGet("session/{sessionId}/status")]
     [AllowAnonymous]
@@ -90,8 +104,29 @@ public sealed class QrLoginController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> CheckStatus(string sessionId, CancellationToken ct)
     {
+        var relayAuthenticated = false;
+        if (HttpContext is not null && SessionRelayAuthenticator.HasAnyRelayHeader(Request))
+        {
+            var relayOutcome = await ValidateQrRelayRequestAsync(ct);
+            if (!relayOutcome.IsAuthenticated)
+            {
+                return StatusCode(
+                    relayOutcome.FailureStatusCode,
+                    new
+                    {
+                        statusCode = relayOutcome.FailureStatusCode,
+                        errorCode = relayOutcome.ErrorCode,
+                        message = relayOutcome.ErrorMessage,
+                    }
+                );
+            }
+
+            relayAuthenticated = true;
+        }
+
         var result = await _mediator.Send(new CheckQrSessionStatusCommand(sessionId), ct);
 
         if (!result.IsSuccess)
@@ -104,23 +139,95 @@ public sealed class QrLoginController : ControllerBase
 
         var status = result.Value;
 
-        // Only the single winning poll carries a refresh token: move it into the httpOnly cookie
-        // (same cookie contract as CookieAuthMiddleware, which only intercepts POST endpoints).
-        // The refresh token is [JsonIgnore]d and therefore never appears in the body.
+        // Only the single winning poll carries a refresh token: emit S2S relay headers (with zero
+        // Set-Cookie headers) when relay-authenticated, or move it into the httpOnly cookie for direct browser calls.
         if (!string.IsNullOrEmpty(status.RefreshToken))
         {
-            var cookieName = _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
-            AuthCookiePolicy.AppendRefreshTokenCookie(
-                Response,
-                HttpContext,
-                _env.IsDevelopment(),
-                cookieName,
-                status.RefreshToken,
-                status.StaySignedIn
-            );
+            var cookieMaxAge =
+                (
+                    _cookieAuthOptions
+                    ?? HttpContext?.RequestServices?.GetService<IOptions<CookieAuthOptions>>()
+                )?.Value?.CookieMaxAge ?? TimeSpan.FromDays(7);
+
+            if (relayAuthenticated)
+            {
+                var maxAgeSeconds = status.StaySignedIn
+                    ? Math.Max(1L, (long)cookieMaxAge.TotalSeconds)
+                    : 0L;
+                Response.Headers[SessionRelayAuthenticator.ResponseRefreshTokenHeader] =
+                    status.RefreshToken;
+                Response.Headers[SessionRelayAuthenticator.ResponseRefreshMaxAgeHeader] =
+                    maxAgeSeconds.ToString(CultureInfo.InvariantCulture);
+            }
+            else
+            {
+                var cookieName =
+                    _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
+                AuthCookiePolicy.AppendRefreshTokenCookie(
+                    Response,
+                    HttpContext,
+                    _env.IsDevelopment(),
+                    cookieName,
+                    status.RefreshToken,
+                    status.StaySignedIn,
+                    cookieMaxAge
+                );
+
+                var oidcCookieName =
+                    _brandingOptions?.Value?.OidcSessionCookie ?? "scr.oidc.session";
+                if (!string.IsNullOrWhiteSpace(oidcCookieName) && !Response.HasStarted)
+                {
+                    Response.Cookies.Delete(
+                        oidcCookieName,
+                        AuthCookiePolicy.CreateHttpOnlyCookieOptions(
+                            HttpContext,
+                            _env.IsDevelopment(),
+                            path: "/",
+                            preserveHttpsSecureInDev: true
+                        )
+                    );
+                }
+
+                Response.ClearSudoCookie(HttpContext);
+            }
         }
 
         return Ok(status);
+    }
+
+    private async Task<SessionRelayValidationOutcome> ValidateQrRelayRequestAsync(
+        CancellationToken ct
+    )
+    {
+        var authenticator =
+            _relayAuthenticator
+            ?? HttpContext.RequestServices?.GetService<SessionRelayAuthenticator>();
+        if (authenticator is null)
+        {
+            var fedOpts =
+                _federationOptions
+                ?? HttpContext.RequestServices?.GetService<IOptions<CentralFederationOptions>>();
+            if (
+                fedOpts is null
+                || !fedOpts.Value.Enabled
+                || !fedOpts.Value.EnableCustomDomainFirstPartySessionRelay
+            )
+            {
+                return SessionRelayValidationOutcome.Fail(
+                    StatusCodes.Status401Unauthorized,
+                    "SESSION_RELAY_DISABLED",
+                    "Session relay authentication is not enabled."
+                );
+            }
+
+            return SessionRelayValidationOutcome.Fail(
+                StatusCodes.Status503ServiceUnavailable,
+                "SESSION_RELAY_UNAVAILABLE",
+                "Session relay authenticator is not configured."
+            );
+        }
+
+        return await authenticator.AuthenticateAsync(HttpContext, ct);
     }
 
     /// <summary>

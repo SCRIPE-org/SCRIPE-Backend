@@ -11,6 +11,7 @@ namespace API.Security;
 internal static class AuthLogoutScopeHelper
 {
     internal const string ClearOidcSessionItemKey = "Scripe.Auth.ClearOidcSession";
+    internal const string PreserveOidcSessionItemKey = "Scripe.Auth.PreserveOidcSession";
 
     internal static bool ShouldClearOidcSession(
         string? logoutScope,
