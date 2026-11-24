@@ -129,8 +129,8 @@ public sealed class OidcStartAndBrowserBindingTests
         devHttp.Request.Scheme = "http";
         devHttp.Request.Host = new HostString("localhost:5035");
         var devCtrl = CreateOidcController(mediator, devHttp, redirectValidator: redirectValidator);
-
-        await devCtrl.Start("enc-idp", returnOrigin: PortalOrigin, browserBindingHash: bindingHash, ct: CancellationToken.None);
+        await devCtrl.Start("enc-idp", browserBindingHash: bindingHash, ct: CancellationToken.None);
+        captured!.ReturnOrigin.Should().Be(AuthOrigin);
         var devCookie = devHttp.Response.Headers.SetCookie.ToString();
         devCookie.Should().Contain("scripe_oidc_tx=");
         devCookie.Should().NotContain("__Host-scripe_oidc_tx=");
@@ -211,15 +211,28 @@ public sealed class OidcStartAndBrowserBindingTests
             });
         stateStore.ConsumeFallbackOriginAsync("st-code", Arg.Any<CancellationToken>()).Returns(PortalOrigin);
 
+        // Production / HTTPS ignores tossed fallback scripe_oidc_tx cookie when __Host-scripe_oidc_tx is absent.
         var http2 = new DefaultHttpContext();
-        http2.Request.Headers.Cookie = "scripe_oidc_tx=stale-nonce";
+        http2.Request.Scheme = "https";
+        http2.Request.Headers.Cookie = "scripe_oidc_tx=tossed-subdomain-nonce";
         var ctrl2 = CreateOidcController(mediator, http2, stateStore, redirectValidator: redirectValidator);
         var csrfRedirect = (await ctrl2.CallbackGet("auth-c", "st-code", null, null, CancellationToken.None))
             .Should().BeOfTypeAndWhich<RedirectResult>().Subject;
 
-        seen!.PresentedApiTxNonce.Should().Be("stale-nonce");
+        seen!.PresentedApiTxNonce.Should().BeNull();
         csrfRedirect.Url.Should().Be($"{PortalOrigin}/sso/callback?error_code=sso_csrf_failed&state=st-code");
         http2.Response.Headers.SetCookie.ToString().ToLowerInvariant().Should().Contain("max-age=0");
+
+        // Dev plain HTTP honors and expires scripe_oidc_tx fallback cookie.
+        var devEnv = Substitute.For<IHostEnvironment>();
+        devEnv.EnvironmentName.Returns(Environments.Development);
+        var devHttp = new DefaultHttpContext { RequestServices = new ServiceCollection().AddSingleton(devEnv).BuildServiceProvider() };
+        devHttp.Request.Scheme = "http";
+        devHttp.Request.Headers.Cookie = "scripe_oidc_tx=dev-stale-nonce";
+        var devCtrl = CreateOidcController(mediator, devHttp, stateStore, redirectValidator: redirectValidator);
+        await devCtrl.CallbackGet("auth-c", "st-code", null, null, CancellationToken.None);
+        seen!.PresentedApiTxNonce.Should().Be("dev-stale-nonce");
+        devHttp.Response.Headers.SetCookie.ToString().ToLowerInvariant().Should().Contain("max-age=0");
     }
 
     [Fact]

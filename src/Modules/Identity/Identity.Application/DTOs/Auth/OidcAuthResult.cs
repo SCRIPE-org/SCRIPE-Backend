@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
@@ -35,7 +37,7 @@ public sealed record OidcAuthResult(
     string? HandoffState = null,
     bool DeferExternalLinkCommit = false,
     Guid? RawIdentityProviderId = null,
-    string? BrowserBindingHash = null
+    [property: JsonIgnore] string? BrowserBindingHash = null
 )
 {
     /// <summary>

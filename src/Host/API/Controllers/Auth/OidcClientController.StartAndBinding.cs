@@ -55,6 +55,8 @@ public sealed partial class OidcClientController
             redirectUri,
             returnOrigin
         );
+        if (string.IsNullOrWhiteSpace(resolvedReturnOrigin))
+            resolvedReturnOrigin = ResolveAuthBaseUrl();
 
         var apiTxNonce = ExternalAuthTokenHash.NewToken();
         var apiTxNonceHash = ExternalAuthTokenHash.HashBase64Url(apiTxNonce);
@@ -172,6 +174,7 @@ public sealed partial class OidcClientController
     {
         var hasHost = Request.Cookies.TryGetValue(HostOidcTxCookieName, out var hostValue);
         var hasDev = Request.Cookies.TryGetValue(DevHttpOidcTxCookieName, out var devValue);
+        var isDevPlainHttp = IsDevPlainHttp();
 
         if (hasHost)
             ExpireOidcTxCookie(HostOidcTxCookieName, secure: true);
@@ -179,7 +182,7 @@ public sealed partial class OidcClientController
         if (hasDev)
             ExpireOidcTxCookie(DevHttpOidcTxCookieName, secure: Request.IsHttps);
 
-        var raw = hasHost ? hostValue : hasDev ? devValue : null;
+        var raw = hasHost ? hostValue : (isDevPlainHttp && hasDev ? devValue : null);
         return string.IsNullOrWhiteSpace(raw) ? null : raw.Trim();
     }
 

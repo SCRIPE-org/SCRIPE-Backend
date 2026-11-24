@@ -1,3 +1,4 @@
+using Core.Application.Common;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Services;
@@ -37,14 +38,14 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
         return domainRecord is not null && domainRecord.TenantId == chosen.TenantId.Value;
     }
 
-    private async Task<string?> ResolveValidatedReturnOriginForChosenAsync(
+    private async Task<Result<string?>> ResolveValidatedReturnOriginForChosenAsync(
         AdminEntity chosen,
         SsoTempLoginData loginData,
         CancellationToken ct
     )
     {
         if (string.IsNullOrWhiteSpace(loginData.ReturnOrigin))
-            return null;
+            return Result.Success<string?>(null);
 
         if (
             !Uri.TryCreate(loginData.ReturnOrigin.Trim(), UriKind.Absolute, out var originUri)
@@ -52,7 +53,9 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             || (originUri.Scheme != Uri.UriSchemeHttps && originUri.Scheme != Uri.UriSchemeHttp)
         )
         {
-            return null;
+            return Result.Failure<string?>(
+                Error.Forbidden("INVALID_RETURN_ORIGIN", "Return origin is not valid.")
+            );
         }
 
         var normalizedOrigin = originUri.GetLeftPart(UriPartial.Authority);
@@ -61,7 +64,9 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             && !await _redirectUriValidator.IsAllowedAsync(normalizedOrigin, ct)
         )
         {
-            return null;
+            return Result.Failure<string?>(
+                Error.Forbidden("INVALID_RETURN_ORIGIN", "Return origin is not allowed.")
+            );
         }
 
         var ownershipError = await PostMfaHandoffHelper.ValidateTenantOriginOwnershipAsync(
@@ -71,7 +76,9 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             _tenantDomainRepository,
             ct
         );
-        return ownershipError is null ? normalizedOrigin : null;
+        return ownershipError is not null
+            ? Result.Failure<string?>(ownershipError)
+            : Result.Success<string?>(normalizedOrigin);
     }
 
     private async Task<IssuedHandoffHandle?> TryCreateHandoffAsync(
@@ -128,20 +135,16 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
         );
     }
 
-    private async Task<OidcAuthResult> FinalizeWorkspaceSelectionResultAsync(
+    private async Task<Result<OidcAuthResult>> FinalizeWorkspaceSelectionResultAsync(
         AdminEntity chosen,
         SsoTempLoginData loginData,
         OidcAuthResult baseResult,
         string protocol,
+        string? safeReturnOrigin,
         CancellationToken ct
     )
     {
         var sanitizedPath = ReturnPathSanitizer.Sanitize(loginData.ReturnPath);
-        var safeReturnOrigin = await ResolveValidatedReturnOriginForChosenAsync(
-            chosen,
-            loginData,
-            ct
-        );
         if (
             baseResult.Requires2FA
             && !string.IsNullOrWhiteSpace(baseResult.TwoFactorPendingToken)
@@ -161,6 +164,22 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             );
         }
 
+        if (
+            !baseResult.Requires2FA
+            && _federationOptions?.Value.IsUnifiedHandoffActive == true
+            && _handoffStore is not null
+            && !string.IsNullOrEmpty(loginData.BrowserBindingHash)
+            && string.IsNullOrWhiteSpace(safeReturnOrigin)
+        )
+        {
+            return Result.Failure<OidcAuthResult>(
+                Error.Forbidden(
+                    "SSO_LOGIN_CSRF_MISMATCH",
+                    "SSO login browser binding requires a validated return origin for unified handoff."
+                )
+            );
+        }
+
         var issuedHandoff = await TryCreateHandoffAsync(
             chosen,
             loginData,
@@ -171,20 +190,22 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             ct
         );
 
-        return baseResult with
-        {
-            AccessToken = issuedHandoff is not null ? string.Empty : baseResult.AccessToken,
-            RefreshToken = issuedHandoff is not null ? string.Empty : baseResult.RefreshToken,
-            ProviderKey = loginData.ProviderKey,
-            IdentityProviderId = loginData.ProviderId,
-            ReturnOrigin = safeReturnOrigin,
-            ReturnPath = sanitizedPath,
-            TargetTenantId = chosen.TenantId,
-            TargetTenantCode = chosen.Tenant?.Code ?? loginData.TargetTenantCode,
-            HandoffCode = issuedHandoff?.Code,
-            HandoffState = issuedHandoff?.State,
-            BrowserBindingHash = loginData.BrowserBindingHash,
-        };
+        return Result.Success(
+            baseResult with
+            {
+                AccessToken = issuedHandoff is not null ? string.Empty : baseResult.AccessToken,
+                RefreshToken = issuedHandoff is not null ? string.Empty : baseResult.RefreshToken,
+                ProviderKey = loginData.ProviderKey,
+                IdentityProviderId = loginData.ProviderId,
+                ReturnOrigin = safeReturnOrigin,
+                ReturnPath = sanitizedPath,
+                TargetTenantId = chosen.TenantId,
+                TargetTenantCode = chosen.Tenant?.Code ?? loginData.TargetTenantCode,
+                HandoffCode = issuedHandoff?.Code,
+                HandoffState = issuedHandoff?.State,
+                BrowserBindingHash = loginData.BrowserBindingHash,
+            }
+        );
     }
 
     private sealed class RedeemedMarker

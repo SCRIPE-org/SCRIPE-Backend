@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
@@ -35,5 +37,5 @@ public sealed record SamlAuthResult(
     bool DeferExternalLinkCommit = false,
     Guid? RawIdentityProviderId = null,
     string? DisplayName = null,
-    string? BrowserBindingHash = null
+    [property: JsonIgnore] string? BrowserBindingHash = null
 );

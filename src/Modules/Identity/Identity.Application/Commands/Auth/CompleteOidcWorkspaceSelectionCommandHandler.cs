@@ -188,6 +188,10 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             );
         }
 
+        var validatedOrigin = await ResolveValidatedReturnOriginForChosenAsync(chosen, loginData, ct);
+        if (validatedOrigin.IsFailure)
+            return Result.Failure<OidcAuthResult>(validatedOrigin.Error);
+
         // Single use: exactly one concurrent redemption wins, replays fail.
         var claimed = await _cache.TryAddAsync(
             usedKey,
@@ -259,6 +263,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             loginData,
             baseResult,
             protocol,
+            validatedOrigin.Value,
             ct
         );
     }

@@ -189,6 +189,17 @@ public sealed class SsoBrowserBindingAndOriginTests
             MsOptions.Create(new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }), CreateLocalizer()
         );
         (await redeemHandler.Handle(new RedeemExternalAuthHandoffCommand(finalWs.Value.HandoffCode!, finalWs.Value.HandoffState!, "https://portal.club.com", bindingNonce), CancellationToken.None)).IsSuccess.Should().BeTrue();
+
+        // Null ReturnOrigin on BrowserBindingHash-bound unified workspace selection must fail closed (never emit raw tokens).
+        var noOriginTok = "tok-ws-no-origin";
+        await cache.SetAsync($"auth:ext-ws-select:{ExternalAuthTokenHash.Hash(noOriginTok)}", new SsoTempLoginData
+        {
+            IdentityProviderId = idpId, ProviderId = idEnc.Encrypt(idpId), ProviderName = "google", ProviderKey = "sub-ws",
+            Email = "a@club.com", AdminIds = [admin.Id], Protocol = "oidc", ReturnOrigin = null, BrowserBindingHash = bindingHash,
+        }, TimeSpan.FromMinutes(5));
+        var missingOriginWs = await wsComplete.Handle(new CompleteOidcWorkspaceSelectionCommand(noOriginTok, idEnc.Encrypt(tenantId), null), CancellationToken.None);
+        missingOriginWs.IsFailure.Should().BeTrue();
+        missingOriginWs.Error.Code.Should().Be("SSO_LOGIN_CSRF_MISMATCH");
     }
 
     [Fact]

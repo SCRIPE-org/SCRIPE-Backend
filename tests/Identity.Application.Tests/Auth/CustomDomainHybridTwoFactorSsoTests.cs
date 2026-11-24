@@ -323,10 +323,11 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             CancellationToken.None
         );
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.HandoffCode.Should().BeNull();
-        result.Value.HandoffState.Should().BeNull();
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
         await handoffStore.DidNotReceive().CreateAsync(Arg.Any<ExternalAuthHandoffTicket>(), Arg.Any<CancellationToken>());
+        await extSession.DidNotReceiveWithAnyArgs().CompleteLoginAsync(default, default!, default, default, default, default, default);
+        (await cache.GetAsync<SsoTempLoginData>($"auth:ext-ws-select:{ExternalAuthTokenHash.Hash(rawToken)}")).Should().NotBeNull();
     }
 
     [Fact]
