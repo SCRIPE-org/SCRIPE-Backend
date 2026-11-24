@@ -647,6 +647,18 @@ public static class DependencyInjection
                     // the concrete cache lives in Identity.Infrastructure's own registration.
                     OnTokenValidated = async context =>
                     {
+                        if (
+                            !PluginTokenValidationGuard.IsRequestAllowed(
+                                context.Principal,
+                                context.HttpContext.Request.Path,
+                                out var pluginRejectionReason
+                            )
+                        )
+                        {
+                            context.Fail(pluginRejectionReason);
+                            return;
+                        }
+
                         var accountIdClaim = context
                             .Principal?.FindFirst(ClaimTypes.NameIdentifier)
                             ?.Value;

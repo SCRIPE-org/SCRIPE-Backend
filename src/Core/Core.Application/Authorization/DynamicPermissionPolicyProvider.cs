@@ -51,9 +51,13 @@ public class DynamicPermissionPolicyProvider : IAuthorizationPolicyProvider
             "UserOnly" => new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
                 .RequireClaim("admin", "false")
+                .RequireAssertion(IsPluginTokenAllowedForResource)
                 .Build(),
 
-            "Authenticated" => new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build(),
+            "Authenticated" => new AuthorizationPolicyBuilder()
+                .RequireAuthenticatedUser()
+                .RequireAssertion(IsPluginTokenAllowedForResource)
+                .Build(),
 
             "PlatformAdminPolicy" => new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
@@ -77,4 +81,29 @@ public class DynamicPermissionPolicyProvider : IAuthorizationPolicyProvider
 
     public Task<AuthorizationPolicy?> GetFallbackPolicyAsync() =>
         _fallbackPolicyProvider.GetFallbackPolicyAsync();
+
+    private static bool IsPluginTokenAllowedForResource(AuthorizationHandlerContext ctx)
+    {
+        var isPluginToken =
+            ctx.User.HasClaim("plugin_token", "true")
+            || string.Equals(
+                ctx.User.FindFirst("scope")?.Value,
+                "plugin-api",
+                StringComparison.OrdinalIgnoreCase
+            );
+        if (!isPluginToken)
+            return true;
+
+        var httpCtx =
+            ctx.Resource as Microsoft.AspNetCore.Http.HttpContext
+            ?? (
+                ctx.Resource as Microsoft.AspNetCore.Mvc.Filters.AuthorizationFilterContext
+            )?.HttpContext;
+
+        return httpCtx is not null
+            && httpCtx.Request.Path.StartsWithSegments(
+                "/plugin-api",
+                StringComparison.OrdinalIgnoreCase
+            );
+    }
 }

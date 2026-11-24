@@ -5,6 +5,7 @@ using Core.Infrastructure.Architecture;
 using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -74,14 +75,16 @@ public static class DependencyInjection
         // Plugin Token Service (generates signed JWTs for Tier 2 plugin authentication)
         services.AddSingleton<IPluginTokenService, PluginTokenService>();
 
-        services.AddHttpClient(
-            "PluginGateway",
-            client =>
-            {
-                client.Timeout = TimeSpan.FromSeconds(30);
-                client.DefaultRequestHeaders.Add("User-Agent", "SCRIPE-PluginGateway/1.0");
-            }
-        );
+        services
+            .AddHttpClient(
+                "PluginGateway",
+                client =>
+                {
+                    client.Timeout = TimeSpan.FromSeconds(30);
+                    client.DefaultRequestHeaders.Add("User-Agent", "SCRIPE-PluginGateway/1.0");
+                }
+            )
+            .ConfigurePrimaryHttpMessageHandler(_ => SsrfSafeHttpClientHandlerFactory.Create());
 
         // Register HealthCheck Options
         services
@@ -89,14 +92,16 @@ public static class DependencyInjection
             .BindConfiguration(PluginHealthCheckOptions.SectionName);
 
         // Short-timeout, low-retry client used by the staggered health-check job (G9)
-        services.AddHttpClient(
-            "PluginHealthCheck",
-            client =>
-            {
-                client.Timeout = TimeSpan.FromSeconds(6); // 5s check + 1s margin
-                client.DefaultRequestHeaders.Add("User-Agent", "SCRIPE-PluginHealthCheck/1.0");
-            }
-        );
+        services
+            .AddHttpClient(
+                "PluginHealthCheck",
+                client =>
+                {
+                    client.Timeout = TimeSpan.FromSeconds(6); // 5s check + 1s margin
+                    client.DefaultRequestHeaders.Add("User-Agent", "SCRIPE-PluginHealthCheck/1.0");
+                }
+            )
+            .ConfigurePrimaryHttpMessageHandler(_ => SsrfSafeHttpClientHandlerFactory.Create());
 
         // Background Jobs
         services.AddScoped<PluginsSoftDeleteCleanupJob>();

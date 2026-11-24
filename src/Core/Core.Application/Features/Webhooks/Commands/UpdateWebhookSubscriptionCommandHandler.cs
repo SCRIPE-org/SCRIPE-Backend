@@ -58,7 +58,17 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
             return Result.Failure(Error.NotFound("Webhook.NotFound", _l.NotFound("webhook")));
 
         if (request.Url is not null)
+        {
+            if (!WebhookUrlPolicy.IsStructurallyValid(request.Url))
+                return Result.Failure(
+                    Error.Validation(
+                        "Webhook.InvalidUrl",
+                        "Webhook URL must be a valid HTTPS URL (localhost and loopback addresses are not allowed)."
+                    )
+                );
+
             sub.Url = request.Url.Trim();
+        }
         if (request.Description is not null)
             sub.Description = request.Description.Trim();
         if (request.Events is not null)
