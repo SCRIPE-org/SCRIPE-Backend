@@ -35,7 +35,9 @@ public sealed class DirectSignupCheckoutRecoveryService(
     IFeatureCache featureCache,
     IIdEncryptionService enc,
     IOptions<BrandingSettings> branding,
-    ILogger<DirectSignupCheckoutRecoveryService> logger
+    ILogger<DirectSignupCheckoutRecoveryService> logger,
+    IFeatureOverrideRepository? overrideRepo = null,
+    IFeatureRepository? featureRepo = null
 ) : IDirectSignupCheckoutRecoveryService
 {
     private readonly BrandingSettings _branding = branding.Value;
@@ -724,28 +726,24 @@ public sealed class DirectSignupCheckoutRecoveryService(
         CancellationToken ct
     )
     {
-        var effectiveFeatures = new Dictionary<string, string>();
-        var editionWithFeatures = await editionRepo.GetWithFeaturesAsync(
-            subscription.EditionId,
-            ct
+        var snapshot = await EffectiveFeatureMapBuilder.BuildTenantEffectiveFeaturesAsync(
+            subscription.TenantId,
+            subscriptionRepo,
+            editionRepo,
+            overrideRepo,
+            featureRepo,
+            fallbackSubscription: subscription,
+            ct: ct
         );
-        if (editionWithFeatures?.Features != null)
-        {
-            foreach (var ef in editionWithFeatures.Features)
-            {
-                if (!string.IsNullOrEmpty(ef.Feature?.Name))
-                    effectiveFeatures[ef.Feature.Name] = ef.Value;
-            }
-        }
 
         await publisher.Publish(
             new DomainEventNotification<SubscriptionChangedEvent>(
                 new SubscriptionChangedEvent(
                     TenantId: subscription.TenantId,
-                    EditionId: subscription.EditionId,
-                    EditionName: null,
-                    EndDate: subscription.EndDate,
-                    EffectiveFeatures: effectiveFeatures,
+                    EditionId: snapshot.BaseEditionId ?? subscription.EditionId,
+                    EditionName: snapshot.BaseEditionName,
+                    EndDate: snapshot.BaseEndDate ?? subscription.EndDate,
+                    EffectiveFeatures: snapshot.EffectiveFeatures,
                     SubscriptionStatus: status
                 )
             ),

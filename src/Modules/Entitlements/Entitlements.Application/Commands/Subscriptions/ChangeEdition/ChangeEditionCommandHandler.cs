@@ -44,6 +44,7 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
     private readonly ICurrencyExchangeService _currencyExchange;
     private readonly ILogger<ChangeEditionCommandHandler> _logger;
     private readonly ITenantInfoResolver? _tenantInfoResolver;
+    private readonly IFeatureRepository? _featureRepo;
 
     public ChangeEditionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -65,7 +66,8 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
         IFeatureOverrideRepository overrideRepo,
         ICurrencyExchangeService currencyExchange,
         ILogger<ChangeEditionCommandHandler> logger,
-        ITenantInfoResolver? tenantInfoResolver = null
+        ITenantInfoResolver? tenantInfoResolver = null,
+        IFeatureRepository? featureRepo = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -88,6 +90,7 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
         _currencyExchange = currencyExchange;
         _logger = logger;
         _tenantInfoResolver = tenantInfoResolver;
+        _featureRepo = featureRepo;
     }
 
     public async Task<Result> Handle(ChangeEditionCommand request, CancellationToken ct)
@@ -496,30 +499,19 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
 
         // Publish event to sync permissions â€ ONLY if subscription is immediately active
         // PendingPayment subscriptions will get their permissions granted via webhook after payment
-        var effectiveFeatures = new Dictionary<string, string>();
         if (newSubscription.Status is SubscriptionStatus.Active or SubscriptionStatus.Trialing)
         {
-            var newEditionWithFeatures = await _editionRepo.GetWithFeaturesAsync(newEdition.Id, ct);
-            var editionFeatures = newEditionWithFeatures?.Features ?? new List<EditionFeature>();
-            foreach (var ef in editionFeatures)
-            {
-                if (!string.IsNullOrEmpty(ef.Feature?.Name))
-                    effectiveFeatures[ef.Feature.Name] = ef.Value;
-            }
-
-            await _publisher.Publish(
-                new DomainEventNotification<SubscriptionChangedEvent>(
-                    new SubscriptionChangedEvent(
-                        TenantId: tenantId,
-                        EditionId: newEdition.Id,
-                        EditionName: newEdition.Name,
-                        EndDate: newSubscription.EndDate,
-                        EffectiveFeatures: effectiveFeatures,
-                        AssignedByAdminId: _currentUser.Id ?? Guid.Empty,
-                        BundleExpansions: null
-                    )
-                ),
-                ct
+            await EffectiveFeatureMapBuilder.PublishTenantFeatureSyncAsync(
+                tenantId,
+                _subscriptionRepo,
+                _editionRepo,
+                _overrideRepo,
+                _featureRepo,
+                _featureCache,
+                _publisher,
+                assignedByAdminId: _currentUser.Id ?? Guid.Empty,
+                fallbackSubscription: newSubscription,
+                ct: ct
             );
         }
 

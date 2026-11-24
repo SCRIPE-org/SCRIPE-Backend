@@ -1,4 +1,8 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Events;
+using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -9,7 +13,7 @@ namespace Entitlements.Application.Services;
 /// Builds and merges effective tenant feature maps across active edition subscriptions,
 /// feature defaults, and active non-deleted <see cref="TenantFeatureOverride"/> records.
 /// </summary>
-public static class EffectiveFeatureMapBuilder
+public static partial class EffectiveFeatureMapBuilder
 {
     /// <summary>
     /// Builds an effective feature dictionary from a single edition layered with active non-deleted overrides.
@@ -45,6 +49,7 @@ public static class EffectiveFeatureMapBuilder
     {
         var effective = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var typeByName = new Dictionary<string, FeatureValueType>(StringComparer.OrdinalIgnoreCase);
+        var marketingDefaults = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         if (allFeatures is not null)
         {
@@ -55,6 +60,8 @@ public static class EffectiveFeatureMapBuilder
 
                 effective[feature.Name] = feature.DefaultValue;
                 typeByName[feature.Name] = feature.ValueType;
+                if (feature.IsMarketingOnly)
+                    marketingDefaults[feature.Name] = feature.DefaultValue;
             }
         }
 
@@ -74,6 +81,9 @@ public static class EffectiveFeatureMapBuilder
                 if (string.IsNullOrEmpty(name))
                     continue;
 
+                if (ef.Feature is { IsMarketingOnly: true } loadedFeature)
+                    marketingDefaults.TryAdd(name, loadedFeature.DefaultValue);
+
                 var valueType =
                     ef.Feature?.ValueType
                     ?? typeByName.GetValueOrDefault(name, FeatureValueType.Text);
@@ -88,6 +98,10 @@ public static class EffectiveFeatureMapBuilder
                 editionMerged[name] = MergeEditionFeatureValue(existing, ef.Value, valueType);
             }
         }
+
+        // Apply canonical product-pack defaults with TryAdd AFTER edition merge and BEFORE
+        // layering TenantFeatureOverride values so explicit overrides always win.
+        FeaturePackExpansion.ApplyVenuePackDefaults(editionMerged);
 
         foreach (var (name, value) in editionMerged)
             effective[name] = value;
@@ -112,6 +126,11 @@ public static class EffectiveFeatureMapBuilder
                 effective[name] = ovr.Value;
             }
         }
+
+        // Enforce IsMarketingOnly LAST so neither EditionFeature nor TenantFeatureOverride
+        // can turn a display-only feature into an enforced gate.
+        foreach (var (name, defaultValue) in marketingDefaults)
+            effective[name] = defaultValue;
 
         return effective;
     }

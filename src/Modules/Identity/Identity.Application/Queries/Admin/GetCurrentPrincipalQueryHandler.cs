@@ -25,6 +25,8 @@ public sealed class GetCurrentPrincipalQueryHandler
     private readonly IMemoryCache _cache;
     private readonly IAdminSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly IFeatureChecker? _featureChecker;
+    private readonly IPermissionCatalogCache? _permissionCatalog;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetCurrentPrincipalQueryHandler"/>.
@@ -36,6 +38,8 @@ public sealed class GetCurrentPrincipalQueryHandler
     /// <param name="cache">In-memory cache for storing frequently accessed lookup results.</param>
     /// <param name="adminSecurityService">Service for computing administrator security posture and credentials.</param>
     /// <param name="permissionCache">Cache service for resolving effective administrator permissions.</param>
+    /// <param name="featureChecker">Optional live tenant feature checker used to strip disabled module permissions.</param>
+    /// <param name="permissionCatalog">Optional in-memory permission catalog for resolving required feature keys.</param>
     public GetCurrentPrincipalQueryHandler(
         IAdminRepository adminRepository,
         ICurrentUser currentUser,
@@ -43,7 +47,9 @@ public sealed class GetCurrentPrincipalQueryHandler
         ILocalizer localizer,
         IMemoryCache cache,
         IAdminSecurityService adminSecurityService,
-        IAdminPermissionCache permissionCache
+        IAdminPermissionCache permissionCache,
+        IFeatureChecker? featureChecker = null,
+        IPermissionCatalogCache? permissionCatalog = null
     )
     {
         _adminRepository = adminRepository;
@@ -53,6 +59,8 @@ public sealed class GetCurrentPrincipalQueryHandler
         _cache = cache;
         _adminSecurityService = adminSecurityService;
         _permissionCache = permissionCache;
+        _featureChecker = featureChecker;
+        _permissionCatalog = permissionCatalog;
     }
 
     /// <summary>
@@ -153,6 +161,29 @@ public sealed class GetCurrentPrincipalQueryHandler
             isMembershipContext || isPatCaller
                 ? _currentUser.Permissions.Distinct(StringComparer.OrdinalIgnoreCase).ToList()
                 : tokenData.Permissions;
+
+        var effectiveTenantId = _currentUser.EffectiveTenantId ?? admin.TenantId;
+        if (
+            _featureChecker is not null
+            && _permissionCatalog is not null
+            && effectiveTenantId is { } featureTenantId
+            && featureTenantId != Guid.Empty
+        )
+        {
+            var allowPlatformOnly = !_currentUser.ClaimTenantId.HasValue && !isMembershipContext;
+            var enabledPermissions =
+                await _permissionCatalog.FilterFeatureEnabledPermissionsAsync(
+                    effectivePermissions,
+                    _featureChecker,
+                    featureTenantId,
+                    allowPlatformOnly: allowPlatformOnly,
+                    ct: ct
+                );
+            effectivePermissions = effectivePermissions
+                .Where(enabledPermissions.Contains)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
 
         IReadOnlyDictionary<string, List<string>>? sourceRestrictedFields = isMembershipContext
             ? _currentUser.RestrictedFields

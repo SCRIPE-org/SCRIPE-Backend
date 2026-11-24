@@ -1,6 +1,10 @@
 using System.Security.Claims;
 using Core.Application.Abstractions;
+using Core.Application.Constants;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Core.Application.Authorization;
@@ -15,6 +19,7 @@ namespace Core.Application.Authorization;
 public class DynamicPermissionPolicyProvider : IAuthorizationPolicyProvider
 {
     private readonly DefaultAuthorizationPolicyProvider _fallbackPolicyProvider;
+    private readonly IHttpContextAccessor? _httpContextAccessor;
     private const string PermissionPrefix = "Permission:";
 
     public DynamicPermissionPolicyProvider(IServiceProvider serviceProvider)
@@ -22,6 +27,7 @@ public class DynamicPermissionPolicyProvider : IAuthorizationPolicyProvider
         var options =
             serviceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<AuthorizationOptions>>();
         _fallbackPolicyProvider = new DefaultAuthorizationPolicyProvider(options);
+        _httpContextAccessor = serviceProvider.GetService<IHttpContextAccessor>();
     }
 
     public async Task<AuthorizationPolicy?> GetPolicyAsync(string policyName)
@@ -64,11 +70,39 @@ public class DynamicPermissionPolicyProvider : IAuthorizationPolicyProvider
                 .RequireClaim("admin", "true")
                 .RequireAssertion(ctx =>
                 {
-                    // Global SuperAdmin must have null/empty tenant ID claim
+                    // Global SuperAdmin must have null/empty tenant ID claim and must not
+                    // execute under standing TenantMembership switching mode.
                     var tenantClaim =
                         ctx.User.FindFirst("tenantId")?.Value
                         ?? ctx.User.FindFirst("tenant_id")?.Value;
-                    return string.IsNullOrEmpty(tenantClaim);
+                    if (!string.IsNullOrEmpty(tenantClaim))
+                        return false;
+
+                    var httpContext = ctx.Resource switch
+                    {
+                        HttpContext httpCtx => httpCtx,
+                        AuthorizationFilterContext filterCtx => filterCtx.HttpContext,
+                        HubInvocationContext hubCtx => hubCtx.Context.GetHttpContext(),
+                        _ => _httpContextAccessor?.HttpContext,
+                    };
+
+                    if (
+                        httpContext?.Items.TryGetValue(
+                            TenantContextRequestItemKeys.ValidatedContextMode,
+                            out var modeObj
+                        ) == true
+                        && string.Equals(
+                            modeObj as string,
+                            TenantContextRequestItemKeys.MembershipMode,
+                            StringComparison.Ordinal
+                        )
+                    )
+                    {
+                        return false;
+                    }
+
+                    var currentUser = httpContext?.RequestServices?.GetService<ICurrentUser>();
+                    return currentUser?.IsMembershipContext != true;
                 })
                 .Build(),
 

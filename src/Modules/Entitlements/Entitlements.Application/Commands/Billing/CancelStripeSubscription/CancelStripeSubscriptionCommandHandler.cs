@@ -30,6 +30,8 @@ public sealed class CancelStripeSubscriptionCommandHandler
     private readonly IEditionRepository _editionRepo;
     private readonly ILogger<CancelStripeSubscriptionCommandHandler> _logger;
     private readonly ITenantInfoResolver? _tenantInfoResolver;
+    private readonly IFeatureOverrideRepository? _overrideRepo;
+    private readonly IFeatureRepository? _featureRepo;
 
     public CancelStripeSubscriptionCommandHandler(
         IPaymentGatewayResolver gatewayResolver,
@@ -40,7 +42,9 @@ public sealed class CancelStripeSubscriptionCommandHandler
         IPublisher publisher,
         IEditionRepository editionRepo,
         ILogger<CancelStripeSubscriptionCommandHandler> logger,
-        ITenantInfoResolver? tenantInfoResolver = null
+        ITenantInfoResolver? tenantInfoResolver = null,
+        IFeatureOverrideRepository? overrideRepo = null,
+        IFeatureRepository? featureRepo = null
     )
     {
         _gatewayResolver = gatewayResolver;
@@ -52,6 +56,8 @@ public sealed class CancelStripeSubscriptionCommandHandler
         _editionRepo = editionRepo;
         _logger = logger;
         _tenantInfoResolver = tenantInfoResolver;
+        _overrideRepo = overrideRepo;
+        _featureRepo = featureRepo;
     }
 
     public async Task<Result> Handle(CancelStripeSubscriptionCommand request, CancellationToken ct)
@@ -117,22 +123,51 @@ public sealed class CancelStripeSubscriptionCommandHandler
                 tracked.EndDate = DateTime.UtcNow;
                 await _unitOfWork.SaveChangesAsync(ct);
 
-                // M-01 fix: Revoke permissions on immediate cancel
+                // Recompute remaining subscriptions (e.g. Base remains active after AddOn cancel) or wipe fail-closed
                 _featureCache.InvalidateTenant(tenantId.Value);
-                await _publisher.Publish(
-                    new DomainEventNotification<SubscriptionChangedEvent>(
-                        new SubscriptionChangedEvent(
-                            TenantId: tenantId.Value,
-                            EditionId: null,
-                            EditionName: null,
-                            EndDate: DateTime.UtcNow,
-                            EffectiveFeatures: new Dictionary<string, string>(),
-                            SubscriptionStatus: "Canceled",
-                            BundleExpansions: null
-                        )
-                    ),
-                    ct
-                );
+                var snapshot =
+                    await EffectiveFeatureMapBuilder.BuildTenantEffectiveFeaturesAsync(
+                        tenantId.Value,
+                        _subscriptionRepo,
+                        _editionRepo,
+                        _overrideRepo,
+                        _featureRepo,
+                        ct: ct
+                    );
+                if (snapshot.BaseEditionId.HasValue)
+                {
+                    await _publisher.Publish(
+                        new DomainEventNotification<SubscriptionChangedEvent>(
+                            new SubscriptionChangedEvent(
+                                TenantId: tenantId.Value,
+                                EditionId: snapshot.BaseEditionId,
+                                EditionName: snapshot.BaseEditionName,
+                                EndDate: snapshot.BaseEndDate,
+                                EffectiveFeatures: snapshot.EffectiveFeatures,
+                                SubscriptionStatus: snapshot.SubscriptionStatus,
+                                BundleExpansions: null
+                            )
+                        ),
+                        ct
+                    );
+                }
+                else
+                {
+                    await _publisher.Publish(
+                        new DomainEventNotification<SubscriptionChangedEvent>(
+                            new SubscriptionChangedEvent(
+                                TenantId: tenantId.Value,
+                                EditionId: null,
+                                EditionName: null,
+                                EndDate: DateTime.UtcNow,
+                                EffectiveFeatures: new Dictionary<string, string>(),
+                                SubscriptionStatus: "Canceled",
+                                BundleExpansions: null
+                            )
+                        ),
+                        ct
+                    );
+                }
             }
         }
 

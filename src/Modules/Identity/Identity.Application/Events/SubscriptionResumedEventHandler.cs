@@ -20,13 +20,17 @@ public sealed class SubscriptionResumedEventHandler : IDomainEventHandler<Subscr
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<SubscriptionResumedEventHandler> _logger;
     private readonly IVerifiedOriginEvaluator? _verifiedOriginEvaluator;
+    private readonly Core.Application.Abstractions.IAdminPermissionCache? _permissionCache;
+    private readonly Core.Application.Caching.ITenantFeatureCacheInvalidator? _featureCacheInvalidator;
 
     public SubscriptionResumedEventHandler(
         IAdminRepository adminRepository,
         ITenantRepository tenantRepository,
         IUnitOfWork unitOfWork,
         ILogger<SubscriptionResumedEventHandler> logger,
-        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null
+        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null,
+        Core.Application.Abstractions.IAdminPermissionCache? permissionCache = null,
+        Core.Application.Caching.ITenantFeatureCacheInvalidator? featureCacheInvalidator = null
     )
     {
         _adminRepository = adminRepository;
@@ -34,6 +38,8 @@ public sealed class SubscriptionResumedEventHandler : IDomainEventHandler<Subscr
         _unitOfWork = unitOfWork;
         _logger = logger;
         _verifiedOriginEvaluator = verifiedOriginEvaluator;
+        _permissionCache = permissionCache;
+        _featureCacheInvalidator = featureCacheInvalidator;
     }
 
     public async Task Handle(
@@ -137,6 +143,11 @@ public sealed class SubscriptionResumedEventHandler : IDomainEventHandler<Subscr
         }
 
         await _unitOfWork.SaveChangesAsync(ct);
-        await _verifiedOriginEvaluator.EvictTenantHierarchyAsync(@event.TenantId, descendantIds, ct);
+        _featureCacheInvalidator?.InvalidateTenant(@event.TenantId);
+        foreach (var childId in descendantIds)
+            _featureCacheInvalidator?.InvalidateTenant(childId);
+        _permissionCache?.InvalidateAll();
+        if (_verifiedOriginEvaluator is not null)
+            await _verifiedOriginEvaluator.EvictTenantHierarchyAsync(@event.TenantId, descendantIds, ct);
     }
 }

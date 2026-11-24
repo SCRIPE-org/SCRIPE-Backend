@@ -72,7 +72,25 @@ public sealed partial class StartUploadSessionCommandHandler
             );
         }
 
-        if (!currentUser.HasPermission($"{entityType.PermissionResource}.update"))
+        var ownerUpdatePermission = $"{entityType.PermissionResource}.update";
+        if (
+            permissionCatalog is not null
+            && tenantId != Guid.Empty
+            && !await permissionCatalog.IsPermissionFeatureEnabledAsync(
+                ownerUpdatePermission,
+                featureChecker,
+                tenantId,
+                ct
+            )
+        )
+        {
+            return new ResolvedOwner(
+                null,
+                Error.Forbidden(ErrorCodes.Forbidden, l["auth.forbidden"])
+            );
+        }
+
+        if (!currentUser.HasPermission(ownerUpdatePermission))
         {
             return new ResolvedOwner(
                 null,

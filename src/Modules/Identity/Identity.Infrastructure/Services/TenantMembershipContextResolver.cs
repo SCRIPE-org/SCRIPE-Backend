@@ -21,13 +21,21 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
     };
 
     private readonly IdentityDbContext _db;
+    private readonly IFeatureChecker? _featureChecker;
+    private readonly IPermissionCatalogCache? _permissionCatalog;
 
     /// <summary>
     /// Initializes a new instance of <see cref="TenantMembershipContextResolver"/>.
     /// </summary>
-    public TenantMembershipContextResolver(IdentityDbContext db)
+    public TenantMembershipContextResolver(
+        IdentityDbContext db,
+        IFeatureChecker? featureChecker = null,
+        IPermissionCatalogCache? permissionCatalog = null
+    )
     {
         _db = db;
+        _featureChecker = featureChecker;
+        _permissionCatalog = permissionCatalog;
     }
 
     /// <inheritdoc />
@@ -81,11 +89,28 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
             })
             .ToListAsync(ct);
 
+        HashSet<string>? featureEnabledCodes = null;
+        if (_featureChecker is not null && _permissionCatalog is not null)
+        {
+            featureEnabledCodes = await _permissionCatalog.FilterFeatureEnabledPermissionsAsync(
+                targetEntitledRows.Select(r => r.Code),
+                _featureChecker,
+                targetTenantId,
+                allowPlatformOnly: false,
+                ct: ct
+            );
+        }
+
         var allowedByPermissionId = new Dictionary<Guid, string>(targetEntitledRows.Count);
         var codeToResource = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var knownResources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var row in targetEntitledRows)
         {
+            if (featureEnabledCodes is not null && !featureEnabledCodes.Contains(row.Code))
+            {
+                continue;
+            }
+
             allowedByPermissionId[row.PermissionId] = row.Code;
             if (!string.IsNullOrWhiteSpace(row.Resource))
             {

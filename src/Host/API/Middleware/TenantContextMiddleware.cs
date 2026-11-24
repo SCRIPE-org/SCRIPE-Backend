@@ -40,6 +40,45 @@ public class TenantContextMiddleware
     {
         ClearRequestContextItems(context);
 
+        if (context.User.Identity?.IsAuthenticated != true && !currentUser.Id.HasValue)
+        {
+            await _next(context);
+            return;
+        }
+
+        // Cold-cache warm BEFORE early return or synchronous currentUser.HasPermission checks
+        // (#72 #3, #78 #1, #208): [Authorize]-only endpoints without [PermissionRequired] rely
+        // synchronously on CurrentUserService.HasPermission after restarts or InvalidateAll(), even
+        // when X-Tenant-Context is absent. Skip machine X-API-Key callers (primed inline) and
+        // explicit end-user tokens (admin == "false").
+        var isApiKeyCaller = string.Equals(
+            context.User.FindFirst("auth_method")?.Value,
+            "api_key",
+            StringComparison.Ordinal
+        );
+        var isExplicitNonAdminUser = string.Equals(
+            context.User.FindFirst("admin")?.Value,
+            "false",
+            StringComparison.OrdinalIgnoreCase
+        );
+        if (
+            !isApiKeyCaller
+            && !isExplicitNonAdminUser
+            && currentUser.Id is { } callerAdminId
+            && callerAdminId != Guid.Empty
+        )
+        {
+            var permissionCache = context.RequestServices?.GetService<IAdminPermissionCache>();
+            if (permissionCache is not null)
+            {
+                await permissionCache.GetPermissionsAsync(callerAdminId, context.RequestAborted);
+                await permissionCache.GetIsSystemProtectedAdminAsync(
+                    callerAdminId,
+                    context.RequestAborted
+                );
+            }
+        }
+
         var tenantContextHeader = context.Request.Headers[TenantContextHeader].FirstOrDefault();
         if (string.IsNullOrEmpty(tenantContextHeader))
         {

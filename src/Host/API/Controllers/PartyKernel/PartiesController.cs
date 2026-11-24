@@ -29,16 +29,22 @@ public class PartiesController : ControllerBase
     private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
+    private readonly IFeatureChecker? _featureChecker;
+    private readonly IPermissionCatalogCache? _permissionCatalog;
 
     public PartiesController(
         ISender mediator,
         IIdEncryptionService idEncryption,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IFeatureChecker? featureChecker = null,
+        IPermissionCatalogCache? permissionCatalog = null
     )
     {
         _mediator = mediator;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
+        _featureChecker = featureChecker;
+        _permissionCatalog = permissionCatalog;
     }
 
     /// <summary>
@@ -367,6 +373,22 @@ public class PartiesController : ControllerBase
             partyType == PartyKernel.Domain.Enums.PartyType.Person
                 ? "party-people.create"
                 : "party-organizations.create";
+
+        if (
+            _featureChecker is not null
+            && _permissionCatalog is not null
+            && _currentUser.EffectiveTenantId is { } effectiveTenantId
+            && effectiveTenantId != Guid.Empty
+            && !await _permissionCatalog.IsPermissionFeatureEnabledAsync(
+                createPermission,
+                _featureChecker,
+                effectiveTenantId,
+                ct
+            )
+        )
+        {
+            return Forbid();
+        }
 
         if (!_currentUser.HasPermission(createPermission))
         {

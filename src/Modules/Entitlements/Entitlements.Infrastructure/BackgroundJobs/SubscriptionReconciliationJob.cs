@@ -8,6 +8,7 @@ using Core.Domain.Abstractions;
 using Core.Domain.Events;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
@@ -84,6 +85,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
             var dunningRepo =
                 scope.ServiceProvider.GetRequiredService<IDunningNotificationRepository>();
             var tenantInfoResolver = scope.ServiceProvider.GetService<ITenantInfoResolver>();
+            var featureRepo = scope.ServiceProvider.GetService<IFeatureRepository>();
 
             var internalTenantIds = new HashSet<Guid>();
             if (tenantInfoResolver is not null)
@@ -150,6 +152,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                             quotaProvisioner,
                             hierarchyService,
                             overrideRepo,
+                            featureRepo,
                             pricingService,
                             dbContext,
                             emailSender,
@@ -201,6 +204,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                         quotaProvisioner,
                         hierarchyService,
                         overrideRepo,
+                        featureRepo,
                         pricingService,
                         dbContext,
                         emailSender,
@@ -263,6 +267,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
         IQuotaCounterProvisioner quotaProvisioner,
         ITenantHierarchyService hierarchyService,
         IFeatureOverrideRepository overrideRepo,
+        IFeatureRepository? featureRepo,
         ISubscriptionPricingService pricingService,
         Persistence.EntitlementsDbContext dbContext,
         IEmailSender emailSender,
@@ -341,36 +346,17 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
 
                 await subscriptionRepo.AddAsync(fallbackSub, ct);
 
-                // Invalidate and re-sync with new edition features
-                featureCache.InvalidateTenant(sub.TenantId);
-
-                // Publish SubscriptionChangedEvent (NOT SubscriptionExpiredEvent)
-                // so Identity module re-syncs permissions but does NOT deactivate the tenant
-                var fallbackWithFeatures = await editionRepo.GetWithFeaturesAsync(
-                    fallbackEdition.Id,
-                    ct
-                );
-                var features = new Dictionary<string, string>();
-                if (fallbackWithFeatures?.Features != null)
-                {
-                    foreach (var ef in fallbackWithFeatures.Features)
-                    {
-                        if (!string.IsNullOrEmpty(ef.Feature?.Name))
-                            features[ef.Feature.Name] = ef.Value;
-                    }
-                }
-
-                await publisher.Publish(
-                    new DomainEventNotification<SubscriptionChangedEvent>(
-                        new SubscriptionChangedEvent(
-                            TenantId: sub.TenantId,
-                            EditionId: fallbackEdition.Id,
-                            EditionName: fallbackEdition.Name,
-                            EndDate: null,
-                            EffectiveFeatures: features
-                        )
-                    ),
-                    ct
+                // Invalidate and re-sync with unified fallback effective features (packs + defaults + overrides)
+                await EffectiveFeatureMapBuilder.PublishTenantFeatureSyncAsync(
+                    sub.TenantId,
+                    subscriptionRepo,
+                    editionRepo,
+                    overrideRepo,
+                    featureRepo,
+                    featureCache,
+                    publisher,
+                    fallbackSubscription: fallbackSub,
+                    ct: ct
                 );
 
                 // VEN-01B: quota provisioning removed here. The SubscriptionChangedEvent published

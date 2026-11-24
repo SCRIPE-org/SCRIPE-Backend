@@ -25,6 +25,7 @@ public sealed partial class SubscriptionChangedEventHandler : IDomainEventHandle
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILogger<SubscriptionChangedEventHandler> _logger;
     private readonly IVerifiedOriginEvaluator? _verifiedOriginEvaluator;
+    private readonly Core.Application.Abstractions.IPermissionCatalogCache? _permissionCatalog;
 
     public SubscriptionChangedEventHandler(
         ITenantPermissionManager tenantPermissionManager,
@@ -34,7 +35,8 @@ public sealed partial class SubscriptionChangedEventHandler : IDomainEventHandle
         Core.Domain.Abstractions.IUnitOfWork unitOfWork,
         IAdminPermissionCache permissionCache,
         ILogger<SubscriptionChangedEventHandler> logger,
-        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null
+        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null,
+        Core.Application.Abstractions.IPermissionCatalogCache? permissionCatalog = null
     )
     {
         _tenantPermissionManager = tenantPermissionManager;
@@ -45,6 +47,7 @@ public sealed partial class SubscriptionChangedEventHandler : IDomainEventHandle
         _permissionCache = permissionCache;
         _logger = logger;
         _verifiedOriginEvaluator = verifiedOriginEvaluator;
+        _permissionCatalog = permissionCatalog;
     }
 
     public async Task Handle(
@@ -152,29 +155,46 @@ public sealed partial class SubscriptionChangedEventHandler : IDomainEventHandle
             }
 
             // ── GRANT PATH: Active / Trialing subscriptions ──
-            var enabledModules = @event
-                .EffectiveFeatures.Where(kvp => kvp.Value?.ToLower() == "true")
-                .Select(kvp => kvp.Key.Split('.')[0])
-                .Distinct()
-                .ToList();
-
-            // Product pack expansion: The unified Venue capability pack includes CatalogPricing and Finance
+            // Apply canonical pack defaults using TryAdd ONLY so explicit TenantFeatureOverrides
+            // ("false") and explicit EditionFeatures are never overwritten.
             var effectiveFeatures = new Dictionary<string, string>(
                 @event.EffectiveFeatures,
                 StringComparer.OrdinalIgnoreCase
             );
-            if (enabledModules.Contains("Venue"))
-            {
-                if (!enabledModules.Contains("CatalogPricing"))
-                    enabledModules.Add("CatalogPricing");
-                if (!enabledModules.Contains("Finance"))
-                    enabledModules.Add("Finance");
+            Core.Application.Common.FeaturePackExpansion.ApplyVenuePackDefaults(effectiveFeatures);
 
-                effectiveFeatures["CatalogPricing.Enabled"] = "true";
-                effectiveFeatures["CatalogPricing.DynamicRules.Enabled"] = "true";
-                effectiveFeatures["CatalogPricing.TaxesDiscounts.Enabled"] = "true";
-                effectiveFeatures["Finance.Enabled"] = "true";
+            var enabledModuleSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var kvp in effectiveFeatures)
+            {
+                if (
+                    string.Equals(kvp.Value, "true", StringComparison.OrdinalIgnoreCase)
+                    && !string.IsNullOrWhiteSpace(kvp.Key)
+                )
+                {
+                    var prefix = kvp.Key.Split('.')[0];
+                    if (!string.IsNullOrWhiteSpace(prefix))
+                        enabledModuleSet.Add(prefix);
+                }
             }
+
+            if (_permissionCatalog is not null)
+            {
+                foreach (var perm in _permissionCatalog.GetAll())
+                {
+                    if (perm.PlatformOnly || string.IsNullOrWhiteSpace(perm.RequiredModule))
+                        continue;
+
+                    if (
+                        perm.IsGloballyAvailable
+                        || _permissionCatalog.IsFeatureSatisfied(perm.Code, effectiveFeatures)
+                    )
+                    {
+                        enabledModuleSet.Add(perm.RequiredModule);
+                    }
+                }
+            }
+
+            var enabledModules = enabledModuleSet.ToList();
 
             var result = await _tenantPermissionManager.SyncPermissionsForModulesAsync(
                 @event.TenantId,

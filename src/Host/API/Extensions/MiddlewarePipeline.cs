@@ -275,8 +275,6 @@ public static class MiddlewarePipeline
         // S0.18: Input sanitization — strips HTML tags from JSON string values
         app.UseInputSanitization();
 
-        app.UseAuthorization();
-
         // Global Trusted CIDR allowlist enforcement across ALL backend modules
         app.UseMiddleware<TrustedCidrEnforcementMiddleware>();
 
@@ -284,8 +282,15 @@ public static class MiddlewarePipeline
         // change-password/principal/refresh/logout when JWT contains the "mcp" claim
         app.UseMiddleware<MustChangePasswordMiddleware>();
 
-        // Mandatory 2FA enrollment wall — enforces "mfa_enroll=true" after MustChangePassword completes
+        // Validate tenant context switching permission (returns 403 if unauthorized) BEFORE
+        // RequireMfaEnrollmentMiddleware and UseAuthorization() so standing TenantMembership
+        // and target-tenant MFA rules evaluate against the resolved X-Tenant-Context.
+        app.UseTenantContextValidation();
+
+        // Mandatory 2FA enrollment wall — enforces "mfa_enroll=true" and target-tenant MFA policy
         app.UseMiddleware<RequireMfaEnrollmentMiddleware>();
+
+        app.UseAuthorization();
 
         // Background Jobs Dashboard (/hangfire) & recurring job registration — MUST run AFTER
         // UseAuthentication() and UseAuthorization() so HangfireDashboardAuthorizationFilter sees the authenticated SuperAdmin user.
@@ -294,10 +299,6 @@ public static class MiddlewarePipeline
 
         // P6.3: Request replay protection (timestamp + nonce validation)
         app.UseReplayProtection();
-
-        // Validate tenant context switching permission (returns 403 if unauthorized)
-        app.UseTenantContextValidation();
-        app.Use(RequireMfaEnrollmentMiddleware.EnforcePostTenantContextAsync);
 
         // Unified idempotency header extraction (Idempotency-Key / X-Idempotency-Key) and replay signaling
         app.UseIdempotencyContext();

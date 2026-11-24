@@ -47,6 +47,8 @@ public sealed class AssignEditionCommandHandler
     private readonly ITenantUrlResolver _urlResolver;
     private readonly ILogger<AssignEditionCommandHandler> _logger;
     private readonly ITenantInfoResolver? _tenantInfoResolver;
+    private readonly IFeatureOverrideRepository? _overrideRepo;
+    private readonly IFeatureRepository? _featureRepo;
 
     public AssignEditionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -68,7 +70,9 @@ public sealed class AssignEditionCommandHandler
         ITenantAdminEmailResolver contactResolver,
         ITenantUrlResolver urlResolver,
         ILogger<AssignEditionCommandHandler> logger,
-        ITenantInfoResolver? tenantInfoResolver = null
+        ITenantInfoResolver? tenantInfoResolver = null,
+        IFeatureOverrideRepository? overrideRepo = null,
+        IFeatureRepository? featureRepo = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -91,6 +95,8 @@ public sealed class AssignEditionCommandHandler
         _urlResolver = urlResolver;
         _logger = logger;
         _tenantInfoResolver = tenantInfoResolver;
+        _overrideRepo = overrideRepo;
+        _featureRepo = featureRepo;
     }
 
     public async Task<Result<string>> Handle(AssignEditionCommand request, CancellationToken ct)
@@ -542,23 +548,18 @@ public sealed class AssignEditionCommandHandler
         // Permissions will be granted later via webhook when payment is confirmed.
         if (subscription.Status is SubscriptionStatus.Active or SubscriptionStatus.Trialing)
         {
-            // Auto-populate tenant permissions based on edition
-            var effectiveFeatures = await GetEffectiveFeaturesAsync(edition, ct);
-
-            await _publisher.Publish(
-                new DomainEventNotification<SubscriptionChangedEvent>(
-                    new SubscriptionChangedEvent(
-                        TenantId: tenantId,
-                        EditionId: editionId,
-                        EditionName: edition.Name,
-                        EndDate: calculatedEndDate,
-                        EffectiveFeatures: effectiveFeatures,
-                        SubscriptionStatus: subscription.Status.ToString(),
-                        AssignedByAdminId: _currentUser.Id ?? Guid.Empty,
-                        BundleExpansions: null
-                    )
-                ),
-                ct
+            // Auto-populate tenant permissions across active subscriptions, pack defaults, feature defaults, and overrides
+            await EffectiveFeatureMapBuilder.PublishTenantFeatureSyncAsync(
+                tenantId,
+                _subscriptionRepo,
+                _editionRepo,
+                _overrideRepo,
+                _featureRepo,
+                _featureCache,
+                _publisher,
+                assignedByAdminId: _currentUser.Id ?? Guid.Empty,
+                fallbackSubscription: subscription,
+                ct: ct
             );
 
             // VEN-01B: quota provisioning removed from this handler. It now rides the
@@ -586,26 +587,6 @@ public sealed class AssignEditionCommandHandler
     }
 
     // Note: QuotaCounterProvisioner is called from ChangeEditionCommandHandler's shared path
-
-    private async Task<Dictionary<string, string>> GetEffectiveFeaturesAsync(
-        Edition edition,
-        CancellationToken ct = default
-    )
-    {
-        var editionWithFeatures = await _editionRepo.GetWithFeaturesAsync(edition.Id, ct);
-        var editionFeatures = editionWithFeatures?.Features ?? new List<EditionFeature>();
-
-        var effective = new Dictionary<string, string>();
-        foreach (var ef in editionFeatures)
-        {
-            if (!string.IsNullOrEmpty(ef.Feature?.Name))
-            {
-                effective[ef.Feature.Name] = ef.Value;
-            }
-        }
-
-        return effective;
-    }
 
     /// <summary>
     /// Sends a trial activation email to the tenant's protected admin. Queued via

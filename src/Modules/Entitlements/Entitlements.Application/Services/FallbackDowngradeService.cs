@@ -26,6 +26,7 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
     private readonly IPublisher _publisher;
     private readonly ILogger<FallbackDowngradeService> _logger;
     private readonly ITenantInfoResolver? _tenantInfoResolver;
+    private readonly IFeatureRepository? _featureRepo;
 
     public FallbackDowngradeService(
         ISubscriptionRepository subscriptionRepo,
@@ -36,7 +37,8 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
         IFeatureOverrideRepository overrideRepo,
         IPublisher publisher,
         ILogger<FallbackDowngradeService> logger,
-        ITenantInfoResolver? tenantInfoResolver = null
+        ITenantInfoResolver? tenantInfoResolver = null,
+        IFeatureRepository? featureRepo = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -48,6 +50,7 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
         _publisher = publisher;
         _logger = logger;
         _tenantInfoResolver = tenantInfoResolver;
+        _featureRepo = featureRepo;
     }
 
     public async Task<Result> TryDowngradeToFallbackAsync(
@@ -151,7 +154,6 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
 
         await _subscriptionRepo.AddAsync(fallbackSub, ct);
         await _unitOfWork.SaveChangesAsync(ct);
-        _featureCache.InvalidateTenant(tenantId);
 
         _logger.LogInformation(
             "Subscription for tenant {TenantId} downgraded to fallback edition {FallbackEditionId}. Reason: {Reason}",
@@ -160,27 +162,17 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
             reason ?? "N/A"
         );
 
-        // â”€â”€ Publish event to sync permissions to fallback edition features â”€â”€
-        var fallbackWithFeatures = await _editionRepo.GetWithFeaturesAsync(fallbackEdition.Id, ct);
-        var features = new Dictionary<string, string>();
-        foreach (var ef in fallbackWithFeatures?.Features ?? new List<EditionFeature>())
-        {
-            if (!string.IsNullOrEmpty(ef.Feature?.Name))
-                features[ef.Feature.Name] = ef.Value;
-        }
-
-        await _publisher.Publish(
-            new DomainEventNotification<SubscriptionChangedEvent>(
-                new SubscriptionChangedEvent(
-                    TenantId: tenantId,
-                    EditionId: fallbackEdition.Id,
-                    EditionName: fallbackEdition.Name,
-                    EndDate: null,
-                    EffectiveFeatures: features,
-                    BundleExpansions: null
-                )
-            ),
-            ct
+        // Recompute merged effective features across fallback subscription + pack defaults + overrides
+        await EffectiveFeatureMapBuilder.PublishTenantFeatureSyncAsync(
+            tenantId,
+            _subscriptionRepo,
+            _editionRepo,
+            _overrideRepo,
+            _featureRepo,
+            _featureCache,
+            _publisher,
+            fallbackSubscription: fallbackSub,
+            ct: ct
         );
 
         return Result.Success();

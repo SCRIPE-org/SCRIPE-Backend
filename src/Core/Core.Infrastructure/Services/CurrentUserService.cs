@@ -396,7 +396,22 @@ public class CurrentUserService : ICurrentUser
                 return [];
 
             if (IsPersonalAccessToken)
-                return _cachedPermissions ??= GetPatScopes();
+            {
+                var patScopes = _cachedPermissions ??= GetPatScopes();
+                if (IsMembershipContext)
+                {
+                    return
+                        _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                            TenantContextRequestItemKeys.EffectivePermissions,
+                            out var membershipPermsObj
+                        ) == true
+                        && membershipPermsObj is HashSet<string> membershipPermissions
+                        ? patScopes.Where(membershipPermissions.Contains).ToArray()
+                        : [];
+                }
+
+                return patScopes;
+            }
 
             if (
                 _httpContextAccessor.HttpContext?.Items.TryGetValue(
@@ -437,7 +452,24 @@ public class CurrentUserService : ICurrentUser
             return false;
 
         if (IsPersonalAccessToken)
-            return (_cachedPermissions ??= GetPatScopes()).Contains(permission);
+        {
+            var patHasScope = (_cachedPermissions ??= GetPatScopes()).Contains(permission);
+            if (!patHasScope)
+                return false;
+
+            if (IsMembershipContext)
+            {
+                return
+                    _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                        TenantContextRequestItemKeys.EffectivePermissions,
+                        out var membershipPermsObj
+                    ) == true
+                    && membershipPermsObj is HashSet<string> membershipPermissions
+                    && membershipPermissions.Contains(permission);
+            }
+
+            return true;
+        }
 
         if (
             _httpContextAccessor.HttpContext?.Items.TryGetValue(
@@ -461,7 +493,24 @@ public class CurrentUserService : ICurrentUser
         if (!Id.HasValue)
             return false;
         if (IsPersonalAccessToken)
-            return (_cachedPermissions ??= GetPatScopes()).Contains(permission);
+        {
+            var patHasScope = (_cachedPermissions ??= GetPatScopes()).Contains(permission);
+            if (!patHasScope)
+                return false;
+
+            if (IsMembershipContext)
+            {
+                return
+                    _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                        TenantContextRequestItemKeys.EffectivePermissions,
+                        out var membershipPermsObj
+                    ) == true
+                    && membershipPermsObj is HashSet<string> membershipPermissions
+                    && membershipPermissions.Contains(permission);
+            }
+
+            return true;
+        }
         if (_cachedPermissions != null)
             return _cachedPermissions.Contains(permission);
 
