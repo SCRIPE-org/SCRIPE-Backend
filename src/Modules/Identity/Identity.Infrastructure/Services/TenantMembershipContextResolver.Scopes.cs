@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Services;
 
@@ -8,23 +9,98 @@ namespace Identity.Infrastructure.Services;
 /// </summary>
 public sealed partial class TenantMembershipContextResolver
 {
+    private async Task<TenantMembershipSecurityContext> ResolveExplicitRoleAsync(
+        string effectiveRoleCode,
+        Guid targetTenantId,
+        IReadOnlyDictionary<Guid, string> allowedByPermissionId,
+        IReadOnlyList<KeyValuePair<string, string>> groupRestrictions,
+        IReadOnlyDictionary<string, string> codeToResource,
+        IReadOnlySet<string> knownResources,
+        CancellationToken ct
+    )
+    {
+        if (ExcludedPlatformSuperAdminCodes.Contains(effectiveRoleCode))
+        {
+            return EmptyContext();
+        }
+
+        var role = await _db
+            .Roles.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(r =>
+                !r.IsDeleted
+                && r.IsActive
+                && r.Code == effectiveRoleCode
+                && (r.TenantId == targetTenantId || (r.TenantId == null && r.IsSystem))
+            )
+            .OrderBy(r => r.TenantId == targetTenantId ? 0 : 1)
+            .Select(r => new
+            {
+                r.Id,
+                r.Code,
+                PermissionGrants = r
+                    .RolePermissions.Where(rp =>
+                        !rp.IsDeleted
+                        && !rp.Permission.IsDeleted
+                        && rp.Permission.IsActive
+                        && !rp.Permission.PlatformOnly
+                    )
+                    .Select(rp => new RolePermissionGrant(
+                        r.Id,
+                        rp.PermissionId,
+                        rp.Permission.Resource,
+                        rp.Permission.Action,
+                        rp.ScopeOverride,
+                        rp.RestrictedFieldsJson
+                    ))
+                    .ToList(),
+            })
+            .FirstOrDefaultAsync(ct);
+
+        if (role is null)
+        {
+            return EmptyContext();
+        }
+
+        var (permissions, permissionScopes, restrictedFields) = BuildAllowedSecurityContext(
+            role.PermissionGrants,
+            allowedByPermissionId,
+            groupRestrictions,
+            codeToResource,
+            knownResources
+        );
+
+        return new TenantMembershipSecurityContext(
+            [role.Code],
+            permissions,
+            permissionScopes,
+            restrictedFields
+        );
+    }
+
     private static TenantMembershipSecurityContext EmptyContext() =>
         new(
             Array.Empty<string>(),
             new HashSet<string>(StringComparer.OrdinalIgnoreCase),
-            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
+            new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
         );
 
     private static (
         HashSet<string> Permissions,
-        Dictionary<string, string> PermissionScopes
-    ) BuildAllowedPermissionsAndScopes(
+        Dictionary<string, string> PermissionScopes,
+        Dictionary<string, List<string>> RestrictedFields
+    ) BuildAllowedSecurityContext(
         IEnumerable<RolePermissionGrant> grants,
-        IReadOnlyDictionary<Guid, string> allowedByPermissionId
+        IReadOnlyDictionary<Guid, string> allowedByPermissionId,
+        IReadOnlyList<KeyValuePair<string, string>> groupRestrictions,
+        IReadOnlyDictionary<string, string> codeToResource,
+        IReadOnlySet<string> knownResources
     )
     {
         var permissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var winningScopes = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        var flsGrants = new List<RoleFieldRestrictionGrant>();
 
         foreach (var grant in grants)
         {
@@ -34,6 +110,15 @@ public sealed partial class TenantMembershipContextResolver
             }
 
             permissions.Add(code);
+            flsGrants.Add(
+                new RoleFieldRestrictionGrant(
+                    grant.RoleId,
+                    grant.Resource,
+                    grant.Action,
+                    grant.RestrictedFieldsJson
+                )
+            );
+
             var candidate = string.IsNullOrWhiteSpace(grant.ScopeOverride)
                 ? null
                 : grant.ScopeOverride.Trim();
@@ -64,7 +149,14 @@ public sealed partial class TenantMembershipContextResolver
             }
         }
 
-        return (permissions, permissionScopes);
+        var restrictedFields = FieldLevelSecurityMergeHelper.ComputeEffectiveRestrictedFields(
+            flsGrants,
+            groupRestrictions,
+            codeToResource,
+            knownResources
+        );
+
+        return (permissions, permissionScopes, restrictedFields);
     }
 
     private static int ScopeRank(string? scope)
@@ -85,5 +177,12 @@ public sealed partial class TenantMembershipContextResolver
         };
     }
 
-    private sealed record RolePermissionGrant(Guid PermissionId, string? ScopeOverride);
+    private sealed record RolePermissionGrant(
+        Guid RoleId,
+        Guid PermissionId,
+        string Resource,
+        string Action,
+        string? ScopeOverride,
+        string? RestrictedFieldsJson
+    );
 }

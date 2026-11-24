@@ -250,4 +250,121 @@ public sealed class NavigationAndTenantContextAuthTests
         currentUser.HasPermission("venues.view").Should().BeTrue();
         currentUser.HasPermission("tenants.view").Should().BeFalse();
     }
+
+    [Fact]
+    public async Task Middleware_MembershipSwitch_IsolatesRestrictedFieldsFromHomeAndCleansUpAfterRequest()
+    {
+        var adminId = Guid.NewGuid();
+        var targetTenantId = Guid.NewGuid();
+
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo.IsActiveTenantAsync(targetTenantId, Arg.Any<CancellationToken>()).Returns(true);
+
+        var membershipResolver = Substitute.For<ITenantMembershipContextResolver>();
+        membershipResolver
+            .ResolveAsync(adminId, targetTenantId, Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantMembershipSecurityContext(
+                    ["CRM_REP"],
+                    new HashSet<string>(["crm.opportunities.view"], StringComparer.OrdinalIgnoreCase),
+                    RestrictedFields: new Dictionary<string, List<string>>(
+                        StringComparer.OrdinalIgnoreCase
+                    )
+                    {
+                        ["crm.opportunities"] = ["margin", "cost"],
+                    }
+                )
+            );
+
+        var services = new ServiceCollection()
+            .AddSingleton(tenantRepo)
+            .AddSingleton(membershipResolver)
+            .BuildServiceProvider();
+
+        var permCache = Substitute.For<IAdminPermissionCache>();
+        permCache
+            .TryGetCachedRoles(adminId, out Arg.Any<IReadOnlyList<string>?>())
+            .Returns(ci =>
+            {
+                ci[1] = (IReadOnlyList<string>)["HOME_ADMIN"];
+                return true;
+            });
+        permCache
+            .TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>?>())
+            .Returns(ci =>
+            {
+                ci[1] = new HashSet<string>(
+                    ["identity_context.switch", "admins.view"],
+                    StringComparer.OrdinalIgnoreCase
+                );
+                return true;
+            });
+        permCache
+            .GetRestrictedFieldsAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["admins"] = ["phone"],
+                }
+            );
+
+        var context = new DefaultHttpContext { RequestServices = services };
+        context.User = new ClaimsPrincipal(
+            new ClaimsIdentity(
+                [
+                    new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+                    new Claim("admin", "true"),
+                ],
+                "Bearer"
+            )
+        );
+        context.Request.Headers["X-Tenant-Context"] = _idEncryption.Encrypt(targetTenantId);
+
+        var accessor = Substitute.For<IHttpContextAccessor>();
+        accessor.HttpContext.Returns(context);
+        var currentUser = new CurrentUserService(
+            accessor,
+            NullLogger<CurrentUserService>.Instance,
+            _idEncryption,
+            permCache
+        );
+
+        IReadOnlyDictionary<string, List<string>>? observedDuringRequest = null;
+        var middleware = new TenantContextMiddleware(
+            _ =>
+            {
+                observedDuringRequest = currentUser.RestrictedFields;
+                return Task.CompletedTask;
+            },
+            NullLogger<TenantContextMiddleware>.Instance
+        );
+
+        await middleware.InvokeAsync(
+            context,
+            currentUser,
+            _idEncryption,
+            Substitute.For<ITenantHierarchyService>(),
+            Substitute.For<ITenantContextGrantVerifier>()
+        );
+
+        observedDuringRequest.Should().NotBeNull();
+        observedDuringRequest!.Should().ContainKey("crm.opportunities");
+        observedDuringRequest!["crm.opportunities"].Should().Equal(["margin", "cost"]);
+        observedDuringRequest!.Should().NotContainKey("admins");
+
+        // Subsequent invocation without X-Tenant-Context clears EffectiveRestrictedFields at entry.
+        context.Request.Headers.Remove("X-Tenant-Context");
+        await middleware.InvokeAsync(
+            context,
+            currentUser,
+            _idEncryption,
+            Substitute.For<ITenantHierarchyService>(),
+            Substitute.For<ITenantContextGrantVerifier>()
+        );
+
+        context
+            .Items.ContainsKey(TenantContextRequestItemKeys.EffectiveRestrictedFields)
+            .Should()
+            .BeFalse();
+    }
 }

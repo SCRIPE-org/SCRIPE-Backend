@@ -106,7 +106,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
                         NameEn = $"{request.WorkspaceName.Trim()} Super Admin",
                         NameAr = $"مدير {request.WorkspaceName.Trim()} الأعلى",
                         TenantId = tenantId,
-                        Priority = 1,
+                        Priority = 0,
                         IsSystem = true,
                         IsDeletable = false,
                         IsActive = true,

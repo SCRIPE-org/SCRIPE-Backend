@@ -97,6 +97,13 @@ public sealed class FieldRestrictionEnforcementBehavior<TRequest, TResponse>
             return CreateFailureResult(BuildForbiddenError(resource));
         }
 
+        var ctorParameters = typeof(TRequest)
+            .GetConstructors(BindingFlags.Public | BindingFlags.Instance)
+            .OrderByDescending(c => c.GetParameters().Length)
+            .FirstOrDefault()
+            ?.GetParameters()
+            .ToDictionary(p => p.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase);
+
         foreach (
             var property in typeof(TRequest).GetProperties(
                 BindingFlags.Public | BindingFlags.Instance
@@ -108,12 +115,56 @@ public sealed class FieldRestrictionEnforcementBehavior<TRequest, TResponse>
                 continue;
             }
 
-            if (!restrictedFields.Contains(property.Name))
+            ParameterInfo? matchingParam = null;
+            ctorParameters?.TryGetValue(property.Name, out matchingParam);
+
+            if (
+                property.GetCustomAttribute<DeferRestrictedWriteCheckToHandlerAttribute>(true)
+                    is not null
+                || matchingParam?.GetCustomAttribute<DeferRestrictedWriteCheckToHandlerAttribute>(
+                    true
+                )
+                    is not null
+            )
             {
                 continue;
             }
 
             var value = property.GetValue(request);
+
+            if (
+                property.GetCustomAttribute<RestrictableFieldDictionaryAttribute>(true) is not null
+                || matchingParam?.GetCustomAttribute<RestrictableFieldDictionaryAttribute>(true)
+                    is not null
+            )
+            {
+                if (value is System.Collections.IEnumerable entries && ContainsRestrictedDictionaryKey(entries, restrictedFields))
+                {
+                    return CreateFailureResult(BuildForbiddenError(resource));
+                }
+
+                continue;
+            }
+
+            var isRestrictedProperty =
+                restrictedFields.Contains(property.Name)
+                || property
+                    .GetCustomAttributes<RestrictableFieldAliasAttribute>(true)
+                    .SelectMany(a => a.Aliases)
+                    .Any(restrictedFields.Contains)
+                || (
+                    matchingParam
+                        ?.GetCustomAttributes<RestrictableFieldAliasAttribute>(true)
+                        .SelectMany(a => a.Aliases)
+                        .Any(restrictedFields.Contains)
+                    ?? false
+                );
+
+            if (!isRestrictedProperty)
+            {
+                continue;
+            }
+
             var defaultValue = property.PropertyType.IsValueType
                 ? Activator.CreateInstance(property.PropertyType)
                 : null;
@@ -125,6 +176,36 @@ public sealed class FieldRestrictionEnforcementBehavior<TRequest, TResponse>
         }
 
         return await next();
+    }
+
+    private static bool ContainsRestrictedDictionaryKey(
+        System.Collections.IEnumerable entries,
+        IReadOnlySet<string> restrictedFields
+    )
+    {
+        foreach (var entry in entries)
+        {
+            string? key = entry switch
+            {
+                KeyValuePair<string, string> kv => kv.Key,
+                KeyValuePair<string, object?> kvObj => kvObj.Key,
+                System.Collections.DictionaryEntry de => de.Key?.ToString(),
+                _ => null,
+            };
+
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                continue;
+            }
+
+            var trimmed = key.Trim();
+            if (restrictedFields.Contains(trimmed) || restrictedFields.Contains($"custom:{trimmed}"))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

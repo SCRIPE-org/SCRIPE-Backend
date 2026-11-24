@@ -600,10 +600,37 @@ public class CurrentUserService : ICurrentUser
                 return _cachedRestrictedFields;
             }
 
+            if (
+                _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                    TenantContextRequestItemKeys.ValidatedContextMode,
+                    out var modeObj
+                ) == true
+                && string.Equals(
+                    modeObj as string,
+                    TenantContextRequestItemKeys.MembershipMode,
+                    StringComparison.Ordinal
+                )
+            )
+            {
+                if (
+                    _httpContextAccessor.HttpContext.Items.TryGetValue(
+                        TenantContextRequestItemKeys.EffectiveRestrictedFields,
+                        out var effectiveRestrictedObj
+                    )
+                    && effectiveRestrictedObj
+                        is IReadOnlyDictionary<string, List<string>> effectiveRestricted
+                )
+                {
+                    return effectiveRestricted;
+                }
+
+                return new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            }
+
             if (!Id.HasValue || Id.Value == Guid.Empty)
-                return new Dictionary<string, List<string>>();
+                return new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
             if (_isResolvingPermissions)
-                return new Dictionary<string, List<string>>();
+                return new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
             _isResolvingPermissions = true;
             try
             {

@@ -75,15 +75,39 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
             .Select(tp => new
             {
                 tp.PermissionId,
+                tp.Permission.Resource,
+                tp.Permission.Action,
                 Code = tp.Permission.Resource + "." + tp.Permission.Action,
             })
             .ToListAsync(ct);
 
         var allowedByPermissionId = new Dictionary<Guid, string>(targetEntitledRows.Count);
+        var codeToResource = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var knownResources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var row in targetEntitledRows)
         {
             allowedByPermissionId[row.PermissionId] = row.Code;
+            if (!string.IsNullOrWhiteSpace(row.Resource))
+            {
+                var r = row.Resource.Trim().ToLowerInvariant();
+                knownResources.Add(r);
+                codeToResource[row.Code.Trim().ToLowerInvariant()] = r;
+            }
         }
+
+        var groupRestrictions = await _db
+            .AdminUserGroups.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(aug =>
+                aug.AdminId == adminId
+                && !aug.IsDeleted
+                && aug.UserGroup.IsActive
+                && !aug.UserGroup.IsDeleted
+                && (aug.UserGroup.TenantId == null || aug.UserGroup.TenantId == targetTenantId)
+            )
+            .SelectMany(aug => aug.UserGroup.UserGroupRestrictions.Where(r => !r.IsDeleted))
+            .Select(r => new KeyValuePair<string, string>(r.PermissionCode, r.RestrictedFieldsJson))
+            .ToListAsync(ct);
 
         if (!string.IsNullOrWhiteSpace(membership.EffectiveRoleCode))
         {
@@ -91,67 +115,33 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
                 membership.EffectiveRoleCode.Trim(),
                 targetTenantId,
                 allowedByPermissionId,
+                groupRestrictions,
+                codeToResource,
+                knownResources,
                 ct
             );
         }
 
-        return await ResolveInheritedRolesAsync(adminId, now, allowedByPermissionId, ct);
-    }
-
-    private async Task<TenantMembershipSecurityContext> ResolveExplicitRoleAsync(
-        string effectiveRoleCode,
-        Guid targetTenantId,
-        IReadOnlyDictionary<Guid, string> allowedByPermissionId,
-        CancellationToken ct
-    )
-    {
-        if (ExcludedPlatformSuperAdminCodes.Contains(effectiveRoleCode))
-        {
-            return EmptyContext();
-        }
-
-        var role = await _db
-            .Roles.IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(r =>
-                !r.IsDeleted
-                && r.IsActive
-                && r.Code == effectiveRoleCode
-                && (r.TenantId == targetTenantId || (r.TenantId == null && r.IsSystem))
-            )
-            .OrderBy(r => r.TenantId == targetTenantId ? 0 : 1)
-            .Select(r => new
-            {
-                r.Code,
-                PermissionGrants = r
-                    .RolePermissions.Where(rp =>
-                        !rp.IsDeleted
-                        && !rp.Permission.IsDeleted
-                        && rp.Permission.IsActive
-                        && !rp.Permission.PlatformOnly
-                    )
-                    .Select(rp => new RolePermissionGrant(rp.PermissionId, rp.ScopeOverride))
-                    .ToList(),
-            })
-            .FirstOrDefaultAsync(ct);
-
-        if (role is null)
-        {
-            return EmptyContext();
-        }
-
-        var (permissions, permissionScopes) = BuildAllowedPermissionsAndScopes(
-            role.PermissionGrants,
-            allowedByPermissionId
+        return await ResolveInheritedRolesAsync(
+            adminId,
+            targetTenantId,
+            now,
+            allowedByPermissionId,
+            groupRestrictions,
+            codeToResource,
+            knownResources,
+            ct
         );
-
-        return new TenantMembershipSecurityContext([role.Code], permissions, permissionScopes);
     }
 
     private async Task<TenantMembershipSecurityContext> ResolveInheritedRolesAsync(
         Guid adminId,
+        Guid targetTenantId,
         DateTime now,
         IReadOnlyDictionary<Guid, string> allowedByPermissionId,
+        IReadOnlyList<KeyValuePair<string, string>> groupRestrictions,
+        IReadOnlyDictionary<string, string> codeToResource,
+        IReadOnlySet<string> knownResources,
         CancellationToken ct
     )
     {
@@ -176,7 +166,14 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
                         && rp.Permission.IsActive
                         && !rp.Permission.PlatformOnly
                     )
-                    .Select(rp => new RolePermissionGrant(rp.PermissionId, rp.ScopeOverride))
+                    .Select(rp => new RolePermissionGrant(
+                        ar.Role.Id,
+                        rp.PermissionId,
+                        rp.Permission.Resource,
+                        rp.Permission.Action,
+                        rp.ScopeOverride,
+                        rp.RestrictedFieldsJson
+                    ))
                     .ToList(),
             })
             .ToListAsync(ct);
@@ -189,6 +186,7 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
                 && !aug.IsDeleted
                 && aug.UserGroup.IsActive
                 && !aug.UserGroup.IsDeleted
+                && (aug.UserGroup.TenantId == null || aug.UserGroup.TenantId == targetTenantId)
             )
             .SelectMany(aug =>
                 aug.UserGroup.UserGroupRoles.Where(ugr =>
@@ -205,7 +203,14 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
                         && rp.Permission.IsActive
                         && !rp.Permission.PlatformOnly
                     )
-                    .Select(rp => new RolePermissionGrant(rp.PermissionId, rp.ScopeOverride))
+                    .Select(rp => new RolePermissionGrant(
+                        ugr.Role.Id,
+                        rp.PermissionId,
+                        rp.Permission.Resource,
+                        rp.Permission.Action,
+                        rp.ScopeOverride,
+                        rp.RestrictedFieldsJson
+                    ))
                     .ToList(),
             })
             .ToListAsync(ct);
@@ -224,15 +229,19 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
             grants.AddRange(role.PermissionGrants);
         }
 
-        var (permissions, permissionScopes) = BuildAllowedPermissionsAndScopes(
+        var (permissions, permissionScopes, restrictedFields) = BuildAllowedSecurityContext(
             grants,
-            allowedByPermissionId
+            allowedByPermissionId,
+            groupRestrictions,
+            codeToResource,
+            knownResources
         );
 
         return new TenantMembershipSecurityContext(
             roleCodes.ToList(),
             permissions,
-            permissionScopes
+            permissionScopes,
+            restrictedFields
         );
     }
 }

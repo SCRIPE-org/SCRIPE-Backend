@@ -43,6 +43,9 @@ public partial class AdminRepository
                         ar.IsActive
                         && !ar.IsDeleted
                         && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
+                        && ar.Role != null
+                        && !ar.Role.IsDeleted
+                        && ar.Role.IsActive
                     )
                     .Select(ar => new
                     {
@@ -50,28 +53,51 @@ public partial class AdminRepository
                         Role = ar.Role,
                         Tenant = ar.Tenant,
                         Permissions = ar
-                            .Role.RolePermissions.Where(rp => !rp.IsDeleted)
+                            .Role.RolePermissions.Where(rp =>
+                                !rp.IsDeleted
+                                && rp.Permission != null
+                                && !rp.Permission.IsDeleted
+                                && rp.Permission.IsActive
+                            )
                             .Select(rp => new { RolePermission = rp, Permission = rp.Permission })
                             .ToList(),
                     })
                     .ToList(),
                 GroupRoles = a
                     .AdminUserGroups.Where(aug =>
-                        !aug.IsDeleted && aug.UserGroup.IsActive && !aug.UserGroup.IsDeleted
+                        !aug.IsDeleted
+                        && aug.UserGroup.IsActive
+                        && !aug.UserGroup.IsDeleted
+                        && (aug.UserGroup.TenantId == null || aug.UserGroup.TenantId == a.TenantId)
                     )
-                    .SelectMany(aug => aug.UserGroup.UserGroupRoles.Where(ugr => !ugr.IsDeleted))
+                    .SelectMany(aug =>
+                        aug.UserGroup.UserGroupRoles.Where(ugr =>
+                            !ugr.IsDeleted
+                            && ugr.Role != null
+                            && !ugr.Role.IsDeleted
+                            && ugr.Role.IsActive
+                        )
+                    )
                     .Select(ugr => new
                     {
                         Role = ugr.Role,
                         Permissions = ugr
-                            .Role.RolePermissions.Where(rp => !rp.IsDeleted)
+                            .Role.RolePermissions.Where(rp =>
+                                !rp.IsDeleted
+                                && rp.Permission != null
+                                && !rp.Permission.IsDeleted
+                                && rp.Permission.IsActive
+                            )
                             .Select(rp => new { RolePermission = rp, Permission = rp.Permission })
                             .ToList(),
                     })
                     .ToList(),
                 GroupRestrictions = a
                     .AdminUserGroups.Where(aug =>
-                        !aug.IsDeleted && aug.UserGroup.IsActive && !aug.UserGroup.IsDeleted
+                        !aug.IsDeleted
+                        && aug.UserGroup.IsActive
+                        && !aug.UserGroup.IsDeleted
+                        && (aug.UserGroup.TenantId == null || aug.UserGroup.TenantId == a.TenantId)
                     )
                     .SelectMany(aug => aug.UserGroup.UserGroupRestrictions.Where(r => !r.IsDeleted))
                     .Select(r => new { r.PermissionCode, r.RestrictedFieldsJson })

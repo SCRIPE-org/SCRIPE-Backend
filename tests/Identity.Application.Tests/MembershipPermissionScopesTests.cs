@@ -435,4 +435,394 @@ public sealed class MembershipPermissionScopesTests
         context!.PermissionScopes!["work-items.view"].Should().Be("own");
         context.PermissionScopes.Should().NotContainKey("crm.leads.view");
     }
+
+    [Fact]
+    public async Task ResolveAsync_InheritedRolesAndActiveGroupRestrictions_ComputesIntersectedRoleFlsPlusUnionGroupCaps()
+    {
+        await using var db = IdentityTestDbContextFactory.Create(null);
+        var adminId = Guid.NewGuid();
+        var targetTenantId = Guid.NewGuid();
+        var oppViewId = Guid.NewGuid();
+        var leadsViewId = Guid.NewGuid();
+        var unentitledId = Guid.NewGuid();
+        var roleRepId = Guid.NewGuid();
+        var roleMgrId = Guid.NewGuid();
+        var inactiveRoleId = Guid.NewGuid();
+        var activeGroupId = Guid.NewGuid();
+        var inactiveGroupId = Guid.NewGuid();
+
+        db.Tenants.Add(
+            new Tenant
+            {
+                Id = targetTenantId,
+                Name = "Standing Target",
+                Code = "standing-target",
+                IsActive = true,
+            }
+        );
+        db.Admins.Add(
+            new Admin
+            {
+                Id = adminId,
+                Username = "group.member",
+                Email = "group.member@scripe.test",
+                PasswordHash = "hash",
+                IsActive = true,
+                IsAccountActivated = true,
+            }
+        );
+        db.Permissions.AddRange(
+            new Permission
+            {
+                Id = oppViewId,
+                Resource = "crm.opportunities",
+                Action = "view",
+                RequiredModule = "CRM",
+                IsActive = true,
+            },
+            new Permission
+            {
+                Id = leadsViewId,
+                Resource = "crm.leads",
+                Action = "view",
+                RequiredModule = "CRM",
+                IsActive = true,
+            },
+            new Permission
+            {
+                Id = unentitledId,
+                Resource = "finance.payments",
+                Action = "view",
+                RequiredModule = "Finance",
+                IsActive = true,
+            }
+        );
+        db.TenantPermissions.AddRange(
+            new TenantPermission
+            {
+                Id = Guid.NewGuid(),
+                TenantId = targetTenantId,
+                PermissionId = oppViewId,
+                AssignedBy = adminId,
+                AssignedAt = DateTime.UtcNow,
+                IsActive = true,
+            },
+            new TenantPermission
+            {
+                Id = Guid.NewGuid(),
+                TenantId = targetTenantId,
+                PermissionId = leadsViewId,
+                AssignedBy = adminId,
+                AssignedAt = DateTime.UtcNow,
+                IsActive = true,
+            }
+        );
+        db.Roles.AddRange(
+            new Role
+            {
+                Id = roleRepId,
+                NameEn = "CRM Rep",
+                NameAr = "مندوب",
+                Code = "CRM_REP",
+                TenantId = targetTenantId,
+                IsActive = true,
+            },
+            new Role
+            {
+                Id = roleMgrId,
+                NameEn = "CRM Manager",
+                NameAr = "مدير",
+                Code = "CRM_MANAGER",
+                TenantId = targetTenantId,
+                IsActive = true,
+            },
+            new Role
+            {
+                Id = inactiveRoleId,
+                NameEn = "Inactive",
+                NameAr = "معطل",
+                Code = "INACTIVE_ROLE",
+                TenantId = targetTenantId,
+                IsActive = false,
+            }
+        );
+        db.RolePermissions.AddRange(
+            new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = roleRepId,
+                PermissionId = oppViewId,
+                RestrictedFieldsJson = """["margin","cost","discount"]""",
+                IsActive = true,
+            },
+            new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = roleRepId,
+                PermissionId = leadsViewId,
+                RestrictedFieldsJson = """["email"]""",
+                IsActive = true,
+            },
+            new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = roleMgrId,
+                PermissionId = oppViewId,
+                RestrictedFieldsJson = """["cost"]""",
+                IsActive = true,
+            },
+            new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = roleMgrId,
+                PermissionId = unentitledId,
+                RestrictedFieldsJson = """["iban"]""",
+                IsActive = true,
+            },
+            new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = inactiveRoleId,
+                PermissionId = oppViewId,
+                RestrictedFieldsJson = null,
+                IsActive = true,
+            }
+        );
+        db.AdminRoles.AddRange(
+            new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                RoleId = roleRepId,
+                TenantId = targetTenantId,
+                InheritToChildren = true,
+                IsActive = true,
+            },
+            new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                RoleId = roleMgrId,
+                TenantId = targetTenantId,
+                InheritToChildren = true,
+                IsActive = true,
+            },
+            new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                RoleId = inactiveRoleId,
+                TenantId = targetTenantId,
+                InheritToChildren = true,
+                IsActive = true,
+            }
+        );
+        db.UserGroups.AddRange(
+            new UserGroup
+            {
+                Id = activeGroupId,
+                NameEn = "Restricted Export",
+                NameAr = "تصدير مقيد",
+                Code = "RESTRICTED_EXPORT",
+                TenantId = targetTenantId,
+                IsActive = true,
+            },
+            new UserGroup
+            {
+                Id = inactiveGroupId,
+                NameEn = "Inactive Group",
+                NameAr = "مجموعة معطلة",
+                Code = "INACTIVE_GROUP",
+                TenantId = targetTenantId,
+                IsActive = false,
+            }
+        );
+        db.AdminUserGroups.AddRange(
+            new AdminUserGroup
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                UserGroupId = activeGroupId,
+            },
+            new AdminUserGroup
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                UserGroupId = inactiveGroupId,
+            }
+        );
+        db.UserGroupRestrictions.AddRange(
+            new UserGroupRestriction
+            {
+                Id = Guid.NewGuid(),
+                UserGroupId = activeGroupId,
+                PermissionCode = "crm.opportunities.export",
+                RestrictedFieldsJson = """["secretMargin"]""",
+            },
+            new UserGroupRestriction
+            {
+                Id = Guid.NewGuid(),
+                UserGroupId = activeGroupId,
+                PermissionCode = "crm.opportunities.view",
+                RestrictedFieldsJson = """["deletedShouldIgnore"]""",
+                IsDeleted = true,
+            },
+            new UserGroupRestriction
+            {
+                Id = Guid.NewGuid(),
+                UserGroupId = inactiveGroupId,
+                PermissionCode = "crm.opportunities.view",
+                RestrictedFieldsJson = """["inactiveGroupShouldIgnore"]""",
+            }
+        );
+        db.TenantMemberships.Add(
+            new TenantMembership
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                MemberTenantId = targetTenantId,
+                EffectiveRoleCode = null,
+                GrantedAt = DateTime.UtcNow,
+                GrantedByAdminId = adminId,
+            }
+        );
+        await db.SaveChangesAsync();
+
+        var resolver = new TenantMembershipContextResolver(db);
+        var context = await resolver.ResolveAsync(adminId, targetTenantId);
+
+        context.Should().NotBeNull();
+        context!.RestrictedFields.Should().NotBeNull();
+        context.RestrictedFields!["crm.opportunities"].Should().BeEquivalentTo([
+            "cost",
+            "secretMargin",
+        ]);
+        context.RestrictedFields["crm.leads"].Should().BeEquivalentTo(["email"]);
+        context.RestrictedFields.Should().NotContainKey("finance.payments");
+    }
+
+    [Fact]
+    public async Task ResolveAsync_HomeTenantUserGroup_DoesNotLeakGroupRolesWithoutTargetTenantRestrictions()
+    {
+        await using var db = IdentityTestDbContextFactory.Create(null);
+        var adminId = Guid.NewGuid();
+        var homeTenantId = Guid.NewGuid();
+        var targetTenantId = Guid.NewGuid();
+        var permId = Guid.NewGuid();
+        var homeGroupRoleId = Guid.NewGuid();
+        var homeGroupId = Guid.NewGuid();
+
+        db.Tenants.AddRange(
+            new Tenant { Id = homeTenantId, Name = "Home", Code = "home", IsActive = true },
+            new Tenant { Id = targetTenantId, Name = "Target", Code = "target", IsActive = true }
+        );
+        db.Admins.Add(
+            new Admin
+            {
+                Id = adminId,
+                Username = "cross.group",
+                Email = "cross.group@scripe.test",
+                PasswordHash = "hash",
+                TenantId = homeTenantId,
+                IsActive = true,
+                IsAccountActivated = true,
+            }
+        );
+        db.Permissions.Add(
+            new Permission
+            {
+                Id = permId,
+                Resource = "crm.opportunities",
+                Action = "view",
+                RequiredModule = "CRM",
+                IsActive = true,
+            }
+        );
+        db.TenantPermissions.Add(
+            new TenantPermission
+            {
+                Id = Guid.NewGuid(),
+                TenantId = targetTenantId,
+                PermissionId = permId,
+                AssignedBy = adminId,
+                AssignedAt = DateTime.UtcNow,
+                IsActive = true,
+            }
+        );
+        db.Roles.Add(
+            new Role
+            {
+                Id = homeGroupRoleId,
+                NameEn = "Home CRM Manager",
+                NameAr = "مدير",
+                Code = "HOME_CRM_MANAGER",
+                TenantId = homeTenantId,
+                IsActive = true,
+            }
+        );
+        db.RolePermissions.Add(
+            new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = homeGroupRoleId,
+                PermissionId = permId,
+                IsActive = true,
+            }
+        );
+        db.UserGroups.Add(
+            new UserGroup
+            {
+                Id = homeGroupId,
+                NameEn = "Home Group",
+                NameAr = "مجموعة المنزل",
+                Code = "HOME_GROUP",
+                TenantId = homeTenantId,
+                IsActive = true,
+            }
+        );
+        db.AdminUserGroups.Add(
+            new AdminUserGroup
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                UserGroupId = homeGroupId,
+            }
+        );
+        db.UserGroupRoles.Add(
+            new UserGroupRole
+            {
+                Id = Guid.NewGuid(),
+                UserGroupId = homeGroupId,
+                RoleId = homeGroupRoleId,
+            }
+        );
+        db.UserGroupRestrictions.Add(
+            new UserGroupRestriction
+            {
+                Id = Guid.NewGuid(),
+                UserGroupId = homeGroupId,
+                PermissionCode = "crm.opportunities.view",
+                RestrictedFieldsJson = """["estimatedAmount"]""",
+            }
+        );
+        db.TenantMemberships.Add(
+            new TenantMembership
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                MemberTenantId = targetTenantId,
+                EffectiveRoleCode = null,
+                GrantedAt = DateTime.UtcNow,
+                GrantedByAdminId = adminId,
+            }
+        );
+        await db.SaveChangesAsync();
+
+        var resolver = new TenantMembershipContextResolver(db);
+        var context = await resolver.ResolveAsync(adminId, targetTenantId);
+
+        context.Should().NotBeNull();
+        context!.Roles.Should().NotContain("HOME_CRM_MANAGER");
+        context.Permissions.Should().NotContain("crm.opportunities.view");
+    }
 }
