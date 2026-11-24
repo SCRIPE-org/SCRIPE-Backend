@@ -74,7 +74,7 @@ public sealed class PasskeyStorageAndSchemaTests
     }
 
     [Theory]
-    [InlineData("SqlServer", "Microsoft.EntityFrameworkCore.SqlServer", "UPDATE [identity].[AdminPasskeys] SET [RpId] = N'admin.scripe.org'")]
+    [InlineData("SqlServer", "Microsoft.EntityFrameworkCore.SqlServer", "EXEC(N'UPDATE [identity].[AdminPasskeys] SET [RpId] = N''admin.scripe.org''")]
     [InlineData("PostgreSql", "Npgsql.EntityFrameworkCore.PostgreSQL", "UPDATE \"identity\".\"admin_passkeys\"")]
     [InlineData("Oracle", "Oracle.EntityFrameworkCore", "CREATE UNIQUE INDEX \"IDENTITY\".\"IX_ADMIN_PASSKEYS_ACTIVE_CREDENTIAL_ID\"")]
     public void MultiDbMigrations_ShouldEmitBackfillSqlAndProviderSpecificUniqueConstraint(

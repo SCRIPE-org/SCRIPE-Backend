@@ -11,7 +11,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.EnsureSchema(name: "identity");
+            migrationBuilder.EnsureSchema(name: "IDENTITY");
 
             migrationBuilder.AddColumn<string>(
                 name: "ACTIVE_BRANCH_NAME",
@@ -60,7 +60,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "ADMIN_DELEGATIONS",
-                schema: "identity",
+                schema: "IDENTITY",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -120,7 +120,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "ADMIN_PREFERENCES",
-                schema: "identity",
+                schema: "IDENTITY",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -226,7 +226,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "ADMIN_SECURITY_PROFILES",
-                schema: "identity",
+                schema: "IDENTITY",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -280,7 +280,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "PERSONAL_ACCESS_TOKENS",
-                schema: "identity",
+                schema: "IDENTITY",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -349,28 +349,28 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateIndex(
                 name: "IX_ADMIN_DELEGATIONS_DELEGATE_ADMIN_ID",
-                schema: "identity",
+                schema: "IDENTITY",
                 table: "ADMIN_DELEGATIONS",
                 column: "DELEGATE_ADMIN_ID"
             );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ADMIN_DELEGATIONS_PRINCIPAL_ADMIN_ID",
-                schema: "identity",
+                schema: "IDENTITY",
                 table: "ADMIN_DELEGATIONS",
                 column: "PRINCIPAL_ADMIN_ID"
             );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ADMIN_DELEGATIONS_TENANT_ID",
-                schema: "identity",
+                schema: "IDENTITY",
                 table: "ADMIN_DELEGATIONS",
                 column: "TENANT_ID"
             );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ADMIN_PREFERENCES_ADMIN_ID",
-                schema: "identity",
+                schema: "IDENTITY",
                 table: "ADMIN_PREFERENCES",
                 column: "ADMIN_ID",
                 unique: true
@@ -378,14 +378,14 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateIndex(
                 name: "IX_ADMIN_PREFERENCES_TENANT_ID",
-                schema: "identity",
+                schema: "IDENTITY",
                 table: "ADMIN_PREFERENCES",
                 column: "TENANT_ID"
             );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ADMIN_SECURITY_PROFILES_ADMIN_ID",
-                schema: "identity",
+                schema: "IDENTITY",
                 table: "ADMIN_SECURITY_PROFILES",
                 column: "ADMIN_ID",
                 unique: true
@@ -393,28 +393,28 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateIndex(
                 name: "IX_ADMIN_SECURITY_PROFILES_TENANT_ID",
-                schema: "identity",
+                schema: "IDENTITY",
                 table: "ADMIN_SECURITY_PROFILES",
                 column: "TENANT_ID"
             );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PERSONAL_ACCESS_TOKENS_ADMIN_ID",
-                schema: "identity",
+                schema: "IDENTITY",
                 table: "PERSONAL_ACCESS_TOKENS",
                 column: "ADMIN_ID"
             );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PERSONAL_ACCESS_TOKENS_TENANT_ID",
-                schema: "identity",
+                schema: "IDENTITY",
                 table: "PERSONAL_ACCESS_TOKENS",
                 column: "TENANT_ID"
             );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PERSONAL_ACCESS_TOKENS_TOKEN_HASH",
-                schema: "identity",
+                schema: "IDENTITY",
                 table: "PERSONAL_ACCESS_TOKENS",
                 column: "TOKEN_HASH",
                 unique: true
@@ -424,13 +424,13 @@ namespace Identity.Infrastructure.Migrations.Oracle
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(name: "ADMIN_DELEGATIONS", schema: "identity");
+            migrationBuilder.DropTable(name: "ADMIN_DELEGATIONS", schema: "IDENTITY");
 
-            migrationBuilder.DropTable(name: "ADMIN_PREFERENCES", schema: "identity");
+            migrationBuilder.DropTable(name: "ADMIN_PREFERENCES", schema: "IDENTITY");
 
-            migrationBuilder.DropTable(name: "ADMIN_SECURITY_PROFILES", schema: "identity");
+            migrationBuilder.DropTable(name: "ADMIN_SECURITY_PROFILES", schema: "IDENTITY");
 
-            migrationBuilder.DropTable(name: "PERSONAL_ACCESS_TOKENS", schema: "identity");
+            migrationBuilder.DropTable(name: "PERSONAL_ACCESS_TOKENS", schema: "IDENTITY");
 
             migrationBuilder.DropColumn(
                 name: "ACTIVE_BRANCH_NAME",

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -290,7 +290,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "ROW_VERSION",
-                schema: "identity",
+                schema: "IDENTITY",
                 table: "ADMIN_SECURITY_PROFILES",
                 type: "RAW(16)",
                 maxLength: 16,
@@ -299,7 +299,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.AddColumn<byte[]>(
                 name: "ROW_VERSION",
-                schema: "identity",
+                schema: "IDENTITY",
                 table: "ADMIN_PREFERENCES",
                 type: "RAW(16)",
                 maxLength: 16,
@@ -497,13 +497,13 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.DropColumn(
                 name: "ROW_VERSION",
-                schema: "identity",
+                schema: "IDENTITY",
                 table: "ADMIN_SECURITY_PROFILES"
             );
 
             migrationBuilder.DropColumn(
                 name: "ROW_VERSION",
-                schema: "identity",
+                schema: "IDENTITY",
                 table: "ADMIN_PREFERENCES"
             );
 

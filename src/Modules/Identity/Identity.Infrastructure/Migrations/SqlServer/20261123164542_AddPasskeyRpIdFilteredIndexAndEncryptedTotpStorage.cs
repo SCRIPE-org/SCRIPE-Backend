@@ -64,7 +64,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 nullable: true);
 
             migrationBuilder.Sql(
-                "UPDATE [identity].[AdminPasskeys] SET [RpId] = N'admin.scripe.org' WHERE [RpId] IS NULL;"
+                "EXEC(N'UPDATE [identity].[AdminPasskeys] SET [RpId] = N''admin.scripe.org'' WHERE [RpId] IS NULL;');"
             );
 
             migrationBuilder.CreateIndex(

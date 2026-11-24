@@ -12,7 +12,7 @@ public class AdminDelegationConfiguration : IEntityTypeConfiguration<AdminDelega
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<AdminDelegation> builder)
     {
-        builder.ToTable("admin_delegations", "identity");
+        builder.ToTable("admin_delegations");
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.DelegateDisplayName).HasMaxLength(150);
