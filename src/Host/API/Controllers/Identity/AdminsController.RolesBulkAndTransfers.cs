@@ -1,6 +1,7 @@
 using API.Extensions;
 using API.Helpers;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using global::Identity.Application.Commands.Admin;
 using global::Identity.Application.DTOs.Admin;
 using global::Identity.Application.DTOs.Auth;
@@ -98,7 +99,8 @@ public sealed partial class AdminsController
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkActivate([FromBody] BulkIdsRequest ids)
     {
-        var decryptedIds = DecryptIds(ids);
+        if (!TryDecryptIds(ids, out var decryptedIds))
+            return this.ErrorResult(Error.Validation(ErrorCodes.InvalidId, "Invalid admin identifier."));
         var command = new BulkUpdateAdminsStatusCommand(decryptedIds, true);
         var result = await _mediator.Send(command);
         return this.ToIdempotentOkResult(result);
@@ -112,7 +114,8 @@ public sealed partial class AdminsController
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkDeactivate([FromBody] BulkIdsRequest ids)
     {
-        var decryptedIds = DecryptIds(ids);
+        if (!TryDecryptIds(ids, out var decryptedIds))
+            return this.ErrorResult(Error.Validation(ErrorCodes.InvalidId, "Invalid admin identifier."));
         var command = new BulkUpdateAdminsStatusCommand(decryptedIds, false);
         var result = await _mediator.Send(command);
         return this.ToIdempotentOkResult(result);
@@ -126,18 +129,39 @@ public sealed partial class AdminsController
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkDelete([FromBody] BulkIdsRequest ids)
     {
-        var decryptedIds = DecryptIds(ids);
+        if (!TryDecryptIds(ids, out var decryptedIds))
+            return this.ErrorResult(Error.Validation(ErrorCodes.InvalidId, "Invalid admin identifier."));
         var command = new BulkDeleteAdminsCommand(Ids: decryptedIds);
         var result = await _mediator.Send(command);
         return this.ToIdempotentOkResult(result);
     }
 
-    private List<Guid> DecryptIds(IEnumerable<string> ids)
+    private bool TryDecryptIds(IEnumerable<string> ids, out List<Guid> decrypted)
     {
-        return ids.Select(id => _idEncryption.TryDecrypt(id) ?? Guid.Empty)
-            .Where(g => g != Guid.Empty)
-            .Distinct()
-            .ToList();
+        decrypted = [];
+        var seen = new HashSet<Guid>();
+        foreach (var rawId in ids)
+        {
+            if (string.IsNullOrWhiteSpace(rawId))
+            {
+                decrypted = [];
+                return false;
+            }
+
+            var resolved = _idEncryption.TryDecrypt(rawId);
+            if (!resolved.HasValue || resolved.Value == Guid.Empty)
+            {
+                decrypted = [];
+                return false;
+            }
+
+            if (seen.Add(resolved.Value))
+            {
+                decrypted.Add(resolved.Value);
+            }
+        }
+
+        return true;
     }
 
     /// <summary>

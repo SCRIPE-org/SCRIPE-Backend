@@ -130,8 +130,9 @@ public sealed partial class TransferAdminCommandHandler
                 {
                     // 4. Perform Transfer
 
-                    // Step 1: Hard delete all existing roles (direct DB operation)
+                    // Step 1: Hard delete all existing roles and prior-tenant group memberships (direct DB operations)
                     await _adminRepository.RemoveAllRolesAsync(admin.Id, cancellationToken);
+                    await _adminRepository.RemoveAllUserGroupsAsync(admin.Id, cancellationToken);
 
                     // Step 2: Determine new Username (KEEP ORIGINAL AS REQUESTED)
                     // User requested: "username must still the same"
@@ -189,7 +190,14 @@ public sealed partial class TransferAdminCommandHandler
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
             }
 
-            return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["system.internalError"]);
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
+                    ? "The administrator record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
         }
 
         if (txResult.IsFailure)

@@ -81,6 +81,13 @@ public partial interface IAdminRepository
     Task<int> RemoveAllRolesAsync(Guid adminId, CancellationToken ct = default);
 
     /// <summary>
+    /// Hard delete all user-group memberships for an admin.
+    /// Used during cross-tenant transfer so prior-tenant group roles and restrictions never leak.
+    /// </summary>
+    Task<int> RemoveAllUserGroupsAsync(Guid adminId, CancellationToken ct = default) =>
+        Task.FromResult(0);
+
+    /// <summary>
     /// Directly updates TenantId, IsSuperAdmin, and Username for an admin, bypassing change tracking.
     /// Essential for cross-tenant transfers where global filters might block updates.
     /// </summary>

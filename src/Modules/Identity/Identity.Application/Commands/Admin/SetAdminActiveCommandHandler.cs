@@ -68,6 +68,16 @@ public sealed class SetAdminActiveCommandHandler : IRequestHandler<SetAdminActiv
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
+        // Validate Data Scope BEFORE RowVersion to prevent cross-tenant 409 existence oracles.
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "admins.update",
+            cancellationToken
+        );
+        if (!AdminMutationScopeGuard.CanMutateAccount(admin, accessibleTenantIds))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        }
+
         if (
             request.RowVersion is { Length: > 0 }
             && admin.RowVersion is { Length: > 0 }
@@ -82,16 +92,6 @@ public sealed class SetAdminActiveCommandHandler : IRequestHandler<SetAdminActiv
                     ? "The administrator record was modified by another operation. Please refresh and retry."
                     : conflictMsg
             );
-        }
-
-        // Validate Data Scope
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "admins.update",
-            cancellationToken
-        );
-        if (!AdminMutationScopeGuard.CanMutateAccount(admin, accessibleTenantIds))
-        {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
         // Guardian: Prevent deactivation of protected admins

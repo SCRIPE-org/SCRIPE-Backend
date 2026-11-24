@@ -71,15 +71,7 @@ public sealed class ManualSetupAdminCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
-        if (admin.IsAccountActivated)
-        {
-            return Error.Validation(
-                ErrorCodes.ValidationFailed,
-                "Account is already activated. Use Reset Password to change an active admin's password."
-            );
-        }
-
-        // Validate Data Scope
+        // Validate Data Scope BEFORE account-state checks to prevent cross-tenant existence oracles.
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
             "admins.reset_password",
             ct
@@ -87,6 +79,14 @@ public sealed class ManualSetupAdminCommandHandler
         if (!AdminMutationScopeGuard.CanMutateAccount(admin, accessibleTenantIds))
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        }
+
+        if (admin.IsAccountActivated)
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Account is already activated. Use Reset Password to change an active admin's password."
+            );
         }
 
         var recipientEmail = admin.Email;

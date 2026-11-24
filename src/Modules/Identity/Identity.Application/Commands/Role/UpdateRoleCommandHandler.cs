@@ -22,6 +22,7 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly LandingTargetValidator? _landingTargetValidator;
+    private readonly IAdminPermissionCache? _permissionCache;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateRoleCommandHandler"/>.
@@ -34,7 +35,8 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
         IDataScopeService dataScopeService,
         ICurrentUser currentUser,
         ILocalizer localizer,
-        LandingTargetValidator? landingTargetValidator = null
+        LandingTargetValidator? landingTargetValidator = null,
+        IAdminPermissionCache? permissionCache = null
     )
     {
         _roleRepository = roleRepository;
@@ -45,6 +47,7 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
         _currentUser = currentUser;
         _l = localizer;
         _landingTargetValidator = landingTargetValidator;
+        _permissionCache = permissionCache;
     }
 
     /// <summary>
@@ -173,6 +176,8 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
                     : conflictMsg
             );
         }
+
+        _permissionCache?.InvalidateByRole(role.Id);
 
         return Result.Success();
     }

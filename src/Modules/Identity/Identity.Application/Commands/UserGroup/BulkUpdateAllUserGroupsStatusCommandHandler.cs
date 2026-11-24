@@ -22,7 +22,8 @@ public sealed class BulkUpdateAllUserGroupsStatusCommandHandler(
     IDataScopeService dataScopeService,
     IAdminRepository? adminRepository = null,
     IAdminPermissionCache? permissionCache = null,
-    IRoleRepository? roleRepository = null
+    IRoleRepository? roleRepository = null,
+    IIdEncryptionService? idEncryption = null
 ) : IRequestHandler<BulkUpdateAllUserGroupsStatusCommand, Result<int>>
 {
     /// <summary>
@@ -47,12 +48,15 @@ public sealed class BulkUpdateAllUserGroupsStatusCommandHandler(
 
         ArgumentNullException.ThrowIfNull(request.Filter);
 
-        Guid? tenantId = null;
-        if (!string.IsNullOrEmpty(request.Filter.TenantId))
+        if (
+            !EncryptedIdListResolver.TryResolveOptional(
+                request.Filter.TenantId,
+                idEncryption,
+                out var tenantId
+            )
+        )
         {
-            if (!Guid.TryParse(request.Filter.TenantId, out var parsedTenantId))
-                return Error.Validation(ErrorCodes.InvalidId, "Invalid TenantId format.");
-            tenantId = parsedTenantId;
+            return Error.Validation(ErrorCodes.InvalidId, "Invalid TenantId format.");
         }
 
         var permission = "user_groups.update";

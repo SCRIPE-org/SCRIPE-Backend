@@ -111,7 +111,10 @@ public sealed partial class AdminsController
             request.Email,
             request.Notes,
             request.IsActive
-        );
+        )
+        {
+            RowVersion = request.RowVersion,
+        };
 
         var result = await _mediator.Send(command);
 

@@ -952,17 +952,20 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
             .Returns(true);
         var dataScope = Substitute.For<IDataScopeService>();
 
+        var idEncryption = Substitute.For<IIdEncryptionService>();
+        idEncryption.TryDecrypt("tenant-a-token").Returns(TenantA);
         var caller = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
         var handler = new BulkDeleteAllRolesCommandHandler(
             roleRepo,
             caller,
             features,
             _l,
-            dataScope
+            dataScope,
+            idEncryption: idEncryption
         );
 
         var result = await handler.Handle(
-            new BulkDeleteAllRolesCommand(new BulkRolesFilterRequest(TenantId: TenantA.ToString())),
+            new BulkDeleteAllRolesCommand(new BulkRolesFilterRequest(TenantId: "tenant-a-token")),
             CancellationToken.None
         );
 

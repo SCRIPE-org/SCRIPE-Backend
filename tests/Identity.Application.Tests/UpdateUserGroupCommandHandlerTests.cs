@@ -44,6 +44,12 @@ public sealed class UpdateUserGroupCommandHandlerTests
         // they were written to test. Tests that target the new escalation checks override this.
         _currentUser.IsSystemProtectedAdmin.Returns(true);
         _currentUser.HasPermissionForTenant(Arg.Any<string>(), Arg.Any<Guid?>()).Returns(true);
+        _unitOfWork
+            .ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => ci.ArgAt<Func<CancellationToken, Task>>(0)(ci.ArgAt<CancellationToken>(1)));
 
         _handler = new UpdateUserGroupCommandHandler(
             _repo,

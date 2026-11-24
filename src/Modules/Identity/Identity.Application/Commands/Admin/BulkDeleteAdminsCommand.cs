@@ -20,7 +20,8 @@ public sealed record BulkDeleteAdminsCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated by bulk administrator deletion.</summary>
-    public string[] CachePrefixesToInvalidate => ["Admin:", "AccountDossier:", "UserGroup:"];
+    public string[] CachePrefixesToInvalidate =>
+        ["Admin:", "AccountDossier:", "UserGroup:", "AuthorizedNavigation:", "Roles:", "Permissions:"];
 
     /// <summary>Gets the required feature gate name.</summary>
     public string RequiredFeatureName => "Identity.BulkOperations.Enabled";

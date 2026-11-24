@@ -22,7 +22,8 @@ public sealed class BulkDeleteAllRolesCommandHandler(
     IDataScopeService dataScopeService,
     ITenantGuardianService? guardianService = null,
     IAdminRepository? adminRepository = null,
-    IAdminPermissionCache? permissionCache = null
+    IAdminPermissionCache? permissionCache = null,
+    IIdEncryptionService? idEncryption = null
 ) : IRequestHandler<BulkDeleteAllRolesCommand, Result<int>>
 {
     /// <summary>
@@ -47,12 +48,15 @@ public sealed class BulkDeleteAllRolesCommandHandler(
 
         ArgumentNullException.ThrowIfNull(request.Filter);
 
-        Guid? tenantId = null;
-        if (!string.IsNullOrEmpty(request.Filter.TenantId))
+        if (
+            !EncryptedIdListResolver.TryResolveOptional(
+                request.Filter.TenantId,
+                idEncryption,
+                out var tenantId
+            )
+        )
         {
-            if (!Guid.TryParse(request.Filter.TenantId, out var parsedTenantId))
-                return Error.Validation("Invalid TenantId format.");
-            tenantId = parsedTenantId;
+            return Error.Validation(ErrorCodes.InvalidId, "Invalid TenantId format.");
         }
 
         if (!currentUser.HasPermissionForTenant("roles.delete", tenantId ?? currentUser.TenantId))

@@ -134,7 +134,7 @@ public partial class UserGroupRepository
         var context = (IdentityDbContext)Context;
 
         var incomingRestrictions = restrictions
-            .GroupBy(r => r.PermissionCode)
+            .GroupBy(r => r.PermissionCode, StringComparer.OrdinalIgnoreCase)
             .Select(g => g.First())
             .ToList();
 
@@ -143,7 +143,9 @@ public partial class UserGroupRepository
             .Where(r => r.UserGroupId == groupId)
             .ToListAsync(ct);
 
-        var existingDict = existing.ToDictionary(e => e.PermissionCode);
+        var existingDict = existing
+            .GroupBy(e => e.PermissionCode, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         var newRestrictions = new List<UserGroupRestriction>();
 
         foreach (var r in incomingRestrictions)
@@ -175,7 +177,9 @@ public partial class UserGroupRepository
 
         var toRemove = existing
             .Where(e =>
-                !incomingRestrictions.Any(ir => ir.PermissionCode == e.PermissionCode)
+                !incomingRestrictions.Any(ir =>
+                    string.Equals(ir.PermissionCode, e.PermissionCode, StringComparison.OrdinalIgnoreCase)
+                )
                 && !e.IsDeleted
             )
             .ToList();

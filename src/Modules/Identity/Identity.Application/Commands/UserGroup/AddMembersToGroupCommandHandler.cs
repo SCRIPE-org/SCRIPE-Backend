@@ -78,13 +78,20 @@ public sealed class AddMembersToGroupCommandHandler
             );
         }
 
-        var adminIds = request
-            .AdminIds.Select(id => _idEncryption.TryDecrypt(id))
-            .Where(id => id.HasValue && id.Value != Guid.Empty)
-            .Select(id => id!.Value)
-            .ToList();
+        if (
+            !EncryptedIdListResolver.TryResolveAll(
+                request.AdminIds,
+                _idEncryption,
+                out var distinctAdminIds
+            )
+        )
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("admin") }]
+            );
+        }
 
-        var distinctAdminIds = adminIds.Distinct().ToList();
         if (distinctAdminIds.Count == 0)
             return Error.Validation(ErrorCodes.ValidationFailed, "No valid admin IDs provided");
 

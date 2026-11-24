@@ -252,6 +252,11 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
         var roleRepo = Substitute.For<IRoleRepository>();
         var adminRepo = Substitute.For<IAdminRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
+        uow.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result<Guid>>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => ci.Arg<Func<CancellationToken, Task<Result<Guid>>>>()(CancellationToken.None));
 
         roleRepo
             .GetWithPermissionsAsync(sourceRoleId, Arg.Any<CancellationToken>())
@@ -465,6 +470,11 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
         var roleRepo = Substitute.For<IRoleRepository>();
         var adminRepo = Substitute.For<IAdminRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
+        uow.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result<Guid>>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => ci.Arg<Func<CancellationToken, Task<Result<Guid>>>>()(CancellationToken.None));
 
         roleRepo
             .GetWithPermissionsAsync(sourceRoleId, Arg.Any<CancellationToken>())
@@ -518,6 +528,11 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
         var roleRepo = Substitute.For<IRoleRepository>();
         var adminRepo = Substitute.For<IAdminRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
+        uow.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result<Guid>>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => ci.Arg<Func<CancellationToken, Task<Result<Guid>>>>()(CancellationToken.None));
 
         roleRepo
             .GetWithPermissionsAsync(sourceRoleId, Arg.Any<CancellationToken>())

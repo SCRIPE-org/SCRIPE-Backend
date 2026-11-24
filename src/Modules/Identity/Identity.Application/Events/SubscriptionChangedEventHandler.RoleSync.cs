@@ -47,7 +47,7 @@ public sealed partial class SubscriptionChangedEventHandler
                 RoleId = superAdminRole.Id,
                 PermissionId = permId,
                 ScopeOverride = "hierarchy",
-                RestrictedFieldsJson = "[]",
+                RestrictedFieldsJson = null,
             });
 
             await _roleRepository.AddPermissionsDirectAsync(newRolePermissions, ct);

@@ -213,7 +213,10 @@ public sealed partial class UserGroupsController : ControllerBase
             request.DescriptionAr,
             request.RoleIds,
             request.IsActive
-        );
+        )
+        {
+            RowVersion = request.RowVersion,
+        };
 
         var result = await _mediator.Send(command);
 

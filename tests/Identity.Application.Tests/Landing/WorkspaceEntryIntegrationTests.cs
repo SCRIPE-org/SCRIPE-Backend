@@ -1,6 +1,7 @@
 using System.Diagnostics.Metrics;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Role;
@@ -317,6 +318,13 @@ public sealed class WorkspaceEntryIntegrationTests
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
 
         var uow = Substitute.For<IIdentityUnitOfWork>();
+        uow.ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result<Guid>>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result<Guid>>>>()(CancellationToken.None)
+            );
 
         var handler = new CloneRoleCommandHandler(
             roleRepo,

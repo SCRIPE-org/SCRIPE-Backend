@@ -143,14 +143,17 @@ public sealed class UserGroupBulkAuthorizationTests
         var user = Substitute.For<ICurrentUser>();
         user.TenantId.Returns(TenantId);
         user.HasPermissionForTenant("user_groups.delete", ForeignTenantId).Returns(false);
+        var idEncryption = Substitute.For<IIdEncryptionService>();
+        idEncryption.TryDecrypt("foreign-tenant").Returns(ForeignTenantId);
         var handler = new BulkDeleteAllUserGroupsCommandHandler(
             repository,
             Substitute.For<IFeatureChecker>(),
             user,
             CreateLocalizer(),
-            Substitute.For<IDataScopeService>()
+            Substitute.For<IDataScopeService>(),
+            idEncryption: idEncryption
         );
-        var request = new BulkUserGroupsFilterRequest(TenantId: ForeignTenantId.ToString());
+        var request = new BulkUserGroupsFilterRequest(TenantId: "foreign-tenant");
 
         var result = await handler.Handle(
             new BulkDeleteAllUserGroupsCommand(request),
@@ -273,7 +276,7 @@ public sealed class UserGroupBulkAuthorizationTests
         var memberId = Guid.NewGuid();
         var repository = Substitute.For<IUserGroupRepository>();
         var idEncryption = Substitute.For<IIdEncryptionService>();
-        idEncryption.Decrypt("group").Returns(GroupId);
+        idEncryption.TryDecrypt("group").Returns(GroupId);
         var featureChecker = Substitute.For<IFeatureChecker>();
         featureChecker
             .IsEnabledAsync(TenantId, "Identity.BulkOperations.Enabled", Arg.Any<CancellationToken>())
@@ -389,7 +392,7 @@ public sealed class UserGroupBulkAuthorizationTests
         var memberId = Guid.NewGuid();
         var repository = Substitute.For<IUserGroupRepository>();
         var idEncryption = Substitute.For<IIdEncryptionService>();
-        idEncryption.Decrypt("group").Returns(GroupId);
+        idEncryption.TryDecrypt("group").Returns(GroupId);
         var featureChecker = Substitute.For<IFeatureChecker>();
         featureChecker
             .IsEnabledAsync(TenantId, "Identity.BulkOperations.Enabled", Arg.Any<CancellationToken>())

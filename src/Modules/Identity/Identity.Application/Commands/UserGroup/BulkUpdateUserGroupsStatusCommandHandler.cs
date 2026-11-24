@@ -59,11 +59,19 @@ public sealed class BulkUpdateUserGroupsStatusCommandHandler(
         if (request.Ids.Count == 0)
             return 0;
 
-        var decryptedIds = request
-            .Ids.Select(idEncryption.Decrypt)
-            .Where(id => id != Guid.Empty)
-            .Distinct()
-            .ToList();
+        if (
+            !EncryptedIdListResolver.TryResolveAll(
+                request.Ids,
+                idEncryption,
+                out var decryptedIds
+            )
+        )
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidId,
+                localizer["entity.invalidId", new { entity = localizer.Entity("userGroup") }]
+            );
+        }
 
         if (decryptedIds.Count == 0)
             return 0;

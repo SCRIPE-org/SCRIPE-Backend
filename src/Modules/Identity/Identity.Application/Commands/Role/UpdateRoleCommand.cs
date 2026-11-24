@@ -28,7 +28,7 @@ public sealed record UpdateRoleCommand(
 
     /// <summary>Gets the cache key prefixes invalidated when a role is updated.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["Roles:", "Permissions:", "AuthorizedNavigation:"];
+        ["Roles:", "Permissions:", "AuthorizedNavigation:", "Admin:"];
 
     /// <summary>Gets the webhook event type emitted by this command.</summary>
     public string WebhookEventType => "role.updated";

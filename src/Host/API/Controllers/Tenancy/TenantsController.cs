@@ -213,7 +213,10 @@ public sealed partial class TenantsController : ControllerBase
             request.IsActive ?? true,
             request.CountryCode,
             request.TimeZone
-        );
+        )
+        {
+            RowVersion = request.RowVersion,
+        };
 
         var result = await _mediator.Send(command);
 

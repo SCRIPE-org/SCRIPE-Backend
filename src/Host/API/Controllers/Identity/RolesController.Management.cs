@@ -1,9 +1,11 @@
 using API.Extensions;
+using API.Helpers;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.Role;
 using global::Identity.Application.DTOs.Role;
@@ -35,8 +37,13 @@ public sealed partial class RolesController
             request.TenantId,
             request.Priority,
             request.DefaultLandingTarget,
-            request.IsLandingEnforced
-        );
+            request.IsLandingEnforced,
+            request.PermissionIds,
+            request.Permissions
+        )
+        {
+            StepUpToken = HttpContext?.Request?.Headers["X-Sudo-Token"].FirstOrDefault(),
+        };
 
         var result = await _mediator.Send(command);
         if (!result.IsSuccess)
@@ -76,8 +83,13 @@ public sealed partial class RolesController
             encryptedTenantId,
             request.Priority,
             request.DefaultLandingTarget,
-            request.IsLandingEnforced
-        );
+            request.IsLandingEnforced,
+            request.PermissionIds,
+            request.Permissions
+        )
+        {
+            StepUpToken = HttpContext?.Request?.Headers["X-Sudo-Token"].FirstOrDefault(),
+        };
 
         var result = await _mediator.Send(command);
         if (!result.IsSuccess)
@@ -126,16 +138,19 @@ public sealed partial class RolesController
     }
 
     /// <summary>
-    /// Delete a role
+    /// Delete a role, optionally transferring assigned administrators to a fallback role.
     /// </summary>
     [HttpDelete("{id}")]
     [PermissionRequired("roles.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> DeleteRole(string id)
+    public async Task<IActionResult> DeleteRole(
+        string id,
+        [FromQuery] string? fallbackRoleId = null
+    )
     {
-        var command = new DeleteRoleCommand(id);
+        var command = new DeleteRoleCommand(id, fallbackRoleId);
         var result = await _mediator.Send(command);
 
         if (!result.IsSuccess)
@@ -144,6 +159,51 @@ public sealed partial class RolesController
         }
 
         return NoContent();
+    }
+
+    /// <summary>
+    /// Bulk soft-delete selected roles (fail-closed if any role ID is invalid, system-protected, or assigned to admins).
+    /// </summary>
+    [HttpPost("bulk/delete")]
+    [PermissionRequired("roles.delete")]
+    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> BulkDeleteRoles([FromBody] BulkIdsRequest? ids)
+    {
+        if (ids is null || ids.Count == 0)
+        {
+            return this.ErrorResult(
+                Error.Validation(
+                    ErrorCodes.InvalidId,
+                    "At least one role ID is required for bulk deletion."
+                )
+            );
+        }
+
+        var decryptedIds = new List<Guid>(ids.Count);
+        foreach (var rawId in ids)
+        {
+            if (string.IsNullOrWhiteSpace(rawId))
+            {
+                return this.ErrorResult(
+                    Error.Validation(ErrorCodes.InvalidId, "Invalid role ID in bulk delete request.")
+                );
+            }
+
+            var decrypted = _idEncryption.TryDecrypt(rawId.Trim());
+            if (!decrypted.HasValue || decrypted.Value == Guid.Empty)
+            {
+                return this.ErrorResult(
+                    Error.Validation(ErrorCodes.InvalidId, "Invalid role ID in bulk delete request.")
+                );
+            }
+
+            decryptedIds.Add(decrypted.Value);
+        }
+
+        var command = new BulkDeleteRolesCommand(decryptedIds.Distinct().ToList());
+        var result = await _mediator.Send(command);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -158,7 +218,10 @@ public sealed partial class RolesController
         [FromBody] AssignPermissionsRequest request
     )
     {
-        var command = new AssignPermissionsToRoleCommand(id, request.Permissions);
+        var command = new AssignPermissionsToRoleCommand(id, request.Permissions)
+        {
+            StepUpToken = HttpContext?.Request?.Headers["X-Sudo-Token"].FirstOrDefault(),
+        };
         var result = await _mediator.Send(command);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
@@ -173,7 +236,10 @@ public sealed partial class RolesController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RemovePermission(string id, string permissionId)
     {
-        var command = new RemovePermissionFromRoleCommand(id, permissionId);
+        var command = new RemovePermissionFromRoleCommand(id, permissionId)
+        {
+            StepUpToken = HttpContext?.Request?.Headers["X-Sudo-Token"].FirstOrDefault(),
+        };
         var result = await _mediator.Send(command);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);

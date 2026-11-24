@@ -18,5 +18,5 @@ public sealed record BulkDeleteRolesCommand(List<Guid> Ids)
 
     /// <summary>Gets the cache key prefixes invalidated by bulk role deletion.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["Roles:", "Permissions:", "AuthorizedNavigation:"];
+        ["Roles:", "Permissions:", "AuthorizedNavigation:", "Admin:", "UserGroup:"];
 }

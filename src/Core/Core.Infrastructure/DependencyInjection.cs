@@ -312,11 +312,15 @@ public static class DependencyInjection
             ];
             if (!string.IsNullOrEmpty(redisConnection))
             {
+                var instanceName =
+                    configuration[$"{CacheSettings.SectionName}:InstanceName"] ?? "app:";
+
+                services.PostConfigure<CacheSettings>(opts => opts.InstanceName = instanceName);
+
                 services.AddStackExchangeRedisCache(options =>
                 {
                     options.Configuration = redisConnection;
-                    options.InstanceName =
-                        configuration[$"{CacheSettings.SectionName}:InstanceName"] ?? "app:";
+                    options.InstanceName = instanceName;
                 });
 
                 // Register ConnectionMultiplexer for advanced Redis operations (e.g. pattern deletion)

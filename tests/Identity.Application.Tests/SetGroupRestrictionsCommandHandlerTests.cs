@@ -157,7 +157,7 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldNotCheckRequiredFields_ForARestrictionWithNoFields()
+    public async Task Handle_ShouldRejectEmptyRestrictedFields_WithoutCheckingRequiredFields()
     {
         var groupId = Guid.NewGuid();
         _idEncryption.TryDecrypt("group-token").Returns(groupId);
@@ -172,7 +172,8 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
                 CancellationToken.None
             );
 
-        result.IsSuccess.Should().BeTrue();
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
         await _requiredFields
             .DidNotReceiveWithAnyArgs()
             .GetRequiredFieldKeysAsync(default!, default);

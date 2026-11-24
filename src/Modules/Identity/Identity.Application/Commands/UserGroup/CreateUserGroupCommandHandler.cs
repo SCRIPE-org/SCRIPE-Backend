@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.UserGroup;
@@ -106,11 +107,19 @@ public sealed class CreateUserGroupCommandHandler
             );
         }
 
-        var roleIds = (request.RoleIds ?? [])
-            .Select(id => _idEncryption.TryDecrypt(id))
-            .Where(id => id.HasValue && id.Value != Guid.Empty)
-            .Select(id => id!.Value)
-            .ToList();
+        if (
+            !EncryptedIdListResolver.TryResolveAll(
+                request.RoleIds ?? [],
+                _idEncryption,
+                out var roleIds
+            )
+        )
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("role") }]
+            );
+        }
 
         var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
             _roleRepository,

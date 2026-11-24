@@ -103,6 +103,36 @@ public sealed class SetGroupRestrictionsCommandHandler
         if (selfMutationGuard.IsFailure)
             return selfMutationGuard.Error;
 
+        var normalizedEntries = new List<(string PermissionCode, List<string> RestrictedFields)>(
+            request.Restrictions.Count
+        );
+        foreach (var restriction in request.Restrictions)
+        {
+            if (string.IsNullOrWhiteSpace(restriction.PermissionCode))
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["validation.required", new { field = "PermissionCode" }]
+                );
+            }
+
+            var normalizedFields = (restriction.RestrictedFields ?? [])
+                .Where(static f => !string.IsNullOrWhiteSpace(f))
+                .Select(static f => f.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (normalizedFields.Count == 0)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["validation.listEmpty", new { field = "RestrictedFields" }]
+                );
+            }
+
+            normalizedEntries.Add((restriction.PermissionCode.Trim(), normalizedFields));
+        }
+
         // Tier 1 field-level security, ruling R6, the GROUP-RESTRICTION half of the
         // guard -- same reasoning as AssignPermissionsToRoleCommandHandler's, and it
         // must sit on this path too: group restrictions UNION with role restrictions
@@ -113,10 +143,7 @@ public sealed class SetGroupRestrictionsCommandHandler
         // dotted resources are never truncated at the first segment.
         Dictionary<string, string>? codeToResource = null;
         HashSet<string>? knownResources = null;
-        if (
-            _permissionRepository is not null
-            && request.Restrictions.Any(static r => r.RestrictedFields.Count > 0)
-        )
+        if (_permissionRepository is not null && normalizedEntries.Count > 0)
         {
             var catalog = (await _permissionRepository.GetFilteredAsync(null, null, ct)) ?? [];
             if (catalog.Count > 0)
@@ -134,15 +161,10 @@ public sealed class SetGroupRestrictionsCommandHandler
             }
         }
 
-        foreach (var restriction in request.Restrictions)
+        foreach (var (permissionCode, restrictedFields) in normalizedEntries)
         {
-            if (restriction.RestrictedFields.Count == 0)
-            {
-                continue;
-            }
-
             var resource = PermissionResourceNormalizer.ExtractResource(
-                restriction.PermissionCode,
+                permissionCode,
                 codeToResource,
                 knownResources
             );
@@ -150,7 +172,7 @@ public sealed class SetGroupRestrictionsCommandHandler
                 await _requiredFields.GetRequiredFieldKeysAsync(resource, ct)
                 ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            var conflicting = restriction.RestrictedFields.Where(requiredKeys.Contains).ToList();
+            var conflicting = restrictedFields.Where(requiredKeys.Contains).ToList();
             if (conflicting.Count > 0)
             {
                 return Error.Validation(
@@ -163,7 +185,7 @@ public sealed class SetGroupRestrictionsCommandHandler
             }
         }
 
-        var restrictions = request.Restrictions.Select(
+        var restrictions = normalizedEntries.Select(
             r => new Identity.Domain.Entities.UserGroupRestriction
             {
                 Id = Guid.NewGuid(),

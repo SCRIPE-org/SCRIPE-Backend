@@ -1,8 +1,10 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Admin;
@@ -18,6 +20,8 @@ public sealed class BulkDeleteAdminsCommandHandler
     private readonly IAuditService _auditService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IDataScopeService _dataScopeService;
+    private readonly IIdEncryptionService? _idEncryption;
+    private readonly ILocalizer? _l;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="BulkDeleteAdminsCommandHandler"/> class.
@@ -26,13 +30,17 @@ public sealed class BulkDeleteAdminsCommandHandler
         IAdminRepository adminRepository,
         IAuditService auditService,
         IAdminPermissionCache permissionCache,
-        IDataScopeService dataScopeService
+        IDataScopeService dataScopeService,
+        IIdEncryptionService? idEncryption = null,
+        ILocalizer? localizer = null
     )
     {
         _adminRepository = adminRepository;
         _auditService = auditService;
         _permissionCache = permissionCache;
         _dataScopeService = dataScopeService;
+        _idEncryption = idEncryption;
+        _l = localizer;
     }
 
     /// <summary>
@@ -44,11 +52,43 @@ public sealed class BulkDeleteAdminsCommandHandler
             "admins.delete",
             ct
         );
+
+        IReadOnlyList<Guid>? scopedTenantIds = accessibleTenantIds;
+        if (!string.IsNullOrWhiteSpace(request.TenantId))
+        {
+            if (
+                !EncryptedIdListResolver.TryResolveOptional(
+                    request.TenantId,
+                    _idEncryption,
+                    out var requestedTenantId
+                )
+                || !requestedTenantId.HasValue
+            )
+            {
+                return Error.Validation(
+                    ErrorCodes.InvalidId,
+                    _l is not null
+                        ? _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+                        : "Invalid tenant identifier."
+                );
+            }
+
+            if (
+                accessibleTenantIds is not null
+                && !accessibleTenantIds.Contains(requestedTenantId.Value)
+            )
+            {
+                return 0;
+            }
+
+            scopedTenantIds = [requestedTenantId.Value];
+        }
+
         var count = await _adminRepository.BulkDeleteAsync(
             request.Ids,
             request.Search,
             request.IsActive,
-            accessibleTenantIds,
+            scopedTenantIds,
             ct
         );
 

@@ -92,6 +92,19 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
+        // Validate Data Scope BEFORE RowVersion to prevent cross-tenant 409 existence oracles.
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "tenants.update",
+            ct
+        );
+        if (accessibleTenantIds != null)
+        {
+            if (!accessibleTenantIds.Contains(tenant.Id))
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+            }
+        }
+
         if (
             request.RowVersion is { Length: > 0 }
             && tenant.RowVersion is { Length: > 0 }
@@ -106,19 +119,6 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
                     ? "The tenant record was modified by another operation. Please refresh and retry."
                     : conflictMsg
             );
-        }
-
-        // Validate Data Scope
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "tenants.update",
-            ct
-        );
-        if (accessibleTenantIds != null)
-        {
-            if (!accessibleTenantIds.Contains(tenant.Id))
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
-            }
         }
 
         var isInternalTenant = tenant.IsInternal;

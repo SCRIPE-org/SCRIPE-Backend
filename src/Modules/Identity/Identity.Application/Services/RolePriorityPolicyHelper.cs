@@ -172,8 +172,8 @@ internal static class RolePriorityPolicyHelper
     /// <summary>
     /// Validates role creation or update priority rules for non-protected callers:
     /// blocks reserved priority <c>&lt;= 0</c>, rejects mutating a role at or above the caller's
-    /// active best priority, and rejects setting a target priority above the caller's best priority
-    /// (failing closed whenever zero active scoped roles exist).
+    /// active best priority, and rejects setting a target priority at or above the caller's best
+    /// priority (failing closed whenever zero active scoped roles exist).
     /// </summary>
     internal static async Task<Result> ValidateRequestedPriorityAsync(
         IAdminRepository adminRepository,
@@ -217,14 +217,15 @@ internal static class RolePriorityPolicyHelper
             );
         }
 
-        if (callerMinPriority.Value == int.MaxValue || requestedPriority < callerMinPriority.Value)
+        if (callerMinPriority.Value == int.MaxValue || requestedPriority <= callerMinPriority.Value)
         {
+            var minAllowedPriority = callerMinPriority.Value == int.MaxValue
+                ? int.MaxValue
+                : ClampNonProtectedPriority((long)callerMinPriority.Value + 1L);
+
             return Error.Forbidden(
                 ErrorCodes.RoleInsufficientPriority,
-                localizer[
-                    "role.insufficientPriority",
-                    new { priority = requestedPriority, minPriority = callerMinPriority.Value }
-                ]
+                localizer["role.insufficientPriority", new { priority = requestedPriority, minPriority = minAllowedPriority }]
             );
         }
 
@@ -232,9 +233,8 @@ internal static class RolePriorityPolicyHelper
     }
 
     /// <summary>
-    /// Validates cascade-admin deletion or deactivation across user-group memberships:
-    /// blocks cascading protected admins, fails closed when caller priority cannot be verified
-    /// or resolves to zero active scoped roles, and refuses cascading peers or superiors.
+    /// Validates cascade-admin deletion/deactivation across user-group memberships: blocks protected admins,
+    /// fails closed when caller priority is unverifiable, and refuses cascading peers or superiors.
     /// </summary>
     internal static async Task<Result> ValidateCascadeAdminsAsync(
         ICollection<AdminUserGroup> memberships,
@@ -251,18 +251,8 @@ internal static class RolePriorityPolicyHelper
         if (memberships.Any(static m => m.Admin is { IsProtected: true }))
             return AccountScopePolicyHelper.Forbidden(localizer);
 
-        if (
-            !callerMinPriority.HasValue
-            || callerMinPriority.Value == int.MaxValue
-            || adminRepository is null
-        )
-        {
-            return AccountScopePolicyHelper.Forbidden(
-                localizer,
-                ErrorCodes.RoleInsufficientPriority,
-                "role.insufficientPriority"
-            );
-        }
+        if (!callerMinPriority.HasValue || callerMinPriority.Value == int.MaxValue || adminRepository is null)
+            return AccountScopePolicyHelper.Forbidden(localizer, ErrorCodes.RoleInsufficientPriority, "role.insufficientPriority");
 
         var now = DateTime.UtcNow;
         foreach (var memberId in memberships.Select(static m => m.AdminId).Distinct())
@@ -274,18 +264,11 @@ internal static class RolePriorityPolicyHelper
             if (memberWithRoles is { IsProtected: true })
                 return AccountScopePolicyHelper.Forbidden(localizer);
 
-            var memberBestPriority =
-                memberWithRoles is not null
-                    ? GetCallerMinActiveRolePriority(memberWithRoles, now)
-                    : int.MaxValue;
+            var memberBestPriority = memberWithRoles is not null
+                ? GetCallerMinActiveRolePriority(memberWithRoles, now)
+                : int.MaxValue;
             if (memberBestPriority <= callerMinPriority.Value)
-            {
-                return AccountScopePolicyHelper.Forbidden(
-                    localizer,
-                    ErrorCodes.RoleInsufficientPriority,
-                    "role.insufficientPriority"
-                );
-            }
+                return AccountScopePolicyHelper.Forbidden(localizer, ErrorCodes.RoleInsufficientPriority, "role.insufficientPriority");
         }
 
         return Result.Success();

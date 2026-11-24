@@ -407,6 +407,14 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
         _currentUser
             .HasPermissionForTenant("roles.manage_permissions", Arg.Any<Guid?>())
             .Returns(true);
+        _unitOfWork
+            .ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result<bool>>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result<bool>>>>()(CancellationToken.None)
+            );
         return new AssignPermissionsToRoleCommandHandler(
             _roleRepository,
             _permissionRepository,

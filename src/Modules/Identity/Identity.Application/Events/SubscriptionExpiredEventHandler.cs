@@ -20,6 +20,9 @@ public sealed class SubscriptionExpiredEventHandler : IDomainEventHandler<Subscr
     private readonly IVerifiedOriginEvaluator? _verifiedOriginEvaluator;
     private readonly Core.Application.Abstractions.IAdminPermissionCache? _permissionCache;
     private readonly Core.Application.Caching.ITenantFeatureCacheInvalidator? _featureCacheInvalidator;
+    private readonly ICacheService? _cacheService;
+    private readonly INavigationCacheStampService? _navCacheStampService;
+    private readonly IStaticNavigationCatalogInvalidator? _staticCatalogInvalidator;
 
     public SubscriptionExpiredEventHandler(
         IAdminRepository adminRepository,
@@ -28,7 +31,10 @@ public sealed class SubscriptionExpiredEventHandler : IDomainEventHandler<Subscr
         ILogger<SubscriptionExpiredEventHandler> logger,
         IVerifiedOriginEvaluator? verifiedOriginEvaluator = null,
         Core.Application.Abstractions.IAdminPermissionCache? permissionCache = null,
-        Core.Application.Caching.ITenantFeatureCacheInvalidator? featureCacheInvalidator = null
+        Core.Application.Caching.ITenantFeatureCacheInvalidator? featureCacheInvalidator = null,
+        ICacheService? cacheService = null,
+        INavigationCacheStampService? navCacheStampService = null,
+        IStaticNavigationCatalogInvalidator? staticCatalogInvalidator = null
     )
     {
         _adminRepository = adminRepository;
@@ -38,6 +44,9 @@ public sealed class SubscriptionExpiredEventHandler : IDomainEventHandler<Subscr
         _verifiedOriginEvaluator = verifiedOriginEvaluator;
         _permissionCache = permissionCache;
         _featureCacheInvalidator = featureCacheInvalidator;
+        _cacheService = cacheService;
+        _navCacheStampService = navCacheStampService;
+        _staticCatalogInvalidator = staticCatalogInvalidator;
     }
 
     public async Task Handle(
@@ -150,6 +159,14 @@ public sealed class SubscriptionExpiredEventHandler : IDomainEventHandler<Subscr
             foreach (var childId in descendantIds)
                 _featureCacheInvalidator?.InvalidateTenant(childId);
             _permissionCache?.InvalidateAll();
+            await SubscriptionCacheInvalidationHelper.InvalidateTenantSubscriptionCachesAsync(
+                @event.TenantId,
+                descendantIds,
+                _cacheService,
+                _navCacheStampService,
+                _staticCatalogInvalidator,
+                cancellationToken
+            );
             if (_verifiedOriginEvaluator is not null)
             {
                 await _verifiedOriginEvaluator.EvictTenantHierarchyAsync(

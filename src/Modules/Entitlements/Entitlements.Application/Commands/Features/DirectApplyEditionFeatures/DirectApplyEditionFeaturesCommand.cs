@@ -37,6 +37,6 @@ public sealed record DirectApplyEditionFeaturesCommand(
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate =>
-        ["Editions:", "EditionVersions:", "AuthorizedNavigation:"];
+        ["Editions:", "EditionVersions:", "Features:", "AuthorizedNavigation:"];
     public string RestrictableResource => "editions";
 }

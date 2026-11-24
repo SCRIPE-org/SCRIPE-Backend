@@ -115,20 +115,23 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
                 return AccountScopePolicyHelper.Forbidden(_l);
         }
 
-        group.NameEn = request.NameEn;
-        group.NameAr = request.NameAr;
-        group.DescriptionEn = request.DescriptionEn;
-        group.DescriptionAr = request.DescriptionAr;
-        group.IsActive = request.IsActive;
-
         // Process roles
+        List<Guid>? resolvedRoleIds = null;
         if (request.RoleIds != null)
         {
-            var roleIds = request
-                .RoleIds.Select(rid => _idEncryption.TryDecrypt(rid))
-                .Where(rid => rid.HasValue && rid.Value != Guid.Empty)
-                .Select(rid => rid!.Value)
-                .ToList();
+            if (
+                !EncryptedIdListResolver.TryResolveAll(
+                    request.RoleIds,
+                    _idEncryption,
+                    out var roleIds
+                )
+            )
+            {
+                return Error.Validation(
+                    ErrorCodes.InvalidId,
+                    _l["entity.invalidId", new { entity = _l.Entity("role") }]
+                );
+            }
 
             var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
                 _roleRepository,
@@ -142,19 +145,31 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
             if (roleValidation.IsFailure)
                 return roleValidation.Error;
 
-            _repo.Update(group);
-            group.AdvanceRowVersion();
-            await _repo.SetRolesAsync(group.Id, roleIds, ct);
+            resolvedRoleIds = roleIds;
         }
-        else
-        {
-            _repo.Update(group);
-            group.AdvanceRowVersion();
-        }
+
+        group.NameEn = request.NameEn;
+        group.NameAr = request.NameAr;
+        group.DescriptionEn = request.DescriptionEn;
+        group.DescriptionAr = request.DescriptionAr;
+        group.IsActive = request.IsActive;
 
         try
         {
-            await _unitOfWork.SaveChangesAsync(ct);
+            await _unitOfWork.ExecuteInTransactionAsync(
+                async txCt =>
+                {
+                    _repo.Update(group);
+                    group.AdvanceRowVersion();
+                    if (resolvedRoleIds != null)
+                    {
+                        await _repo.SetRolesAsync(group.Id, resolvedRoleIds, txCt);
+                    }
+
+                    await _unitOfWork.SaveChangesAsync(txCt);
+                },
+                ct
+            );
         }
         catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
         {

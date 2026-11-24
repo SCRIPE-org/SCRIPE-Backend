@@ -70,7 +70,7 @@ public sealed partial class CachingBehavior<TRequest, TResponse>
 
         if (
             request is IInvalidatesCache invalidator
-            && (result is not Result res || !res.IsReplay())
+            && (result is not Result res || (res.IsSuccess && !res.IsReplay()))
         )
         {
             await HandleInvalidation(invalidator, cancellationToken);
@@ -143,15 +143,18 @@ public sealed partial class CachingBehavior<TRequest, TResponse>
             baseResponse = await next();
         }
 
-        var expiration = cacheable.Expiration ?? DefaultExpiration;
-        var wrapper = new CacheWrapper<TResponse> { Value = baseResponse };
-        await _cache.SetAsync(cacheKey, wrapper, expiration, cancellationToken);
+        if (baseResponse is not Result resultResponse || resultResponse.IsSuccess)
+        {
+            var expiration = cacheable.Expiration ?? DefaultExpiration;
+            var wrapper = new CacheWrapper<TResponse> { Value = baseResponse };
+            await _cache.SetAsync(cacheKey, wrapper, expiration, cancellationToken);
 
-        _logger.LogDebug(
-            "Cached response for key: {CacheKey} with expiration: {Expiration}",
-            cacheKey,
-            expiration
-        );
+            _logger.LogDebug(
+                "Cached response for key: {CacheKey} with expiration: {Expiration}",
+                cacheKey,
+                expiration
+            );
+        }
 
         return postProcessor is not null
             ? postProcessor.ApplyPostCache(request, baseResponse)
@@ -271,6 +274,9 @@ public sealed partial class CachingBehavior<TRequest, TResponse>
                 || prefix.StartsWith("EditionVersions:", StringComparison.OrdinalIgnoreCase)
                 || prefix.StartsWith("Features:", StringComparison.OrdinalIgnoreCase)
                 || prefix.StartsWith("Tenant:", StringComparison.OrdinalIgnoreCase)
+                || prefix.StartsWith("UserGroup:", StringComparison.OrdinalIgnoreCase)
+                || prefix.StartsWith("Admin:", StringComparison.OrdinalIgnoreCase)
+                || prefix.StartsWith("Subscriptions:", StringComparison.OrdinalIgnoreCase)
             )
             {
                 return true;

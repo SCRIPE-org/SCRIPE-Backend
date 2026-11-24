@@ -59,9 +59,20 @@ public sealed class RemoveRoleFromAdminCommandHandler
     {
         var adminId = _idEncryption.TryDecrypt(request.AdminId);
         var roleId = _idEncryption.TryDecrypt(request.RoleId);
-        Guid? tenantId = string.IsNullOrEmpty(request.TenantId)
-            ? null
-            : _idEncryption.TryDecrypt(request.TenantId);
+        Guid? tenantId = null;
+        if (!string.IsNullOrEmpty(request.TenantId))
+        {
+            var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
+            if (!decryptedTenantId.HasValue || decryptedTenantId.Value == Guid.Empty)
+            {
+                return Error.Validation(
+                    ErrorCodes.InvalidId,
+                    _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+                );
+            }
+
+            tenantId = decryptedTenantId.Value;
+        }
 
         if (!adminId.HasValue || !roleId.HasValue)
             return Error.NotFound(

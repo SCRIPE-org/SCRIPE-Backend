@@ -26,6 +26,9 @@ public sealed partial class SubscriptionChangedEventHandler : IDomainEventHandle
     private readonly ILogger<SubscriptionChangedEventHandler> _logger;
     private readonly IVerifiedOriginEvaluator? _verifiedOriginEvaluator;
     private readonly Core.Application.Abstractions.IPermissionCatalogCache? _permissionCatalog;
+    private readonly ICacheService? _cacheService;
+    private readonly INavigationCacheStampService? _navCacheStampService;
+    private readonly IStaticNavigationCatalogInvalidator? _staticCatalogInvalidator;
 
     public SubscriptionChangedEventHandler(
         ITenantPermissionManager tenantPermissionManager,
@@ -36,7 +39,10 @@ public sealed partial class SubscriptionChangedEventHandler : IDomainEventHandle
         IAdminPermissionCache permissionCache,
         ILogger<SubscriptionChangedEventHandler> logger,
         IVerifiedOriginEvaluator? verifiedOriginEvaluator = null,
-        Core.Application.Abstractions.IPermissionCatalogCache? permissionCatalog = null
+        Core.Application.Abstractions.IPermissionCatalogCache? permissionCatalog = null,
+        ICacheService? cacheService = null,
+        INavigationCacheStampService? navCacheStampService = null,
+        IStaticNavigationCatalogInvalidator? staticCatalogInvalidator = null
     )
     {
         _tenantPermissionManager = tenantPermissionManager;
@@ -48,6 +54,9 @@ public sealed partial class SubscriptionChangedEventHandler : IDomainEventHandle
         _logger = logger;
         _verifiedOriginEvaluator = verifiedOriginEvaluator;
         _permissionCatalog = permissionCatalog;
+        _cacheService = cacheService;
+        _navCacheStampService = navCacheStampService;
+        _staticCatalogInvalidator = staticCatalogInvalidator;
     }
 
     public async Task Handle(
@@ -142,8 +151,16 @@ public sealed partial class SubscriptionChangedEventHandler : IDomainEventHandle
                 // Also clear super admin role permissions
                 await SyncSuperAdminRolePermissionsAsync(@event.TenantId, cancellationToken);
 
-                // H-11: Invalidate admin permission cache so admins reload on next request
+                // H-11: Invalidate admin permission cache, role/tenant caches, and navigation stamps.
                 _permissionCache.InvalidateAll();
+                await SubscriptionCacheInvalidationHelper.InvalidateTenantSubscriptionCachesAsync(
+                    @event.TenantId,
+                    descendantIds: null,
+                    _cacheService,
+                    _navCacheStampService,
+                    _staticCatalogInvalidator,
+                    cancellationToken
+                );
                 if (_verifiedOriginEvaluator is not null)
                 {
                     await _verifiedOriginEvaluator.EvictTenantDomainsAsync(
@@ -245,8 +262,16 @@ public sealed partial class SubscriptionChangedEventHandler : IDomainEventHandle
             // Auto-sync super admin role permissions
             await SyncSuperAdminRolePermissionsAsync(@event.TenantId, cancellationToken);
 
-            // H-11: Invalidate admin permission cache so admins reload updated permissions
+            // H-11: Invalidate admin permission cache, role/tenant caches, and navigation stamps.
             _permissionCache.InvalidateAll();
+            await SubscriptionCacheInvalidationHelper.InvalidateTenantSubscriptionCachesAsync(
+                @event.TenantId,
+                descendantIds: null,
+                _cacheService,
+                _navCacheStampService,
+                _staticCatalogInvalidator,
+                cancellationToken
+            );
             if (_verifiedOriginEvaluator is not null)
             {
                 await _verifiedOriginEvaluator.EvictTenantDomainsAsync(

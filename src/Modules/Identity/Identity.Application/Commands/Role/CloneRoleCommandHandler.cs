@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -186,7 +185,7 @@ public sealed partial class CloneRoleCommandHandler
             }
         }
 
-        // 4. Create new role
+        // 4. Create new role + permissions + workspace entry policies atomically inside transaction.
         var newRole = new Identity.Domain.Entities.Role
         {
             Id = Guid.NewGuid(),
@@ -208,84 +207,49 @@ public sealed partial class CloneRoleCommandHandler
             CreatedAt = DateTime.UtcNow,
         };
 
-        await _roleRepository.AddAsync(newRole, ct);
+        var clonedPermissions = BuildClonedRolePermissions(
+            newRole.Id,
+            sourceRolePermissions,
+            isSystemProtected
+        );
 
-        // 5. Copy permissions with caller-bounded ScopeOverride and additive RestrictedFieldsJson
-        if (sourceRolePermissions.Count > 0)
+        async Task<Result<Guid>> PersistCloneAsync(CancellationToken cancellationToken)
         {
-            var rolePermissions = sourceRolePermissions.Select(rp =>
+            await _roleRepository.AddAsync(newRole, cancellationToken);
+            if (clonedPermissions.Count > 0)
             {
-                var permCode = $"{rp.Permission!.Resource}.{rp.Permission!.Action}";
-                var scopeOverride = rp.ScopeOverride;
-                if (!isSystemProtected)
-                {
-                    if (
-                        !string.IsNullOrWhiteSpace(scopeOverride)
-                        && AccountScopePolicyHelper.ScopeRank(scopeOverride) >= 3
-                    )
-                    {
-                        scopeOverride = "own_tenant";
-                    }
-                    if (_currentUser.PermissionScopes.TryGetValue(permCode, out var callerScope))
-                    {
-                        if (
-                            string.IsNullOrWhiteSpace(scopeOverride)
-                            || AccountScopePolicyHelper.ScopeRank(scopeOverride)
-                                > AccountScopePolicyHelper.ScopeRank(callerScope)
-                        )
-                        {
-                            scopeOverride = callerScope;
-                        }
-                    }
-                }
-
-                var mergedRestrictions = AccountScopePolicyHelper.ParseStringListJson(
-                    rp.RestrictedFieldsJson
+                await _roleRepository.AddPermissionsDirectAsync(
+                    clonedPermissions,
+                    cancellationToken
                 );
-                if (!isSystemProtected)
-                {
-                    var callerRestricted = _currentUser
-                        .RestrictedFields.Where(kv =>
-                            string.Equals(
-                                kv.Key,
-                                rp.Permission.Resource,
-                                StringComparison.OrdinalIgnoreCase
-                            )
-                        )
-                        .SelectMany(kv => kv.Value);
-                    mergedRestrictions = mergedRestrictions
-                        .Concat(callerRestricted)
-                        .Distinct(StringComparer.OrdinalIgnoreCase)
-                        .ToList();
-                }
+            }
 
-                return new RolePermission
-                {
-                    Id = Guid.NewGuid(),
-                    RoleId = newRole.Id,
-                    PermissionId = rp.PermissionId,
-                    ScopeOverride = scopeOverride,
-                    RestrictedFieldsJson =
-                        mergedRestrictions.Count > 0
-                            ? JsonSerializer.Serialize(mergedRestrictions)
-                            : null,
-                    IsActive = true,
-                };
-            });
+            await CloneWorkspaceEntryPoliciesAsync(
+                sourceRole,
+                newRole,
+                clonedPermissionCodes,
+                cancellationToken
+            );
 
-            await _roleRepository.AddPermissionsDirectAsync(rolePermissions, ct);
+            if (_unitOfWork is not null)
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            return newRole.Id;
         }
 
-        await CloneWorkspaceEntryPoliciesAsync(sourceRole, newRole, clonedPermissionCodes, ct);
+        var txResult =
+            _unitOfWork is not null
+                ? await _unitOfWork.ExecuteInTransactionAsync<Result<Guid>>(PersistCloneAsync, ct)
+                : await PersistCloneAsync(ct);
 
-        if (_unitOfWork is not null)
-            await _unitOfWork.SaveChangesAsync(ct);
+        if (txResult.IsFailure)
+            return txResult;
 
         if (_quotaService != null && newRole.TenantId.HasValue)
         {
-            await _quotaService.OnResourceCreatedAsync(newRole.TenantId.Value, "roles", ct);
+            await _quotaService.OnResourceCreatedAsync(newRole.TenantId.Value, "role", ct);
         }
 
-        return newRole.Id;
+        return txResult;
     }
 }
