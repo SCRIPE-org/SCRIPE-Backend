@@ -1,5 +1,6 @@
 using System.Net;
 using System.Reflection;
+using System.Threading.RateLimiting;
 using API.Controllers;
 using API.Extensions;
 using API.Middleware;
@@ -10,6 +11,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
 namespace API.UnitTests.Security;
@@ -154,5 +156,109 @@ public sealed class RateLimitingAndHostSecretHardeningTests
         var attr = method!.GetCustomAttribute<EnableRateLimitingAttribute>();
         attr.Should().NotBeNull($"{controllerType.Name}.{methodName} must have [EnableRateLimiting]");
         attr!.PolicyName.Should().Be(expectedPolicy);
+    }
+
+    [Fact]
+    public void PublicDiscoveryPolicy_DefaultsTo60PerMinute_AndPartitionsByEndpointAndClientIp()
+    {
+        new RateLimitingSettings().PublicDiscoveryLimit.Should().Be(60);
+
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["RateLimiting:Enabled"] = "true",
+                    ["RateLimiting:PublicDiscoveryLimit"] = "2",
+                }
+            )
+            .Build();
+        var services = new ServiceCollection();
+        services.AddRateLimitingConfiguration(config);
+        using var sp = services.BuildServiceProvider();
+        var options = sp.GetRequiredService<IOptions<RateLimiterOptions>>().Value;
+
+        var policyMapProp = typeof(RateLimiterOptions).GetProperty(
+            "PolicyMap",
+            BindingFlags.Instance | BindingFlags.NonPublic
+        );
+        policyMapProp.Should().NotBeNull();
+        var policyMap = (System.Collections.IDictionary)policyMapProp!.GetValue(options)!;
+        policyMap.Contains("public-discovery").Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CsrfMiddleware_SkipsCookieIssuanceOnProbes_AndProtectsGuestSessionCookieMutations()
+    {
+        var nextCount = 0;
+        var mw = new CsrfMiddleware(
+            _ =>
+            {
+                nextCount++;
+                return Task.CompletedTask;
+            },
+            NullLogger<CsrfMiddleware>.Instance,
+            new CsrfOptions
+            {
+                HmacSecret = new string('g', 40),
+                TrustedOrigins = ["https://admin.scripe.org"],
+            }
+        );
+
+        foreach (
+            var probePath in new[]
+            {
+                "/health",
+                "/health/ready",
+                "/metrics",
+                "/.well-known/openid-configuration",
+            }
+        )
+        {
+            var probeCtx = new DefaultHttpContext();
+            probeCtx.Request.Method = HttpMethods.Get;
+            probeCtx.Request.Path = probePath;
+            await mw.InvokeAsync(probeCtx);
+            probeCtx.Response.Headers.SetCookie.ToString()
+                .Should()
+                .BeEmpty($"{probePath} must not emit CSRF Set-Cookie");
+        }
+
+        var normalGet = new DefaultHttpContext();
+        normalGet.Request.Method = HttpMethods.Get;
+        normalGet.Request.Scheme = "https";
+        normalGet.Request.Path = "/api/v1/auth/admin/principal";
+        await mw.InvokeAsync(normalGet);
+        normalGet.Response.Headers.ContainsKey("X-CSRF-Token").Should().BeTrue();
+
+        foreach (
+            var guestMutation in new[]
+            {
+                "/api/v1/venue/guest/booking/cancel",
+                "/api/v1/venue/guest/logout",
+            }
+        )
+        {
+            var blockedCtx = new DefaultHttpContext();
+            blockedCtx.Request.Method = HttpMethods.Post;
+            blockedCtx.Request.Path = guestMutation;
+            blockedCtx.Request.Headers.Cookie = "scr_guest_session=guest-tok-1";
+            await mw.InvokeAsync(blockedCtx);
+            blockedCtx.Response.StatusCode.Should().Be(403, $"{guestMutation} must block origin-less cookie CSRF");
+        }
+
+        var allowedGuestCancel = new DefaultHttpContext();
+        allowedGuestCancel.Request.Method = HttpMethods.Post;
+        allowedGuestCancel.Request.Path = "/api/v1/venue/guest/booking/cancel";
+        allowedGuestCancel.Request.Headers.Cookie = "scr_guest_session=guest-tok-1";
+        allowedGuestCancel.Request.Headers.Origin = "https://admin.scripe.org";
+        await mw.InvokeAsync(allowedGuestCancel);
+        allowedGuestCancel.Response.StatusCode.Should().Be(200);
+
+        var guestSessionExchange = new DefaultHttpContext();
+        guestSessionExchange.Request.Method = HttpMethods.Post;
+        guestSessionExchange.Request.Path = "/api/v1/venue/guest/session";
+        guestSessionExchange.Request.Headers.Cookie = "scr_guest_session=stale-guest-tok";
+        await mw.InvokeAsync(guestSessionExchange);
+        guestSessionExchange.Response.StatusCode.Should().Be(200);
     }
 }

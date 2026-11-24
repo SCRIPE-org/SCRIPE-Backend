@@ -144,5 +144,30 @@ public static partial class RateLimitingConfiguration
                 );
             }
         );
+
+        options.AddPolicy(
+            "public-discovery",
+            context =>
+            {
+                var clientIp = ResolveClientIp(context);
+                var endpointKey = (context.Request.Path.Value ?? "unknown")
+                    .TrimEnd('/')
+                    .ToLowerInvariant();
+                var permitLimit =
+                    settings.PublicDiscoveryLimit > 0 ? settings.PublicDiscoveryLimit : 60;
+
+                return RateLimitPartition.GetSlidingWindowLimiter(
+                    $"public-discovery:{endpointKey}:{clientIp}",
+                    _ => new SlidingWindowRateLimiterOptions
+                    {
+                        PermitLimit = permitLimit,
+                        Window = TimeSpan.FromMinutes(1),
+                        SegmentsPerWindow = 6,
+                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                        QueueLimit = 0,
+                    }
+                );
+            }
+        );
     }
 }

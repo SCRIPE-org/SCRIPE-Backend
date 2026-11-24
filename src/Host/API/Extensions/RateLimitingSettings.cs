@@ -55,4 +55,7 @@ public class RateLimitingSettings
 
     /// <summary>Token refresh / logout limit: max requests per minute per IP.</summary>
     public int TokenRefreshLimit { get; set; } = 20;
+
+    /// <summary>Public pre-auth discovery limit: max branding/OIDC-provider lookups per minute per IP.</summary>
+    public int PublicDiscoveryLimit { get; set; } = 60;
 }

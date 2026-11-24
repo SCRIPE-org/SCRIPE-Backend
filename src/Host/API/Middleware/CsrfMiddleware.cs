@@ -43,7 +43,10 @@ public sealed partial class CsrfMiddleware
         var method = context.Request.Method;
         var path = context.Request.Path.Value ?? string.Empty;
 
-        IssueSignedCsrfToken(context);
+        if (!ShouldSkipCsrfTokenIssuance(path))
+        {
+            IssueSignedCsrfToken(context);
+        }
 
         if (
             HttpMethods.IsGet(method)
@@ -225,65 +228,5 @@ public sealed partial class CsrfMiddleware
         }
 
         await _next(context);
-    }
-
-    private Task<bool> IsOriginTrustedAsync(HttpContext context, string origin) =>
-        API.Security.CorsOriginValidator.IsOriginOrVerifiedDomainAllowedAsync(
-            origin,
-            _options.TrustedOrigins,
-            _options.AllowDevelopmentLocalhostOrigins,
-            context.RequestServices,
-            context.RequestAborted
-        );
-
-    private static bool IsSameRequestAuthority(HttpContext context, string? origin)
-    {
-        if (string.IsNullOrWhiteSpace(origin) || !context.Request.Host.HasValue)
-            return false;
-
-        var requestOrigin = $"{context.Request.Scheme}://{context.Request.Host.Value}";
-        return string.Equals(
-            origin.TrimEnd('/'),
-            requestOrigin.TrimEnd('/'),
-            StringComparison.OrdinalIgnoreCase
-        );
-    }
-
-    private static bool IsCookieConsumingRequest(HttpContext context, string path)
-    {
-        if (
-            context.Items.TryGetValue(
-                CookieAuthMiddleware.CookieConsumedContextKey,
-                out var consumed
-            )
-            && consumed is true
-        )
-        {
-            return true;
-        }
-
-        var isCookieEndpoint =
-            path.EndsWith("/refresh", StringComparison.OrdinalIgnoreCase)
-            || path.EndsWith("/logout", StringComparison.OrdinalIgnoreCase)
-            || path.EndsWith("/stop-impersonation", StringComparison.OrdinalIgnoreCase);
-
-        if (!isCookieEndpoint || context.Request.Cookies.Count == 0)
-            return false;
-
-        foreach (var cookie in context.Request.Cookies)
-        {
-            if (
-                (
-                    cookie.Key.EndsWith("_refresh_token", StringComparison.OrdinalIgnoreCase)
-                    || cookie.Key.EndsWith(".oidc.session", StringComparison.OrdinalIgnoreCase)
-                )
-                && !string.IsNullOrEmpty(cookie.Value)
-            )
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }
