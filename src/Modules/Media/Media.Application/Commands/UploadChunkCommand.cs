@@ -91,30 +91,6 @@ public sealed class UploadChunkCommandHandler(
         [".pptx"] = "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     };
 
-    private static readonly Dictionary<string, byte[][]> MagicBytes = new(
-        StringComparer.OrdinalIgnoreCase
-    )
-    {
-        ["jpg"] = [new byte[] { 0xFF, 0xD8, 0xFF }],
-        ["jpeg"] = [new byte[] { 0xFF, 0xD8, 0xFF }],
-        ["png"] = [new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }],
-        ["gif"] =
-        [
-            new byte[] { 0x47, 0x49, 0x46, 0x38, 0x37, 0x61 },
-            new byte[] { 0x47, 0x49, 0x46, 0x38, 0x39, 0x61 },
-        ],
-        ["pdf"] = [new byte[] { 0x25, 0x50, 0x44, 0x46 }],
-        ["webp"] = [new byte[] { 0x52, 0x49, 0x46, 0x46 }],
-        ["ico"] = [new byte[] { 0x00, 0x00, 0x01, 0x00 }],
-        ["webm"] = [new byte[] { 0x1A, 0x45, 0xDF, 0xA3 }],
-        ["ogg"] = [new byte[] { 0x4F, 0x67, 0x67, 0x53 }],
-        ["docx"] = [new byte[] { 0x50, 0x4B, 0x03, 0x04 }],
-        ["xlsx"] = [new byte[] { 0x50, 0x4B, 0x03, 0x04 }],
-        ["pptx"] = [new byte[] { 0x50, 0x4B, 0x03, 0x04 }],
-        ["doc"] = [new byte[] { 0xD0, 0xCF, 0x11, 0xE0 }],
-        ["xls"] = [new byte[] { 0xD0, 0xCF, 0x11, 0xE0 }],
-    };
-
     public async Task<Result<UploadChunkResult>> Handle(
         UploadChunkCommand request,
         CancellationToken ct
@@ -465,106 +441,11 @@ public sealed class UploadChunkCommandHandler(
         }
     }
 
-    private static bool ValidateMagicBytes(Stream stream, string extension)
-    {
-        if (!MagicBytes.TryGetValue(extension, out var signatures))
-        {
-            return true;
-        }
+    private static bool ValidateMagicBytes(Stream stream, string extension) =>
+        Core.Application.Security.MediaUploadSecurityPolicy.ValidateMagicBytes(stream, extension);
 
-        var maxLen = signatures.Max(s => s.Length);
-        var header = new byte[maxLen];
-        var bytesRead = stream.Read(header, 0, maxLen);
-
-        return signatures.Any(sig =>
-            bytesRead >= sig.Length && sig.SequenceEqual(header.Take(sig.Length))
-        );
-    }
-
-    private static string SanitizeSvgContent(string svgContent)
-    {
-        var readerSettings = new XmlReaderSettings
-        {
-            DtdProcessing = DtdProcessing.Prohibit,
-            XmlResolver = null,
-        };
-        using var xmlReader = XmlReader.Create(new StringReader(svgContent), readerSettings);
-        var doc = XDocument.Load(xmlReader);
-
-        var dangerousElements = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "script",
-            "foreignObject",
-            "iframe",
-            "embed",
-            "object",
-            "applet",
-            "meta",
-            "link",
-            "base",
-            "set",
-            "animate",
-            "animateMotion",
-            "animateTransform",
-            "use",
-            "style",
-            "handler",
-            "listener",
-        };
-
-        doc.Descendants().Where(e => dangerousElements.Contains(e.Name.LocalName)).Remove();
-
-        foreach (var el in doc.Descendants())
-        {
-            var dangerousAttrs = el.Attributes()
-                .Where(a =>
-                {
-                    if (a.Name.LocalName.StartsWith("on", StringComparison.OrdinalIgnoreCase))
-                    {
-                        return true;
-                    }
-
-                    var normalized = new string(
-                        a.Value.Where(c => !char.IsWhiteSpace(c) && !char.IsControl(c)).ToArray()
-                    );
-
-                    if (
-                        normalized.StartsWith("javascript:", StringComparison.OrdinalIgnoreCase)
-                        || normalized.StartsWith("vbscript:", StringComparison.OrdinalIgnoreCase)
-                        || normalized.StartsWith("data:", StringComparison.OrdinalIgnoreCase)
-                    )
-                    {
-                        return true;
-                    }
-
-                    if (
-                        string.Equals(
-                            a.Name.LocalName,
-                            "attributeName",
-                            StringComparison.OrdinalIgnoreCase
-                        )
-                        && (
-                            normalized.StartsWith("on", StringComparison.OrdinalIgnoreCase)
-                            || normalized.Contains("href", StringComparison.OrdinalIgnoreCase)
-                            || string.Equals(normalized, "src", StringComparison.OrdinalIgnoreCase)
-                        )
-                    )
-                    {
-                        return true;
-                    }
-
-                    return false;
-                })
-                .ToList();
-
-            foreach (var attr in dangerousAttrs)
-            {
-                attr.Remove();
-            }
-        }
-
-        return doc.ToString();
-    }
+    private static string SanitizeSvgContent(string svgContent) =>
+        Core.Application.Security.MediaUploadSecurityPolicy.SanitizeSvgContent(svgContent);
 
     private static void TryDeleteDirectory(string path)
     {

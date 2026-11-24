@@ -76,7 +76,7 @@ public sealed class RecycleBinController : ControllerBase
     /// <param name="items">The list of soft-deleted items to restore.</param>
     /// <param name="ct">Request cancellation token.</param>
     /// <returns>An object containing the count of restored items.</returns>
-    [HttpPost("bulk-restore")]
+    [HttpPost("bulk-restore"), EnableRateLimiting("mutation-api")]
     [PermissionRequired("recycle_bin.restore")]
     public async Task<IActionResult> BulkRestoreItems(
         [FromBody] List<BulkRestoreItemRequest> items,

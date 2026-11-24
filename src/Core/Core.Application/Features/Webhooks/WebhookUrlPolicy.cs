@@ -76,10 +76,17 @@ public static class WebhookUrlPolicy
     /// </summary>
     private static bool IsAlwaysBlockedHost(string host)
     {
-        var unbracketed = host.Length > 1 && host[0] == '[' && host[^1] == ']' ? host[1..^1] : host;
+        var unbracketed = (
+            host.Length > 1 && host[0] == '[' && host[^1] == ']' ? host[1..^1] : host
+        ).TrimEnd('.');
 
-        if (AlwaysBlockedHosts.Contains(unbracketed))
+        if (
+            AlwaysBlockedHosts.Contains(unbracketed)
+            || unbracketed.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
+        )
+        {
             return true;
+        }
 
         return IPAddress.TryParse(unbracketed, out var ip)
             && (IPAddress.IsLoopback(ip) || PrivateNetworkIpPolicy.IsPrivateOrReservedIp(ip));

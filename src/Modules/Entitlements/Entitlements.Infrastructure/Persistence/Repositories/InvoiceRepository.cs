@@ -1,4 +1,5 @@
 ﻿using Core.Application.Abstractions;
+using Core.Application.Common;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -169,6 +170,7 @@ public class InvoiceRepository : IInvoiceRepository
         CancellationToken ct = default
     )
     {
+        PaginationBounds.Normalize(ref page, ref pageSize);
         // The global tenant filter applies here. Without it, omitting tenantId
         // left `!IsDeleted` as the only predicate and this returned every
         // tenant's invoices to any caller holding `invoices.view`.

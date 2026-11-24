@@ -65,7 +65,7 @@ public sealed partial class EmailsController : ControllerBase
     /// </summary>
     /// <param name="command">The bulk email send payload.</param>
     /// <returns>The queued email identifiers and confirmation message.</returns>
-    [HttpPost("send-bulk")]
+    [HttpPost("send-bulk"), EnableRateLimiting("export-heavy")]
     [PermissionRequired("emails.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

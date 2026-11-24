@@ -108,9 +108,11 @@ public sealed partial class MessageTemplatesController
 
             return Ok(new { subject = rendered.Subject, body = rendered.Body });
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return this.BadRequestError($"Template rendering error: {ex.Message}");
+            return this.BadRequestError(
+                "Template rendering failed. Verify template syntax and sample variables."
+            );
         }
     }
 }

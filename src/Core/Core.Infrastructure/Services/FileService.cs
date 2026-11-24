@@ -627,141 +627,16 @@ public sealed class FileService : IFileService
     }
 
     /// <summary>
-    /// Strips dangerous elements and event-handler attributes from SVG content.
-    /// Prevents stored XSS when SVG files are served.
-    /// </summary>
-    public static string SanitizeSvgContent(string svgContent)
-    {
-        var readerSettings = new XmlReaderSettings
-        {
-            DtdProcessing = DtdProcessing.Prohibit,
-            XmlResolver = null,
-        };
-        using var xmlReader = XmlReader.Create(new StringReader(svgContent), readerSettings);
-        var doc = XDocument.Load(xmlReader);
-
-        var dangerousElements = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "script",
-            "foreignObject",
-            "iframe",
-            "embed",
-            "object",
-            "applet",
-            "meta",
-            "link",
-            "base",
-            "set",
-            "animate",
-            "animateMotion",
-            "animateTransform",
-            "use",
-            "style",
-            "handler",
-            "listener",
-        };
-
-        // Remove dangerous elements (including SMIL animation, external <use>, and <style>)
-        doc.Descendants().Where(e => dangerousElements.Contains(e.Name.LocalName)).Remove();
-
-        // Remove event-handler attributes (on*) and obfuscated dangerous URI schemes
-        foreach (var el in doc.Descendants())
-        {
-            var dangerousAttrs = el.Attributes()
-                .Where(a =>
-                {
-                    if (a.Name.LocalName.StartsWith("on", StringComparison.OrdinalIgnoreCase))
-                        return true;
-
-                    var normalized = new string(
-                        a.Value.Where(c => !char.IsWhiteSpace(c) && !char.IsControl(c)).ToArray()
-                    );
-
-                    if (
-                        normalized.StartsWith("javascript:", StringComparison.OrdinalIgnoreCase)
-                        || normalized.StartsWith("vbscript:", StringComparison.OrdinalIgnoreCase)
-                        || normalized.StartsWith("data:", StringComparison.OrdinalIgnoreCase)
-                    )
-                    {
-                        return true;
-                    }
-
-                    if (
-                        string.Equals(
-                            a.Name.LocalName,
-                            "attributeName",
-                            StringComparison.OrdinalIgnoreCase
-                        )
-                        && (
-                            normalized.StartsWith("on", StringComparison.OrdinalIgnoreCase)
-                            || normalized.Contains("href", StringComparison.OrdinalIgnoreCase)
-                            || string.Equals(normalized, "src", StringComparison.OrdinalIgnoreCase)
-                        )
-                    )
-                    {
-                        return true;
-                    }
-
-                    return false;
-                })
-                .ToList();
-            foreach (var attr in dangerousAttrs)
-                attr.Remove();
-        }
-
-        return doc.ToString();
-    }
-
-    // ═══════════════════════════════════════════════════════════════
-    // S0.12: Magic-Byte File Validation
-    // ═══════════════════════════════════════════════════════════════
-
     /// <summary>
-    /// File signature (magic bytes) for common file types.
-    /// Validates that file content matches the declared extension.
+    /// Strips dangerous elements, attributes, and inline style vectors from SVG content.
+    /// Delegates to <see cref="Core.Application.Security.MediaUploadSecurityPolicy"/>.
     /// </summary>
-    private static readonly Dictionary<string, byte[][]> MagicBytes = new(
-        StringComparer.OrdinalIgnoreCase
-    )
-    {
-        { "jpg", new[] { new byte[] { 0xFF, 0xD8, 0xFF } } },
-        { "jpeg", new[] { new byte[] { 0xFF, 0xD8, 0xFF } } },
-        { "png", new[] { new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A } } },
-        {
-            "gif",
-            new[]
-            {
-                new byte[] { 0x47, 0x49, 0x46, 0x38, 0x37, 0x61 },
-                new byte[] { 0x47, 0x49, 0x46, 0x38, 0x39, 0x61 },
-            }
-        },
-        { "pdf", new[] { new byte[] { 0x25, 0x50, 0x44, 0x46 } } },
-        { "webp", new[] { new byte[] { 0x52, 0x49, 0x46, 0x46 } } },
-        { "ico", new[] { new byte[] { 0x00, 0x00, 0x01, 0x00 } } },
-        { "webm", new[] { new byte[] { 0x1A, 0x45, 0xDF, 0xA3 } } },
-        { "ogg", new[] { new byte[] { 0x4F, 0x67, 0x67, 0x53 } } },
-        { "docx", new[] { new byte[] { 0x50, 0x4B, 0x03, 0x04 } } },
-        { "xlsx", new[] { new byte[] { 0x50, 0x4B, 0x03, 0x04 } } },
-        { "pptx", new[] { new byte[] { 0x50, 0x4B, 0x03, 0x04 } } },
-        { "doc", new[] { new byte[] { 0xD0, 0xCF, 0x11, 0xE0 } } },
-        { "xls", new[] { new byte[] { 0xD0, 0xCF, 0x11, 0xE0 } } },
-    };
+    public static string SanitizeSvgContent(string svgContent) =>
+        Core.Application.Security.MediaUploadSecurityPolicy.SanitizeSvgContent(svgContent);
 
     /// <summary>
     /// Validates that the file's actual bytes match the declared extension.
-    /// Returns true if extension has no known signature or if bytes match.
     /// </summary>
-    private static bool ValidateMagicBytes(Stream stream, string extension)
-    {
-        if (!MagicBytes.TryGetValue(extension, out var signatures))
-            return true; // Unknown extension — skip validation (SVG, DOC, etc. are text-based)
-
-        var maxLen = signatures.Max(s => s.Length);
-        var header = new byte[maxLen];
-        var bytesRead = stream.Read(header, 0, maxLen);
-
-        return signatures.Any(sig =>
-            bytesRead >= sig.Length && sig.SequenceEqual(header.Take(sig.Length))
-        );
-    }
+    private static bool ValidateMagicBytes(Stream stream, string extension) =>
+        Core.Application.Security.MediaUploadSecurityPolicy.ValidateMagicBytes(stream, extension);
 }

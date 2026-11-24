@@ -22,6 +22,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/custom-fields")]
 [BelongsToModule("CustomFields")]
+[API.Filters.Resource("custom-fields")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
@@ -221,7 +222,7 @@ public class CustomFieldsController : ControllerBase
     /// file response in this product receives field-level security from it.
     /// </para>
     /// </summary>
-    [HttpGet("export")]
+    [HttpGet("export"), EnableRateLimiting("export-heavy")]
     [PermissionRequired("custom-fields.export")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
@@ -230,6 +231,7 @@ public class CustomFieldsController : ControllerBase
         CancellationToken ct = default
     )
     {
+        HttpContext.Items[Core.Application.DataExchange.FieldLevelSecurityKeys.SelfEnforced] = true;
         var result = await _mediator.Send(new ExportCustomFieldDefinitionsQuery(entityTypeKey), ct);
 
         return result.IsSuccess
@@ -315,7 +317,7 @@ public class CustomFieldsController : ControllerBase
     /// the stable <c>CUSTOM_FIELDS_SCHEMA_PORTABILITY_TEMPORARILY_DISABLED</c> conflict (HTTP 409)
     /// until the scope-safe v2 dry-run/apply contract replaces it.
     /// </summary>
-    [HttpGet("schema")]
+    [HttpGet("schema"), EnableRateLimiting("export-heavy")]
     [PermissionRequired("custom-fields.export")]
     [ProducesResponseType(typeof(SchemaBundle), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
@@ -345,7 +347,7 @@ public class CustomFieldsController : ControllerBase
     /// semantics, so a caller needs both.
     /// </para>
     /// </summary>
-    [HttpPost("schema/import")]
+    [HttpPost("schema/import"), EnableRateLimiting("export-heavy")]
     [PermissionRequired("custom-field-groups.create")]
     [PermissionRequired("custom-fields.create")]
     [ProducesResponseType(typeof(ImportSchemaBundleResult), StatusCodes.Status200OK)]

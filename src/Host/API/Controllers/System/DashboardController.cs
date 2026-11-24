@@ -164,7 +164,7 @@ public sealed class DashboardController : ControllerBase
     /// <param name="dateTo">Optional UTC end date filter.</param>
     /// <param name="ct">Request cancellation token.</param>
     /// <returns>The generated overview export file.</returns>
-    [HttpGet("export/overview")]
+    [HttpGet("export/overview"), EnableRateLimiting("export-heavy")]
     [PermissionRequired("dashboard.view")]
     [PermissionRequired("audit.export")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -196,7 +196,7 @@ public sealed class DashboardController : ControllerBase
     /// <param name="dateTo">Optional UTC end date filter.</param>
     /// <param name="ct">Request cancellation token.</param>
     /// <returns>The generated analytics export file.</returns>
-    [HttpGet("export/analytics")]
+    [HttpGet("export/analytics"), EnableRateLimiting("export-heavy")]
     [PermissionRequired("dashboard.view")]
     [PermissionRequired("audit.export")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -228,7 +228,7 @@ public sealed class DashboardController : ControllerBase
     /// <param name="dateTo">Optional UTC end date filter.</param>
     /// <param name="ct">Request cancellation token.</param>
     /// <returns>The generated security export file.</returns>
-    [HttpGet("export/security")]
+    [HttpGet("export/security"), EnableRateLimiting("export-heavy")]
     [PermissionRequired("security.view")]
     [PermissionRequired("audit.export")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]

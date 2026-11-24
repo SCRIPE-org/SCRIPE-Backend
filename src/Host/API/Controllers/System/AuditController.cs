@@ -145,6 +145,7 @@ public sealed class AuditController : ControllerBase
     /// <returns>The generated export file stream and metadata.</returns>
     [HttpGet("export")]
     [PermissionRequired("audit.export")]
+    [EnableRateLimiting("export-heavy")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]

@@ -65,6 +65,7 @@ public static class ServiceExtensions
             {
                 options.Filters.Add<API.Filters.RestrictedFieldsAuthorizationFilter>();
                 options.Filters.Add<API.Filters.IdempotencyResultFilter>();
+                options.Filters.Add<API.Filters.PaginationNormalizationFilter>();
                 options.Filters.Add<Core.Infrastructure.Security.InternalServiceOnlyFilter>();
                 options.Conventions.Add(
                     new Microsoft.AspNetCore.Mvc.ApplicationModels.RouteTokenTransformerConvention(

@@ -4,6 +4,7 @@ using Core.Application.Features.Email.Commands;
 using global::Communication.Application.Commands;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -46,7 +47,7 @@ public sealed partial class EmailsController
     /// </summary>
     /// <param name="file">The uploaded image file.</param>
     /// <returns>An <see cref="UploadResult"/> containing the public image URL.</returns>
-    [HttpPost("upload-image")]
+    [HttpPost("upload-image"), EnableRateLimiting("mutation-api")]
     [PermissionRequired("emails.create")]
     [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(UploadResult), StatusCodes.Status200OK)]
@@ -76,7 +77,7 @@ public sealed partial class EmailsController
     /// </summary>
     /// <param name="file">The uploaded attachment file.</param>
     /// <returns>An <see cref="AttachmentResult"/> containing attachment metadata.</returns>
-    [HttpPost("upload-attachment")]
+    [HttpPost("upload-attachment"), EnableRateLimiting("mutation-api")]
     [PermissionRequired("emails.create")]
     [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(AttachmentResult), StatusCodes.Status200OK)]
