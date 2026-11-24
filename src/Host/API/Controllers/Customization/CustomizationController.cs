@@ -68,6 +68,7 @@ public sealed partial class CustomizationController : ControllerBase
     /// <returns>The public tenant branding with session-resolved asset URLs.</returns>
     [HttpGet("resolve")]
     [AllowAnonymous]
+    [EnableRateLimiting("public-discovery")]
     [ProducesResponseType(typeof(PublicTenantBrandingDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ResolveTenantByDomain(

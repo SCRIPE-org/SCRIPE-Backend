@@ -111,7 +111,32 @@ public sealed class VerifyTenantDomainCommandHandler
         if (domain == null || domain.TenantId != tenantId)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("domain"));
 
-        // Always execute live DNS verification via public DoH resolvers
+        // Auto-generated platform subdomains are system-managed and never subject to public DoH TXT checks.
+        if (string.Equals(domain.Type, "auto", StringComparison.OrdinalIgnoreCase))
+        {
+            return new TenantDomainResponse(
+                _idEncryption.Encrypt(domain.Id),
+                domain.Domain,
+                domain.Type,
+                domain.IsPrimary,
+                domain.IsVerified,
+                domain.VerificationToken,
+                domain.VerifiedAt,
+                domain.CreatedAt,
+                domain.RedirectTo,
+                domain.RedirectStatusCode
+            );
+        }
+
+        if (!domain.IsActive)
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Disabled domains cannot be verified."
+            );
+        }
+
+        // Always execute live DNS TXT ownership verification via public DoH resolvers
         var verificationResult = await _dnsVerifier.VerifyDomainAsync(
             domain.Domain,
             domain.VerificationToken ?? string.Empty,

@@ -118,8 +118,8 @@ public sealed class SetPrimaryDomainCommandHandler
             );
         }
 
-        // Only verified domains can be primary
-        if (!domain.IsVerified)
+        // Only active, verified domains can be primary
+        if (!domain.IsVerified || !domain.IsActive)
             return Error.Validation(ErrorCodes.ValidationFailed, _l["domain.onlyVerifiedPrimary"]);
 
         // Unset current primary

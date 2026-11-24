@@ -120,27 +120,71 @@ public class TenantDomain : AuditableEntity<Guid>, IConcurrencyAwareEntity
         "ns2",
     };
 
-    /// <summary>Validates RFC 1123 hostname format.</summary>
+    /// <summary>Non-routable, internal, or reserved top-level domains disallowed for tenant custom domains.</summary>
+    private static readonly IReadOnlySet<string> DisallowedTopLevelDomains = new HashSet<string>(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        "localhost",
+        "local",
+        "localdomain",
+        "internal",
+        "arpa",
+        "lan",
+        "invalid",
+        "test",
+        "example",
+    };
+
+    /// <summary>
+    /// Validates strict ASCII RFC 1123 public FQDN format, rejecting Unicode homographs,
+    /// IP literals, numeric-only TLDs, and internal/non-routable hostnames.
+    /// </summary>
     public static bool IsValidDomain(string domain)
     {
         if (string.IsNullOrWhiteSpace(domain) || domain.Length > 253)
+            return false;
+
+        if (System.Net.IPAddress.TryParse(domain, out _))
             return false;
 
         var labels = domain.Split('.');
         if (labels.Length < 2)
             return false;
 
+        var tld = labels[^1];
+        if (tld.Length < 2 || DisallowedTopLevelDomains.Contains(tld))
+            return false;
+
+        // Public DNS TLDs cannot be all-numeric (rejects IPv4-like strings such as 127.0.0.1).
+        var tldHasAsciiLetter = false;
         foreach (var label in labels)
         {
             if (string.IsNullOrEmpty(label) || label.Length > 63)
                 return false;
             if (label.StartsWith('-') || label.EndsWith('-'))
                 return false;
-            if (!label.All(c => char.IsLetterOrDigit(c) || c == '-'))
-                return false;
+
+            foreach (var c in label)
+            {
+                var isAsciiLower = c is >= 'a' and <= 'z';
+                var isAsciiUpper = c is >= 'A' and <= 'Z';
+                var isAsciiDigit = c is >= '0' and <= '9';
+                if (!isAsciiLower && !isAsciiUpper && !isAsciiDigit && c != '-')
+                    return false;
+            }
         }
 
-        return true;
+        foreach (var c in tld)
+        {
+            if ((c is >= 'a' and <= 'z') || (c is >= 'A' and <= 'Z'))
+            {
+                tldHasAsciiLetter = true;
+                break;
+            }
+        }
+
+        return tldHasAsciiLetter;
     }
 
     /// <summary>

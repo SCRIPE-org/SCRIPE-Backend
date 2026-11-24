@@ -65,8 +65,10 @@ public sealed class DynamicVerifiedCorsPolicyProvider : ICorsPolicyProvider
             .SetIsOriginAllowed(candidate =>
                 string.Equals(candidate, origin, StringComparison.OrdinalIgnoreCase)
             )
-            .SetPreflightMaxAge(basePolicy.PreflightMaxAge ?? TimeSpan.FromHours(1))
-            .AllowCredentials();
+            .SetPreflightMaxAge(basePolicy.PreflightMaxAge ?? TimeSpan.FromHours(1));
+
+        if (basePolicy.SupportsCredentials)
+            builder.AllowCredentials();
 
         if (basePolicy.AllowAnyHeader)
             builder.AllowAnyHeader();

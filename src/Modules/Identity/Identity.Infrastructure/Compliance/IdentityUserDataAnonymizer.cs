@@ -76,7 +76,8 @@ public class IdentityUserDataAnonymizer(
 
                 fieldsAnonymized += updated * 4;
 
-                // Anonymize IP addresses in refresh tokens owned by the home-tenant admin
+                // Anonymize IP addresses and revoke active refresh tokens owned by the home-tenant admin
+                var nowUtc = DateTime.UtcNow;
                 var ipUpdated = await context
                     .RefreshTokens.IgnoreQueryFilters()
                     .Where(t =>
@@ -85,12 +86,33 @@ public class IdentityUserDataAnonymizer(
                             !tenantId.HasValue
                             || (t.Admin != null && t.Admin.TenantId == tenantId.Value && !t.Admin.IsProtected)
                         )
-                        && t.IpAddress != null
-                        && !t.IpAddress.StartsWith("ANONYMIZED")
+                        && (
+                            (t.IpAddress != null && !t.IpAddress.StartsWith("ANONYMIZED"))
+                            || t.RevokedAt == null
+                        )
                     )
-                    .ExecuteUpdateAsync(s => s.SetProperty(t => t.IpAddress, "ANONYMIZED"), ct);
+                    .ExecuteUpdateAsync(
+                        s =>
+                            s.SetProperty(t => t.IpAddress, "ANONYMIZED")
+                                .SetProperty(t => t.RevokedAt, t => t.RevokedAt ?? nowUtc),
+                        ct
+                    );
 
                 fieldsAnonymized += ipUpdated;
+
+                // Remove linked ExternalLogins (which hold external IdP Email PII) within the verified tenant scope
+                var externalDeleted = await context
+                    .ExternalLogins.IgnoreQueryFilters()
+                    .Where(e =>
+                        e.AdminId == subjectId
+                        && (
+                            !tenantId.HasValue
+                            || (e.Admin != null && e.Admin.TenantId == tenantId.Value && !e.Admin.IsProtected)
+                        )
+                    )
+                    .ExecuteDeleteAsync(ct);
+
+                fieldsAnonymized += externalDeleted;
             }
             else
             {
@@ -112,6 +134,19 @@ public class IdentityUserDataAnonymizer(
                     );
 
                 fieldsAnonymized += updated * 4;
+
+                var userExternalDeleted = await context
+                    .ExternalLogins.IgnoreQueryFilters()
+                    .Where(e =>
+                        e.UserId == subjectId
+                        && (
+                            !tenantId.HasValue
+                            || (e.User != null && e.User.TenantId == tenantId.Value)
+                        )
+                    )
+                    .ExecuteDeleteAsync(ct);
+
+                fieldsAnonymized += userExternalDeleted;
             }
 
             logger.LogInformation(

@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Hosting;
 
 namespace Identity.Application.Queries.Tenant;
 
@@ -24,6 +25,7 @@ public sealed partial class ResolveTenantByDomainQueryHandler
     private readonly ISecurityPolicyService _securityPolicyService;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly IHostEnvironment? _hostEnvironment;
 
     /// <summary>
     /// Initializes a new instance of <see cref="ResolveTenantByDomainQueryHandler"/>.
@@ -34,7 +36,8 @@ public sealed partial class ResolveTenantByDomainQueryHandler
         ICustomizationRepository customizationRepo,
         ISecurityPolicyService securityPolicyService,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IHostEnvironment? hostEnvironment = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -43,6 +46,7 @@ public sealed partial class ResolveTenantByDomainQueryHandler
         _securityPolicyService = securityPolicyService;
         _idEncryption = idEncryption;
         _l = localizer;
+        _hostEnvironment = hostEnvironment;
     }
 
     /// <summary>
@@ -62,20 +66,29 @@ public sealed partial class ResolveTenantByDomainQueryHandler
             !string.IsNullOrWhiteSpace(request.DomainName)
             || !string.IsNullOrWhiteSpace(request.Code);
 
-        // Mode 1: Resolve by domain (production + *.localhost subdomain dev host)
+        // Mode 1: Resolve by domain (production + Development-only *.localhost subdomain)
         if (!string.IsNullOrWhiteSpace(request.DomainName))
         {
             var normalizedHost = request.DomainName.Trim();
             var colonIdx = normalizedHost.IndexOf(':');
             if (colonIdx > 0)
                 normalizedHost = normalizedHost[..colonIdx];
+            normalizedHost = normalizedHost.TrimEnd('.').ToLowerInvariant();
 
             var domainRecord = await _domainRepository.GetByDomainAsync(normalizedHost, ct);
-            if (domainRecord != null && domainRecord.IsVerified)
+            if (
+                domainRecord != null
+                && domainRecord.IsVerified
+                && domainRecord.IsActive
+                && !domainRecord.IsDeleted
+            )
             {
                 tenant = domainRecord.Tenant;
             }
-            else if (normalizedHost.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase))
+            else if (
+                _hostEnvironment?.IsDevelopment() == true
+                && normalizedHost.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
+            )
             {
                 var sub = normalizedHost[..^".localhost".Length];
                 if (!string.IsNullOrWhiteSpace(sub) && !sub.Contains('.'))
@@ -109,7 +122,7 @@ public sealed partial class ResolveTenantByDomainQueryHandler
             return await ReturnSystemDefaults(ct);
         }
 
-        // Determine tenant status for suspended/canceled tenants
+        // Determine tenant status for suspended/canceled tenants without leaking internal StatusReason
         string? status = null;
         string? statusReason = null;
         if (tenant.IsSuspended)
@@ -119,7 +132,6 @@ public sealed partial class ResolveTenantByDomainQueryHandler
                 == true
                     ? "canceled"
                     : "suspended";
-            statusReason = tenant.SuspensionReason;
         }
 
         var settings = tenant.Settings;

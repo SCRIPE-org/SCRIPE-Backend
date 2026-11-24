@@ -117,6 +117,28 @@ public sealed class RemoveTenantDomainCommandHandler
         if (domain.Type == "auto")
             return Error.Validation(ErrorCodes.ValidationFailed, _l["domain.cannotRemoveAuto"]);
 
+        if (domain.IsPrimary)
+        {
+            domain.IsPrimary = false;
+            var tenantDomains = await _domainRepo.GetByTenantIdAsync(tenantId, ct);
+            var fallbackAuto = tenantDomains.FirstOrDefault(d =>
+                d.Id != domain.Id
+                && !d.IsDeleted
+                && d.IsActive
+                && string.Equals(d.Type, "auto", StringComparison.OrdinalIgnoreCase)
+            );
+            if (fallbackAuto is not null)
+            {
+                var trackedAuto = await _domainRepo.GetByIdAsync(fallbackAuto.Id, ct: ct);
+                if (trackedAuto is not null)
+                {
+                    trackedAuto.IsPrimary = true;
+                    _domainRepo.Update(trackedAuto);
+                    trackedAuto.AdvanceRowVersion();
+                }
+            }
+        }
+
         _domainRepo.Delete(domain);
         await _unitOfWork.SaveChangesAsync(ct); // Persist delete to DB
         if (_verifiedOriginEvaluator is not null)

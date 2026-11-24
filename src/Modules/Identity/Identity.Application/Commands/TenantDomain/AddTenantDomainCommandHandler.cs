@@ -7,6 +7,7 @@ using Core.Application.Settings;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.TenantDomain;
@@ -31,6 +32,7 @@ public sealed partial class AddTenantDomainCommandHandler
     private readonly ILocalizer _l;
     private readonly TenancySettings _tenancySettings;
     private readonly IVerifiedOriginEvaluator? _verifiedOriginEvaluator;
+    private readonly IConfiguration? _configuration;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AddTenantDomainCommandHandler"/> class.
@@ -44,7 +46,8 @@ public sealed partial class AddTenantDomainCommandHandler
         ICurrentUser currentUser,
         ILocalizer l,
         IOptions<TenancySettings> tenancySettings,
-        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null
+        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null,
+        IConfiguration? configuration = null
     )
     {
         _tenantRepo = tenantRepo;
@@ -56,6 +59,7 @@ public sealed partial class AddTenantDomainCommandHandler
         _l = l;
         _tenancySettings = tenancySettings.Value;
         _verifiedOriginEvaluator = verifiedOriginEvaluator;
+        _configuration = configuration;
     }
 
     /// <summary>
@@ -109,6 +113,7 @@ public sealed partial class AddTenantDomainCommandHandler
             request.RedirectTo,
             request.RedirectStatusCode,
             domain,
+            tenantId,
             ct
         );
         if (redirectResult.IsFailure)
@@ -147,6 +152,7 @@ public sealed partial class AddTenantDomainCommandHandler
             existingDomain.Type = "custom";
             existingDomain.IsPrimary = false;
             existingDomain.IsVerified = false;
+            existingDomain.IsActive = true;
             existingDomain.VerifiedAt = null;
             existingDomain.VerificationToken = verificationToken;
             existingDomain.CreatedBy = _currentUser.Id != Guid.Empty ? _currentUser.Id : null;

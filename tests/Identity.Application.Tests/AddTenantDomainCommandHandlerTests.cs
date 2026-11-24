@@ -196,6 +196,19 @@ public sealed class AddTenantDomainCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldAllowRedirectDomain_With308PermanentRedirectByDefault()
     {
+        _domainRepo
+            .GetByDomainAsync("seif.com", Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantDomain
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = _tenantId,
+                    Domain = "seif.com",
+                    Type = "custom",
+                    IsActive = true,
+                }
+            );
+
         var result = await _handler.Handle(
             new AddTenantDomainCommand(
                 "encrypted-tenant-id",
@@ -225,6 +238,19 @@ public sealed class AddTenantDomainCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldSupportCustomRedirectStatusCode_Like301Or307()
     {
+        _domainRepo
+            .GetByDomainAsync("seif.com", Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantDomain
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = _tenantId,
+                    Domain = "seif.com",
+                    Type = "custom",
+                    IsActive = true,
+                }
+            );
+
         var result = await _handler.Handle(
             new AddTenantDomainCommand(
                 "encrypted-tenant-id",

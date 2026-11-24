@@ -128,11 +128,24 @@ public sealed class UpdateTenantDomainCommandHandler
                     _l["domain.invalidRedirectDomain"]
                 );
 
-            // Circular redirect guard
+            // Same-tenant ownership guard (prevents open and cross-tenant phishing redirects)
             var existingTarget = await _domainRepo.GetByDomainAsync(redirectTo, ct: ct);
             if (
-                existingTarget != null
-                && !string.IsNullOrWhiteSpace(existingTarget.RedirectTo)
+                existingTarget is null
+                || existingTarget.IsDeleted
+                || !existingTarget.IsActive
+                || existingTarget.TenantId != tenantId
+            )
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["domain.invalidRedirectDomain"]
+                );
+            }
+
+            // Circular redirect guard
+            if (
+                !string.IsNullOrWhiteSpace(existingTarget.RedirectTo)
                 && existingTarget.RedirectTo.Equals(
                     domain.Domain,
                     StringComparison.OrdinalIgnoreCase

@@ -54,6 +54,18 @@ public sealed class UpdateTenantDomainCommandHandlerTests
             IsVerified = true,
         };
         _domainRepo.GetByIdAsync(_domainId, ct: Arg.Any<CancellationToken>()).Returns(domain);
+        _domainRepo
+            .GetByDomainAsync("seif.com", Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantDomain
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = _tenantId,
+                    Domain = "seif.com",
+                    Type = "custom",
+                    IsActive = true,
+                }
+            );
 
         var result = await _handler.Handle(
             new UpdateTenantDomainCommand(
@@ -87,6 +99,18 @@ public sealed class UpdateTenantDomainCommandHandlerTests
             RedirectStatusCode = 308,
         };
         _domainRepo.GetByIdAsync(_domainId, ct: Arg.Any<CancellationToken>()).Returns(domain);
+        _domainRepo
+            .GetByDomainAsync("seif.com", Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantDomain
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = _tenantId,
+                    Domain = "seif.com",
+                    Type = "custom",
+                    IsActive = true,
+                }
+            );
 
         var result = await _handler.Handle(
             new UpdateTenantDomainCommand(
@@ -117,6 +141,18 @@ public sealed class UpdateTenantDomainCommandHandlerTests
             Type = "custom",
         };
         _domainRepo.GetByIdAsync(_domainId, ct: Arg.Any<CancellationToken>()).Returns(domain);
+        _domainRepo
+            .GetByDomainAsync("seif.com", Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantDomain
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = _tenantId,
+                    Domain = "seif.com",
+                    Type = "custom",
+                    IsActive = true,
+                }
+            );
 
         var result = await _handler.Handle(
             new UpdateTenantDomainCommand(
@@ -144,6 +180,18 @@ public sealed class UpdateTenantDomainCommandHandlerTests
             Type = "custom",
         };
         _domainRepo.GetByIdAsync(_domainId, ct: Arg.Any<CancellationToken>()).Returns(domain);
+        _domainRepo
+            .GetByDomainAsync("seif.com", Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantDomain
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = _tenantId,
+                    Domain = "seif.com",
+                    Type = "custom",
+                    IsActive = true,
+                }
+            );
 
         var result = await _handler.Handle(
             new UpdateTenantDomainCommand(
