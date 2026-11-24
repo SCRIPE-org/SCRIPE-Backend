@@ -3,7 +3,7 @@
 **Document Status:** Code-Verified Production Infrastructure & Edge Configuration Blueprint  
 **Owner:** `devops-release` (Architecture & DevOps Handoff) · Partnering with `@fed-architect` & `@sec-architect`  
 **Branch:** `feat/central-identity-federation`  
-**Related Docs:** [`CENTRAL_AUTH_DEPLOYMENT_GUIDE.md`](./CENTRAL_AUTH_DEPLOYMENT_GUIDE.md) · [`REAL_PROVIDER_INTEGRATION_RUNBOOK.md`](./REAL_PROVIDER_INTEGRATION_RUNBOOK.md) · [`CENTRAL_FEDERATION_ARCHITECTURE_ADR.md`](./CENTRAL_FEDERATION_ARCHITECTURE_ADR.md)
+**Related Docs:** [`CENTRAL_AUTH_DEPLOYMENT_GUIDE.md`](./CENTRAL_AUTH_DEPLOYMENT_GUIDE.md) · [`REAL_PROVIDER_INTEGRATION_RUNBOOK.md`](./REAL_PROVIDER_INTEGRATION_RUNBOOK.md) · [`CENTRAL_FEDERATION_ARCHITECTURE_ADR.md`](./CENTRAL_FEDERATION_ARCHITECTURE_ADR.md) · [`SECURITY_DEPLOYMENT_VERIFICATION.md`](../enterprise-assurance/SECURITY_DEPLOYMENT_VERIFICATION.md)
 
 ---
 
@@ -81,7 +81,7 @@ Apply in **Cloudflare Dashboard -> SSL/TLS**:
    - **Apply HSTS policy to subdomains (`includeSubDomains`):** `ON` *(after verifying `auth.scripe.org` and all active `*.scripe.org` hosts serve valid HTTPS)*
    - **Preload:** `ON` *(only once all subdomains are verified HTTPS permanently)*
    - **No-Sniff Header (`X-Content-Type-Options: nosniff`):** `ON`
-   - *Note:* `SCRIPE-Backend` enforces `UseHsts()` + security headers in `SecurityConfiguration.cs:45-104`, while `SCRIPE-Frontend/next.config.ts:55-66` omits `Strict-Transport-Security` (relying on Vercel/Cloudflare edge HSTS).
+   - *App-Layer Security Headers (`118982aab`, `ed2a07b3e`):* `SCRIPE-Backend` (`HostConfiguration.cs:92-102` + `SecurityConfiguration.cs:39-174`) sets `AddServerHeader = false`, 365-day HSTS (`IncludeSubDomains`), indexer-based headers (zero duplicates), `X-XSS-Protection: 0`, `Cross-Origin-Opener-Policy: same-origin`, endpoint-scoped SAML POST-binding CSP (`OnStarting`), post-`UseAuthorization()` Hangfire dashboard, and `PlatformAdminPolicy`-gated `/metrics`. `SCRIPE-Frontend` (`src/proxy.ts` + `src/core/config/security-headers.ts` + `next.config.ts`) sets `Strict-Transport-Security: max-age=31536000; includeSubDomains` outside dev, per-request nonce `Content-Security-Policy`, `Cross-Origin-Opener-Policy: same-origin-allow-popups`, `X-Frame-Options: DENY` (`SAMEORIGIN` strictly on `/studio-preview*` & `/dashboard-preview*`), and `productionBrowserSourceMaps: false`.
 
 ### 1.3 Cloudflare Origin Verification, Cache Bypass & WAF Rules (`api.scripe.org`)
 
@@ -238,7 +238,8 @@ WebAuthn__UserVerification=required
     - `__Host-scripe_refresh_token`: `HttpOnly; Secure; SameSite=Lax; Path=/` (value: `<admin|user>|<refreshToken>`; persistent 7d when `X-Scripe-Relay-Refresh-MaxAge > 0`, ephemeral session cookie when `0` / omitted)
 - **Rate Limiting (`RateLimitingConfiguration.cs` & `appsettings.Production.json:74-90`):**
   - `RateLimiting__Enabled=true` (enforced fail-closed outside Dev/Testing)
-  - `GlobalLimit=1000` (1m via `GlobalLimiter`), `PerIpLimit=200` (1m), `LoginLimit=10` (5m), **`RateLimiting__PasskeyAuthLimit=12`** (15m; aligned with `RateLimitingSettings` default `12` — each WebAuthn ceremony consumes 2 requests `begin` + `verify` and shares `"passkey-auth"` with Sudo, preventing false `429`s after 2 ceremonies), `PasswordResetLimit=5` (`PasswordResetWindowMinutes=15`), `TokenRefreshLimit=20` (1m), `MutationLimit=30` (1m), `ReadLimit=200` (1m), `PerUserLimit=100` (1m), `ExportHeavyLimit=5` (1m), `SignupLimit=3` (1h), `PhoneOtpSendLimit=3` (15m), `QrPollLimit=60` (1m).
+  - `GlobalLimit=1000` (1m via `GlobalLimiter`), `PerIpLimit=200` (1m), `LoginLimit=10` (5m), **`RateLimiting__PasskeyAuthLimit=12`** (15m; aligned with `RateLimitingSettings` default `12` — each WebAuthn ceremony consumes 2 requests `begin` + `verify` and shares `"passkey-auth"` with Sudo, preventing false `429`s after 2 ceremonies), **`RateLimiting__PublicDiscoveryLimit=60`** (1m per `(endpoint, ResolveClientIp)` on pre-auth `/customization/resolve` and `/oidc/providers/*`, `RateLimitingSettings.cs:60`, `330795b63`), `PasswordResetLimit=5` (`PasswordResetWindowMinutes=15`), `TokenRefreshLimit=20` (1m), `MutationLimit=30` (1m), `ReadLimit=200` (1m), `PerUserLimit=100` (1m), `ExportHeavyLimit=5` (1m), `SignupLimit=3` (1h), `PhoneOtpSendLimit=3` (15m), `QrPollLimit=60` (1m).
+  - Infrastructure probes (`/health*`, `/metrics`, `/.well-known/*`) skip `__Host-XSRF-TOKEN` issuance (`CsrfMiddleware.CookieRoutes.cs`, `330795b63`), while `/api/*`, `/connect/*`, `/oidc/*`, and `/plugin-api/*` emit `Cache-Control: no-store, no-cache` + `Pragma: no-cache` (`CacheHeadersMiddleware.cs`, `950fca865`/`0085f65df`).
 
 #### F. Mandatory Infrastructure, Crypto & Certificate Secrets (Railway Secret Store Only)
 ```dotenv
@@ -290,6 +291,9 @@ NEXT_PUBLIC_APP_URL=https://admin.scripe.org
 NEXT_PUBLIC_AUTH_URL=https://auth.scripe.org
 NEXT_PUBLIC_APP_NAME=SCRIPE
 NEXT_PUBLIC_File_URL=https://media.scripe.org
+# Explicit opt-in telemetry & devtools locks (both default false in prod per 2887eb0cb & env.ts:32):
+NEXT_PUBLIC_ENABLE_VERCEL_ANALYTICS=false
+NEXT_PUBLIC_ENABLE_DEVTOOLS=false
 # Optional comma-separated extra HTTPS redirect origins beyond DB-verified TenantDomains:
 # NEXT_PUBLIC_ALLOWED_REDIRECT_ORIGINS=
 
@@ -320,8 +324,13 @@ curl -i -sS https://<RAILWAY_SERVICE_DOMAIN>.up.railway.app/.well-known/openid-c
 # Expected: HTTP/2 403 {"error":"forbidden","message":"Origin verification required."}
 
 # Public readiness probe through Cloudflare (and directly on Railway) MUST return 200 Healthy
+# Expected: no `server: Kestrel`, no `set-cookie: __Host-XSRF-TOKEN`, `cache-control: no-store, no-cache`
 curl -i -sS https://api.scripe.org/health/ready
 curl -i -sS https://<RAILWAY_SERVICE_DOMAIN>.up.railway.app/health/ready
+
+# Prometheus metrics endpoint MUST be gated behind PlatformAdminPolicy (401/403 when unauthenticated)
+curl -i -sS https://api.scripe.org/metrics | head -n 10
+# Expected: HTTP/2 401 or 403 (NEVER 200)
 
 # ── 3. TLS, HSTS & ForwardedHeaders HTTPS Reconstruction (Verifies ID2083 Fixed) ─
 curl -i -sS https://api.scripe.org/.well-known/openid-configuration | head -n 30
@@ -333,12 +342,13 @@ curl -sS https://api.scripe.org/.well-known/jwks | head -c 300 && echo ""
 curl -sS https://api.scripe.org/api/v1/auth/saml/metadata | grep -o 'entityID="[^"]*"'
 # Expected: entityID="https://api.scripe.org/api/v1/auth/saml/metadata" (https://, NEVER http://)
 
-# ── 4. Central Auth UI Host (auth.scripe.org) ────────────────────────────────
+# ── 4. Central Auth & Admin UI Hosts + App Security Headers ──────────────────
 curl -i -sS https://auth.scripe.org/sso/continue | head -n 25
-# Expected: HTTP/2 200 + strict-transport-security + CSP frame-ancestors 'none'
+# Expected: HTTP/2 200 + strict-transport-security + CSP frame-ancestors 'none' + nonce-
 
 curl -i -sS https://auth.scripe.org/login | head -n 25
-# Expected: HTTP/2 200
+curl -i -sS https://admin.scripe.org/login | head -n 25
+# Expected: HTTP/2 200 + Content-Security-Policy + X-Frame-Options: DENY + X-Content-Type-Options: nosniff + Cross-Origin-Opener-Policy: same-origin-allow-popups + strict-transport-security
 
 # ── 5. CORS Allowlist, Evil-Origin Rejection & Relay Header Non-Exposure ─────
 # Trusted central auth origin -> 204 with Access-Control-Allow-Origin: https://auth.scripe.org
