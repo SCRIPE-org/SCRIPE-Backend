@@ -55,9 +55,11 @@ public sealed partial class CsrfMiddleware
         if (context.Request.Cookies.Count == 0)
             return false;
 
+        var normalizedPath = path.Length > 1 ? path.TrimEnd('/') : path;
+
         var isGuestCookieMutation =
-            path.Contains("/venue/guest/", StringComparison.OrdinalIgnoreCase)
-            && !path.EndsWith("/venue/guest/session", StringComparison.OrdinalIgnoreCase);
+            normalizedPath.Contains("/venue/guest/", StringComparison.OrdinalIgnoreCase)
+            && !normalizedPath.EndsWith("/venue/guest/session", StringComparison.OrdinalIgnoreCase);
         if (
             isGuestCookieMutation
             && !string.IsNullOrEmpty(context.Request.Cookies[GuestSessionCookieName])
@@ -67,9 +69,9 @@ public sealed partial class CsrfMiddleware
         }
 
         var isCookieEndpoint =
-            path.EndsWith("/refresh", StringComparison.OrdinalIgnoreCase)
-            || path.EndsWith("/logout", StringComparison.OrdinalIgnoreCase)
-            || path.EndsWith("/stop-impersonation", StringComparison.OrdinalIgnoreCase);
+            normalizedPath.EndsWith("/refresh", StringComparison.OrdinalIgnoreCase)
+            || normalizedPath.EndsWith("/logout", StringComparison.OrdinalIgnoreCase)
+            || normalizedPath.EndsWith("/stop-impersonation", StringComparison.OrdinalIgnoreCase);
         if (!isCookieEndpoint)
             return false;
 

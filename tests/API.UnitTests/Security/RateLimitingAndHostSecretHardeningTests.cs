@@ -234,7 +234,9 @@ public sealed class RateLimitingAndHostSecretHardeningTests
             var guestMutation in new[]
             {
                 "/api/v1/venue/guest/booking/cancel",
+                "/api/v1/venue/guest/booking/cancel/",
                 "/api/v1/venue/guest/logout",
+                "/api/v1/venue/guest/logout/",
             }
         )
         {
@@ -246,6 +248,23 @@ public sealed class RateLimitingAndHostSecretHardeningTests
             blockedCtx.Response.StatusCode.Should().Be(403, $"{guestMutation} must block origin-less cookie CSRF");
         }
 
+        foreach (
+            var trailingAuthPath in new[]
+            {
+                "/api/v1/auth/admin/logout/",
+                "/api/v1/auth/admin/refresh/",
+                "/api/v1/auth/admin/stop-impersonation/",
+            }
+        )
+        {
+            var trailingCtx = new DefaultHttpContext();
+            trailingCtx.Request.Method = HttpMethods.Post;
+            trailingCtx.Request.Path = trailingAuthPath;
+            trailingCtx.Request.Headers.Cookie = "scr_refresh_token=rt-1";
+            await mw.InvokeAsync(trailingCtx);
+            trailingCtx.Response.StatusCode.Should().Be(403, $"{trailingAuthPath} must block trailing-slash bypass");
+        }
+
         var allowedGuestCancel = new DefaultHttpContext();
         allowedGuestCancel.Request.Method = HttpMethods.Post;
         allowedGuestCancel.Request.Path = "/api/v1/venue/guest/booking/cancel";
@@ -254,11 +273,14 @@ public sealed class RateLimitingAndHostSecretHardeningTests
         await mw.InvokeAsync(allowedGuestCancel);
         allowedGuestCancel.Response.StatusCode.Should().Be(200);
 
-        var guestSessionExchange = new DefaultHttpContext();
-        guestSessionExchange.Request.Method = HttpMethods.Post;
-        guestSessionExchange.Request.Path = "/api/v1/venue/guest/session";
-        guestSessionExchange.Request.Headers.Cookie = "scr_guest_session=stale-guest-tok";
-        await mw.InvokeAsync(guestSessionExchange);
-        guestSessionExchange.Response.StatusCode.Should().Be(200);
+        foreach (var sessionExchangePath in new[] { "/api/v1/venue/guest/session", "/api/v1/venue/guest/session/" })
+        {
+            var guestSessionExchange = new DefaultHttpContext();
+            guestSessionExchange.Request.Method = HttpMethods.Post;
+            guestSessionExchange.Request.Path = sessionExchangePath;
+            guestSessionExchange.Request.Headers.Cookie = "scr_guest_session=stale-guest-tok";
+            await mw.InvokeAsync(guestSessionExchange);
+            guestSessionExchange.Response.StatusCode.Should().Be(200);
+        }
     }
 }
