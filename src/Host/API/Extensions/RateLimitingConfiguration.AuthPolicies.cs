@@ -169,5 +169,33 @@ public static partial class RateLimitingConfiguration
                 );
             }
         );
+
+        options.AddPolicy(
+            "account-setup",
+            context =>
+            {
+                var clientIp = ResolveClientIp(context);
+                var endpointKey = (context.Request.Path.Value ?? "unknown")
+                    .TrimEnd('/')
+                    .ToLowerInvariant();
+                var permitLimit =
+                    settings.AccountSetupLimit > 0 ? settings.AccountSetupLimit : 20;
+                var windowMinutes =
+                    settings.AccountSetupWindowMinutes > 0
+                        ? settings.AccountSetupWindowMinutes
+                        : 5;
+
+                return RateLimitPartition.GetFixedWindowLimiter(
+                    $"account-setup:{endpointKey}:{clientIp}",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = permitLimit,
+                        Window = TimeSpan.FromMinutes(windowMinutes),
+                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                        QueueLimit = 0,
+                    }
+                );
+            }
+        );
     }
 }

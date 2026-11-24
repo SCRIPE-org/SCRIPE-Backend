@@ -58,4 +58,10 @@ public class RateLimitingSettings
 
     /// <summary>Public pre-auth discovery limit: max branding/OIDC-provider lookups per minute per IP.</summary>
     public int PublicDiscoveryLimit { get; set; } = 60;
+
+    /// <summary>Public account-setup limit: max token validation/activation attempts per window per IP.</summary>
+    public int AccountSetupLimit { get; set; } = 20;
+
+    /// <summary>Public account-setup limiter window duration in minutes.</summary>
+    public int AccountSetupWindowMinutes { get; set; } = 5;
 }

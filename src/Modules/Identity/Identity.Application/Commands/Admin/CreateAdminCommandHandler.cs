@@ -3,6 +3,7 @@ using System.Text;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Emails;
 using Core.Application.Localization;
 using Core.Application.Settings;
 using Core.Domain.Abstractions;
@@ -40,6 +41,7 @@ public sealed partial class CreateAdminCommandHandler
     private readonly TenancySettings _tenancySettings;
     private readonly ILogger<CreateAdminCommandHandler> _logger;
     private readonly ILocalizer _l;
+    private readonly IEmailQueue? _emailQueue;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CreateAdminCommandHandler"/> class.
@@ -61,7 +63,8 @@ public sealed partial class CreateAdminCommandHandler
         ITenantUrlResolver urlResolver,
         IOptions<TenancySettings> tenancySettings,
         ILogger<CreateAdminCommandHandler> logger,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IEmailQueue? emailQueue = null
     )
     {
         _adminRepository = adminRepository;
@@ -81,6 +84,7 @@ public sealed partial class CreateAdminCommandHandler
         _tenancySettings = tenancySettings.Value;
         _logger = logger;
         _l = localizer;
+        _emailQueue = emailQueue;
     }
 
     /// <summary>
@@ -96,6 +100,14 @@ public sealed partial class CreateAdminCommandHandler
         )
         {
             return Error.Validation(ErrorCodes.Required, _l["validation.atLeastOneRoleOrGroup"]);
+        }
+
+        if (request.SendSetupEmail && string.IsNullOrWhiteSpace(request.Email))
+        {
+            return Error.Validation(
+                ErrorCodes.Required,
+                _l["validation.required", new { field = _l["fields.email"] }]
+            );
         }
 
         // ===== ENFORCE TENANT SETTINGS =====
@@ -158,12 +170,13 @@ public sealed partial class CreateAdminCommandHandler
             && !string.IsNullOrWhiteSpace(request.Email)
         )
         {
-            SendSetupEmailInBackground(
+            await QueueSetupEmailAsync(
                 request.Email,
                 username,
                 admin.Id,
                 rawSetupToken,
-                resolvedTenant
+                resolvedTenant,
+                ct
             );
         }
 

@@ -1,6 +1,8 @@
+using System.Globalization;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Emails;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Enums;
@@ -19,6 +21,7 @@ public sealed class SendSignupOtpCommandHandler
     private readonly IOtpService _otpService;
     private readonly IEmailSender _emailSender;
     private readonly ILogger<SendSignupOtpCommandHandler> _logger;
+    private readonly ISecurityPolicyService? _securityPolicyService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SendSignupOtpCommandHandler"/> class.
@@ -26,12 +29,14 @@ public sealed class SendSignupOtpCommandHandler
     public SendSignupOtpCommandHandler(
         IOtpService otpService,
         IEmailSender emailSender,
-        ILogger<SendSignupOtpCommandHandler> logger
+        ILogger<SendSignupOtpCommandHandler> logger,
+        ISecurityPolicyService? securityPolicyService = null
     )
     {
         _otpService = otpService;
         _emailSender = emailSender;
         _logger = logger;
+        _securityPolicyService = securityPolicyService;
     }
 
     /// <summary>
@@ -43,6 +48,7 @@ public sealed class SendSignupOtpCommandHandler
     )
     {
         var email = request.Email.Trim().ToLowerInvariant();
+        var maskedEmail = LogPiiMasker.MaskEmail(email);
 
         // Rate-limit check: 3 per 15 minutes per email
         var canSend = await _otpService.CanSendOtpAsync(
@@ -56,8 +62,8 @@ public sealed class SendSignupOtpCommandHandler
             // Still return success to caller (enumeration-safe),
             // but the OTP is not actually sent
             _logger.LogWarning(
-                "Signup OTP rate limit hit for email hash {EmailHash}",
-                email.GetHashCode()
+                "Signup OTP rate limit hit for {MaskedEmail}",
+                maskedEmail
             );
             return new OtpSendResponse(true, null, canSend.RetryAfterSeconds);
         }
@@ -72,6 +78,13 @@ public sealed class SendSignupOtpCommandHandler
             cancellationToken: ct
         );
 
+        var policy =
+            _securityPolicyService is not null
+                ? await _securityPolicyService.GetEffectivePolicyAsync(null, ct)
+                : null;
+        var expiryMinutes = Math.Max(1, policy?.Verification.OtpExpirationMinutes ?? 10);
+        var expiryText = expiryMinutes.ToString(CultureInfo.InvariantCulture);
+
         try
         {
             await _emailSender
@@ -79,7 +92,13 @@ public sealed class SendSignupOtpCommandHandler
                 .SendTemplatedEmailAsync(
                     email,
                     "SignupVerification",
-                    new Dictionary<string, string> { { "Code", code }, { "UserName", email } },
+                    new Dictionary<string, string>
+                    {
+                        { "Code", code },
+                        { "UserName", email },
+                        { "ExpiresInMinutes", expiryText },
+                        { "ExpiryMinutes", expiryText },
+                    },
                     ct
                 );
         }
@@ -88,7 +107,7 @@ public sealed class SendSignupOtpCommandHandler
             _logger.LogError(ex, "Failed to send signup OTP email");
         }
 
-        _logger.LogInformation("Signup OTP sent for email hash {EmailHash}", email.GetHashCode());
+        _logger.LogInformation("Signup OTP sent for {MaskedEmail}", maskedEmail);
 
         // Always return success (enumeration-safe)
         return new OtpSendResponse(true, null, null);

@@ -89,7 +89,8 @@ public sealed class RequestMagicLinkLoginCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Sent.Should().BeTrue();
         sentData.Should().NotBeNull();
-        sentData!["MagicLinkUrl"].Should().StartWith("https://acme.scripe.org/magic-link?token=");
+        sentData!.ContainsKey("Token").Should().BeFalse();
+        sentData["MagicLinkUrl"].Should().StartWith("https://acme.scripe.org/magic-link?token=");
         _tenantUrlResolver.DidNotReceive().GetPlatformUrl(Arg.Any<string>());
     }
 

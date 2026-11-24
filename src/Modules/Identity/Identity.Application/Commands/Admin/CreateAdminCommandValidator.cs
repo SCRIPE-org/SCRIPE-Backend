@@ -17,5 +17,16 @@ public sealed class CreateAdminCommandValidator : AbstractValidator<CreateAdminC
             .NotEmpty()
             .MaximumLength(128)
             .When(v => !v.SendSetupEmail);
+
+        RuleFor(v => v.Email)
+            .NotEmpty()
+            .EmailAddress()
+            .MaximumLength(200)
+            .When(v => v.SendSetupEmail);
+
+        RuleFor(v => v.Email)
+            .EmailAddress()
+            .MaximumLength(200)
+            .When(v => !v.SendSetupEmail && !string.IsNullOrWhiteSpace(v.Email));
     }
 }

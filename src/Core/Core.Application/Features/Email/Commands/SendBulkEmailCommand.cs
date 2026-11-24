@@ -1,6 +1,7 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Emails;
 using Core.Application.Features.Html;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
@@ -10,10 +11,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Core.Application.Features.Email.Commands;
-
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-// Command
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 /// <summary>
 /// Send bulk emails to multiple recipients with a shared subject/body.
@@ -28,47 +25,44 @@ public sealed record SendBulkEmailCommand(
     DateTime? ScheduledAt = null,
     List<string>? Cc = null,
     List<string>? Bcc = null,
-    string? SignatureHtml = null
+    string? SignatureHtml = null,
+    string? TemplateLanguage = null
 ) : ICommand<List<string>>, IRequireFeature, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Communication.BulkEmails.Enabled";
 }
 
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-// Handler
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-
 /// <summary>
-/// Represents the SendBulkEmailCommandHandler type.
+/// Persists bulk email log entries on <c>CommunicationDbContext</c> and returns encrypted IDs.
 /// </summary>
 public sealed class SendBulkEmailCommandHandler
     : IRequestHandler<SendBulkEmailCommand, Result<List<string>>>
 {
+    private readonly IIdEncryptionService _idEncryption;
     private readonly ITemplateRenderer _templateRenderer;
     private readonly ISentEmailLogRepository _logRepo;
     private readonly IMessageTemplateRepository _templateRepo;
-    private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILogger<SendBulkEmailCommandHandler> _logger;
     private readonly ManualEmailSettings _emailSettings;
     private readonly IFeatureChecker _featureChecker;
 
     public SendBulkEmailCommandHandler(
+        IIdEncryptionService idEncryption,
         ITemplateRenderer templateRenderer,
         ISentEmailLogRepository logRepo,
         IMessageTemplateRepository templateRepo,
-        IUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         ILogger<SendBulkEmailCommandHandler> logger,
         IOptions<ManualEmailSettings> emailSettings,
         IFeatureChecker featureChecker
     )
     {
+        _idEncryption = idEncryption;
         _templateRenderer = templateRenderer;
         _logRepo = logRepo;
         _templateRepo = templateRepo;
-        _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _logger = logger;
         _emailSettings = emailSettings.Value;
@@ -92,24 +86,19 @@ public sealed class SendBulkEmailCommandHandler
         if (!_currentUser.IsAuthenticated || _currentUser.Id == null)
             return Error.Forbidden("Must be authenticated to send emails.");
 
-        // Mirrors SendManualEmailCommand: a platform-level caller with no tenant context has no
-        // per-day identity to rate-limit against, and SentEmailLog.TenantId carries no documented
-        // global/system-row design. Platform super admins bypass FeatureCheckBehavior and reach
-        // this handler with a null tenant, so reject cleanly instead of writing untenanted rows.
-        // Must run before any entity construction.
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue)
-        {
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
-        }
 
-        var recipients = request.RecipientEmails.Distinct().ToList();
+        var recipients = request
+            .RecipientEmails.Select(EmailHeaderSanitizer.SanitizeAddress)
+            .Where(e => !string.IsNullOrWhiteSpace(e))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
-        // Quota check: this path enforced no daily cap at all, so a caller could queue 500 rows
-        // per request indefinitely. Charged against Communication.ManualEmails.MaxPerDay because
-        // no BulkEmails.MaxPerDay definition exists in the feature catalog — GetLimitAsync returns
-        // -1 (unlimited) for an unknown name, so gating on a bulk-specific key would silently
-        // enforce nothing. Both paths write SentEmailLog rows and share one daily send budget.
+        if (recipients.Count == 0)
+            return Error.Validation("At least one valid recipient email is required.");
+
         var maxEmailsPerDay = await _featureChecker.GetLimitAsync(
             tenantId.Value,
             "Communication.ManualEmails.MaxPerDay",
@@ -122,8 +111,6 @@ public sealed class SendBulkEmailCommandHandler
                 x => x.TenantId == tenantId.Value && x.CreatedAt >= startOfDay && !x.IsDeleted,
                 cancellationToken
             );
-            // The whole batch is charged up front — testing only the running total would let a
-            // single 500-recipient request overshoot any smaller cap in one call.
             if (sentTodayCount + recipients.Count > maxEmailsPerDay)
             {
                 return Error.Validation(
@@ -132,20 +119,26 @@ public sealed class SendBulkEmailCommandHandler
             }
         }
 
-        // Resolve body (template or freeform)
+        var subject = request.Subject;
         var body = request.Body;
+        var isPlatformTemplate = false;
+        var templateLanguage = request.TemplateLanguage ?? _currentUser.Language ?? "en";
+
         if (!string.IsNullOrWhiteSpace(request.TemplateKey))
         {
             try
             {
                 var rendered = await _templateRenderer.RenderAsync(
                     request.TemplateKey,
-                    _currentUser.Language ?? "en",
+                    templateLanguage,
                     request.TemplatePlaceholders ?? new Dictionary<string, object>(),
-                    _currentUser.TenantId,
+                    tenantId,
                     cancellationToken
                 );
+                if (!string.IsNullOrEmpty(rendered.Subject))
+                    subject = rendered.Subject;
                 body = rendered.Body;
+                isPlatformTemplate = rendered.IsPlatformTemplate;
             }
             catch (InvalidOperationException ex)
             {
@@ -154,11 +147,12 @@ public sealed class SendBulkEmailCommandHandler
                     "Template rendering failed for bulk send, key={Key}",
                     request.TemplateKey
                 );
+                return Error.Validation(ex.Message);
             }
         }
 
-        // Sanitize HTML
-        body = HtmlAllowlistSanitizer.SanitizeEmail(body);
+        if (!isPlatformTemplate)
+            body = HtmlAllowlistSanitizer.SanitizeEmail(body);
 
         if (!string.IsNullOrWhiteSpace(request.SignatureHtml))
         {
@@ -171,12 +165,11 @@ public sealed class SendBulkEmailCommandHandler
             request.ScheduledAt
             ?? DateTime.UtcNow.AddMinutes(Math.Max(0, _emailSettings.ManualEmailDelayMinutes));
 
-        var ccStr =
-            request.Cc != null && request.Cc.Count > 0 ? string.Join(",", request.Cc) : null;
-        var bccStr =
-            request.Bcc != null && request.Bcc.Count > 0 ? string.Join(",", request.Bcc) : null;
+        var safeSubject = EmailHeaderSanitizer.Sanitize(subject);
+        var ccStr = request.Cc is { Count: > 0 } ? string.Join(",", request.Cc) : null;
+        var bccStr = request.Bcc is { Count: > 0 } ? string.Join(",", request.Bcc) : null;
 
-        var ids = new List<string>();
+        var ids = new List<string>(recipients.Count);
 
         foreach (var recipientEmail in recipients)
         {
@@ -185,7 +178,7 @@ public sealed class SendBulkEmailCommandHandler
                 Id = Guid.NewGuid(),
                 TenantId = tenantId.Value,
                 To = recipientEmail,
-                Subject = request.Subject,
+                Subject = safeSubject,
                 Body = body,
                 Status = EmailDeliveryStatus.Pending,
                 ScheduledAt = scheduledAt,
@@ -197,16 +190,15 @@ public sealed class SendBulkEmailCommandHandler
             };
 
             await _logRepo.AddAsync(entry, cancellationToken);
-            ids.Add(entry.Id.ToString());
+            ids.Add(_idEncryption.Encrypt(entry.Id));
         }
 
-        // Track template usage statistics
         if (!string.IsNullOrWhiteSpace(request.TemplateKey))
         {
             var template = await _templateRepo.GetByKeyAsync(
                 request.TemplateKey,
-                _currentUser.Language ?? "en",
-                _currentUser.TenantId,
+                templateLanguage,
+                tenantId,
                 cancellationToken
             );
             if (template != null)
@@ -216,7 +208,8 @@ public sealed class SendBulkEmailCommandHandler
             }
         }
 
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        // Flush CommunicationDbContext via _logRepo (shared with _templateRepo), never Identity's IUnitOfWork.
+        await _logRepo.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
             "Bulk email queued: Count={Count}, ScheduledAt={ScheduledAt}, SentBy={AdminId}",

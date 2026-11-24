@@ -3,6 +3,7 @@ using System.Text;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Emails;
 using Core.Application.Localization;
 using Core.Application.Settings;
 using Core.Domain.Abstractions;
@@ -96,7 +97,7 @@ public sealed partial class CreateAdminCommandHandler
                     FirstName = request.FirstName,
                     LastName = request.LastName,
                     PhoneNumber = request.PhoneNumber,
-                    Email = request.Email ?? string.Empty,
+                    Email = request.Email?.Trim() ?? string.Empty,
                     Notes = request.Notes,
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow,
@@ -167,75 +168,75 @@ public sealed partial class CreateAdminCommandHandler
     }
 
     /// <summary>
-    /// Dispatches the account-setup invitation email asynchronously after database commit.
+    /// Resolves the account-setup URL in the active DI scope and enqueues the invitation email post-commit.
     /// </summary>
-    private void SendSetupEmailInBackground(
+    private async Task QueueSetupEmailAsync(
         string email,
         string username,
         Guid adminId,
         string rawSetupToken,
-        Identity.Domain.Entities.Tenant? resolvedTenant
+        Identity.Domain.Entities.Tenant? resolvedTenant,
+        CancellationToken ct
     )
     {
-        _ = Task.Run(
-            async () =>
+        try
+        {
+            var normalizedEmail = email.Trim().ToLowerInvariant();
+            var setupPath = $"setup-account?token={Uri.EscapeDataString(rawSetupToken)}";
+            var accountSetupUrl =
+                resolvedTenant != null
+                    ? await _urlResolver.GetTenantUrlAsync(
+                        resolvedTenant.Id,
+                        resolvedTenant.Code,
+                        setupPath,
+                        ct
+                    )
+                    : _urlResolver.GetPlatformUrl(setupPath);
+
+            var tenantName = resolvedTenant?.Name ?? "SCRIPE Platform";
+            var templateData = new Dictionary<string, string>
             {
-                try
-                {
-                    var setupPath = $"setup-account?token={Uri.EscapeDataString(rawSetupToken)}";
-                    string accountSetupUrl;
+                { "TenantName", tenantName },
+                { "Username", username },
+                { "SetupUrl", accountSetupUrl },
+                { "ExpiryHours", "24" },
+            };
 
-                    if (resolvedTenant != null)
-                    {
-                        // Tenant admin — use tenant-specific URL
-                        accountSetupUrl = await _urlResolver.GetTenantUrlAsync(
-                            resolvedTenant.Id,
-                            resolvedTenant.Code,
-                            setupPath,
-                            CancellationToken.None
-                        );
-                    }
-                    else
-                    {
-                        // System admin — use platform root URL
-                        accountSetupUrl = _urlResolver.GetPlatformUrl(setupPath);
-                    }
+            if (_emailQueue != null)
+            {
+                await _emailQueue.QueueEmailAsync(
+                    new EmailMessage(
+                        To: normalizedEmail,
+                        Subject: "Set up your SCRIPE admin account",
+                        Body: string.Empty,
+                        TemplateName: "AccountSetup",
+                        TemplateData: templateData,
+                        SenderRole: EmailSenderRole.Support
+                    ),
+                    ct
+                );
+            }
+            else
+            {
+                await _emailSender
+                    .ForRole(EmailSenderRole.Support)
+                    .SendTemplatedEmailAsync(normalizedEmail, "AccountSetup", templateData, ct);
+            }
 
-                    _logger.LogInformation(
-                        "Account setup email queued for admin {AdminId} ({Username})",
-                        adminId,
-                        username
-                    );
-
-                    var tenantName = resolvedTenant?.Name ?? "SCRIPE Platform";
-                    await _emailSender
-                        .ForRole(EmailSenderRole.Support)
-                        .SendTemplatedEmailAsync(
-                            email.Trim().ToLowerInvariant(),
-                            "AccountSetup",
-                            new Dictionary<string, string>
-                            {
-                                { "TenantName", tenantName },
-                                { "Username", username },
-                                { "SetupUrl", accountSetupUrl },
-                                { "ExpiryHours", "24" },
-                            },
-                            CancellationToken.None
-                        );
-
-                    _logger.LogInformation("Sent account setup email for admin {AdminId}", adminId);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(
-                        ex,
-                        "Failed to send account setup email for admin {AdminId}",
-                        adminId
-                    );
-                }
-            },
-            CancellationToken.None
-        );
+            _logger.LogInformation(
+                "Queued account setup email for admin {AdminId} ({MaskedEmail})",
+                adminId,
+                LogPiiMasker.MaskEmail(normalizedEmail)
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Failed to queue account setup email for admin {AdminId}",
+                adminId
+            );
+        }
     }
 
     private static string GenerateSecureToken()

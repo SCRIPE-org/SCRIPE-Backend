@@ -289,4 +289,136 @@ public sealed class AccountSetupResendTests
                 Arg.Any<CancellationToken>()
             );
     }
+
+    /// <summary>
+    /// Verifies valid resend resets failed verification attempts so locked invitees can activate with the new link.
+    /// </summary>
+    [Fact]
+    public async Task ResendSetupEmailAsync_WhenValid_ResetsFailedAttemptsCounter()
+    {
+        var admin = new Admin
+        {
+            Id = _adminId,
+            Email = "user@acme.com",
+            Username = "system_user",
+            IsAccountActivated = false,
+            AccountSetupTokenFailedAttempts = 5,
+        };
+
+        _urlResolver.GetPlatformUrl(Arg.Any<string>()).Returns("https://scripe.org/setup-account?token=t");
+        _emailSender.ForRole(EmailSenderRole.Support).Returns(Substitute.For<IEmailSender>());
+
+        var result = await _service.ResendSetupEmailAsync(admin, CancellationToken.None);
+
+        result.Success.Should().BeTrue();
+        result.EmailSent.Should().BeTrue();
+        admin.AccountSetupTokenFailedAttempts.Should().Be(0);
+    }
+
+    /// <summary>
+    /// Verifies email delivery failures restore prior token state, return ServiceUnavailable, and do not consume cooldown or hourly quota.
+    /// </summary>
+    [Fact]
+    public async Task ResendSetupEmailAsync_WhenEmailDeliveryFails_RestoresPriorTokenAndSkipsCooldownAndQuota()
+    {
+        var priorExpiry = DateTime.UtcNow.AddHours(12);
+        var admin = new Admin
+        {
+            Id = _adminId,
+            Email = "user@acme.com",
+            Username = "system_user",
+            IsAccountActivated = false,
+            AccountSetupTokenHash = "prior-hash",
+            AccountSetupTokenExpiry = priorExpiry,
+            AccountSetupTokenFailedAttempts = 2,
+        };
+
+        _urlResolver.GetPlatformUrl(Arg.Any<string>()).Returns("https://scripe.org/setup-account?token=t");
+        var failingSender = Substitute.For<IEmailSender>();
+        failingSender
+            .SendTemplatedEmailAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<IDictionary<string, string>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns<Task>(_ => throw new InvalidOperationException("SMTP down"));
+        _emailSender.ForRole(EmailSenderRole.Support).Returns(failingSender);
+
+        var result = await _service.ResendSetupEmailAsync(admin, CancellationToken.None);
+
+        result.Success.Should().BeFalse();
+        result.EmailSent.Should().BeFalse();
+        result.CooldownRemainingSeconds.Should().BeNull();
+        result.ErrorCode.Should().Be(ErrorCodes.ServiceUnavailable);
+        result.ErrorType.Should().Be(ErrorType.ServiceUnavailable);
+        admin.AccountSetupTokenHash.Should().Be("prior-hash");
+        admin.AccountSetupTokenExpiry.Should().Be(priorExpiry);
+        admin.AccountSetupTokenFailedAttempts.Should().Be(2);
+
+        await _cacheService
+            .DidNotReceive()
+            .SetAsync(
+                Arg.Any<string>(),
+                Arg.Any<AccountSetupCooldownState>(),
+                Arg.Any<TimeSpan?>(),
+                Arg.Any<CancellationToken>()
+            );
+        await _cacheService
+            .DidNotReceive()
+            .SetAsync(
+                Arg.Any<string>(),
+                Arg.Any<AccountSetupRateLimitState>(),
+                Arg.Any<TimeSpan?>(),
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    /// <summary>
+    /// Verifies command handler preserves distinct Conflict, Validation, RateLimit, and ServiceUnavailable errors.
+    /// </summary>
+    [Theory]
+    [InlineData(ErrorCodes.OperationConflict, ErrorType.Conflict)]
+    [InlineData(ErrorCodes.Required, ErrorType.Validation)]
+    [InlineData(ErrorCodes.RateLimitExceeded, ErrorType.Validation)]
+    [InlineData(ErrorCodes.ServiceUnavailable, ErrorType.ServiceUnavailable)]
+    public async Task Handle_WhenServiceReturnsTypedFailure_PreservesErrorCodeAndErrorType(
+        string expectedCode,
+        ErrorType expectedType
+    )
+    {
+        var admin = new Admin
+        {
+            Id = _adminId,
+            TenantId = null,
+            Email = "admin@scripe.test",
+            IsAccountActivated = false,
+        };
+        _currentUser.TenantId.Returns((Guid?)null);
+        _adminRepository
+            .GetByIdForAccountSetupAsync(_adminId, Arg.Any<CancellationToken>())
+            .Returns(admin);
+        _accountSetupService
+            .ResendSetupEmailAsync(admin, Arg.Any<CancellationToken>())
+            .Returns(
+                new AccountSetupResendResult(
+                    Success: false,
+                    EmailSent: false,
+                    MaskedEmail: "a****n@scripe.test",
+                    CooldownRemainingSeconds: null,
+                    Message: "Failed",
+                    ErrorCode: expectedCode,
+                    ErrorType: expectedType
+                )
+            );
+
+        var result = await _commandHandler.Handle(
+            new ResendAccountSetupEmailCommand(EncryptedAdminId),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(expectedCode);
+        result.Error.Type.Should().Be(expectedType);
+    }
 }

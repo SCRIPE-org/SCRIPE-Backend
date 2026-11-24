@@ -5,9 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace Communication.Infrastructure.Services;
 
 /// <summary>
-/// Development email sender — logs emails instead of sending them.
-/// ForRole() returns self (no actual address differentiation in dev mode,
-/// but the role and From address are logged for traceability).
+/// Development email sender — logs emails instead of sending them with PII masking and credential redaction.
 /// </summary>
 public sealed class DevEmailSender : IEmailSender
 {
@@ -34,22 +32,8 @@ public sealed class DevEmailSender : IEmailSender
         string subject,
         string body,
         CancellationToken cancellationToken = default
-    )
-    {
-        return SendEmailAsync(recipient, subject, body, null, null, null, cancellationToken);
-    }
+    ) => SendEmailAsync(recipient, subject, body, null, null, null, cancellationToken);
 
-    /// <summary>
-    /// Logs a development email message after sanitizing CR/LF sequences from recipient and subject headers.
-    /// </summary>
-    /// <param name="recipient">Primary recipient email address.</param>
-    /// <param name="subject">Email subject header.</param>
-    /// <param name="body">HTML email body content.</param>
-    /// <param name="cc">Optional CC recipient addresses.</param>
-    /// <param name="bcc">Optional BCC recipient addresses.</param>
-    /// <param name="attachments">Optional binary file attachments.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A completed task.</returns>
     public Task SendEmailAsync(
         string recipient,
         string subject,
@@ -74,17 +58,6 @@ public sealed class DevEmailSender : IEmailSender
         return Task.CompletedTask;
     }
 
-    private static readonly string[] SensitiveTemplateKeys =
-    [
-        "Code",
-        "OtpCode",
-        "ResetLink",
-        "ResetUrl",
-        "SetupUrl",
-        "MagicLinkUrl",
-        "ResetGrantToken",
-    ];
-
     public Task SendTemplatedEmailAsync(
         string recipient,
         string templateName,
@@ -94,9 +67,7 @@ public sealed class DevEmailSender : IEmailSender
     {
         var maskedRecipient = LogPiiMasker.MaskEmail(recipient);
         var safeTemplate = EmailHeaderSanitizer.Sanitize(templateName);
-        var hasCredential = SensitiveTemplateKeys.Any(k =>
-            templateData.TryGetValue(k, out var val) && !string.IsNullOrWhiteSpace(val)
-        );
+        var hasCredential = EmailSecurityPolicies.HasSensitiveTemplateData(templateData);
 
         _logger.LogInformation(
             "[DEV EMAIL] To: {Recipient} | Template: {Template} | Role: {Role} | Credential: {CredentialState}",

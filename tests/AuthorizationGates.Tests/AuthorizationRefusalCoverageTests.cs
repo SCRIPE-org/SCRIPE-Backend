@@ -781,6 +781,12 @@ public sealed class AuthorizationRefusalCoverageTests
             "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
             + "Covered by tests/Core.Application.Tests/Features/MessageTemplates/MessageTemplateOwnershipGuardTests.cs"
             + "::ResetDesign_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [
+            typeof(Core.Application.Features.MessageTemplates.Commands.CloneMessageTemplateCommandHandler)
+        ] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            + "Covered by tests/Communication.Application.Tests/MessageTemplateCloneAndLifecycleOwnershipTests.cs"
+            + "::Handle_BlocksClone_WhenNullTenantCallerIsNotSuperAdmin.",
 
         [typeof(CustomFields.Application.Commands.StartTenantRewrapMigrationCommandHandler)] =
             "IsSuperAdmin decides whether cross-tenant migration is allowed without error.",

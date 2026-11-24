@@ -23,7 +23,8 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/account-setup")]
 [BelongsToModule("Auth")]
-[EnableRateLimiting("Login")] // Strict rate limiting to prevent brute-force
+[EnableRateLimiting("account-setup")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AccountSetupController : ControllerBase
 {
     private readonly ISender _mediator;
@@ -45,9 +46,16 @@ public sealed class AccountSetupController : ControllerBase
     [HttpGet("validate")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(SetupTokenInfo), StatusCodes.Status200OK)]
-    public async Task<IActionResult> ValidateToken([FromQuery] string token, CancellationToken ct)
+    public async Task<IActionResult> ValidateToken(
+        [FromQuery] string? token = null,
+        [FromHeader(Name = "X-Setup-Token")] string? headerToken = null,
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new ValidateSetupTokenQuery(token), ct);
+        var effectiveToken = !string.IsNullOrWhiteSpace(headerToken)
+            ? headerToken
+            : (token ?? string.Empty);
+        var result = await _mediator.Send(new ValidateSetupTokenQuery(effectiveToken), ct);
 
         if (!result.IsSuccess)
         {
@@ -64,9 +72,16 @@ public sealed class AccountSetupController : ControllerBase
     [HttpGet("custom-fields")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(IReadOnlyList<SetupCustomFieldDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetCustomFields([FromQuery] string token, CancellationToken ct)
+    public async Task<IActionResult> GetCustomFields(
+        [FromQuery] string? token = null,
+        [FromHeader(Name = "X-Setup-Token")] string? headerToken = null,
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetSetupAccountCustomFieldsQuery(token), ct);
+        var effectiveToken = !string.IsNullOrWhiteSpace(headerToken)
+            ? headerToken
+            : (token ?? string.Empty);
+        var result = await _mediator.Send(new GetSetupAccountCustomFieldsQuery(effectiveToken), ct);
 
         if (!result.IsSuccess)
         {
@@ -87,12 +102,16 @@ public sealed class AccountSetupController : ControllerBase
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ActivateAccount(
         [FromBody] ActivateAccountRequest request,
-        CancellationToken ct
+        [FromHeader(Name = "X-Setup-Token")] string? headerToken = null,
+        CancellationToken ct = default
     )
     {
+        var effectiveToken = !string.IsNullOrWhiteSpace(request.Token)
+            ? request.Token
+            : (headerToken ?? string.Empty);
         var result = await _mediator.Send(
             new ActivateAccountCommand(
-                request.Token,
+                effectiveToken,
                 request.Password,
                 request.ConfirmPassword,
                 request.FirstName,
@@ -122,10 +141,14 @@ public sealed class AccountSetupController : ControllerBase
     /// Generates a new token (invalidating the old one).
     /// </summary>
     [HttpPost("resend")]
+    [Authorize]
+    [AdminOnly]
     [PermissionRequired("admins.update")]
+    [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> ResendSetupEmail(
         [FromBody] ResendSetupEmailRequest request,
         CancellationToken ct

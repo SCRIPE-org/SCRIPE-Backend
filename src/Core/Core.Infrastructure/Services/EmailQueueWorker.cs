@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Emails;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -6,23 +7,37 @@ using Microsoft.Extensions.Logging;
 namespace Core.Infrastructure.Services;
 
 /// <summary>
-/// Background worker that processes queued emails.
+/// Background worker that processes in-memory queued emails with bounded exponential retry
+/// for transient errors, fast-fail on permanent rejections, PII masking, and telemetry.
 /// </summary>
 public sealed class EmailQueueWorker : BackgroundService
 {
+    private const int MaxSendAttempts = 3;
+    private static readonly TimeSpan[] RetryDelays =
+    [
+        TimeSpan.FromSeconds(1),
+        TimeSpan.FromSeconds(3),
+    ];
+
     private readonly IEmailQueue _emailQueue;
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<EmailQueueWorker> _logger;
+    private readonly IHostEnvironment? _hostEnvironment;
+    private readonly Func<TimeSpan, CancellationToken, Task> _delayAsync;
 
     public EmailQueueWorker(
         IEmailQueue emailQueue,
         IServiceProvider serviceProvider,
-        ILogger<EmailQueueWorker> logger
+        ILogger<EmailQueueWorker> logger,
+        IHostEnvironment? hostEnvironment = null,
+        Func<TimeSpan, CancellationToken, Task>? delayAsync = null
     )
     {
         _emailQueue = emailQueue;
         _serviceProvider = serviceProvider;
         _logger = logger;
+        _hostEnvironment = hostEnvironment;
+        _delayAsync = delayAsync ?? Task.Delay;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -41,50 +56,122 @@ public sealed class EmailQueueWorker : BackgroundService
 
                 await ProcessEmailAsync(message, stoppingToken);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
-                // Graceful shutdown
                 break;
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error processing email from queue");
-                // Continue processing other emails
-                await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
+                await _delayAsync(TimeSpan.FromSeconds(5), stoppingToken);
             }
         }
 
         _logger.LogInformation("Email queue worker stopped");
     }
 
-    private async Task ProcessEmailAsync(EmailMessage message, CancellationToken ct)
+    public async Task ProcessEmailAsync(EmailMessage message, CancellationToken ct)
     {
-        using var scope = _serviceProvider.CreateScope();
-        var emailSender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
+        var maskedRecipient = LogPiiMasker.MaskEmail(message.To);
 
-        try
+        for (var attempt = 1; attempt <= MaxSendAttempts; attempt++)
         {
-            var sender = emailSender.ForRole(message.SenderRole);
-            if (!string.IsNullOrEmpty(message.TemplateName) && message.TemplateData is not null)
+            using var scope = _serviceProvider.CreateScope();
+            var emailSender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
+
+            try
             {
-                await sender.SendTemplatedEmailAsync(
-                    message.To,
-                    message.TemplateName,
-                    message.TemplateData,
-                    ct
+                var sender = emailSender.ForRole(message.SenderRole);
+                if (!string.IsNullOrEmpty(message.TemplateName) && message.TemplateData is not null)
+                {
+                    await sender.SendTemplatedEmailAsync(
+                        message.To,
+                        message.TemplateName,
+                        message.TemplateData,
+                        ct
+                    );
+                }
+                else
+                {
+                    await sender.SendEmailAsync(message.To, message.Subject, message.Body, ct);
+                }
+
+                _logger.LogInformation(
+                    "Queued email sent to {Recipient} (Role: {Role}, Attempt: {Attempt})",
+                    maskedRecipient,
+                    message.SenderRole,
+                    attempt
                 );
+                return;
             }
-            else
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
-                await sender.SendEmailAsync(message.To, message.Subject, message.Body, ct);
+                throw;
             }
+            catch (Exception ex)
+                when (ex is PermanentEmailDeliveryException
+                    || ex is EmailDeliveryException { IsTransient: false }
+                )
+            {
+                EmailJobProcessor.RecordFailureTelemetry(ex, message.SenderRole);
+                if (_hostEnvironment?.IsDevelopment() == true)
+                {
+                    _logger.LogWarning(
+                        ex,
+                        "[DEV EMAIL QUEUE FALLBACK] Permanent email failure for {Recipient} (Role: {Role}); skipping retry.",
+                        maskedRecipient,
+                        message.SenderRole
+                    );
+                }
+                else
+                {
+                    _logger.LogError(
+                        ex,
+                        "Permanent email failure for {Recipient} (Role: {Role}); skipping retry.",
+                        maskedRecipient,
+                        message.SenderRole
+                    );
+                }
+                return;
+            }
+            catch (Exception ex)
+            {
+                EmailJobProcessor.RecordFailureTelemetry(ex, message.SenderRole);
 
-            _logger.LogInformation("Email sent successfully");
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to send email");
-            // Could implement retry logic here
+                if (attempt >= MaxSendAttempts)
+                {
+                    if (_hostEnvironment?.IsDevelopment() == true)
+                    {
+                        _logger.LogWarning(
+                            ex,
+                            "[DEV EMAIL QUEUE FALLBACK] Failed to send queued email to {Recipient} after {Attempts} attempts.",
+                            maskedRecipient,
+                            attempt
+                        );
+                    }
+                    else
+                    {
+                        _logger.LogError(
+                            ex,
+                            "Failed to send queued email to {Recipient} after {Attempts} attempts.",
+                            maskedRecipient,
+                            attempt
+                        );
+                    }
+                    return;
+                }
+
+                var delay = RetryDelays[Math.Min(attempt - 1, RetryDelays.Length - 1)];
+                _logger.LogWarning(
+                    ex,
+                    "Transient email send failure for {Recipient} (Attempt {Attempt}/{MaxAttempts}); retrying in {DelayMs}ms.",
+                    maskedRecipient,
+                    attempt,
+                    MaxSendAttempts,
+                    (int)delay.TotalMilliseconds
+                );
+                await _delayAsync(delay, ct);
+            }
         }
     }
 }

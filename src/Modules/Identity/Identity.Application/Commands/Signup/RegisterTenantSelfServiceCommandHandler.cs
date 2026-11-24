@@ -68,6 +68,8 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
     private readonly ICacheService? _cache;
     private readonly ITenantDomainRepository? _tenantDomainRepository;
     private readonly ISessionIssuerService? _sessionIssuerService;
+    private readonly IEmailQueue? _emailQueue;
+    private readonly ITenantUrlResolver? _urlResolver;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RegisterTenantSelfServiceCommandHandler"/> class.
@@ -95,7 +97,9 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         IOptions<TenancySettings> tenancySettings,
         ICacheService? cache = null,
         ITenantDomainRepository? tenantDomainRepository = null,
-        ISessionIssuerService? sessionIssuerService = null
+        ISessionIssuerService? sessionIssuerService = null,
+        IEmailQueue? emailQueue = null,
+        ITenantUrlResolver? urlResolver = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -121,6 +125,8 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         _cache = cache;
         _tenantDomainRepository = tenantDomainRepository;
         _sessionIssuerService = sessionIssuerService;
+        _emailQueue = emailQueue;
+        _urlResolver = urlResolver;
     }
 
     /// <summary>
@@ -208,39 +214,10 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         // ═══════════════════════════════════════════════════════════════════
         // Step 2: Validate subdomain (format + reserved + uniqueness)
         // ═══════════════════════════════════════════════════════════════════
-        if (!ReservedSubdomainPolicy.IsValidFormat(subdomain))
+        var subdomainResult = await ValidateSubdomainAvailabilityAsync(subdomain, ct);
+        if (subdomainResult.IsFailure)
         {
-            return Error.Validation(ErrorCodes.InvalidFormat, _l["signup.subdomainInvalidFormat"]);
-        }
-
-        if (ReservedSubdomainPolicy.IsReserved(subdomain, _configuration))
-        {
-            return Error.Validation(
-                ErrorCodes.ValidationFailed,
-                _l["signup.subdomainReserved", new { subdomain }]
-            );
-        }
-
-        if (await _tenantRepository.CodeExistsAsync(subdomain.ToUpperInvariant(), null, ct))
-        {
-            return Error.Conflict(
-                ErrorCodes.AlreadyExists,
-                "This subdomain is already taken. Please choose another."
-            );
-        }
-
-        if (
-            _tenantDomainRepository is not null
-            && await _tenantDomainRepository.DomainExistsAsync(
-                $"{subdomain}.{_tenancySettings.PlatformDomain}",
-                ct: ct
-            )
-        )
-        {
-            return Error.Conflict(
-                ErrorCodes.AlreadyExists,
-                "This subdomain is already taken. Please choose another."
-            );
+            return subdomainResult.Error;
         }
 
         // Step 3-4: Hash password & parse name

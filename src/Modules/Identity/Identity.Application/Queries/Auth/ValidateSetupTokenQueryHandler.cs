@@ -5,6 +5,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -20,6 +21,7 @@ public sealed class ValidateSetupTokenQueryHandler
     private readonly IAdminRepository _adminRepository;
     private readonly ISecurityPolicyService _securityPolicyService;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of <see cref="ValidateSetupTokenQueryHandler"/>.
@@ -27,12 +29,14 @@ public sealed class ValidateSetupTokenQueryHandler
     public ValidateSetupTokenQueryHandler(
         IAdminRepository adminRepository,
         ISecurityPolicyService securityPolicyService,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        ITenantRepository? tenantRepository = null
     )
     {
         _adminRepository = adminRepository;
         _securityPolicyService = securityPolicyService;
         _idEncryption = idEncryption;
+        _tenantRepository = tenantRepository;
     }
 
     /// <summary>
@@ -56,6 +60,11 @@ public sealed class ValidateSetupTokenQueryHandler
             || admin.IsDeleted
             || !admin.IsActive
             || admin.AccountSetupTokenFailedAttempts >= PasswordResetToken.MaxVerificationAttempts
+            || await AccountSetupSecurityHelper.IsTenantUnavailableAsync(
+                admin,
+                _tenantRepository,
+                ct
+            )
         )
         {
             return new SetupTokenInfo("", "", "", false, "Invalid or expired setup link");

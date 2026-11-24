@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Core.Application.Abstractions;
-using Core.Application.Common;
 using Core.Application.Emails;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
@@ -13,9 +12,8 @@ namespace Core.Infrastructure.Services;
 
 /// <summary>
 /// Email job processor for immediate and deferred email sending.
-/// Immediate sends are queued by Hangfire when that provider is enabled.
-/// Deferred sends are driven by EmailProcessingJob through the configured
-/// recurring background-job provider.
+/// Immediate sends are queued by Hangfire on the dedicated <c>emails</c> queue.
+/// Deferred sends are driven by <c>EmailProcessingJob</c> and flushed per message.
 /// </summary>
 public class EmailJobProcessor
 {
@@ -25,8 +23,6 @@ public class EmailJobProcessor
     private readonly ILogger<EmailJobProcessor> _logger;
     private readonly IHostEnvironment? _hostEnvironment;
 
-    // No IUnitOfWork here by design: the ambient one is bound to Identity's DbContext, and
-    // SentEmailLog belongs to Communication's. Delivery-status writes save through _logRepo.
     public EmailJobProcessor(
         IEmailSender emailSender,
         ISentEmailLogRepository logRepo,
@@ -43,16 +39,15 @@ public class EmailJobProcessor
     }
 
     /// <summary>
-    /// Send a single email immediately — called by Hangfire (fire-and-forget).
-    /// Permanent credential/payload rejections skip pointless retries in production,
-    /// while Development safely logs and absorbs provider/network failures.
+    /// Send a single email immediately — called by Hangfire on the <c>emails</c> queue.
     /// </summary>
+    [Queue("emails")]
     [AutomaticRetry(
         Attempts = 3,
         DelaysInSeconds = [10, 60, 300],
         ExceptOn = [typeof(PermanentEmailDeliveryException)]
     )]
-    [JobDisplayName("Send Email: {0}")]
+    [JobDisplayName("Send Email")]
     public Task SendEmailAsync(
         string to,
         string subject,
@@ -67,16 +62,15 @@ public class EmailJobProcessor
         );
 
     /// <summary>
-    /// Send a templated email — called by Hangfire (fire-and-forget).
-    /// Permanent credential/payload rejections skip pointless retries in production,
-    /// while Development safely logs and absorbs provider/network failures.
+    /// Send a templated email — called by Hangfire on the <c>emails</c> queue.
     /// </summary>
+    [Queue("emails")]
     [AutomaticRetry(
         Attempts = 3,
         DelaysInSeconds = [10, 60, 300],
         ExceptOn = [typeof(PermanentEmailDeliveryException)]
     )]
-    [JobDisplayName("Send Templated Email: {0}")]
+    [JobDisplayName("Send Templated Email")]
     public Task SendTemplatedEmailAsync(
         string to,
         string templateName,
@@ -160,13 +154,11 @@ public class EmailJobProcessor
         }
     }
 
-    private static void RecordFailureTelemetry(Exception ex, EmailSenderRole role)
+    internal static void RecordFailureTelemetry(Exception ex, EmailSenderRole role)
     {
         var activity = Activity.Current;
         if (activity is null)
-        {
             return;
-        }
 
         activity.SetTag("email.job.failed", true);
         activity.SetTag("email.role", role.ToString());
@@ -184,9 +176,11 @@ public class EmailJobProcessor
     }
 
     /// <summary>
-    /// Process pending deferred emails whose ScheduledAt time has passed.
-    /// Called by EmailProcessingJob so it works with Native, Hangfire, and Quartz.
+    /// Process pending deferred emails whose ScheduledAt time has passed, flushing each
+    /// delivery outcome immediately to <c>CommunicationDbContext</c> so mid-batch crashes
+    /// never duplicate already-dispatched messages.
     /// </summary>
+    [Queue("emails")]
     [AutomaticRetry(Attempts = 1)]
     [JobDisplayName("Process Pending Deferred Emails")]
     public async Task ProcessPendingEmailsAsync(CancellationToken ct = default)
@@ -203,11 +197,10 @@ public class EmailJobProcessor
         {
             try
             {
-                // Load attachments from disk if any
                 List<EmailAttachment>? attachments = null;
                 if (!string.IsNullOrWhiteSpace(email.Attachments))
                 {
-                    attachments = await LoadAttachmentsAsync(email.Attachments);
+                    attachments = await LoadAttachmentsAsync(email.Attachments, ct);
                 }
 
                 await _emailSender
@@ -243,36 +236,48 @@ public class EmailJobProcessor
             }
 
             await _logRepo.UpdateAsync(email, ct);
+            await _logRepo.SaveChangesAsync(ct);
         }
-
-        // Must be the log repository's own save: SentEmailLog lives on the Communication
-        // DbContext, while the injected IUnitOfWork is bound to Identity's. Flushing the
-        // wrong context leaves every row Pending and the recurring job resends it forever.
-        await _logRepo.SaveChangesAsync(ct);
     }
 
-    /// <summary>
-    /// Load attachment files from disk given comma-separated URLs.
-    /// Delegates path resolution and file reading to IFileService.
-    /// </summary>
-    private async Task<List<EmailAttachment>> LoadAttachmentsAsync(string attachmentsCsv)
+    private async Task<List<EmailAttachment>> LoadAttachmentsAsync(
+        string attachmentsCsv,
+        CancellationToken ct
+    )
     {
         var result = new List<EmailAttachment>();
-        var urls = attachmentsCsv.Split(
-            ',',
-            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
-        );
+        var urls = attachmentsCsv
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Take(EmailAttachmentPathPolicy.MaxAttachmentsPerEmail);
 
-        foreach (var url in urls)
+        foreach (var rawUrl in urls)
         {
-            var file = await _fileService.LoadFileAsync(url);
-            if (file != null)
+            if (
+                !EmailAttachmentPathPolicy.TryNormalizeAttachmentUrl(
+                    rawUrl,
+                    out var normalizedUrl,
+                    out _
+                )
+            )
             {
-                result.Add(new EmailAttachment(file.FileName, file.Content, file.ContentType));
+                _logger.LogWarning("Rejected unsafe email attachment path: {Url}", rawUrl);
+                continue;
+            }
+
+            var file = await _fileService.LoadFileAsync(normalizedUrl, ct);
+            if (file != null && file.Content.Length <= EmailAttachmentPathPolicy.MaxAttachmentBytes)
+            {
+                result.Add(
+                    new EmailAttachment(
+                        EmailSecurityPolicies.SanitizeAttachmentFileName(file.FileName),
+                        file.Content,
+                        EmailSecurityPolicies.SanitizeContentType(file.ContentType)
+                    )
+                );
             }
             else
             {
-                _logger.LogWarning("Attachment file not found: {Url}", url);
+                _logger.LogWarning("Attachment file not found or exceeded limit: {Url}", normalizedUrl);
             }
         }
 

@@ -97,10 +97,10 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
             checkoutMode
         );
 
-        _ = _auditService.LogSecurityEventAsync(
+        await LogSecurityEventSafelyAsync(
             "tenant.self_service_phase1_complete",
             $"Tenant '{request.WorkspaceName}' ({subdomain}) Phase 1 complete — awaiting Stripe checkout",
-            CancellationToken.None
+            ct
         );
 
         return new SelfServiceSignupResult(
@@ -228,46 +228,21 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
             userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(adminWithRoles);
         }
 
-        // ── Audit + Welcome Email (fire-and-forget) ──
-        _ = _auditService.LogSecurityEventAsync(
+        // ── Audit + Welcome Email (in-scope audit + durable email queue) ──
+        await LogSecurityEventSafelyAsync(
             "tenant.self_service_created",
             $"Tenant '{request.WorkspaceName}' ({subdomain}) created via self-service signup (free edition)",
-            CancellationToken.None
+            ct
         );
 
-        _ = Task.Run(
-            async () =>
-            {
-                try
-                {
-                    await _emailSender
-                        .ForRole(EmailSenderRole.Support)
-                        .SendTemplatedEmailAsync(
-                            email,
-                            "WelcomeSelfService",
-                            new Dictionary<string, string>
-                            {
-                                { "TenantName", request.WorkspaceName.Trim() },
-                                { "AdminName", firstName },
-                                { "Subdomain", subdomain },
-                                {
-                                    "LoginUrl",
-                                    $"https://{subdomain}.{_tenancySettings.PlatformDomain}"
-                                },
-                            },
-                            CancellationToken.None
-                        );
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(
-                        ex,
-                        "Failed to send welcome email for self-service signup: {EmailHash}",
-                        email.GetHashCode()
-                    );
-                }
-            },
-            CancellationToken.None
+        await QueueWelcomeEmailAsync(
+            email,
+            request.WorkspaceName,
+            firstName,
+            subdomain,
+            tenantId,
+            tenantCode,
+            ct
         );
 
         _logger.LogInformation(

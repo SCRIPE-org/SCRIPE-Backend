@@ -157,29 +157,6 @@ public sealed partial class ActivateAccountCommandHandler
             return validationResult.Error;
         }
 
-        if (
-            request.CustomFieldValues != null
-            && request.CustomFieldValues.Count > 0
-            && _customFieldService != null
-        )
-        {
-            var customFieldResult = await _customFieldService.SaveFieldsFromSetupAsync(
-                "identity.admin",
-                admin.Id,
-                admin.TenantId,
-                request.CustomFieldValues,
-                ct
-            );
-
-            if (!customFieldResult.IsSuccess)
-            {
-                await _adminRepository.TryIncrementSetupTokenFailedAttemptsAsync(admin.Id, 5, ct);
-                return customFieldResult.Error;
-            }
-        }
-
-        await ApplyProfileImageAsync(admin, request.ProfileImageUrl, ct);
-
         var mutationOptions = new PasswordMutationOptions(
             Kind: PasswordMutationKind.AccountActivation,
             RevokeAllSessions: false,
@@ -193,6 +170,7 @@ public sealed partial class ActivateAccountCommandHandler
             AuditDetailJson: auditDetail
         );
 
+        var incrementFailedAttemptsOnRollback = false;
         var now = DateTime.UtcNow;
         var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result>(
             async txCt =>
@@ -215,6 +193,27 @@ public sealed partial class ActivateAccountCommandHandler
                 {
                     return mutationResult.Error;
                 }
+
+                if (
+                    request.CustomFieldValues is { Count: > 0 }
+                    && _customFieldService != null
+                )
+                {
+                    var customFieldResult = await _customFieldService.SaveFieldsFromSetupAsync(
+                        "identity.admin",
+                        admin.Id,
+                        admin.TenantId,
+                        request.CustomFieldValues,
+                        txCt
+                    );
+                    if (!customFieldResult.IsSuccess)
+                    {
+                        incrementFailedAttemptsOnRollback = true;
+                        return customFieldResult.Error;
+                    }
+                }
+
+                await ApplyProfileImageAsync(admin, request.ProfileImageUrl, txCt);
 
                 admin.IsAccountActivated = true;
                 admin.AccountSetupTokenHash = null;
@@ -245,6 +244,15 @@ public sealed partial class ActivateAccountCommandHandler
         );
         if (txResult.IsFailure)
         {
+            if (incrementFailedAttemptsOnRollback)
+            {
+                await _adminRepository.TryIncrementSetupTokenFailedAttemptsAsync(
+                    admin.Id,
+                    PasswordResetToken.MaxVerificationAttempts,
+                    ct
+                );
+            }
+
             return txResult.Error;
         }
 

@@ -1,4 +1,5 @@
 ﻿using Communication.Infrastructure.Persistence;
+using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
@@ -8,13 +9,22 @@ using Microsoft.EntityFrameworkCore;
 namespace Communication.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Represents the MessageTemplateRepository type.
+/// Repository for <see cref="MessageTemplate"/> supporting platform-global (<c>TenantId == null</c>)
+/// visibility with tenant-specific override precedence across both HTTP and background scopes.
 /// </summary>
 public sealed class MessageTemplateRepository : IMessageTemplateRepository
 {
     private readonly CommunicationDbContext _db;
+    private readonly ICurrentUser? _currentUser;
 
-    public MessageTemplateRepository(CommunicationDbContext db) => _db = db;
+    public MessageTemplateRepository(
+        CommunicationDbContext db,
+        ICurrentUser? currentUser = null
+    )
+    {
+        _db = db;
+        _currentUser = currentUser;
+    }
 
     public async Task<MessageTemplate?> GetByKeyAsync(
         string key,
@@ -23,28 +33,54 @@ public sealed class MessageTemplateRepository : IMessageTemplateRepository
         CancellationToken ct = default
     )
     {
+        // IgnoreQueryFilters: MessageTemplate supports global inheritance (TenantId == null)
+        // alongside tenant-specific overrides, and callers include background jobs with no
+        // ambient HttpContext. Explicit TenantId predicates enforce strict isolation here.
         if (tenantId.HasValue)
         {
-            var tenantTemplate = await _db.MessageTemplates.FirstOrDefaultAsync(
-                t =>
-                    t.Key == key
-                    && t.Language == language
-                    && t.TenantId == tenantId
-                    && !t.IsDeleted,
-                ct
-            );
+            var tenantTemplate = await _db
+                .MessageTemplates.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(
+                    t =>
+                        t.Key == key
+                        && t.Language == language
+                        && t.TenantId == tenantId
+                        && !t.IsDeleted,
+                    ct
+                );
             if (tenantTemplate != null)
                 return tenantTemplate;
         }
 
-        return await _db.MessageTemplates.FirstOrDefaultAsync(
-            t => t.Key == key && t.Language == language && t.TenantId == null && !t.IsDeleted,
-            ct
-        );
+        return await _db
+            .MessageTemplates.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                t => t.Key == key && t.Language == language && t.TenantId == null && !t.IsDeleted,
+                ct
+            );
     }
 
-    public async Task<MessageTemplate?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
-        await _db.MessageTemplates.FirstOrDefaultAsync(t => t.Id == id && !t.IsDeleted, ct);
+    public async Task<MessageTemplate?> GetByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        var query = _db
+            .MessageTemplates.IgnoreQueryFilters()
+            .Where(t => t.Id == id && !t.IsDeleted);
+
+        if (_currentUser is not null)
+        {
+            var callerTenantId = _currentUser.TenantId;
+            if (callerTenantId.HasValue)
+            {
+                query = query.Where(t => t.TenantId == callerTenantId || t.TenantId == null);
+            }
+            else if (!_currentUser.IsSuperAdmin)
+            {
+                query = query.Where(t => t.TenantId == null);
+            }
+        }
+
+        return await query.FirstOrDefaultAsync(ct);
+    }
 
     public async Task<(IReadOnlyList<MessageTemplate> Items, int Total)> GetAllAsync(
         int page,
@@ -59,12 +95,27 @@ public sealed class MessageTemplateRepository : IMessageTemplateRepository
     )
     {
         var query = _db
-            .MessageTemplates.AsNoTracking()
+            .MessageTemplates.IgnoreQueryFilters()
+            .AsNoTracking()
             .Where(new NotDeletedSpec<MessageTemplate>());
 
         if (tenantId.HasValue)
         {
+            // Explicit tenantId is used by quota checks (Create/Clone) and must count only
+            // templates owned by that tenant, never global platform templates.
             query = query.Where(t => t.TenantId == tenantId.Value);
+        }
+        else if (_currentUser is not null)
+        {
+            var callerTenantId = _currentUser.TenantId;
+            if (callerTenantId.HasValue)
+            {
+                query = query.Where(t => t.TenantId == callerTenantId || t.TenantId == null);
+            }
+            else if (!_currentUser.IsSuperAdmin)
+            {
+                query = query.Where(t => t.TenantId == null);
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -114,4 +165,6 @@ public sealed class MessageTemplateRepository : IMessageTemplateRepository
         messageTemplate.IsDeleted = true;
         return Task.CompletedTask;
     }
+
+    public Task SaveChangesAsync(CancellationToken ct = default) => _db.SaveChangesAsync(ct);
 }

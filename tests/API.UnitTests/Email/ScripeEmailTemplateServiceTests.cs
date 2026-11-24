@@ -130,4 +130,50 @@ public sealed class ScripeEmailTemplateServiceTests
         loginHtml.Should().NotContain("<script>");
         loginText.Should().Contain("#token=login-1&email=sam%40club.test");
     }
+
+    [Fact]
+    public void Render_EscapesHtmlInFields_RejectsJavascriptUrls_AndWiresFinalizeTrialAndQrPlaceholders()
+    {
+        var setupData = new Dictionary<string, string>
+        {
+            ["TenantName"] = "Ahly <script>alert(1)</script>",
+            ["Username"] = "admin<b>x</b>",
+            ["SetupUrl"] = "javascript:alert(1)",
+            ["ExpiryHours"] = "24<img src=x onerror=alert(1)>",
+        };
+        var (_, setupHtml, _) = _service.Render("AccountSetup", setupData);
+        setupHtml.Should().NotContain("<script>");
+        setupHtml.Should().NotContain("javascript:alert(1)");
+        setupHtml.Should().Contain("Ahly &lt;script&gt;alert(1)&lt;/script&gt;");
+
+        var checkoutData = new Dictionary<string, string>
+        {
+            ["AdminName"] = "Seif",
+            ["TenantName"] = "Al-Ahly SC",
+            ["EditionName"] = "",
+            ["Subdomain"] = "ahly",
+            ["LoginUrl"] = "https://ahly.scripe.org/login",
+            ["FinalizeUrl"] = "https://app.scripe.org/signup/finalize?ref=sess_123",
+            ["TrialEndsOn"] = "December 31, 2026",
+        };
+        var (_, checkoutHtml, checkoutText) = _service.Render(
+            "SignupCheckoutCompleted",
+            checkoutData
+        );
+        checkoutHtml.Should().Contain("https://app.scripe.org/signup/finalize?ref=sess_123");
+        checkoutHtml.Should().Contain("December 31, 2026");
+        checkoutHtml.Should().Contain("Subscription");
+        checkoutText.Should().Contain("https://app.scripe.org/signup/finalize?ref=sess_123");
+
+        var paymentData = new Dictionary<string, string>
+        {
+            ["TenantName"] = "Al-Ahly SC",
+            ["EditionName"] = "Sports Enterprise",
+            ["PaymentUrl"] = "https://pay.scripe.org/checkout/1",
+            ["QrCodeDataUri"] = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA",
+        };
+        var (_, paymentHtml, paymentText) = _service.Render("PaymentLink", paymentData);
+        paymentHtml.Should().Contain("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA");
+        paymentText.Should().Contain("Plan: Sports Enterprise");
+    }
 }

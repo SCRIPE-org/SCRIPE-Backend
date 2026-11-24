@@ -266,13 +266,20 @@ public sealed partial class AdminLoginCommandHandler
             })
             .ToList();
 
-        _ = _auditService.LogLoginAttemptAsync(
-            request.Identifier,
-            false,
-            false,
-            $"Hybrid workspace picker — {workspaceResults.Count} total, {passwordVerifiedAdmins.Count} password-verified",
-            ct
-        );
+        try
+        {
+            await _auditService.LogLoginAttemptAsync(
+                request.Identifier,
+                false,
+                false,
+                $"Hybrid workspace picker — {workspaceResults.Count} total, {passwordVerifiedAdmins.Count} password-verified",
+                ct
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to log hybrid workspace picker login audit event");
+        }
 
         return new TokenResponse(
             AccessToken: null!,

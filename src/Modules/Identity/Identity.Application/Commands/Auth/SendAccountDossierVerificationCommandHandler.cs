@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Mail;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -25,6 +26,7 @@ public sealed class SendAccountDossierVerificationCommandHandler
     private readonly ILocalizer _l;
     private readonly ILogger<SendAccountDossierVerificationCommandHandler> _logger;
     private readonly ICurrentUser? _currentUser;
+    private readonly ISecurityPolicyService? _securityPolicyService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SendAccountDossierVerificationCommandHandler"/> class.
@@ -35,7 +37,8 @@ public sealed class SendAccountDossierVerificationCommandHandler
         IEmailSender emailSender,
         ILocalizer localizer,
         ILogger<SendAccountDossierVerificationCommandHandler> logger,
-        ICurrentUser? currentUser = null
+        ICurrentUser? currentUser = null,
+        ISecurityPolicyService? securityPolicyService = null
     )
     {
         _adminRepository = adminRepository;
@@ -44,6 +47,7 @@ public sealed class SendAccountDossierVerificationCommandHandler
         _l = localizer;
         _logger = logger;
         _currentUser = currentUser;
+        _securityPolicyService = securityPolicyService;
     }
 
     /// <summary>
@@ -161,6 +165,13 @@ public sealed class SendAccountDossierVerificationCommandHandler
             cancellationToken: ct
         );
 
+        var policy =
+            _securityPolicyService is not null
+                ? await _securityPolicyService.GetEffectivePolicyAsync(admin.TenantId, ct)
+                : null;
+        var expiryMinutes = Math.Max(1, policy?.Verification.OtpExpirationMinutes ?? 10);
+        var expiryText = expiryMinutes.ToString(CultureInfo.InvariantCulture);
+
         try
         {
             await _emailSender
@@ -172,6 +183,8 @@ public sealed class SendAccountDossierVerificationCommandHandler
                     {
                         { "Code", code },
                         { "UserName", admin.FirstName ?? admin.Username },
+                        { "ExpiresInMinutes", expiryText },
+                        { "ExpiryMinutes", expiryText },
                     },
                     ct
                 );

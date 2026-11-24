@@ -114,17 +114,37 @@ public sealed class ResendAccountSetupEmailCommandHandler
         // === 4. DELEGATE RESEND (enforcing cooldown, rate limits, and secure email dispatch) ===
         var resendResult = await _accountSetupService.ResendSetupEmailAsync(admin, ct);
 
-        if (!resendResult.Success)
+        if (!resendResult.Success || !resendResult.EmailSent)
         {
-            return Result.Failure(
-                Error.Validation(ErrorCodes.RateLimitExceeded, resendResult.Message)
-            );
+            var errorCode = string.IsNullOrWhiteSpace(resendResult.ErrorCode)
+                ? (
+                    !resendResult.EmailSent && resendResult.Success
+                        ? ErrorCodes.ServiceUnavailable
+                        : ErrorCodes.RateLimitExceeded
+                )
+                : resendResult.ErrorCode;
+
+            var error = resendResult.ErrorType switch
+            {
+                ErrorType.Conflict => Error.Conflict(errorCode, resendResult.Message),
+                ErrorType.ServiceUnavailable => Error.ServiceUnavailable(
+                    errorCode,
+                    resendResult.Message
+                ),
+                ErrorType.Forbidden => Error.Forbidden(errorCode, resendResult.Message),
+                ErrorType.NotFound => Error.NotFound(errorCode, resendResult.Message),
+                _ => !resendResult.EmailSent && resendResult.Success
+                    ? Error.ServiceUnavailable(errorCode, resendResult.Message)
+                    : Error.Validation(errorCode, resendResult.Message),
+            };
+
+            return Result.Failure(error);
         }
 
         _logger.LogInformation(
-            "Successfully resent account setup email for admin {AdminId} ({Email}) by caller {CallerId}",
+            "Successfully resent account setup email for admin {AdminId} ({MaskedEmail}) by caller {CallerId}",
             admin.Id,
-            admin.Email,
+            AccountSetupSecurityHelper.MaskEmail(admin.Email),
             _currentUser.Id
         );
 
