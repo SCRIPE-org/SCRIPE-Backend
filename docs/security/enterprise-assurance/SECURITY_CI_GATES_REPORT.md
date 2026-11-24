@@ -57,7 +57,7 @@ All findings in `report.html` were treated strictly as untrusted external scanne
    - Added `LogPiiMasker` (`Core.Application/Emails/LogPiiMasker.cs`) masking emails (`f***@domain`) and phones (`+20***78`) while stripping CR/LF log-injection sequences via `EmailHeaderSanitizer`.
    - Migrated `TwilioSmsSender.cs` off thread-unsafe `_httpClient.DefaultRequestHeaders.Authorization` onto per-request `HttpRequestMessage.Headers.Authorization` and applied `LogPiiMasker` across `TwilioSmsSender`, `DevSmsSender`, `DevEmailSender`, `SmtpEmailSender`, and `EmailJobProcessor`.
 4. **Docker Build Context & Rootless Runtime (`SUP-03`):**
-   - Expanded `SCRIPE-Backend/.dockerignore` to exclude `**/.env`, `**/.env.*` (`!**/.env.example`), `**/appsettings.{local,Secrets,Production,Development}.json`, `**/*.{pfx,pem,key}`, `docs/`, and `tests/`.
+   - Expanded `SCRIPE-Backend/.dockerignore` to exclude `**/.env`, `**/.env.*` (`!**/.env.example`), `**/appsettings.{local,Secrets,Development}.json` (preserving tracked, secret-free `appsettings.Production.json` for `ASPNETCORE_ENVIRONMENT=Production` container publishes), `**/*.{pfx,pem,key}`, `docs/`, and `tests/`.
    - Hardened `SCRIPE-Backend/Dockerfile` with `--no-install-recommends`, pre-chowned writable runtime directories (`/app/wwwroot/uploads`, `/app/FileHost`, `/app/logs`) to `$APP_UID:$APP_UID`, and dropped root via `USER $APP_UID`.
 
 ---
