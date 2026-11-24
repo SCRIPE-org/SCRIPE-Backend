@@ -168,26 +168,6 @@ public sealed partial class RequireMfaEnrollmentMiddleware
         return true;
     }
 
-    internal static async Task EnforcePostTenantContextAsync(HttpContext context, RequestDelegate next)
-    {
-        if (
-            context.User.Identity?.IsAuthenticated == true
-            && context.Items.TryGetValue(TenantContextRequestItemKeys.ValidatedContextMode, out var modeObj)
-            && string.Equals(modeObj as string, TenantContextRequestItemKeys.MembershipMode, StringComparison.Ordinal)
-            && context.Items.TryGetValue(TenantContextRequestItemKeys.ValidatedTenantId, out var tidObj)
-            && tidObj is Guid switchedTenantId
-            && context.User.FindFirst("imp") is null
-            && TryResolvePrincipalId(context.User, out var adminId)
-            && await IsMembershipSwitchBlockedByTargetMfaAsync(context, adminId, switchedTenantId, context.RequestServices)
-        )
-        {
-            await WriteMfaEnrollmentRequiredAsync(context);
-            return;
-        }
-
-        await next(context);
-    }
-
     internal static async Task WriteMfaEnrollmentRequiredAsync(HttpContext context)
     {
         context.Response.StatusCode = (int)HttpStatusCode.Forbidden;

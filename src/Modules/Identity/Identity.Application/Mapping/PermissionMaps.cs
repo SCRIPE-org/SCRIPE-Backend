@@ -42,6 +42,7 @@ public static partial class PermissionMaps
             NameAr = entity.NameAr ?? string.Empty,
             Category = entity.Category ?? string.Empty,
             DisplayOrder = entity.DisplayOrder,
+            PlatformOnly = entity.PlatformOnly,
         };
     }
 
@@ -80,7 +81,8 @@ public static partial class PermissionMaps
             dto.NameEn,
             dto.NameAr,
             dto.Category,
-            dto.DisplayOrder
+            dto.DisplayOrder,
+            dto.PlatformOnly
         );
     }
 

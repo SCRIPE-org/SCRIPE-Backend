@@ -130,6 +130,9 @@ public class PermissionRepository : Repository<Permission, Guid>, IPermissionRep
     > GetByModulesWithFeaturesAsync(IEnumerable<string> modules, CancellationToken ct = default)
     {
         var moduleList = modules.ToList();
+        if (moduleList.Count == 0)
+            return Array.Empty<(Guid Id, string? RequiredFeature, bool PlatformOnly)>();
+
         var results = await AsNoTracking()
             .Where(p =>
                 p.RequiredModule != null && moduleList.Contains(p.RequiredModule) && !p.IsDeleted
@@ -154,6 +157,9 @@ public class PermissionRepository : Repository<Permission, Guid>, IPermissionRep
     )
     {
         var moduleList = modules.ToList();
+        if (moduleList.Count == 0)
+            return Array.Empty<(Guid Id, string Code, string? RequiredFeature, bool PlatformOnly)>();
+
         var results = await AsNoTracking()
             .Where(p =>
                 p.RequiredModule != null && moduleList.Contains(p.RequiredModule) && !p.IsDeleted

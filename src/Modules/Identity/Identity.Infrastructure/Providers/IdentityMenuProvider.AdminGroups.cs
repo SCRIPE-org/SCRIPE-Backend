@@ -56,7 +56,7 @@ public sealed partial class IdentityMenuProvider
                         Icon: "ScrollText",
                         SortOrder: 4,
                         Resource: "audit",
-                        RequiresPlatformContext: true
+                        FeatureFlag: "Identity.Audit.Enabled"
                     ),
                     new(
                         Slug: "security",
@@ -66,7 +66,7 @@ public sealed partial class IdentityMenuProvider
                         Icon: "ShieldCheck",
                         SortOrder: 5,
                         Resource: "security",
-                        RequiresPlatformContext: true
+                        FeatureFlag: "Identity.SecurityPage.Enabled"
                     ),
                 }.AsReadOnly()
             ),

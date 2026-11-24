@@ -212,7 +212,10 @@ public sealed class GetCurrentPrincipalQueryHandler
                     TenantId: _currentUser.TenantId?.ToString(),
                     TenantName: null,
                     InheritToChildren: false,
-                    ExpiresAt: null
+                    ExpiresAt: null,
+                    IsTenantSuperAdmin: false,
+                    Priority: 999,
+                    IsPermissionLocked: false
                 ))
                 .ToList()
             : response.Roles;

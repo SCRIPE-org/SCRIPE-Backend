@@ -11,5 +11,8 @@ public sealed record AdminRoleResponse(
     string? TenantId,
     string? TenantName,
     bool InheritToChildren,
-    DateTime? ExpiresAt
+    DateTime? ExpiresAt,
+    bool IsTenantSuperAdmin = false,
+    int Priority = 0,
+    bool IsPermissionLocked = false
 );

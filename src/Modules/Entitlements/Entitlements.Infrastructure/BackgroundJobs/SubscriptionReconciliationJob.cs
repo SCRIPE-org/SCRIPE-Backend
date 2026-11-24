@@ -346,6 +346,9 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
 
                 await subscriptionRepo.AddAsync(fallbackSub, ct);
 
+                // Flush expired sub mutation and inserted fallbackSub before sync & overflow checks
+                await dbContext.SaveChangesAsync(ct);
+
                 // Invalidate and re-sync with unified fallback effective features (packs + defaults + overrides)
                 await EffectiveFeatureMapBuilder.PublishTenantFeatureSyncAsync(
                     sub.TenantId,

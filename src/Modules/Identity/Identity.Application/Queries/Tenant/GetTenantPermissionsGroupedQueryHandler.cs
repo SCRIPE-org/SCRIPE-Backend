@@ -26,6 +26,8 @@ public sealed class GetTenantPermissionsGroupedQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
+    private readonly IFeatureChecker? _featureChecker;
+    private readonly IPermissionCatalogCache? _permissionCatalog;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetTenantPermissionsGroupedQueryHandler"/>.
@@ -38,6 +40,8 @@ public sealed class GetTenantPermissionsGroupedQueryHandler
     /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
     /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
+    /// <param name="featureChecker">Live tenant feature flag evaluator.</param>
+    /// <param name="permissionCatalog">In-memory permission definition catalog for multi-feature gates.</param>
     public GetTenantPermissionsGroupedQueryHandler(
         ITenantRepository tenantRepository,
         ITenantPermissionRepository tenantPermissionRepository,
@@ -46,7 +50,9 @@ public sealed class GetTenantPermissionsGroupedQueryHandler
         IDataScopeService dataScopeService,
         ICurrentUser currentUser,
         IMapper mapper,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IFeatureChecker? featureChecker = null,
+        IPermissionCatalogCache? permissionCatalog = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -57,6 +63,8 @@ public sealed class GetTenantPermissionsGroupedQueryHandler
         _currentUser = currentUser;
         _mapper = mapper;
         _l = localizer;
+        _featureChecker = featureChecker;
+        _permissionCatalog = permissionCatalog;
     }
 
     /// <summary>
@@ -115,11 +123,16 @@ public sealed class GetTenantPermissionsGroupedQueryHandler
         );
         var permissionIdSet = permissionIds.ToHashSet();
 
-        // Filter the full catalog down to this tenant's permissions
+        // Filter the full catalog down to this tenant's assigned pool intersected with live features
         var allPermissions = await _permissionRepository.GetAllAsync(ct);
-        IEnumerable<Identity.Domain.Entities.Permission> tenantPermissions = allPermissions.Where(
-            p => permissionIdSet.Contains(p.Id)
-        );
+        IEnumerable<Identity.Domain.Entities.Permission> tenantPermissions =
+            await PermissionCatalogTenantScopeHelper.FilterForExplicitTenantAsync(
+                allPermissions.Where(p => permissionIdSet.Contains(p.Id)),
+                tenantId,
+                _featureChecker,
+                _permissionCatalog,
+                ct
+            );
 
         // Apply optional search filter
         if (!string.IsNullOrWhiteSpace(request.Search))

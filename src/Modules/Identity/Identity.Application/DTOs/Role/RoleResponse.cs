@@ -21,5 +21,7 @@ public sealed record RoleResponse(
     IReadOnlyList<string> GroupNamesAr,
     string? DefaultLandingTarget = null,
     bool IsLandingEnforced = false,
-    byte[]? RowVersion = null
+    byte[]? RowVersion = null,
+    bool IsTenantSuperAdmin = false,
+    bool IsPermissionLocked = false
 );

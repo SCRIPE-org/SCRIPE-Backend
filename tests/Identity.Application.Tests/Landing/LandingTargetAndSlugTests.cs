@@ -544,6 +544,8 @@ public sealed class LandingTargetAndSlugTests
             Code = "SALES",
             Priority = 10,
             IsActive = true,
+            IsTenantSuperAdmin = true,
+            IsPermissionLocked = true,
             DefaultLandingTarget = "workspace:crm",
             IsLandingEnforced = true,
         };
@@ -559,13 +561,31 @@ public sealed class LandingTargetAndSlugTests
 
         var detailDto = role.ToResponse(secureIds, mapper);
         var listDto = role.ToListItemResponse(secureIds);
+        var adminRoleDto = new AdminRole
+        {
+            Id = Guid.NewGuid(),
+            AdminId = Guid.NewGuid(),
+            RoleId = roleId,
+            Role = role,
+            TenantId = tenantId,
+        }.ToResponse(secureIds);
 
         detailDto.DefaultLandingTarget.Should().Be("workspace:crm");
         detailDto.IsLandingEnforced.Should().BeTrue();
         detailDto.RowVersion.Should().Equal(role.RowVersion!);
+        detailDto.Priority.Should().Be(10);
+        detailDto.IsTenantSuperAdmin.Should().BeTrue();
+        detailDto.IsPermissionLocked.Should().BeTrue();
 
         listDto.DefaultLandingTarget.Should().Be("workspace:crm");
         listDto.IsLandingEnforced.Should().BeTrue();
+        listDto.Priority.Should().Be(10);
+        listDto.IsTenantSuperAdmin.Should().BeTrue();
+        listDto.IsPermissionLocked.Should().BeTrue();
+
+        adminRoleDto.Priority.Should().Be(10);
+        adminRoleDto.IsTenantSuperAdmin.Should().BeTrue();
+        adminRoleDto.IsPermissionLocked.Should().BeTrue();
     }
 
     [Fact]

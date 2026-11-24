@@ -433,6 +433,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
         result.Value.IsSuperAdmin.Should().BeFalse();
         result.Value.Roles.Select(r => r.RoleCode).Should().Equal(["CRM_REP"]);
         result.Value.Roles.Select(r => r.RoleCode).Should().NotContain("HOME_SUPER_ADMIN");
+        result.Value.Roles.Single().Priority.Should().Be(999);
     }
 
     [Fact]

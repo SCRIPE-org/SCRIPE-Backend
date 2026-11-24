@@ -23,6 +23,7 @@ public sealed class PermissionResponseProjection : IProjection<Permission, Permi
             permission.NameEn,
             permission.NameAr,
             permission.Category,
-            permission.DisplayOrder
+            permission.DisplayOrder,
+            permission.PlatformOnly
         );
 }
