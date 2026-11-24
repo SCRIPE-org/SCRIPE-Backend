@@ -267,6 +267,8 @@ public sealed class ScripeInternalDevDataSeederTests
         var crmPermId = Guid.NewGuid();
         var venuePermId = Guid.NewGuid();
         var platformPermId = Guid.NewGuid();
+        var pluginsPermId = Guid.NewGuid();
+        var marketplacePermId = Guid.NewGuid();
 
         await using (var setupCtx = IdentityTestDbContextFactory.Create(tenantId: null, dbName))
         {
@@ -300,6 +302,26 @@ public sealed class ScripeInternalDevDataSeederTests
                     PlatformOnly = true,
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow,
+                },
+                new Permission
+                {
+                    Id = pluginsPermId,
+                    Resource = "plugins_catalog",
+                    Action = "view",
+                    RequiredModule = "Plugins",
+                    PlatformOnly = false,
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow,
+                },
+                new Permission
+                {
+                    Id = marketplacePermId,
+                    Resource = "applistings",
+                    Action = "view",
+                    RequiredModule = "Marketplace",
+                    PlatformOnly = false,
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow,
                 }
             );
             await setupCtx.SaveChangesAsync();
@@ -330,16 +352,39 @@ public sealed class ScripeInternalDevDataSeederTests
             .Admins.IgnoreQueryFilters()
             .Where(a => a.TenantId == scripeId && !a.IsDeleted)
             .ToListAsync();
-        scripeAdmins.Should().HaveCount(4);
+        scripeAdmins.Should().HaveCount(21);
         scripeAdmins
             .Select(a => a.Username)
+            .OrderBy(x => x, StringComparer.Ordinal)
             .Should()
-            .BeEquivalentTo([
-                InternalTenantConstants.ScripeTenantAdminUsername,
-                "scripe_crm_manager",
-                "scripe_crm_rep",
-                "scripe_venue_ops",
-            ]);
+            .BeEquivalentTo(
+                new[]
+                {
+                    InternalTenantConstants.ScripeTenantAdminUsername,
+                    "scripe_exec_lead",
+                    "scripe_it_security",
+                    "scripe_dpo",
+                    "scripe_data_lead",
+                    "scripe_crm_manager",
+                    "scripe_fin_controller",
+                    "scripe_hr_manager",
+                    "scripe_venue_ops",
+                    "scripe_crm_rep",
+                    "scripe_fin_accountant",
+                    "scripe_hr_coordinator",
+                    "scripe_venue_coord",
+                    "scripe_crm_sdr",
+                    "scripe_auditor",
+                    "scripe_employee",
+                    "scripe_mr_crm_hr",
+                    "scripe_mr_crm_fin",
+                    "scripe_mr_mgr_emp",
+                    "scripe_mr_rep_mgr",
+                    "scripe_mr_pii_masked",
+                }
+                    .OrderBy(x => x, StringComparer.Ordinal)
+                    .ToArray()
+            );
         scripeAdmins
             .Should()
             .OnlyContain(a => !a.MustChangePassword && a.IsActive && a.IsAccountActivated);
@@ -348,16 +393,59 @@ public sealed class ScripeInternalDevDataSeederTests
             .Roles.IgnoreQueryFilters()
             .Where(r => r.TenantId == scripeId && !r.IsDeleted)
             .ToListAsync();
-        scripeRoles.Should().HaveCount(4);
+        scripeRoles.Should().HaveCount(16);
         scripeRoles
             .Select(r => r.Code)
+            .OrderBy(x => x, StringComparer.Ordinal)
             .Should()
-            .BeEquivalentTo([
-                InternalTenantConstants.ScripeTenantSuperAdminRoleCode,
-                "T_SCRIPE_CRM_MANAGER",
-                "T_SCRIPE_CRM_SALES_REP",
-                "T_SCRIPE_VENUE_OPS",
-            ]);
+            .BeEquivalentTo(
+                new[]
+                {
+                    InternalTenantConstants.ScripeTenantSuperAdminRoleCode,
+                    "T_SCRIPE_EXEC_LEAD",
+                    "T_SCRIPE_IT_SEC",
+                    "T_SCRIPE_COMPLIANCE_DPO",
+                    "T_SCRIPE_DATA_INT",
+                    "T_SCRIPE_CRM_MANAGER",
+                    "T_SCRIPE_FIN_CTRL",
+                    "T_SCRIPE_HR_MGR",
+                    "T_SCRIPE_VENUE_OPS",
+                    "T_SCRIPE_CRM_SALES_REP",
+                    "T_SCRIPE_FIN_ACCT",
+                    "T_SCRIPE_HR_COORD",
+                    "T_SCRIPE_VENUE_COORD",
+                    "T_SCRIPE_CRM_SDR",
+                    "T_SCRIPE_AUDITOR",
+                    "T_SCRIPE_EMPLOYEE",
+                }
+                    .OrderBy(x => x, StringComparer.Ordinal)
+                    .ToArray()
+            );
+
+        var saRole = scripeRoles.Single(r =>
+            r.Code == InternalTenantConstants.ScripeTenantSuperAdminRoleCode
+        );
+        saRole.IsPermissionLocked.Should().BeTrue();
+        saRole.Priority.Should().Be(0);
+        saRole.DefaultLandingTarget.Should().Be("overview");
+
+        var empRole = scripeRoles.Single(r => r.Code == "T_SCRIPE_EMPLOYEE");
+        empRole.IsSystem.Should().BeTrue();
+        empRole.IsDefaultRole.Should().BeTrue();
+        empRole.Priority.Should().Be(900);
+
+        var scripeGroups = await verifyCtx
+            .UserGroups.IgnoreQueryFilters()
+            .Where(g => g.TenantId == scripeId && !g.IsDeleted)
+            .ToListAsync();
+        scripeGroups.Should().HaveCount(10);
+
+        var piiGroup = scripeGroups.Single(g => g.Code == "GRP_SCRIPE_PII_MASKED");
+        var piiRestrictions = await verifyCtx
+            .UserGroupRestrictions.IgnoreQueryFilters()
+            .Where(r => r.UserGroupId == piiGroup.Id && !r.IsDeleted)
+            .ToListAsync();
+        piiRestrictions.Should().HaveCount(5);
 
         var scripeTenantPermIds = await verifyCtx
             .TenantPermissions.IgnoreQueryFilters()
@@ -367,6 +455,8 @@ public sealed class ScripeInternalDevDataSeederTests
         scripeTenantPermIds.Should().Contain(crmPermId);
         scripeTenantPermIds.Should().Contain(venuePermId);
         scripeTenantPermIds.Should().NotContain(platformPermId);
+        scripeTenantPermIds.Should().NotContain(pluginsPermId);
+        scripeTenantPermIds.Should().NotContain(marketplacePermId);
 
         var scripeRoleIds = scripeRoles.Select(r => r.Id).ToList();
         var scripeRolePermIds = await verifyCtx
@@ -375,6 +465,8 @@ public sealed class ScripeInternalDevDataSeederTests
             .Select(rp => rp.PermissionId)
             .ToListAsync();
         scripeRolePermIds.Should().NotContain(platformPermId);
+        scripeRolePermIds.Should().NotContain(pluginsPermId);
+        scripeRolePermIds.Should().NotContain(marketplacePermId);
 
         var scripeGrants = await verifyCtx
             .OperationalScopeGrants.IgnoreQueryFilters()

@@ -217,9 +217,12 @@ public static partial class ScripeInternalTenantSeeder
                 IsTenantSuperAdmin = true,
                 IsSystem = true,
                 IsDeletable = false,
+                IsPermissionLocked = true,
                 IsActive = true,
                 IsDeleted = false,
                 Priority = 0,
+                DefaultLandingTarget = "overview",
+                IsLandingEnforced = false,
                 CreatedAt = DateTime.UtcNow,
             };
 
@@ -234,21 +237,23 @@ public static partial class ScripeInternalTenantSeeder
             return role.Id;
         }
 
-        if (!role.IsTenantSuperAdmin)
-            role.IsTenantSuperAdmin = true;
-        if (!role.IsSystem)
-            role.IsSystem = true;
-        if (role.IsDeletable)
-            role.IsDeletable = false;
-        if (!role.IsActive)
-            role.IsActive = true;
-        if (role.IsDeleted)
+        var roleChanged = false;
+        if (!role.IsTenantSuperAdmin) { role.IsTenantSuperAdmin = true; roleChanged = true; }
+        if (!role.IsSystem) { role.IsSystem = true; roleChanged = true; }
+        if (role.IsDeletable) { role.IsDeletable = false; roleChanged = true; }
+        if (!role.IsPermissionLocked) { role.IsPermissionLocked = true; roleChanged = true; }
+        if (!role.IsActive) { role.IsActive = true; roleChanged = true; }
+        if (role.IsDeleted) { role.IsDeleted = false; role.DeletedAt = null; roleChanged = true; }
+        if (role.Priority != 0) { role.Priority = 0; roleChanged = true; }
+        if (string.IsNullOrWhiteSpace(role.DefaultLandingTarget))
         {
-            role.IsDeleted = false;
-            role.DeletedAt = null;
+            role.DefaultLandingTarget = "overview";
+            roleChanged = true;
         }
-        if (role.Priority != 0)
-            role.Priority = 0;
+        if (roleChanged)
+        {
+            role.AdvanceRowVersion();
+        }
 
         var roleId = role.Id;
         await SaveAndClearAsync(context, ct);
