@@ -55,6 +55,9 @@ public static class CoreServiceRegistration
         });
         builder.Services.AddCoreInfrastructure(builder.Configuration, builder.Environment);
 
+        // Shared encrypted ASP.NET Core Data Protection key-ring (multi-replica safe)
+        builder.Services.AddScripeDataProtection(builder.Configuration, builder.Environment);
+
         // Blob Storage Abstraction (Phase 10) — Local, Azure, S3 or MinIO by config
         builder.Services.AddBlobStorage(builder.Configuration);
 
