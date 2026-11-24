@@ -63,6 +63,7 @@ public sealed class CacheHeadersAndGuestCookieSecurityTests
     [InlineData("GET", "/connect/authorize", 302)]
     [InlineData("GET", "/oidc/login", 302)]
     [InlineData("POST", "/oidc/logout", 200)]
+    [InlineData("POST", "/plugin-api/v1/tokens/exchange", 200)]
     [InlineData("POST", "/api/v1/venue/guest/session", 200)]
     [InlineData("GET", "/API/v1/account/security", 200)]
     public async Task CacheHeadersMiddleware_ShouldEnforceStrictNoStoreAndPragma_OnAuthOidcConnectAndGuestPaths(
@@ -126,6 +127,25 @@ public sealed class CacheHeadersAndGuestCookieSecurityTests
         await authFeature.FireOnStartingAsync();
 
         authCtx.Response.Headers.CacheControl.ToString().Should().Be("private, max-age=3600");
+
+        // Downstream [ResponseCache] setting `public, max-age=60` is overridden to `no-store` when credentials exist
+        var (authedApiCtx, authedApiFeature) = CreateContext("GET", "/api/v1/reports/summary");
+        authedApiCtx.Request.Headers.Authorization = "Bearer test-jwt";
+        var downstreamPublicMiddleware = new CacheHeadersMiddleware(ctx =>
+        {
+            ctx.Response.Headers.CacheControl = "public, max-age=60";
+            return Task.CompletedTask;
+        });
+
+        await downstreamPublicMiddleware.InvokeAsync(authedApiCtx);
+        await authedApiFeature.FireOnStartingAsync();
+        authedApiCtx.Response.Headers.CacheControl.ToString().Should().Be("no-store");
+
+        // Unauthenticated public endpoint setting `public, max-age=60` explicitly is preserved
+        var (anonPublicCtx, anonPublicFeature) = CreateContext("GET", "/api/v1/public/stats");
+        await downstreamPublicMiddleware.InvokeAsync(anonPublicCtx);
+        await anonPublicFeature.FireOnStartingAsync();
+        anonPublicCtx.Response.Headers.CacheControl.ToString().Should().Be("public, max-age=60");
     }
 
     [Fact]

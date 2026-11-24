@@ -95,12 +95,26 @@ public sealed partial class CacheHeadersMiddleware
             }
         }
 
-        if (
-            IsApiOrPrivateMediaPath(path)
-            && !context.Response.Headers.ContainsKey("Cache-Control")
-        )
+        if (IsApiOrPrivateMediaPath(path))
         {
-            context.Response.Headers.CacheControl = "no-store";
+            var existingCacheControl = context.Response.Headers.CacheControl.ToString();
+            if (string.IsNullOrWhiteSpace(existingCacheControl))
+            {
+                context.Response.Headers.CacheControl = "no-store";
+            }
+            else if (
+                (HasAmbientAuthCredentials(context.Request) || IsPrivateMediaOrDownloadPath(path))
+                && (
+                    existingCacheControl.Contains("public", StringComparison.OrdinalIgnoreCase)
+                    || (
+                        !existingCacheControl.Contains("no-store", StringComparison.OrdinalIgnoreCase)
+                        && !existingCacheControl.Contains("private", StringComparison.OrdinalIgnoreCase)
+                    )
+                )
+            )
+            {
+                context.Response.Headers.CacheControl = "no-store";
+            }
         }
     }
 
@@ -109,6 +123,8 @@ public sealed partial class CacheHeadersMiddleware
         || string.Equals(path, "/connect", StringComparison.OrdinalIgnoreCase)
         || path.StartsWith("/oidc/", StringComparison.OrdinalIgnoreCase)
         || string.Equals(path, "/oidc", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith("/plugin-api/", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(path, "/plugin-api", StringComparison.OrdinalIgnoreCase)
         || AuthAccountOrGuestApiRegex().IsMatch(path)
         || AdminChangePasswordPathRegex().IsMatch(path);
 
