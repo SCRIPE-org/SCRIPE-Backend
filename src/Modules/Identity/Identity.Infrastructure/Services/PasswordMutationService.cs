@@ -31,6 +31,7 @@ public sealed partial class PasswordMutationService : IPasswordMutationService
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly ILogger<PasswordMutationService> _logger;
+    private readonly ISudoService? _sudoService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="PasswordMutationService"/>.
@@ -50,7 +51,8 @@ public sealed partial class PasswordMutationService : IPasswordMutationService
         IEmailSender emailSender,
         ICurrentUser currentUser,
         ILocalizer localizer,
-        ILogger<PasswordMutationService> logger
+        ILogger<PasswordMutationService> logger,
+        ISudoService? sudoService = null
     )
     {
         _passwordHasher = passwordHasher;
@@ -68,6 +70,7 @@ public sealed partial class PasswordMutationService : IPasswordMutationService
         _currentUser = currentUser;
         _l = localizer;
         _logger = logger;
+        _sudoService = sudoService;
     }
 
     /// <inheritdoc />

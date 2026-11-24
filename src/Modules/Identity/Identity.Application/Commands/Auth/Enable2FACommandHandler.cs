@@ -62,10 +62,23 @@ public sealed class Enable2FACommandHandler
                 _l["auth.impersonationWriteForbidden"]
             );
         }
-        var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
-        if (admin == null)
+
+        if (_currentUser?.Id is { } callerId && callerId != Guid.Empty && callerId != request.AdminId)
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+        }
+
+        var admin =
+            await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(request.AdminId, ct)
+            ?? await _adminRepository.GetByIdAsync(request.AdminId, ct);
+        if (admin == null || admin.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        }
+
+        if (!admin.IsActive)
+        {
+            return Error.Forbidden(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         }
 
         if (

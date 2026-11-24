@@ -24,7 +24,10 @@ public sealed partial class SudoService
         CancellationToken ct = default
     )
     {
-        var sessionHash = ResolveCurrentSessionHash();
+        var rawSessionId = ResolveCurrentSessionId();
+        var sessionHash = string.IsNullOrEmpty(rawSessionId)
+            ? null
+            : ComputeSha256Hex(rawSessionId);
         if (string.IsNullOrEmpty(sessionHash))
             return InvalidSudoOutcome("Identity.SessionContextMissing", L("sudo.sessionClaimRequired", "Active authenticated session claim ('sid' or 'jti') is required to verify Sudo elevation."));
 
@@ -67,6 +70,20 @@ public sealed partial class SudoService
             || cachedRecord.ExpiresAtUtc <= now
         )
         {
+            return InvalidSudoOutcome("Identity.SudoRevokedOrExpired", L("sudo.revokedOrExpired", "Sudo ticket is no longer active in distributed session state."));
+        }
+
+        if (
+            await IsSessionOrAccountRevokedAsync(
+                adminId,
+                rawSessionId!,
+                cachedRecord.IssuedAtUtc,
+                ct
+            )
+        )
+        {
+            await _distributedCache.RemoveAsync(BuildSessionKey(adminId, sessionHash), ct);
+            await _distributedCache.RemoveAsync(BuildTicketKey(tokenPayload.TicketJti), ct);
             return InvalidSudoOutcome("Identity.SudoRevokedOrExpired", L("sudo.revokedOrExpired", "Sudo ticket is no longer active in distributed session state."));
         }
 
@@ -125,6 +142,12 @@ public sealed partial class SudoService
 
     private string? ResolveCurrentSessionHash()
     {
+        var sessionId = ResolveCurrentSessionId();
+        return string.IsNullOrWhiteSpace(sessionId) ? null : ComputeSha256Hex(sessionId);
+    }
+
+    private string? ResolveCurrentSessionId()
+    {
         var principal = _httpContextAccessor?.HttpContext?.User;
         string? sessionId = FirstNonWhiteSpace(
             principal?.FindFirst("sid")?.Value,
@@ -137,12 +160,23 @@ public sealed partial class SudoService
             _currentUser.GetClaim(JwtRegisteredClaimNames.Jti)
         );
 
-        if (string.IsNullOrWhiteSpace(sessionId))
-        {
-            return null;
-        }
+        return string.IsNullOrWhiteSpace(sessionId) ? null : sessionId.Trim();
+    }
 
-        return ComputeSha256Hex(sessionId.Trim());
+    private async Task<bool> IsSessionOrAccountRevokedAsync(
+        Guid adminId,
+        string rawSessionId,
+        DateTime issuedAtUtc,
+        CancellationToken ct
+    )
+    {
+        if (_accountRevocationCache is null)
+            return false;
+
+        if (await _accountRevocationCache.IsJtiRevokedAsync(rawSessionId, ct))
+            return true;
+
+        return await _accountRevocationCache.IsTokenRevokedAsync(adminId, issuedAtUtc, ct);
     }
 
     private static string? FirstNonWhiteSpace(params string?[] candidates)

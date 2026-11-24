@@ -22,6 +22,7 @@ public sealed class RevokeAllSessionsCommandHandler
     private readonly IAccountRevocationCache _revocationCache;
     private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions;
     private readonly IJwtService? _jwtService;
+    private readonly ISudoService? _sudoService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RevokeAllSessionsCommandHandler"/> class.
@@ -32,7 +33,8 @@ public sealed class RevokeAllSessionsCommandHandler
         IAuditService auditService,
         IAccountRevocationCache revocationCache,
         IAuditHubSubscriptionRegistry auditHubSubscriptions,
-        IJwtService? jwtService = null
+        IJwtService? jwtService = null,
+        ISudoService? sudoService = null
     )
     {
         _tokenRepository = tokenRepository;
@@ -41,6 +43,7 @@ public sealed class RevokeAllSessionsCommandHandler
         _revocationCache = revocationCache;
         _auditHubSubscriptions = auditHubSubscriptions;
         _jwtService = jwtService;
+        _sudoService = sudoService;
     }
 
     /// <summary>
@@ -100,6 +103,8 @@ public sealed class RevokeAllSessionsCommandHandler
             _auditHubSubscriptions.RequestAdminRevocation(request.AdminId);
             await _revocationCache.MarkRevokedAsync(request.AdminId, ct);
             await BlacklistSessionJtisAsync(sessionsToRevoke, jtiLifetime, ct);
+            if (_sudoService is not null)
+                await _sudoService.LockAsync(request.AdminId, ct);
         }
 
         await _auditService.LogSecurityEventAsync(

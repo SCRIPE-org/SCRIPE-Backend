@@ -26,18 +26,20 @@ public sealed partial class ForceChangePasswordCommandHandler
         if (!string.IsNullOrWhiteSpace(request.RefreshToken))
         {
             var candidate = await _refreshTokenRepository.GetByTokenAsync(request.RefreshToken, ct);
-            if (candidate is not null && candidate.AdminId == admin.Id && candidate.IsActive)
+            if (candidate?.ImpersonatorAdminId is not null)
             {
-                existingToken = candidate;
+                return Error.Forbidden(
+                    ErrorCodes.ImpersonationWriteForbidden,
+                    _l["auth.impersonationWriteForbidden"]
+                );
             }
-        }
 
-        if (existingToken?.ImpersonatorAdminId is not null)
-        {
-            return Error.Forbidden(
-                ErrorCodes.ImpersonationWriteForbidden,
-                _l["auth.impersonationWriteForbidden"]
-            );
+            if (candidate is null || candidate.AdminId != admin.Id || !candidate.IsActive)
+            {
+                return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
+            }
+
+            existingToken = candidate;
         }
 
         if (_passwordMutationService is not null && _sessionIssuerService is not null)

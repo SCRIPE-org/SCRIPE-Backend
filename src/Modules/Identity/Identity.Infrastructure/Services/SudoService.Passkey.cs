@@ -40,7 +40,7 @@ public sealed partial class SudoService
         }
 
         var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
-        if (admin is null || admin.IsDeleted || !admin.IsActive)
+        if (IsAdminUnavailableForSudo(admin))
         {
             return Error.Unauthorized(
                 ErrorCodes.NotAuthenticated,

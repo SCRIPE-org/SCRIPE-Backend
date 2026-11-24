@@ -24,6 +24,7 @@ public sealed class RevokeRefreshTokenCommandHandler
     private readonly IAccountRevocationCache _accountRevocationCache;
     private readonly ICurrentUser? _currentUser;
     private readonly IJwtService? _jwtService;
+    private readonly ISudoService? _sudoService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RevokeRefreshTokenCommandHandler"/> class.
@@ -34,7 +35,8 @@ public sealed class RevokeRefreshTokenCommandHandler
         IAdminPermissionCache permissionCache,
         IAccountRevocationCache accountRevocationCache,
         ICurrentUser? currentUser = null,
-        IJwtService? jwtService = null
+        IJwtService? jwtService = null,
+        ISudoService? sudoService = null
     )
     {
         _refreshTokenRepository = refreshTokenRepository;
@@ -43,6 +45,7 @@ public sealed class RevokeRefreshTokenCommandHandler
         _accountRevocationCache = accountRevocationCache;
         _currentUser = currentUser;
         _jwtService = jwtService;
+        _sudoService = sudoService;
     }
 
     /// <summary>
@@ -58,10 +61,14 @@ public sealed class RevokeRefreshTokenCommandHandler
         }
 
         var accountId = token.AdminId ?? token.UserId;
+        var revokedJtis = new HashSet<string>(StringComparer.Ordinal);
 
         if (token.RevokedAt.HasValue)
         {
-            await RevokeCurrentDeviceJtiAsync(accountId, ct);
+            await RevokeBoundSessionJtiAsync(token.Id, token.AdminId, revokedJtis, ct);
+            await RevokeCurrentDeviceJtiAsync(accountId, revokedJtis, ct);
+            if (token.AdminId.HasValue && _sudoService is not null && revokedJtis.Count == 0)
+                await _sudoService.LockAsync(token.AdminId.Value, ct);
             return Result.Success();
         }
 
@@ -79,7 +86,13 @@ public sealed class RevokeRefreshTokenCommandHandler
                     return false;
                 }
 
-                await RevokeCurrentDeviceJtiAsync(accountId, transactionCt);
+                await RevokeBoundSessionJtiAsync(
+                    token.Id,
+                    token.AdminId,
+                    revokedJtis,
+                    transactionCt
+                );
+                await RevokeCurrentDeviceJtiAsync(accountId, revokedJtis, transactionCt);
                 return true;
             },
             ct
@@ -96,17 +109,24 @@ public sealed class RevokeRefreshTokenCommandHandler
             );
             if (!string.IsNullOrWhiteSpace(latestToken?.ReplacedByToken))
             {
-                await RevokeReplacementChainAsync(latestToken, accountId, ct);
+                await RevokeReplacementChainAsync(latestToken, accountId, revokedJtis, ct);
             }
             else
             {
-                await RevokeCurrentDeviceJtiAsync(accountId, ct);
+                await RevokeBoundSessionJtiAsync(token.Id, token.AdminId, revokedJtis, ct);
+                await RevokeCurrentDeviceJtiAsync(accountId, revokedJtis, ct);
+                if (token.AdminId.HasValue && _sudoService is not null && revokedJtis.Count == 0)
+                    await _sudoService.LockAsync(token.AdminId.Value, ct);
                 return Result.Success();
             }
         }
 
         if (token.AdminId.HasValue)
+        {
             _permissionCache.InvalidateAdmin(token.AdminId.Value);
+            if (_sudoService is not null && (_currentUser?.Id == token.AdminId.Value || revokedJtis.Count == 0))
+                await _sudoService.LockAsync(token.AdminId.Value, ct);
+        }
 
         return Result.Success();
     }
@@ -114,6 +134,7 @@ public sealed class RevokeRefreshTokenCommandHandler
     private async Task RevokeReplacementChainAsync(
         RefreshToken headToken,
         Guid? accountId,
+        HashSet<string> revokedJtis,
         CancellationToken ct
     )
     {
@@ -121,6 +142,12 @@ public sealed class RevokeRefreshTokenCommandHandler
             async transactionCt =>
             {
                 var visitedIds = new HashSet<Guid> { headToken.Id };
+                await RevokeBoundSessionJtiAsync(
+                    headToken.Id,
+                    headToken.AdminId,
+                    revokedJtis,
+                    transactionCt
+                );
                 var nextTokenLookup = headToken.ReplacedByToken;
 
                 for (
@@ -148,17 +175,48 @@ public sealed class RevokeRefreshTokenCommandHandler
                         );
                     }
 
+                    await RevokeBoundSessionJtiAsync(
+                        child.Id,
+                        child.AdminId,
+                        revokedJtis,
+                        transactionCt
+                    );
                     nextTokenLookup = child.ReplacedByToken;
                 }
 
-                await RevokeCurrentDeviceJtiAsync(accountId, transactionCt);
+                await RevokeCurrentDeviceJtiAsync(accountId, revokedJtis, transactionCt);
                 return true;
             },
             ct
         );
     }
 
-    private async Task RevokeCurrentDeviceJtiAsync(Guid? accountId, CancellationToken ct)
+    private async Task RevokeBoundSessionJtiAsync(
+        Guid refreshTokenId,
+        Guid? adminId,
+        HashSet<string> revokedJtis,
+        CancellationToken ct
+    )
+    {
+        var boundJti = await _accountRevocationCache.GetSessionJtiAsync(refreshTokenId, ct);
+        if (string.IsNullOrWhiteSpace(boundJti) || !revokedJtis.Add(boundJti))
+            return;
+
+        var expiryMinutes = _jwtService?.ExpiryMinutes is > 0 ? _jwtService.ExpiryMinutes : 30;
+        await _accountRevocationCache.MarkJtiRevokedAsync(
+            boundJti,
+            TimeSpan.FromMinutes(expiryMinutes),
+            ct
+        );
+        if (adminId.HasValue && _sudoService is not null)
+            await _sudoService.LockSessionAsync(adminId.Value, boundJti, ct);
+    }
+
+    private async Task RevokeCurrentDeviceJtiAsync(
+        Guid? accountId,
+        HashSet<string> revokedJtis,
+        CancellationToken ct
+    )
     {
         if (
             _currentUser is null
@@ -170,7 +228,7 @@ public sealed class RevokeRefreshTokenCommandHandler
         }
 
         var jti = _currentUser.GetClaim("jti");
-        if (string.IsNullOrWhiteSpace(jti))
+        if (string.IsNullOrWhiteSpace(jti) || !revokedJtis.Add(jti))
         {
             return;
         }

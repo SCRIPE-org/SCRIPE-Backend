@@ -265,7 +265,7 @@ public sealed partial class SudoService
     )
     {
         var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
-        if (admin is null || admin.IsDeleted || !admin.IsActive)
+        if (IsAdminUnavailableForSudo(admin))
         {
             await _distributedCache.RemoveAsync(BuildSessionKey(adminId, sessionHash), ct);
             await _distributedCache.RemoveAsync(BuildTicketKey(ticketJti), ct);
@@ -275,7 +275,7 @@ public sealed partial class SudoService
             );
         }
 
-        var policyEval = await EvaluateFactorPolicyAsync(admin, ct);
+        var policyEval = await EvaluateFactorPolicyAsync(admin!, ct);
         if (!policyEval.AvailableMethods.Contains(cachedMethodUsed, StringComparer.Ordinal))
         {
             await _distributedCache.RemoveAsync(BuildSessionKey(adminId, sessionHash), ct);

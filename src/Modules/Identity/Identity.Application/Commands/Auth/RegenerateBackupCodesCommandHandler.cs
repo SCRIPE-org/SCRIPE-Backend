@@ -69,6 +69,11 @@ public sealed class RegenerateBackupCodesCommandHandler
             );
         }
 
+        if (_currentUser?.Id is { } callerId && callerId != Guid.Empty && callerId != request.AdminId)
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+        }
+
         await using var attemptLock = await TwoFactorAttemptLockHelper.AcquireAsync(
             "admin",
             request.AdminId,
@@ -76,7 +81,9 @@ public sealed class RegenerateBackupCodesCommandHandler
             ct
         );
 
-        var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
+        var admin =
+            await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(request.AdminId, ct)
+            ?? await _adminRepository.GetByIdAsync(request.AdminId, ct);
         if (admin == null)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));

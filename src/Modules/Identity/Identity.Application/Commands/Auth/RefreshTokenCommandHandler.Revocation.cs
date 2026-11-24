@@ -46,6 +46,8 @@ public sealed partial class RefreshTokenCommandHandler
         {
             _permissionCache.InvalidateAdmin(token.AdminId.Value);
             _auditHubSubscriptions?.RequestAdminRevocation(token.AdminId.Value);
+            if (_sudoService is not null)
+                await _sudoService.LockAsync(token.AdminId.Value, ct);
         }
 
         if (_auditService is not null && accountId.HasValue)

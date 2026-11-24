@@ -88,7 +88,7 @@ public sealed partial class SudoService
         }
 
         var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
-        if (admin is null || admin.IsDeleted || !admin.IsActive)
+        if (IsAdminUnavailableForSudo(admin))
         {
             return Error.Unauthorized(
                 ErrorCodes.NotAuthenticated,
@@ -96,7 +96,7 @@ public sealed partial class SudoService
             );
         }
 
-        var policyEval = await EvaluateFactorPolicyAsync(admin, ct);
+        var policyEval = await EvaluateFactorPolicyAsync(admin!, ct);
         var method = request.Method?.Trim().ToLowerInvariant() ?? string.Empty;
 
         if (method is not ("passkey" or "totp" or "password"))

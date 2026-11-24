@@ -79,6 +79,11 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
             );
         }
 
+        if (_currentUser?.Id is { } callerId && callerId != Guid.Empty && callerId != request.AdminId)
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+        }
+
         await using var attemptLock = await TwoFactorAttemptLockHelper.AcquireAsync(
             "admin",
             request.AdminId,
@@ -86,7 +91,9 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
             ct
         );
 
-        var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
+        var admin =
+            await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(request.AdminId, ct)
+            ?? await _adminRepository.GetByIdAsync(request.AdminId, ct);
         if (admin == null)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));

@@ -33,6 +33,7 @@ public sealed partial class RefreshTokenCommandHandler
     private readonly ISessionIssuerService? _sessionIssuerService;
     private readonly IAuditService? _auditService;
     private readonly IAuditHubSubscriptionRegistry? _auditHubSubscriptions;
+    private readonly ISudoService? _sudoService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RefreshTokenCommandHandler"/> class.
@@ -52,7 +53,8 @@ public sealed partial class RefreshTokenCommandHandler
         ITenantRepository? tenantRepository = null,
         ISessionIssuerService? sessionIssuerService = null,
         IAuditService? auditService = null,
-        IAuditHubSubscriptionRegistry? auditHubSubscriptions = null
+        IAuditHubSubscriptionRegistry? auditHubSubscriptions = null,
+        ISudoService? sudoService = null
     )
     {
         _refreshTokenRepository = refreshTokenRepository;
@@ -70,6 +72,7 @@ public sealed partial class RefreshTokenCommandHandler
         _sessionIssuerService = sessionIssuerService;
         _auditService = auditService;
         _auditHubSubscriptions = auditHubSubscriptions;
+        _sudoService = sudoService;
     }
 
     /// <summary>

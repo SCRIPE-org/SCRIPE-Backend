@@ -31,6 +31,8 @@ public sealed partial class PasswordMutationService
         if (principalType == PasswordPrincipalType.Admin)
         {
             _auditHubSubscriptions.RequestAdminRevocation(principalId);
+            if (_sudoService is not null)
+                await _sudoService.LockAsync(principalId, ct);
         }
 
         DateTimeOffset? revocationCutoff = null;

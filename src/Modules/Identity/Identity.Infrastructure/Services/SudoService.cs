@@ -59,6 +59,7 @@ public sealed partial class SudoService : ISudoService
     private readonly ISecurityPolicyService? _securityPolicyService;
     private readonly IDistributedLock? _distributedLock;
     private readonly ILocalizer? _l;
+    private readonly IAccountRevocationCache? _accountRevocationCache;
     private readonly TimeSpan _challengeTtl;
     private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> FailureLockByAdmin = new();
 
@@ -84,7 +85,8 @@ public sealed partial class SudoService : ISudoService
         ISecurityPolicyService? securityPolicyService = null,
         IDistributedLock? distributedLock = null,
         ILocalizer? localizer = null,
-        IOptions<WebAuthnOptions>? webAuthnOptions = null
+        IOptions<WebAuthnOptions>? webAuthnOptions = null,
+        IAccountRevocationCache? accountRevocationCache = null
     )
     {
         _distributedCache = distributedCache;
@@ -103,6 +105,7 @@ public sealed partial class SudoService : ISudoService
         _securityPolicyService = securityPolicyService;
         _distributedLock = distributedLock;
         _l = localizer;
+        _accountRevocationCache = accountRevocationCache;
         var configuredTtl = webAuthnOptions?.Value?.ChallengeTtlSeconds ?? 0;
         _challengeTtl = configuredTtl > 0
             ? TimeSpan.FromSeconds(configuredTtl)
@@ -130,7 +133,7 @@ public sealed partial class SudoService : ISudoService
     public async Task<SudoStatusDto> GetStatusAsync(Guid adminId, CancellationToken ct = default)
     {
         var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
-        if (admin is null || admin.IsDeleted || !admin.IsActive)
+        if (IsAdminUnavailableForSudo(admin))
         {
             return new SudoStatusDto(
                 IsActive: false,
@@ -143,8 +146,11 @@ public sealed partial class SudoService : ISudoService
             );
         }
 
-        var policyEval = await EvaluateFactorPolicyAsync(admin, ct);
-        var sessionHash = ResolveCurrentSessionHash();
+        var policyEval = await EvaluateFactorPolicyAsync(admin!, ct);
+        var rawSessionId = ResolveCurrentSessionId();
+        var sessionHash = string.IsNullOrEmpty(rawSessionId)
+            ? null
+            : ComputeSha256Hex(rawSessionId);
         if (string.IsNullOrEmpty(sessionHash))
         {
             return new SudoStatusDto(
@@ -164,6 +170,12 @@ public sealed partial class SudoService : ISudoService
             || activeRecord.AdminId != adminId
             || !string.Equals(activeRecord.SessionHash, sessionHash, StringComparison.Ordinal)
             || activeRecord.ExpiresAtUtc <= DateTime.UtcNow
+            || await IsSessionOrAccountRevokedAsync(
+                adminId,
+                rawSessionId!,
+                activeRecord.IssuedAtUtc,
+                ct
+            )
         )
         {
             return new SudoStatusDto(

@@ -108,7 +108,9 @@ public sealed partial class ForceChangePasswordCommandHandler
             );
         }
 
-        var admin = await _adminRepository.GetByIdAsync(_currentUser.Id.Value, ct);
+        var admin =
+            await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(_currentUser.Id.Value, ct)
+            ?? await _adminRepository.GetByIdAsync(_currentUser.Id.Value, ct);
         if (admin is null || admin.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));

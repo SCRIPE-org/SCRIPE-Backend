@@ -24,6 +24,7 @@ public sealed class SendAccountDossierVerificationCommandHandler
     private readonly IEmailSender _emailSender;
     private readonly ILocalizer _l;
     private readonly ILogger<SendAccountDossierVerificationCommandHandler> _logger;
+    private readonly ICurrentUser? _currentUser;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SendAccountDossierVerificationCommandHandler"/> class.
@@ -33,7 +34,8 @@ public sealed class SendAccountDossierVerificationCommandHandler
         IOtpService otpService,
         IEmailSender emailSender,
         ILocalizer localizer,
-        ILogger<SendAccountDossierVerificationCommandHandler> logger
+        ILogger<SendAccountDossierVerificationCommandHandler> logger,
+        ICurrentUser? currentUser = null
     )
     {
         _adminRepository = adminRepository;
@@ -41,6 +43,7 @@ public sealed class SendAccountDossierVerificationCommandHandler
         _emailSender = emailSender;
         _l = localizer;
         _logger = logger;
+        _currentUser = currentUser;
     }
 
     /// <summary>
@@ -51,7 +54,22 @@ public sealed class SendAccountDossierVerificationCommandHandler
         CancellationToken ct
     )
     {
-        var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
+        if (_currentUser?.IsImpersonating == true)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                _l["auth.impersonationWriteForbidden"]
+            );
+        }
+
+        if (_currentUser?.Id is { } callerId && callerId != Guid.Empty && callerId != request.AdminId)
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+        }
+
+        var admin =
+            await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(request.AdminId, ct)
+            ?? await _adminRepository.GetByIdAsync(request.AdminId, ct);
         if (admin is null || admin.IsDeleted || !admin.IsActive)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
