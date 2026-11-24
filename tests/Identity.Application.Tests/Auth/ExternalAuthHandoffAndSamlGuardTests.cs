@@ -73,6 +73,7 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
         clock.UtcNow.Returns(DateTime.UtcNow);
         var store = new ExternalAuthHandoffStore(cache, clock);
 
+        var nonce = ExternalAuthTokenHash.NewToken();
         var handle = await store.CreateAsync(
             new ExternalAuthHandoffTicket
             {
@@ -86,6 +87,7 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
                 AccessToken = "jwt-access",
                 RefreshToken = "jwt-refresh",
                 ExpiresAt = DateTime.UtcNow.AddMinutes(15),
+                BrowserBindingHash = ExternalAuthTokenHash.HashBase64Url(nonce),
             }
         );
 
@@ -104,7 +106,17 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
         var outcomes = await Task.WhenAll(
             Enumerable
                 .Range(0, 10)
-                .Select(_ => handler.Handle(new RedeemExternalAuthHandoffCommand(handle.Code, handle.State), CancellationToken.None))
+                .Select(_ =>
+                    handler.Handle(
+                        new RedeemExternalAuthHandoffCommand(
+                            handle.Code,
+                            handle.State,
+                            "https://portal.club.com",
+                            nonce
+                        ),
+                        CancellationToken.None
+                    )
+                )
         );
 
         var successes = outcomes.Where(r => r.IsSuccess).ToList();

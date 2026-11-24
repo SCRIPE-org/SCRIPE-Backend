@@ -51,7 +51,9 @@ public sealed class InitiateOidcChallengeCommandHandler
                 || !string.IsNullOrWhiteSpace(request.ReturnPath)
                 || !string.IsNullOrWhiteSpace(request.TargetTenantId)
                 || !string.IsNullOrWhiteSpace(request.TargetTenantCode)
-                || request.StaySignedIn;
+                || request.StaySignedIn
+                || !string.IsNullOrWhiteSpace(request.BrowserBindingHash)
+                || !string.IsNullOrWhiteSpace(request.ApiTxNonceHash);
 
             var result = hasContext
                 ? await _oidcClientService.CreateChallengeWithContextAsync(
@@ -62,7 +64,9 @@ public sealed class InitiateOidcChallengeCommandHandler
                         request.ReturnPath,
                         request.TargetTenantId,
                         request.TargetTenantCode,
-                        request.StaySignedIn
+                        request.StaySignedIn,
+                        BrowserBindingHash: request.BrowserBindingHash,
+                        ApiTxNonceHash: request.ApiTxNonceHash
                     ),
                     ct: ct
                 )

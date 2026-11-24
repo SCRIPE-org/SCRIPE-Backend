@@ -390,7 +390,8 @@ public sealed class OidcClientAndCallbackSecurityTests
             Substitute.For<IIdentityUnitOfWork>(),
             CreateIdEncryption(),
             cache,
-            CreateLocalizer()
+            CreateLocalizer(),
+            Substitute.For<ITenantDomainRepository>()
         );
 
         // 1. Unverified email must NOT auto-link.

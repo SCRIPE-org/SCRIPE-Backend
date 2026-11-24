@@ -15,7 +15,9 @@ public sealed record InitiateOidcChallengeCommand(
     string? ReturnPath = null,
     string? TargetTenantId = null,
     string? TargetTenantCode = null,
-    bool StaySignedIn = false
+    bool StaySignedIn = false,
+    string? BrowserBindingHash = null,
+    string? ApiTxNonceHash = null
 )
     : ICommand<OidcChallengeResultDto>,
         IInvalidatesCache,

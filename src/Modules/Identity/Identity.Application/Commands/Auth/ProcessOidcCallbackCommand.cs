@@ -20,7 +20,8 @@ public sealed record ProcessOidcCallbackCommand(
     bool CentralStateOnly = false,
     bool DeferLinkCommit = false,
     bool RequireAuthenticatedLinkCaller = false,
-    Guid? AuthenticatedCallerId = null
+    Guid? AuthenticatedCallerId = null,
+    string? PresentedApiTxNonce = null
 ) : ICommand<OidcAuthResult>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse
 {
     /// <summary>Gets the idempotency key for this request.</summary>

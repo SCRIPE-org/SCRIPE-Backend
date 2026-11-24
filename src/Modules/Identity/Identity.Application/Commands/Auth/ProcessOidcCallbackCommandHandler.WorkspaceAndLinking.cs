@@ -219,8 +219,10 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             userInfo.ProviderName,
             _idpRepository
         );
-        if (_tenantDomainRepository is null || policyAllowed.Count == 0)
-            return policyAllowed;
+        if (policyAllowed.Count == 0)
+            return [];
+        if (_tenantDomainRepository is null)
+            return [];
 
         var verified = new List<Identity.Domain.Entities.Admin>();
         foreach (var candidate in policyAllowed)

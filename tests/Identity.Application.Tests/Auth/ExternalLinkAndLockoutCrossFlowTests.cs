@@ -251,6 +251,7 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
             Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { sub = adminId.ToString() }))
         );
         var syntheticJwt = $"eyJhbGciOiJIUzI1NiJ9.{jwtPayload}.sig";
+        var bindingNonce = ExternalAuthTokenHash.NewToken();
         var handoffStore = Substitute.For<IExternalAuthHandoffStore>();
         handoffStore
             .ConsumeAsync("code-1", "state-1", Arg.Any<CancellationToken>())
@@ -266,6 +267,7 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
                         AccessToken = syntheticJwt,
                         RefreshToken = "rt-handoff",
                         ExpiresAt = DateTime.UtcNow.AddMinutes(30),
+                        BrowserBindingHash = ExternalAuthTokenHash.HashBase64Url(bindingNonce),
                     }
                 )
             );
@@ -281,7 +283,7 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
             adminRepository: adminRepo
         );
         var handoffBlocked = await handoffHandler.Handle(
-            new RedeemExternalAuthHandoffCommand("code-1", "state-1"),
+            new RedeemExternalAuthHandoffCommand("code-1", "state-1", BrowserBindingNonce: bindingNonce),
             CancellationToken.None
         );
         handoffBlocked.IsFailure.Should().BeTrue();

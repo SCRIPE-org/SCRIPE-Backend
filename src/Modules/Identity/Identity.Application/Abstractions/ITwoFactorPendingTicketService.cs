@@ -54,4 +54,16 @@ public interface ITwoFactorPendingTicketService
         string? returnPath,
         CancellationToken ct = default
     ) => Task.CompletedTask;
+
+    /// <summary>
+    /// Binds a validated cross-origin <paramref name="returnOrigin"/>, <paramref name="returnPath"/>,
+    /// and browser CSRF <paramref name="browserBindingHash"/> onto an active federated SSO pending ticket.
+    /// </summary>
+    Task BindReturnContextAsync(
+        string token,
+        string? returnOrigin,
+        string? returnPath,
+        string? browserBindingHash,
+        CancellationToken ct = default
+    ) => BindReturnContextAsync(token, returnOrigin, returnPath, ct);
 }

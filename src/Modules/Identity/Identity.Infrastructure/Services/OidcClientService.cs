@@ -97,6 +97,15 @@ public sealed partial class OidcClientService : IOidcClientService
             await _stateStore.ConsumeAsync(state, ct)
             ?? throw new InvalidOperationException("SSO state is invalid, expired or already used");
 
+        if (!string.IsNullOrEmpty(ticket.ApiTxNonceHash))
+        {
+            var csrfEx = new InvalidOperationException(
+                "SSO request CSRF binding verification failed."
+            );
+            csrfEx.Data["ErrorCode"] = "SSO_CSRF_FAILED";
+            throw csrfEx;
+        }
+
         if (ticket.IdentityProviderId != identityProviderId)
             throw new InvalidOperationException(
                 "SSO state does not belong to this identity provider"

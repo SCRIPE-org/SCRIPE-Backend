@@ -341,6 +341,13 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         var (clubA, domainA) = CreateActiveTenantWithDomain("cluba", "portal.cluba.com");
         var admin = Create2FaAdmin(clubA);
         var pendingToken = await pendingTickets.IssueAsync(admin.Id, "oidc", staySignedIn: true);
+        var bindingNonce = ExternalAuthTokenHash.NewToken();
+        await pendingTickets.BindReturnContextAsync(
+            pendingToken,
+            "https://portal.cluba.com",
+            "/billing?tab=invoices",
+            ExternalAuthTokenHash.HashBase64Url(bindingNonce)
+        );
 
         var adminRepo = Substitute.For<IAdminRepository>();
         adminRepo.GetByIdTrackedWithTenantAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
@@ -437,7 +444,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         );
 
         var redeemed = await redeemHandler.Handle(
-            new RedeemExternalAuthHandoffCommand(verifyResult.Value.HandoffCode!, verifyResult.Value.HandoffState!),
+            new RedeemExternalAuthHandoffCommand(verifyResult.Value.HandoffCode!, verifyResult.Value.HandoffState!, "https://portal.cluba.com", bindingNonce),
             CancellationToken.None
         );
         redeemed.IsSuccess.Should().BeTrue();
@@ -451,7 +458,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
 
         // Replaying the post-MFA handoff ticket must fail closed
         var replay = await redeemHandler.Handle(
-            new RedeemExternalAuthHandoffCommand(verifyResult.Value.HandoffCode!, verifyResult.Value.HandoffState!),
+            new RedeemExternalAuthHandoffCommand(verifyResult.Value.HandoffCode!, verifyResult.Value.HandoffState!, "https://portal.cluba.com", bindingNonce),
             CancellationToken.None
         );
         replay.IsFailure.Should().BeTrue();
@@ -629,6 +636,13 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             TwoFactorSecret = "JBSWY3DPEHPK3PXP",
         };
         var pendingToken = await pendingTickets.IssueForUserAsync(user.Id, "oidc", staySignedIn: false);
+        var bindingNonce = ExternalAuthTokenHash.NewToken();
+        await pendingTickets.BindReturnContextAsync(
+            pendingToken,
+            "https://portal.cluba.com",
+            "/",
+            ExternalAuthTokenHash.HashBase64Url(bindingNonce)
+        );
 
         var userRepo = Substitute.For<IUserRepository>();
         userRepo.GetByIdTrackedWithTenantAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
@@ -712,7 +726,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             CreateLocalizer()
         );
         var redeemed = await redeemHandler.Handle(
-            new RedeemExternalAuthHandoffCommand(result.Value.HandoffCode!, result.Value.HandoffState!),
+            new RedeemExternalAuthHandoffCommand(result.Value.HandoffCode!, result.Value.HandoffState!, "https://portal.cluba.com", bindingNonce),
             CancellationToken.None
         );
         redeemed.IsSuccess.Should().BeTrue();

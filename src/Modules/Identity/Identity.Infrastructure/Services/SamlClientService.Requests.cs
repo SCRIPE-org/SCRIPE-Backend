@@ -176,6 +176,8 @@ public sealed partial class SamlClientService
             TargetTenantCode = context?.TargetTenantCode?.Trim(),
             StaySignedIn = context?.StaySignedIn ?? false,
             ExpectedPrincipalType = context?.ExpectedPrincipalType,
+            BrowserBindingHash =
+                purpose == ExternalAuthPurposes.Login ? context?.BrowserBindingHash : null,
         };
         var relayState = await _stateStore.CreateAsync(ticket, ct);
 

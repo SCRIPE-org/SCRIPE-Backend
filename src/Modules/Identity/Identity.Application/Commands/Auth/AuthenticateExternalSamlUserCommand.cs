@@ -26,6 +26,7 @@ namespace Identity.Application.Commands.Auth;
 /// <param name="ReturnPath">Optional sanitized relative return path captured at initiation.</param>
 /// <param name="TargetTenantCode">Optional target tenant code captured at initiation.</param>
 /// <param name="DeferLinkCommit">When true, anonymous SAML ACS validation defers writing <c>ExternalLogins</c> until authenticated handoff redemption.</param>
+/// <param name="BrowserBindingHash">Optional 43-char base64url SHA-256 hash of the initiating first-party SSO browser binding nonce (<c>ASVS V10.2.2</c>).</param>
 public sealed record AuthenticateExternalSamlUserCommand(
     Guid ProviderId,
     string Subject,
@@ -41,7 +42,8 @@ public sealed record AuthenticateExternalSamlUserCommand(
     string? ReturnOrigin = null,
     string? ReturnPath = null,
     string? TargetTenantCode = null,
-    bool DeferLinkCommit = false
+    bool DeferLinkCommit = false,
+    string? BrowserBindingHash = null
 ) : ICommand<SamlAuthResult>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse
 {
     /// <summary>Gets the idempotency key for this request.</summary>

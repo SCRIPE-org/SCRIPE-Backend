@@ -36,6 +36,8 @@ public sealed partial class OidcClientController
             "NO_LINKED_ACCOUNT" => "no_linked_account",
             "CROSS_TENANT_ORIGIN_FORBIDDEN" => "cross_tenant_origin_forbidden",
             "INVALID_RETURN_ORIGIN" => "invalid_return_origin",
+            "SSO_CSRF_FAILED" => "sso_csrf_failed",
+            "SSO_LOGIN_CSRF_MISMATCH" => "sso_csrf_failed",
             _ => "oidc_callback_failed",
         };
 

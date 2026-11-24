@@ -102,6 +102,10 @@ public sealed partial class OidcClientService
                 TargetTenantCode = context?.TargetTenantCode?.Trim(),
                 StaySignedIn = context?.StaySignedIn ?? false,
                 ExpectedPrincipalType = context?.ExpectedPrincipalType,
+                BrowserBindingHash =
+                    purpose == ExternalAuthPurposes.Login ? context?.BrowserBindingHash : null,
+                ApiTxNonceHash =
+                    purpose == ExternalAuthPurposes.Login ? context?.ApiTxNonceHash : null,
             },
             ct
         );
@@ -147,15 +151,35 @@ public sealed partial class OidcClientService
     }
 
     /// <inheritdoc />
+    public Task<OidcUserInfo> HandleCentralCallbackAsync(
+        string authorizationCode,
+        string state,
+        CancellationToken ct = default
+    ) => HandleCentralCallbackAsync(authorizationCode, state, presentedApiTxNonce: null, ct);
+
+    /// <inheritdoc />
     public async Task<OidcUserInfo> HandleCentralCallbackAsync(
         string authorizationCode,
         string state,
+        string? presentedApiTxNonce,
         CancellationToken ct = default
     )
     {
         var ticket =
             await _stateStore.ConsumeAsync(state, ct)
             ?? throw new InvalidOperationException("SSO state is invalid, expired or already used");
+
+        if (
+            !string.IsNullOrEmpty(ticket.ApiTxNonceHash)
+            && !ExternalAuthTokenHash.VerifyBindingHash(ticket.ApiTxNonceHash, presentedApiTxNonce)
+        )
+        {
+            var csrfEx = new InvalidOperationException(
+                "SSO request CSRF binding verification failed."
+            );
+            csrfEx.Data["ErrorCode"] = "SSO_CSRF_FAILED";
+            throw csrfEx;
+        }
 
         if (ticket.IdentityProviderId == Guid.Empty)
             throw new InvalidOperationException("SSO state is missing identity provider binding");

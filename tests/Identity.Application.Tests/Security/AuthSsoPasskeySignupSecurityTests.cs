@@ -177,6 +177,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
             idEnc,
             cache,
             CreateLocalizer(),
+            Substitute.For<ITenantDomainRepository>(),
             twoFactorTickets
         );
 

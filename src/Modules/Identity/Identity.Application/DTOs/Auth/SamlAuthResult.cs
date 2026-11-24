@@ -34,5 +34,6 @@ public sealed record SamlAuthResult(
     Guid? ExpectedLinkAdminId = null,
     bool DeferExternalLinkCommit = false,
     Guid? RawIdentityProviderId = null,
-    string? DisplayName = null
+    string? DisplayName = null,
+    string? BrowserBindingHash = null
 );

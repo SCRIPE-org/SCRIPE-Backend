@@ -44,6 +44,9 @@ public class SsoTempLoginData
     /// <summary>Gets or sets an optional pre-resolved target tenant code.</summary>
     public string? TargetTenantCode { get; set; }
 
+    /// <summary>Gets or sets the 43-char base64url SHA-256 browser CSRF binding hash (<c>ASVS V10.2.2</c>).</summary>
+    public string? BrowserBindingHash { get; set; }
+
     /// <summary>
     /// Gets or sets whether verified-domain auto-linking is authorized upon workspace choice
     /// (used exclusively by Global SAML cross-tenant verified-domain matching).

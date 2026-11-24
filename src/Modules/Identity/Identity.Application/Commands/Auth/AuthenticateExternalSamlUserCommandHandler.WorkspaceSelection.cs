@@ -49,6 +49,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 Protocol = "saml",
                 TargetTenantCode = request.TargetTenantCode,
                 AllowVerifiedDomainAutoLink = allowVerifiedDomainAutoLink,
+                BrowserBindingHash = request.BrowserBindingHash,
             },
             TimeSpan.FromMinutes(WorkspaceTicketMinutes),
             ct
@@ -86,7 +87,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             ReturnOrigin: request.ReturnOrigin,
             ReturnPath: request.ReturnPath,
             TargetTenantId: request.TargetTenantId,
-            TargetTenantCode: request.TargetTenantCode
+            TargetTenantCode: request.TargetTenantCode,
+            BrowserBindingHash: request.BrowserBindingHash
         );
     }
 

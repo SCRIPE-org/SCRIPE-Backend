@@ -85,8 +85,10 @@ public sealed class OidcCentralCallbackAndSamlConfigTests
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
 
+        var nonce = ExternalAuthTokenHash.NewToken();
+        var bindingHash = ExternalAuthTokenHash.HashBase64Url(nonce);
         var centralResp = await centralCtrl.Challenge(
-            new OidcChallengeRequest("enc-idp", ReturnOrigin: "https://portal.club.com", ReturnPath: "/members", StaySignedIn: true),
+            new OidcChallengeRequest("enc-idp", ReturnOrigin: "https://portal.club.com", ReturnPath: "/members", StaySignedIn: true, BrowserBindingHash: bindingHash),
             CancellationToken.None
         );
         var ok = centralResp.Should().BeOfTypeAndWhich<OkObjectResult>().Subject;

@@ -63,7 +63,8 @@ public sealed partial class Verify2FACommandHandler
                 RequireMfaEnrollment: directResult.RequireMfaEnrollment,
                 SubscriptionStatus: directResult.SubscriptionStatus,
                 GracePhase: directResult.GracePhase,
-                EditionName: directResult.EditionName
+                EditionName: directResult.EditionName,
+                BrowserBindingHash: ticket?.BrowserBindingHash
             ),
             ct
         );

@@ -121,24 +121,57 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
         if (isLink)
             return await RedeemLinkAsync(ticket, ct);
 
-        if (
-            !ticket.RequiresWorkspaceSelection
-            && !ticket.Requires2FA
-            && normalizedCallerOrigin is not null
-            && !string.IsNullOrWhiteSpace(ticket.ReturnOrigin)
-            && !string.Equals(
-                normalizedCallerOrigin,
-                ticket.ReturnOrigin.Trim(),
-                StringComparison.OrdinalIgnoreCase
-            )
-        )
+        if (!ticket.RequiresWorkspaceSelection && !ticket.Requires2FA)
         {
-            return Result.Failure<ExternalAuthHandoffResultDto>(
-                Error.Forbidden(
-                    "CROSS_TENANT_ORIGIN_FORBIDDEN",
-                    "Caller origin does not match handoff destination."
+            if (!string.IsNullOrWhiteSpace(ticket.ReturnOrigin))
+            {
+                if (normalizedCallerOrigin is null)
+                {
+                    return Result.Failure<ExternalAuthHandoffResultDto>(
+                        Error.Forbidden(
+                            "MISSING_CALLER_ORIGIN",
+                            "Caller origin header is required to redeem SSO handoff."
+                        )
+                    );
+                }
+
+                if (
+                    !string.Equals(
+                        normalizedCallerOrigin,
+                        ticket.ReturnOrigin.Trim(),
+                        StringComparison.OrdinalIgnoreCase
+                    )
                 )
-            );
+                {
+                    return Result.Failure<ExternalAuthHandoffResultDto>(
+                        Error.Forbidden(
+                            "CROSS_TENANT_ORIGIN_FORBIDDEN",
+                            "Caller origin does not match handoff destination."
+                        )
+                    );
+                }
+            }
+
+            if (
+                !string.IsNullOrEmpty(ticket.BrowserBindingHash)
+                || _federationOptions.Value.IsUnifiedHandoffActive
+            )
+            {
+                if (
+                    !ExternalAuthTokenHash.VerifyBindingHash(
+                        ticket.BrowserBindingHash,
+                        request.BrowserBindingNonce
+                    )
+                )
+                {
+                    return Result.Failure<ExternalAuthHandoffResultDto>(
+                        Error.Forbidden(
+                            "SSO_LOGIN_CSRF_MISMATCH",
+                            "SSO login browser binding verification failed."
+                        )
+                    );
+                }
+            }
         }
 
         if (!ticket.RequiresWorkspaceSelection && !ticket.Requires2FA)

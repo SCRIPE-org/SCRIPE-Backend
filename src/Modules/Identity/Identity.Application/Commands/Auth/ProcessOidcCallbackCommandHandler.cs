@@ -37,7 +37,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
     private readonly IAuditService? _auditService;
     private readonly ITenantRepository? _tenantRepository;
     private readonly IIdentityProviderRepository? _idpRepository;
-    private readonly ITenantDomainRepository? _tenantDomainRepository;
+    private readonly ITenantDomainRepository _tenantDomainRepository;
 
     /// <summary>
     /// Initializes a new instance of <see cref="ProcessOidcCallbackCommandHandler"/>.
@@ -54,12 +54,12 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         IIdEncryptionService idEncryption,
         ICacheService cache,
         ILocalizer localizer,
+        ITenantDomainRepository tenantDomainRepository,
         ITwoFactorPendingTicketService? twoFactorTickets = null,
         ISessionIssuerService? sessionIssuerService = null,
         IAuditService? auditService = null,
         ITenantRepository? tenantRepository = null,
-        IIdentityProviderRepository? idpRepository = null,
-        ITenantDomainRepository? tenantDomainRepository = null
+        IIdentityProviderRepository? idpRepository = null
     )
     {
         _oidcClientService = oidcClientService;
@@ -97,11 +97,9 @@ public sealed partial class ProcessOidcCallbackCommandHandler
 
             if (request.CentralStateOnly)
             {
-                userInfo = await _oidcClientService.HandleCentralCallbackAsync(
-                    request.Code,
-                    request.State,
-                    ct
-                );
+                userInfo = request.PresentedApiTxNonce is null
+                    ? await _oidcClientService.HandleCentralCallbackAsync(request.Code, request.State, ct)
+                    : await _oidcClientService.HandleCentralCallbackAsync(request.Code, request.State, request.PresentedApiTxNonce, ct);
                 effectiveProviderId = _idEncryption.Encrypt(userInfo.IdentityProviderId);
             }
             else
@@ -228,6 +226,9 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         }
         catch (InvalidOperationException ex)
         {
+            if (ex.Data["ErrorCode"] is string errCode && !string.IsNullOrWhiteSpace(errCode))
+                return Result.Failure<OidcAuthResult>(Error.Forbidden(errCode, ex.Message));
+
             return Result.Failure<OidcAuthResult>(
                 Error.Validation(ErrorCodes.ValidationFailed, ex.Message)
             );
@@ -246,7 +247,10 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             attached.IsSuccess
             && attached.Value.Requires2FA
             && !string.IsNullOrWhiteSpace(attached.Value.TwoFactorPendingToken)
-            && !string.IsNullOrWhiteSpace(attached.Value.ReturnOrigin)
+            && (
+                !string.IsNullOrWhiteSpace(attached.Value.ReturnOrigin)
+                || !string.IsNullOrWhiteSpace(attached.Value.BrowserBindingHash)
+            )
             && _twoFactorTickets is not null
         )
         {
@@ -254,6 +258,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 attached.Value.TwoFactorPendingToken,
                 attached.Value.ReturnOrigin,
                 ReturnPathSanitizer.Sanitize(attached.Value.ReturnPath, "/"),
+                attached.Value.BrowserBindingHash,
                 ct
             );
         }
@@ -282,6 +287,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             TargetTenantId = keepPrincipalTenant ? val.TargetTenantId : val.TargetTenantId ?? userInfo.TargetTenantId,
             TargetTenantCode = keepPrincipalTenant ? val.TargetTenantCode : val.TargetTenantCode ?? userInfo.TargetTenantCode,
             ExpectedLinkAdminId = val.ExpectedLinkAdminId ?? userInfo.LinkAdminId,
+            BrowserBindingHash = val.BrowserBindingHash ?? userInfo.BrowserBindingHash,
         };
     }
 }

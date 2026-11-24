@@ -226,7 +226,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
         var oidcHandler = new ProcessOidcCallbackCommandHandler(
             oidcClient, linkExtRepo, adminRepo, Substitute.For<IUserRepository>(),
             Substitute.For<IRefreshTokenRepository>(), Substitute.For<IJwtService>(), sessionSvc,
-            Substitute.For<IIdentityUnitOfWork>(), strictEnc, CreateCache(), CreateLocalizer(), tenantRepository: tenantRepo);
+            Substitute.For<IIdentityUnitOfWork>(), strictEnc, CreateCache(), CreateLocalizer(), Substitute.For<ITenantDomainRepository>(), tenantRepository: tenantRepo);
 
         var anonBlocked = await oidcHandler.Handle(
             new ProcessOidcCallbackCommand(encOidc, "c-anon", null, "s-anon", "https://cb", null, RequireAuthenticatedLinkCaller: true, AuthenticatedCallerId: null),

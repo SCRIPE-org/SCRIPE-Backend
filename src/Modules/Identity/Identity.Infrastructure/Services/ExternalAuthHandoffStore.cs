@@ -77,6 +77,7 @@ public sealed class ExternalAuthHandoffStore : IExternalAuthHandoffStore
             EditionName = ticket.EditionName,
             MustChangePassword = ticket.MustChangePassword,
             RequireMfaEnrollment = ticket.RequireMfaEnrollment,
+            BrowserBindingHash = ticket.BrowserBindingHash,
             CreatedAtUtc = now,
         };
 

@@ -73,6 +73,7 @@ public sealed partial class OidcClientService
             StaySignedIn = ticket.StaySignedIn,
             ExpectedPrincipalType = ticket.ExpectedPrincipalType,
             Protocol = protocol,
+            BrowserBindingHash = ticket.BrowserBindingHash,
         };
     }
 

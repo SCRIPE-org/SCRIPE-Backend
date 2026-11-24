@@ -58,7 +58,8 @@ public sealed partial class VerifyUser2FACommandHandler
                 ExpiresAt: directResult.ExpiresAt,
                 StaySignedIn: directResult.StaySignedIn,
                 MustChangePassword: directResult.MustChangePassword,
-                RequireMfaEnrollment: directResult.RequireMfaEnrollment
+                RequireMfaEnrollment: directResult.RequireMfaEnrollment,
+                BrowserBindingHash: ticket?.BrowserBindingHash
             ),
             ct
         );

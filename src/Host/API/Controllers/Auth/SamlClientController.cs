@@ -101,18 +101,29 @@ public sealed partial class SamlClientController : ControllerBase
         [FromQuery] string? targetTenantId = null,
         [FromQuery] string? targetTenantCode = null,
         [FromQuery] bool staySignedIn = false,
+        [FromQuery] string? browserBindingHash = null,
         CancellationToken ct = default
     )
     {
         if (providerId == null || providerId == Guid.Empty)
             return this.BadRequestError(_l["sso.invalidProviderId"]);
 
+        var useUnified = _federationOptions?.Value.IsUnifiedHandoffActive ?? false;
+        var bindingHash = browserBindingHash?.Trim();
+        if (useUnified && !ExternalAuthTokenHash.IsValidSha256Base64Url(bindingHash))
+        {
+            var safeOrigin = await ResolveSafeInitiationOriginAsync(returnOrigin, redirectUri, ct);
+            return FailureRedirect(safeOrigin, isLink: false, "sso_csrf_failed");
+        }
+
+        var effectiveBindingHash = useUnified ? bindingHash : null;
         var hasContext =
             !string.IsNullOrWhiteSpace(returnOrigin)
             || !string.IsNullOrWhiteSpace(returnPath)
             || !string.IsNullOrWhiteSpace(targetTenantId)
             || !string.IsNullOrWhiteSpace(targetTenantCode)
-            || staySignedIn;
+            || staySignedIn
+            || effectiveBindingHash is not null;
 
         var result = hasContext
             ? await _samlClientService.CreateLoginRequestUrlWithContextAsync(
@@ -123,7 +134,8 @@ public sealed partial class SamlClientController : ControllerBase
                     ReturnPath: returnPath,
                     TargetTenantId: targetTenantId,
                     TargetTenantCode: targetTenantCode,
-                    StaySignedIn: staySignedIn
+                    StaySignedIn: staySignedIn,
+                    BrowserBindingHash: effectiveBindingHash
                 ),
                 ct
             )
@@ -210,7 +222,8 @@ public sealed partial class SamlClientController : ControllerBase
                 ReturnOrigin: origin,
                 ReturnPath: returnPath,
                 TargetTenantCode: ticket.TargetTenantCode,
-                DeferLinkCommit: unifiedHandoffActive
+                DeferLinkCommit: unifiedHandoffActive,
+                BrowserBindingHash: isLink ? null : ticket.BrowserBindingHash
             ),
             ct
         );

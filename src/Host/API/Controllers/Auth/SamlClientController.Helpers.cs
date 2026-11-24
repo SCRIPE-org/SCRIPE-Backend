@@ -58,6 +58,33 @@ public sealed partial class SamlClientController
         return _urlResolver.GetPlatformUrl(string.Empty).TrimEnd('/');
     }
 
+    private async Task<string> ResolveSafeInitiationOriginAsync(
+        string? returnOrigin,
+        string? redirectUri,
+        CancellationToken ct
+    )
+    {
+        var fallback = _tenancySettings?.Value.GetEffectiveAuthBaseUrl();
+        var validated = await ResolveFrontendOriginAsync(
+            string.IsNullOrWhiteSpace(returnOrigin)
+                ? null
+                : new ExternalAuthStateTicket { ReturnOrigin = returnOrigin },
+            redirectUri,
+            ct
+        );
+
+        if (
+            string.IsNullOrWhiteSpace(returnOrigin)
+            && string.IsNullOrWhiteSpace(redirectUri)
+            && !string.IsNullOrWhiteSpace(fallback)
+        )
+        {
+            return fallback;
+        }
+
+        return validated;
+    }
+
     private async Task<IActionResult> IssueLegacyLoginCodeRedirectAsync(
         string origin,
         SamlAuthResult result,
@@ -163,6 +190,9 @@ public sealed partial class SamlClientController
                 EditionName = isLink ? null : result.EditionName,
                 MustChangePassword = !isLink && result.MustChangePassword,
                 RequireMfaEnrollment = !isLink && result.RequireMfaEnrollment,
+                BrowserBindingHash = isLink
+                    ? null
+                    : result.BrowserBindingHash ?? ticket.BrowserBindingHash,
             },
             ct
         );

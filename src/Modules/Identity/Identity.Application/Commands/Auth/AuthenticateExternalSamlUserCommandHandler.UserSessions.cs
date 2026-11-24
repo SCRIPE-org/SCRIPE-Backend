@@ -85,7 +85,11 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 ct,
                 resolvedAdmin
             );
-            await BindTwoFactorReturnContextIfNeededAsync(adminOutcome, ct);
+            await BindTwoFactorReturnContextIfNeededAsync(
+                adminOutcome,
+                request.BrowserBindingHash,
+                ct
+            );
             return adminOutcome;
         }
 
@@ -107,7 +111,11 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 needsLink,
                 ct
             );
-            await BindTwoFactorReturnContextIfNeededAsync(userOutcome, ct);
+            await BindTwoFactorReturnContextIfNeededAsync(
+                userOutcome,
+                request.BrowserBindingHash,
+                ct
+            );
             return userOutcome;
         }
 
@@ -118,6 +126,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
 
     private async Task BindTwoFactorReturnContextIfNeededAsync(
         Result<SamlAuthResult> outcome,
+        string? browserBindingHash,
         CancellationToken ct
     )
     {
@@ -125,13 +134,17 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             outcome.IsSuccess
             && outcome.Value.Requires2FA
             && !string.IsNullOrWhiteSpace(outcome.Value.TwoFactorPendingToken)
-            && !string.IsNullOrWhiteSpace(outcome.Value.ReturnOrigin)
+            && (
+                !string.IsNullOrWhiteSpace(outcome.Value.ReturnOrigin)
+                || !string.IsNullOrWhiteSpace(browserBindingHash)
+            )
         )
         {
             await _twoFactorTickets.BindReturnContextAsync(
                 outcome.Value.TwoFactorPendingToken,
                 outcome.Value.ReturnOrigin,
                 ReturnPathSanitizer.Sanitize(outcome.Value.ReturnPath, "/"),
+                browserBindingHash,
                 ct
             );
         }

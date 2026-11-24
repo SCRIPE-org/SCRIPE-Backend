@@ -54,6 +54,9 @@ public sealed partial class OidcClientController
         if (!(_federationOptions?.Value.IsCentralOidcCallbackActive ?? false))
             return NotFound();
 
+        SetNoStoreHeaders();
+        var presentedTxNonce = ReadAndExpireOidcTxCookie();
+
         if (!string.IsNullOrWhiteSpace(error))
         {
             var consumed =
@@ -61,6 +64,8 @@ public sealed partial class OidcClientController
                     ? await _stateStore.ConsumeAsync(state.Trim(), ct)
                     : null;
             var safeOrigin = await ResolveSafeOriginAsync(consumed?.ReturnOrigin, ct);
+            if (!IsValidPresentedTxNonce(consumed, presentedTxNonce))
+                return Redirect(BuildErrorRedirectUrl(safeOrigin, "sso_csrf_failed", state));
             var safeError = MapSafeIdpError(error);
             return Redirect(BuildErrorRedirectUrl(safeOrigin, safeError, state));
         }
@@ -72,6 +77,8 @@ public sealed partial class OidcClientController
                     ? await _stateStore.ConsumeAsync(state.Trim(), ct)
                     : null;
             var safeOrigin = await ResolveSafeOriginAsync(consumed?.ReturnOrigin, ct);
+            if (!IsValidPresentedTxNonce(consumed, presentedTxNonce))
+                return Redirect(BuildErrorRedirectUrl(safeOrigin, "sso_csrf_failed", state));
             return Redirect(BuildErrorRedirectUrl(safeOrigin, "invalid_callback_request", state));
         }
 
@@ -86,7 +93,8 @@ public sealed partial class OidcClientController
                 CallbackUrl: string.Empty,
                 IpAddress: ip,
                 CentralStateOnly: true,
-                DeferLinkCommit: _handoffStore is not null
+                DeferLinkCommit: _handoffStore is not null,
+                PresentedApiTxNonce: presentedTxNonce
             ),
             ct
         );
@@ -199,6 +207,7 @@ public sealed partial class OidcClientController
                 EditionName = isLink ? null : authResult.EditionName,
                 MustChangePassword = !isLink && authResult.MustChangePassword,
                 RequireMfaEnrollment = !isLink && authResult.RequireMfaEnrollment,
+                BrowserBindingHash = isLink ? null : authResult.BrowserBindingHash,
             },
             ct
         );

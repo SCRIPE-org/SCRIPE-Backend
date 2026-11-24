@@ -34,7 +34,8 @@ public sealed record OidcAuthResult(
     string? HandoffCode = null,
     string? HandoffState = null,
     bool DeferExternalLinkCommit = false,
-    Guid? RawIdentityProviderId = null
+    Guid? RawIdentityProviderId = null,
+    string? BrowserBindingHash = null
 )
 {
     /// <summary>

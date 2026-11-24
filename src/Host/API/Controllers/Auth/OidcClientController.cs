@@ -125,25 +125,22 @@ public sealed partial class OidcClientController : ControllerBase
     )
     {
         var useCentral = _federationOptions?.Value.IsCentralOidcCallbackActive ?? false;
-        var apiBase = _configuration?["Saml:SpBaseUrl"]?.Trim().TrimEnd('/');
-        var canonicalCallback = !string.IsNullOrEmpty(apiBase)
-            ? $"{apiBase}/api/v1/auth/oidc/callback"
-            : $"{Request.Scheme}://{Request.Host}/api/v1/auth/oidc/callback";
-
-        var callbackUrl = useCentral
-            ? canonicalCallback
-            : (request.RedirectUri ?? $"{Request.Scheme}://{Request.Host}/api/v1/auth/oidc/callback");
-
-        var returnOrigin = request.ReturnOrigin;
-        if (
-            useCentral
-            && string.IsNullOrWhiteSpace(returnOrigin)
-            && !string.IsNullOrWhiteSpace(request.RedirectUri)
-            && Uri.TryCreate(request.RedirectUri, UriKind.Absolute, out var redirectUri)
-        )
+        var bindingHash = request.BrowserBindingHash?.Trim();
+        if (useCentral && !ExternalAuthTokenHash.IsValidSha256Base64Url(bindingHash))
         {
-            returnOrigin = redirectUri.GetLeftPart(UriPartial.Authority);
+            return this.ErrorResult(
+                Core.Application.Common.Error.Validation(
+                    "SSO_CSRF_FAILED",
+                    "A valid browser binding hash is required."
+                )
+            );
         }
+
+        var (callbackUrl, returnOrigin) = ResolveChallengeCallbackAndOrigin(
+            useCentral,
+            request.RedirectUri,
+            request.ReturnOrigin
+        );
 
         var result = await _mediator.Send(
             new InitiateOidcChallengeCommand(
@@ -153,7 +150,8 @@ public sealed partial class OidcClientController : ControllerBase
                 request.ReturnPath,
                 request.TargetTenantId,
                 request.TargetTenantCode,
-                request.StaySignedIn
+                request.StaySignedIn,
+                BrowserBindingHash: useCentral ? bindingHash : null
             ),
             ct
         );

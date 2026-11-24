@@ -122,6 +122,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
                 EditionName = baseResult.EditionName,
                 MustChangePassword = baseResult.MustChangePassword,
                 RequireMfaEnrollment = baseResult.RequireMfaEnrollment,
+                BrowserBindingHash = loginData.BrowserBindingHash,
             },
             ct
         );
@@ -144,7 +145,10 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
         if (
             baseResult.Requires2FA
             && !string.IsNullOrWhiteSpace(baseResult.TwoFactorPendingToken)
-            && !string.IsNullOrWhiteSpace(safeReturnOrigin)
+            && (
+                !string.IsNullOrWhiteSpace(safeReturnOrigin)
+                || !string.IsNullOrWhiteSpace(loginData.BrowserBindingHash)
+            )
             && _twoFactorTickets is not null
         )
         {
@@ -152,6 +156,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
                 baseResult.TwoFactorPendingToken,
                 safeReturnOrigin,
                 sanitizedPath,
+                loginData.BrowserBindingHash,
                 ct
             );
         }
@@ -178,6 +183,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             TargetTenantCode = chosen.Tenant?.Code ?? loginData.TargetTenantCode,
             HandoffCode = issuedHandoff?.Code,
             HandoffState = issuedHandoff?.State,
+            BrowserBindingHash = loginData.BrowserBindingHash,
         };
     }
 

@@ -32,7 +32,8 @@ public static class PostMfaHandoffHelper
         bool RequireMfaEnrollment,
         string? SubscriptionStatus = null,
         string? GracePhase = null,
-        string? EditionName = null
+        string? EditionName = null,
+        string? BrowserBindingHash = null
     );
 
     /// <summary>
@@ -250,6 +251,7 @@ public static class PostMfaHandoffHelper
                 EditionName = session.EditionName,
                 MustChangePassword = session.MustChangePassword,
                 RequireMfaEnrollment = session.RequireMfaEnrollment,
+                BrowserBindingHash = session.BrowserBindingHash,
             },
             ct
         );

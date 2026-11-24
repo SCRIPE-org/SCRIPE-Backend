@@ -76,15 +76,29 @@ public sealed class TwoFactorPendingTicketService : ITwoFactorPendingTicketServi
     }
 
     /// <inheritdoc />
-    public async Task BindReturnContextAsync(
+    public Task BindReturnContextAsync(
         string token,
         string? returnOrigin,
         string? returnPath,
         CancellationToken ct = default
+    ) => BindReturnContextAsync(token, returnOrigin, returnPath, browserBindingHash: null, ct);
+
+    /// <inheritdoc />
+    public async Task BindReturnContextAsync(
+        string token,
+        string? returnOrigin,
+        string? returnPath,
+        string? browserBindingHash,
+        CancellationToken ct = default
     )
     {
-        if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(returnOrigin))
+        if (
+            string.IsNullOrWhiteSpace(token)
+            || (string.IsNullOrWhiteSpace(returnOrigin) && string.IsNullOrWhiteSpace(browserBindingHash))
+        )
+        {
             return;
+        }
 
         var key = KeyPrefix + OpaqueTokenHelper.Hash(token);
         var ticket = await _cache.GetAsync<TwoFactorPendingTicket>(key, ct);
@@ -95,8 +109,11 @@ public sealed class TwoFactorPendingTicketService : ITwoFactorPendingTicketServi
             key,
             ticket with
             {
-                ReturnOrigin = returnOrigin.Trim(),
+                ReturnOrigin = string.IsNullOrWhiteSpace(returnOrigin) ? ticket.ReturnOrigin : returnOrigin.Trim(),
                 ReturnPath = string.IsNullOrWhiteSpace(returnPath) ? ticket.ReturnPath : returnPath.Trim(),
+                BrowserBindingHash = string.IsNullOrWhiteSpace(browserBindingHash)
+                    ? ticket.BrowserBindingHash
+                    : browserBindingHash.Trim(),
             },
             Ttl,
             ct

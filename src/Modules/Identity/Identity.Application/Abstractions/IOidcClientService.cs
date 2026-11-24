@@ -70,4 +70,15 @@ public interface IOidcClientService
         string state,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Consumes a single-use server state ticket on central <c>GET /api/v1/auth/oidc/callback</c>
+    /// and enforces constant-time <c>ApiTxNonceHash</c> verification against the API transaction cookie.
+    /// </summary>
+    Task<OidcUserInfo> HandleCentralCallbackAsync(
+        string authorizationCode,
+        string state,
+        string? presentedApiTxNonce,
+        CancellationToken ct = default
+    ) => HandleCentralCallbackAsync(authorizationCode, state, ct);
 }

@@ -105,6 +105,9 @@ public sealed class ExternalAuthHandoffTicket
     /// <summary>True when policy requires immediate MFA enrollment.</summary>
     public bool RequireMfaEnrollment { get; init; }
 
+    /// <summary>43-char base64url SHA-256 browser binding hash enforced at <c>/sso/handoff</c> (<c>ASVS V10.2.2</c>).</summary>
+    public string? BrowserBindingHash { get; init; }
+
     /// <summary>UTC creation timestamp.</summary>
     public DateTime CreatedAtUtc { get; init; } = DateTime.UtcNow;
 }

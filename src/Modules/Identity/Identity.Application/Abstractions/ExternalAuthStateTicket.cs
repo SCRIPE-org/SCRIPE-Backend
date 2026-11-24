@@ -53,6 +53,12 @@ public sealed class ExternalAuthStateTicket
     /// <summary>Expected principal type (<c>admin</c> or <c>user</c>).</summary>
     public string? ExpectedPrincipalType { get; set; }
 
+    /// <summary>43-char base64url SHA-256 binding hash of the browser-held SSO nonce (<c>ASVS V10.2.2</c>).</summary>
+    public string? BrowserBindingHash { get; set; }
+
+    /// <summary>43-char base64url SHA-256 hash of the top-level <c>/oidc/start</c> API transaction cookie.</summary>
+    public string? ApiTxNonceHash { get; set; }
+
     /// <summary>UTC creation timestamp.</summary>
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }

@@ -238,7 +238,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
 
         var oidcHandler = new ProcessOidcCallbackCommandHandler(
             oidcClient, loginRepo, adminRepo, Substitute.For<IUserRepository>(), Substitute.For<IRefreshTokenRepository>(),
-            Substitute.For<IJwtService>(), Substitute.For<IExternalAdminSessionService>(), uow, idEnc, cache, loc);
+            Substitute.For<IJwtService>(), Substitute.For<IExternalAdminSessionService>(), uow, idEnc, cache, loc, Substitute.For<ITenantDomainRepository>());
         var oidcRes = await oidcHandler.Handle(new ProcessOidcCallbackCommand("", "c", null, "s", "", null, CentralStateOnly: true, DeferLinkCommit: true), CancellationToken.None);
         oidcRes.IsSuccess.Should().BeTrue();
         oidcRes.Value.DeferExternalLinkCommit.Should().BeTrue();
@@ -266,11 +266,12 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
         var suspendedTenant = new Tenant { Id = tenantId, Code = "x", Name = "X", IsActive = true, IsSuspended = true };
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo.GetByIdAsync(tenantId, Arg.Any<CancellationToken>()).Returns(suspendedTenant);
-        var loginTicket = new ExternalAuthHandoffTicket { State = "st-login", Protocol = "oidc", Purpose = ExternalAuthPurposes.Login, ReturnOrigin = "https://portal.x.com", TargetTenantId = tenantId, AccessToken = "jwt" };
+        var bindingNonce = ExternalAuthTokenHash.NewToken();
+        var loginTicket = new ExternalAuthHandoffTicket { State = "st-login", Protocol = "oidc", Purpose = ExternalAuthPurposes.Login, ReturnOrigin = "https://portal.x.com", TargetTenantId = tenantId, AccessToken = "jwt", BrowserBindingHash = ExternalAuthTokenHash.HashBase64Url(bindingNonce) };
         var hOrigin = await store.CreateAsync(loginTicket);
-        (await ownerRedeem.Handle(new RedeemExternalAuthHandoffCommand(hOrigin.Code, hOrigin.State, "https://evil.com"), CancellationToken.None)).Error.Code.Should().Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
+        (await ownerRedeem.Handle(new RedeemExternalAuthHandoffCommand(hOrigin.Code, hOrigin.State, "https://evil.com", bindingNonce), CancellationToken.None)).Error.Code.Should().Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
         var hSusp = await store.CreateAsync(loginTicket);
         var suspRedeem = new RedeemExternalAuthHandoffCommandHandler(store, ownerUser, idEnc, opts, loc, tenantRepository: tenantRepo);
-        (await suspRedeem.Handle(new RedeemExternalAuthHandoffCommand(hSusp.Code, hSusp.State, "https://portal.x.com"), CancellationToken.None)).Error.Code.Should().Be(ErrorCodes.AccountDeactivated);
+        (await suspRedeem.Handle(new RedeemExternalAuthHandoffCommand(hSusp.Code, hSusp.State, "https://portal.x.com", bindingNonce), CancellationToken.None)).Error.Code.Should().Be(ErrorCodes.AccountDeactivated);
     }
 }

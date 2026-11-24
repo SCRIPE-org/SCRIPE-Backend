@@ -13,10 +13,12 @@ namespace Identity.Application.Commands.Auth;
 /// <param name="Code">Raw single-use handoff code.</param>
 /// <param name="State">Bound CSPRNG handoff state verified in constant time.</param>
 /// <param name="RequestOrigin">Optional normalized HTTP caller <c>Origin</c> header for non-continuation redemption binding.</param>
+/// <param name="BrowserBindingNonce">First-party SSO browser binding nonce verified in constant time against <c>BrowserBindingHash</c> (<c>ASVS V10.2.2</c>).</param>
 public sealed record RedeemExternalAuthHandoffCommand(
     string Code,
     string State,
-    string? RequestOrigin = null
+    string? RequestOrigin = null,
+    string? BrowserBindingNonce = null
 )
     : ICommand<ExternalAuthHandoffResultDto>,
         IInvalidatesCache,

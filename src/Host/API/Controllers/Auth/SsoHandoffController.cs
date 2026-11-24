@@ -47,7 +47,12 @@ public sealed class SsoHandoffController : ControllerBase
     {
         var requestOrigin = Request.Headers.Origin.FirstOrDefault()?.Trim();
         var result = await _mediator.Send(
-            new RedeemExternalAuthHandoffCommand(request.Code, request.State, requestOrigin),
+            new RedeemExternalAuthHandoffCommand(
+                request.Code,
+                request.State,
+                requestOrigin,
+                request.BrowserBindingNonce
+            ),
             ct
         );
 

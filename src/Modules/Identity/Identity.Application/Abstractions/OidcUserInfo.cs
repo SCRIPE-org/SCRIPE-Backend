@@ -91,4 +91,7 @@ public class OidcUserInfo
 
     /// <summary>Federation protocol resolved from ticket (<c>oidc</c> or <c>oauth2</c>).</summary>
     public string Protocol { get; init; } = "oidc";
+
+    /// <summary>43-char base64url SHA-256 browser CSRF binding hash carried from initiation (<c>ASVS V10.2.2</c>).</summary>
+    public string? BrowserBindingHash { get; init; }
 }

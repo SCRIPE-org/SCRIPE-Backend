@@ -9,5 +9,7 @@ public sealed record ExternalLoginInitiationContext(
     string? TargetTenantId = null,
     string? TargetTenantCode = null,
     bool StaySignedIn = false,
-    string? ExpectedPrincipalType = null
+    string? ExpectedPrincipalType = null,
+    string? BrowserBindingHash = null,
+    string? ApiTxNonceHash = null
 );

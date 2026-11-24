@@ -44,6 +44,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 ReturnPath = userInfo.ReturnPath,
                 Protocol = userInfo.Protocol,
                 TargetTenantCode = userInfo.TargetTenantCode,
+                BrowserBindingHash = userInfo.BrowserBindingHash,
             },
             TimeSpan.FromMinutes(WorkspaceTicketMinutes),
             ct
