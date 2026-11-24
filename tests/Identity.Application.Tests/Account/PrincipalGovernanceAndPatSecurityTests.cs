@@ -978,4 +978,49 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
             .DidNotReceive()
             .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
+
+    [Theory]
+    [InlineData("BreakGlass")]
+    [InlineData("DelegateAuthority")]
+    public async Task CreateAccountGovernanceAction_RejectsPersonalAccessTokenCaller(string actionType)
+    {
+        var adminId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        _ctx.CurrentUser.Id.Returns(adminId);
+        _ctx.CurrentUser.TenantId.Returns(tenantId);
+        _ctx.CurrentUser.IsPersonalAccessToken.Returns(true);
+
+        var handler = new CreateAccountGovernanceActionCommandHandler(
+            _ctx.CurrentUser,
+            _sovereignRepo,
+            _ctx.UnitOfWork,
+            _ctx.IdEncryption,
+            _auditService,
+            _ctx.Localizer,
+            _adminRepo,
+            _permissionRepo,
+            _tenantPermissionRepo,
+            _ctx.NotificationService
+        );
+
+        var res = await handler.Handle(
+            new CreateAccountGovernanceActionCommand(
+                new CreateAccountGovernanceActionRequest(
+                    actionType,
+                    null,
+                    ["crm.leads.view"],
+                    DateTime.UtcNow,
+                    DateTime.UtcNow.AddHours(2),
+                    "PAT attempt"
+                )
+            ),
+            CancellationToken.None
+        );
+
+        Assert.True(res.IsFailure);
+        Assert.Equal(ErrorType.Forbidden, res.Error.Type);
+        Assert.Equal(ErrorCodes.Forbidden, res.Error.Code);
+        await _adminRepo.DidNotReceive().GetWithRolesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _sovereignRepo.DidNotReceive().AddDelegationAsync(Arg.Any<AdminDelegation>(), Arg.Any<CancellationToken>());
+    }
 }

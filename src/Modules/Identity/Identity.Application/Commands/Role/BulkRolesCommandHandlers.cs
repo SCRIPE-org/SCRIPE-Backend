@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Role;
@@ -62,31 +63,14 @@ public sealed class BulkDeleteRolesCommandHandler(
                 : null;
 
         int? callerMinPriority = null;
-        if (
-            !currentUser.IsSystemProtectedAdmin
-            && adminRepository != null
-            && currentUser.Id.HasValue
-        )
+        if (!currentUser.IsSystemProtectedAdmin)
         {
-            var now = DateTime.UtcNow;
-            var caller = await adminRepository.GetWithRolesAsync(
-                currentUser.Id.Value,
+            callerMinPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
+                currentUser,
+                adminRepository,
+                repository,
                 cancellationToken
             );
-            if (caller != null)
-            {
-                callerMinPriority = caller
-                    .AdminRoles.Where(ar =>
-                        ar.IsActive
-                        && !ar.IsDeleted
-                        && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
-                        && ar.Role != null
-                        && !ar.Role.IsDeleted
-                    )
-                    .Select(ar => ar.Role!.Priority)
-                    .DefaultIfEmpty(int.MaxValue)
-                    .Min();
-            }
         }
 
         var deletableIds = new List<Guid>(roles.Count);

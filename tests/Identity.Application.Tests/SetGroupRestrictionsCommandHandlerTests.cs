@@ -207,4 +207,120 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
         await _repo.DidNotReceiveWithAnyArgs().SetRestrictionsAsync(default, default!, default);
     }
+
+    [Theory]
+    [InlineData("crm.opportunities.export")]
+    [InlineData("crm.opportunities")]
+    public async Task Handle_ShouldExtractMultiSegmentResource_WithoutTruncatingAtFirstDot(
+        string permissionCode
+    )
+    {
+        var groupId = Guid.NewGuid();
+        _idEncryption.TryDecrypt("group-token").Returns(groupId);
+        _repo.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(SomeGroup(groupId));
+        _requiredFields
+            .GetRequiredFieldKeysAsync("crm.opportunities", Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "estimatedValue" });
+
+        var result = await CreateHandler()
+            .Handle(
+                new SetGroupRestrictionsCommand(
+                    "group-token",
+                    [new GroupRestrictionInput(permissionCode, ["estimatedValue"])]
+                ),
+                CancellationToken.None
+            );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        await _requiredFields
+            .Received(1)
+            .GetRequiredFieldKeysAsync("crm.opportunities", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldResolveMultiSegmentResource_FromOptionalPermissionCatalog()
+    {
+        var groupId = Guid.NewGuid();
+        _idEncryption.TryDecrypt("group-token").Returns(groupId);
+        _repo.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(SomeGroup(groupId));
+
+        var permRepo = Substitute.For<IPermissionRepository>();
+        permRepo
+            .GetFilteredAsync(null, null, Arg.Any<CancellationToken>())
+            .Returns(
+                [
+                    new Permission
+                    {
+                        Id = Guid.NewGuid(),
+                        Resource = "custom-fields.values",
+                        Action = "view",
+                        NameEn = "View",
+                        Category = "CustomFields",
+                    },
+                ]
+            );
+        _requiredFields
+            .GetRequiredFieldKeysAsync("custom-fields.values", Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "value" });
+
+        var handler = new SetGroupRestrictionsCommandHandler(
+            _repo,
+            _idEncryption,
+            _currentUser,
+            _l,
+            _requiredFields,
+            permissionRepository: permRepo
+        );
+
+        var result = await handler.Handle(
+            new SetGroupRestrictionsCommand(
+                "group-token",
+                [new GroupRestrictionInput("custom-fields.values", ["value"])]
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        await _requiredFields
+            .Received(1)
+            .GetRequiredFieldKeysAsync("custom-fields.values", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRejectActiveGroupMember_AndAllowSoftDeletedMembership()
+    {
+        var groupId = Guid.NewGuid();
+        var memberId = Guid.NewGuid();
+        _idEncryption.TryDecrypt("group-token").Returns(groupId);
+
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.Id.Returns(memberId);
+
+        var group = SomeGroup(groupId);
+        group.AdminUserGroups.Add(
+            new AdminUserGroup
+            {
+                Id = Guid.NewGuid(),
+                AdminId = memberId,
+                UserGroupId = groupId,
+                IsDeleted = false,
+            }
+        );
+        _repo.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(group);
+        _repo.GetByIdWithDetailsAsync(groupId, Arg.Any<CancellationToken>()).Returns(group);
+
+        var denied = await CreateHandler()
+            .Handle(new SetGroupRestrictionsCommand("group-token", []), CancellationToken.None);
+
+        denied.IsFailure.Should().BeTrue();
+        denied.Error.Type.Should().Be(ErrorType.Forbidden);
+
+        group.AdminUserGroups.First().IsDeleted = true;
+        var allowed = await CreateHandler()
+            .Handle(new SetGroupRestrictionsCommand("group-token", []), CancellationToken.None);
+
+        allowed.IsSuccess.Should().BeTrue();
+    }
 }

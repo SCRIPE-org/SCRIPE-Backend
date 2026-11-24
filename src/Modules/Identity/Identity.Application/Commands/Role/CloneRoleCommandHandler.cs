@@ -95,25 +95,23 @@ public sealed partial class CloneRoleCommandHandler
                 return quotaResult.Error;
         }
 
-        var targetPriority = sourceRole.Priority + 1;
-        if (!isSystemProtected && _adminRepository != null && _currentUser.Id.HasValue)
+        var targetPriority = RolePriorityPolicyHelper.ClampNonProtectedPriority(
+            (long)sourceRole.Priority + 1
+        );
+        if (!isSystemProtected)
         {
-            var now = DateTime.UtcNow;
-            var caller = await _adminRepository.GetWithRolesAsync(_currentUser.Id.Value, ct);
-            if (caller != null)
+            var callerMinPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
+                _currentUser,
+                _adminRepository,
+                _roleRepository,
+                ct
+            );
+            if (callerMinPriority.HasValue)
             {
-                var callerMinPriority = caller
-                    .AdminRoles.Where(ar =>
-                        ar.IsActive
-                        && !ar.IsDeleted
-                        && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
-                        && ar.Role != null
-                        && !ar.Role.IsDeleted
-                    )
-                    .Select(ar => ar.Role!.Priority)
-                    .DefaultIfEmpty(int.MaxValue)
-                    .Min();
-                if (sourceRole.Priority < callerMinPriority)
+                if (
+                    callerMinPriority.Value == int.MaxValue
+                    || sourceRole.Priority < callerMinPriority.Value
+                )
                 {
                     return AccountScopePolicyHelper.Forbidden(
                         _l,
@@ -122,7 +120,9 @@ public sealed partial class CloneRoleCommandHandler
                     );
                 }
 
-                targetPriority = Math.Max(sourceRole.Priority + 1, callerMinPriority + 1);
+                targetPriority = RolePriorityPolicyHelper.ClampNonProtectedPriority(
+                    Math.Max((long)sourceRole.Priority + 1, (long)callerMinPriority.Value + 1)
+                );
             }
         }
 
@@ -142,7 +142,7 @@ public sealed partial class CloneRoleCommandHandler
         );
 
         var sourceRolePermissions = sourceRole
-            .RolePermissions.Where(rp => !rp.IsDeleted && rp.Permission != null)
+            .RolePermissions.Where(rp => !rp.IsDeleted && rp.Permission is { IsDeleted: false })
             .Where(rp =>
                 !(sourceRole.TenantId.HasValue && rp.Permission!.PlatformOnly)
                 && (

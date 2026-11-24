@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.UserGroup;
@@ -100,6 +101,18 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
                 ErrorCodes.NotFound,
                 _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
             );
+        }
+
+        if (
+            !request.IsActive
+            && !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+            && _currentUser.Id is Guid callerId
+            && callerId != Guid.Empty
+        )
+        {
+            var details = await _repo.GetByIdWithDetailsAsync(id, ct);
+            if (UserGroupSelfEvasionGuard.IsSelfRestrictingGroup(details, _currentUser))
+                return AccountScopePolicyHelper.Forbidden(_l);
         }
 
         group.NameEn = request.NameEn;

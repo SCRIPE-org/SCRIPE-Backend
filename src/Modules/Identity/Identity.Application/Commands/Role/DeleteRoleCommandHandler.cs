@@ -110,6 +110,24 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
             }
         }
 
+        if (!AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser))
+        {
+            var callerMinPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
+                _currentUser,
+                _adminRepository,
+                _roleRepository,
+                ct
+            );
+            if (callerMinPriority.HasValue && role.Priority <= callerMinPriority.Value)
+            {
+                return AccountScopePolicyHelper.Forbidden(
+                    _l,
+                    ErrorCodes.RoleInsufficientPriority,
+                    "role.insufficientPriority"
+                );
+            }
+        }
+
         // Check if role has admins
         var adminCount = await _roleRepository.CountAdminsWithRoleAsync(id, ct);
         if (adminCount > 0)

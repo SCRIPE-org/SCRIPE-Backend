@@ -61,31 +61,6 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
     {
         // NOTE: code prefix logic is applied AFTER tenantId validation below
 
-        // Priority validation: user cannot create roles with higher priority (lower number) than their own
-        if (_currentUser.Id.HasValue)
-        {
-            var admin = await _adminRepository.GetWithRolesAsync(_currentUser.Id.Value, ct);
-            if (admin != null && admin.AdminRoles.Any())
-            {
-                var userMinPriority = admin
-                    .AdminRoles.Where(ar => ar.Role != null)
-                    .Select(ar => ar.Role!.Priority)
-                    .DefaultIfEmpty(int.MaxValue)
-                    .Min();
-
-                if (request.Priority < userMinPriority)
-                {
-                    return Error.Validation(
-                        ErrorCodes.RoleInsufficientPriority,
-                        _l[
-                            "role.insufficientPriority",
-                            new { priority = request.Priority, minPriority = userMinPriority }
-                        ]
-                    );
-                }
-            }
-        }
-
         Guid? tenantId = null;
         if (!string.IsNullOrEmpty(request.TenantId))
         {
@@ -137,6 +112,20 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
+
+        // Priority validation runs AFTER tenant/scope/permission gates to avoid leaking authority
+        // details on unauthorized tenants, and fails closed when non-protected callers hold 0 active roles.
+        var priorityResult = await RolePriorityPolicyHelper.ValidateRequestedPriorityAsync(
+            _adminRepository,
+            _roleRepository,
+            _currentUser,
+            request.Priority,
+            existingRolePriority: null,
+            _l,
+            ct
+        );
+        if (priorityResult.IsFailure)
+            return priorityResult.Error;
 
         // ===== BUILD TENANT CODE PREFIX =====
         string prefix = "System";

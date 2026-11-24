@@ -26,6 +26,7 @@ public sealed class SetGroupRestrictionsCommandHandler
     private readonly ILocalizer _l;
     private readonly ICustomFieldRequiredFieldsQuery _requiredFields;
     private readonly IAdminPermissionCache? _permissionCache;
+    private readonly IPermissionRepository? _permissionRepository;
 
     /// <summary>
     /// Initializes a new instance of <see cref="SetGroupRestrictionsCommandHandler"/>.
@@ -36,7 +37,8 @@ public sealed class SetGroupRestrictionsCommandHandler
         ICurrentUser currentUser,
         ILocalizer localizer,
         ICustomFieldRequiredFieldsQuery requiredFields,
-        IAdminPermissionCache? permissionCache = null
+        IAdminPermissionCache? permissionCache = null,
+        IPermissionRepository? permissionRepository = null
     )
     {
         _repo = repo;
@@ -45,6 +47,7 @@ public sealed class SetGroupRestrictionsCommandHandler
         _l = localizer;
         _requiredFields = requiredFields;
         _permissionCache = permissionCache;
+        _permissionRepository = permissionRepository;
     }
 
     /// <summary>
@@ -92,24 +95,45 @@ public sealed class SetGroupRestrictionsCommandHandler
         }
 
         var details = await _repo.GetByIdWithDetailsAsync(groupId, ct);
-        if (
-            !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
-            && _currentUser.Id.HasValue
-            && details?.AdminUserGroups.Any(m => m.AdminId == _currentUser.Id.Value) == true
-        )
-        {
-            return AccountScopePolicyHelper.Forbidden(_l);
-        }
+        var selfMutationGuard = UserGroupSelfEvasionGuard.EnsureCallerCannotMutateOwnRestrictions(
+            details,
+            _currentUser,
+            _l
+        );
+        if (selfMutationGuard.IsFailure)
+            return selfMutationGuard.Error;
 
         // Tier 1 field-level security, ruling R6, the GROUP-RESTRICTION half of the
         // guard -- same reasoning as AssignPermissionsToRoleCommandHandler's, and it
         // must sit on this path too: group restrictions UNION with role restrictions
         // (never override or reduce), so a required field left unguarded here is just
-        // as reachable as leaving the role path unguarded. `PermissionCode` here may be
-        // a bare resource or a dotted `resource.action` code -- the same
-        // `Split('.')[0]` normalization the merge in AdminSecurityService already
-        // applies is reproduced here so both shapes resolve to the same resource this
-        // command's own persistence path stores against.
+        // as reachable as leaving the role path unguarded. `PermissionCode` may be a
+        // bare resource (single or multi-segment, e.g. `crm.opportunities`) or a full
+        // dotted `resource.action` code; resolve via PermissionResourceNormalizer so
+        // dotted resources are never truncated at the first segment.
+        Dictionary<string, string>? codeToResource = null;
+        HashSet<string>? knownResources = null;
+        if (
+            _permissionRepository is not null
+            && request.Restrictions.Any(static r => r.RestrictedFields.Count > 0)
+        )
+        {
+            var catalog = (await _permissionRepository.GetFilteredAsync(null, null, ct)) ?? [];
+            if (catalog.Count > 0)
+            {
+                codeToResource = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                knownResources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var perm in catalog)
+                {
+                    if (perm is null || string.IsNullOrWhiteSpace(perm.Resource))
+                        continue;
+                    var normalizedResource = perm.Resource.Trim().ToLowerInvariant();
+                    knownResources.Add(normalizedResource);
+                    codeToResource[perm.PermissionCode] = normalizedResource;
+                }
+            }
+        }
+
         foreach (var restriction in request.Restrictions)
         {
             if (restriction.RestrictedFields.Count == 0)
@@ -117,7 +141,11 @@ public sealed class SetGroupRestrictionsCommandHandler
                 continue;
             }
 
-            var resource = restriction.PermissionCode.Split('.')[0];
+            var resource = PermissionResourceNormalizer.ExtractResource(
+                restriction.PermissionCode,
+                codeToResource,
+                knownResources
+            );
             var requiredKeys =
                 await _requiredFields.GetRequiredFieldKeysAsync(resource, ct)
                 ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);

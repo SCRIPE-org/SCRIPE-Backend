@@ -120,37 +120,23 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
             return Result.Failure<bool>(guardianResult.Error);
         }
 
-        if (
-            !_currentUser.IsSystemProtectedAdmin
-            && _adminRepository != null
-            && _currentUser.Id.HasValue
-        )
+        if (!_currentUser.IsSystemProtectedAdmin)
         {
-            var now = DateTime.UtcNow;
-            var caller = await _adminRepository.GetWithRolesAsync(_currentUser.Id.Value, ct);
-            if (caller != null)
+            var callerBestPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
+                _currentUser,
+                _adminRepository,
+                _roleRepository,
+                ct
+            );
+            if (callerBestPriority.HasValue && role.Priority <= callerBestPriority.Value)
             {
-                var callerBestPriority = caller
-                    .AdminRoles.Where(ar =>
-                        ar.IsActive
-                        && !ar.IsDeleted
-                        && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
-                        && ar.Role != null
-                        && !ar.Role.IsDeleted
-                    )
-                    .Select(ar => ar.Role!.Priority)
-                    .DefaultIfEmpty(int.MaxValue)
-                    .Min();
-                if (role.Priority <= callerBestPriority)
-                {
-                    return Error.Forbidden(
-                        ErrorCodes.RoleInsufficientPriority,
-                        _l[
-                            "role.insufficientPriority",
-                            new { priority = role.Priority, minPriority = callerBestPriority }
-                        ]
-                    );
-                }
+                return Error.Forbidden(
+                    ErrorCodes.RoleInsufficientPriority,
+                    _l[
+                        "role.insufficientPriority",
+                        new { priority = role.Priority, minPriority = callerBestPriority.Value }
+                    ]
+                );
             }
         }
 

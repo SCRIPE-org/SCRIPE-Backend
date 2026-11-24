@@ -518,4 +518,62 @@ public sealed class UpdateUserGroupCommandHandlerTests
             .DidNotReceive()
             .GetWithPermissionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task Handle_DeactivatingOwnRestrictingGroup_ForbidsNonProtectedMember_WhileReactivatingSucceeds()
+    {
+        var memberId = Guid.NewGuid();
+        var group = new UserGroup
+        {
+            Id = GroupId,
+            TenantId = TenantId,
+            NameEn = "Old",
+            NameAr = "Old",
+            IsActive = true,
+            AdminUserGroups =
+            [
+                new AdminUserGroup
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = memberId,
+                    UserGroupId = GroupId,
+                },
+            ],
+            UserGroupRestrictions =
+            [
+                new UserGroupRestriction
+                {
+                    Id = Guid.NewGuid(),
+                    UserGroupId = GroupId,
+                    PermissionCode = "crm.opportunities",
+                    RestrictedFieldsJson = "[\"estimatedValue\"]",
+                },
+            ],
+        };
+        _repo.GetByIdAsync(GroupId, Arg.Any<CancellationToken>()).Returns(group);
+        _repo.GetByIdWithDetailsAsync(GroupId, Arg.Any<CancellationToken>()).Returns(group);
+        _roleRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<Role>());
+
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.Id.Returns(memberId);
+
+        var deactivateResult = await _handler.Handle(
+            new UpdateUserGroupCommand("group-id", "Updated EN", "Updated AR", null, null, [], IsActive: false),
+            CancellationToken.None
+        );
+
+        deactivateResult.IsFailure.Should().BeTrue();
+        deactivateResult.Error.Type.Should().Be(ErrorType.Forbidden);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+
+        var reactivateResult = await _handler.Handle(
+            new UpdateUserGroupCommand("group-id", "Updated EN", "Updated AR", null, null, [], IsActive: true),
+            CancellationToken.None
+        );
+
+        reactivateResult.IsSuccess.Should().BeTrue();
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
 }

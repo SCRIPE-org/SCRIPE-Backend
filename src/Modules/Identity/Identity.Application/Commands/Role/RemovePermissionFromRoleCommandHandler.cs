@@ -116,35 +116,21 @@ public sealed class RemovePermissionFromRoleCommandHandler
             }
         }
 
-        if (
-            !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
-            && _adminRepository != null
-            && _currentUser.Id.HasValue
-        )
+        if (!AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser))
         {
-            var now = DateTime.UtcNow;
-            var caller = await _adminRepository.GetWithRolesAsync(_currentUser.Id.Value, ct);
-            if (caller != null)
+            var callerBestPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
+                _currentUser,
+                _adminRepository,
+                _roleRepository,
+                ct
+            );
+            if (callerBestPriority.HasValue && role.Priority <= callerBestPriority.Value)
             {
-                var callerBestPriority = caller
-                    .AdminRoles.Where(ar =>
-                        ar.IsActive
-                        && !ar.IsDeleted
-                        && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
-                        && ar.Role != null
-                        && !ar.Role.IsDeleted
-                    )
-                    .Select(ar => ar.Role!.Priority)
-                    .DefaultIfEmpty(int.MaxValue)
-                    .Min();
-                if (role.Priority <= callerBestPriority)
-                {
-                    return AccountScopePolicyHelper.Forbidden(
-                        _l,
-                        ErrorCodes.RoleInsufficientPriority,
-                        "role.insufficientPriority"
-                    );
-                }
+                return AccountScopePolicyHelper.Forbidden(
+                    _l,
+                    ErrorCodes.RoleInsufficientPriority,
+                    "role.insufficientPriority"
+                );
             }
         }
 

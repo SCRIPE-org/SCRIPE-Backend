@@ -95,50 +95,19 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
             return Error.Validation(ErrorCodes.RoleSystemProtected, _l["role.cannotModifySystem"]);
         }
 
-        // Priority validation: user cannot modify a role at or above their own best priority,
-        // nor raise a role's priority above (lower number than) their own.
-        if (
-            !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
-            && _currentUser.Id.HasValue
-        )
-        {
-            var now = DateTime.UtcNow;
-            var admin = await _adminRepository.GetWithRolesAsync(_currentUser.Id.Value, ct);
-            if (admin != null)
-            {
-                var userMinPriority = admin
-                    .AdminRoles.Where(ar =>
-                        ar.IsActive
-                        && !ar.IsDeleted
-                        && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
-                        && ar.Role != null
-                        && !ar.Role.IsDeleted
-                    )
-                    .Select(ar => ar.Role!.Priority)
-                    .DefaultIfEmpty(int.MaxValue)
-                    .Min();
-
-                if (role.Priority <= userMinPriority)
-                {
-                    return AccountScopePolicyHelper.Forbidden(
-                        _l,
-                        ErrorCodes.RoleInsufficientPriority,
-                        "role.insufficientPriority"
-                    );
-                }
-
-                if (request.Priority < userMinPriority)
-                {
-                    return Error.Validation(
-                        ErrorCodes.RoleInsufficientPriority,
-                        _l[
-                            "role.insufficientPriority",
-                            new { priority = request.Priority, minPriority = userMinPriority }
-                        ]
-                    );
-                }
-            }
-        }
+        // Priority validation: non-protected users cannot claim reserved priority <= 0,
+        // modify a role at or above their own best priority, or raise a role above their own priority.
+        var priorityResult = await RolePriorityPolicyHelper.ValidateRequestedPriorityAsync(
+            _adminRepository,
+            _roleRepository,
+            _currentUser,
+            request.Priority,
+            existingRolePriority: role.Priority,
+            _l,
+            ct
+        );
+        if (priorityResult.IsFailure)
+            return priorityResult.Error;
 
         if (
             request.RowVersion is { Length: > 0 }
