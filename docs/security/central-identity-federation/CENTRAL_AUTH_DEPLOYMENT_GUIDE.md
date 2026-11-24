@@ -1,34 +1,40 @@
 # SCRIPE Central Identity Federation — Deployment, Migration & Rollback Runbook
 
-**Document Status:** Stage 6A Operator & Release Engineering Guide  
+**Document Status:** Finalized Operator & Release Engineering Index (Post-Hardening & Live Multi-DB Verified)  
 **Branch:** `feat/central-identity-federation`  
-**Related Specs:** [`CENTRAL_FEDERATION_ARCHITECTURE_ADR.md`](./CENTRAL_FEDERATION_ARCHITECTURE_ADR.md) · [`SECURITY_REGRESSION_REPORT.md`](./SECURITY_REGRESSION_REPORT.md)
+**Companion Operator Runbooks (Single Source of Truth Index):**  
+- **Edge, DNS, Cloudflare, Railway/Vercel & Production Env Blueprint:** [`DEVOPS_CLOUDFLARE_PRODUCTION_HANDOFF_BLUEPRINT.md`](./DEVOPS_CLOUDFLARE_PRODUCTION_HANDOFF_BLUEPRINT.md) *(commits `85fad8ec1`, `339f54f81`, `b2ab95ac1` — DNS/TLS/HSTS/WAF/Transform Rules, `ForwardedHeaders`, env/secret matrices, 7-step `curl`/`dig` smoke checks)*  
+- **Real Cloud & Enterprise IdP Setup Runbook:** [`REAL_PROVIDER_INTEGRATION_RUNBOOK.md`](./REAL_PROVIDER_INTEGRATION_RUNBOOK.md) *(commit `d8049149a` — live public discovery/JWKS/DNS/TLS audit + step-by-step setup for Google, Microsoft Entra ID, GitHub, Enterprise OIDC, Enterprise SAML 2.0, and `User`-only `ExternalAuth:*`; probe caveats A & B resolved in backend commit `56945412d`)*  
+- **Architecture & Release Certification Docs:** [`CENTRAL_FEDERATION_ARCHITECTURE_ADR.md`](./CENTRAL_FEDERATION_ARCHITECTURE_ADR.md) · [`SECURITY_REGRESSION_REPORT.md`](./SECURITY_REGRESSION_REPORT.md) · [`AUTHENTICATION_E2E_MATRIX.md`](./AUTHENTICATION_E2E_MATRIX.md) · [`IDENTITY_FINAL_GO_NO_GO.md`](./IDENTITY_FINAL_GO_NO_GO.md)
 
 ---
 
-## 1. Production Origin, DNS & Certificate Topology
+## 1. Production Origin, DNS, Proxy & Certificate Topology
 
-| Origin | Host Platform | Role & Edge Requirements |
+> See [`DEVOPS_CLOUDFLARE_PRODUCTION_HANDOFF_BLUEPRINT.md §1`](./DEVOPS_CLOUDFLARE_PRODUCTION_HANDOFF_BLUEPRINT.md) (`b2ab95ac1`) for exact Cloudflare DNS records, Orange vs. Grey Cloud proxy rules, WAF SAML exceptions, `X-Scripe-Origin-Verify` Transform Rule, and TLS/HSTS settings.
+
+| Origin | Host & Edge Topology | Role & Edge Requirements |
 |---|---|---|
-| `https://auth.scripe.org` | Next.js (`SCRIPE-Frontend`) | Canonical Central Auth UI, `/sso/continue` workspace/2FA continuation, SCRIPE-as-IdP `/login` and `/authorize` consent UI. Must resolve to Next.js deployment with HTTPS/HSTS. |
-| `https://api.scripe.org` | ASP.NET Core `API` (`SCRIPE-Backend`) | Authoritative `Identity` REST API, OpenIddict `/connect/*` + `/.well-known/*`, SAML IdP `/api/v1/auth/saml/*`, AND canonical external inbound callbacks (`GET /api/v1/auth/oidc/callback`, `POST /api/v1/auth/saml/acs/{providerId}`). Preserve trusted proxy `ForwardedHeaders` & Cloudflare origin checks. |
-| `https://admin.scripe.org` & `https://{code}.admin.scripe.org` | Next.js (`SCRIPE-Frontend`) | Platform & tenant workspace apps; same-site with `api.scripe.org`; retains native password & `"admin.scripe.org"` Passkey login (`Decision 2`). |
-| `https://{customDomain}` | Next.js (`SCRIPE-Frontend`) | Verified custom tenant domain (`TenantDomain.IsVerified = true`, tenant active & non-suspended). Uses Next.js `/api/auth/session/{establish,refresh,logout}` micro-relay (`__Host-scripe_refresh_token`) + direct CORS Bearer requests to `api.scripe.org`. |
+| `https://auth.scripe.org` | Cloudflare **Grey Cloud** -> Vercel (`SCRIPE-Frontend`) | Canonical Central Auth UI, `/sso/continue` workspace & hybrid-2FA continuation, SCRIPE-as-IdP `/login` & `/authorize` consent UI. *(Currently **`ENOTFOUND`** — attach domain on Vercel + create Cloudflare `CNAME` prior to rollout.)* |
+| `https://api.scripe.org` | Cloudflare **Orange Cloud (Proxied — REQUIRED)** -> Railway (`x-railway-edge`, `SCRIPE-Backend`) | Authoritative `Identity` REST API, OpenIddict `/connect/*` + `/.well-known/*`, SAML IdP `/api/v1/auth/saml/*`, and canonical external callbacks (`GET /api/v1/auth/oidc/callback`, `POST /api/v1/auth/saml/acs/{providerId}`). Must enforce `X-Scripe-Origin-Verify` Transform Rule, health probe on `/health/ready`, and `ForwardedHeaders__KnownNetworks__0` + `ForwardLimit=2` *(resolves live `HTTP 400 ID2083` & `http://` SAML metadata)*. |
+| `https://admin.scripe.org` & `https://{code}.admin.scripe.org` | Cloudflare **Grey Cloud** -> Vercel (`SCRIPE-Frontend`) | Platform & tenant workspace apps; same-site with `api.scripe.org`; retains native password & `"admin.scripe.org"` Passkey login (`Decision 2`). Trigger a fresh Vercel production deployment so `next.config.ts` security headers are live (`#344`). |
+| `https://{customDomain}` | Customer DNS `CNAME -> admin.scripe.org` + `TXT _scripe-verify.{domain}` -> Vercel (`SCRIPE-Frontend`) | Verified active, non-suspended custom tenant domain (`GAP-02`). Uses Next.js `/api/auth/session/{establish,refresh,logout}` HMAC micro-relay (`__Host-scripe_refresh_token`, `SameSite=Lax`) + direct CORS Bearer requests to `api.scripe.org`, including full custom-domain + hybrid-2FA post-MFA handoff bridging (`2d8b207d0`, `3ab7553fb`, `913c473b7`, `fcade6bf8`, `5cb6e7316`). |
 
-> **Architecture Decision 1 Guarantee:** External IdP protocol callbacks remain on `https://api.scripe.org`; OpenIddict issuer (`https://api.scripe.org`), discovery (`/.well-known/openid-configuration`), JWKS (`/.well-known/jwks`), and SAML IdP metadata remain untouched. No new microservice or separate Identity DB is provisioned.
+> **Architecture Decision 1 Guarantee:** External IdP protocol callbacks remain on `https://api.scripe.org`; OpenIddict issuer (`https://api.scripe.org/`), discovery (`/.well-known/openid-configuration`), JWKS (`/.well-known/jwks`), and SAML IdP metadata remain untouched. No new microservice or separate Identity DB is provisioned.
 
 ---
 
-## 2. Database Migration Execution (Multi-DB Parity)
+## 2. Database Migration Execution (Multi-DB Live Verified — `9aedf12b9`)
 
-Apply the unified additive migration **`AddPasskeyRpIdFilteredIndexAndEncryptedTotpStorage`** (`cb373edb5`) **before** activating any `CentralFederation` feature flags. All changes are additive and zero-downtime safe:
-- Adds `AdminPasskeys.RpId` (`nvarchar(253)` / `character varying(253)` / `VARCHAR2(253)`, SQL-backfilled to `'admin.scripe.org'` for all existing rows).
+Apply the unified additive migration **`AddPasskeyRpIdFilteredIndexAndEncryptedTotpStorage`** (`cb373edb5`, schema-aligned in `9aedf12b9`) **before** activating any `CentralFederation` feature flags. All changes are additive and zero-downtime safe:
+- Adds `AdminPasskeys.RpId` (`nvarchar(253)` / `character varying(253)` / `VARCHAR2(253)`, SQL-backfilled to `'admin.scripe.org'` for all existing rows; SQL Server backfill wrapped in deferred `EXEC(N'...')` in `9aedf12b9` to prevent `Msg 207` on `--idempotent` scripts).
 - Adds `AdminPasskeys.RegistrationOrigin` (`255`) and `WebAuthnChallenges.RpId` (`253`).
-- Widens `Admins.TwoFactorSecret` and `Users.TwoFactorSecret` (`100` -> `512`) for DataProtection ciphertext storage (`MFA-02`).
+- Widens `Admins.TwoFactorSecret` and `Users.TwoFactorSecret` (`100` -> `512`) for `$tfa1$` AES-GCM ciphertext storage (`MFA-02`).
 - Replaces unfiltered `IX_AdminPasskeys_CredentialId` with an active-only unique index (`PK-01`):
-  - **PostgreSQL:** `PostgreSql/20261123164517_AddPasskeyRpIdFilteredIndexAndEncryptedTotpStorage.cs` (`filter: "\"is_deleted\" = false"`, **verified 15/15 on `SCRIPE_UAT`**).
-  - **SQL Server:** `SqlServer/20261123164542_AddPasskeyRpIdFilteredIndexAndEncryptedTotpStorage.cs` (`filter: "\"IsDeleted\" = 0"`).
-  - **Oracle:** `Oracle/20261123164600_AddPasskeyRpIdFilteredIndexAndEncryptedTotpStorage.cs` (`CASE WHEN "IS_DELETED" = 0 THEN "CREDENTIAL_ID" END` — *verify against live Oracle instance before Oracle prod promotion*).
+  - **PostgreSQL 18 (`PostgreSql/20261123164517_...`):** `WHERE (is_deleted = false)` — **live `--idempotent` fresh + replay verified `0` errors (`57` tables, `15/15` migrations)** (`9aedf12b9`, `SCRIPE_UAT`).
+  - **SQL Server 2025 Express (`SqlServer/20261123164542_...`):** `WHERE ([IsDeleted]=(0))` — **live `--idempotent` fresh + replay verified `0` errors (`57` tables, `15/15` migrations)** (`9aedf12b9`).
+  - **Oracle 21c XE (`Oracle/20261123164600_...` + `9aedf12b9` `IDENTITY` casing alignment):** `CASE WHEN "IS_DELETED" = 0 THEN "CREDENTIAL_ID" END` (`IX_ADMIN_PASSKEYS_ACTIVE_CREDENTIAL_ID` `UNIQUE`) — **live `--idempotent` fresh + replay verified `0 ORA-*` errors (`58` tables in `IDENTITY`, `0` lowercase, `15/15` migrations)** (`9aedf12b9`). *Operational note: execute Oracle `--idempotent` scripts as the `IDENTITY` schema owner (or run `scripe db update -m Identity`) so EF's `USER_TABLES` preamble matches schema ownership.*
+- `dotnet ef migrations has-pending-model-changes` verified **`No changes`** across all 3 providers (`#317`).
 
 Execute via SCRIPE CLI:
 ```bash
@@ -38,81 +44,98 @@ scripe db update -m Identity
 
 ---
 
-## 3. Required Configuration & Secrets (Never Commit Values)
+## 3. Required Configuration, Startup Fail-Closed Guards & Secrets
 
-> **Security Startup Guard (`CentralFederationSecretValidator.cs`):** Outside `Development` and `Testing`, the API **fails closed at startup** if `Saml:SpBaseUrl` or `Saml:IdpEntityId` is missing/placeholder, if `SessionRelayHmacSecret` is placed in `appsettings.Production.json`, or if `EnableCustomDomainFirstPartySessionRelay = true` without a secret `>= 32` characters.
+> **Startup Fail-Closed Guards (`CentralFederationSecretValidator.cs`, `564000da8`):** Outside `Development` and `Testing`, `SCRIPE-Backend` **refuses to start** if:
+> - `RateLimiting:Enabled` is `false`
+> - `AllowedHosts` is `"*"`
+> - `Saml:SpBaseUrl` or `Saml:IdpEntityId` is missing or placeholder
+> - `EnableCustomDomainFirstPartySessionRelay = true` and `SessionRelayHmacSecret` is missing, `< 32` chars, placed in `appsettings.Production.json`, or matches dev/placeholder patterns (`change-this*`, `SCRIPE_DEV_*`, `*_not_for_production`, or `InternalApiKeyProvider` dev keys).
 
-### 3.1 SCRIPE-Backend (`Host/API` Environment Variables / Secret Manager)
+> Complete verbatim Render/Railway/Vercel env templates and Cloudflare Transform/WAF rules are maintained in [`DEVOPS_CLOUDFLARE_PRODUCTION_HANDOFF_BLUEPRINT.md §1–§2`](./DEVOPS_CLOUDFLARE_PRODUCTION_HANDOFF_BLUEPRINT.md). Key critical variables:
 
-| Variable / Key | Required Value (Non-Dev) | Notes |
+### 3.1 SCRIPE-Backend (`Host/API` Secret Manager / Env Vars)
+
+| Variable / Key | Required Production Value | Notes |
 |---|---|---|
-| `Tenancy__FrontendBaseUrl` | `https://admin.scripe.org` | Platform/admin workspace UI root |
-| `Tenancy__AuthBaseUrl` | `https://auth.scripe.org` | Canonical Central Auth UI host |
-| `OpenIddict__FrontendBaseUrl` | `https://auth.scripe.org` | Decoupled IdP interactive `/login` & `/authorize` UI target |
-| `Saml__SpBaseUrl` | `https://api.scripe.org` | Explicit SAML SP callback/EntityId base (required outside Dev/Testing; `SEC-SAML-01`) |
-| `Saml__IdpEntityId` | `https://api.scripe.org/api/v1/auth/saml/metadata` | Explicit SAML IdP EntityId (required outside Dev/Testing) |
-| `Security__SigningCertificatePfxBase64` | `<base64-pfx-secret>` | SAML 2.0 IdP signing certificate (external secret provider only) |
-| `Authentication__CentralFederation__SessionRelayHmacSecret` | `<CSPRNG secret >= 32 chars>` | **MUST match** FE `SCRIPE_SESSION_RELAY_HMAC_SECRET`; never commit into `appsettings.Production.json` (`23abe79` CLI sync) |
-| `WebAuthn__RpId` | `admin.scripe.org` | Keep `admin.scripe.org` in initial rollout (`Decision 2`); `AllowedRpIds` includes `["admin.scripe.org", "scripe.org"]`; `AllowedOrigins` includes `https://auth.scripe.org` |
+| `AllowedHosts` | `api.scripe.org;<RAILWAY_SERVICE_DOMAIN>.up.railway.app` | Wildcard `"*"` fails startup (`564000da8`) |
+| `ForwardedHeaders__Enabled` / `ForwardLimit` / `KnownNetworks__0` | `true` / `2` / `<RAILWAY_EDGE_INTERNAL_CIDR>` | Required to honor `X-Forwarded-Proto: https` & resolve live `ID2083` (`b2ab95ac1`) |
+| `GeoIp__RequireCloudflareOriginVerification` / `OriginVerificationSecret` | `true` / `<CSPRNG >= 32 chars>` | Must match Cloudflare `X-Scripe-Origin-Verify` Transform Rule |
+| `Tenancy__FrontendBaseUrl` / `Tenancy__AuthBaseUrl` | `https://admin.scripe.org` / `https://auth.scripe.org` | Workspace root & canonical Central Auth UI host |
+| `OpenIddict__FrontendBaseUrl` | `https://auth.scripe.org` | Decoupled SCRIPE-as-IdP interactive `/login` & `/authorize` target |
+| `Saml__SpBaseUrl` / `Saml__IdpEntityId` | `https://api.scripe.org` / `https://api.scripe.org/api/v1/auth/saml/metadata` | `Saml__SpBaseUrl` drives **both** SAML SP ACS/EntityId and canonical OIDC callback (`OidcClientController.cs:124-127`) |
+| `Security__SigningCertificatePfxBase64` | `<base64-pfx-secret>` | OpenIddict & SAML 2.0 X.509 signing cert (external secret store only) |
+| `Authentication__CentralFederation__SessionRelayHmacSecret` | `<64-char hex CSPRNG via scripe secrets generate>` | **MUST identically match** FE `SCRIPE_SESSION_RELAY_HMAC_SECRET` (`23abe79`) |
+| `RateLimiting__Enabled` / `PasskeyAuthLimit` | `true` / `12` | Fail-closed outside Dev/Testing (`564000da8`); `PasskeyAuthLimit=12` prevents false `429`s across 2-step WebAuthn + Sudo ceremonies (`#329`, `339f54f81`) |
+| `WebAuthn__RpId` / `UserVerification` | `admin.scripe.org` / `required` | Keep `admin.scripe.org` (`Decision 2`); `AllowedRpIds = ["admin.scripe.org", "scripe.org"]`; `AllowedOrigins` includes `https://auth.scripe.org`; `UserVerification = "required"` aligned across all 7 `appsettings*.json` (`564000da8`) |
+| `Cache__Mode` / `Cache__RedisConnectionString` | `Redis` / `<REDIS_CONNECTION_STRING>` | Required in production for atomic replay, handoff `TryAddAsync`, Sudo, and rate-limit consistency |
 
-### 3.2 SCRIPE-Frontend (Next.js Server & Public Environment Variables)
+> **Single-Replica Advisory (`IDataProtectionProvider`):** `TfaService` (`$tfa1$`) and `$h1$` backup codes persist across restarts via `IdEncryption__Key` and `Verification__VerifierKey`. `OidcConsent.Ticket` and `OidcSession` currently use ASP.NET Core `IDataProtectionProvider` without external key-ring persistence — keep `SCRIPE-Backend` at 1 replica until Redis/DB DataProtection key persistence is added (`DEVOPS_CLOUDFLARE_PRODUCTION_HANDOFF_BLUEPRINT.md §0.1 #4`).
+
+### 3.2 SCRIPE-Frontend (Vercel Next.js Server & Public Env Vars)
 
 | Variable | Value / Scope | Notes |
 |---|---|---|
-| `NEXT_PUBLIC_AUTH_URL` | `https://auth.scripe.org` | Enables `origin-routing.ts` & `useTenantResolution.ts` to treat `auth.scripe.org` as central platform auth origin |
-| `NEXT_PUBLIC_APP_URL` | `https://admin.scripe.org` | Default admin portal origin |
-| `NEXT_PUBLIC_API_URL` | `https://api.scripe.org/api` | Browser CORS API base URL |
-| `SCRIPE_API_INTERNAL_URL` | `https://api.scripe.org/api` *(optional)* | Server-side upstream origin used by Next.js `/api/auth/session/*` relay (`resolveUpstreamUrl`) |
-| `SCRIPE_SESSION_RELAY_HMAC_SECRET` | `<identical >= 32-char CSPRNG secret>` | Server-only Node runtime secret (never `NEXT_PUBLIC_*`) |
+| `NEXT_PUBLIC_AUTH_URL` | `https://auth.scripe.org` | Enables `origin-routing.ts` & `useTenantResolution.ts` central platform detection *(trigger fresh Vercel build after setting)* |
+| `NEXT_PUBLIC_APP_URL` / `NEXT_PUBLIC_API_URL` | `https://admin.scripe.org` / `https://api.scripe.org/api` | Browser portal origin & API base URL |
+| `SCRIPE_API_INTERNAL_URL` | `https://api.scripe.org/api` | **CRITICAL:** Must transit Cloudflare so `X-Scripe-Origin-Verify` is attached; never point directly at raw origin host |
+| `SCRIPE_SESSION_RELAY_HMAC_SECRET` | `<identical 64-char CSPRNG secret>` | Server-only Node runtime secret (never `NEXT_PUBLIC_*`; enforced `>= 32` chars + non-placeholder in `e3eac6f66`) |
 
 ---
 
 ## 4. Safe Feature-Flag Staged Activation Sequence
 
-All flags under `Authentication:CentralFederation` default to **`false`** in `appsettings.json` (`:440–448`), `appsettings.Production.json` (`:342–350`), and all `*.example.json` templates (`appsettings.Development.json:42–50` sets federation flags `true` while locking `EnableCentralNativeAndPasskeyMigration: false`).
+All flags under `Authentication:CentralFederation` default to **`false`** in `appsettings.json`, `appsettings.Production.json`, and all `*.example.json` templates (`appsettings.Development.json` sets federation flags `true` while locking `EnableCentralNativeAndPasskeyMigration: false`).
 
-Enable production capabilities incrementally in this exact order:
+After completing **Section 2 (Migrations)**, **Section 3 (Secrets/Env)**, and [`DEVOPS_CLOUDFLARE_PRODUCTION_HANDOFF_BLUEPRINT.md §3`](./DEVOPS_CLOUDFLARE_PRODUCTION_HANDOFF_BLUEPRINT.md) (all 7 edge smoke checks passing, confirming `ID2083` resolved and `auth.scripe.org` live), activate production flags incrementally:
 
-1. **Master Toggle & Dynamic Origin Trust:**
+1. **Master Toggle & Dynamic Verified Origin Trust:**
    - Set `Authentication__CentralFederation__Enabled=true`
    - Set `Authentication__CentralFederation__EnableDynamicVerifiedDomainCorsAndCsrf=true`
-   - *Verify:* `scripe health --ready`, CORS preflight from `https://auth.scripe.org` and an active verified custom domain succeeds; suspended/unverified domain returns `403`.
+   - *Verify:* `https://api.scripe.org/health/ready` returns `200`, CORS preflight from `https://auth.scripe.org` and an active verified custom domain succeeds, and unverified/suspended domains return `403`.
 2. **Unified SHA-256 Handoff & SCRIPE-as-IdP Decoupling:**
    - Set `Authentication__CentralFederation__EnableUnifiedHandoffTicket=true`
    - Set `Authentication__CentralFederation__DecoupleIdpInteractiveFrontendUrl=true`
-   - *Verify:* `/connect/authorize` and `/api/v1/auth/saml/sso` redirect unauthenticated users to `https://auth.scripe.org/login` & `/authorize`, preserving `/.well-known/openid-configuration` untouched on `https://api.scripe.org`.
+   - *Verify:* `/connect/authorize` and `/api/v1/auth/saml/sso` redirect unauthenticated principals to `https://auth.scripe.org/login` & `/authorize` while `/.well-known/openid-configuration` remains untouched on `https://api.scripe.org`.
 3. **Central OIDC `GET` Callback (with Grace Window for Legacy `POST`):**
-   - Inform operators (or migrate global/tenant OIDC IdP apps) to register `https://api.scripe.org/api/v1/auth/oidc/callback` (displayed by `CallbackUrlCard.tsx`) alongside SAML ACS `https://api.scripe.org/api/v1/auth/saml/acs/{providerId}`.
+   - Configure external IdPs per [`REAL_PROVIDER_INTEGRATION_RUNBOOK.md §3`](./REAL_PROVIDER_INTEGRATION_RUNBOOK.md) to register `https://api.scripe.org/api/v1/auth/oidc/callback` (OIDC/OAuth2) and `https://api.scripe.org/api/v1/auth/saml/acs/{providerId}` (SAML SP ACS).
    - Set `Authentication__CentralFederation__EnableCentralOidcGetCallback=true`
-   - Note: `POST /api/v1/auth/oidc/callback` remains available as fallback during customer redirect-URI migration.
-4. **Custom-Domain First-Party Session Micro-Relay (`Non-2FA Custom Domains First`):**
+   - *Note:* Both probe caveats originally flagged in `REAL_PROVIDER_INTEGRATION_RUNBOOK.md §1.3` (GitHub bare-GET `404` on `/login/oauth/access_token` and Entra `{tenant-id}` placeholder in `Test Connection`) are **resolved in backend commit `56945412d`**. Legacy `POST /api/v1/auth/oidc/callback` remains available as a migration fallback while rejecting anonymous `Purpose == Link` (`913c473b7`).
+4. **Custom-Domain First-Party Session Micro-Relay (Non-2FA & Hybrid-2FA Custom Domains Ready):**
    - Confirm identical `>= 32`-char secret in `Authentication__CentralFederation__SessionRelayHmacSecret` (BE) and `SCRIPE_SESSION_RELAY_HMAC_SECRET` (FE).
    - Set `Authentication__CentralFederation__EnableCustomDomainFirstPartySessionRelay=true`
-   - **Operational Restriction:** Until the pre-custom-domain+2FA handoff ordering fix (`#227`/`#228` on `CompleteOidcWorkspaceSelection` / `Verify2FA`) lands, enable custom-domain SSO relay only for tenants without hybrid 2FA enabled on custom domains.
+   - *Status:* Custom-domain + hybrid-2FA SSO post-MFA handoff bridging (`#227/#228`) is **complete and verified** (`2d8b207d0`, `3ab7553fb`, `913c473b7`, `fcade6bf8`, `5cb6e7316`, `e3eac6f66`) — both non-2FA and hybrid-2FA custom-domain tenants resolve MFA centrally on `https://auth.scripe.org` before redeeming a tenant-bound single-use `ExternalAuthHandoffTicket` on their custom domain.
+   - *Pre-Global-SSO Advisory:* Before broad public/global SSO activation, evaluate the Category 5 `ASVS V10.2.2` browser state-nonce correlation enhancement (`#310 #2`).
 5. **Decision 2 Mandatory Lock:**
-   - **KEEP `Authentication__CentralFederation__EnableCentralNativeAndPasskeyMigration=false`** across all environments until the planned future `"scripe.org"` RP ID rollout is separately approved and scheduled.
+   - **KEEP `Authentication__CentralFederation__EnableCentralNativeAndPasskeyMigration=false`** across all environments until the planned future `"scripe.org"` RP ID migration window is separately approved and scheduled.
 
 ---
 
-## 5. External Cloud IdP Provisioning Pre-Requisite (Decision 4)
+## 5. External Cloud IdP Provisioning (Decision 4)
 
-Because local/repo environments contain **zero** non-production OAuth2/OIDC or SAML IdP credentials (`IDENTITY_AS_BUILT_AUDIT.md §5`), before enabling Google, Microsoft Entra ID, GitHub, Apple, Facebook, or enterprise SAML sign-in in staging/production:
-1. Provision real sandbox/production client IDs & secrets in external secret manager (`ExternalAuth__Google__*`, `ExternalAuth__Microsoft__*`, `ExternalAuth__GitHub__*`, or per-tenant encrypted `IdentityProvider` records).
-2. Register `https://api.scripe.org/api/v1/auth/oidc/callback` (OIDC/OAuth2) and `https://api.scripe.org/api/v1/auth/saml/acs/{providerId}` (SAML SP ACS) in each external IdP console.
-3. Validate end-to-end live browser login, multi-workspace `/sso/continue`, account linking, and SAML error handling against the provisioned IdP.
+Because local/repo environments contain **zero** non-production OAuth2/OIDC or SAML IdP credentials (`IDENTITY_AS_BUILT_AUDIT.md §5`), follow [`REAL_PROVIDER_INTEGRATION_RUNBOOK.md`](./REAL_PROVIDER_INTEGRATION_RUNBOOK.md) (`d8049149a`) step-by-step to onboard:
+1. **Google / Google Workspace (OIDC):** Single redirect URI `https://api.scripe.org/api/v1/auth/oidc/callback`; scopes `openid email profile`.
+2. **Microsoft Entra ID v2.0 (OIDC):** Single redirect URI `https://api.scripe.org/api/v1/auth/oidc/callback`; enable optional ID token claims **`email` + `xms_edov`**; `Test Connection` now automatically normalizes `{tenant-id}` (`56945412d`).
+3. **GitHub (OAuth2):** Single callback `https://api.scripe.org/api/v1/auth/oidc/callback`; mandatory scope **`user:email read:user`**; `Test Connection` now accepts GitHub's POST-only token `404` (`56945412d`).
+4. **Enterprise OIDC & SAML 2.0 (Tenant-Scoped):** 2-step SAML ACS workflow (`https://api.scripe.org/api/v1/auth/saml/acs/{encryptedProviderId}`), SP Entity ID driven by `Saml__SpBaseUrl`, `5` supported `ClaimMappingJson` keys, and strict Global vs Tenant isolation (`56945412d`).
+5. **Post-Provisioning Live Gate:** Execute unmocked live browser login, `/sso/continue` workspace selection, hybrid-2FA handoff, account linking, and SAML error testing against each provisioned external IdP before flipping customer traffic.
 
 ---
 
 ## 6. Post-Deploy Smoke Checks & Instant Rollback
 
 ### 6.1 Post-Deploy Verification Checklist
-- `GET https://api.scripe.org/.well-known/openid-configuration` & `/.well-known/jwks` return `200 OK` with `issuer = "https://api.scripe.org/"`.
-- `GET https://auth.scripe.org/sso/continue` renders cleanly without redirect loops (`HTTP 200`).
-- `GET https://portal.club.com/api/auth/session/establish` returns `405 Method Not Allowed` (`Allow: POST`), confirming relay routes are active without exposing GET side effects.
-- Log into a workspace, click **Revoke All Other Sessions** on `/account/sessions`, hard-reload -> caller remains signed in; click **Sign Out** -> app session cleared while central `scripe.oidc.session` remains isolated for `"app"` scope.
+Run the full 7-step command script in [`DEVOPS_CLOUDFLARE_PRODUCTION_HANDOFF_BLUEPRINT.md §3`](./DEVOPS_CLOUDFLARE_PRODUCTION_HANDOFF_BLUEPRINT.md) verifying:
+1. `auth.scripe.org`, `admin.scripe.org`, and `api.scripe.org` DNS resolution.
+2. Direct-to-origin lockout (`403`) vs. `/health/ready` (`200`).
+3. `GET https://api.scripe.org/.well-known/openid-configuration` (`200`, `"issuer":"https://api.scripe.org/"`), `/.well-known/jwks` (`200`), and `/api/v1/auth/saml/metadata` (`entityID="https://api.scripe.org/..."` over `https://`).
+4. `GET https://auth.scripe.org/sso/continue` & `/login` (`200`, HSTS).
+5. CORS allowlist (`auth.scripe.org` admitted, `evil.example.com` rejected, `X-Scripe-Relay-Refresh-*` never exposed).
+6. Cross-site `GET /oidc/logout` -> `403 OIDC_LOGOUT_CSRF_BLOCKED`; BFF relay `GET -> 405`, `Sec-Fetch-Site: cross-site -> 403`, missing `Origin -> 403`.
+7. Active rate limiting returning `HTTP 429` + `Retry-After` on synthetic burst probes.
 
 ### 6.2 Instant Zero-Downtime Rollback
-- Because `AddPasskeyRpIdFilteredIndexAndEncryptedTotpStorage` is strictly additive and `TfaService` preserves plaintext fallback for pre-existing `TwoFactorSecret` rows, **no database rollback is needed** for configuration incidents.
+- Because `AddPasskeyRpIdFilteredIndexAndEncryptedTotpStorage` (`cb373edb5` / `9aedf12b9`) is strictly additive across PostgreSQL, SQL Server, and Oracle, and `TfaService` preserves plaintext fallback for pre-existing `TwoFactorSecret` rows, **no database rollback is needed** for configuration incidents.
 - Toggle any regressed `Authentication__CentralFederation__*` flag back to `false` (or set `Authentication__CentralFederation__Enabled=false`) and restart/reload config:
   - `EnableDynamicVerifiedDomainCorsAndCsrf=false` -> reverts instantaneously to static `Cors:AllowedOrigins`.
   - `EnableUnifiedHandoffTicket=false` / `EnableCentralOidcGetCallback=false` -> reverts to legacy `POST /api/v1/auth/oidc/callback` and `CompleteSamlLoginCommand`.

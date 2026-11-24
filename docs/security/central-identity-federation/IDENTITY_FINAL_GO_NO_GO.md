@@ -1,48 +1,83 @@
 # SCRIPE Central Identity Federation & Account Security — Final Go / No-Go Sign-Off
 
-**Document Status:** Stage 6A Final Release Readiness Verdict  
+**Document Status:** Finalized Stage 6A Release Readiness Verdict (Auth & Central Federation Track)  
 **Branch:** `feat/central-identity-federation`  
-**Owner:** `fed-architect` (Compiled from verified Track 2 Stages 1–5 evidence)  
+**Owner:** `fed-architect` (Compiled from verified code, security, multi-DB, CLI, live E2E, and visual certification evidence)  
 **Verified Monorepo Commits:**  
-- **SCRIPE-Backend:** `3ee2f4b68`..`970806205` (includes Stage 5 runtime fixes `4f18d1ce5`, `3a1a6a1ba`, `970806205`)  
-- **SCRIPE-Frontend:** `4cc3f586a`..`a9748503c` (includes Stage 5 Sudo retry fix `efb3876e0` and live E2E specs `a9748503c`)  
-- **SCRIPE-Dev-Tools:** `23abe79`  
+- **SCRIPE-Backend:** `3ee2f4b68`..`b2ab95ac1` *(includes `#227/#228` `2d8b207d0`/`3ab7553fb`/`913c473b7`, Cross-Flow `3e174f900`/`1f510a812`, IdP Isolation `56945412d`, Prod-Like Hardening `564000da8`/`4969485ef`/`ff13d9243`/`c4d76dd9e`, Live Multi-DB `9aedf12b9`, Runbooks `d8049149a`/`85fad8ec1`/`339f54f81`/`b2ab95ac1`)*  
+- **SCRIPE-Frontend:** `4cc3f586a`..`eea985c95` *(includes `UX-SSO-01` `0af51ff1d`, `#227/#228` `fcade6bf8`/`5cb6e7316`, BFF Relay `e3eac6f66`, Profile/Sudo/UX `676da83b0`, Live Prod-Like E2E `eea985c95`)*  
+- **SCRIPE-Dev-Tools:** `23abe79`, `50238ed`, `0cc99a3`  
+
+> **OVERALL PLATFORM RELEASE GATE NOTICE:**  
+> This document certifies the **Auth & Central Identity Federation** track only. **Final overall SCRIPE platform production release GO also awaits completion, verification, and sign-off of the parallel Security Assurance & Hardening workstream** tracked independently under `SCRIPE-Backend/docs/security/enterprise-assurance/`.
 
 ---
 
-## 1. Release Gate Scorecard
+## 1. Release Gate Scorecard (Auth & Central Federation Track)
 
-| Quality / Security Gate | Result | Threshold | Status |
+| Quality / Security Gate | Verified Evidence | Threshold | Status |
 |---|---|---|---|
 | **Backend Build (`scripe build backend`)** | `90/90` projects (`0` errors) | `100% HEALTHY` | **PASS** |
-| **Frontend Build (`scripe build frontend`)** | `208/208` routes (`0` errors) + `tsc` `0` | `100% HEALTHY` | **PASS** |
-| **Architecture Gates (`scripe arch-check`)** | BE `94` (`0` critical) · FE `92` (`0` critical) | `0` critical violations | **PASS** |
-| **Backend Unit & Security Suites** | `API.UnitTests` `702/702` · `AuthorizationGates.Tests` `200/200` · `Identity.Application.Tests` `1,379/1,379` (`4` pre-existing skipped) · `Passkey` `94/94` · `RevokeAllSessions\|RevokeSession` `9/9` | `0` failures | **PASS** |
-| **Frontend Unit & Relay Suites** | `63/63` Vitest files (`385/385` tests) + `api-service-403-details.test.ts` `20/20` | `0` failures | **PASS** |
-| **Live Unmocked Chromium Playwright E2E** | `9/9` passed (`central-federation-and-account-security.spec.ts` `4/4` in `1.3m` + `auth-security-and-recovery.spec.ts` `5/5` in `1.1m`); `8` screenshots inspected; PG `SCRIPE_UAT` restored (`0\|f\|t`) | `0` failures, `0` 5xx, clean DB | **PASS** |
-| **PostgreSQL Multi-DB Migrations** | `15/15` Identity migrations verified on `SCRIPE_UAT` | Clean `Up()`/`Down()` parity | **PASS** *(Oracle DDL flagged below)* |
-| **45-Item Security Findings Register** | `45/45` closed (`2` Critical, `22` High, `15` Medium, `6` Low) + `@sec-architect` / `@be-reviewer` / `@fe-reviewer` sign-off | All Critical/High closed | **PASS** |
-| **Decision 2 Native/Passkey Migration Lock** | `EnableCentralNativeAndPasskeyMigration: false` locked in `appsettings.json`, `appsettings.Production.json`, `appsettings.Development.json`, and all templates | Explicitly `false` | **VERIFIED LOCKED** |
-| **Decision 4 Real Cloud IdPs (External)** | Zero real Google/Entra/GitHub/Apple/Facebook/SAML sandbox credentials exist locally | N/A (`External Config Required`) | **BLOCKED — External Configuration Required** |
+| **Frontend Build & Typecheck** | `208/208` routes (`0` errors), `tsc --noEmit` `0`, `scripe lint frontend` `100% HEALTHY` | `100% HEALTHY` | **PASS** |
+| **Architecture & Locale Gates** | `scripe arch-check`: BE `94` (`0` critical; Identity `79`, `0` critical), FE `92` (`0` critical); `validate-locales`: `0` missing / `0` undefined (`112` pairs) | `0` critical violations | **PASS** |
+| **Backend Automated Security Suites** | Baseline: `API.UnitTests` `702/702` · `AuthorizationGates` `200/200` · `Identity.Application` `1,379/1,379` (`4` pre-existing skipped) · `Passkey` `94/94`. Post-hardening targeted suites: Policy/RateLimit `75/75` API + `33/33` Identity · Session/Recovery `25/25` · Cross-Flow `13/13` + `36/36` + `3/3` · Federation/IdP/SAML `83/83` + `30/30` & final `70/70` + `26/26` | `0` failures | **PASS** |
+| **Frontend & CLI Automated Suites** | Baseline `63/63` (`385/385`) + Post-hardening Auth/Relay `33/33` (`186/186`) + Profile/Sudo `21/21` (`136/136`) · CLI `dev-port-options.test.ts` `9/9` (`50238ed`, `0cc99a3`) | `0` failures | **PASS** |
+| **Live Multi-DB `--idempotent` Verification (`9aedf12b9`)** | **`0` errors** fresh + replay on **Oracle 21c XE (`XEPDB1`)** (`58` tables in `IDENTITY`, `15` migrations), **SQL Server 2025 Express** (`57` tables, `15` migrations), and **PostgreSQL 18** (`57` tables, `15` migrations); `has-pending-model-changes`: `No changes` | `0` DDL/replay errors on all 3 DBs | **PASS** *(Earlier Oracle HOLD cleared)* |
+| **Live Unmocked Prod-Like Chromium E2E (`eea985c95`)** | `9/9` passed (`4/4` in `1.5m` + `5/5` in `1.5m`) against live `:5035` (`RateLimiting__Enabled=true`, `WebAuthn:UserVerification=required`) + `:3000` (paired HMAC secret) + PG `SCRIPE_UAT`, proving genuine **`HTTP 429`**, CSRF/Origin `403`, BFF relay guards, CDP Passkeys, and clean DB restore (`0\|false\|true`) | `0` failures, `0` 5xx, real `429`, clean DB | **PASS** |
+| **Final Visual & Bilingual RTL Gallery (`#339`, `#343`)** | `24/24` live unmocked screenshots (`screenshots/final/01..12` + `track2-01..12`, `final_auth_screenshots.md`) visually inspected & signed off **GO** by `@ui-ux-expert` (`UX-SSO-01`, `UX-AUTH-02`, `UX-PROF-01..04` closed) | `0` visual/RTL/overflow defects | **PASS** |
+| **45-Item Findings Register & Multi-Reviewer Sign-Off** | `45/45` closed (`2` Critical, `22` High, `15` Medium, `6` Low) + independent **APPROVED** verdicts from `@sec-architect`, `@owasp-auditor`, `@be-reviewer`, `@be-arch-reviewer`, `@fe-reviewer`, and `@ui-ux-expert` | All Critical/High closed | **PASS** |
+| **Decision 2 Native/Passkey Migration Lock** | `EnableCentralNativeAndPasskeyMigration: false` locked across all `appsettings*.json` & `CentralFederationOptions.cs:35`; `WebAuthn:RpId` (`admin.scripe.org`) unchanged; `WebAuthn:UserVerification = "required"` across all 7 configs | Strictly `false` / RP ID preserved | **VERIFIED LOCKED** |
 
 ---
 
-## 2. Scoped Go / No-Go Release Decisions
+## 2. Strict 5-Category Final Release Matrix
 
-| Deployment Target / Capability | Decision | Justification & Conditions |
+### Category 1 — Implemented and Verified Locally (`PASS — CODE & LIVE LOCAL UAT COMPLETE`)
+- **Core Account Security & Native Auth:** Admin & User password login, dynamic tenant password policy, multi-tenant end-user recovery & email/phone verification isolation (`c4d76dd9e`), in-place password rotation preserving `AbsoluteExpiresAtOverride` (`ff13d9243`), TOTP `$tfa1$` AES-GCM + `$h1$` HMAC backup codes, mandatory MFA wall (`mfa_enroll=true`, `0` 403s, `UX-PROF-01`/`03`), and `SwitchTenantContext` impersonation block + `MembershipMode` MFA wall (`ff13d9243`).
+- **W3C WebAuthn Passkeys:** Active-only filtered unique index re-registration across PostgreSQL, SQL Server & Oracle (`cb373edb5`, `9aedf12b9`), pre-signature tenant/soft-delete health check, `UserVerification = "required"` across all 7 `appsettings*.json` (`564000da8`), `PasskeyAuthLimit = 12` alignment (`#329`, `339f54f81`), dual-RP schema groundwork (`admin.scripe.org` + `scripe.org`), live CDP WebAuthn enroll/login/biometric-Sudo/delete/re-enroll (`eea985c95`).
+- **Global Sudo Step-Up & Cross-Flow Revocation:** `ISovereignSudoProtectedCommand` coverage across account, IdP, OAuth, PIN, `TransferProtection`, `RevokeSession`, `ResetAdminPassword`, `AssignRoleToAdmin`, `SyncAdminRoles`, and security-policy `Update*TenantSettings` (`4c3692a07`, `4969485ef`); fail-closed CIDR checks (`4969485ef`); per-session JTI revocation (`3a1a6a1ba`) + concurrent eviction JTI blacklisting (`ff13d9243`); explicit Sudo eviction on password reset/change, refresh reuse, full `RevokeAllSessions`, and anonymous BFF relay `/logout` (`3e174f900`); delegated `Disable2FA` caller Sudo (`3e174f900`); sole-login external unlink guard (`1f510a812`); global `<SudoVerificationModal />` (`UX-PROF-02`, `FE-PROF-01` across 8 views).
+- **Central Federation Core, Custom-Domain + Hybrid-2FA Bridging (`#227/#228`) & IdP Isolation:** Central `GET /api/v1/auth/oidc/callback`, SHA-256 single-use atomic `ExternalAuthHandoffTicket`, post-MFA custom-domain handoff bridging (`2d8b207d0`, `3ab7553fb`, `913c473b7`, `fcade6bf8`, `5cb6e7316`), deferred authenticated link commit (`PendingExternalLink`) + anonymous legacy POST link block (`913c473b7`), Global vs Tenant IdP policy isolation + GitHub/Entra `Test Connection` probe fixes (`56945412d`), SAML Bearer `Recipient` validation (`913c473b7`), SCRIPE-as-IdP OpenIddict/SAML compatibility + `POST ~/oidc/logout` CSRF guard (`564000da8`), hardened `/api/auth/session/{establish,refresh,logout}` HMAC micro-relay (`e3eac6f66`, `564000da8`), startup fail-closed guards (`RateLimiting:Enabled=true`, `AllowedHosts != "*"`, `GlobalLimiter`, `564000da8`), and framed `UX-SSO-01` error UI (`0af51ff1d`, `5cb6e7316`, `24/24` screenshots).
+- **Multi-DB Migrations & CLI Tooling:** Live `--idempotent` 0-error verification on Oracle 21c XE (`XEPDB1`), SQL Server 2025 Express, and PostgreSQL 18 (`9aedf12b9`); `scripe` CLI secret sync (`23abe79`) & `-p`/`--port` / `--docs-port` validation (`50238ed`, `0cc99a3`).
+
+### Category 2 — Verified Against Real External Providers (`PUBLIC DISCOVERY ONLY — LIVE CLOUD SIGN-IN NOT YET EXECUTED`)
+- **Verified Live Unmocked (`REAL_PROVIDER_INTEGRATION_RUNBOOK.md §1.1`, `d8049149a`):**
+  - Google OIDC discovery (`HTTP 200`, `S256`, `2` JWKS keys).
+  - Microsoft Entra ID v2.0 `common` (`7` JWKS keys) & `organizations` (`5` JWKS keys) templated-issuer discovery (`HTTP 200`).
+  - Apple OIDC discovery (`HTTP 200`, `3` JWKS keys, `User`-only channel).
+  - GitHub OAuth2 authorize (`302`), UserInfo (`401`), `/user/emails` (`401`), and POST-only token endpoint contract (`404` on bare GET — handled in `56945412d`).
+  - Live SCRIPE DNS/TLS probe confirming `scripe.org` & `admin.scripe.org` live on Vercel, while flagging `auth.scripe.org` `ENOTFOUND` and `api.scripe.org` `HTTP 400 ID2083`.
+- **NOT Yet Verified Against Real External Providers:** End-to-end live browser sign-in, workspace selection, hybrid-2FA handoff, and account linking against real Google, Microsoft Entra ID, GitHub, Apple, Facebook, or third-party SAML 2.0 cloud IdPs (no mocked provider is claimed as external verification).
+
+### Category 3 — Deployment-Ready But Not Activated (`FEATURE-FLAGGED OFF BY DEFAULT`)
+- **Staged Central Federation Flags (`appsettings.Production.json`, all default `false`):**
+  - `Authentication:CentralFederation:Enabled`
+  - `Authentication:CentralFederation:EnableDynamicVerifiedDomainCorsAndCsrf`
+  - `Authentication:CentralFederation:EnableUnifiedHandoffTicket`
+  - `Authentication:CentralFederation:DecoupleIdpInteractiveFrontendUrl`
+  - `Authentication:CentralFederation:EnableCentralOidcGetCallback`
+  - `Authentication:CentralFederation:EnableCustomDomainFirstPartySessionRelay` *(now ready for both non-2FA and hybrid-2FA custom-domain tenants once env/edge prerequisites in Category 4 clear)*
+- **Intentionally Locked `false` by Architecture Decision 2 (`NO-GO BY DESIGN`):**
+  - `Authentication:CentralFederation:EnableCentralNativeAndPasskeyMigration = false` (dual-RP `AdminPasskey.RpId` schema & `AllowedRpIds = ["admin.scripe.org", "scripe.org"]` are deployed inertly with zero impact on existing passkeys until a separately scheduled migration window).
+
+### Category 4 — Blocked by External Configuration (`DEVOPS & CLOUD IDP ACTION REQUIRED`)
+1. **`auth.scripe.org` DNS & Vercel Custom Domain (`ENOTFOUND`):** Attach `auth.scripe.org` to the Vercel `SCRIPE-Frontend` project, create its Cloudflare Grey-Cloud `CNAME`, verify HTTPS/HSTS, and set `NEXT_PUBLIC_AUTH_URL=https://auth.scripe.org` + `SCRIPE_API_INTERNAL_URL=https://api.scripe.org/api` + `SCRIPE_SESSION_RELAY_HMAC_SECRET` (`DEVOPS_CLOUDFLARE_PRODUCTION_HANDOFF_BLUEPRINT.md §1–§2`, `b2ab95ac1`).
+2. **`api.scripe.org` Reverse-Proxy `ForwardedHeaders` (`HTTP 400 ID2083`) & Production Env Deploy:** Deploy `feat/central-identity-federation` to Railway (`x-railway-edge`), configure `ForwardedHeaders__Enabled=true`, `ForwardedHeaders__ForwardLimit=2`, `ForwardedHeaders__KnownNetworks__0=<RAILWAY_EDGE_INTERNAL_CIDR>`, `AllowedHosts`, `GeoIp__OriginVerificationSecret` (matching Cloudflare `X-Scripe-Origin-Verify` Transform Rule), `Saml__SpBaseUrl=https://api.scripe.org`, `Saml__IdpEntityId`, `Authentication__CentralFederation__SessionRelayHmacSecret`, `RateLimiting__PasskeyAuthLimit=12`, and verify `/.well-known/openid-configuration` returns `HTTP 200` + `https://` SAML metadata (`b2ab95ac1`).
+3. **Fresh Vercel Production Deployment (Header Drift `#344`):** Trigger a fresh Vercel deploy of `SCRIPE-Frontend` so `next.config.ts` security headers ship to `admin.scripe.org` / `*.admin.scripe.org` / `auth.scripe.org`.
+4. **Real Cloud IdP App Registrations & SAML Metadata (`Decision 4`):** Provision real sandbox/production Client IDs, Secrets, and SAML IdP certificates in Google Cloud, Microsoft Entra ID (`email` + `xms_edov`), GitHub (`user:email read:user`), and Enterprise SAML IdPs per [`REAL_PROVIDER_INTEGRATION_RUNBOOK.md`](./REAL_PROVIDER_INTEGRATION_RUNBOOK.md) and execute unmocked live external-IdP browser verification.
+
+### Category 5 — Remaining Defects or Limitations (`TRACKED POST-RELEASE & PARALLEL GATES`)
+1. **Parallel Security Assurance & Hardening Workstream (`PLATFORM RELEASE GATE`):** Overall SCRIPE production release GO remains gated on completing the parallel Security Assurance & Hardening workstream (`SCRIPE-Backend/docs/security/enterprise-assurance/`), covering JSENTINEL assessment triage, frontend CSP/COOP/HSTS/Studio-iframe header scoping, sanitizer/postMessage hardening, storage cleanup on logout, Kestrel server-header/Prometheus/Hangfire middleware hardening, and full re-verification.
+2. **SSO Login CSRF Browser State-Nonce Correlation (`ASVS 5.0.0 V10.2.2`, `#308 #3` / `#310 #2`):** Account-link CSRF is closed (`PendingExternalLink` + legacy POST caller auth in `913c473b7`). Browser state-nonce correlation for cross-origin `/challenge` -> central callback Login CSRF (via top-level `/start` redirect + first-party origin BFF nonce) is intentionally deferred to a dedicated FE+BE slice prior to global production SSO activation so Safari ITP / Firefox ETP third-party cookie blocking does not break custom-domain sign-in.
+3. **ASP.NET Core `IDataProtectionProvider` Multi-Replica Key-Ring Persistence (`DEVOPS_CLOUDFLARE_PRODUCTION_HANDOFF_BLUEPRINT.md §0.1 #4`):** Keep `SCRIPE-Backend` at 1 replica until Redis/DB DataProtection key-ring persistence is configured for `OidcConsent.Ticket` and `OidcSession` (TOTP `$tfa1$` and `$h1$` backup codes already survive restarts cleanly via static keys).
+4. **Minor Non-Blocking Defense-in-Depth Refinements (`#296`, `#311 §4`):** (a) Scope `CookieAuthMiddleware.Relay.cs:204` `scr.oidc.session` preservation strictly to pending-ticket SSO `/2fa/verify` calls; (b) require explicit HTTP `Origin` on non-continuation `/api/v1/auth/sso/handoff` calls when `ticket.ReturnOrigin` is present; (c) remove the unreachable `_tenantDomainRepository is null` fallback in `ProcessOidcCallbackCommandHandler.WorkspaceAndLinking.cs:222`.
+
+---
+
+## 3. Scoped Go / No-Go Verdict Summary
+
+| Scope | Verdict | Condition / Gate |
 |---|---|---|
-| **Core Account Security, Passkeys (`admin.scripe.org`), TOTP/Backup Crypto, Sudo Step-Up, `mfa_enroll=true` UI & Split Logout** | **GO (PRODUCTION READY)** | Verified by `702/702` API tests, `1,379/1,379` Identity tests, `385/385` FE tests, `200/200` auth gates, and `9/9` unmocked live Chromium E2E tests (`track2-01`..`track2-08`). |
-| **Central Federation on `*.scripe.org` (`auth.scripe.org`, `GET /oidc/callback`, SHA-256 `sso/handoff`, OpenIddict UI Decoupling, Dynamic Verified CORS/CSRF)** | **GO (STAGED FLAG ROLLOUT READY)** | Enable incrementally via `Authentication:CentralFederation:*` flags (`CENTRAL_AUTH_DEPLOYMENT_GUIDE.md §4`) once external IdPs register `https://api.scripe.org/api/v1/auth/oidc/callback` / `saml/acs/{id}`. |
-| **Custom-Domain Session Micro-Relay (`/api/auth/session/*`) for Non-2FA Tenants** | **CONDITIONAL GO** | Ready for verified active custom domains (`SEC-RELAY-01`, `SEC-DOM-01`) **excluding** hybrid-2FA-enabled custom-domain SSO logins until follow-up `#1` below lands. Requires matching `>= 32`-char `SessionRelayHmacSecret` / `SCRIPE_SESSION_RELAY_HMAC_SECRET`. |
-| **Custom-Domain Session Micro-Relay for Hybrid-2FA SSO Tenants** | **CONDITIONAL HOLD** | Pre-custom-domain+2FA follow-up (`#227`/`#228`): `CompleteOidcWorkspaceSelectionCommandHandler.Helpers.cs:48–86` and `useSsoCallbackHandler.ts:134–158` currently check cross-origin callback redirect prior to `requires2FA`, and `Verify2FACommand` (`AdminAuthController.TwoFactorAndSecurity.cs:73–93`) does not mint a post-2FA handoff ticket back to `ReturnOrigin`. Resolve before enabling custom-domain relay on hybrid-2FA tenants. |
-| **Centralized Native Password / Passkey Migration (`EnableCentralNativeAndPasskeyMigration`)** | **NO-GO / LOCKED `false` BY DESIGN (`Decision 2`)** | Intentionally deferred. Additive `AdminPasskey.RpId` schema backfill (`'admin.scripe.org'`) and `AllowedRpIds = ["admin.scripe.org", "scripe.org"]` groundwork are deployed safely with zero breakage to existing passkeys. |
-| **Oracle Database Hosting Promotion** | **CONDITIONAL HOLD** | `Oracle/20261123164600_AddPasskeyRpIdFilteredIndexAndEncryptedTotpStorage.cs:73` uses raw SQL function-based unique index DDL (`CASE WHEN "IS_DELETED" = 0 THEN "CREDENTIAL_ID" END`). Execute once against a live Oracle test container before Oracle production rollout. |
-| **Real External Cloud IdP Browser Certification (`Decision 4`)** | **BLOCKED — External Configuration Required** | Protocol, SSRF, signature, JWKS, Entra `{tenantid}`, GitHub verified-email, SAML cert pinning, and SAML error localization are automated-verified; live third-party cloud sign-in requires external non-production IdP apps/certs outside git. |
-
----
-
-## 3. Recommended Immediate Post-Merge Follow-Up Queue
-
-1. **Custom-Domain + Hybrid-2FA Handoff Sequencing:** Update `CompleteOidcWorkspaceSelectionCommandHandler` + `useSsoCallbackHandler.ts` so `requires2FA` resolves centrally on `https://auth.scripe.org` *before* minting the final `ExternalAuthHandoffTicket` to `ReturnOrigin`, and allow `Verify2FACommand` / `VerifyUser2FACommand` to accept optional `ReturnOrigin`/`ReturnPath` and mint an `ExternalAuthHandoffTicket` back to verified custom domains.
-2. **Oracle Migration Dry-Run:** Validate `20261123164600_AddPasskeyRpIdFilteredIndexAndEncryptedTotpStorage.cs` against a live Oracle container (`scripe db update -m Identity` on Oracle).
-3. **Sandbox IdP Provisioning (Decision 4):** Provision non-production Google, Microsoft Entra ID, GitHub, and SAML test IdP credentials in an isolated secret store and run an unmocked external IdP browser certification pass.
+| **Auth & Central Federation Codebase (Account Security, Passkeys, Sudo, Custom-Domain + Hybrid-2FA Relay, IdP Isolation, Multi-DB Oracle/SQL/PG)** | **GO (TRACK COMPLETE — READY FOR MERGE & STAGED DEPLOY)** | All `45/45` audit findings + post-audit hardening, hybrid-2FA, cross-flow & multi-DB items verified (`9/9` live prod-like E2E + `24/24` visual gallery + live Oracle/SQL/PG `0` errors). |
+| **Live Production Central Federation Activation (`*.scripe.org` + Custom Domains)** | **CONDITIONAL GO (PENDING CATEGORY 4 EXTERNAL DEVOPS & IDPs)** | Clear Category 4 (`auth.scripe.org` DNS/Vercel, `api.scripe.org` Railway `ForwardedHeaders`, fresh Vercel deploy, real IdP credentials) + pass 7-step smoke checks + evaluate Category 5 #2 before global SSO activation. |
+| **Centralized Native Password / Passkey Migration (`EnableCentralNativeAndPasskeyMigration`)** | **NO-GO / LOCKED `false` BY DESIGN (`Decision 2`)** | Remains `false` across all environments until separately approved `"scripe.org"` RP ID migration window. |
+| **Overall SCRIPE Platform Production Release** | **HELD — AWAITING PARALLEL SECURITY ASSURANCE WORKSTREAM** | Final platform release GO requires both this Auth & Central Federation track AND the parallel Security Assurance & Hardening workstream (`docs/security/enterprise-assurance/`) to sign off green. |
