@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Helpers;
 using Core.Application.Localization;
@@ -34,6 +35,8 @@ public sealed class CreatePaymentLinkCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
     private readonly ITenantInfoResolver? _tenantInfoResolver;
+    private readonly IPermissionChecker? _permissionChecker;
+    private readonly ICurrentUser? _currentUser;
 
     public CreatePaymentLinkCommandHandler(
         IPaymentGatewayResolver gatewayResolver,
@@ -42,7 +45,9 @@ public sealed class CreatePaymentLinkCommandHandler
         ISubscriptionPricingService pricingService,
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
-        ITenantInfoResolver? tenantInfoResolver = null
+        ITenantInfoResolver? tenantInfoResolver = null,
+        IPermissionChecker? permissionChecker = null,
+        ICurrentUser? currentUser = null
     )
     {
         _gatewayResolver = gatewayResolver;
@@ -52,6 +57,8 @@ public sealed class CreatePaymentLinkCommandHandler
         _idEncryption = idEncryption;
         _l = localizer;
         _tenantInfoResolver = tenantInfoResolver;
+        _permissionChecker = permissionChecker;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<PaymentLinkResponse>> Handle(
@@ -72,6 +79,15 @@ public sealed class CreatePaymentLinkCommandHandler
 
         var tenantId = decryptedTenantId.Value;
         var editionId = decryptedEditionId.Value;
+
+        var accessError = await EntitlementsTenantAccessGuard.EnsureCanAccessTenantAsync(
+            tenantId,
+            _permissionChecker,
+            _currentUser,
+            ct
+        );
+        if (accessError is not null)
+            return accessError;
 
         if (await InternalProtectionGuard.IsInternalTenantAsync(tenantId, _tenantInfoResolver, ct))
             return InternalProtectionGuard.ForbiddenInternalSubscription(_l);

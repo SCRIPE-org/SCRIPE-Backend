@@ -1,8 +1,11 @@
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Domain.Enums;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Commissions.GetCommissionLedgers;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -23,14 +26,23 @@ public sealed class GetCommissionLedgersQueryHandler
 {
     private readonly ICommissionLedgerRepository _ledgerRepo;
     private readonly IPlatformCommissionRepository _platformRepo;
+    private readonly IIdEncryptionService? _idEncryption;
+    private readonly IPermissionChecker? _permissionChecker;
+    private readonly ICurrentUser? _currentUser;
 
     public GetCommissionLedgersQueryHandler(
         ICommissionLedgerRepository ledgerRepo,
-        IPlatformCommissionRepository platformRepo
+        IPlatformCommissionRepository platformRepo,
+        IIdEncryptionService? idEncryption = null,
+        IPermissionChecker? permissionChecker = null,
+        ICurrentUser? currentUser = null
     )
     {
         _ledgerRepo = ledgerRepo;
         _platformRepo = platformRepo;
+        _idEncryption = idEncryption;
+        _permissionChecker = permissionChecker;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<PagedResult<CommissionLedgerResponse>>> Handle(
@@ -38,7 +50,18 @@ public sealed class GetCommissionLedgersQueryHandler
         CancellationToken ct
     )
     {
-        Guid? tenantId = Guid.TryParse(request.TenantId, out var parsedId) ? parsedId : null;
+        var scopedTenant = await EntitlementsTenantAccessGuard.ResolveScopedTenantIdAsync(
+            request.TenantId,
+            _idEncryption,
+            _permissionChecker,
+            _currentUser,
+            forceCallerTenantWhenOmitted: true,
+            ct
+        );
+        if (scopedTenant.IsFailure)
+            return scopedTenant.Error;
+
+        var tenantId = scopedTenant.Value;
         CommissionLedgerStatus? ledgerStatus = Enum.TryParse<CommissionLedgerStatus>(
             request.Status,
             true,

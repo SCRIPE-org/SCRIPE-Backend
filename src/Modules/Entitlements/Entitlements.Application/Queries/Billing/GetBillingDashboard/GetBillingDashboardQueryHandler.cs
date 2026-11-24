@@ -1,8 +1,10 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Billing.GetBillingDashboard;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
@@ -33,13 +35,17 @@ public sealed class GetBillingDashboardQueryHandler
     private readonly IEditionRepository _editionRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ITenantInfoResolver _tenantInfoResolver;
+    private readonly IPermissionChecker? _permissionChecker;
+    private readonly ICurrentUser? _currentUser;
 
     public GetBillingDashboardQueryHandler(
         ISubscriptionRepository subscriptionRepo,
         IInvoiceRepository invoiceRepo,
         IEditionRepository editionRepo,
         IIdEncryptionService idEncryption,
-        ITenantInfoResolver tenantInfoResolver
+        ITenantInfoResolver tenantInfoResolver,
+        IPermissionChecker? permissionChecker = null,
+        ICurrentUser? currentUser = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -47,6 +53,8 @@ public sealed class GetBillingDashboardQueryHandler
         _editionRepo = editionRepo;
         _idEncryption = idEncryption;
         _tenantInfoResolver = tenantInfoResolver;
+        _permissionChecker = permissionChecker;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<BillingDashboardResponse>> Handle(
@@ -54,6 +62,13 @@ public sealed class GetBillingDashboardQueryHandler
         CancellationToken ct
     )
     {
+        var platformError = EntitlementsTenantAccessGuard.EnsurePlatformScope(
+            _permissionChecker,
+            _currentUser
+        );
+        if (platformError is not null)
+            return platformError;
+
         var now = DateTime.UtcNow;
         var thirtyDaysAgo = now.AddDays(-30);
 
