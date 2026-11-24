@@ -30,6 +30,7 @@ public static partial class DependencyInjection
         services.AddIdentityPersistence(configuration);
         services.AddIdentityRepositories();
         services.AddIdentityServicesAndJobs(configuration);
+        services.AddIdentityComplianceServices();
         services.AddIdentityAuthentication(configuration, environment);
         services.AddIdentityProvidersAndSeeders();
         AddIdentityCrmIntegrations(services);

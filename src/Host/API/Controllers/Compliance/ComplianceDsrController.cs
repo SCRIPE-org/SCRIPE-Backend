@@ -2,6 +2,7 @@ using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Compliance.Application.Commands.Dsr;
+using Compliance.Application.Common;
 using Compliance.Application.DTOs;
 using Compliance.Application.Queries.Dsr;
 using Compliance.Domain.Enums;
@@ -63,10 +64,8 @@ public class ComplianceDsrController(
         CancellationToken ct = default
     )
     {
-        // No coalescing to Guid.Empty: a genuine platform-level caller (no TenantId) submits a
-        // real global DSR (see DataSubjectRequest.TenantId), not a fake Guid.Empty-tenant one.
         var command = new SubmitDsrCommand(
-            TenantId: currentUser.TenantId,
+            TenantId: ResolveScopedTenantId(),
             SubjectType: request.SubjectType ?? SubjectType.Admin,
             SubjectId: request.SubjectId ?? currentUser.Id ?? Guid.Empty,
             SubjectEmail: request.SubjectEmail ?? currentUser.GetClaim("email") ?? string.Empty,
@@ -96,9 +95,9 @@ public class ComplianceDsrController(
         // end users (client-facing JWT) have SubjectType.User.
         var subjectType = currentUser.IsAdmin ? SubjectType.Admin : SubjectType.User;
 
-        // No coalescing to Guid.Empty: see SubmitDsr above.
+        var selfServiceTenantId = ResolveSelfServiceTenantId();
         var command = new SubmitDsrCommand(
-            TenantId: currentUser.TenantId,
+            TenantId: selfServiceTenantId,
             SubjectType: subjectType,
             SubjectId: currentUser.Id ?? Guid.Empty,
             SubjectEmail: currentUser.GetClaim("email") ?? currentUser.Username ?? string.Empty,
@@ -210,15 +209,21 @@ public class ComplianceDsrController(
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    private Guid? ResolveScopedTenantId()
+    private Guid? ResolveScopedTenantId() =>
+        ComplianceTenantScopeHelper.ResolveScopedTenantId(currentUser);
+
+    private Guid? ResolveSelfServiceTenantId()
     {
-        var isPlatformCaller =
-            !currentUser.ClaimTenantId.HasValue
-            && !currentUser.EffectiveTenantId.HasValue
-            && !currentUser.IsMembershipContext
-            && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
-        return isPlatformCaller
-            ? null
-            : currentUser.EffectiveTenantId ?? currentUser.TenantId ?? Guid.Empty;
+        if (currentUser.ClaimTenantId.HasValue)
+        {
+            return currentUser.ClaimTenantId;
+        }
+
+        if (ComplianceTenantScopeHelper.IsPlatformCaller(currentUser))
+        {
+            return null;
+        }
+
+        return currentUser.TenantId ?? Guid.Empty;
     }
 }

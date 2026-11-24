@@ -135,7 +135,7 @@ public sealed class CustomFieldsDsrParticipationTests
     {
         using var db = Seeded();
 
-        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User);
+        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User, TenantId);
 
         section.ModuleName.Should().Be("CustomFields");
         section.Data.Should().ContainKey("values");
@@ -154,7 +154,7 @@ public sealed class CustomFieldsDsrParticipationTests
         // mistake here hands one data subject another's medical notes.
         using var db = Seeded();
 
-        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User);
+        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User, TenantId);
         var json = System.Text.Json.JsonSerializer.Serialize(section.Data);
 
         json.Should().NotContain("SOMEONE ELSE'S NOTE");
@@ -168,7 +168,7 @@ public sealed class CustomFieldsDsrParticipationTests
     {
         using var db = Seeded();
 
-        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User);
+        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User, TenantId);
         var json = System.Text.Json.JsonSerializer.Serialize(section.Data);
 
         json.Should().NotContain("already deleted");
@@ -181,7 +181,7 @@ public sealed class CustomFieldsDsrParticipationTests
         // any definition created before Wave 1's twin backfill.
         using var db = Seeded();
 
-        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User);
+        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User, TenantId);
 
         section.Data.Should().ContainKey("legacyValues");
         System
@@ -197,7 +197,7 @@ public sealed class CustomFieldsDsrParticipationTests
         // receiving it.
         using var db = Seeded();
 
-        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User);
+        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User, TenantId);
 
         System
             .Text.Json.JsonSerializer.Serialize(section.Data["fieldLabels"])
@@ -214,7 +214,7 @@ public sealed class CustomFieldsDsrParticipationTests
         // an export that omits them silently is the failure mode this whole finding is about.
         using var db = Seeded();
 
-        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User);
+        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User, TenantId);
 
         section.Data.Should().ContainKey("coverage");
         section
@@ -232,7 +232,7 @@ public sealed class CustomFieldsDsrParticipationTests
         // look everywhere" are different statements and a subject is entitled to both.
         using var db = Seeded();
 
-        var section = await Provider(db).ExportUserDataAsync(Guid.NewGuid(), SubjectType.User);
+        var section = await Provider(db).ExportUserDataAsync(Guid.NewGuid(), SubjectType.User, TenantId);
 
         section.Data.Should().ContainKey("coverage");
         section
@@ -267,7 +267,7 @@ public sealed class CustomFieldsDsrParticipationTests
         );
         await db.SaveChangesAsync();
 
-        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User);
+        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User, TenantId);
 
         System
             .Text.Json.JsonSerializer.Serialize(section.Data["values"])
@@ -308,7 +308,7 @@ public sealed class CustomFieldsDsrParticipationTests
         using var db = Seeded();
 
         var result = await Anonymizer(db)
-            .AnonymizeUserDataAsync(SubjectId, SubjectType.User, "ANONYMIZED-token");
+            .AnonymizeUserDataAsync(SubjectId, SubjectType.User, "ANONYMIZED-token", TenantId);
 
         result.Success.Should().BeFalse();
         result.FieldsAnonymized.Should().Be(0);

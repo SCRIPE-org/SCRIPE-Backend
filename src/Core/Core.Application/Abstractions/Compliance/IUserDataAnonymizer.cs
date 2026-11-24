@@ -11,13 +11,15 @@ public interface IUserDataAnonymizer
     string ModuleName { get; }
 
     /// <summary>
-    /// Irreversibly replaces all PII fields for the given subject with anonymized tokens.
+    /// Irreversibly replaces all PII fields for the given subject with anonymized tokens within the specified tenant scope.
+    /// When <paramref name="tenantId"/> is non-null, implementations MUST restrict all mutations to that tenant.
     /// Must be idempotent — calling twice on an already-anonymized subject is safe.
     /// </summary>
     Task<AnonymizationResult> AnonymizeUserDataAsync(
         Guid subjectId,
         SubjectType subjectType,
         string anonymizedToken,
+        Guid? tenantId,
         CancellationToken ct = default
     );
 

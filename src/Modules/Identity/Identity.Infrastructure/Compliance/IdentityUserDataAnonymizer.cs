@@ -23,6 +23,7 @@ public class IdentityUserDataAnonymizer(
         Guid subjectId,
         SubjectType subjectType,
         string anonymizedToken,
+        Guid? tenantId,
         CancellationToken ct = default
     )
     {
@@ -32,8 +33,38 @@ public class IdentityUserDataAnonymizer(
         {
             if (subjectType == SubjectType.Admin)
             {
+                var targetAdmin = await context
+                    .Admins.AsNoTracking()
+                    .IgnoreQueryFilters()
+                    .Where(a =>
+                        a.Id == subjectId && (!tenantId.HasValue || a.TenantId == tenantId.Value)
+                    )
+                    .Select(a => new { a.IsProtected })
+                    .FirstOrDefaultAsync(ct);
+
+                if (targetAdmin is null)
+                {
+                    return new AnonymizationResult(ModuleName, 0, Success: true);
+                }
+
+                if (targetAdmin.IsProtected)
+                {
+                    return new AnonymizationResult(
+                        ModuleName,
+                        0,
+                        Success: false,
+                        Error: "Protected administrators cannot be anonymized."
+                    );
+                }
+
                 var updated = await context
-                    .Admins.Where(a => a.Id == subjectId && !a.Email.StartsWith("ANONYMIZED-"))
+                    .Admins.IgnoreQueryFilters()
+                    .Where(a =>
+                        a.Id == subjectId
+                        && !a.IsProtected
+                        && (!tenantId.HasValue || a.TenantId == tenantId.Value)
+                        && !a.Email.StartsWith("ANONYMIZED-")
+                    )
                     .ExecuteUpdateAsync(
                         s =>
                             s.SetProperty(a => a.FirstName, anonymizedToken)
@@ -45,10 +76,15 @@ public class IdentityUserDataAnonymizer(
 
                 fieldsAnonymized += updated * 4;
 
-                // Anonymize IP addresses in refresh tokens
+                // Anonymize IP addresses in refresh tokens owned by the home-tenant admin
                 var ipUpdated = await context
-                    .RefreshTokens.Where(t =>
+                    .RefreshTokens.IgnoreQueryFilters()
+                    .Where(t =>
                         t.AdminId == subjectId
+                        && (
+                            !tenantId.HasValue
+                            || (t.Admin != null && t.Admin.TenantId == tenantId.Value && !t.Admin.IsProtected)
+                        )
                         && t.IpAddress != null
                         && !t.IpAddress.StartsWith("ANONYMIZED")
                     )
@@ -59,8 +95,12 @@ public class IdentityUserDataAnonymizer(
             else
             {
                 var updated = await context
-                    .Users.Where(u =>
-                        u.Id == subjectId && u.Email != null && !u.Email.StartsWith("ANONYMIZED-")
+                    .Users.IgnoreQueryFilters()
+                    .Where(u =>
+                        u.Id == subjectId
+                        && (!tenantId.HasValue || u.TenantId == tenantId.Value)
+                        && u.Email != null
+                        && !u.Email.StartsWith("ANONYMIZED-")
                     )
                     .ExecuteUpdateAsync(
                         s =>

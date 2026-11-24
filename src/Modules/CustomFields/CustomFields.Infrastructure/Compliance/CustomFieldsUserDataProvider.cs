@@ -56,6 +56,7 @@ public sealed class CustomFieldsUserDataProvider(
     public async Task<UserDataExportSection> ExportUserDataAsync(
         Guid subjectId,
         SubjectType subjectType,
+        Guid? tenantId,
         CancellationToken ct = default
     )
     {
@@ -66,13 +67,16 @@ public sealed class CustomFieldsUserDataProvider(
             ["coverage"] = CoverageNote,
         };
 
-        // IgnoreQueryFilters: a DSR is executed by a background job with no tenant context, so the
-        // ambient tenant filter would silently return nothing. The subject id IS the authorization
-        // here -- rows are matched by owner id, not browsed.
+        // IgnoreQueryFilters: a DSR is executed by a background job with no ambient tenant context,
+        // so we explicitly enforce the DSR's verified TenantId boundary when tenant-scoped.
         var values = await context
             .EntityFieldValues.AsNoTracking()
             .IgnoreQueryFilters()
-            .Where(v => v.OwnerEntityId == subjectId && !v.IsDeleted)
+            .Where(v =>
+                v.OwnerEntityId == subjectId
+                && !v.IsDeleted
+                && (!tenantId.HasValue || v.TenantId == tenantId.Value)
+            )
             .Select(v => new
             {
                 v.EntityTypeKey,
@@ -90,13 +94,15 @@ public sealed class CustomFieldsUserDataProvider(
             })
             .ToListAsync(ct);
 
-        // The legacy pre-Wave-1 table, still dual-written. Exported separately rather than merged:
-        // the two can drift -- the reconciliation report exists because they do -- and a merged list
-        // would match neither table, which is not something to hand a data subject.
+        // The legacy table, still dual-written. Exported separately rather than merged.
         var legacyValues = await context
             .CustomFieldValues.AsNoTracking()
             .IgnoreQueryFilters()
-            .Where(v => v.OwnerEntityId == subjectId && !v.IsDeleted)
+            .Where(v =>
+                v.OwnerEntityId == subjectId
+                && !v.IsDeleted
+                && (!tenantId.HasValue || v.TenantId == tenantId.Value)
+            )
             .Select(v => new
             {
                 v.EntityTypeKey,
@@ -110,8 +116,7 @@ public sealed class CustomFieldsUserDataProvider(
             })
             .ToListAsync(ct);
 
-        // Field LABELS, resolved so the export is readable. A dictionary of Guid -> value is
-        // technically a complete answer and useless to the person receiving it.
+        // Field LABELS, resolved within the tenant/global definition boundary so the export is readable.
         var definitionIds = values
             .Select(v => v.FieldDefinitionId)
             .Concat(legacyValues.Select(v => v.CustomFieldId))
@@ -124,7 +129,10 @@ public sealed class CustomFieldsUserDataProvider(
                 : await context
                     .CustomFields.AsNoTracking()
                     .IgnoreQueryFilters()
-                    .Where(f => definitionIds.Contains(f.Id))
+                    .Where(f =>
+                        definitionIds.Contains(f.Id)
+                        && (!tenantId.HasValue || f.TenantId == tenantId.Value || f.TenantId == null)
+                    )
                     .Select(f => new
                     {
                         f.Id,
