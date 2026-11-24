@@ -51,7 +51,6 @@ public sealed class ProcessPaymobWebhookCommandHandler
     private readonly IDirectSignupCheckoutRecoveryService _directSignupRecovery;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly ITenantPaymentGatewayContext _tenantGatewayContext;
-    private readonly IIdEncryptionService _encryptionService;
     private readonly ILogger<ProcessPaymobWebhookCommandHandler> _logger;
 
     public ProcessPaymobWebhookCommandHandler(
@@ -77,63 +76,19 @@ public sealed class ProcessPaymobWebhookCommandHandler
         _directSignupRecovery = directSignupRecovery;
         _unitOfWork = unitOfWork;
         _tenantGatewayContext = tenantGatewayContext;
-        _encryptionService = encryptionService;
+        _ = encryptionService;
         _logger = logger;
     }
 
     public async Task<Result> Handle(ProcessPaymobWebhookCommand request, CancellationToken ct)
     {
-        var tenantId = ExtractTenantIdFromPayload(request.Payload);
-        if (tenantId.HasValue)
-        {
-            var tenantGatewayRepo = _services.GetService<ITenantPaymentGatewayRepository>();
-            if (tenantGatewayRepo is not null)
-            {
-                var tenantGateways = await tenantGatewayRepo.GetByTenantAsync(tenantId.Value, ct);
-                var paymobGateway = tenantGateways.FirstOrDefault(g =>
-                    g.Gateway == PaymentGatewayType.Paymob && g.IsEnabled
-                );
-                if (paymobGateway is not null)
-                {
-                    try
-                    {
-                        var apiKey = !string.IsNullOrEmpty(paymobGateway.EncryptedApiKey)
-                            ? _encryptionService.DecryptString(paymobGateway.EncryptedApiKey)
-                            : "";
-                        var secretKey = !string.IsNullOrEmpty(paymobGateway.EncryptedSecretKey)
-                            ? _encryptionService.DecryptString(paymobGateway.EncryptedSecretKey)
-                            : "";
-                        var webhookSecret = !string.IsNullOrEmpty(
-                            paymobGateway.EncryptedWebhookSecret
-                        )
-                            ? _encryptionService.DecryptString(paymobGateway.EncryptedWebhookSecret)
-                            : "";
-
-                        _tenantGatewayContext.SetOverride(
-                            paymobGateway.Gateway,
-                            apiKey,
-                            secretKey,
-                            webhookSecret
-                        );
-                    }
-                    catch (Exception ex) when (ex is CryptographicException or FormatException)
-                    {
-                        // A stale key rotation or corrupted row must not crash webhook processing —
-                        // fall back to platform defaults; HMAC verification below will then fail
-                        // cleanly (controlled Result.Failure) instead of throwing here.
-                        _logger.LogWarning(
-                            ex,
-                            "Paymob webhook: failed to decrypt tenant-scoped gateway credentials for Tenant {TenantId}; falling back to platform defaults",
-                            tenantId.Value
-                        );
-                    }
-                }
-            }
-        }
-
+        // Flow A (direct signup + tenant platform subscriptions) must always verify against
+        // platform gateway HMAC secrets. Never let payload-supplied tenant IDs swap in a
+        // tenant-configured webhook secret.
         WebhookVerificationResult verification;
         try
         {
+            _tenantGatewayContext.Clear();
             var gateway = _services.GetRequiredKeyedService<IPaymentGateway>("Paymob");
             verification = await gateway.VerifyWebhookAsync(
                 request.Payload,
@@ -151,14 +106,6 @@ public sealed class ProcessPaymobWebhookCommandHandler
             _logger.LogWarning("Paymob webhook HMAC verification failed");
             return Result.Failure(
                 Error.Validation("Webhook.InvalidSignature", "Invalid Paymob webhook signature")
-            );
-        }
-
-        if (tenantId.HasValue)
-        {
-            _logger.LogInformation(
-                "Paymob webhook verified with tenant-scoped HMAC. TenantId={TenantId}",
-                tenantId.Value
             );
         }
 
@@ -194,26 +141,27 @@ public sealed class ProcessPaymobWebhookCommandHandler
 
         try
         {
+            var expectedTenantId = ExtractTenantMetadataId(request.Payload);
             var result = verification.EventType switch
             {
                 "paymob.transaction.success" => await HandleTransactionSuccess(
                     verification,
-                    tenantId,
+                    expectedTenantId,
                     ct
                 ),
                 "paymob.transaction.failed" => await HandleTransactionFailed(
                     verification,
-                    tenantId,
+                    expectedTenantId,
                     ct
                 ),
                 "paymob.transaction.refunded" => await HandleTransactionRefunded(
                     verification,
-                    tenantId,
+                    expectedTenantId,
                     ct
                 ),
                 "paymob.transaction.voided" => await HandleTransactionVoided(
                     verification,
-                    tenantId,
+                    expectedTenantId,
                     ct
                 ),
                 _ => HandleUnknownEvent(verification),
@@ -294,6 +242,9 @@ public sealed class ProcessPaymobWebhookCommandHandler
         );
         if (directSignupSession is not null)
         {
+            if (expectedTenantId.HasValue)
+                return InvalidTenantContext(evt.EventId);
+
             return await HandleDirectSignupSuccessAsync(
                 directSignupSession,
                 evt,
@@ -386,6 +337,9 @@ public sealed class ProcessPaymobWebhookCommandHandler
         );
         if (directSignupSession is not null)
         {
+            if (expectedTenantId.HasValue)
+                return InvalidTenantContext(evt.EventId);
+
             if (IsProtectedPaidState(directSignupSession.Status))
             {
                 _logger.LogWarning(
@@ -484,14 +438,20 @@ public sealed class ProcessPaymobWebhookCommandHandler
             merchantOrderId,
             ct
         );
-        if (directSignupSession is not null && !IsProtectedPaidState(directSignupSession.Status))
+        if (directSignupSession is not null)
         {
-            directSignupSession.Status = "Failed";
-            directSignupSession.Notes =
-                "Paymob checkout authorization was voided before provisioning.";
-            _pendingSignupSessionRepo.Update(directSignupSession);
-            await _unitOfWork.SaveChangesAsync(ct);
-            return Result.Success();
+            if (expectedTenantId.HasValue)
+                return InvalidTenantContext(evt.EventId);
+
+            if (!IsProtectedPaidState(directSignupSession.Status))
+            {
+                directSignupSession.Status = "Failed";
+                directSignupSession.Notes =
+                    "Paymob checkout authorization was voided before provisioning.";
+                _pendingSignupSessionRepo.Update(directSignupSession);
+                await _unitOfWork.SaveChangesAsync(ct);
+                return Result.Success();
+            }
         }
 
         var originalPayment = await _transactionRepo.GetByGatewayTransactionIdAsync(
@@ -875,7 +835,7 @@ public sealed class ProcessPaymobWebhookCommandHandler
             new(PaymobEventRegistrationStatus.AlreadyProcessing, null);
     }
 
-    private static Guid? ExtractTenantIdFromPayload(string payload)
+    private static Guid? ExtractTenantMetadataId(string payload)
     {
         try
         {
@@ -926,7 +886,8 @@ public sealed class ProcessPaymobWebhookCommandHandler
             }
         }
         catch
-        { /* Fall back to platform-level verification */
+        {
+            // Ignore malformed optional metadata during post-HMAC consistency check.
         }
 
         return null;
