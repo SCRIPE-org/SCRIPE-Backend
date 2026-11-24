@@ -236,7 +236,7 @@ WebAuthn__UserVerification=required
     - `__Host-scripe_refresh_token`: `HttpOnly; Secure; SameSite=Lax; Path=/` (value: `<admin|user>|<refreshToken>`; persistent 7d when `X-Scripe-Relay-Refresh-MaxAge > 0`, ephemeral session cookie when `0` / omitted)
 - **Rate Limiting (`RateLimitingConfiguration.cs` & `appsettings.Production.json:74-90`):**
   - `RateLimiting__Enabled=true` (enforced fail-closed outside Dev/Testing)
-  - `GlobalLimit=1000` (1m via `GlobalLimiter`), `PerIpLimit=200` (1m), `LoginLimit=10` (5m), `PasskeyAuthLimit=5` (15m; C# default 12 overridden by `appsettings.Production.json:85` to `5`), `PasswordResetLimit=5` (`PasswordResetWindowMinutes=15`), `TokenRefreshLimit=20` (1m), `MutationLimit=30` (1m), `ReadLimit=200` (1m), `PerUserLimit=100` (1m), `ExportHeavyLimit=5` (1m), `SignupLimit=3` (1h), `PhoneOtpSendLimit=3` (15m), `QrPollLimit=60` (1m).
+  - `GlobalLimit=1000` (1m via `GlobalLimiter`), `PerIpLimit=200` (1m), `LoginLimit=10` (5m), **`RateLimiting__PasskeyAuthLimit=12`** (15m; aligned with `RateLimitingSettings` default `12` — each WebAuthn ceremony consumes 2 requests `begin` + `verify` and shares `"passkey-auth"` with Sudo, preventing false `429`s after 2 ceremonies), `PasswordResetLimit=5` (`PasswordResetWindowMinutes=15`), `TokenRefreshLimit=20` (1m), `MutationLimit=30` (1m), `ReadLimit=200` (1m), `PerUserLimit=100` (1m), `ExportHeavyLimit=5` (1m), `SignupLimit=3` (1h), `PhoneOtpSendLimit=3` (15m), `QrPollLimit=60` (1m).
 
 #### F. Mandatory Infrastructure, Crypto & Certificate Secrets (Render Secret Store Only)
 ```dotenv
