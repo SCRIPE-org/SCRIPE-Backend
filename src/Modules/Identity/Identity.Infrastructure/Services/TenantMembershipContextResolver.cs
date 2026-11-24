@@ -53,7 +53,7 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
                 && !m.Admin.IsDeleted
                 && m.Admin.IsActive
             )
-            .Select(m => new { m.EffectiveRoleCode })
+            .Select(m => new { m.EffectiveRoleCode, AdminHomeTenantId = m.Admin.TenantId })
             .FirstOrDefaultAsync(ct);
 
         if (membership is null)
@@ -95,6 +95,10 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
             }
         }
 
+        var includeHomeGroupRestrictions =
+            string.IsNullOrWhiteSpace(membership.EffectiveRoleCode)
+            && membership.AdminHomeTenantId.HasValue;
+
         var groupRestrictions = await _db
             .AdminUserGroups.IgnoreQueryFilters()
             .AsNoTracking()
@@ -103,7 +107,14 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
                 && !aug.IsDeleted
                 && aug.UserGroup.IsActive
                 && !aug.UserGroup.IsDeleted
-                && (aug.UserGroup.TenantId == null || aug.UserGroup.TenantId == targetTenantId)
+                && (
+                    aug.UserGroup.TenantId == null
+                    || aug.UserGroup.TenantId == targetTenantId
+                    || (
+                        includeHomeGroupRestrictions
+                        && aug.UserGroup.TenantId == membership.AdminHomeTenantId!.Value
+                    )
+                )
             )
             .SelectMany(aug => aug.UserGroup.UserGroupRestrictions.Where(r => !r.IsDeleted))
             .Select(r => new KeyValuePair<string, string>(r.PermissionCode, r.RestrictedFieldsJson))
@@ -159,6 +170,7 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
             .Select(ar => new
             {
                 ar.Role.Code,
+                ar.Role.IsTenantSuperAdmin,
                 PermissionGrants = ar
                     .Role.RolePermissions.Where(rp =>
                         !rp.IsDeleted
@@ -196,6 +208,7 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
             .Select(ugr => new
             {
                 ugr.Role.Code,
+                ugr.Role.IsTenantSuperAdmin,
                 PermissionGrants = ugr
                     .Role.RolePermissions.Where(rp =>
                         !rp.IsDeleted
@@ -220,7 +233,7 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
 
         foreach (var role in directRoles.Concat(groupRoles))
         {
-            if (ExcludedPlatformSuperAdminCodes.Contains(role.Code))
+            if (ExcludedPlatformSuperAdminCodes.Contains(role.Code) || role.IsTenantSuperAdmin)
             {
                 continue;
             }

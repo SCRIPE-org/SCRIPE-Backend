@@ -197,15 +197,7 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
         }
     }
 
-    private static Guid ParseTenantId(string tenantId)
-    {
-        if (Guid.TryParse(tenantId, out var parsedTenantId))
-        {
-            return parsedTenantId;
-        }
-
-        throw new HubException("A valid tenant ID is required.");
-    }
+    private Guid ParseTenantId(string tenantId) => ParseTenantIdCore(tenantId);
 
     #region LoggerMessages
 
