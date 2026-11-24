@@ -33,14 +33,16 @@
 1. **`[LIVE BLOCKER]` `auth.scripe.org` Missing DNS & Vercel Domain (`ENOTFOUND`):**
    - `scripe.org` (`216.198.79.1`) and `admin.scripe.org` (`CNAME 215c51dc93704f1b.vercel-dns-017.com`) are live on Vercel, whereas `auth.scripe.org` returns `ENOTFOUND` (`REAL_PROVIDER_INTEGRATION_RUNBOOK.md §1.2`).
    - **Action:** Attach `auth.scripe.org` to the Vercel `SCRIPE-Frontend` project and create its Cloudflare DNS `CNAME`.
-2. **`[LIVE BLOCKER]` `api.scripe.org` Ignoring `X-Forwarded-Proto: https` (`HTTP 400 ID2083`):**
-   - `SCRIPE-Backend/src/Host/API/appsettings.Production.json` omits `ForwardedHeaders`, inheriting `appsettings.json:72-78` (`KnownProxies: []`, `KnownNetworks: []`, `ForwardLimit: 1`, `TrustLoopback: false`).
-   - `ForwardedHeadersConfiguration.cs:178-181` safely fails closed by adding `IPAddress.None` when no proxies/networks are configured. Consequently, Render's HTTP ingress hop leaves `Request.Scheme == "http"` and `RemoteIpAddress == <Render LB IP>`, causing:
+2. **`[LIVE BLOCKER]` `api.scripe.org` Ignoring `X-Forwarded-Proto: https` (`HTTP 400 ID2083`) & Railway Origin Drift (`#344`):**
+   - Live probe by `@sec-infra` (`2026-11-24T08:29-08:32Z`) confirmed `https://scripe-backend.onrender.com/health/ready` returns `503` (`x-render-routing: suspend-by-user`), while **`https://api.scripe.org/health/ready` is served via Cloudflare -> Railway** (`Server: cloudflare`, `x-railway-edge: cdg1`, `x-railway-request-id`), and `GET https://api.scripe.org/.well-known/openid-configuration` still returns `400 ID2083` from an older build.
+   - `SCRIPE-Backend/src/Host/API/appsettings.Production.json` omits `ForwardedHeaders`, inheriting `appsettings.json:72-78` (`KnownProxies: []`, `KnownNetworks: []`, `ForwardLimit: 1`, `TrustLoopback: false`). `ForwardedHeadersConfiguration.cs:178-181` safely fails closed by adding `IPAddress.None`, so Railway's internal ingress hop leaves `Request.Scheme == "http"` and `RemoteIpAddress == <Railway Edge IP>`, causing:
      - `GET https://api.scripe.org/.well-known/openid-configuration` -> `HTTP 400 ID2083 ("This server only accepts HTTPS requests.")`
      - `GET https://api.scripe.org/api/v1/auth/saml/metadata` -> `entityID="http://api.scripe.org/api/v1/auth/saml/metadata"`
-     - IP-partitioned rate limiters and `TrustedCidrEnforcementMiddleware` collapsing every global client onto Render's single LB IP.
-   - **Action:** Configure `ForwardedHeaders__KnownNetworks__0` (Render LB internal CIDR) + `ForwardedHeaders__ForwardLimit=2` in Render environment variables.
-3. **`[EXTERNAL IDPs]` Real Cloud IdP Credentials (Decision 4):**
+     - IP-partitioned rate limiters and `TrustedCidrEnforcementMiddleware` collapsing every global client onto the edge proxy IP.
+   - **Action:** Deploy `feat/central-identity-federation` to **Railway** (and update `appsettings.Production.json:11` / `AllowedHosts` from suspended `scripe-backend.onrender.com` to `api.scripe.org;<railway-service>.up.railway.app`), and configure `ForwardedHeaders__KnownNetworks__0` (Railway internal ingress CIDR) + `ForwardedHeaders__ForwardLimit=2` in Railway environment variables.
+3. **`[LIVE STALE DEPLOY]` Vercel `SCRIPE-Frontend` Deployment Drift (`#344`):**
+   - Live `https://admin.scripe.org/login` / `https://scripe.admin.scripe.org/login` currently serve an older Vercel build (`next.config.ts` CSP/XFO/XCTO/RP/PP headers absent on live `GET /login`). Trigger a fresh Vercel production deploy from `feat/central-identity-federation` alongside `auth.scripe.org` attachment.
+4. **`[EXTERNAL IDPs]` Real Cloud IdP Credentials (Decision 4):**
    - Provision real OAuth2/OIDC/SAML credentials outside git per [`REAL_PROVIDER_INTEGRATION_RUNBOOK.md`](./REAL_PROVIDER_INTEGRATION_RUNBOOK.md).
 
 ---
@@ -51,7 +53,7 @@
 
 | Hostname | DNS Record Type & Target | Cloudflare Proxy | Hosting Target & Rationale |
 |---|---|---|---|
-| `api.scripe.org` | `CNAME` -> `<render-service>.onrender.com` | **Orange Cloud (Proxied — REQUIRED)** | Render (`SCRIPE-Backend`). `appsettings.Production.json:26` sets `GeoIp:RequireCloudflareOriginVerification=true`; **non-health requests fail with `403` unless Cloudflare injects `X-Scripe-Origin-Verify`**. |
+| `api.scripe.org` | `CNAME` -> `<railway-service>.up.railway.app` *(legacy `scripe-backend.onrender.com` is suspended `503`)* | **Orange Cloud (Proxied — REQUIRED)** | Railway (`SCRIPE-Backend`, observed `x-railway-edge: cdg1`). `appsettings.Production.json:26` sets `GeoIp:RequireCloudflareOriginVerification=true`; **non-health requests fail with `403` unless Cloudflare injects `X-Scripe-Origin-Verify`**. |
 | `admin.scripe.org` | `CNAME` -> `215c51dc93704f1b.vercel-dns-017.com` | **Grey Cloud (DNS-only — Recommended)** | Vercel (`SCRIPE-Frontend`). Matches existing live DNS (`64.29.17.1`). Vercel terminates TLS and routes Next.js without double-proxy header conflicts. |
 | `auth.scripe.org` | `CNAME` -> `<vercel-project-dns-target>` *(same as `admin.scripe.org`)* | **Grey Cloud (DNS-only — Recommended)** | Vercel (`SCRIPE-Frontend`). Same Next.js deployment as `admin.scripe.org`; hosts `/login`, `/authorize`, `/sso/continue`. |
 | `*.admin.scripe.org` | `CNAME` -> `<vercel-project-dns-target>` | **Grey Cloud (DNS-only)** | Vercel wildcard workspace subdomains (`{code}.admin.scripe.org`). Grey Cloud avoids Cloudflare non-wildcard proxy cert limits on 4th-level subdomains. *(If Orange Cloud is later required, Cloudflare Advanced Certificate Manager is mandatory for `*.admin.scripe.org`.)* |
@@ -60,15 +62,15 @@
 | `mail.scripe.org` (MX/SPF/DKIM) | Resend DNS records | **Grey Cloud (DNS-only — REQUIRED)** | Mail verification/MX records must never be proxied. |
 | `{customDomain}` *(tenant-owned)* | Tenant `CNAME` -> `admin.scripe.org` + `TXT _scripe-verify.{domain} = nxr_<token>` | *Customer's DNS* | Attached as custom domains on Vercel. `VerifiedOriginEvaluator` & `ExternalRedirectUriValidator` dynamically admit active verified HTTPS tenants (`GAP-02`). |
 
-> **Render Custom Domain & Health Probe Requirement:**
-> - Attach `api.scripe.org` in Render -> **Settings -> Custom Domains**.
-> - Set Render's **Health Check Path** to **`/health/ready`** (or `/health/live`).  
+> **Railway Custom Domain & Health Probe Requirement (replacing legacy Render):**
+> - Attach `api.scripe.org` in Railway -> **Service Settings -> Networking -> Custom Domain**.
+> - Set Railway's **Healthcheck Path** to **`/health/ready`** (or `/health/live`).  
 >   *Why:* `CloudflareOriginVerifier.BypassPaths` (`CloudflareOriginVerifier.cs:41-46`) exempts ONLY `/health/live`, `/health/ready`, and `/health/startup` from `X-Scripe-Origin-Verify`. `/health` requires JWT auth AND is not bypassed.
 
 ### 1.2 Cloudflare SSL/TLS, Edge Certificates & HSTS (`scripe.org` Zone)
 
 Apply in **Cloudflare Dashboard -> SSL/TLS**:
-1. **Overview -> Encryption Mode:** **Full (Strict)** *(Never use Flexible — Flexible sends plain HTTP to Render, breaking OpenIddict `ID2083` and causing redirect loops).*
+1. **Overview -> Encryption Mode:** **Full (Strict)** *(Never use Flexible — Flexible sends plain HTTP to Railway, breaking OpenIddict `ID2083` and causing redirect loops).*
 2. **Edge Certificates:**
    - **Always Use HTTPS:** `ON`
    - **Minimum TLS Version:** `TLS 1.2` *(with TLS 1.3 `ON`)*
@@ -92,8 +94,8 @@ Apply in **Cloudflare Dashboard -> SSL/TLS**:
      ```
    - **Then -> Set static:**
      - **Header name:** `X-Scripe-Origin-Verify`
-     - **Value:** `<exact secret matching Render GeoIp__OriginVerificationSecret>`
-   - *Security effect:* Cloudflare overwrites any client-supplied `X-Scripe-Origin-Verify` header. Direct requests to `https://scripe-backend.onrender.com` lack the secret and are rejected `403` by `CloudflareOriginVerificationMiddleware.cs`.
+     - **Value:** `<exact secret matching Railway GeoIp__OriginVerificationSecret>`
+   - *Security effect:* Cloudflare overwrites any client-supplied `X-Scripe-Origin-Verify` header. Direct requests to `https://<railway-service>.up.railway.app` lack the secret and are rejected `403` by `CloudflareOriginVerificationMiddleware.cs`.
 
 2. **Cache Rule (Zero Caching on Auth & API):**
    - **Cloudflare -> Caching -> Cache Rules -> Create rule**
@@ -121,27 +123,27 @@ Apply in **Cloudflare Dashboard -> SSL/TLS**:
        - Expression: `(http.host eq "api.scripe.org" and starts_with(http.request.uri.path, "/api/v1/auth/"))`
        - Characteristic: IP (`ip.src`) · Threshold: `300 requests per 1 minute` · Action: `Managed Challenge` or `Block (429)`.
 
-### 1.4 `X-Forwarded-*` Trusted Proxy Configuration (ASP.NET Core + Render + Cloudflare)
+### 1.4 `X-Forwarded-*` Trusted Proxy Configuration (ASP.NET Core + Railway + Cloudflare)
 
 `ForwardedHeadersConfiguration.cs:123-184` configures **strictly** `ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto` (intentionally **excluding `XForwardedHost`** to prevent host spoofing) and runs **first** in `MiddlewarePipeline.cs:56`.
 
-Because Render terminates TLS at its own load balancer (`Client -> Cloudflare -> Render LB -> Kestrel:8080`), Kestrel's TCP `RemoteIpAddress` is **Render's internal private load-balancer IP** (not Cloudflare's public IP):
+Because Railway terminates TLS at its own edge proxy (`Client -> Cloudflare -> Railway Edge -> Kestrel:8080`), Kestrel's TCP `RemoteIpAddress` is **Railway's internal edge proxy IP** (not Cloudflare's public IP):
 - Set:
   ```dotenv
   ForwardedHeaders__Enabled=true
   ForwardedHeaders__ForwardLimit=2
   ForwardedHeaders__TrustLoopback=false
   ```
-- Configure `ForwardedHeaders__KnownNetworks__0` (and `__1`, etc.) to **Render's internal ingress CIDR(s)** for your Render region (RFC 1918 / RFC 6598 private LB subnets observed on Render's incoming TCP peer — verify the exact `RemoteIpAddress` in Render logs on a probe request before finalizing, and never set `0.0.0.0/0`!).
+- Configure `ForwardedHeaders__KnownNetworks__0` (and `__1`, etc.) to **Railway's internal edge proxy CIDR(s)** observed on incoming TCP connections to Kestrel (verify the exact `RemoteIpAddress` in Railway logs on a probe request before finalizing, and never set `0.0.0.0/0`!).
   - *Self-hosted / Docker Nginx alternative:* Configure the immediate proxy's IP/CIDR (`KnownProxies__0` / `KnownNetworks__0`) and set `ForwardLimit=2` (`Cloudflare -> Nginx -> Kestrel`).
-- *How `X-Forwarded-For` resolves with `ForwardLimit=2`:* Cloudflare appends the real client IP (and sets `CF-Connecting-IP`); Render appends Cloudflare's edge IP; ASP.NET Core `ForwardedHeadersMiddleware` trusts Render's peer via `KnownNetworks` and peels up to `ForwardLimit=2` hops to set `HttpContext.Connection.RemoteIpAddress`.
+- *How `X-Forwarded-For` resolves with `ForwardLimit=2`:* Cloudflare appends the real client IP (and sets `CF-Connecting-IP`); Railway edge appends Cloudflare's edge IP; ASP.NET Core `ForwardedHeadersMiddleware` trusts Railway's peer via `KnownNetworks` and peels up to `ForwardLimit=2` hops to set `HttpContext.Connection.RemoteIpAddress`.
 - *Next.js Relay BFF (`SCRIPE-Frontend/src/core/services/session-relay-hmac.ts:75-129`, `e3eac6f66`):* `resolveClientIp` prefers `cf-connecting-ip`, `x-vercel-forwarded-for`, `x-real-ip`, and the rightmost non-private `x-forwarded-for` hop; `resolveRequestAuthority` prioritizes `host` over `x-forwarded-host`.
 
 ---
 
 ## 2. Exact Environment Variables, Secrets, Cookies & Policies
 
-### 2.1 Backend — `SCRIPE-Backend` (`Host/API` on Render)
+### 2.1 Backend — `SCRIPE-Backend` (`Host/API` on Railway)
 
 > **Startup Fail-Closed Guards (`SecretValidationExtensions.cs` & `CentralFederationSecretValidator.cs`):**
 > Outside `Development`/`Testing`, the API refuses to start if any required secret is missing, `< 32` chars, uses `change-this` / `SCRIPE_DEV_*` / `*not_for_production*` / known dev placeholders, or is placed in `appsettings.Production.json`, OR if `RateLimiting:Enabled == false` or `AllowedHosts == "*"`.
@@ -149,7 +151,7 @@ Because Render terminates TLS at its own load balancer (`Client -> Cloudflare ->
 #### A. Host, Authority & Central Federation URLs
 ```dotenv
 ASPNETCORE_ENVIRONMENT=Production
-AllowedHosts=api.scripe.org;scripe-backend.onrender.com
+AllowedHosts=api.scripe.org;<RAILWAY_SERVICE_DOMAIN>.up.railway.app
 
 Tenancy__PlatformDomain=admin.scripe.org
 Tenancy__CnameTarget=admin.scripe.org
@@ -170,7 +172,7 @@ Saml__IdpEntityId=https://api.scripe.org/api/v1/auth/saml/metadata
 ForwardedHeaders__Enabled=true
 ForwardedHeaders__ForwardLimit=2
 ForwardedHeaders__TrustLoopback=false
-ForwardedHeaders__KnownNetworks__0=<RENDER_LB_INTERNAL_CIDR>
+ForwardedHeaders__KnownNetworks__0=<RAILWAY_EDGE_INTERNAL_CIDR>
 
 GeoIp__TrustProxyHeaders=true
 GeoIp__AllowDebugCountryOverride=false
@@ -192,7 +194,7 @@ Authentication__CentralFederation__DecoupleIdpInteractiveFrontendUrl=true
 # Stage 3: Canonical GET /api/v1/auth/oidc/callback (enable after IdP redirect URIs include api.scripe.org)
 Authentication__CentralFederation__EnableCentralOidcGetCallback=true
 
-# Stage 4: Custom-domain BFF HMAC micro-relay (enable after pairing SessionRelayHmacSecret on Render & Vercel)
+# Stage 4: Custom-domain BFF HMAC micro-relay (enable after pairing SessionRelayHmacSecret on Railway & Vercel)
 Authentication__CentralFederation__EnableCustomDomainFirstPartySessionRelay=true
 
 # DECISION 2 MANDATORY LOCK — MUST REMAIN false
@@ -238,7 +240,7 @@ WebAuthn__UserVerification=required
   - `RateLimiting__Enabled=true` (enforced fail-closed outside Dev/Testing)
   - `GlobalLimit=1000` (1m via `GlobalLimiter`), `PerIpLimit=200` (1m), `LoginLimit=10` (5m), **`RateLimiting__PasskeyAuthLimit=12`** (15m; aligned with `RateLimitingSettings` default `12` — each WebAuthn ceremony consumes 2 requests `begin` + `verify` and shares `"passkey-auth"` with Sudo, preventing false `429`s after 2 ceremonies), `PasswordResetLimit=5` (`PasswordResetWindowMinutes=15`), `TokenRefreshLimit=20` (1m), `MutationLimit=30` (1m), `ReadLimit=200` (1m), `PerUserLimit=100` (1m), `ExportHeavyLimit=5` (1m), `SignupLimit=3` (1h), `PhoneOtpSendLimit=3` (15m), `QrPollLimit=60` (1m).
 
-#### F. Mandatory Infrastructure, Crypto & Certificate Secrets (Render Secret Store Only)
+#### F. Mandatory Infrastructure, Crypto & Certificate Secrets (Railway Secret Store Only)
 ```dotenv
 # Persistence & Distributed Cache (Redis REQUIRED in prod for replay/state/handoff atomicity)
 Database__Mode=Single
@@ -293,7 +295,7 @@ NEXT_PUBLIC_File_URL=https://media.scripe.org
 
 # Server-Only Runtime Variables (NEVER prefix with NEXT_PUBLIC_)
 # CRITICAL: Must point to https://api.scripe.org/api so requests transit Cloudflare
-# and receive X-Scripe-Origin-Verify. NEVER point directly to scripe-backend.onrender.com.
+# and receive X-Scripe-Origin-Verify. NEVER point directly to *.up.railway.app or *.onrender.com.
 SCRIPE_API_INTERNAL_URL=https://api.scripe.org/api
 
 # Identical >= 32-char CSPRNG secret matching Backend Authentication__CentralFederation__SessionRelayHmacSecret
@@ -304,7 +306,7 @@ SCRIPE_SESSION_RELAY_HMAC_SECRET=<64_CHAR_HEX_CSPRNG_SECRET>
 
 ## 3. Exact Production Smoke-Check Commands (Post-Deploy Verification)
 
-Run from any operator workstation with `curl` and `dig` immediately after DevOps applies the Cloudflare, Render, and Vercel changes:
+Run from any operator workstation with `curl` and `dig` immediately after DevOps applies the Cloudflare, Railway, and Vercel changes:
 
 ```bash
 # ── 1. DNS Resolution Checks ─────────────────────────────────────────────────
@@ -313,13 +315,13 @@ dig +short A admin.scripe.org && dig +short CNAME admin.scripe.org
 dig +short A api.scripe.org
 
 # ── 2. Direct-to-Origin Lockout vs. Cloudflare Health Probes ─────────────────
-# Direct Render hit to non-health endpoint MUST be rejected 403 (proves X-Scripe-Origin-Verify lockout)
-curl -i -sS https://scripe-backend.onrender.com/.well-known/openid-configuration | head -n 15
+# Direct Railway hit to non-health endpoint MUST be rejected 403 (proves X-Scripe-Origin-Verify lockout)
+curl -i -sS https://<RAILWAY_SERVICE_DOMAIN>.up.railway.app/.well-known/openid-configuration | head -n 15
 # Expected: HTTP/2 403 {"error":"forbidden","message":"Origin verification required."}
 
-# Public readiness probe through Cloudflare (and directly on Render) MUST return 200 Healthy
+# Public readiness probe through Cloudflare (and directly on Railway) MUST return 200 Healthy
 curl -i -sS https://api.scripe.org/health/ready
-curl -i -sS https://scripe-backend.onrender.com/health/ready
+curl -i -sS https://<RAILWAY_SERVICE_DOMAIN>.up.railway.app/health/ready
 
 # ── 3. TLS, HSTS & ForwardedHeaders HTTPS Reconstruction (Verifies ID2083 Fixed) ─
 curl -i -sS https://api.scripe.org/.well-known/openid-configuration | head -n 30
