@@ -32,6 +32,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/tenant-stripe-connect")]
 [BelongsToModule("Entitlements")]
+[API.Filters.Resource("tenant_stripe_connect")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]

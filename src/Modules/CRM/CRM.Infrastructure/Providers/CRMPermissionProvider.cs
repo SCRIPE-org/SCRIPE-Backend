@@ -37,7 +37,11 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
     /// </summary>
     /// <returns>Collection of 34 permission definitions.</returns>
     public IReadOnlyList<PermissionDefinition> GetPermissions() =>
-        GetCoreEntityPermissions().Concat(GetExtendedAndBridgePermissions()).ToList().AsReadOnly();
+        GetCoreEntityPermissions()
+            .Concat(GetExtendedAndBridgePermissions())
+            .Concat(GetDataExchangeBridgePermissions())
+            .ToList()
+            .AsReadOnly();
 
     private static IEnumerable<PermissionDefinition> GetCoreEntityPermissions() =>
         [

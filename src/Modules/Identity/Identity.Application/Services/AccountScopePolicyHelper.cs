@@ -99,13 +99,19 @@ internal static partial class AccountScopePolicyHelper
 
             if (admin.GroupRestrictions is { Count: > 0 })
             {
+                var codeToResource = catalogMap.Count > 0
+                    ? catalogMap.ToDictionary(static kvp => kvp.Key, static kvp => kvp.Value.Resource, StringComparer.OrdinalIgnoreCase)
+                    : null;
+                var knownResources = catalogMap.Count > 0
+                    ? catalogMap.Values.Select(static p => p.Resource).ToHashSet(StringComparer.OrdinalIgnoreCase)
+                    : null;
                 foreach (var (codeKey, fieldsJson) in admin.GroupRestrictions)
                 {
                     if (ParseStringListJson(fieldsJson).Count == 0)
                         continue;
-                    var dot = codeKey.IndexOf('.');
-                    var res = dot > 0 ? codeKey[..dot] : codeKey;
-                    restrictedResources.Add(res);
+                    var res = PermissionResourceNormalizer.ExtractResource(codeKey, codeToResource, knownResources);
+                    if (!string.IsNullOrWhiteSpace(res))
+                        restrictedResources.Add(res);
                 }
             }
 
@@ -258,7 +264,8 @@ internal static partial class AccountScopePolicyHelper
     internal static Error Forbidden(ILocalizer l, string? code = null, string? key = null) =>
         Error.Forbidden(code ?? ErrorCodes.Forbidden, l[key ?? "auth.forbidden"]);
 
-    internal static bool IsSystemProtectedAdmin(ICurrentUser user) => user.IsSystemProtectedAdmin;
+    internal static bool IsSystemProtectedAdmin(ICurrentUser user) =>
+        !user.IsMembershipContext && !user.IsPersonalAccessToken && user.IsSystemProtectedAdmin;
 
     internal static bool HasPermission(ICurrentUser user, string permission) =>
         user.HasPermission(permission);

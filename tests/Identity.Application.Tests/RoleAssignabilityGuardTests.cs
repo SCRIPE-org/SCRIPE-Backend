@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Commands;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using NSubstitute;
@@ -353,5 +354,81 @@ public sealed class RoleAssignabilityGuardTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.PermissionEscalation);
+    }
+
+    [Fact]
+    public async Task SystemProtectedAdminFlag_IsIgnored_ForMembershipAndPersonalAccessTokenContexts()
+    {
+        var permission = new Permission { Resource = "roles", Action = "delete" };
+        var callerRole = new Role { Id = Guid.NewGuid(), Priority = 5, IsActive = true };
+        var targetRole = new Role
+        {
+            Id = Guid.NewGuid(),
+            Priority = 10,
+            IsActive = true,
+            RolePermissions = [new RolePermission { Permission = permission }],
+        };
+        var caller = new Admin
+        {
+            Id = Guid.NewGuid(),
+            AdminRoles = [new AdminRole { IsActive = true, Role = callerRole }],
+        };
+
+        var admins = Substitute.For<IAdminRepository>();
+        admins.GetWithRolesAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
+        var roles = Substitute.For<IRoleRepository>();
+        roles
+            .GetWithPermissionsAsync(targetRole.Id, Arg.Any<CancellationToken>())
+            .Returns(targetRole);
+        roles.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
+
+        // Baseline: native SystemProtectedAdmin (neither membership nor PAT) is allowed.
+        var nativeUser = Substitute.For<ICurrentUser>();
+        nativeUser.IsSystemProtectedAdmin.Returns(true);
+        nativeUser.IsMembershipContext.Returns(false);
+        nativeUser.IsPersonalAccessToken.Returns(false);
+        AccountScopePolicyHelper.IsSystemProtectedAdmin(nativeUser).Should().BeTrue();
+
+        // Membership context cannot ride SystemProtectedAdmin bypass.
+        var membershipUser = Substitute.For<ICurrentUser>();
+        membershipUser.Id.Returns(caller.Id);
+        membershipUser.IsSystemProtectedAdmin.Returns(true);
+        membershipUser.IsMembershipContext.Returns(true);
+        membershipUser.IsPersonalAccessToken.Returns(false);
+        AccountScopePolicyHelper.IsSystemProtectedAdmin(membershipUser).Should().BeFalse();
+
+        var membershipResult = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
+            roles,
+            admins,
+            membershipUser,
+            [targetRole],
+            Substitute.For<ILocalizer>(),
+            CancellationToken.None
+        );
+        membershipResult.IsFailure.Should().BeTrue();
+        (membershipResult.Error.Code is ErrorCodes.PermissionEscalation or ErrorCodes.RoleInsufficientPriority)
+            .Should()
+            .BeTrue();
+
+        // Personal access token cannot ride SystemProtectedAdmin bypass.
+        var patUser = Substitute.For<ICurrentUser>();
+        patUser.Id.Returns(caller.Id);
+        patUser.IsSystemProtectedAdmin.Returns(true);
+        patUser.IsMembershipContext.Returns(false);
+        patUser.IsPersonalAccessToken.Returns(true);
+        AccountScopePolicyHelper.IsSystemProtectedAdmin(patUser).Should().BeFalse();
+
+        var patResult = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
+            roles,
+            admins,
+            patUser,
+            [targetRole],
+            Substitute.For<ILocalizer>(),
+            CancellationToken.None
+        );
+        patResult.IsFailure.Should().BeTrue();
+        (patResult.Error.Code is ErrorCodes.PermissionEscalation or ErrorCodes.RoleInsufficientPriority)
+            .Should()
+            .BeTrue();
     }
 }

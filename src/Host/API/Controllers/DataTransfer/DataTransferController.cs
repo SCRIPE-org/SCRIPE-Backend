@@ -20,7 +20,7 @@ namespace API.Controllers.DataTransfer;
 /// formula-safe exports, mapping presets, and job history dispatched via AstraFlow Mediator.
 /// </summary>
 [ApiController, ApiVersion("1.0"), Route("api/v{version:apiVersion}/data-transfer")]
-[BelongsToModule("DataTransfer"), Authorize, AdminOnly, EnableRateLimiting("per-user")]
+[BelongsToModule("DataTransfer"), API.Filters.Resource("datatransfer.jobs"), Authorize, AdminOnly, EnableRateLimiting("per-user")]
 public sealed class DataTransferController(ISender mediator) : ControllerBase
 {
     /// <summary>
@@ -200,6 +200,7 @@ public sealed class DataTransferController(ISender mediator) : ControllerBase
     /// Lists saved column-mapping presets for the caller's tenant.
     /// </summary>
     [HttpGet("presets")]
+    [API.Filters.Resource("datatransfer.presets")]
     [PermissionRequired("datatransfer.presets.view")]
     [ProducesResponseType(
         typeof(IReadOnlyList<DataExchangeSavedPresetDto>),
@@ -219,6 +220,7 @@ public sealed class DataTransferController(ISender mediator) : ControllerBase
     /// Creates or updates a saved column-mapping preset for the caller's tenant.
     /// </summary>
     [HttpPost("presets")]
+    [API.Filters.Resource("datatransfer.presets")]
     [PermissionRequired("datatransfer.presets.manage")]
     [ProducesResponseType(typeof(DataExchangeSavedPresetDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> SavePreset(
@@ -234,6 +236,7 @@ public sealed class DataTransferController(ISender mediator) : ControllerBase
     /// Marks a saved column-mapping preset as the default for its entity within the caller's tenant.
     /// </summary>
     [HttpPost("presets/{id:guid}/default")]
+    [API.Filters.Resource("datatransfer.presets")]
     [PermissionRequired("datatransfer.presets.manage")]
     [ProducesResponseType(typeof(DataExchangeSavedPresetDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> SetDefaultPreset(Guid id, CancellationToken ct = default)
@@ -246,6 +249,7 @@ public sealed class DataTransferController(ISender mediator) : ControllerBase
     /// Soft-deletes a saved column-mapping preset for the caller's tenant.
     /// </summary>
     [HttpDelete("presets/{id:guid}")]
+    [API.Filters.Resource("datatransfer.presets")]
     [PermissionRequired("datatransfer.presets.manage")]
     public async Task<IActionResult> DeletePreset(Guid id, CancellationToken ct = default)
     {

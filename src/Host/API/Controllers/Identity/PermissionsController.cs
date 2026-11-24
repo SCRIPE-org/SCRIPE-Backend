@@ -23,6 +23,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [AdminOnly]
 [BelongsToModule("Identity")]
+[API.Filters.Resource("permissions")]
 [EnableRateLimiting("per-user")]
 public sealed class PermissionsController : ControllerBase
 {

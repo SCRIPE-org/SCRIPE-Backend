@@ -20,6 +20,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("WorkManagement")]
+[API.Filters.Resource("work-items")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]

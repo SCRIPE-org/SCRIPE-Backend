@@ -20,6 +20,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/compliance/dashboard")]
 [BelongsToModule("Compliance")]
+[API.Filters.Resource("compliance_dashboard")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]

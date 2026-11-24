@@ -21,6 +21,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/finance/customer-invoices")]
 [BelongsToModule("Finance")]
+[API.Filters.Resource("finance.receivables")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]

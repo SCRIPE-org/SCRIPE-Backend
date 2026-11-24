@@ -20,7 +20,7 @@ public sealed record CreateSalesActivityCommand(
     bool ContainsPii = false,
     DateTime? OccurredAtUtc = null,
     string? IdempotencyKey = null
-) : ICommand<SalesActivityDto>, IRequireFeature, IIdempotentCommand
+) : ICommand<SalesActivityDto>, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
     /// <summary>
     /// Idempotency key resolved from the request or ambient HTTP header.
@@ -37,4 +37,7 @@ public sealed record CreateSalesActivityCommand(
     /// Feature entitlement required to execute this command.
     /// </summary>
     public string RequiredFeatureName => "CRM.Activities.Enabled";
+
+    /// <inheritdoc />
+    public string RestrictableResource => "crm.activities";
 }

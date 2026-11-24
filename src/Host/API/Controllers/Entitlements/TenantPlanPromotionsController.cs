@@ -26,6 +26,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/tenant-plan-promotions")]
 [BelongsToModule("Entitlements")]
+[API.Filters.Resource("tenant_plan_promotions")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]

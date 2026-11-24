@@ -30,6 +30,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/user-subscriptions")]
 [BelongsToModule("Entitlements")]
+[API.Filters.Resource("user_subscriptions")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class UserSubscriptionsController : ControllerBase

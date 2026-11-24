@@ -25,7 +25,7 @@ public sealed record CreateLeadCommand(
     string? SourceCode = null,
     string? SourceReference = null,
     decimal? EstimatedValue = null,
-    string? Currency = null,
+    [property: RestrictableFieldAlias("CurrencyCode")] string? Currency = null,
     string? Notes = null,
     Guid? AssignedTeamId = null,
     string? OwnerUserId = null,

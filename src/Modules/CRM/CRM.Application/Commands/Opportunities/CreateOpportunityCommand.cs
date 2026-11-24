@@ -13,9 +13,9 @@ namespace CRM.Application.Commands.Opportunities;
 public sealed record CreateOpportunityCommand(
     string Title,
     decimal EstimatedAmount,
-    string CurrencyCode = "SAR",
+    string? CurrencyCode = null,
     string? TargetStageKey = null,
-    DateTime? TargetCloseDate = null,
+    [property: RestrictableFieldAlias("ExpectedCloseDate")] DateTime? TargetCloseDate = null,
     DealKind DealKind = DealKind.NewBusiness,
     string? PartyId = null,
     string? AccountId = null,
@@ -23,7 +23,7 @@ public sealed record CreateOpportunityCommand(
     string? OwnerUserId = null,
     string? OwnerTeamId = null,
     string? DirectCreateSource = null,
-    string? DirectCreateRationale = null,
+    [property: RestrictableFieldAlias("Rationale")] string? DirectCreateRationale = null,
     string IdempotencyKey = ""
 )
     : ICommand<CrmOpportunityDto>,

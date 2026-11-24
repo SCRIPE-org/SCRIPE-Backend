@@ -323,4 +323,36 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
 
         allowed.IsSuccess.Should().BeTrue();
     }
+
+    [Fact]
+    public async Task Handle_UnauthorizedTenantCaller_ReturnsNotFoundBeforeRowVersionConcurrencyCheck()
+    {
+        var groupId = Guid.NewGuid();
+        var foreignTenantId = Guid.NewGuid();
+        _idEncryption.TryDecrypt("group-token").Returns(groupId);
+
+        var group = SomeGroup(groupId);
+        group.TenantId = foreignTenantId;
+        typeof(UserGroup).GetProperty(nameof(UserGroup.RowVersion))?.SetValue(
+            group,
+            new byte[] { 1, 2, 3, 4 }
+        );
+        _repo.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(group);
+
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser
+            .HasPermissionForTenant("user_groups.update", foreignTenantId)
+            .Returns(false);
+
+        var cmd = new SetGroupRestrictionsCommand("group-token", [])
+        {
+            RowVersion = [9, 9, 9, 9],
+        };
+
+        var result = await CreateHandler().Handle(cmd, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _repo.DidNotReceiveWithAnyArgs().SetRestrictionsAsync(default, default!, default);
+    }
 }

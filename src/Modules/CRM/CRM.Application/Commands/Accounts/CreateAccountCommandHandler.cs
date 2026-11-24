@@ -31,6 +31,7 @@ public sealed partial class CreateAccountCommandHandler
     private readonly ICrmIdempotencyStore? _idempotencyStore;
     private readonly ICrmRecordVisibilityPolicy? _visibilityPolicy;
     private readonly CRM.Application.Abstractions.ICrmTenantReferenceGuard? _referenceGuard;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public CreateAccountCommandHandler(
         ICrmAccountPartyRefRepository accountRepository,
@@ -41,7 +42,8 @@ public sealed partial class CreateAccountCommandHandler
         ICrmIdempotencyStore? idempotencyStore = null,
         ICrmRecordVisibilityPolicy? visibilityPolicy = null,
         ICrmPartyWriteFacade? partyWriteFacade = null,
-        CRM.Application.Abstractions.ICrmTenantReferenceGuard? referenceGuard = null
+        CRM.Application.Abstractions.ICrmTenantReferenceGuard? referenceGuard = null,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _accountRepository = accountRepository;
@@ -53,6 +55,7 @@ public sealed partial class CreateAccountCommandHandler
         _visibilityPolicy = visibilityPolicy;
         _partyWriteFacade = partyWriteFacade;
         _referenceGuard = referenceGuard;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<CrmAccountDto>> Handle(
@@ -87,6 +90,17 @@ public sealed partial class CreateAccountCommandHandler
                 "CRM_FORBIDDEN",
                 "Missing required permission: crm.accounts.create."
             );
+        }
+
+        var flsErr = await CrmWriteFlsGuard.EnsureAllowedAsync(
+            _restrictedFieldsResolver,
+            _currentUser,
+            request,
+            ct
+        );
+        if (flsErr is not null)
+        {
+            return flsErr;
         }
 
         string keyHash = string.Empty;

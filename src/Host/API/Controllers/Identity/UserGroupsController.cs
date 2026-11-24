@@ -21,6 +21,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [AdminOnly]
 [BelongsToModule("Identity")]
+[API.Filters.Resource("user_groups")]
 [EnableRateLimiting("per-user")]
 public sealed partial class UserGroupsController : ControllerBase
 {

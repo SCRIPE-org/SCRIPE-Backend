@@ -12,26 +12,27 @@ namespace CRM.Application.Commands.Leads;
 public sealed record MoveLeadStageCommand(
     string LeadId,
     string TargetStageKey,
-    string? Reason = null,
+    [property: RestrictableFieldAlias("Notes")] string? Reason = null,
     string? AuditNote = null,
     string? QualificationNotes = null,
     string? DisqualificationReasonCode = null,
     string ExpectedRowVersion = "",
-    IReadOnlyDictionary<string, string>? CustomFields = null,
+    [property: RestrictableFieldDictionary] IReadOnlyDictionary<string, string>? CustomFields = null,
     string? IdempotencyKey = null,
     string? PartyId = null,
     string? AccountId = null,
     decimal? EstimatedValue = null,
-    string? Currency = null,
-    string? ConvertDealTitle = null,
+    [property: RestrictableFieldAlias("CurrencyCode")] string? Currency = null,
+    [property: RestrictableFieldAlias("Title")] string? ConvertDealTitle = null,
     string? TargetDealPipelineId = null,
     string? TransitionId = null,
     string? ContactId = null,
     string? OwnerUserId = null,
-    string? NextStepSummary = null
-) : ICommand<CrmLeadDto>, IRequireFeature, IIdempotentCommand
+    [property: RestrictableFieldAlias("QualificationNotes")] string? NextStepSummary = null
+) : ICommand<CrmLeadDto>, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } =
         IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "CRM.Enabled";
+    public string RestrictableResource => "crm.leads";
 }

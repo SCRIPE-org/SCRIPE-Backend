@@ -24,6 +24,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [AdminOnly]
 [BelongsToModule("Identity")]
+[API.Filters.Resource("admins")]
 [EnableRateLimiting("per-user")]
 public sealed partial class AdminsController : ControllerBase
 {

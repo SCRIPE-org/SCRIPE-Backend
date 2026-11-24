@@ -73,6 +73,11 @@ public sealed partial class ImpersonateAdminCommandHandler
         CancellationToken ct
     )
     {
+        if (_currentUser.IsPersonalAccessToken)
+        {
+            return Identity.Application.Services.AccountScopePolicyHelper.Forbidden(_l);
+        }
+
         if (_currentUser.IsImpersonating)
         {
             return Error.Forbidden(

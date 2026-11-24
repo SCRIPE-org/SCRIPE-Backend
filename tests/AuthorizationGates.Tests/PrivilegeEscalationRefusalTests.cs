@@ -320,6 +320,33 @@ public sealed class PrivilegeEscalationRefusalTests
         result.Error?.Code.Should().NotBe(ErrorCodes.RoleInsufficientPriority);
     }
 
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(ImpersonateAdminCommandHandler),
+        "Personal Access Token callers cannot impersonate admins even when SystemProtectedAdmin is set"
+    )]
+    public async Task Impersonate_ShouldRefuse_WhenCallerUsesPersonalAccessToken()
+    {
+        var target = ActiveTargetInTenantA();
+        var patCaller = Substitute.For<ICurrentUser>();
+        patCaller.IsAuthenticated.Returns(true);
+        patCaller.IsSystemProtectedAdmin.Returns(true);
+        patCaller.IsPersonalAccessToken.Returns(true);
+        patCaller.Id.Returns(CallerId);
+        patCaller.TenantId.Returns(TenantA);
+        patCaller.HasPermission(Arg.Any<string>()).Returns(true);
+
+        var (handler, _) = BuildImpersonateHandler(patCaller, target, TokenDataFor(target));
+
+        var result = await handler.Handle(
+            new ImpersonateAdminCommand(TargetId.ToString()),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+    }
+
     // ── Fixtures ────────────────────────────────────────────────────────────────
 
     private static Admin ActiveTargetInTenantA() =>

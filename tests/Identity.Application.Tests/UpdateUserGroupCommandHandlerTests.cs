@@ -576,4 +576,36 @@ public sealed class UpdateUserGroupCommandHandlerTests
         reactivateResult.IsSuccess.Should().BeTrue();
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task Handle_UnauthorizedTenantCaller_ReturnsNotFoundBeforeRowVersionConcurrencyCheck()
+    {
+        var foreignTenantId = Guid.NewGuid();
+        var group = new UserGroup
+        {
+            Id = GroupId,
+            TenantId = foreignTenantId,
+            NameEn = "Old",
+            NameAr = "Old",
+        };
+        typeof(UserGroup).GetProperty(nameof(UserGroup.RowVersion))?.SetValue(
+            group,
+            new byte[] { 1, 2, 3, 4 }
+        );
+        _repo.GetByIdAsync(GroupId, Arg.Any<CancellationToken>()).Returns(group);
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser
+            .HasPermissionForTenant("user_groups.update", foreignTenantId)
+            .Returns(false);
+
+        var cmd = BuildCommand();
+        cmd.RowVersion = [9, 9, 9, 9];
+
+        var result = await _handler.Handle(cmd, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        _repo.DidNotReceive().Update(Arg.Any<UserGroup>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
 }

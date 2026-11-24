@@ -146,7 +146,7 @@ public static class RoleAssignabilityGuard
         CancellationToken ct
     )
     {
-        if (roles.Count == 0 || currentUser.IsSystemProtectedAdmin)
+        if (roles.Count == 0 || AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser))
             return Result.Success();
 
         var now = DateTime.UtcNow;

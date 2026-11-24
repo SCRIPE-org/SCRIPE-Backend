@@ -132,6 +132,12 @@ public sealed partial class CreateOpportunityCommandHandler
                 "Target close date must be a valid calendar date."
             );
 
+        if (
+            await CrmWriteFlsGuard.EnsureAllowedAsync(_restrictedFieldsResolver, _currentUser, request, ct)
+            is { } flsErr
+        )
+            return flsErr;
+
         var pipeline = await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
         var stageResult = CreateOpportunityStageAndPartyHelper.ResolveInitialTargetStage(
             pipeline,

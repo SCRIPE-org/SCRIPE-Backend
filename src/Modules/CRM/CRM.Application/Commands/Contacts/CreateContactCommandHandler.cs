@@ -30,6 +30,7 @@ public sealed partial class CreateContactCommandHandler
     private readonly ICrmIdempotencyStore? _idempotencyStore;
     private readonly ICrmRecordVisibilityPolicy? _visibilityPolicy;
     private readonly CRM.Application.Abstractions.ICrmTenantReferenceGuard? _referenceGuard;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CreateContactCommandHandler"/> class.
@@ -44,7 +45,8 @@ public sealed partial class CreateContactCommandHandler
         ICrmIdempotencyStore? idempotencyStore = null,
         ICrmRecordVisibilityPolicy? visibilityPolicy = null,
         ICrmPartyWriteFacade? partyWriteFacade = null,
-        CRM.Application.Abstractions.ICrmTenantReferenceGuard? referenceGuard = null
+        CRM.Application.Abstractions.ICrmTenantReferenceGuard? referenceGuard = null,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _contactRepository = contactRepository;
@@ -57,6 +59,7 @@ public sealed partial class CreateContactCommandHandler
         _visibilityPolicy = visibilityPolicy;
         _partyWriteFacade = partyWriteFacade;
         _referenceGuard = referenceGuard;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     /// <summary>
@@ -94,6 +97,17 @@ public sealed partial class CreateContactCommandHandler
                 "CRM_FORBIDDEN",
                 "Missing required permission: crm.contacts.create."
             );
+        }
+
+        var flsErr = await CrmWriteFlsGuard.EnsureAllowedAsync(
+            _restrictedFieldsResolver,
+            _currentUser,
+            request,
+            ct
+        );
+        if (flsErr is not null)
+        {
+            return flsErr;
         }
 
         string keyHash = string.Empty;

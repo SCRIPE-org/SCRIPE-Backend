@@ -89,7 +89,9 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
             request.LeadId,
             OpportunityTitle = request.OpportunityTitle.Trim(),
             request.EstimatedAmount,
-            CurrencyCode = request.CurrencyCode.Trim().ToUpperInvariant(),
+            CurrencyCode = string.IsNullOrWhiteSpace(request.CurrencyCode)
+                ? "SAR"
+                : request.CurrencyCode.Trim().ToUpperInvariant(),
             TargetStageKey = request.TargetStageKey?.Trim(),
             request.TargetCloseDate,
             DealKind = request.DealKind.ToString(),

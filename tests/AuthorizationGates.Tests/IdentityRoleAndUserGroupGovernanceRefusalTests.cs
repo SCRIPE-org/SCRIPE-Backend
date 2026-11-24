@@ -7,6 +7,7 @@ using Identity.Application.Commands.Account;
 using Identity.Application.Commands.Role;
 using Identity.Application.Commands.UserGroup;
 using Identity.Application.DTOs.Account;
+using Identity.Application.DTOs.Role;
 using Identity.Application.DTOs.UserGroup;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -907,5 +908,65 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
             .DidNotReceive()
             .GetByCodeForTenantOrSystemAsync("SUPER_ADMIN", targetTenant, Arg.Any<CancellationToken>());
         await roleRepo.DidNotReceive().AddAsync(Arg.Any<RoleEntity>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(BulkDeleteRolesCommandHandler),
+        "caller lacking roles.delete permission in tenant is forbidden before bulk deleting roles"
+    )]
+    public async Task BulkDeleteRoles_ShouldRefuse_WhenCallerLacksRolesDeletePermission()
+    {
+        var roleRepo = Substitute.For<IRoleRepository>();
+        var features = Substitute.For<IFeatureChecker>();
+        features
+            .IsEnabledAsync(TenantA, "Identity.BulkOperations.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var caller = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
+        var handler = new BulkDeleteRolesCommandHandler(roleRepo, features, caller, _l);
+
+        var result = await handler.Handle(
+            new BulkDeleteRolesCommand([RoleId]),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Type.Should().Be(ErrorType.Forbidden);
+        await roleRepo
+            .DidNotReceive()
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(BulkDeleteAllRolesCommandHandler),
+        "caller lacking roles.delete permission for target tenant is refused with NotFound before bulk deleting all roles"
+    )]
+    public async Task BulkDeleteAllRoles_ShouldRefuse_WhenCallerLacksRolesDeletePermissionForTenant()
+    {
+        var roleRepo = Substitute.For<IRoleRepository>();
+        var features = Substitute.For<IFeatureChecker>();
+        features
+            .IsEnabledAsync(TenantA, "Identity.BulkOperations.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
+        var dataScope = Substitute.For<IDataScopeService>();
+
+        var caller = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
+        var handler = new BulkDeleteAllRolesCommandHandler(
+            roleRepo,
+            caller,
+            features,
+            _l,
+            dataScope
+        );
+
+        var result = await handler.Handle(
+            new BulkDeleteAllRolesCommand(new BulkRolesFilterRequest(TenantId: TenantA.ToString())),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
     }
 }

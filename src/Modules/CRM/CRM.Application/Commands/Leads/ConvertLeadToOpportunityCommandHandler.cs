@@ -175,6 +175,37 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
 
         var (lead, pipeline, stage) = prereqResult.Value;
 
+        if (
+            await CrmWriteFlsGuard.EnsureAllowedAsync(_restrictedFieldsResolver, _currentUser, request, ct)
+            is { } leadFlsErr
+        )
+        {
+            return leadFlsErr;
+        }
+
+        if (
+            await CrmWriteFlsGuard.EnsureSuppliedFieldsAllowedAsync(
+                _restrictedFieldsResolver,
+                _currentUser,
+                "crm.opportunities",
+                ct,
+                ("title", !string.IsNullOrWhiteSpace(request.OpportunityTitle)),
+                ("opportunityTitle", !string.IsNullOrWhiteSpace(request.OpportunityTitle)),
+                ("estimatedAmount", request.EstimatedAmount != 0m),
+                ("currencyCode", request.CurrencyCode is not null),
+                ("targetStageKey", request.TargetStageKey is not null),
+                ("targetCloseDate", request.TargetCloseDate.HasValue),
+                ("expectedCloseDate", request.TargetCloseDate.HasValue),
+                ("dealKind", request.DealKind != DealKind.NewBusiness),
+                ("directCreateRationale", request.DirectCreateRationale is not null),
+                ("rationale", request.DirectCreateRationale is not null)
+            )
+            is { } oppFlsErr
+        )
+        {
+            return oppFlsErr;
+        }
+
         if (lead.Status is LeadStatus.New or LeadStatus.Working)
         {
             lead.Qualify(callerUserId.Value, "Qualified upon conversion to opportunity.");

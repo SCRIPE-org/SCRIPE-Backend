@@ -27,6 +27,7 @@ namespace API.Controllers;
 [AdminOnly]
 [RejectPatAuth]
 [BelongsToModule("Identity")]
+[API.Filters.Resource("account")]
 [EnableRateLimiting("per-user")]
 public sealed partial class AccountController : ControllerBase
 {

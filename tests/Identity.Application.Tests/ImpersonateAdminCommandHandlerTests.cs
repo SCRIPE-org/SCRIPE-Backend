@@ -335,4 +335,24 @@ public sealed class ImpersonateAdminCommandHandlerTests
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.AdminCannotImpersonate);
     }
+
+    [Fact]
+    public async Task Handle_PersonalAccessTokenCaller_RefusesBeforeResolvingTargetOrMintingTokens()
+    {
+        Arrange(
+            callerPermissions: ["admins.impersonate"],
+            targetPermissions: [],
+            callerIsSuperAdmin: true,
+            callerIsSystemProtected: true
+        );
+        _currentUser.IsPersonalAccessToken.Returns(true);
+
+        var result = await Act();
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        await _adminRepository.DidNotReceiveWithAnyArgs().GetWithRolesAsync(default, default);
+        _jwtService.DidNotReceiveWithAnyArgs().GenerateAdminToken(default, default!, default, default, default, default);
+        await _refreshTokens.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+    }
 }

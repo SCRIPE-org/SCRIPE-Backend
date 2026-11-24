@@ -24,6 +24,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Entitlements")]
+[API.Filters.Resource("invoices")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
@@ -79,6 +80,7 @@ public class InvoicesController : ControllerBase
     /// Get paginated payment transactions for a specific tenant.
     /// </summary>
     [HttpGet("transactions")]
+    [API.Filters.Resource("transactions")]
     [PermissionRequired("transactions.view")]
     [ProducesResponseType(typeof(PagedResult<PaymentTransactionResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetTransactions(

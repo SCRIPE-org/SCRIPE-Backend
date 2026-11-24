@@ -21,6 +21,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/platform-stripe")]
 [BelongsToModule("Entitlements")]
+[API.Filters.Resource("platform_stripe")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]

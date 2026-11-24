@@ -70,6 +70,14 @@ public sealed class SetGroupRestrictionsCommandHandler
                 _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
             );
 
+        if (!_currentUser.HasPermissionForTenant("user_groups.update", group.TenantId))
+        {
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
+            );
+        }
+
         if (
             request.RowVersion is { Length: > 0 }
             && group.RowVersion is { Length: > 0 }
@@ -83,14 +91,6 @@ public sealed class SetGroupRestrictionsCommandHandler
                 || conflictMsg == "entity.concurrencyConflict"
                     ? "The user group record was modified by another operation. Please refresh and retry."
                     : conflictMsg
-            );
-        }
-
-        if (!_currentUser.HasPermissionForTenant("user_groups.update", group.TenantId))
-        {
-            return Error.NotFound(
-                ErrorCodes.NotFound,
-                _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
             );
         }
 

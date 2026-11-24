@@ -38,6 +38,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}")]
 [BelongsToModule("Entitlements")]
+[API.Filters.Resource("subscriptions")]
 [Authorize]
 [PlatformAdminOnly]
 [EnableRateLimiting("per-user")]
@@ -295,6 +296,7 @@ public class SubscriptionsController : ControllerBase
 
     /// <summary>Preview the impact of changing to a different edition — shows which resources would overflow.</summary>
     [HttpGet("tenants/{tenantId}/subscription/downgrade-impact")]
+    [API.Filters.Resource("editions")]
     [PermissionRequired("editions.view")]
     [ProducesResponseType(typeof(DowngradeImpactReport), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
