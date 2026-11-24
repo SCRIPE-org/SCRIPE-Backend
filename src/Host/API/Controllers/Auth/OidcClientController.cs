@@ -33,6 +33,7 @@ public sealed partial class OidcClientController : ControllerBase
     private readonly IExternalAuthHandoffStore? _handoffStore;
     private readonly IExternalRedirectUriValidator? _redirectUriValidator;
     private readonly IConfiguration? _configuration;
+    private readonly ITenantOriginOwnershipValidator? _tenantOriginOwnershipValidator;
 
     /// <summary>
     /// Initializes a new instance of <see cref="OidcClientController"/>.
@@ -44,7 +45,8 @@ public sealed partial class OidcClientController : ControllerBase
         IExternalAuthStateStore? stateStore = null,
         IExternalAuthHandoffStore? handoffStore = null,
         IExternalRedirectUriValidator? redirectUriValidator = null,
-        IConfiguration? configuration = null
+        IConfiguration? configuration = null,
+        ITenantOriginOwnershipValidator? tenantOriginOwnershipValidator = null
     )
     {
         _mediator = mediator;
@@ -54,6 +56,7 @@ public sealed partial class OidcClientController : ControllerBase
         _handoffStore = handoffStore;
         _redirectUriValidator = redirectUriValidator;
         _configuration = configuration;
+        _tenantOriginOwnershipValidator = tenantOriginOwnershipValidator;
     }
 
     /// <summary>

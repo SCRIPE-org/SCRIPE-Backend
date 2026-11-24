@@ -2,6 +2,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 
 namespace Identity.Application.Commands.Auth;
@@ -20,9 +21,29 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         OidcUserInfo userInfo,
         bool staySignedIn,
         string? ipAddress,
-        CancellationToken ct
+        CancellationToken ct,
+        Identity.Domain.Entities.Admin? preloadedAdmin = null
     )
     {
+        var admin = preloadedAdmin ?? await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
+        if (
+            admin is not null
+            && !await ExternalProviderTenantPolicy.IsProviderAllowedForPrincipalAsync(
+                userInfo.TenantId,
+                admin.TenantId,
+                admin.Tenant,
+                _tenantRepository,
+                ct,
+                userInfo.ProviderName,
+                _idpRepository
+            )
+        )
+        {
+            return Result.Failure<OidcAuthResult>(
+                Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
+            );
+        }
+
         var outcome = await _adminSessionService.CompleteLoginAsync(
             adminId,
             source: "oidc",
@@ -36,10 +57,14 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             return Result.Failure<OidcAuthResult>(outcome.Error);
 
         return OidcAuthResult.FromExternalLogin(
-            outcome.Value,
-            userInfo.ProviderName,
-            userInfo.Email
-        );
+                outcome.Value,
+                userInfo.ProviderName,
+                userInfo.Email
+            ) with
+            {
+                TargetTenantId = admin?.TenantId,
+                TargetTenantCode = admin?.Tenant?.Code,
+            };
     }
 
     private async Task<Result<OidcAuthResult>> IssueUserTokensAsync(
@@ -58,7 +83,10 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             );
         }
 
-        if (userInfo.TenantId.HasValue && user.TenantId != userInfo.TenantId.Value)
+        if (
+            (userInfo.TenantId.HasValue && user.TenantId != userInfo.TenantId.Value)
+            || (userInfo.TargetTenantId.HasValue && user.TenantId != userInfo.TargetTenantId.Value)
+        )
         {
             return Result.Failure<OidcAuthResult>(
                 Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["sso.invalidExternalLogin"])
@@ -80,6 +108,23 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                     : "auth.tenantSuspended";
             return Result.Failure<OidcAuthResult>(
                 Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey])
+            );
+        }
+
+        if (
+            !await ExternalProviderTenantPolicy.IsProviderAllowedForPrincipalAsync(
+                userInfo.TenantId,
+                user.TenantId,
+                user.Tenant,
+                _tenantRepository,
+                ct,
+                userInfo.ProviderName,
+                _idpRepository
+            )
+        )
+        {
+            return Result.Failure<OidcAuthResult>(
+                Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
             );
         }
 
@@ -125,7 +170,9 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                     Email: userInfo.Email,
                     Requires2FA: true,
                     TwoFactorPendingToken: tokens.TwoFactorPendingToken,
-                    StaySignedIn: staySignedIn
+                    StaySignedIn: staySignedIn,
+                    TargetTenantId: user.TenantId,
+                    TargetTenantCode: user.Tenant?.Code
                 );
             }
 
@@ -141,7 +188,9 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 Email: userInfo.Email,
                 StaySignedIn: tokens.StaySignedIn,
                 MustChangePassword: tokens.MustChangePassword,
-                RequireMfaEnrollment: tokens.RequireMfaEnrollment
+                RequireMfaEnrollment: tokens.RequireMfaEnrollment,
+                TargetTenantId: user.TenantId,
+                TargetTenantCode: user.Tenant?.Code
             );
         }
 
@@ -167,7 +216,9 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 Email: userInfo.Email,
                 Requires2FA: true,
                 TwoFactorPendingToken: pendingToken,
-                StaySignedIn: staySignedIn
+                StaySignedIn: staySignedIn,
+                TargetTenantId: user.TenantId,
+                TargetTenantCode: user.Tenant?.Code
             );
         }
 
@@ -201,7 +252,9 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             ExpiresAt: JwtExpiryHelper.ComputeAccessExpiresAtUtc(_jwtService, now),
             ProviderName: userInfo.ProviderName,
             Email: userInfo.Email,
-            StaySignedIn: staySignedIn
+            StaySignedIn: staySignedIn,
+            TargetTenantId: user.TenantId,
+            TargetTenantCode: user.Tenant?.Code
         );
     }
 

@@ -32,7 +32,9 @@ public sealed record OidcAuthResult(
     string? TargetTenantCode = null,
     Guid? ExpectedLinkAdminId = null,
     string? HandoffCode = null,
-    string? HandoffState = null
+    string? HandoffState = null,
+    bool DeferExternalLinkCommit = false,
+    Guid? RawIdentityProviderId = null
 )
 {
     /// <summary>

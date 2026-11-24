@@ -9,6 +9,7 @@ using global::Identity.Application.Abstractions;
 using global::Identity.Application.Commands.Auth;
 using global::Identity.Application.DTOs.Auth;
 using global::Identity.Application.Options;
+using global::Identity.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -50,6 +51,7 @@ public sealed partial class SamlClientController : ControllerBase
     private readonly IExternalAuthHandoffStore? _handoffStore;
     private readonly IOptions<CentralFederationOptions>? _federationOptions;
     private readonly IOptions<TenancySettings>? _tenancySettings;
+    private readonly ITenantOriginOwnershipValidator? _tenantOriginOwnershipValidator;
 
     /// <summary>
     /// Initializes a new instance of <see cref="SamlClientController"/>.
@@ -64,7 +66,8 @@ public sealed partial class SamlClientController : ControllerBase
         ILogger<SamlClientController> logger,
         IExternalAuthHandoffStore? handoffStore = null,
         IOptions<CentralFederationOptions>? federationOptions = null,
-        IOptions<TenancySettings>? tenancySettings = null
+        IOptions<TenancySettings>? tenancySettings = null,
+        ITenantOriginOwnershipValidator? tenantOriginOwnershipValidator = null
     )
     {
         _samlClientService = samlClientService;
@@ -77,6 +80,7 @@ public sealed partial class SamlClientController : ControllerBase
         _handoffStore = handoffStore;
         _federationOptions = federationOptions;
         _tenancySettings = tenancySettings;
+        _tenantOriginOwnershipValidator = tenantOriginOwnershipValidator;
     }
 
     /// <summary>
@@ -186,6 +190,9 @@ public sealed partial class SamlClientController : ControllerBase
             isLink ? "/account/security" : "/"
         );
 
+        var unifiedHandoffActive =
+            (_federationOptions?.Value.IsUnifiedHandoffActive ?? false) && _handoffStore is not null;
+
         var authResult = await _mediator.Send(
             new AuthenticateExternalSamlUserCommand(
                 ProviderId: providerId,
@@ -202,7 +209,8 @@ public sealed partial class SamlClientController : ControllerBase
                 TargetTenantId: ticket.TargetTenantId,
                 ReturnOrigin: origin,
                 ReturnPath: returnPath,
-                TargetTenantCode: ticket.TargetTenantCode
+                TargetTenantCode: ticket.TargetTenantCode,
+                DeferLinkCommit: unifiedHandoffActive
             ),
             ct
         );
@@ -211,8 +219,36 @@ public sealed partial class SamlClientController : ControllerBase
             return FailureRedirect(origin, isLink, MapFailureCode(authResult.Error));
 
         var result = authResult.Value;
+        if (
+            !result.RequiresWorkspaceSelection
+            && Uri.TryCreate(origin, UriKind.Absolute, out var originUri)
+        )
+        {
+            var ownershipError =
+                _tenantOriginOwnershipValidator is not null
+                    ? await _tenantOriginOwnershipValidator.ValidateAsync(
+                        originUri,
+                        result.TargetTenantId ?? ticket.TargetTenantId,
+                        result.TargetTenantCode ?? ticket.TargetTenantCode,
+                        ct
+                    )
+                    : await PostMfaHandoffHelper.ValidateTenantOriginOwnershipAsync(
+                        originUri,
+                        result.TargetTenantId ?? ticket.TargetTenantId,
+                        result.TargetTenantCode ?? ticket.TargetTenantCode,
+                        null,
+                        ct
+                    );
+            if (ownershipError is not null)
+            {
+                var safeFallbackOrigin =
+                    _tenancySettings?.Value.GetEffectiveAuthBaseUrl()
+                    ?? _urlResolver.GetPlatformUrl(string.Empty).TrimEnd('/');
+                return FailureRedirect(safeFallbackOrigin, isLink, "cross_tenant_origin_forbidden");
+            }
+        }
 
-        if ((_federationOptions?.Value.IsUnifiedHandoffActive ?? false) && _handoffStore is not null)
+        if (unifiedHandoffActive)
         {
             return await RedirectViaUnifiedHandoffAsync(
                 origin,
@@ -229,49 +265,5 @@ public sealed partial class SamlClientController : ControllerBase
 
         // SECURITY: Never place access/refresh tokens (or the pending-2FA token) in the redirect URL.
         return await IssueLegacyLoginCodeRedirectAsync(origin, result, ct);
-    }
-
-    /// <summary>
-    /// Redeems the short-lived, single-use code minted by <see cref="AssertionConsumerService"/>.
-    /// Returns the JWT access/refresh tokens in the response body only — never in a URL — mirroring the OIDC
-    /// callback exchange in <c>OidcClientController.Callback</c>. When the account needs a SCRIPE second factor
-    /// (<c>requires2FA = true</c>) the tokens are empty and <c>twoFactorPendingToken</c> must be redeemed through the
-    /// existing 2FA verification endpoint.
-    /// </summary>
-    [HttpPost("callback")]
-    [AllowAnonymous]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> Callback(
-        [FromBody] SamlCallbackRequest request,
-        CancellationToken ct
-    )
-    {
-        var result = await _mediator.Send(
-            new CompleteSamlLoginCommand(request.Code, request.State),
-            ct
-        );
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        var authResult = result.Value;
-        return this.ToIdempotentOkResult(
-            result,
-            new
-            {
-                type = authResult.Type,
-                accessToken = authResult.AccessToken,
-                refreshToken = authResult.RefreshToken,
-                expiresAt = authResult.ExpiresAt,
-                subscriptionStatus = authResult.SubscriptionStatus,
-                gracePhase = authResult.GracePhase,
-                editionName = authResult.EditionName,
-                requires2FA = authResult.Requires2FA,
-                twoFactorPendingToken = authResult.TwoFactorPendingToken,
-                mustChangePassword = authResult.MustChangePassword,
-                staySignedIn = authResult.StaySignedIn,
-                requireMfaEnrollment = authResult.RequireMfaEnrollment,
-            }
-        );
     }
 }

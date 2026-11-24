@@ -1,5 +1,6 @@
 using Core.Application.Common;
 using Core.Application.Localization;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using IdentityProviderEntity = Identity.Domain.Entities.IdentityProvider;
 
@@ -52,6 +53,23 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             );
         }
 
+        if (
+            !await ExternalProviderTenantPolicy.IsProviderAllowedForPrincipalAsync(
+                provider.TenantId,
+                admin.TenantId,
+                admin.Tenant,
+                _tenantRepository,
+                ct,
+                provider.Slug,
+                _idpRepository
+            )
+        )
+        {
+            return Result.Failure<SamlAuthResult>(
+                Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
+            );
+        }
+
         var linked = new SamlAuthResult(
             AccessToken: string.Empty,
             RefreshToken: string.Empty,
@@ -59,7 +77,19 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             SubscriptionStatus: null,
             GracePhase: null,
             EditionName: null,
-            Linked: true
+            Linked: true,
+            Email: email,
+            ProviderName: provider.Slug,
+            ProviderKey: request.Subject,
+            IdentityProviderId: _idEncryption?.Encrypt(provider.Id),
+            ReturnOrigin: request.ReturnOrigin,
+            ReturnPath: request.ReturnPath,
+            TargetTenantId: admin.TenantId,
+            TargetTenantCode: admin.Tenant?.Code ?? request.TargetTenantCode,
+            ExpectedLinkAdminId: admin.Id,
+            DeferExternalLinkCommit: request.DeferLinkCommit,
+            RawIdentityProviderId: provider.Id,
+            DisplayName: string.IsNullOrWhiteSpace(request.Name) ? null : request.Name
         );
 
         // The external subject must not already belong to another account (including legacy slug/name rows).
@@ -94,18 +124,21 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                     StringComparison.Ordinal
                 )
             )
-                return linked; // idempotent
+                return linked with { DeferExternalLinkCommit = false }; // idempotent
 
             return Result.Failure<SamlAuthResult>(
                 Error.Conflict("SSO_SUBJECT_MISMATCH", _l["sso.subjectMismatch"])
             );
         }
 
-        await _externalLoginRepository.AddAsync(
-            NewExternalLogin(provider, request, email, adminId: adminId, userId: null),
-            ct
-        );
-        await _unitOfWork.SaveChangesAsync(ct);
+        if (!request.DeferLinkCommit)
+        {
+            await _externalLoginRepository.AddAsync(
+                NewExternalLogin(provider, request, email, adminId: adminId, userId: null),
+                ct
+            );
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
 
         return linked;
     }
@@ -222,48 +255,5 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         }
 
         return login;
-    }
-
-    private static ExternalLogin NewExternalLogin(
-        IdentityProviderEntity provider,
-        AuthenticateExternalSamlUserCommand request,
-        string? email,
-        Guid? adminId,
-        Guid? userId
-    )
-    {
-        var now = DateTime.UtcNow;
-        return new ExternalLogin
-        {
-            Id = Guid.NewGuid(),
-            ProviderName = provider.Slug,
-            IdentityProviderId = provider.Id,
-            ProviderKey = request.Subject,
-            Email = email,
-            DisplayName = string.IsNullOrWhiteSpace(request.Name) ? null : request.Name,
-            // Mutually exclusive: an external login belongs to an Admin OR a User, never both.
-            AdminId = adminId,
-            UserId = userId,
-            LinkedAt = now,
-            LastUsedAt = now,
-        };
-    }
-
-    private Result<SamlAuthResult> NoLinkedAccount() =>
-        Result.Failure<SamlAuthResult>(
-            Error.Unauthorized("NO_LINKED_ACCOUNT", _l["sso.noLinkedAccount"])
-        );
-
-    /// <summary>Trims the asserted e-mail and returns <c>null</c> when it is not a plausible e-mail address.</summary>
-    private static string? NormalizeEmail(string? email)
-    {
-        if (string.IsNullOrWhiteSpace(email))
-            return null;
-
-        var trimmed = email.Trim();
-        var at = trimmed.IndexOf('@');
-        return at > 0 && at < trimmed.Length - 1 && trimmed.IndexOf('@', at + 1) < 0
-            ? trimmed
-            : null;
     }
 }

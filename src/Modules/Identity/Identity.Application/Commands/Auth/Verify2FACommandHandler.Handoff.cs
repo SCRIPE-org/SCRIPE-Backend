@@ -2,6 +2,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using AdminEntity = Identity.Domain.Entities.Admin;
 
@@ -16,6 +17,7 @@ public sealed partial class Verify2FACommandHandler
     private Task<Result<PostMfaHandoffHelper.ValidatedHandoffOrigin?>> ValidateHandoffOriginAsync(
         Verify2FACommand request,
         bool isPendingPath,
+        TwoFactorPendingTicket? ticket,
         AdminEntity admin,
         CancellationToken ct
     ) =>
@@ -29,7 +31,8 @@ public sealed partial class Verify2FACommandHandler
             _handoffStore,
             _redirectUriValidator,
             _tenantDomainRepository,
-            ct
+            ct,
+            ticket
         );
 
     private async Task<Verify2FAResult> FinalizeVerify2FAResultAsync(

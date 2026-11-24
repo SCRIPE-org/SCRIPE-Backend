@@ -1,20 +1,24 @@
 using Core.Application.Common;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands.Auth;
 using Identity.Application.Options;
 using Identity.Domain.Interfaces;
 
-namespace Identity.Application.Commands.Auth;
+namespace Identity.Application.Services;
 
 /// <summary>
 /// Shared fail-closed origin validation, tenant-domain ownership enforcement, and post-MFA
 /// <see cref="ExternalAuthHandoffTicket"/> minting used by <see cref="Verify2FACommandHandler"/>,
-/// <see cref="VerifyUser2FACommandHandler"/>, and <see cref="CompleteOidcWorkspaceSelectionCommandHandler"/>.
+/// <see cref="VerifyUser2FACommandHandler"/>, <see cref="CompleteOidcWorkspaceSelectionCommandHandler"/>,
+/// and the central OIDC / SAML callback controllers.
 /// </summary>
-internal static class PostMfaHandoffHelper
+public static class PostMfaHandoffHelper
 {
-    internal sealed record ValidatedHandoffOrigin(string Origin, string ReturnPath);
+    /// <summary>Validated destination origin and sanitized return path for a post-MFA handoff.</summary>
+    public sealed record ValidatedHandoffOrigin(string Origin, string ReturnPath);
 
-    internal sealed record HandoffSessionPayload(
+    /// <summary>Completed session payload encapsulated into a single-use post-MFA handoff ticket.</summary>
+    public sealed record HandoffSessionPayload(
         string Protocol,
         string PrincipalType,
         Guid? TenantId,
@@ -32,11 +36,20 @@ internal static class PostMfaHandoffHelper
     );
 
     /// <summary>
+    /// Returns <see langword="true"/> only when <paramref name="source"/> identifies a federated SSO
+    /// primary factor (<c>oidc</c>, <c>oauth2</c>, or <c>saml</c>).
+    /// </summary>
+    public static bool IsFederatedSsoSource(string? source) =>
+        string.Equals(source, "oidc", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(source, "oauth2", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(source, "saml", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     /// Validates an optional cross-origin <paramref name="requestedReturnOrigin"/> against
     /// <see cref="IExternalRedirectUriValidator"/> and enforces tenant-domain / tenant-workspace
     /// isolation so a verified session can never be handed off to another tenant's origin.
     /// </summary>
-    internal static async Task<Result<ValidatedHandoffOrigin?>> ValidateForPrincipalAsync(
+    public static async Task<Result<ValidatedHandoffOrigin?>> ValidateForPrincipalAsync(
         string? requestedReturnOrigin,
         string? requestedReturnPath,
         bool isPendingPath,
@@ -46,18 +59,19 @@ internal static class PostMfaHandoffHelper
         IExternalAuthHandoffStore? handoffStore,
         IExternalRedirectUriValidator? redirectUriValidator,
         ITenantDomainRepository? tenantDomainRepository,
-        CancellationToken ct
+        CancellationToken ct,
+        TwoFactorPendingTicket? pendingTicket = null
     )
     {
         if (string.IsNullOrWhiteSpace(requestedReturnOrigin))
             return Result.Success<ValidatedHandoffOrigin?>(null);
 
-        if (!isPendingPath)
+        if (!isPendingPath || (pendingTicket is not null && !IsFederatedSsoSource(pendingTicket.Source)))
         {
             return Result.Failure<ValidatedHandoffOrigin?>(
                 Error.Forbidden(
                     "HANDOFF_REQUIRES_PENDING_TICKET",
-                    "Cross-origin post-MFA handoff requires a pending external authentication ticket."
+                    "Cross-origin post-MFA handoff requires a pending federated SSO authentication ticket."
                 )
             );
         }
@@ -79,6 +93,23 @@ internal static class PostMfaHandoffHelper
         }
 
         var normalizedOrigin = uri.GetLeftPart(UriPartial.Authority);
+        if (
+            !string.IsNullOrWhiteSpace(pendingTicket?.ReturnOrigin)
+            && !string.Equals(
+                normalizedOrigin,
+                pendingTicket.ReturnOrigin.Trim(),
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
+        {
+            return Result.Failure<ValidatedHandoffOrigin?>(
+                Error.Forbidden(
+                    "CROSS_TENANT_ORIGIN_FORBIDDEN",
+                    "Return origin does not match the pending external authentication ticket."
+                )
+            );
+        }
+
         if (
             redirectUriValidator is null
             || !await redirectUriValidator.IsAllowedAsync(normalizedOrigin, ct)
@@ -107,9 +138,10 @@ internal static class PostMfaHandoffHelper
 
     /// <summary>
     /// Verifies that a custom <c>TenantDomain</c> or tenant workspace subdomain belongs to the
-    /// authenticated principal's tenant. Prevents cross-tenant session planting.
+    /// authenticated principal's tenant. Fails closed for platform admins or missing tenant codes on
+    /// tenant <c>.admin.</c> subdomains to prevent cross-tenant session planting.
     /// </summary>
-    internal static async Task<Error?> ValidateTenantOriginOwnershipAsync(
+    public static async Task<Error?> ValidateTenantOriginOwnershipAsync(
         Uri originUri,
         Guid? principalTenantId,
         string? principalTenantCode,
@@ -118,6 +150,17 @@ internal static class PostMfaHandoffHelper
     )
     {
         var host = originUri.Host.ToLowerInvariant();
+        if (
+            host.StartsWith("api.", StringComparison.OrdinalIgnoreCase)
+            || host.StartsWith("identity.", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return Error.Forbidden(
+                "INVALID_RETURN_ORIGIN",
+                "Return origin cannot target a platform API or identity host."
+            );
+        }
+
         if (tenantDomainRepository is not null)
         {
             var domain = await tenantDomainRepository.GetActiveVerifiedByDomainAsync(host, ct);
@@ -148,15 +191,16 @@ internal static class PostMfaHandoffHelper
             }
         }
 
-        // Guard `{tenantCode}.admin.{rootDomain}` workspace subdomains against cross-tenant mismatch.
+        // Guard `{tenantCode}.admin.{rootDomain}` workspace subdomains fail-closed for mismatched
+        // tenants, platform admins (null tenantId), and principals without a resolved tenant code.
         var adminMarkerIndex = host.IndexOf(".admin.", StringComparison.Ordinal);
         if (adminMarkerIndex > 0)
         {
             var hostTenantCode = host[..adminMarkerIndex];
             if (
-                principalTenantId.HasValue
-                && !string.IsNullOrWhiteSpace(principalTenantCode)
-                && !string.Equals(
+                !principalTenantId.HasValue
+                || string.IsNullOrWhiteSpace(principalTenantCode)
+                || !string.Equals(
                     hostTenantCode,
                     principalTenantCode.Trim(),
                     StringComparison.OrdinalIgnoreCase
@@ -177,7 +221,7 @@ internal static class PostMfaHandoffHelper
     /// Mints a single-use SHA-256 <see cref="ExternalAuthHandoffTicket"/> carrying the completed
     /// post-MFA session back to the verified <paramref name="origin"/>.
     /// </summary>
-    internal static Task<IssuedHandoffHandle> CreatePostMfaHandoffAsync(
+    public static Task<IssuedHandoffHandle> CreatePostMfaHandoffAsync(
         IExternalAuthHandoffStore handoffStore,
         ValidatedHandoffOrigin origin,
         HandoffSessionPayload session,

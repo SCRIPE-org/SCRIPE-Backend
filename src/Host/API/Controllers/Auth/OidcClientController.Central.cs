@@ -1,6 +1,7 @@
 using Core.Application.Common;
 using global::Identity.Application.Abstractions;
 using global::Identity.Application.Commands.Auth;
+using global::Identity.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -75,22 +76,29 @@ public sealed partial class OidcClientController
         }
 
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+        var trimmedState = state.Trim();
         var result = await _mediator.Send(
             new ProcessOidcCallbackCommand(
                 ProviderId: string.Empty,
                 Code: code.Trim(),
                 CodeVerifier: null,
-                State: state.Trim(),
+                State: trimmedState,
                 CallbackUrl: string.Empty,
                 IpAddress: ip,
-                CentralStateOnly: true
+                CentralStateOnly: true,
+                DeferLinkCommit: _handoffStore is not null
             ),
             ct
         );
 
+        var fallbackOriginCandidate =
+            _stateStore is not null
+                ? await _stateStore.ConsumeFallbackOriginAsync(trimmedState, ct)
+                : null;
+
         if (!result.IsSuccess)
         {
-            var fallbackOrigin = await ResolveSafeOriginAsync(null, ct);
+            var fallbackOrigin = await ResolveSafeOriginAsync(fallbackOriginCandidate, ct);
             return Redirect(
                 BuildErrorRedirectUrl(fallbackOrigin, MapSafeFailureCode(result.Error), state)
             );
@@ -102,6 +110,38 @@ public sealed partial class OidcClientController
         if (authResult.NoLinkedAccount)
             return Redirect(BuildErrorRedirectUrl(verifiedOrigin, "no_linked_account", state));
 
+        if (
+            !authResult.RequiresWorkspaceSelection
+            && Uri.TryCreate(verifiedOrigin, UriKind.Absolute, out var verifiedOriginUri)
+        )
+        {
+            var ownershipError =
+                _tenantOriginOwnershipValidator is not null
+                    ? await _tenantOriginOwnershipValidator.ValidateAsync(
+                        verifiedOriginUri,
+                        authResult.TargetTenantId,
+                        authResult.TargetTenantCode,
+                        ct
+                    )
+                    : await PostMfaHandoffHelper.ValidateTenantOriginOwnershipAsync(
+                        verifiedOriginUri,
+                        authResult.TargetTenantId,
+                        authResult.TargetTenantCode,
+                        null,
+                        ct
+                    );
+            if (ownershipError is not null)
+            {
+                return Redirect(
+                    BuildErrorRedirectUrl(
+                        ResolveAuthBaseUrl(),
+                        "cross_tenant_origin_forbidden",
+                        state
+                    )
+                );
+            }
+        }
+
         if (_handoffStore is null)
             return Redirect(BuildErrorRedirectUrl(verifiedOrigin, "handoff_unavailable", state));
 
@@ -111,6 +151,21 @@ public sealed partial class OidcClientController
             authResult.ReturnPath,
             isLink ? "/account/security" : "/"
         );
+
+        var pendingExternalLink =
+            isLink
+            && authResult.DeferExternalLinkCommit
+            && authResult.ExpectedLinkAdminId.HasValue
+            && authResult.RawIdentityProviderId.HasValue
+                ? new ExternalAuthPendingLinkData(
+                    authResult.ExpectedLinkAdminId.Value,
+                    authResult.RawIdentityProviderId.Value,
+                    authResult.ProviderName ?? string.Empty,
+                    authResult.ProviderKey ?? string.Empty,
+                    authResult.Email,
+                    authResult.Name
+                )
+                : null;
 
         var handoff = await _handoffStore.CreateAsync(
             new ExternalAuthHandoffTicket
@@ -126,6 +181,7 @@ public sealed partial class OidcClientController
                 PrincipalType = authResult.Type,
                 ExpectedLinkAdminId = isLink ? authResult.ExpectedLinkAdminId : null,
                 Linked = isLink,
+                PendingExternalLink = pendingExternalLink,
                 ProviderName = authResult.ProviderName,
                 Email = authResult.Email,
                 ProviderKey = authResult.ProviderKey,
@@ -173,94 +229,5 @@ public sealed partial class OidcClientController
         }
 
         return ResolveAuthBaseUrl();
-    }
-
-    private static string BuildErrorRedirectUrl(string origin, string errorCode, string? state)
-    {
-        var baseRedirect =
-            $"{origin.TrimEnd('/')}{CentralCallbackPath}?error_code={Uri.EscapeDataString(errorCode)}";
-        if (string.IsNullOrWhiteSpace(state) || state.Length > 256)
-            return baseRedirect;
-
-        return $"{baseRedirect}&state={Uri.EscapeDataString(state.Trim())}";
-    }
-
-    private static string MapSafeIdpError(string rawError)
-    {
-        var normalized = rawError.Trim().ToLowerInvariant();
-        return AllowedIdpErrorCodes.Contains(normalized) ? normalized : "idp_error";
-    }
-
-    private static string MapSafeFailureCode(Error error) =>
-        error.Code switch
-        {
-            ErrorCodes.AccountLocked => "account_locked",
-            ErrorCodes.AccountDeactivated => "account_deactivated",
-            ErrorCodes.InvalidCredentials => "invalid_credentials",
-            ErrorCodes.InvalidId => "invalid_provider",
-            _ => "oidc_callback_failed",
-        };
-
-    /// <summary>
-    /// Shapes the session/second-factor/link outcome. <c>refreshToken</c> and <c>staySignedIn</c> are consumed and
-    /// stripped by <c>CookieAuthMiddleware</c> (httpOnly cookie); a pending second factor carries
-    /// <c>twoFactorPendingToken</c> and no tokens; a link carries <c>linked = true</c> and no tokens.
-    /// </summary>
-    private static object ToSessionBody(
-        Identity.Application.Commands.Auth.OidcAuthResult authResult
-    )
-    {
-        if (authResult.Linked)
-        {
-            return new
-            {
-                linked = true,
-                providerName = authResult.ProviderName,
-                email = authResult.Email,
-            };
-        }
-
-        if (authResult.HandoffCode is not null)
-        {
-            return new
-            {
-                type = authResult.Type,
-                accessToken = authResult.AccessToken,
-                refreshToken = authResult.RefreshToken,
-                expiresAt = authResult.ExpiresAt,
-                providerName = authResult.ProviderName,
-                email = authResult.Email,
-                subscriptionStatus = authResult.SubscriptionStatus,
-                gracePhase = authResult.GracePhase,
-                editionName = authResult.EditionName,
-                requires2FA = authResult.Requires2FA,
-                twoFactorPendingToken = authResult.TwoFactorPendingToken,
-                staySignedIn = authResult.StaySignedIn,
-                mustChangePassword = authResult.MustChangePassword,
-                requireMfaEnrollment = authResult.RequireMfaEnrollment,
-                handoffCode = authResult.HandoffCode,
-                handoffState = authResult.HandoffState,
-                returnOrigin = authResult.ReturnOrigin,
-                returnPath = authResult.ReturnPath,
-            };
-        }
-
-        return new
-        {
-            type = authResult.Type,
-            accessToken = authResult.AccessToken,
-            refreshToken = authResult.RefreshToken,
-            expiresAt = authResult.ExpiresAt,
-            providerName = authResult.ProviderName,
-            email = authResult.Email,
-            subscriptionStatus = authResult.SubscriptionStatus,
-            gracePhase = authResult.GracePhase,
-            editionName = authResult.EditionName,
-            requires2FA = authResult.Requires2FA,
-            twoFactorPendingToken = authResult.TwoFactorPendingToken,
-            staySignedIn = authResult.StaySignedIn,
-            mustChangePassword = authResult.MustChangePassword,
-            requireMfaEnrollment = authResult.RequireMfaEnrollment,
-        };
     }
 }

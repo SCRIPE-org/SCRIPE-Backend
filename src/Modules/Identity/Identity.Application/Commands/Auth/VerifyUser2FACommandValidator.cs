@@ -27,6 +27,12 @@ public sealed class VerifyUser2FACommandValidator : AbstractValidator<VerifyUser
             {
                 RuleFor(v => v.Username).NotEmpty();
                 RuleFor(v => v.Password).NotEmpty();
+                RuleFor(v => v.ReturnOrigin)
+                    .Empty()
+                    .WithMessage("ReturnOrigin requires TwoFactorPendingToken.");
+                RuleFor(v => v.ReturnPath)
+                    .Empty()
+                    .WithMessage("ReturnPath requires TwoFactorPendingToken.");
             }
         );
 

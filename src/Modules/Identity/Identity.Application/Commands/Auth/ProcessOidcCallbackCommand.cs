@@ -17,7 +17,8 @@ public sealed record ProcessOidcCallbackCommand(
     string CallbackUrl,
     string? IpAddress,
     bool StaySignedIn = false,
-    bool CentralStateOnly = false
+    bool CentralStateOnly = false,
+    bool DeferLinkCommit = false
 ) : ICommand<OidcAuthResult>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse
 {
     /// <summary>Gets the idempotency key for this request.</summary>

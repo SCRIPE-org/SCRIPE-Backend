@@ -26,6 +26,12 @@ public sealed class Verify2FACommandValidator : AbstractValidator<Verify2FAComma
             {
                 RuleFor(v => v.Identifier).NotEmpty();
                 RuleFor(v => v.Password).NotEmpty();
+                RuleFor(v => v.ReturnOrigin)
+                    .Empty()
+                    .WithMessage("ReturnOrigin requires TwoFactorPendingToken.");
+                RuleFor(v => v.ReturnPath)
+                    .Empty()
+                    .WithMessage("ReturnPath requires TwoFactorPendingToken.");
             }
         );
 

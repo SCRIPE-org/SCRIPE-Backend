@@ -76,6 +76,34 @@ public sealed class TwoFactorPendingTicketService : ITwoFactorPendingTicketServi
     }
 
     /// <inheritdoc />
+    public async Task BindReturnContextAsync(
+        string token,
+        string? returnOrigin,
+        string? returnPath,
+        CancellationToken ct = default
+    )
+    {
+        if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(returnOrigin))
+            return;
+
+        var key = KeyPrefix + OpaqueTokenHelper.Hash(token);
+        var ticket = await _cache.GetAsync<TwoFactorPendingTicket>(key, ct);
+        if (ticket is null || ticket.Attempts >= MaxAttempts)
+            return;
+
+        await _cache.SetAsync(
+            key,
+            ticket with
+            {
+                ReturnOrigin = returnOrigin.Trim(),
+                ReturnPath = string.IsNullOrWhiteSpace(returnPath) ? ticket.ReturnPath : returnPath.Trim(),
+            },
+            Ttl,
+            ct
+        );
+    }
+
+    /// <inheritdoc />
     public async Task RecordFailureAsync(string token, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(token))

@@ -2,6 +2,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 
 namespace Identity.Application.Commands.Auth;
@@ -105,22 +106,27 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             }
 
             var admins = await _adminRepository.GetByIdsWithTenantAsync(adminIds, ct);
-            var active = admins
-                .Where(a =>
+            var active = await ExternalProviderTenantPolicy.FilterAllowedAdminsAsync(
+                admins,
+                userInfo.TenantId,
+                userInfo.TargetTenantId,
+                _tenantRepository,
+                ct,
+                userInfo.ProviderName,
+                _idpRepository
+            );
+            if (active.Count == 0)
+            {
+                var scopeMismatch = admins.Any(a =>
                     a.IsActive
                     && a.IsAccountActivated
                     && !a.IsDeleted
-                    && (!userInfo.TargetTenantId.HasValue || a.TenantId == userInfo.TargetTenantId.Value)
-                    && (
-                        a.Tenant == null
-                        || (a.Tenant.IsActive && !a.Tenant.IsSuspended && !a.Tenant.IsDeleted)
-                    )
-                )
-                .ToList();
-            if (active.Count == 0)
-            {
+                    && ExternalProviderTenantPolicy.IsTenantHealthy(a.Tenant)
+                );
                 return Result.Failure<OidcAuthResult>(
-                    Error.Validation(ErrorCodes.ValidationFailed, _l["auth.accountDeactivated"])
+                    scopeMismatch
+                        ? Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
+                        : Error.Validation(ErrorCodes.ValidationFailed, _l["auth.accountDeactivated"])
                 );
             }
 
@@ -140,7 +146,8 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 userInfo,
                 request.StaySignedIn,
                 request.IpAddress,
-                ct
+                ct,
+                active[0]
             );
         }
 
@@ -180,118 +187,57 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         // (system-wide) providers search across tenants (workspace picker).
         if (userInfo.TenantId.HasValue)
         {
-            var scopedAdmin = await _adminRepository.GetByEmailAsync(email, userInfo.TenantId, ct);
-            return scopedAdmin is { IsActive: true, IsAccountActivated: true } ? [scopedAdmin] : [];
-        }
-
-        var allMatchingAdmins = await _adminRepository.FindByEmailAcrossTenantsAsync(email, ct);
-        return allMatchingAdmins
-            .Where(a =>
-                a.IsActive
-                && a.IsAccountActivated
-                && (!userInfo.TargetTenantId.HasValue || a.TenantId == userInfo.TargetTenantId.Value)
+            if (
+                userInfo.TargetTenantId.HasValue
+                && userInfo.TargetTenantId.Value != userInfo.TenantId.Value
             )
-            .ToList();
-    }
-
-    /// <summary>
-    /// Creates the <c>(IdentityProviderId, ProviderKey)</c> link for every matched admin. Returns a failure when an
-    /// admin already holds a link to this provider with a DIFFERENT subject: a changed <c>sub</c> must never silently
-    /// re-bind an existing account (subject-swap takeover).
-    /// </summary>
-    private async Task<Error?> EnsureAdminExternalLoginsAsync(
-        List<Identity.Domain.Entities.Admin> admins,
-        OidcUserInfo userInfo,
-        CancellationToken ct
-    )
-    {
-        var pending = new List<Identity.Domain.Entities.Admin>();
-        foreach (var admin in admins)
-        {
-            var existing = await _externalLoginRepository.GetByAdminAndIdentityProviderAsync(
-                admin.Id,
-                userInfo.IdentityProviderId,
-                userInfo.ProviderName,
-                ct
-            );
-            if (existing is null)
             {
-                pending.Add(admin);
-                continue;
+                return [];
             }
 
-            if (!string.Equals(existing.ProviderKey, userInfo.Subject, StringComparison.Ordinal))
-                return Error.Validation(ErrorCodes.ValidationFailed, _l["sso.subjectMismatch"]);
-        }
-
-        if (pending.Count == 0)
-            return null;
-
-        var now = DateTime.UtcNow;
-        foreach (var admin in pending)
-        {
-            await _externalLoginRepository.AddAsync(
-                new ExternalLogin
-                {
-                    AdminId = admin.Id,
-                    ProviderName = userInfo.ProviderName,
-                    IdentityProviderId = userInfo.IdentityProviderId,
-                    ProviderKey = userInfo.Subject,
-                    Email = userInfo.Email,
-                    DisplayName = userInfo.Name,
-                    LinkedAt = now,
-                    LastUsedAt = now,
-                },
-                ct
-            );
-        }
-
-        await _unitOfWork.SaveChangesAsync(ct);
-        return null;
-    }
-
-    private async Task<LinkAttempt> FindOrAutoLinkUserAsync(
-        OidcUserInfo userInfo,
-        CancellationToken ct
-    )
-    {
-        var email = userInfo.Email;
-        if (string.IsNullOrEmpty(email))
-            return default;
-
-        var existingUser = await _userRepository.GetByEmailAsync(email, userInfo.TenantId, ct);
-        if (existingUser is null)
-            return default;
-
-        var existing = await _externalLoginRepository.GetByUserAndIdentityProviderAsync(
-            existingUser.Id,
-            userInfo.IdentityProviderId,
-            userInfo.ProviderName,
-            ct
-        );
-        if (existing is not null)
-        {
-            return string.Equals(existing.ProviderKey, userInfo.Subject, StringComparison.Ordinal)
-                ? new LinkAttempt(existing, null)
-                : new LinkAttempt(
-                    null,
-                    Error.Validation(ErrorCodes.ValidationFailed, _l["sso.subjectMismatch"])
+            var scopedAdmin = await _adminRepository.GetByEmailAsync(email, userInfo.TenantId, ct);
+            return scopedAdmin is null
+                ? []
+                : await ExternalProviderTenantPolicy.FilterAllowedAdminsAsync(
+                    [scopedAdmin],
+                    userInfo.TenantId,
+                    userInfo.TargetTenantId,
+                    _tenantRepository,
+                    ct,
+                    userInfo.ProviderName,
+                    _idpRepository
                 );
         }
 
-        var link = new ExternalLogin
+        var allMatchingAdmins = await _adminRepository.FindByEmailAcrossTenantsAsync(email, ct);
+        var policyAllowed = await ExternalProviderTenantPolicy.FilterAllowedAdminsAsync(
+            allMatchingAdmins,
+            providerTenantId: null,
+            userInfo.TargetTenantId,
+            _tenantRepository,
+            ct,
+            userInfo.ProviderName,
+            _idpRepository
+        );
+        if (_tenantDomainRepository is null || policyAllowed.Count == 0)
+            return policyAllowed;
+
+        var verified = new List<Identity.Domain.Entities.Admin>();
+        foreach (var candidate in policyAllowed)
         {
-            UserId = existingUser.Id,
-            ProviderName = userInfo.ProviderName,
-            IdentityProviderId = userInfo.IdentityProviderId,
-            ProviderKey = userInfo.Subject,
-            Email = userInfo.Email,
-            DisplayName = userInfo.Name,
-            LinkedAt = DateTime.UtcNow,
-            LastUsedAt = DateTime.UtcNow,
-        };
-        await _externalLoginRepository.AddAsync(link, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
-        return new LinkAttempt(link, null);
+            if (
+                await ExternalProviderTenantPolicy.IsEmailDomainVerifiedForTenantAsync(
+                    _tenantDomainRepository,
+                    candidate.TenantId,
+                    email,
+                    ct
+                )
+            )
+            {
+                verified.Add(candidate);
+            }
+        }
+
+        return verified;
     }
 }

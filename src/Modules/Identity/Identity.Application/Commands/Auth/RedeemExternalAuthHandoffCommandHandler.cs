@@ -5,16 +5,18 @@ using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
+using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
 /// Handles <see cref="RedeemExternalAuthHandoffCommand"/> with atomic single-use claim,
-/// constant-time <c>State</c> validation, strict <c>purpose == "link"</c> caller identity
-/// verification (zero tokens minted), and sanitized <c>ReturnPath</c> propagation.
+/// constant-time <c>State</c> validation, caller <c>Origin</c> verification on non-continuation
+/// login handoffs, deferred <c>purpose == "link"</c> DB commit gated by live caller ownership,
+/// live principal and tenant health/revocation re-checks, and sanitized <c>ReturnPath</c>.
 /// </summary>
-public sealed class RedeemExternalAuthHandoffCommandHandler
+public sealed partial class RedeemExternalAuthHandoffCommandHandler
     : IRequestHandler<RedeemExternalAuthHandoffCommand, Result<ExternalAuthHandoffResultDto>>
 {
     private readonly IExternalAuthHandoffStore _handoffStore;
@@ -22,6 +24,12 @@ public sealed class RedeemExternalAuthHandoffCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IOptions<CentralFederationOptions> _federationOptions;
     private readonly ILocalizer _l;
+    private readonly IAdminRepository? _adminRepository;
+    private readonly IUserRepository? _userRepository;
+    private readonly IAccountRevocationCache? _accountRevocationCache;
+    private readonly ITenantRepository? _tenantRepository;
+    private readonly IExternalLoginRepository? _externalLoginRepository;
+    private readonly IIdentityUnitOfWork? _unitOfWork;
 
     /// <summary>Initializes a new instance of <see cref="RedeemExternalAuthHandoffCommandHandler"/>.</summary>
     public RedeemExternalAuthHandoffCommandHandler(
@@ -29,7 +37,13 @@ public sealed class RedeemExternalAuthHandoffCommandHandler
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         IOptions<CentralFederationOptions> federationOptions,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IAdminRepository? adminRepository = null,
+        IUserRepository? userRepository = null,
+        IAccountRevocationCache? accountRevocationCache = null,
+        ITenantRepository? tenantRepository = null,
+        IExternalLoginRepository? externalLoginRepository = null,
+        IIdentityUnitOfWork? unitOfWork = null
     )
     {
         _handoffStore = handoffStore;
@@ -37,6 +51,12 @@ public sealed class RedeemExternalAuthHandoffCommandHandler
         _idEncryption = idEncryption;
         _federationOptions = federationOptions;
         _l = localizer;
+        _adminRepository = adminRepository;
+        _userRepository = userRepository;
+        _accountRevocationCache = accountRevocationCache;
+        _tenantRepository = tenantRepository;
+        _externalLoginRepository = externalLoginRepository;
+        _unitOfWork = unitOfWork;
     }
 
     /// <inheritdoc />
@@ -57,6 +77,23 @@ public sealed class RedeemExternalAuthHandoffCommandHandler
             return Result.Failure<ExternalAuthHandoffResultDto>(
                 Error.Unauthorized("SSO_HANDOFF_INVALID", _l["auth.ssoHandoffInvalid"])
             );
+        }
+
+        string? normalizedCallerOrigin = null;
+        if (!string.IsNullOrWhiteSpace(request.RequestOrigin))
+        {
+            if (
+                !Uri.TryCreate(request.RequestOrigin.Trim(), UriKind.Absolute, out var originUri)
+                || !string.IsNullOrEmpty(originUri.UserInfo)
+                || (originUri.Scheme != Uri.UriSchemeHttps && originUri.Scheme != Uri.UriSchemeHttp)
+            )
+            {
+                return Result.Failure<ExternalAuthHandoffResultDto>(
+                    Error.Forbidden("INVALID_RETURN_ORIGIN", "Caller origin is not valid.")
+                );
+            }
+
+            normalizedCallerOrigin = originUri.GetLeftPart(UriPartial.Authority);
         }
 
         var consumed = await _handoffStore.ConsumeAsync(request.Code, request.State, ct);
@@ -82,35 +119,33 @@ public sealed class RedeemExternalAuthHandoffCommandHandler
         );
 
         if (isLink)
-        {
-            if (
-                !_currentUser.IsAuthenticated
-                || _currentUser.Id is not { } callerId
-                || ticket.ExpectedLinkAdminId is not { } expectedLinkAdminId
-                || callerId != expectedLinkAdminId
-            )
-            {
-                return Result.Failure<ExternalAuthHandoffResultDto>(
-                    Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
-                );
-            }
+            return await RedeemLinkAsync(ticket, ct);
 
-            return new ExternalAuthHandoffResultDto(
-                Purpose: ExternalAuthPurposes.Link,
-                Protocol: ticket.Protocol,
-                ReturnOrigin: ticket.ReturnOrigin,
-                ReturnPath: ReturnPathSanitizer.Sanitize(ticket.ReturnPath, "/account/security"),
-                TargetTenantId: ticket.TargetTenantId.HasValue
-                    ? _idEncryption.Encrypt(ticket.TargetTenantId.Value)
-                    : null,
-                TargetTenantCode: ticket.TargetTenantCode,
-                Type: ticket.PrincipalType ?? "admin",
-                Linked: ticket.Linked,
-                ProviderName: ticket.ProviderName,
-                Email: ticket.Email,
-                ProviderKey: ticket.ProviderKey,
-                IdentityProviderId: ticket.IdentityProviderId
+        if (
+            !ticket.RequiresWorkspaceSelection
+            && !ticket.Requires2FA
+            && normalizedCallerOrigin is not null
+            && !string.IsNullOrWhiteSpace(ticket.ReturnOrigin)
+            && !string.Equals(
+                normalizedCallerOrigin,
+                ticket.ReturnOrigin.Trim(),
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
+        {
+            return Result.Failure<ExternalAuthHandoffResultDto>(
+                Error.Forbidden(
+                    "CROSS_TENANT_ORIGIN_FORBIDDEN",
+                    "Caller origin does not match handoff destination."
+                )
             );
+        }
+
+        if (!ticket.RequiresWorkspaceSelection && !ticket.Requires2FA)
+        {
+            var eligibilityError = await ValidateLivePrincipalEligibilityAsync(ticket, ct);
+            if (eligibilityError is not null)
+                return Result.Failure<ExternalAuthHandoffResultDto>(eligibilityError);
         }
 
         return new ExternalAuthHandoffResultDto(

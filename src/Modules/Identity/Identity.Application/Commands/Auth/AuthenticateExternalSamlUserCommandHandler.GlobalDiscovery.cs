@@ -1,6 +1,7 @@
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using AdminEntity = Identity.Domain.Entities.Admin;
 using IdentityProviderEntity = Identity.Domain.Entities.IdentityProvider;
@@ -45,7 +46,13 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             if (adminIds.Count > 1)
             {
                 var admins = await _adminRepository.GetByIdsWithTenantAsync(adminIds, ct);
-                var active = FilterActiveWorkspaceAdmins(admins, request.TargetTenantId);
+                var active = await FilterAllowedWorkspaceAdminsAsync(
+                    admins,
+                    provider.TenantId,
+                    provider.Slug,
+                    request.TargetTenantId,
+                    ct
+                );
                 if (active.Count == 1)
                 {
                     var chosen = active[0];
@@ -64,6 +71,16 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                         ct
                     );
                     return new GlobalSamlResolution(true, ImmediateResult: selection);
+                }
+
+                if (admins.Any(a => a.IsActive && a.IsAccountActivated && !a.IsDeleted))
+                {
+                    return new GlobalSamlResolution(
+                        true,
+                        ImmediateResult: Result.Failure<SamlAuthResult>(
+                            Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
+                        )
+                    );
                 }
             }
 
@@ -124,7 +141,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 continue;
             }
 
-            if (await IsTrustedForUnlinkedGlobalAutoLinkAsync(candidate, email, ct))
+            if (await IsTrustedForUnlinkedGlobalAutoLinkAsync(provider, candidate, email, ct))
                 trusted.Add((candidate, null, true));
         }
 
@@ -151,9 +168,12 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             );
         }
 
-        var activeMulti = FilterActiveWorkspaceAdmins(
+        var activeMulti = await FilterAllowedWorkspaceAdminsAsync(
             trusted.Select(t => t.Admin),
-            targetTenantId: null
+            provider.TenantId,
+            provider.Slug,
+            targetTenantId: null,
+            ct
         );
         if (activeMulti.Count == 0)
         {
@@ -195,6 +215,26 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         CancellationToken ct
     )
     {
+        if (
+            !await ExternalProviderTenantPolicy.IsProviderAllowedForPrincipalAsync(
+                provider.TenantId,
+                candidate.TenantId,
+                candidate.Tenant,
+                _tenantRepository,
+                ct,
+                provider.Slug,
+                _idpRepository
+            )
+        )
+        {
+            return new GlobalSamlResolution(
+                true,
+                ImmediateResult: Result.Failure<SamlAuthResult>(
+                    Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
+                )
+            );
+        }
+
         var existing = await FindAdminLoginAsync(candidate.Id, provider, ct);
         if (
             existing is not null
@@ -209,7 +249,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             );
         }
 
-        if (existing is null && !await IsTrustedForUnlinkedGlobalAutoLinkAsync(candidate, email, ct))
+        if (existing is null && !await IsTrustedForUnlinkedGlobalAutoLinkAsync(provider, candidate, email, ct))
             return new GlobalSamlResolution(false);
 
         return new GlobalSamlResolution(
@@ -221,6 +261,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
     }
 
     private async Task<bool> IsTrustedForUnlinkedGlobalAutoLinkAsync(
+        IdentityProviderEntity provider,
         AdminEntity candidate,
         string email,
         CancellationToken ct
@@ -229,18 +270,26 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         if (candidate.TenantId is null)
             return true;
 
-        if (_tenantDomainRepository is null)
+        if (
+            !await ExternalProviderTenantPolicy.IsProviderAllowedForPrincipalAsync(
+                providerTenantId: provider.TenantId,
+                candidate.TenantId,
+                candidate.Tenant,
+                _tenantRepository,
+                ct,
+                provider.Slug,
+                _idpRepository
+            )
+        )
+        {
             return false;
+        }
 
-        var at = email.IndexOf('@');
-        if (at < 0 || at >= email.Length - 1)
-            return false;
-
-        var emailDomain = email[(at + 1)..].Trim().ToLowerInvariant();
-        var domainRecord = await _tenantDomainRepository.GetActiveVerifiedByDomainAsync(
-            emailDomain,
+        return await ExternalProviderTenantPolicy.IsEmailDomainVerifiedForTenantAsync(
+            _tenantDomainRepository,
+            candidate.TenantId,
+            email,
             ct
         );
-        return domainRecord is not null && domainRecord.TenantId == candidate.TenantId.Value;
     }
 }

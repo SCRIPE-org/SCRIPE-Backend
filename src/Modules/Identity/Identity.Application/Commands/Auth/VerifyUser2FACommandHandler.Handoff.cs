@@ -2,6 +2,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using UserEntity = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
@@ -14,6 +15,7 @@ public sealed partial class VerifyUser2FACommandHandler
     private Task<Result<PostMfaHandoffHelper.ValidatedHandoffOrigin?>> ValidateHandoffOriginAsync(
         VerifyUser2FACommand request,
         bool isPendingPath,
+        TwoFactorPendingTicket? ticket,
         UserEntity user,
         CancellationToken ct
     ) =>
@@ -27,7 +29,8 @@ public sealed partial class VerifyUser2FACommandHandler
             _handoffStore,
             _redirectUriValidator,
             _tenantDomainRepository,
-            ct
+            ct,
+            ticket
         );
 
     private async Task<TokenResponse> FinalizeUser2FAResultAsync(

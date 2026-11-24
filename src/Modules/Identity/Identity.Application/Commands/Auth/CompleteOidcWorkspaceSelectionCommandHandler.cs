@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Options;
@@ -31,6 +32,9 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
     private readonly IExternalAuthHandoffStore? _handoffStore;
     private readonly IOptions<CentralFederationOptions>? _federationOptions;
     private readonly IExternalRedirectUriValidator? _redirectUriValidator;
+    private readonly ITenantRepository? _tenantRepository;
+    private readonly IIdentityProviderRepository? _idpRepository;
+    private readonly ITwoFactorPendingTicketService? _twoFactorTickets;
 
     /// <summary>
     /// Initializes a new instance of <see cref="CompleteOidcWorkspaceSelectionCommandHandler"/>.
@@ -46,7 +50,10 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
         IIdentityUnitOfWork? unitOfWork = null,
         IExternalAuthHandoffStore? handoffStore = null,
         IOptions<CentralFederationOptions>? federationOptions = null,
-        IExternalRedirectUriValidator? redirectUriValidator = null
+        IExternalRedirectUriValidator? redirectUriValidator = null,
+        ITenantRepository? tenantRepository = null,
+        IIdentityProviderRepository? idpRepository = null,
+        ITwoFactorPendingTicketService? twoFactorTickets = null
     )
     {
         _cache = cache;
@@ -60,6 +67,9 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
         _handoffStore = handoffStore;
         _federationOptions = federationOptions;
         _redirectUriValidator = redirectUriValidator;
+        _tenantRepository = tenantRepository;
+        _idpRepository = idpRepository;
+        _twoFactorTickets = twoFactorTickets;
     }
 
     /// <summary>
@@ -122,6 +132,37 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
         {
             return Result.Failure<OidcAuthResult>(
                 Error.Validation(ErrorCodes.ValidationFailed, _l["auth.accountDeactivated"])
+            );
+        }
+
+        Guid? providerTenantId = null;
+        if (_idpRepository is not null)
+        {
+            var provider = await _idpRepository.GetByIdAsync(loginData.IdentityProviderId, ct);
+            if (provider is null || !provider.IsActive)
+            {
+                return Result.Failure<OidcAuthResult>(
+                    Error.Validation(ErrorCodes.ValidationFailed, _l["auth.accountDeactivated"])
+                );
+            }
+
+            providerTenantId = provider.TenantId;
+        }
+
+        if (
+            !await ExternalProviderTenantPolicy.IsProviderAllowedForPrincipalAsync(
+                providerTenantId,
+                chosen.TenantId,
+                chosen.Tenant,
+                _tenantRepository,
+                ct,
+                loginData.ProviderName,
+                _idpRepository
+            )
+        )
+        {
+            return Result.Failure<OidcAuthResult>(
+                Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
             );
         }
 
@@ -213,26 +254,12 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             loginData.ProviderName,
             loginData.Email
         );
-        var sanitizedPath = ReturnPathSanitizer.Sanitize(loginData.ReturnPath);
-        var issuedHandoff = await TryCreateHandoffAsync(
+        return await FinalizeWorkspaceSelectionResultAsync(
             chosen,
             loginData,
             baseResult,
             protocol,
-            sanitizedPath,
             ct
         );
-
-        return baseResult with
-        {
-            ProviderKey = loginData.ProviderKey,
-            IdentityProviderId = loginData.ProviderId,
-            ReturnOrigin = loginData.ReturnOrigin,
-            ReturnPath = sanitizedPath,
-            TargetTenantId = chosen.TenantId,
-            TargetTenantCode = chosen.Tenant?.Code ?? loginData.TargetTenantCode,
-            HandoffCode = issuedHandoff?.Code,
-            HandoffState = issuedHandoff?.State,
-        };
     }
 }

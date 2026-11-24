@@ -36,6 +36,9 @@ public sealed class ExternalAuthHandoffTicket
     /// <summary>Principal type when known (<c>admin</c>, <c>user</c>, or <c>unknown</c>).</summary>
     public string? PrincipalType { get; init; }
 
+    /// <summary>Optional authenticated principal identifier bound to this handoff ticket.</summary>
+    public Guid? PrincipalId { get; init; }
+
     /// <summary>
     /// Administrator ID captured at link initiation; redemption MUST reject callers whose
     /// authenticated user ID does not match when <see cref="Purpose"/> is <c>link</c>.
@@ -44,6 +47,12 @@ public sealed class ExternalAuthHandoffTicket
 
     /// <summary>True when external account linking succeeded (zero session tokens minted).</summary>
     public bool Linked { get; init; }
+
+    /// <summary>
+    /// Deferred <c>ExternalLogins</c> persistence payload populated by anonymous OIDC/SAML callbacks so the DB row
+    /// is inserted only after authenticated handoff redemption proves caller ownership.
+    /// </summary>
+    public ExternalAuthPendingLinkData? PendingExternalLink { get; init; }
 
     /// <summary>Display/technical provider name.</summary>
     public string? ProviderName { get; init; }

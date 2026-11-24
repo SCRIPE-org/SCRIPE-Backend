@@ -12,7 +12,12 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 /// <param name="Code">Raw single-use handoff code.</param>
 /// <param name="State">Bound CSPRNG handoff state verified in constant time.</param>
-public sealed record RedeemExternalAuthHandoffCommand(string Code, string State)
+/// <param name="RequestOrigin">Optional normalized HTTP caller <c>Origin</c> header for non-continuation redemption binding.</param>
+public sealed record RedeemExternalAuthHandoffCommand(
+    string Code,
+    string State,
+    string? RequestOrigin = null
+)
     : ICommand<ExternalAuthHandoffResultDto>,
         IInvalidatesCache,
         IIdempotentCommand,

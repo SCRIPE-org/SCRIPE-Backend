@@ -109,6 +109,20 @@ public sealed partial class Verify2FACommandHandler
         CancellationToken ct
     )
     {
+        if (
+            string.IsNullOrWhiteSpace(request.TwoFactorPendingToken)
+            && (
+                !string.IsNullOrWhiteSpace(request.ReturnOrigin)
+                || !string.IsNullOrWhiteSpace(request.ReturnPath)
+            )
+        )
+        {
+            return Error.Forbidden(
+                "HANDOFF_REQUIRES_PENDING_TICKET",
+                "Cross-origin post-MFA handoff requires a pending external authentication ticket."
+            );
+        }
+
         var resolved = await ResolveAdminForVerificationAsync(request, ct);
         if (resolved.Failure is not null)
             return resolved.Failure;
@@ -142,6 +156,7 @@ public sealed partial class Verify2FACommandHandler
         var handoffOriginResult = await ValidateHandoffOriginAsync(
             request,
             resolved.IsPendingPath,
+            resolved.Ticket,
             admin,
             ct
         );

@@ -45,8 +45,9 @@ public sealed class SsoHandoffController : ControllerBase
         CancellationToken ct
     )
     {
+        var requestOrigin = Request.Headers.Origin.FirstOrDefault()?.Trim();
         var result = await _mediator.Send(
-            new RedeemExternalAuthHandoffCommand(request.Code, request.State),
+            new RedeemExternalAuthHandoffCommand(request.Code, request.State, requestOrigin),
             ct
         );
 

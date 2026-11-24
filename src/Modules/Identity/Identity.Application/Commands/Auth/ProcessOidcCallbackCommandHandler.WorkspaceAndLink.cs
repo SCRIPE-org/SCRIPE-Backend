@@ -80,6 +80,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
     /// </summary>
     private async Task<Result<OidcAuthResult>> LinkExternalIdentityAsync(
         OidcUserInfo userInfo,
+        bool deferLinkCommit,
         CancellationToken ct
     )
     {
@@ -136,7 +137,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         )
             return Failure("sso.subjectMismatch");
 
-        if (mine is null)
+        if (mine is null && !deferLinkCommit)
         {
             await _externalLoginRepository.AddAsync(
                 new ExternalLogin
@@ -159,7 +160,12 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             ProviderName: userInfo.ProviderName,
             Email: userInfo.Email,
             Name: userInfo.Name,
-            Linked: true
+            Linked: true,
+            TargetTenantId: admin.TenantId,
+            TargetTenantCode: admin.Tenant?.Code,
+            ExpectedLinkAdminId: admin.Id,
+            DeferExternalLinkCommit: deferLinkCommit && mine is null,
+            RawIdentityProviderId: userInfo.IdentityProviderId
         );
     }
 }

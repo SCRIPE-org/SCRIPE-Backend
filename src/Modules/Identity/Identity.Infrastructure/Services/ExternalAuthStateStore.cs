@@ -11,6 +11,7 @@ public sealed class ExternalAuthStateStore : IExternalAuthStateStore
 {
     private const string KeyPrefix = "auth:ext-state:";
     private const string ConsumedPrefix = "auth:ext-state-used:";
+    private const string FallbackOriginPrefix = "auth:ext-state-origin:";
     private static readonly TimeSpan Ttl = TimeSpan.FromMinutes(10);
 
     private readonly ICacheService _cache;
@@ -31,7 +32,18 @@ public sealed class ExternalAuthStateStore : IExternalAuthStateStore
     {
         ticket.CreatedAtUtc = DateTime.UtcNow;
         var state = OpaqueTokenHelper.NewToken();
-        await _cache.SetAsync(KeyPrefix + OpaqueTokenHelper.Hash(state), ticket, Ttl, ct);
+        var hash = OpaqueTokenHelper.Hash(state);
+        await _cache.SetAsync(KeyPrefix + hash, ticket, Ttl, ct);
+        if (!string.IsNullOrWhiteSpace(ticket.ReturnOrigin))
+        {
+            await _cache.SetAsync(
+                FallbackOriginPrefix + hash,
+                ticket.ReturnOrigin.Trim(),
+                Ttl,
+                ct
+            );
+        }
+
         return state;
     }
 
@@ -58,6 +70,23 @@ public sealed class ExternalAuthStateStore : IExternalAuthStateStore
         );
         await _cache.RemoveAsync(key, ct);
         return claimed ? ticket : null;
+    }
+
+    /// <inheritdoc />
+    public async Task<string?> ConsumeFallbackOriginAsync(
+        string state,
+        CancellationToken ct = default
+    )
+    {
+        if (string.IsNullOrWhiteSpace(state) || state.Length > 256)
+            return null;
+
+        var key = FallbackOriginPrefix + OpaqueTokenHelper.Hash(state);
+        var origin = await _cache.GetAsync<string>(key, ct);
+        if (origin is not null)
+            await _cache.RemoveAsync(key, ct);
+
+        return origin;
     }
 
     private sealed class ConsumedMarker

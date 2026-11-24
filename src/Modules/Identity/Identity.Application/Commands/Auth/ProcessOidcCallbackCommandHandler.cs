@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -34,6 +35,9 @@ public sealed partial class ProcessOidcCallbackCommandHandler
     private readonly ITwoFactorPendingTicketService? _twoFactorTickets;
     private readonly ISessionIssuerService? _sessionIssuerService;
     private readonly IAuditService? _auditService;
+    private readonly ITenantRepository? _tenantRepository;
+    private readonly IIdentityProviderRepository? _idpRepository;
+    private readonly ITenantDomainRepository? _tenantDomainRepository;
 
     /// <summary>
     /// Initializes a new instance of <see cref="ProcessOidcCallbackCommandHandler"/>.
@@ -52,7 +56,10 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         ILocalizer localizer,
         ITwoFactorPendingTicketService? twoFactorTickets = null,
         ISessionIssuerService? sessionIssuerService = null,
-        IAuditService? auditService = null
+        IAuditService? auditService = null,
+        ITenantRepository? tenantRepository = null,
+        IIdentityProviderRepository? idpRepository = null,
+        ITenantDomainRepository? tenantDomainRepository = null
     )
     {
         _oidcClientService = oidcClientService;
@@ -69,6 +76,9 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         _twoFactorTickets = twoFactorTickets;
         _sessionIssuerService = sessionIssuerService;
         _auditService = auditService;
+        _tenantRepository = tenantRepository;
+        _idpRepository = idpRepository;
+        _tenantDomainRepository = tenantDomainRepository;
     }
 
     /// <summary>
@@ -127,7 +137,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             Result<OidcAuthResult> result;
             if (userInfo.Purpose == ExternalAuthPurposes.Link)
             {
-                result = await LinkExternalIdentityAsync(userInfo, ct);
+                result = await LinkExternalIdentityAsync(userInfo, request.DeferLinkCommit, ct);
                 return AttachTicketMetadata(result, userInfo, effectiveProviderId);
             }
 
@@ -143,7 +153,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             if (linkedLogins.Count > 0)
             {
                 result = await SignInExistingLoginsAsync(linkedLogins, userInfo, effectiveRequest, ct);
-                return AttachTicketMetadata(result, userInfo, effectiveProviderId);
+                return await FinalizeCallbackResultAsync(result, userInfo, effectiveProviderId, ct);
             }
 
             var noLinkedAccount = new OidcAuthResult(
@@ -192,7 +202,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                             effectiveRequest.IpAddress,
                             ct
                         );
-                return AttachTicketMetadata(result, userInfo, effectiveProviderId);
+                return await FinalizeCallbackResultAsync(result, userInfo, effectiveProviderId, ct);
             }
 
             if (!userInfo.EnabledForUsers)
@@ -210,7 +220,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                     effectiveRequest.IpAddress,
                     ct
                 );
-                return AttachTicketMetadata(result, userInfo, effectiveProviderId);
+                return await FinalizeCallbackResultAsync(result, userInfo, effectiveProviderId, ct);
             }
 
             return AttachTicketMetadata(noLinkedAccount, userInfo, effectiveProviderId);
@@ -223,6 +233,33 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         }
     }
 
+    private async Task<Result<OidcAuthResult>> FinalizeCallbackResultAsync(
+        Result<OidcAuthResult> result,
+        OidcUserInfo userInfo,
+        string encryptedProviderId,
+        CancellationToken ct
+    )
+    {
+        var attached = AttachTicketMetadata(result, userInfo, encryptedProviderId);
+        if (
+            attached.IsSuccess
+            && attached.Value.Requires2FA
+            && !string.IsNullOrWhiteSpace(attached.Value.TwoFactorPendingToken)
+            && !string.IsNullOrWhiteSpace(attached.Value.ReturnOrigin)
+            && _twoFactorTickets is not null
+        )
+        {
+            await _twoFactorTickets.BindReturnContextAsync(
+                attached.Value.TwoFactorPendingToken,
+                attached.Value.ReturnOrigin,
+                ReturnPathSanitizer.Sanitize(attached.Value.ReturnPath, "/"),
+                ct
+            );
+        }
+
+        return attached;
+    }
+
     private static Result<OidcAuthResult> AttachTicketMetadata(
         Result<OidcAuthResult> result,
         OidcUserInfo userInfo,
@@ -233,14 +270,16 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             return result;
 
         var val = result.Value;
+        var keepPrincipalTenant =
+            !val.RequiresWorkspaceSelection && !val.NoLinkedAccount && !val.Linked;
         return val with
         {
             ProviderKey = val.ProviderKey ?? userInfo.Subject,
             IdentityProviderId = val.IdentityProviderId ?? encryptedProviderId,
             ReturnOrigin = val.ReturnOrigin ?? userInfo.ReturnOrigin,
             ReturnPath = val.ReturnPath ?? userInfo.ReturnPath,
-            TargetTenantId = val.TargetTenantId ?? userInfo.TargetTenantId,
-            TargetTenantCode = val.TargetTenantCode ?? userInfo.TargetTenantCode,
+            TargetTenantId = keepPrincipalTenant ? val.TargetTenantId : val.TargetTenantId ?? userInfo.TargetTenantId,
+            TargetTenantCode = keepPrincipalTenant ? val.TargetTenantCode : val.TargetTenantCode ?? userInfo.TargetTenantCode,
             ExpectedLinkAdminId = val.ExpectedLinkAdminId ?? userInfo.LinkAdminId,
         };
     }

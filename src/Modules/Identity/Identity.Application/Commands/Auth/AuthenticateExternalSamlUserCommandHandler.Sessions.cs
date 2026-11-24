@@ -1,6 +1,7 @@
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using IdentityProviderEntity = Identity.Domain.Entities.IdentityProvider;
 
@@ -111,7 +112,10 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             );
         }
 
-        if (provider.TenantId.HasValue && user.TenantId != provider.TenantId.Value)
+        if (
+            (provider.TenantId.HasValue && user.TenantId != provider.TenantId.Value)
+            || (request.TargetTenantId.HasValue && user.TenantId != request.TargetTenantId.Value)
+        )
         {
             return Result.Failure<SamlAuthResult>(
                 Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["sso.invalidExternalLogin"])
@@ -133,6 +137,23 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                     : "auth.tenantSuspended";
             return Result.Failure<SamlAuthResult>(
                 Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey])
+            );
+        }
+
+        if (
+            !await ExternalProviderTenantPolicy.IsProviderAllowedForPrincipalAsync(
+                provider.TenantId,
+                user.TenantId,
+                user.Tenant,
+                _tenantRepository,
+                ct,
+                provider.Slug,
+                _idpRepository
+            )
+        )
+        {
+            return Result.Failure<SamlAuthResult>(
+                Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
             );
         }
 
@@ -234,78 +255,14 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             );
         }
 
-        if (user.IsTwoFactorEnabled && !(provider.TrustIdpMfa || request.MfaSatisfied))
-        {
-            if (needsLink)
-                await _unitOfWork.SaveChangesAsync(ct);
-            else if (matchedLogin is not null)
-                await _externalLoginRepository.MarkUsedAsync(matchedLogin.Id, provider.Id, now, ct);
-
-            var pendingToken = await _twoFactorTickets.IssueForUserAsync(
-                user.Id,
-                TwoFactorSource,
-                staySignedIn: request.StaySignedIn,
-                ct
-            );
-            return new SamlAuthResult(
-                AccessToken: string.Empty,
-                RefreshToken: string.Empty,
-                Type: "user",
-                SubscriptionStatus: null,
-                GracePhase: null,
-                EditionName: null,
-                Requires2FA: true,
-                TwoFactorPendingToken: pendingToken,
-                ExpiresAt: DateTime.MinValue,
-                StaySignedIn: request.StaySignedIn
-            );
-        }
-
-        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, user.TenantId);
-        var refreshTokenValue = _jwtService.GenerateRefreshToken();
-
-        await _refreshTokenRepository.AddAsync(
-            new RefreshToken
-            {
-                Id = Guid.NewGuid(),
-                UserId = user.Id,
-                Token = refreshTokenValue,
-                CreatedAt = now,
-                ExpiresAt = now.AddDays(7),
-                AbsoluteExpiresAt = now.AddDays(7),
-                IpAddress = request.IpAddress,
-            },
+        return await CompleteLegacySamlUserSessionAsync(
+            provider,
+            request,
+            user,
+            matchedLogin,
+            needsLink,
+            now,
             ct
         );
-
-        user.LastLoginAt = now;
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        if (!needsLink && matchedLogin is not null)
-            await _externalLoginRepository.MarkUsedAsync(matchedLogin.Id, provider.Id, now, ct);
-
-        await TryLogSamlUserAttemptAsync(user.Username, true, $"SAML ({provider.Name})");
-
-        return new SamlAuthResult(
-            AccessToken: accessToken,
-            RefreshToken: refreshTokenValue,
-            Type: "user",
-            SubscriptionStatus: null,
-            GracePhase: null,
-            EditionName: null,
-            ExpiresAt: JwtExpiryHelper.ComputeAccessExpiresAtUtc(_jwtService, now),
-            StaySignedIn: request.StaySignedIn
-        );
-    }
-
-    private async Task TryLogSamlUserAttemptAsync(string identifier, bool success, string reason)
-    {
-        if (_auditService is null)
-            return;
-        try
-        {
-            await _auditService.LogLoginAttemptAsync(identifier, success, false, reason, CancellationToken.None);
-        }
-        catch { }
     }
 }

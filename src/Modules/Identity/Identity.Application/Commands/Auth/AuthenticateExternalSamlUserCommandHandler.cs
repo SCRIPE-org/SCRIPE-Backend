@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Auth;
@@ -45,6 +46,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
     private readonly ITenantDomainRepository? _tenantDomainRepository;
     private readonly ICacheService? _cache;
     private readonly IIdEncryptionService? _idEncryption;
+    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AuthenticateExternalSamlUserCommandHandler"/> class.
@@ -64,7 +66,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         IAuditService? auditService = null,
         ITenantDomainRepository? tenantDomainRepository = null,
         ICacheService? cache = null,
-        IIdEncryptionService? idEncryption = null
+        IIdEncryptionService? idEncryption = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _externalLoginRepository = externalLoginRepository;
@@ -82,6 +85,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         _tenantDomainRepository = tenantDomainRepository;
         _cache = cache;
         _idEncryption = idEncryption;
+        _tenantRepository = tenantRepository;
     }
 
     /// <summary>
@@ -106,6 +110,17 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             return await LinkAsync(provider, request, email, ct);
 
         if (!provider.EnabledForAdmins && !provider.EnabledForUsers)
+        {
+            return Result.Failure<SamlAuthResult>(
+                Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
+            );
+        }
+
+        if (
+            provider.TenantId.HasValue
+            && request.TargetTenantId.HasValue
+            && request.TargetTenantId.Value != provider.TenantId.Value
+        )
         {
             return Result.Failure<SamlAuthResult>(
                 Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
@@ -182,11 +197,20 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             }
             else if (provider.EnabledForUsers)
             {
-                var existingUser = await _userRepository.GetByEmailAsync(
-                    email,
-                    provider.TenantId,
-                    ct
-                );
+                var (existingUser, userLookupError) =
+                    await ExternalProviderTenantPolicy.ResolveUserForAutoLinkAsync(
+                        _userRepository,
+                        _tenantRepository,
+                        email,
+                        provider.TenantId,
+                        request.TargetTenantId,
+                        _l["auth.forbidden"],
+                        ct,
+                        provider.Slug,
+                        _idpRepository
+                    );
+                if (userLookupError is not null)
+                    return Result.Failure<SamlAuthResult>(userLookupError);
                 if (existingUser is null)
                     return NoLinkedAccount();
 
@@ -215,49 +239,15 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             }
         }
 
-        // 3. Complete authentication (never both AdminId and UserId), enforcing principal-type isolation.
-        if (adminId.HasValue)
-        {
-            if (!provider.EnabledForAdmins)
-            {
-                return Result.Failure<SamlAuthResult>(
-                    Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
-                );
-            }
-
-            return await AuthenticateAdminAsync(
-                provider,
-                request,
-                email,
-                adminId.Value,
-                matchedLogin,
-                needsLink,
-                ct
-            );
-        }
-
-        if (userId.HasValue)
-        {
-            if (!provider.EnabledForUsers)
-            {
-                return Result.Failure<SamlAuthResult>(
-                    Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
-                );
-            }
-
-            return await AuthenticateUserAsync(
-                provider,
-                request,
-                email,
-                userId.Value,
-                matchedLogin,
-                needsLink,
-                ct
-            );
-        }
-
-        return Result.Failure<SamlAuthResult>(
-            Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["sso.invalidExternalLogin"])
+        return await CompleteResolvedSamlPrincipalAsync(
+            provider,
+            request,
+            email,
+            adminId,
+            userId,
+            matchedLogin,
+            needsLink,
+            ct
         );
     }
 }

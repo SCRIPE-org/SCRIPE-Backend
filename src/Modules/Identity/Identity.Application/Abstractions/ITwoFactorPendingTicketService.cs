@@ -43,4 +43,15 @@ public interface ITwoFactorPendingTicketService
     /// time only; replay returns <c>null</c>.
     /// </summary>
     Task<TwoFactorPendingTicket?> ConsumeAsync(string token, CancellationToken ct = default);
+
+    /// <summary>
+    /// Binds a validated cross-origin <paramref name="returnOrigin"/> and <paramref name="returnPath"/>
+    /// onto an active federated SSO pending ticket so post-MFA verification cannot pivot origins.
+    /// </summary>
+    Task BindReturnContextAsync(
+        string token,
+        string? returnOrigin,
+        string? returnPath,
+        CancellationToken ct = default
+    ) => Task.CompletedTask;
 }

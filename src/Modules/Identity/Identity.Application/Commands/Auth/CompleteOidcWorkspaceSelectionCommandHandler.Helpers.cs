@@ -1,5 +1,6 @@
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using AdminEntity = Identity.Domain.Entities.Admin;
 
 namespace Identity.Application.Commands.Auth;
@@ -36,30 +37,19 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
         return domainRecord is not null && domainRecord.TenantId == chosen.TenantId.Value;
     }
 
-    private async Task<IssuedHandoffHandle?> TryCreateHandoffAsync(
+    private async Task<string?> ResolveValidatedReturnOriginForChosenAsync(
         AdminEntity chosen,
         SsoTempLoginData loginData,
-        OidcAuthResult baseResult,
-        string protocol,
-        string sanitizedPath,
         CancellationToken ct
     )
     {
-        // Hybrid-2FA MUST complete centrally on auth.scripe.org BEFORE minting a final handoff
-        // ticket back to a verified custom domain or cross-origin workspace (#227/#228).
-        if (
-            baseResult.Requires2FA
-            || _federationOptions?.Value.IsUnifiedHandoffActive != true
-            || _handoffStore is null
-            || string.IsNullOrWhiteSpace(loginData.ReturnOrigin)
-        )
-        {
+        if (string.IsNullOrWhiteSpace(loginData.ReturnOrigin))
             return null;
-        }
 
         if (
             !Uri.TryCreate(loginData.ReturnOrigin.Trim(), UriKind.Absolute, out var originUri)
             || !string.IsNullOrEmpty(originUri.UserInfo)
+            || (originUri.Scheme != Uri.UriSchemeHttps && originUri.Scheme != Uri.UriSchemeHttp)
         )
         {
             return null;
@@ -81,7 +71,27 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             _tenantDomainRepository,
             ct
         );
-        if (ownershipError is not null)
+        return ownershipError is null ? normalizedOrigin : null;
+    }
+
+    private async Task<IssuedHandoffHandle?> TryCreateHandoffAsync(
+        AdminEntity chosen,
+        SsoTempLoginData loginData,
+        OidcAuthResult baseResult,
+        string protocol,
+        string? validatedReturnOrigin,
+        string sanitizedPath,
+        CancellationToken ct
+    )
+    {
+        // Hybrid-2FA MUST complete centrally on auth.scripe.org BEFORE minting a final handoff
+        // ticket back to a verified custom domain or cross-origin workspace (#227/#228).
+        if (
+            baseResult.Requires2FA
+            || _federationOptions?.Value.IsUnifiedHandoffActive != true
+            || _handoffStore is null
+            || string.IsNullOrWhiteSpace(validatedReturnOrigin)
+        )
         {
             return null;
         }
@@ -92,7 +102,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
                 State = ExternalAuthTokenHash.NewToken(),
                 Protocol = protocol,
                 Purpose = ExternalAuthPurposes.Login,
-                ReturnOrigin = normalizedOrigin,
+                ReturnOrigin = validatedReturnOrigin,
                 ReturnPath = sanitizedPath,
                 TargetTenantId = chosen.TenantId,
                 TargetTenantCode = chosen.Tenant?.Code ?? loginData.TargetTenantCode,
@@ -115,6 +125,60 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             },
             ct
         );
+    }
+
+    private async Task<OidcAuthResult> FinalizeWorkspaceSelectionResultAsync(
+        AdminEntity chosen,
+        SsoTempLoginData loginData,
+        OidcAuthResult baseResult,
+        string protocol,
+        CancellationToken ct
+    )
+    {
+        var sanitizedPath = ReturnPathSanitizer.Sanitize(loginData.ReturnPath);
+        var safeReturnOrigin = await ResolveValidatedReturnOriginForChosenAsync(
+            chosen,
+            loginData,
+            ct
+        );
+        if (
+            baseResult.Requires2FA
+            && !string.IsNullOrWhiteSpace(baseResult.TwoFactorPendingToken)
+            && !string.IsNullOrWhiteSpace(safeReturnOrigin)
+            && _twoFactorTickets is not null
+        )
+        {
+            await _twoFactorTickets.BindReturnContextAsync(
+                baseResult.TwoFactorPendingToken,
+                safeReturnOrigin,
+                sanitizedPath,
+                ct
+            );
+        }
+
+        var issuedHandoff = await TryCreateHandoffAsync(
+            chosen,
+            loginData,
+            baseResult,
+            protocol,
+            safeReturnOrigin,
+            sanitizedPath,
+            ct
+        );
+
+        return baseResult with
+        {
+            AccessToken = issuedHandoff is not null ? string.Empty : baseResult.AccessToken,
+            RefreshToken = issuedHandoff is not null ? string.Empty : baseResult.RefreshToken,
+            ProviderKey = loginData.ProviderKey,
+            IdentityProviderId = loginData.ProviderId,
+            ReturnOrigin = safeReturnOrigin,
+            ReturnPath = sanitizedPath,
+            TargetTenantId = chosen.TenantId,
+            TargetTenantCode = chosen.Tenant?.Code ?? loginData.TargetTenantCode,
+            HandoffCode = issuedHandoff?.Code,
+            HandoffState = issuedHandoff?.State,
+        };
     }
 
     private sealed class RedeemedMarker

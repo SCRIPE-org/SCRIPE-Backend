@@ -98,6 +98,22 @@ public sealed partial class VerifyUser2FACommandHandler
     {
         var pendingToken = request.TwoFactorPendingToken;
         var isPendingPath = !string.IsNullOrWhiteSpace(pendingToken);
+        if (
+            !isPendingPath
+            && (
+                !string.IsNullOrWhiteSpace(request.ReturnOrigin)
+                || !string.IsNullOrWhiteSpace(request.ReturnPath)
+            )
+        )
+        {
+            return Result.Failure<TokenResponse>(
+                Error.Forbidden(
+                    "HANDOFF_REQUIRES_PENDING_TICKET",
+                    "Cross-origin post-MFA handoff requires a pending external authentication ticket."
+                )
+            );
+        }
+
         TwoFactorPendingTicket? ticket = null;
         Identity.Domain.Entities.User? user;
 
@@ -169,7 +185,13 @@ public sealed partial class VerifyUser2FACommandHandler
         if (eligibilityError is not null)
             return Result.Failure<TokenResponse>(eligibilityError);
 
-        var handoffOriginResult = await ValidateHandoffOriginAsync(request, isPendingPath, user, ct);
+        var handoffOriginResult = await ValidateHandoffOriginAsync(
+            request,
+            isPendingPath,
+            ticket,
+            user,
+            ct
+        );
         if (handoffOriginResult.IsFailure)
             return handoffOriginResult.Error;
         var handoffOrigin = handoffOriginResult.Value;

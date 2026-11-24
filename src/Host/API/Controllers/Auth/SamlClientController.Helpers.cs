@@ -116,6 +116,21 @@ public sealed partial class SamlClientController
         var needsContinuation =
             !isLink && (result.RequiresWorkspaceSelection || result.Requires2FA);
 
+        var pendingExternalLink =
+            isLink
+            && result.DeferExternalLinkCommit
+            && result.ExpectedLinkAdminId.HasValue
+            && result.RawIdentityProviderId.HasValue
+                ? new ExternalAuthPendingLinkData(
+                    result.ExpectedLinkAdminId.Value,
+                    result.RawIdentityProviderId.Value,
+                    result.ProviderName ?? string.Empty,
+                    result.ProviderKey ?? string.Empty,
+                    result.Email,
+                    result.DisplayName
+                )
+                : null;
+
         var handoff = await _handoffStore!.CreateAsync(
             new ExternalAuthHandoffTicket
             {
@@ -130,6 +145,7 @@ public sealed partial class SamlClientController
                 PrincipalType = string.IsNullOrWhiteSpace(result.Type) ? "admin" : result.Type,
                 ExpectedLinkAdminId = isLink ? ticket.LinkAdminId : null,
                 Linked = isLink,
+                PendingExternalLink = pendingExternalLink,
                 ProviderName = result.ProviderName,
                 Email = result.Email,
                 ProviderKey = result.ProviderKey,

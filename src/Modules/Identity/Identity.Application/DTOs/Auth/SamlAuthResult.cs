@@ -31,5 +31,8 @@ public sealed record SamlAuthResult(
     string? ReturnPath = null,
     Guid? TargetTenantId = null,
     string? TargetTenantCode = null,
-    Guid? ExpectedLinkAdminId = null
+    Guid? ExpectedLinkAdminId = null,
+    bool DeferExternalLinkCommit = false,
+    Guid? RawIdentityProviderId = null,
+    string? DisplayName = null
 );

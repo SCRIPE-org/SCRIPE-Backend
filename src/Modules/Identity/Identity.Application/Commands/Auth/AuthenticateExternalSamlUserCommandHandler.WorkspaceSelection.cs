@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Core.Application.Common;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using AdminEntity = Identity.Domain.Entities.Admin;
 using IdentityProviderEntity = Identity.Domain.Entities.IdentityProvider;
 
@@ -89,20 +90,20 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         );
     }
 
-    private static List<AdminEntity> FilterActiveWorkspaceAdmins(
+    private Task<List<AdminEntity>> FilterAllowedWorkspaceAdminsAsync(
         IEnumerable<AdminEntity> admins,
-        Guid? targetTenantId
+        Guid? providerTenantId,
+        string? providerSlug,
+        Guid? targetTenantId,
+        CancellationToken ct
     ) =>
-        admins
-            .Where(a =>
-                a.IsActive
-                && a.IsAccountActivated
-                && !a.IsDeleted
-                && (!targetTenantId.HasValue || a.TenantId == targetTenantId.Value)
-                && (
-                    a.Tenant is null
-                    || (a.Tenant.IsActive && !a.Tenant.IsSuspended && !a.Tenant.IsDeleted)
-                )
-            )
-            .ToList();
+        ExternalProviderTenantPolicy.FilterAllowedAdminsAsync(
+            admins,
+            providerTenantId,
+            targetTenantId,
+            _tenantRepository,
+            ct,
+            providerSlug,
+            _idpRepository
+        );
 }

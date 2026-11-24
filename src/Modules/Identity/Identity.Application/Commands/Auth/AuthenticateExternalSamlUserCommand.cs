@@ -25,6 +25,7 @@ namespace Identity.Application.Commands.Auth;
 /// <param name="ReturnOrigin">Optional validated return origin captured at initiation.</param>
 /// <param name="ReturnPath">Optional sanitized relative return path captured at initiation.</param>
 /// <param name="TargetTenantCode">Optional target tenant code captured at initiation.</param>
+/// <param name="DeferLinkCommit">When true, anonymous SAML ACS validation defers writing <c>ExternalLogins</c> until authenticated handoff redemption.</param>
 public sealed record AuthenticateExternalSamlUserCommand(
     Guid ProviderId,
     string Subject,
@@ -39,7 +40,8 @@ public sealed record AuthenticateExternalSamlUserCommand(
     Guid? TargetTenantId = null,
     string? ReturnOrigin = null,
     string? ReturnPath = null,
-    string? TargetTenantCode = null
+    string? TargetTenantCode = null,
+    bool DeferLinkCommit = false
 ) : ICommand<SamlAuthResult>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse
 {
     /// <summary>Gets the idempotency key for this request.</summary>
