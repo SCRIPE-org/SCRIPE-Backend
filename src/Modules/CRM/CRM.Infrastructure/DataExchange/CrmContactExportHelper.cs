@@ -1,6 +1,9 @@
 using System.Runtime.CompilerServices;
+using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.DataExchange;
+using CRM.Application.Abstractions;
+using CRM.Domain.Enums;
 using CRM.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,9 +18,19 @@ internal static partial class CrmContactExportHelper
         CRMDbContext db,
         ICrmPartyReadService partyReadService,
         DataExchangeExportQuery query,
+        ICurrentUser? currentUser = null,
+        ICrmRecordVisibilityPolicy? visibilityPolicy = null,
         [EnumeratorCancellation] CancellationToken ct = default
     )
     {
+        query = query with
+        {
+            RestrictedFields = CrmExportVisibilityHelper.ExpandRestrictedFields(
+                query.RestrictedFields,
+                CrmExportVisibilityHelper.ContactAliases
+            ),
+        };
+
         var selected = CrmDataExchangeHelpers.NormalizeSelectedColumns(query.SelectedColumns);
         var needle = string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim();
         var canSearchNameEn = !query.RestrictedFields.Contains("FullNameEn");
@@ -30,9 +43,19 @@ internal static partial class CrmContactExportHelper
         var canSearchDept = !query.RestrictedFields.Contains("DepartmentName");
         var canSearchNotes = !query.RestrictedFields.Contains("CommercialNotes");
 
-        var baseQuery = db
-            .ContactPartyRefs.AsNoTracking()
-            .Where(x => !x.IsDeleted && x.TenantId == query.TenantId);
+        var scopedQuery = await CrmExportVisibilityHelper.TryApplyRecordVisibilityAsync(
+            db.ContactPartyRefs.AsNoTracking()
+                .Where(x => !x.IsDeleted && x.TenantId == query.TenantId),
+            query.TenantId,
+            CrmGrantEntityType.Contact,
+            currentUser,
+            visibilityPolicy,
+            ct
+        );
+        if (scopedQuery is null)
+            yield break;
+
+        var baseQuery = scopedQuery;
         var useInMemoryFallbackSearch = false;
 
         if (needle is not null)

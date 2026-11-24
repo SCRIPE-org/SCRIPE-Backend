@@ -3,6 +3,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
+using Core.Application.Localization;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
@@ -45,6 +46,22 @@ public sealed class ExportSubscriptionsQueryHandler
         CancellationToken ct
     )
     {
+        if (!_currentUser.IsAuthenticated)
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "Authentication is required.");
+
+        if (
+            _currentUser.ClaimTenantId.HasValue
+            || _currentUser.EffectiveTenantId.HasValue
+            || _currentUser.IsMembershipContext
+            || (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("subscriptions.view"))
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Exporting all tenant subscriptions requires a platform-scoped administrator context."
+            );
+        }
+
         var format = (request.Format ?? "excel").ToLowerInvariant();
         if (format is not ("csv" or "excel" or "pdf"))
             return Result.Failure<ExportResult>(
@@ -265,7 +282,7 @@ public sealed class ExportSubscriptionsQueryHandler
             FilterStatus = request.StatusFilter,
             FilterType = request.TypeFilter,
             FilterEdition = request.EditionFilter,
-            DisplayCurrency = request.DisplayCurrency,
+            DisplayCurrency = displayCurrency?.ToString() ?? "USD",
             FilterDateFrom = request.DateFrom,
             FilterDateTo = request.DateTo,
             FilterExpiringInDays = request.ExpiringInDays,

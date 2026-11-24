@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Core.Application.DataExchange;
+using CRM.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructure.DataExchange;
@@ -15,10 +16,28 @@ public sealed partial class CrmOpportunityDataExchangeProvider
         [EnumeratorCancellation] CancellationToken ct = default
     )
     {
+        query = query with
+        {
+            RestrictedFields = CrmExportVisibilityHelper.ExpandRestrictedFields(
+                query.RestrictedFields,
+                CrmExportVisibilityHelper.OpportunityAliases
+            ),
+        };
+
         var selected = CrmDataExchangeHelpers.NormalizeSelectedColumns(query.SelectedColumns);
-        var q = db
-            .Opportunities.AsNoTracking()
-            .Where(x => !x.IsDeleted && x.TenantId == query.TenantId);
+        var scopedQuery = await CrmExportVisibilityHelper.TryApplyRecordVisibilityAsync(
+            db.Opportunities.AsNoTracking()
+                .Where(x => !x.IsDeleted && x.TenantId == query.TenantId),
+            query.TenantId,
+            CrmGrantEntityType.Opportunity,
+            currentUser,
+            visibilityPolicy,
+            ct
+        );
+        if (scopedQuery is null)
+            yield break;
+
+        var q = scopedQuery;
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var s = query.Search.Trim();

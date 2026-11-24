@@ -109,7 +109,8 @@ public sealed partial class UpdateOpportunityCommandHandler
         CrmPipelineStage? currentStage,
         UpdateOpportunityCommand request,
         Guid? newAccountId,
-        Guid? newPartyId
+        Guid? newPartyId,
+        bool isTargetCloseDateRestricted = false
     )
     {
         if (currentStage is null)
@@ -197,6 +198,7 @@ public sealed partial class UpdateOpportunityCommandHandler
 
         if (
             lockedSet.Contains("title")
+            && request.Title is not null
             && !string.Equals(request.Title.Trim(), opportunity.Title, StringComparison.Ordinal)
         )
         {
@@ -208,7 +210,8 @@ public sealed partial class UpdateOpportunityCommandHandler
 
         if (
             lockedSet.Contains("estimatedAmount")
-            && request.EstimatedAmount != opportunity.EstimatedAmount
+            && request.EstimatedAmount.HasValue
+            && request.EstimatedAmount.Value != opportunity.EstimatedAmount
         )
         {
             return Error.Forbidden(
@@ -219,6 +222,7 @@ public sealed partial class UpdateOpportunityCommandHandler
 
         if (
             lockedSet.Contains("currencyCode")
+            && request.CurrencyCode is not null
             && !string.Equals(
                 request.CurrencyCode.Trim(),
                 opportunity.CurrencyCode,
@@ -234,6 +238,7 @@ public sealed partial class UpdateOpportunityCommandHandler
 
         if (
             lockedSet.Contains("targetCloseDate")
+            && !isTargetCloseDateRestricted
             && request.TargetCloseDate != opportunity.TargetCloseDate
         )
         {
@@ -243,7 +248,11 @@ public sealed partial class UpdateOpportunityCommandHandler
             );
         }
 
-        if (lockedSet.Contains("dealKind") && request.DealKind != opportunity.DealKind)
+        if (
+            lockedSet.Contains("dealKind")
+            && request.DealKind.HasValue
+            && request.DealKind.Value != opportunity.DealKind
+        )
         {
             return Error.Forbidden(
                 "CRM_STAGE_FIELD_LOCKED",
@@ -275,11 +284,11 @@ public sealed partial class UpdateOpportunityCommandHandler
         var canonical = new
         {
             request.OpportunityId,
-            Title = request.Title.Trim(),
+            Title = request.Title?.Trim(),
             request.EstimatedAmount,
-            CurrencyCode = request.CurrencyCode.Trim().ToUpperInvariant(),
+            CurrencyCode = request.CurrencyCode?.Trim().ToUpperInvariant(),
             request.TargetCloseDate,
-            DealKind = request.DealKind.ToString(),
+            DealKind = request.DealKind?.ToString(),
             request.AccountId,
             request.PartyId,
         };

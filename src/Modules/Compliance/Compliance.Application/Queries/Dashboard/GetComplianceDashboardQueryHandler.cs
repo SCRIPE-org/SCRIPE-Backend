@@ -3,6 +3,7 @@ using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 
 namespace Compliance.Application.Queries.Dashboard;
 
@@ -15,7 +16,8 @@ public sealed class GetComplianceDashboardQueryHandler(
     IConsentSnapshotRepository snapshotRepo,
     IRegulationProfileRepository regulationRepo,
     IIdEncryptionService enc,
-    ITenantInfoResolver tenantInfoResolver
+    ITenantInfoResolver tenantInfoResolver,
+    ICurrentUser? currentUser = null
 ) : IRequestHandler<GetComplianceDashboardQuery, Result<ComplianceDashboardResponse>>
 {
     public async Task<Result<ComplianceDashboardResponse>> Handle(
@@ -23,10 +25,53 @@ public sealed class GetComplianceDashboardQueryHandler(
         CancellationToken ct
     )
     {
+        if (currentUser is null || !currentUser.IsAuthenticated)
+        {
+            return Result.Failure<ComplianceDashboardResponse>(
+                Error.Unauthorized(ErrorCodes.NotAuthenticated, "Authentication is required.")
+            );
+        }
+
+        if (
+            !currentUser.IsSystemProtectedAdmin
+            && !currentUser.HasPermission("compliance_dashboard.view")
+        )
+        {
+            return Result.Failure<ComplianceDashboardResponse>(
+                Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    "Missing required permission: compliance_dashboard.view."
+                )
+            );
+        }
+
+        var isPlatformCaller =
+            !currentUser.ClaimTenantId.HasValue
+            && !currentUser.EffectiveTenantId.HasValue
+            && !currentUser.IsMembershipContext
+            && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
+
+        var callerTenantId =
+            currentUser.EffectiveTenantId
+            ?? currentUser.ClaimTenantId
+            ?? currentUser.TenantId
+            ?? Guid.Empty;
+        if (!isPlatformCaller && request.TenantId.HasValue && request.TenantId.Value != callerTenantId)
+        {
+            return Result.Failure<ComplianceDashboardResponse>(
+                Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    "Cross-tenant compliance dashboard access requires platform administrator access."
+                )
+            );
+        }
+
+        var scopedTenantId = isPlatformCaller ? request.TenantId : callerTenantId;
+
         // Fetch all active DSRs (not completed/cancelled/rejected)
         var allDsrs = await dsrRepo.FindAsync(
             d =>
-                (!request.TenantId.HasValue || d.TenantId == request.TenantId)
+                (!scopedTenantId.HasValue || d.TenantId == scopedTenantId)
                 && d.Status != DsrStatus.Completed
                 && d.Status != DsrStatus.Cancelled
                 && d.Status != DsrStatus.Rejected,
@@ -40,7 +85,7 @@ public sealed class GetComplianceDashboardQueryHandler(
         var completedDsrs = await dsrRepo.FindAsync(
             d =>
                 d.Status == DsrStatus.Completed
-                && (!request.TenantId.HasValue || d.TenantId == request.TenantId),
+                && (!scopedTenantId.HasValue || d.TenantId == scopedTenantId),
             ct
         );
 
@@ -54,16 +99,16 @@ public sealed class GetComplianceDashboardQueryHandler(
         // Consent analytics — compute opt-in rate and re-consent count
         var consentOptInRate = 0;
         var subjectsRequiringReConsent = 0;
-        if (request.TenantId.HasValue)
+        if (scopedTenantId.HasValue)
         {
-            var optInCounts = await snapshotRepo.GetOptInRatesAsync(request.TenantId.Value, ct);
+            var optInCounts = await snapshotRepo.GetOptInRatesAsync(scopedTenantId.Value, ct);
             var totalOptIns = optInCounts.Values.DefaultIfEmpty(0).Sum();
             var purposeCount = optInCounts.Count;
             consentOptInRate =
                 purposeCount > 0 ? (int)Math.Round((double)totalOptIns / purposeCount) : 0;
 
             var reConsentSubjects = await snapshotRepo.GetSubjectsRequiringReConsentAsync(
-                request.TenantId.Value,
+                scopedTenantId.Value,
                 ct
             );
             subjectsRequiringReConsent = reConsentSubjects.Count;

@@ -1620,6 +1620,164 @@ public sealed class EnterpriseSecurityAndQuotaTests
         }
     }
 
+    [Fact]
+    public async Task DownloadArtifactAsync_EnforcesFlsAliasExpansion_AndIgnoresImportOnlyAliasRestrictions()
+    {
+        var tenantId = Guid.NewGuid();
+        var user = new ConfigurableCurrentUser(tenantId);
+        await using var dtDb = CreateDataTransferDb(tenantId, user);
+        var provider = new AliasedFlsArtifactProvider();
+
+        var flsResolver = Substitute.For<IRestrictedFieldsResolver>();
+        var restrictedFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        flsResolver
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+                Task.FromResult(
+                    new HashSet<string>(restrictedFields, StringComparer.OrdinalIgnoreCase)
+                )
+            );
+
+        var (orchestrator, _, blobStorage) = BuildOrchestrator(
+            tenantId,
+            user,
+            dtDb,
+            [provider],
+            restrictedFieldsResolver: flsResolver
+        );
+
+        var exportBlobKey = $"export/{tenantId:N}/{Guid.NewGuid():N}.xlsx";
+        await using (var dummy = new MemoryStream([1, 2, 3]))
+            await blobStorage.UploadAsync("data-transfer", exportBlobKey, dummy);
+
+        var unrestrictedCreator = new DataTransferActorSnapshot(
+            UserId: Guid.NewGuid(),
+            Username: "creator",
+            IsAdmin: true,
+            IsSuperAdmin: false,
+            IsSystemProtectedAdmin: false,
+            ClaimTenantId: tenantId,
+            ContextTenantId: tenantId,
+            TenantHierarchyPath: null,
+            IncludeChildTenants: false,
+            IpAddress: null,
+            UserAgent: null,
+            Roles: [],
+            Permissions: new HashSet<string>(
+                ["datatransfer.jobs.view", "crm.opportunities.view", "crm.opportunities.export"],
+                StringComparer.OrdinalIgnoreCase
+            ),
+            IsMembershipContext: false,
+            RestrictedFields: new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase),
+            PermissionScopes: new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
+            CanViewSensitiveCustomFields: false
+        );
+
+        var selectedExportJob = new DataTransferJob
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Kind = DataTransferJobKind.Export,
+            EntityKey = AliasedFlsArtifactProvider.Key,
+            FileFormat = "xlsx",
+            Status = DataTransferJobStatus.Completed,
+            ExportBlobKey = exportBlobKey,
+            ExpiresAtUtc = DateTime.UtcNow.AddHours(24),
+            MappingJson = System.Text.Json.JsonSerializer.Serialize(
+                new DataExchangeExportRequestDto(
+                    AliasedFlsArtifactProvider.Key,
+                    "xlsx",
+                    SelectedColumns: ["ExpectedCloseDate"]
+                ),
+                new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
+            ),
+            ActorSnapshotJson = System.Text.Json.JsonSerializer.Serialize(
+                unrestrictedCreator,
+                new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
+            ),
+        };
+
+        var fullExportJob = new DataTransferJob
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Kind = DataTransferJobKind.Export,
+            EntityKey = AliasedFlsArtifactProvider.Key,
+            FileFormat = "xlsx",
+            Status = DataTransferJobStatus.Completed,
+            ExportBlobKey = exportBlobKey,
+            ExpiresAtUtc = DateTime.UtcNow.AddHours(24),
+            ActorSnapshotJson = System.Text.Json.JsonSerializer.Serialize(
+                unrestrictedCreator,
+                new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
+            ),
+        };
+
+        var creatorRestrictedByOtherAlias = unrestrictedCreator with
+        {
+            RestrictedFields = new Dictionary<string, List<string>>(
+                StringComparer.OrdinalIgnoreCase
+            )
+            {
+                ["crm.opportunities"] = ["target_close_date"],
+            },
+        };
+        var creatorRedactedJob = new DataTransferJob
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Kind = DataTransferJobKind.Export,
+            EntityKey = AliasedFlsArtifactProvider.Key,
+            FileFormat = "xlsx",
+            Status = DataTransferJobStatus.Completed,
+            ExportBlobKey = exportBlobKey,
+            ExpiresAtUtc = DateTime.UtcNow.AddHours(24),
+            MappingJson = selectedExportJob.MappingJson,
+            ActorSnapshotJson = System.Text.Json.JsonSerializer.Serialize(
+                creatorRestrictedByOtherAlias,
+                new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
+            ),
+        };
+
+        dtDb.Jobs.AddRange(selectedExportJob, fullExportJob, creatorRedactedJob);
+        await dtDb.SaveChangesAsync();
+
+        user.SetPermissions(
+            ["datatransfer.jobs.view", "crm.opportunities.view", "crm.opportunities.export"]
+        );
+
+        // 1. Caller restricted on FLS alias "targetCloseDate" MUST be blocked from downloading
+        //    an artifact whose SelectedColumns explicitly contains canonical key "ExpectedCloseDate".
+        restrictedFields.Clear();
+        restrictedFields.Add("targetCloseDate");
+        var aliasBypassAttempt = await orchestrator.DownloadArtifactAsync(
+            selectedExportJob.Id,
+            "export"
+        );
+        aliasBypassAttempt.IsFailure.Should().BeTrue();
+        aliasBypassAttempt.Error!.Code.Should().Be("DataTransfer.Forbidden");
+
+        // 2. When the creator ALSO had a different alias ("target_close_date") of the same column
+        //    restricted, symmetric expansion proves the restricted column was excluded at export time.
+        var symmetricCreatorRes = await orchestrator.DownloadArtifactAsync(
+            creatorRedactedJob.Id,
+            "export"
+        );
+        symmetricCreatorRes.IsSuccess.Should().BeTrue();
+        await symmetricCreatorRes.Value.Content.DisposeAsync();
+
+        // 3. Restricting only an alias ("import_secret_alias") of an ImportOnly column MUST NOT
+        //    falsely block downloading an unrestricted full-column export artifact.
+        restrictedFields.Clear();
+        restrictedFields.Add("import_secret_alias");
+        var importOnlyAliasRes = await orchestrator.DownloadArtifactAsync(
+            fullExportJob.Id,
+            "export"
+        );
+        importOnlyAliasRes.IsSuccess.Should().BeTrue();
+        await importOnlyAliasRes.Value.Content.DisposeAsync();
+    }
+
     // ═══════════════════════════════════════════════════════════════════════════
     // SHARED TEST HARNESSES & HELPERS
     // ═══════════════════════════════════════════════════════════════════════════
@@ -1771,7 +1929,8 @@ public sealed class EnterpriseSecurityAndQuotaTests
         IQuotaCounterService? quotaCounter = null,
         ICustomFieldBatchDataExchangeBridge? customFieldBridge = null,
         IDataTransferCancellationRegistry? cancellationRegistry = null,
-        IEnumerable<EntityTypeItem>? registeredEntityTypes = null
+        IEnumerable<EntityTypeItem>? registeredEntityTypes = null,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         var featureChecker = Substitute.For<IFeatureChecker>();
@@ -1807,10 +1966,17 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 ));
         }
 
-        var flsResolver = Substitute.For<IRestrictedFieldsResolver>();
-        flsResolver
-            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
+        var flsResolver = restrictedFieldsResolver ?? Substitute.For<IRestrictedFieldsResolver>();
+        if (restrictedFieldsResolver is null)
+        {
+            flsResolver
+                .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+                .Returns(_ =>
+                    Task.FromResult(
+                        new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                    )
+                );
+        }
 
         var entityTypeRegistry = Substitute.For<IEntityTypeRegistry>();
         entityTypeRegistry.IsRegistered(Arg.Any<string>()).Returns(false);
@@ -2462,8 +2628,48 @@ public sealed class EnterpriseSecurityAndQuotaTests
         public bool IncludeChildTenants => false;
         public Guid? ContextTenantId => null;
         public Guid? EffectiveTenantId => _tenantId;
+        private static readonly string[] AllTestPermissions =
+        [
+            "crm.leads.view",
+            "crm.leads.import",
+            "crm.leads.create",
+            "crm.leads.update",
+            "crm.leads.export",
+            "crm.opportunities.view",
+            "crm.opportunities.import",
+            "crm.opportunities.create",
+            "crm.opportunities.update",
+            "crm.opportunities.export",
+            "crm.accounts.view",
+            "crm.accounts.import",
+            "crm.accounts.create",
+            "crm.accounts.update",
+            "crm.accounts.export",
+            "crm.contacts.view",
+            "crm.contacts.import",
+            "crm.contacts.create",
+            "crm.contacts.update",
+            "crm.contacts.export",
+            "crm.activities.view",
+            "crm.activities.import",
+            "crm.activities.create",
+            "crm.activities.update",
+            "crm.activities.export",
+            "test.view",
+            "test.import",
+            "test.create",
+            "test.update",
+            "test.export",
+            "datatransfer.jobs.view",
+            "datatransfer.jobs.manage",
+            "datatransfer.migrations.execute",
+            "datatransfer.presets.view",
+            "datatransfer.presets.manage",
+        ];
+
         public IEnumerable<string> Roles => _allPermissions ? ["Admin"] : [];
-        public IEnumerable<string> Permissions => _permissions;
+        public IEnumerable<string> Permissions =>
+            _allPermissions ? AllTestPermissions : _permissions;
         public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
             new Dictionary<string, List<string>>();
         public IReadOnlyDictionary<string, string> PermissionScopes { get; } =
@@ -2639,6 +2845,77 @@ public sealed class EnterpriseSecurityAndQuotaTests
                             "Full Name",
                             "الاسم",
                             DataExchangeColumnType.String
+                        ),
+                    ]
+                )
+            );
+
+        public ValueTask<IReadOnlyList<DataExchangeRowValidationError>> ValidateRowAsync(
+            DataExchangeRowPayload row,
+            DataExchangeExecutionContext context
+        ) => ValueTask.FromResult<IReadOnlyList<DataExchangeRowValidationError>>([]);
+
+        public ValueTask<DataExchangeChunkResult> ExecuteChunkAsync(
+            IReadOnlyList<DataExchangeRowPayload> rows,
+            DataExchangeExecutionContext context
+        ) => ValueTask.FromResult(new DataExchangeChunkResult([], 0));
+
+        public async IAsyncEnumerable<IReadOnlyDictionary<string, string?>> ExportRowsAsync(
+            DataExchangeExportQuery query,
+            [EnumeratorCancellation] CancellationToken ct = default
+        )
+        {
+            await Task.CompletedTask;
+            yield break;
+        }
+    }
+
+    private sealed class AliasedFlsArtifactProvider : IEntityDataExchangeProvider
+    {
+        public const string Key = "crm.opportunity";
+        public string EntityKey => Key;
+
+        public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(
+            Guid tenantId,
+            CancellationToken ct = default
+        ) =>
+            ValueTask.FromResult(
+                new DataExchangeEntityDescriptor(
+                    EntityKey: Key,
+                    OwningModule: "CRM",
+                    DisplayNameEn: "Opportunity",
+                    DisplayNameAr: "فرصة",
+                    DescriptionEn: "CRM Opportunity",
+                    DescriptionAr: "فرصة",
+                    RequiredFeatureKey: "CRM.Enabled",
+                    ModuleImportFeatureKey: "CRM.BulkImport",
+                    RequiredImportPermission: "crm.opportunities.import",
+                    RequiredExportPermission: "crm.opportunities.export",
+                    RequiredCreatePermission: "crm.opportunities.create",
+                    RequiredUpdatePermission: "crm.opportunities.update",
+                    RequiredViewPermission: "crm.opportunities.view",
+                    QuotaResourceType: null,
+                    SupportsBulkAutoCreateLookup: false,
+                    SupportsIdentityOnboardingModes: false,
+                    SupportedModes: [DataExchangeImportMode.Insert],
+                    ParentEntityKeys: [],
+                    Columns:
+                    [
+                        new DataExchangeColumnDescriptor(
+                            "ExpectedCloseDate",
+                            "Expected Close Date",
+                            "تاريخ الإغلاق المتوقع",
+                            DataExchangeColumnType.Date,
+                            Direction: DataExchangeFieldDirection.Both,
+                            Aliases: ["targetCloseDate", "target_close_date", "close_date"]
+                        ),
+                        new DataExchangeColumnDescriptor(
+                            "ImportSecret",
+                            "Import Secret",
+                            "سر الاستيراد",
+                            DataExchangeColumnType.String,
+                            Direction: DataExchangeFieldDirection.ImportOnly,
+                            Aliases: ["import_secret_alias"]
                         ),
                     ]
                 )

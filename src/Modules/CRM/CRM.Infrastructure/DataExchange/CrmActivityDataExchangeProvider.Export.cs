@@ -20,10 +20,28 @@ public sealed partial class CrmActivityDataExchangeProvider
         )
             yield break;
 
+        query = query with
+        {
+            RestrictedFields = CrmExportVisibilityHelper.ExpandRestrictedFields(
+                query.RestrictedFields,
+                CrmExportVisibilityHelper.ActivityAliases
+            ),
+        };
+
         var selected = CrmDataExchangeHelpers.NormalizeSelectedColumns(query.SelectedColumns);
-        var q = db
-            .SalesActivities.AsNoTracking()
-            .Where(x => !x.IsDeleted && x.TenantId == query.TenantId);
+        var scopedQuery = await CrmExportVisibilityHelper.TryApplyActivityVisibilityAsync(
+            db,
+            db.SalesActivities.AsNoTracking()
+                .Where(x => !x.IsDeleted && x.TenantId == query.TenantId),
+            query.TenantId,
+            currentUser,
+            visibilityPolicy,
+            ct
+        );
+        if (scopedQuery is null)
+            yield break;
+
+        var q = scopedQuery;
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var s = query.Search.Trim();

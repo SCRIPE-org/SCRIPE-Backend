@@ -155,6 +155,63 @@ public sealed partial class DataExchangeOrchestrator
                 ? om
                 : DataExchangeIdentityOnboardingMode.StagedPendingInvite;
 
+            if (!await IsFeatureEnabledAsync(tenantId, "DataTransfer.Access", ct))
+            {
+                await FailImportGateAsync(
+                    job,
+                    leaseSpecs,
+                    leaseTracker,
+                    "Data Transfer feature is disabled for this tenant."
+                );
+                leasesReconciled = true;
+                return (BuildJobResult(job, 0), null);
+            }
+
+            if (!await IsFeatureEnabledAsync(tenantId, "DataTransfer.Import", ct))
+            {
+                await FailImportGateAsync(
+                    job,
+                    leaseSpecs,
+                    leaseTracker,
+                    "Import Studio feature is disabled for this tenant."
+                );
+                leasesReconciled = true;
+                return (BuildJobResult(job, 0), null);
+            }
+
+            if (job.IsMultiSheet || sheetSpecs.Count > 1)
+            {
+                if (
+                    !await IsFeatureEnabledAsync(
+                        tenantId,
+                        "DataTransfer.MultiSheetMigration",
+                        ct
+                    )
+                )
+                {
+                    await FailImportGateAsync(
+                        job,
+                        leaseSpecs,
+                        leaseTracker,
+                        "Multi-sheet migration feature is disabled for this tenant."
+                    );
+                    leasesReconciled = true;
+                    return (BuildJobResult(job, 0), null);
+                }
+
+                if (!HasPerm("datatransfer.migrations.execute"))
+                {
+                    await FailImportGateAsync(
+                        job,
+                        leaseSpecs,
+                        leaseTracker,
+                        "Actor lacks required permission 'datatransfer.migrations.execute'."
+                    );
+                    leasesReconciled = true;
+                    return (BuildJobResult(job, 0), null);
+                }
+            }
+
             var descriptors = new Dictionary<string, DataExchangeEntityDescriptor>(
                 StringComparer.OrdinalIgnoreCase
             );
@@ -166,21 +223,13 @@ public sealed partial class DataExchangeOrchestrator
                 var providerResult = ResolveProviderResult(spec.EntityKey);
                 if (providerResult.IsFailure)
                 {
-                    await SaveFailedJobSafeAsync(
+                    await FailImportGateAsync(
                         job,
-                        providerResult.Error.Message,
-                        CancellationToken.None
-                    );
-                    await ReconcileJobLeasesAsync(
                         leaseSpecs,
-                        job,
-                        state: null,
-                        useZeroConfirmedCount: true,
-                        CancellationToken.None
+                        leaseTracker,
+                        providerResult.Error.Message
                     );
                     leasesReconciled = true;
-                    if (leaseTracker is not null)
-                        leaseTracker.Reconciled = true;
                     return (BuildJobResult(job, 0), null);
                 }
 
@@ -190,6 +239,67 @@ public sealed partial class DataExchangeOrchestrator
                     providerResult.Value,
                     ct
                 );
+
+                if (
+                    !string.IsNullOrWhiteSpace(desc.RequiredFeatureKey)
+                    && !await IsFeatureEnabledAsync(tenantId, desc.RequiredFeatureKey, ct)
+                )
+                {
+                    await FailImportGateAsync(
+                        job,
+                        leaseSpecs,
+                        leaseTracker,
+                        $"Feature '{desc.RequiredFeatureKey}' is disabled for this tenant."
+                    );
+                    leasesReconciled = true;
+                    return (BuildJobResult(job, 0), null);
+                }
+
+                if (
+                    !string.IsNullOrWhiteSpace(desc.ModuleImportFeatureKey)
+                    && !await IsFeatureEnabledAsync(tenantId, desc.ModuleImportFeatureKey, ct)
+                )
+                {
+                    await FailImportGateAsync(
+                        job,
+                        leaseSpecs,
+                        leaseTracker,
+                        $"Module import feature '{desc.ModuleImportFeatureKey}' is disabled for this tenant."
+                    );
+                    leasesReconciled = true;
+                    return (BuildJobResult(job, 0), null);
+                }
+
+                var hasModePerm = spec.Mode switch
+                {
+                    DataExchangeImportMode.Insert => string.IsNullOrWhiteSpace(
+                        desc.RequiredCreatePermission
+                    ) || HasPerm(desc.RequiredCreatePermission),
+                    DataExchangeImportMode.Update => string.IsNullOrWhiteSpace(
+                        desc.RequiredUpdatePermission
+                    ) || HasPerm(desc.RequiredUpdatePermission),
+                    _ => (
+                        string.IsNullOrWhiteSpace(desc.RequiredCreatePermission)
+                        || HasPerm(desc.RequiredCreatePermission)
+                    )
+                        || (
+                            string.IsNullOrWhiteSpace(desc.RequiredUpdatePermission)
+                            || HasPerm(desc.RequiredUpdatePermission)
+                        ),
+                };
+
+                if (!HasPerm(desc.RequiredImportPermission) || !hasModePerm)
+                {
+                    await FailImportGateAsync(
+                        job,
+                        leaseSpecs,
+                        leaseTracker,
+                        $"Actor lacks required import permission for '{desc.EntityKey}'."
+                    );
+                    leasesReconciled = true;
+                    return (BuildJobResult(job, 0), null);
+                }
+
                 descriptors[spec.EntityKey] = desc;
             }
 
@@ -456,6 +566,25 @@ public sealed partial class DataExchangeOrchestrator
                 }
             }
         }
+    }
+
+    private async Task FailImportGateAsync(
+        DataTransferJob job,
+        IReadOnlyList<DataTransferQuotaLeaseSpec> leaseSpecs,
+        LeaseReconciliationTracker? leaseTracker,
+        string reason
+    )
+    {
+        await SaveFailedJobSafeAsync(job, reason, CancellationToken.None);
+        await ReconcileJobLeasesAsync(
+            leaseSpecs,
+            job,
+            state: null,
+            useZeroConfirmedCount: true,
+            CancellationToken.None
+        );
+        if (leaseTracker is not null)
+            leaseTracker.Reconciled = true;
     }
 
     private static (

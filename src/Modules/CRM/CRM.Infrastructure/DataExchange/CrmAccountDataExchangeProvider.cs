@@ -1,5 +1,7 @@
+using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.DataExchange;
+using CRM.Application.Abstractions;
 using CRM.Infrastructure.Persistence;
 
 namespace CRM.Infrastructure.DataExchange;
@@ -11,7 +13,9 @@ namespace CRM.Infrastructure.DataExchange;
 public sealed class CrmAccountDataExchangeProvider(
     CRMDbContext db,
     ICrmPartyReadService partyReadService,
-    ICrmPartyWriteFacade? partyWriteFacade = null
+    ICrmPartyWriteFacade? partyWriteFacade = null,
+    ICurrentUser? currentUser = null,
+    ICrmRecordVisibilityPolicy? visibilityPolicy = null
 ) : IEntityDataExchangeProvider
 {
     public string EntityKey => "crm.account";
@@ -272,5 +276,5 @@ public sealed class CrmAccountDataExchangeProvider(
     public IAsyncEnumerable<IReadOnlyDictionary<string, string?>> ExportRowsAsync(
         DataExchangeExportQuery query,
         CancellationToken ct = default
-    ) => CrmAccountExportHelper.ExportRowsAsync(db, partyReadService, query, ct);
+    ) => CrmAccountExportHelper.ExportRowsAsync(db, partyReadService, query, currentUser, visibilityPolicy, ct);
 }

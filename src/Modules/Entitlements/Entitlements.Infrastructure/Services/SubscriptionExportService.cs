@@ -53,7 +53,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             "GBP" => "£",
             "TRY" => "₺",
             "INR" => "₹",
-            _ => currencyCode ?? "$",
+            _ => string.IsNullOrWhiteSpace(currencyCode) ? "$" : StripLineBreaks(currencyCode),
         };
 
     // ════════════════════════════════════════════════════════════════
@@ -119,7 +119,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             ws.Cell(r, 2).Style.Font.Bold = true;
             ws.Cell(r, 2).Style.Font.FontColor = XLColor.FromHtml("#475569");
             ws.Cell(r, 2).Style.Font.FontSize = 10;
-            ws.Cell(r, 3).Value = value;
+            ws.Cell(r, 3).Value = CsvFormulaGuard.Neutralize(value);
             ws.Cell(r, 3).Style.Font.FontSize = 10;
             r++;
         }
@@ -153,7 +153,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
         ws.Range(r, 2, r, 7).Style.Border.BottomBorderColor = XLColor.FromHtml(PrimaryL);
         r++;
 
-        var dc = data.DisplayCurrency ?? "USD";
+        var dc = CsvFormulaGuard.Neutralize(data.DisplayCurrency ?? "USD");
         var kpis = new (string Label, string Value, string Color)[]
         {
             ("Total Subscriptions", data.TotalSubscriptions.ToString("N0"), PrimaryL),
@@ -170,7 +170,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
         for (int i = 0; i < kpis.Length; i++)
         {
             var cell = ws.Cell(r, 2 + i);
-            cell.Value = kpis[i].Label;
+            cell.Value = CsvFormulaGuard.Neutralize(kpis[i].Label);
             cell.Style.Font.FontSize = 9;
             cell.Style.Font.Bold = true;
             cell.Style.Font.FontColor = XLColor.FromHtml("#64748b");
@@ -182,7 +182,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
         for (int i = 0; i < kpis.Length; i++)
         {
             var cell = ws.Cell(r, 2 + i);
-            cell.Value = kpis[i].Value;
+            cell.Value = CsvFormulaGuard.Neutralize(kpis[i].Value);
             cell.Style.Font.FontSize = 20;
             cell.Style.Font.Bold = true;
             cell.Style.Font.FontColor = XLColor.FromHtml(kpis[i].Color);
@@ -231,7 +231,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
         r++;
         for (int i = 0; i < extras.Length; i++)
         {
-            ws.Cell(r, 2 + i).Value = extras[i].Value;
+            ws.Cell(r, 2 + i).Value = CsvFormulaGuard.Neutralize(extras[i].Value);
             ws.Cell(r, 2 + i).Style.Font.FontSize = 14;
             ws.Cell(r, 2 + i).Style.Font.Bold = true;
             ws.Cell(r, 2 + i).Style.Font.FontColor = XLColor.FromHtml("#475569");
@@ -283,12 +283,13 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
         );
 
         row++;
+        var analyticsCurrency = CsvFormulaGuard.Neutralize(data.DisplayCurrency ?? "USD");
         row = WriteDistTable(
             ws,
             row,
             2,
             "EDITION DISTRIBUTION",
-            new[] { "Edition", "Subs", $"Revenue ({data.DisplayCurrency ?? "USD"})" },
+            new[] { "Edition", "Subs", $"Revenue ({analyticsCurrency})" },
             data.EditionDistribution.Select(e =>
                     new[]
                     {
@@ -343,7 +344,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
     {
         int row = startRow;
 
-        ws.Cell(row, startCol).Value = title;
+        ws.Cell(row, startCol).Value = CsvFormulaGuard.Neutralize(title);
         ws.Cell(row, startCol).Style.Font.Bold = true;
         ws.Cell(row, startCol).Style.Font.FontSize = 10;
         ws.Cell(row, startCol).Style.Font.FontColor = XLColor.FromHtml(Primary);
@@ -352,7 +353,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
         for (int c = 0; c < headers.Length; c++)
         {
             var cell = ws.Cell(row, startCol + c);
-            cell.Value = headers[c];
+            cell.Value = CsvFormulaGuard.Neutralize(headers[c]);
             cell.Style.Font.Bold = true;
             cell.Style.Font.FontSize = 9;
             cell.Style.Font.FontColor = XLColor.White;
@@ -366,7 +367,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             for (int c = 0; c < rows[i].Length; c++)
             {
                 var cell = ws.Cell(row, startCol + c);
-                cell.Value = rows[i][c];
+                cell.Value = CsvFormulaGuard.Neutralize(rows[i][c]);
                 cell.Style.Font.FontSize = 10;
                 cell.Style.Alignment.Horizontal =
                     c == 0 ? XLAlignmentHorizontalValues.Left : XLAlignmentHorizontalValues.Center;
@@ -402,6 +403,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
     {
         var ws = wb.AddWorksheet("Subscriptions");
 
+        var dataCurrency = CsvFormulaGuard.Neutralize(data.DisplayCurrency ?? "USD");
         var headers = new[]
         {
             "#",
@@ -411,7 +413,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             "Type",
             "Currency",
             "Amount",
-            $"Amount ({data.DisplayCurrency ?? "USD"})",
+            $"Amount ({dataCurrency})",
             "Base",
             "Adjustment",
             "Promo Code",
@@ -430,7 +432,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
         for (int i = 0; i < headers.Length; i++)
         {
             var cell = ws.Cell(1, i + 1);
-            cell.Value = headers[i];
+            cell.Value = CsvFormulaGuard.Neutralize(headers[i]);
             cell.Style.Font.Bold = true;
             cell.Style.Font.FontSize = 10;
             cell.Style.Font.FontColor = XLColor.White;
@@ -447,11 +449,11 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
         {
             ct.ThrowIfCancellationRequested();
             ws.Cell(row, 1).Value = r.Index;
-            ws.Cell(row, 2).Value = r.TenantName;
-            ws.Cell(row, 3).Value = r.EditionName;
-            ws.Cell(row, 4).Value = r.Status;
-            ws.Cell(row, 5).Value = r.Type;
-            ws.Cell(row, 6).Value = r.Currency;
+            ws.Cell(row, 2).Value = CsvFormulaGuard.Neutralize(r.TenantName);
+            ws.Cell(row, 3).Value = CsvFormulaGuard.Neutralize(r.EditionName);
+            ws.Cell(row, 4).Value = CsvFormulaGuard.Neutralize(r.Status);
+            ws.Cell(row, 5).Value = CsvFormulaGuard.Neutralize(r.Type);
+            ws.Cell(row, 6).Value = CsvFormulaGuard.Neutralize(r.Currency);
             ws.Cell(row, 7).Value = r.TotalAmount;
             ws.Cell(row, 7).Style.NumberFormat.Format = "#,##0.00";
             ws.Cell(row, 8).Value = r.TotalAmountUsd;
@@ -461,16 +463,16 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             ws.Cell(row, 9).Style.NumberFormat.Format = "#,##0.00";
             ws.Cell(row, 10).Value = r.AdjustmentAmount;
             ws.Cell(row, 10).Style.NumberFormat.Format = "#,##0.00";
-            ws.Cell(row, 11).Value = r.PromotionName ?? "—";
+            ws.Cell(row, 11).Value = CsvFormulaGuard.Neutralize(r.PromotionName ?? "—");
             ws.Cell(row, 12).Value = r.PromotionDiscount > 0 ? r.PromotionDiscount : 0;
             ws.Cell(row, 12).Style.NumberFormat.Format = "0.0%";
             ws.Cell(row, 13).Value = r.StartDate.ToString("yyyy-MM-dd");
             ws.Cell(row, 14).Value = r.EndDate?.ToString("yyyy-MM-dd") ?? "∞";
             ws.Cell(row, 15).Value = r.DaysUntilExpiry?.ToString() ?? "∞";
             ws.Cell(row, 16).Value = r.IsDowngraded ? "Yes" : "No";
-            ws.Cell(row, 17).Value = r.ExpiryBehavior;
+            ws.Cell(row, 17).Value = CsvFormulaGuard.Neutralize(r.ExpiryBehavior);
             ws.Cell(row, 18).Value = r.CreatedAt.ToString("yyyy-MM-dd HH:mm");
-            ws.Cell(row, 19).Value = r.RefundType ?? "None";
+            ws.Cell(row, 19).Value = CsvFormulaGuard.Neutralize(r.RefundType ?? "None");
             ws.Cell(row, 20).Value = r.RefundAmount.HasValue ? r.RefundAmount.Value : 0;
             ws.Cell(row, 20).Style.NumberFormat.Format = "#,##0.00";
             ws.Cell(row, 21).Value = r.RefundedAt?.ToString("yyyy-MM-dd") ?? "—";
@@ -552,7 +554,7 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
         sb.AppendLine("#  SCRIPE — Subscription Export Report");
         sb.AppendLine("# ════════════════════════════════════════════════════════════════");
         sb.AppendLine($"# Generated:    {data.GeneratedAt:yyyy-MM-dd HH:mm:ss} UTC");
-        sb.AppendLine($"# By:           {data.GeneratedBy ?? "System"}");
+        sb.AppendLine($"# By:           {SanitizeCsvCommentToken(data.GeneratedBy ?? "System")}");
         sb.AppendLine($"# Total:        {data.TotalSubscriptions}");
         sb.AppendLine(
             $"# Active:       {data.ActiveCount}  ({(data.TotalSubscriptions > 0 ? data.ActiveCount * 100.0 / data.TotalSubscriptions : 0):F1}%)"
@@ -563,7 +565,8 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
         sb.AppendLine($"# Suspended:    {data.SuspendedCount}");
         sb.AppendLine($"# Canceled:     {data.CanceledCount}");
         var csvSym = CurrencySymbol(data.DisplayCurrency);
-        sb.AppendLine($"# MRR ({data.DisplayCurrency ?? "USD"}):    {csvSym}{data.TotalMRR:N2}");
+        var safeCsvCurrency = SanitizeCsvCommentToken(data.DisplayCurrency ?? "USD");
+        sb.AppendLine($"# MRR ({safeCsvCurrency}):    {csvSym}{data.TotalMRR:N2}");
         sb.AppendLine($"# Revenue:      {csvSym}{data.TotalRevenue:N2}");
         sb.AppendLine($"# Refunded:     {csvSym}{data.TotalRefunded:N2}");
         sb.AppendLine($"# Net Revenue:  {csvSym}{data.NetRevenue:N2}");
@@ -572,11 +575,11 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
         );
 
         if (!string.IsNullOrWhiteSpace(data.FilterStatus) && data.FilterStatus != "all")
-            sb.AppendLine($"# Filter:       Status = {data.FilterStatus}");
+            sb.AppendLine($"# Filter:       Status = {SanitizeCsvCommentToken(data.FilterStatus)}");
         if (!string.IsNullOrWhiteSpace(data.FilterType) && data.FilterType != "all")
-            sb.AppendLine($"# Filter:       Type = {data.FilterType}");
+            sb.AppendLine($"# Filter:       Type = {SanitizeCsvCommentToken(data.FilterType)}");
         if (!string.IsNullOrWhiteSpace(data.FilterEdition) && data.FilterEdition != "all")
-            sb.AppendLine($"# Filter:       Edition = {data.FilterEdition}");
+            sb.AppendLine($"# Filter:       Edition = {SanitizeCsvCommentToken(data.FilterEdition)}");
         if (data.FilterDateFrom.HasValue)
             sb.AppendLine($"# Filter:       From = {data.FilterDateFrom.Value:yyyy-MM-dd}");
         if (data.FilterDateTo.HasValue)
@@ -590,12 +593,14 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
         sb.AppendLine("# Edition Breakdown:");
         foreach (var ed in data.EditionDistribution)
             sb.AppendLine(
-                $"#   {ed.EditionName}: {ed.Count} subs, {CurrencySymbol(data.DisplayCurrency)}{ed.TotalRevenue:N2} revenue"
+                $"#   {SanitizeCsvCommentToken(ed.EditionName)}: {ed.Count} subs, {CurrencySymbol(data.DisplayCurrency)}{ed.TotalRevenue:N2} revenue"
             );
         sb.AppendLine("#");
         sb.AppendLine("# Currency Breakdown:");
         foreach (var c in data.CurrencyDistribution)
-            sb.AppendLine($"#   {c.Currency}: {c.Count} subs, {c.TotalAmount:N2}");
+            sb.AppendLine(
+                $"#   {SanitizeCsvCommentToken(c.Currency)}: {c.Count} subs, {c.TotalAmount:N2}"
+            );
         sb.AppendLine("# ════════════════════════════════════════════════════════════════");
 
         var headers = new[]
@@ -674,6 +679,18 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             ? $"\"{safe.Replace("\"", "\"\"")}\""
             : safe;
     }
+
+    private static string StripLineBreaks(string value) =>
+        value
+            .Replace("\r\n", " ", StringComparison.Ordinal)
+            .Replace("\r", " ", StringComparison.Ordinal)
+            .Replace("\n", " ", StringComparison.Ordinal)
+            .Replace("\u0085", " ", StringComparison.Ordinal)
+            .Replace("\u2028", " ", StringComparison.Ordinal)
+            .Replace("\u2029", " ", StringComparison.Ordinal);
+
+    private static string SanitizeCsvCommentToken(string? value) =>
+        string.IsNullOrEmpty(value) ? string.Empty : CsvFormulaGuard.Neutralize(StripLineBreaks(value));
 
     // ════════════════════════════════════════════════════════════════
     //  PDF  ·  QuestPDF  ·  Landscape A4

@@ -39,7 +39,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}")]
 [BelongsToModule("Entitlements")]
 [Authorize]
-[AdminOnly]
+[PlatformAdminOnly]
 [EnableRateLimiting("per-user")]
 public class SubscriptionsController : ControllerBase
 {

@@ -36,15 +36,15 @@ public sealed class SecurityHardeningContractTests
     }
 
     [Fact]
-    public void DashboardController_GetSubscriptionDashboard_VaryByHeaderIncludesTenantContext()
+    public void DashboardController_GetSubscriptionDashboard_ShouldDisableResponseCaching()
     {
         var cacheAttr = typeof(DashboardController)
             .GetMethod(nameof(DashboardController.GetSubscriptionDashboard))!
             .GetCustomAttribute<ResponseCacheAttribute>();
 
         cacheAttr.Should().NotBeNull();
-        cacheAttr!.VaryByHeader.Should().Contain("Authorization");
-        cacheAttr.VaryByHeader.Should().Contain("X-Tenant-Context");
+        cacheAttr!.NoStore.Should().BeTrue();
+        cacheAttr.Location.Should().Be(ResponseCacheLocation.None);
     }
 
     [Fact]

@@ -41,11 +41,15 @@ public class ComplianceReportsController(
     )
     {
         pageSize = Math.Min(pageSize, 100);
-        // Cross-tenant by design: Super Admin passes null to see every tenant's reports (plus
-        // platform-level ones) -- same pattern as ComplianceDsrController.GetDsrList /
-        // ComplianceDashboardController.GetDashboard. Previously this coalesced a Super Admin's
-        // missing TenantId to Guid.Empty, which matched no report's TenantId at all.
-        var tenantId = currentUser.IsSuperAdmin ? (Guid?)null : currentUser.TenantId;
+        // Only platform-scoped super/protected admins (not tenant-bound or membership-context callers) may pass null.
+        var isPlatformCaller =
+            !currentUser.ClaimTenantId.HasValue
+            && !currentUser.EffectiveTenantId.HasValue
+            && !currentUser.IsMembershipContext
+            && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
+        var tenantId = isPlatformCaller
+            ? (Guid?)null
+            : (currentUser.EffectiveTenantId ?? currentUser.TenantId ?? Guid.Empty);
         var result = await mediator.Send(
             new GetComplianceReportsQuery(tenantId, page, pageSize),
             ct
@@ -87,15 +91,22 @@ public class ComplianceReportsController(
         if (reportId == Guid.Empty)
             return this.BadRequestError("Invalid report ID format.");
 
-        // If a real blob URL exists, redirect without building anything (Phase 2 / blob storage)
+        // If a real local blob URL exists, validate strict local redirect before issuing 302
         var peek = await mediator.Send(new GetComplianceReportByIdQuery(reportId), ct);
         if (!peek.IsSuccess)
             return this.ErrorResult(peek.Error);
         if (!string.IsNullOrEmpty(peek.Value.FileUrl))
+        {
+            if (!IsSafeLocalRedirectUrl(peek.Value.FileUrl))
+                return this.BadRequestError("Invalid report download URL.");
+
             return Redirect(peek.Value.FileUrl);
+        }
 
         // All format logic lives in the handler — controller is a pure dispatcher
-        var tenantIdEnc = idEnc.Encrypt(currentUser.TenantId ?? Guid.Empty);
+        var tenantIdEnc = idEnc.Encrypt(
+            currentUser.EffectiveTenantId ?? currentUser.TenantId ?? Guid.Empty
+        );
         var query = new DownloadComplianceReportQuery(reportId, tenantIdEnc, format);
         var result = await mediator.Send(query, ct);
         if (!result.IsSuccess)
@@ -103,6 +114,14 @@ public class ComplianceReportsController(
 
         return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
     }
+
+    private bool IsSafeLocalRedirectUrl(string url) =>
+        !string.IsNullOrWhiteSpace(url)
+        && url.StartsWith('/')
+        && !url.StartsWith("//", StringComparison.Ordinal)
+        && !url.StartsWith("/\\", StringComparison.Ordinal)
+        && !url.Any(char.IsControl)
+        && Url.IsLocalUrl(url);
 
     /// <summary>Generate an on-demand compliance report (async — background job completes it).</summary>
     [HttpPost("generate")]

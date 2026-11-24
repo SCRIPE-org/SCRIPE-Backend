@@ -44,7 +44,7 @@ public class ComplianceDsrController(
     )
     {
         pageSize = Math.Min(pageSize, 100);
-        var tenantId = currentUser.IsSuperAdmin ? (Guid?)null : currentUser.TenantId;
+        var tenantId = ResolveScopedTenantId();
         var result = await mediator.Send(
             new GetDsrListQuery(tenantId, status, requestType, page, pageSize, search),
             ct
@@ -123,7 +123,7 @@ public class ComplianceDsrController(
         var dsrId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (dsrId == Guid.Empty)
             return this.BadRequestError("Invalid DSR ID format.");
-        var tenantId = currentUser.IsSuperAdmin ? (Guid?)null : currentUser.TenantId;
+        var tenantId = ResolveScopedTenantId();
         var result = await mediator.Send(new GetDsrByIdQuery(dsrId, tenantId), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -181,7 +181,7 @@ public class ComplianceDsrController(
         var dsrId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (dsrId == Guid.Empty)
             return this.BadRequestError("Invalid DSR ID format.");
-        var tenantId = currentUser.IsSuperAdmin ? (Guid?)null : currentUser.TenantId;
+        var tenantId = ResolveScopedTenantId();
         var result = await mediator.Send(new GetDsrExportDownloadQuery(dsrId, tenantId), ct);
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
@@ -208,5 +208,17 @@ public class ComplianceDsrController(
             ct
         );
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+    }
+
+    private Guid? ResolveScopedTenantId()
+    {
+        var isPlatformCaller =
+            !currentUser.ClaimTenantId.HasValue
+            && !currentUser.EffectiveTenantId.HasValue
+            && !currentUser.IsMembershipContext
+            && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
+        return isPlatformCaller
+            ? null
+            : currentUser.EffectiveTenantId ?? currentUser.TenantId ?? Guid.Empty;
     }
 }

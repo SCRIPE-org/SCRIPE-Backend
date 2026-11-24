@@ -55,6 +55,12 @@ public sealed class EncryptedGuidModelBinder : IModelBinder
         // Try parsing as normal Guid first (fallback in case it is already unencrypted)
         if (Guid.TryParse(value, out var plainGuid))
         {
+            if (plainGuid == Guid.Empty)
+            {
+                bindingContext.ModelState.TryAddModelError(modelName, "Invalid encrypted Guid ID.");
+                return Task.CompletedTask;
+            }
+
             bindingContext.Result = ModelBindingResult.Success(plainGuid);
             return Task.CompletedTask;
         }

@@ -60,8 +60,6 @@ public class FieldProjectionMiddleware
         "/invoices", // invoice PDFs
         "/subscriptions", // subscription + commission exports
         "/downloads", // media file streaming
-        "/audit", // audit log export
-        "/dashboard", // dashboard exports
     ];
 
     public async Task InvokeAsync(HttpContext context, ICurrentUser currentUser)
@@ -324,7 +322,7 @@ public class FieldProjectionMiddleware
 
         var path = context.Request.Path.Value ?? string.Empty;
         var inventoried = FileResponseEndpointsWithoutFieldSecurity.Any(prefix =>
-            path.Contains(prefix, StringComparison.OrdinalIgnoreCase)
+            MatchesInventoryPrefix(path, prefix)
         );
 
         if (inventoried)
@@ -359,6 +357,37 @@ public class FieldProjectionMiddleware
         }
 
         throw new InvalidOperationException(message);
+    }
+
+    private static bool MatchesInventoryPrefix(string path, string prefix)
+    {
+        if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(prefix))
+            return false;
+
+        var normalized = StripApiVersionPrefix(path);
+        return normalized.Equals(prefix, StringComparison.OrdinalIgnoreCase)
+            || normalized.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string StripApiVersionPrefix(string path)
+    {
+        var trimmed = path.Trim();
+        if (!trimmed.StartsWith("/api/", StringComparison.OrdinalIgnoreCase))
+            return trimmed;
+
+        var afterApi = trimmed["/api".Length..];
+        // Strip optional /v{number...} segment (e.g., /v1, /v1.0, /v2)
+        if (
+            afterApi.Length >= 3
+            && (afterApi[1] == 'v' || afterApi[1] == 'V')
+            && char.IsDigit(afterApi[2])
+        )
+        {
+            var nextSlash = afterApi.IndexOf('/', 1);
+            return nextSlash >= 0 ? afterApi[nextSlash..] : "/";
+        }
+
+        return afterApi;
     }
 }
 

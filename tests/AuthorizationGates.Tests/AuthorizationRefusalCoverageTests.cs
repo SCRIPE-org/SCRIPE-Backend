@@ -419,8 +419,6 @@ public sealed class AuthorizationRefusalCoverageTests
             "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
         [typeof(CRM.Application.Commands.Opportunities.ReopenOpportunityCommandHandler)] =
             "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
-        [typeof(CRM.Application.Commands.Opportunities.UpdateOpportunityCommandHandler)] =
-            "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
         [typeof(CRM.Application.Commands.Leads.MoveLeadStageCommandHandler)] =
             "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
         [typeof(CRM.Application.Commands.Opportunities.AddDealContactRoleCommandHandler)] =

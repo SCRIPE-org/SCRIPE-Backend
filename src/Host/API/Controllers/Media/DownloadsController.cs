@@ -1,3 +1,4 @@
+using System.Globalization;
 using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
@@ -124,7 +125,13 @@ public class DownloadsController : ControllerBase
         }
 
         // Handle Range requests for resumable downloads
-        var (rangeStart, rangeEnd) = ParseRangeHeader(info.FileSize);
+        var (rangeStart, rangeEnd, isInvalidRange) = ParseRangeHeader(info.FileSize);
+        if (isInvalidRange)
+        {
+            Response.Headers.AcceptRanges = "bytes";
+            Response.Headers.ContentRange = $"bytes */{info.FileSize}";
+            return StatusCode(StatusCodes.Status416RangeNotSatisfiable);
+        }
 
         Stream? stream;
         try
@@ -264,36 +271,92 @@ public class DownloadsController : ControllerBase
         return await Download(filePath, ct);
     }
 
-    private (long? Start, long? End) ParseRangeHeader(long fileSize)
+    private (long? Start, long? End, bool IsInvalidRange) ParseRangeHeader(long fileSize)
     {
         if (!Request.Headers.TryGetValue("Range", out var rangeHeader))
         {
-            return (null, null);
+            return (null, null, false);
         }
 
-        var range = rangeHeader.ToString();
-        if (!range.StartsWith("bytes="))
+        var range = rangeHeader.ToString().Trim();
+        if (!range.StartsWith("bytes=", StringComparison.OrdinalIgnoreCase))
         {
-            return (null, null);
+            return (null, null, false);
         }
 
-        var parts = range["bytes=".Length..].Split('-');
+        var spec = range["bytes=".Length..].Trim();
+        if (spec.Contains(','))
+        {
+            return (null, null, true);
+        }
+
+        var parts = spec.Split('-');
         if (parts.Length != 2)
         {
-            return (null, null);
+            return (null, null, true);
         }
 
-        long? start = string.IsNullOrEmpty(parts[0]) ? null : long.Parse(parts[0]);
-        long? end = string.IsNullOrEmpty(parts[1]) ? null : long.Parse(parts[1]);
+        long? start = null;
+        if (!string.IsNullOrEmpty(parts[0]))
+        {
+            if (
+                !long.TryParse(
+                    parts[0].Trim(),
+                    NumberStyles.None,
+                    CultureInfo.InvariantCulture,
+                    out var parsedStart
+                )
+            )
+            {
+                return (null, null, true);
+            }
+            start = parsedStart;
+        }
 
-        // Handle suffix range (last N bytes)
+        long? end = null;
+        if (!string.IsNullOrEmpty(parts[1]))
+        {
+            if (
+                !long.TryParse(
+                    parts[1].Trim(),
+                    NumberStyles.None,
+                    CultureInfo.InvariantCulture,
+                    out var parsedEnd
+                )
+            )
+            {
+                return (null, null, true);
+            }
+            end = parsedEnd;
+        }
+
+        // Reject completely empty range "bytes=-" or empty files
+        if ((!start.HasValue && !end.HasValue) || fileSize <= 0)
+        {
+            return (null, null, true);
+        }
+
+        // Handle suffix range (last N bytes): RFC 9110 rejects -0 and clamps N > fileSize to byte 0
         if (!start.HasValue && end.HasValue)
         {
-            start = fileSize - end.Value;
-            end = fileSize - 1;
+            if (end.Value <= 0)
+            {
+                return (null, null, true);
+            }
+
+            var resolvedStart = Math.Max(0L, fileSize - end.Value);
+            return (resolvedStart, fileSize - 1, false);
         }
 
-        return (start, end);
+        var boundedStart = start!.Value;
+        var boundedEnd = end.HasValue ? Math.Min(end.Value, fileSize - 1) : fileSize - 1;
+
+        if (boundedStart < 0 || boundedStart >= fileSize || boundedEnd < boundedStart)
+        {
+            return (null, null, true);
+        }
+
+        return (boundedStart, boundedEnd, false);
     }
 
     /// <summary>
@@ -348,10 +411,60 @@ public class DownloadsController : ControllerBase
     /// </summary>
     private static bool IsLowTrustMediaPath(string filePath)
     {
+        if (string.IsNullOrWhiteSpace(filePath) || filePath.Any(char.IsControl))
+        {
+            return false;
+        }
+
+        if (HasUnsafeTraversalOrEncoding(filePath))
+        {
+            return false;
+        }
+
         var normalized = MediaFilePathNormalizer.Normalize(filePath);
+        if (string.IsNullOrEmpty(normalized) || HasUnsafeTraversalOrEncoding(normalized))
+        {
+            return false;
+        }
+
         return LowTrustMediaPathSegments.Any(segment =>
-            normalized.Contains(segment, StringComparison.OrdinalIgnoreCase)
+            normalized.StartsWith(segment, StringComparison.OrdinalIgnoreCase)
         );
+    }
+
+    private static bool HasUnsafeTraversalOrEncoding(string candidate)
+    {
+        string unescaped;
+        try
+        {
+            unescaped = Uri.UnescapeDataString(candidate);
+        }
+        catch (UriFormatException)
+        {
+            return true;
+        }
+
+        // Reject double-encoded or slash-escaped traversal sequences
+        if (
+            candidate.Contains("%2e", StringComparison.OrdinalIgnoreCase)
+            || candidate.Contains("%2f", StringComparison.OrdinalIgnoreCase)
+            || candidate.Contains("%5c", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return true;
+        }
+
+        foreach (var raw in new[] { candidate, unescaped })
+        {
+            var segments = raw.Replace('\\', '/')
+                .Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (segments.Any(s => s == "." || s == ".."))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
 

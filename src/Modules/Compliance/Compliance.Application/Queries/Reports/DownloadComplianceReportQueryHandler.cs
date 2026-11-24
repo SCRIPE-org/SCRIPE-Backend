@@ -4,7 +4,10 @@ using Compliance.Application.DTOs;
 using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Application.DataExchange;
+using Core.Application.Localization;
 
 namespace Compliance.Application.Queries.Reports;
 
@@ -12,7 +15,12 @@ namespace Compliance.Application.Queries.Reports;
 /// All format-building logic belongs here — NOT in the controller.
 /// Controller responsibility: send query, return File(result). Nothing else.
 /// </summary>
-public sealed class DownloadComplianceReportQueryHandler(IComplianceReportRepository reportRepo)
+public sealed class DownloadComplianceReportQueryHandler(
+    IComplianceReportRepository reportRepo,
+    ICurrentUser? currentUser = null,
+    IPermissionChecker? permissionChecker = null,
+    IIdEncryptionService? idEncryption = null
+)
     : IRequestHandler<DownloadComplianceReportQuery, Result<ReportFileDownload>>
 {
     public async Task<Result<ReportFileDownload>> Handle(
@@ -20,9 +28,80 @@ public sealed class DownloadComplianceReportQueryHandler(IComplianceReportReposi
         CancellationToken ct
     )
     {
+        if (currentUser is null || !currentUser.IsAuthenticated)
+            return Result.Failure<ReportFileDownload>(
+                Error.Unauthorized(ErrorCodes.NotAuthenticated, "Authentication is required.")
+            );
+
+        if (
+            !currentUser.IsSystemProtectedAdmin
+            && !currentUser.HasPermission("compliance_reports.view")
+        )
+        {
+            return Result.Failure<ReportFileDownload>(
+                Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    "Missing required permission: compliance_reports.view."
+                )
+            );
+        }
+
         var report = await reportRepo.GetByIdAsync(request.ReportId, ct);
         if (report is null)
             return Result.Failure<ReportFileDownload>(Error.NotFound("Report not found"));
+
+        var isPlatformCaller =
+            !currentUser.ClaimTenantId.HasValue
+            && !currentUser.EffectiveTenantId.HasValue
+            && !currentUser.IsMembershipContext
+            && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
+
+        if (report.TenantId is null)
+        {
+            if (!isPlatformCaller)
+            {
+                return Result.Failure<ReportFileDownload>(
+                    Error.Forbidden(
+                        ErrorCodes.Forbidden,
+                        "Platform-wide compliance reports are restricted to platform administrators."
+                    )
+                );
+            }
+        }
+        else
+        {
+            var reportTenantId = report.TenantId.Value;
+            if (!isPlatformCaller)
+            {
+                var callerTenantId =
+                    currentUser.EffectiveTenantId
+                    ?? currentUser.ClaimTenantId
+                    ?? currentUser.TenantId
+                    ?? Guid.Empty;
+                if (callerTenantId != reportTenantId)
+                {
+                    return Result.Failure<ReportFileDownload>(
+                        Error.Forbidden(
+                            ErrorCodes.Forbidden,
+                            "You do not have access to this tenant's compliance report."
+                        )
+                    );
+                }
+            }
+
+            if (
+                permissionChecker is not null
+                && !await permissionChecker.CanAccessTenantAsync(reportTenantId, ct)
+            )
+            {
+                return Result.Failure<ReportFileDownload>(
+                    Error.Forbidden(
+                        ErrorCodes.Forbidden,
+                        "You do not have access to this tenant's compliance report."
+                    )
+                );
+            }
+        }
 
         if (!report.IsReady)
             // Conflict (not Validation): the request itself is well-formed — the resource just
@@ -34,7 +113,10 @@ public sealed class DownloadComplianceReportQueryHandler(IComplianceReportReposi
 
         var now = DateTime.UtcNow;
         var baseName = $"compliance-report-{report.ReportType}-{now:yyyyMMdd}";
-        var tenantId = request.TenantIdEncrypted;
+        var tenantId =
+            report.TenantId is { } ownerTenantId && idEncryption is not null
+                ? idEncryption.Encrypt(ownerTenantId)
+                : (report.TenantId.HasValue ? request.TenantIdEncrypted : string.Empty);
 
         return request.Format.ToLowerInvariant() switch
         {
@@ -57,9 +139,18 @@ public sealed class DownloadComplianceReportQueryHandler(IComplianceReportReposi
     {
         var csv =
             "ReportId,ReportType,Title,Regulation,PeriodStart,PeriodEnd,GeneratedAt,ExportedAt,TenantId\n"
-            + $"\"{report.Id}\",\"{report.ReportType}\",\"{report.Title}\",\"{report.RegulationProfile?.Code}\","
-            + $"\"{report.PeriodStart:yyyy-MM-dd}\",\"{report.PeriodEnd:yyyy-MM-dd}\","
-            + $"\"{report.GeneratedAt:O}\",\"{now:O}\",\"{tenantId}\"";
+            + string.Join(
+                ',',
+                EscapeCsvCell(report.Id.ToString()),
+                EscapeCsvCell(report.ReportType),
+                EscapeCsvCell(report.Title),
+                EscapeCsvCell(report.RegulationProfile?.Code),
+                EscapeCsvCell(report.PeriodStart?.ToString("yyyy-MM-dd")),
+                EscapeCsvCell(report.PeriodEnd?.ToString("yyyy-MM-dd")),
+                EscapeCsvCell(report.GeneratedAt?.ToString("O")),
+                EscapeCsvCell(now.ToString("O")),
+                EscapeCsvCell(tenantId)
+            );
         return new ReportFileDownload(Encoding.UTF8.GetBytes(csv), "text/csv", $"{baseName}.csv");
     }
 
@@ -106,22 +197,37 @@ public sealed class DownloadComplianceReportQueryHandler(IComplianceReportReposi
         // Full OpenXML binary generation with ClosedXML is planned for a future release.
         var tsv =
             "Field\tValue\n"
-            + $"Report ID\t{report.Id}\n"
-            + $"Report Type\t{report.ReportType}\n"
-            + $"Title\t{report.Title}\n"
-            + $"Regulation\t{report.RegulationProfile?.Code}\n"
+            + $"Report ID\t{NeutralizeTsvCell(report.Id.ToString())}\n"
+            + $"Report Type\t{NeutralizeTsvCell(report.ReportType)}\n"
+            + $"Title\t{NeutralizeTsvCell(report.Title)}\n"
+            + $"Regulation\t{NeutralizeTsvCell(report.RegulationProfile?.Code)}\n"
             + $"Period Start\t{report.PeriodStart:yyyy-MM-dd}\n"
             + $"Period End\t{report.PeriodEnd:yyyy-MM-dd}\n"
             + $"Generated At\t{report.GeneratedAt:O}\n"
             + $"Exported At\t{now:O}\n"
-            + $"Tenant ID\t{tenantId}\n"
-            + $"Status\tReady\n"
-            + $"Note\tMVP export — full XLSX with OpenXML charts is planned.";
+            + $"Tenant ID\t{NeutralizeTsvCell(tenantId)}\n"
+            + "Status\tReady\n"
+            + "Note\tMVP export — full XLSX with OpenXML charts is planned.";
         return new ReportFileDownload(
             Encoding.UTF8.GetBytes(tsv),
             "text/tab-separated-values",
             $"{baseName}.tsv"
         );
+    }
+
+    private static string EscapeCsvCell(string? value)
+    {
+        var safe = CsvFormulaGuard.Neutralize(value ?? string.Empty);
+        return $"\"{safe.Replace("\"", "\"\"")}\"";
+    }
+
+    private static string NeutralizeTsvCell(string? value)
+    {
+        var cleaned = (value ?? string.Empty)
+            .Replace('\t', ' ')
+            .Replace('\r', ' ')
+            .Replace('\n', ' ');
+        return CsvFormulaGuard.Neutralize(cleaned);
     }
 
     private static ReportFileDownload BuildPdfDownload(

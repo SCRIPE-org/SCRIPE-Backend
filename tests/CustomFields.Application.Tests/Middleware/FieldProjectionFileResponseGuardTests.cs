@@ -213,7 +213,7 @@ public sealed class FieldProjectionFileResponseGuardTests
     {
         // Existing debt is frozen, not fixed. It logs rather than throwing, because breaking a live
         // export would be a worse outcome than reporting the gap.
-        var ex = await RunAsync("/api/v1/audit/export", "text/csv", new[] { "ipAddress" });
+        var ex = await RunAsync("/api/v1/analytics/export", "text/csv", new[] { "ipAddress" });
 
         ex.Should().BeNull();
     }
@@ -225,8 +225,6 @@ public sealed class FieldProjectionFileResponseGuardTests
     [InlineData("/api/v1/invoices/789/pdf")]
     [InlineData("/api/v1/subscriptions/export")]
     [InlineData("/api/v1/downloads/some/file.pdf")]
-    [InlineData("/api/v1/audit/export")]
-    [InlineData("/api/v1/dashboard/export")]
     public async Task EveryInventoriedEndpoint_ShouldBeRecognised(string path)
     {
         // Pins the inventory against the real routes. A typo in a prefix would make an existing
@@ -235,6 +233,20 @@ public sealed class FieldProjectionFileResponseGuardTests
         var ex = await RunAsync(path, "application/pdf", new[] { "salary" });
 
         ex.Should().BeNull($"'{path}' is in the frozen inventory and must not throw");
+    }
+
+    [Theory]
+    [InlineData("/api/v1/audit/export")]
+    [InlineData("/api/v1/dashboard/export/overview")]
+    [InlineData("/api/v1/dashboard/export/analytics")]
+    [InlineData("/api/v1/dashboard/export/security")]
+    public async Task AuditAndDashboardExports_RemovedFromAllowlist_ShouldThrowWhenNotSelfEnforced(
+        string path
+    )
+    {
+        var ex = await RunAsync(path, "text/csv", new[] { "ipAddress" });
+
+        ex.Should().BeOfType<InvalidOperationException>();
     }
 
     [Fact]

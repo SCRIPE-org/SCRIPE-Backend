@@ -2,6 +2,7 @@ using Compliance.Application.DTOs;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 
 namespace Compliance.Application.Queries.Reports;
 
@@ -12,7 +13,8 @@ namespace Compliance.Application.Queries.Reports;
 public sealed class GetComplianceReportsQueryHandler(
     IComplianceReportRepository reportRepo,
     IIdEncryptionService enc,
-    ITenantInfoResolver tenantInfoResolver
+    ITenantInfoResolver tenantInfoResolver,
+    ICurrentUser? currentUser = null
 ) : IRequestHandler<GetComplianceReportsQuery, Result<object>>
 {
     public async Task<Result<object>> Handle(
@@ -20,14 +22,53 @@ public sealed class GetComplianceReportsQueryHandler(
         CancellationToken ct
     )
     {
-        // No tenant filter (null) shows every tenant's reports -- same "cross-tenant by design"
-        // shape as GetDsrListQueryHandler. Previously this compared against a non-nullable
-        // TenantId, so a Super Admin's Guid.Empty-coalesced call (see the controller) matched
-        // nothing.
-        var all = await reportRepo.FindAsync(
-            r => !request.TenantId.HasValue || r.TenantId == request.TenantId,
-            ct
-        );
+        if (currentUser is null || !currentUser.IsAuthenticated)
+            return Result.Failure<object>(
+                Error.Unauthorized(ErrorCodes.NotAuthenticated, "Authentication is required.")
+            );
+
+        if (
+            !currentUser.IsSystemProtectedAdmin
+            && !currentUser.HasPermission("compliance_reports.view")
+        )
+        {
+            return Result.Failure<object>(
+                Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    "Missing required permission: compliance_reports.view."
+                )
+            );
+        }
+
+        var isPlatformCaller =
+            !currentUser.ClaimTenantId.HasValue
+            && !currentUser.EffectiveTenantId.HasValue
+            && !currentUser.IsMembershipContext
+            && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
+
+        IReadOnlyList<Compliance.Domain.Entities.ComplianceReport> all;
+        if (isPlatformCaller)
+        {
+            all = await reportRepo.FindAsync(
+                r => !request.TenantId.HasValue || r.TenantId == request.TenantId,
+                ct
+            );
+        }
+        else
+        {
+            var callerTenantId =
+                currentUser.EffectiveTenantId
+                ?? currentUser.ClaimTenantId
+                ?? currentUser.TenantId
+                ?? Guid.Empty;
+            all =
+                callerTenantId == Guid.Empty
+                    ? []
+                    : await reportRepo.FindAsync(
+                        r => r.TenantId.HasValue && r.TenantId.Value == callerTenantId,
+                        ct
+                    );
+        }
 
         var total = all.Count;
         var pagedReports = all.OrderByDescending(r => r.CreatedAt)

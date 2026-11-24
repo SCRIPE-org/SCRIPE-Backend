@@ -97,6 +97,7 @@ public sealed partial class DataExchangeOrchestrator
         );
         var artifactBytes = ms.ToArray();
 
+        var actorSnapshot = DataExchangeAmbientContext.Capture(_currentUser);
         var job = new DataTransferJob
         {
             Id = Guid.NewGuid(),
@@ -109,6 +110,9 @@ public sealed partial class DataExchangeOrchestrator
             TotalRows = rowCount,
             ProcessedRows = rowCount,
             CommittedRows = rowCount,
+            ActorSnapshotJson = actorSnapshot is not null
+                ? JsonSerializer.Serialize(actorSnapshot, JsonOpts)
+                : null,
             StartedAtUtc = DateTime.UtcNow,
             CompletedAtUtc = DateTime.UtcNow,
             ExpiresAtUtc = DateTime.UtcNow.AddHours(24),

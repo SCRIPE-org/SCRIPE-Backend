@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Localization;
@@ -25,6 +26,7 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
     private readonly ICurrencyExchangeService _exchangeService;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
+    private readonly IPermissionChecker? _permissionChecker;
 
     public GenerateSubscriptionReceiptQueryHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -33,7 +35,8 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
         ISubscriptionExportService exportService,
         ICurrencyExchangeService exchangeService,
         IIdEncryptionService idEncryption,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IPermissionChecker? permissionChecker = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -43,6 +46,7 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
         _exchangeService = exchangeService;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
+        _permissionChecker = permissionChecker;
     }
 
     public async Task<Result<ExportResult>> Handle(
@@ -50,10 +54,58 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
         CancellationToken ct
     )
     {
+        if (!_currentUser.IsAuthenticated)
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "Authentication is required.");
+
+        if (
+            _currentUser.IsMembershipContext
+            || (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("subscriptions.view"))
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Missing required permission: subscriptions.view."
+            );
+        }
+
         var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
         if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant ID.");
         var tenantId = decryptedTenantId.Value;
+
+        if (
+            (_currentUser.EffectiveTenantId.HasValue && _currentUser.EffectiveTenantId.Value != tenantId)
+            || (_currentUser.ClaimTenantId.HasValue && _currentUser.ClaimTenantId.Value != tenantId)
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "You do not have access to generate receipts for this tenant."
+            );
+        }
+
+        if (
+            _permissionChecker is not null
+            && !await _permissionChecker.CanAccessTenantAsync(tenantId, ct)
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "You do not have access to generate receipts for this tenant."
+            );
+        }
+
+        if (!_currentUser.IsSystemProtectedAdmin)
+        {
+            var internalIds = await _tenantInfoResolver.GetInternalTenantIdsAsync(ct);
+            if (internalIds.Contains(tenantId))
+            {
+                return Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    "Internal platform tenant receipts are restricted."
+                );
+            }
+        }
 
         // ── 1. Fetch subscription (most recent, regardless of status) ──
         var allSubs = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
