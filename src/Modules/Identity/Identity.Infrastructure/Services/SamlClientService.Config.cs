@@ -117,18 +117,33 @@ public partial class SamlClientService
             );
         }
 
-        // Fail closed: an assertion can only be trusted when it is signed by a pinned, parseable IdP certificate.
+        // Fail closed: an assertion can only be trusted when it is signed by a pinned, parseable, currently valid IdP certificate.
         if (
             !SamlCertificateHelper.TryLoadPublicCertificate(
                 provider.SamlCertificate,
                 out var idpCertificate
             )
+            || idpCertificate is null
         )
         {
             return Result.Failure<Saml2Configuration>(
                 Error.Validation(
                     "saml_certificate_invalid",
                     "The SAML IdP signing certificate is missing or invalid."
+                )
+            );
+        }
+
+        var nowUtc = DateTime.UtcNow;
+        if (
+            idpCertificate.NotBefore.ToUniversalTime() > nowUtc
+            || idpCertificate.NotAfter.ToUniversalTime() <= nowUtc
+        )
+        {
+            return Result.Failure<Saml2Configuration>(
+                Error.Validation(
+                    "saml_certificate_expired",
+                    "The SAML IdP signing certificate is expired or not yet valid."
                 )
             );
         }

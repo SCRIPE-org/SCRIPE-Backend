@@ -33,6 +33,7 @@ public sealed partial class OidcClientService : IOidcClientService
     private readonly IOptions<CentralFederationOptions>? _federationOptions;
     private readonly ITenantUrlResolver? _tenantUrlResolver;
     private readonly IConfiguration? _configuration;
+    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="OidcClientService"/> class.
@@ -47,7 +48,8 @@ public sealed partial class OidcClientService : IOidcClientService
         IdpConnectionProbeOptions? probeOptions = null,
         IOptions<CentralFederationOptions>? federationOptions = null,
         ITenantUrlResolver? tenantUrlResolver = null,
-        IConfiguration? configuration = null
+        IConfiguration? configuration = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _idpRepository = idpRepository;
@@ -60,6 +62,7 @@ public sealed partial class OidcClientService : IOidcClientService
         _federationOptions = federationOptions;
         _tenantUrlResolver = tenantUrlResolver;
         _configuration = configuration;
+        _tenantRepository = tenantRepository;
     }
 
     /// <inheritdoc />

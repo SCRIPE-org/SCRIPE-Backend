@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using ITfoxtec.Identity.Saml2;
 
@@ -123,9 +124,30 @@ public sealed partial class SamlClientService
         Guid? targetTenantId = null;
         if (!string.IsNullOrWhiteSpace(context?.TargetTenantId))
         {
-            targetTenantId = Guid.TryParse(context.TargetTenantId, out var parsed)
-                ? parsed
-                : _idEncryption.TryDecrypt(context.TargetTenantId);
+            targetTenantId = _idEncryption.TryDecrypt(context.TargetTenantId.Trim());
+            if (targetTenantId is null || targetTenantId == Guid.Empty)
+            {
+                return Result.Failure<string>(
+                    Error.Validation(ErrorCodes.InvalidId, "Target workspace identifier is invalid.")
+                );
+            }
+        }
+
+        if (purpose == ExternalAuthPurposes.Login)
+        {
+            var (targetError, resolvedTargetTenantId) =
+                await Identity.Application.Services.ExternalProviderTenantPolicy.ValidateInitiationTargetAsync(
+                    provider,
+                    targetTenantId,
+                    context?.TargetTenantCode,
+                    _tenantRepository,
+                    ct,
+                    _idpRepository
+                );
+            if (targetError is not null)
+                return Result.Failure<string>(targetError);
+
+            targetTenantId = resolvedTargetTenantId;
         }
 
         var defaultPath =

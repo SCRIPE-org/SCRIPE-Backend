@@ -60,9 +60,26 @@ public sealed partial class OidcClientService
         Guid? targetTenantId = null;
         if (!string.IsNullOrWhiteSpace(context?.TargetTenantId))
         {
-            targetTenantId = Guid.TryParse(context.TargetTenantId, out var parsed)
-                ? parsed
-                : _idEncryption.TryDecrypt(context.TargetTenantId);
+            targetTenantId = _idEncryption.TryDecrypt(context.TargetTenantId.Trim());
+            if (targetTenantId is null || targetTenantId == Guid.Empty)
+                throw new InvalidOperationException("Target workspace identifier is invalid.");
+        }
+
+        if (purpose == ExternalAuthPurposes.Login)
+        {
+            var (targetError, resolvedTargetTenantId) =
+                await Identity.Application.Services.ExternalProviderTenantPolicy.ValidateInitiationTargetAsync(
+                    idp,
+                    targetTenantId,
+                    context?.TargetTenantCode,
+                    _tenantRepository,
+                    ct,
+                    _idpRepository
+                );
+            if (targetError is not null)
+                throw new InvalidOperationException(targetError.Message);
+
+            targetTenantId = resolvedTargetTenantId;
         }
 
         var codeVerifier = GenerateCodeVerifier();

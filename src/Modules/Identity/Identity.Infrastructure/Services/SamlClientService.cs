@@ -37,6 +37,7 @@ public partial class SamlClientService : ISamlClientService
     private readonly ILogger<SamlClientService> _logger;
     private readonly bool _allowHttpSsoUrls;
     private readonly bool _allowRequestHostFallback;
+    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SamlClientService"/> class.
@@ -51,7 +52,8 @@ public partial class SamlClientService : ISamlClientService
         IConfiguration configuration,
         ILogger<SamlClientService> logger,
         IdpConnectionProbeOptions? probeOptions = null,
-        IHostEnvironment? hostEnvironment = null
+        IHostEnvironment? hostEnvironment = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _httpContextAccessor = httpContextAccessor;
@@ -68,6 +70,7 @@ public partial class SamlClientService : ISamlClientService
         _allowRequestHostFallback =
             (hostEnvironment?.IsDevelopment() ?? false)
             || (hostEnvironment?.IsEnvironment("Testing") ?? false);
+        _tenantRepository = tenantRepository;
     }
 
     /// <inheritdoc />
@@ -212,6 +215,54 @@ public partial class SamlClientService : ISamlClientService
                     ticket,
                     providerFallback
                 );
+            }
+
+            var expectedAcsUrl = !string.IsNullOrWhiteSpace(ticket.RedirectUri)
+                ? ticket.RedirectUri
+                : ResolveSpUrls(request, provider.Id).Value.AcsUrl;
+            var actualDestination = saml2AuthnResponse.Destination?.OriginalString;
+            if (
+                string.IsNullOrWhiteSpace(actualDestination)
+                || !string.Equals(
+                    actualDestination.TrimEnd('/'),
+                    expectedAcsUrl.TrimEnd('/'),
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+            {
+                return SamlAssertionResult.Failure(
+                    "saml_destination_mismatch",
+                    ticket,
+                    providerFallback
+                );
+            }
+
+            var confirmations = saml2AuthnResponse
+                .Saml2SecurityToken
+                ?.Assertion
+                ?.Subject
+                ?.SubjectConfirmations;
+            if (confirmations is not null)
+            {
+                foreach (var confirmation in confirmations)
+                {
+                    var recipient = confirmation.SubjectConfirmationData?.Recipient?.OriginalString;
+                    if (
+                        !string.IsNullOrWhiteSpace(recipient)
+                        && !string.Equals(
+                            recipient.TrimEnd('/'),
+                            expectedAcsUrl.TrimEnd('/'),
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
+                    {
+                        return SamlAssertionResult.Failure(
+                            "saml_recipient_mismatch",
+                            ticket,
+                            providerFallback
+                        );
+                    }
+                }
             }
 
             var classRefs = ExtractAuthnContextClassRefs(saml2AuthnResponse);
