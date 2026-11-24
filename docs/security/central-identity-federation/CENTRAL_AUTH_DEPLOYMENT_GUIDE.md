@@ -19,7 +19,7 @@
 | `https://auth.scripe.org` | Cloudflare **Grey Cloud** -> Vercel (`SCRIPE-Frontend`) | Canonical Central Auth UI, `/sso/continue` workspace & hybrid-2FA continuation, SCRIPE-as-IdP `/login` & `/authorize` consent UI. *(Currently **`ENOTFOUND`** — attach domain on Vercel + create Cloudflare `CNAME` prior to rollout.)* |
 | `https://api.scripe.org` | Cloudflare **Orange Cloud (Proxied — REQUIRED)** -> Railway (`x-railway-edge`, `SCRIPE-Backend`) | Authoritative `Identity` REST API, OpenIddict `/connect/*` + `/.well-known/*`, SAML IdP `/api/v1/auth/saml/*`, and canonical external callbacks (`GET /api/v1/auth/oidc/callback`, `POST /api/v1/auth/saml/acs/{providerId}`). Must enforce `X-Scripe-Origin-Verify` Transform Rule, health probe on `/health/ready`, and `ForwardedHeaders__KnownNetworks__0` + `ForwardLimit=2` *(resolves live `HTTP 400 ID2083` & `http://` SAML metadata)*. |
 | `https://admin.scripe.org` & `https://{code}.admin.scripe.org` | Cloudflare **Grey Cloud** -> Vercel (`SCRIPE-Frontend`) | Platform & tenant workspace apps; same-site with `api.scripe.org`; retains native password & `"admin.scripe.org"` Passkey login (`Decision 2`). Trigger a fresh Vercel production deployment so `next.config.ts` security headers are live (`#344`). |
-| `https://{customDomain}` | Customer DNS `CNAME -> admin.scripe.org` + `TXT _scripe-verify.{domain}` -> Vercel (`SCRIPE-Frontend`) | Verified active, non-suspended custom tenant domain (`GAP-02`). Uses Next.js `/api/auth/session/{establish,refresh,logout}` HMAC micro-relay (`__Host-scripe_refresh_token`, `SameSite=Lax`) + direct CORS Bearer requests to `api.scripe.org`, including full custom-domain + hybrid-2FA post-MFA handoff bridging (`2d8b207d0`, `3ab7553fb`, `913c473b7`, `fcade6bf8`, `5cb6e7316`). |
+| `https://{customDomain}` | Customer DNS `CNAME -> admin.scripe.org` + `TXT _scripe-verify.{domain}` -> Vercel (`SCRIPE-Frontend`) | Verified active, non-suspended custom tenant domain (`GAP-02`). Uses Next.js `/api/auth/session/{establish,refresh,logout}` HMAC micro-relay (`__Host-scripe_refresh_token`, `SameSite=Lax`, **zero third-party cookies across all 14 allowlisted establish modes** including SSO handoff, native login, 2FA, Magic Link, Phone OTP, Passkey, workspace selection, `GET` QR polling, password rotation, impersonation & session revocation) + first-party `POST /api/auth/sso/{bind,consume-binding}` (`__Host-scripe_sso_nonce`) + direct CORS Bearer requests to `api.scripe.org`. |
 
 > **Architecture Decision 1 Guarantee:** External IdP protocol callbacks remain on `https://api.scripe.org`; OpenIddict issuer (`https://api.scripe.org/`), discovery (`/.well-known/openid-configuration`), JWKS (`/.well-known/jwks`), and SAML IdP metadata remain untouched. No new microservice or separate Identity DB is provisioned.
 
@@ -47,11 +47,13 @@ scripe db update -m Identity
 
 ## 3. Required Configuration, Startup Fail-Closed Guards & Secrets
 
-> **Startup Fail-Closed Guards (`CentralFederationSecretValidator.cs`, `564000da8`):** Outside `Development` and `Testing`, `SCRIPE-Backend` **refuses to start** if:
+> **Startup Fail-Closed Guards (`CentralFederationSecretValidator.cs` & `DataProtectionConfiguration.cs`, `564000da8`, `8968bee3b`, `efcacddc8`):** Outside `Development` and `Testing`, `SCRIPE-Backend` **refuses to start** if:
 > - `RateLimiting:Enabled` is `false`
 > - `AllowedHosts` is `"*"`
 > - `Saml:SpBaseUrl` or `Saml:IdpEntityId` is missing or placeholder
-> - `EnableCustomDomainFirstPartySessionRelay = true` and `SessionRelayHmacSecret` is missing, `< 32` chars, placed in `appsettings.Production.json`, or matches dev/placeholder patterns (`change-this*`, `SCRIPE_DEV_*`, `*_not_for_production`, or `InternalApiKeyProvider` dev keys).
+> - `EnableCustomDomainFirstPartySessionRelay = true` and `SessionRelayHmacSecret` is missing, `< 32` chars, placed in `appsettings.Production.json`, or matches dev/placeholder patterns (`change-this*`, `SCRIPE_DEV_*`, `*_not_for_production`, or `InternalApiKeyProvider` dev keys)
+> - Neither `Cache:Mode == "Redis"` nor `DataProtection:KeyDirectory` is configured, or Data Protection key material (`DataProtection:EncryptionKey` or fallback `IdEncryption:Key`) is `< 32` chars or matches dev/placeholder patterns (`8968bee3b`)
+> - `Verification:CodeLength` is outside `6..10` (`ValidateDataAnnotations().ValidateOnStart()`, `efcacddc8`).
 
 > Complete verbatim Render/Railway/Vercel env templates and Cloudflare Transform/WAF rules are maintained in [`DEVOPS_CLOUDFLARE_PRODUCTION_HANDOFF_BLUEPRINT.md §1–§2`](./DEVOPS_CLOUDFLARE_PRODUCTION_HANDOFF_BLUEPRINT.md). Key critical variables:
 
@@ -69,9 +71,12 @@ scripe db update -m Identity
 | `Authentication__CentralFederation__SessionRelayHmacSecret` | `<64-char hex CSPRNG via scripe secrets generate>` | **MUST identically match** FE `SCRIPE_SESSION_RELAY_HMAC_SECRET` (`23abe79`) |
 | `RateLimiting__Enabled` / `PasskeyAuthLimit` | `true` / `12` | Fail-closed outside Dev/Testing (`564000da8`); `PasskeyAuthLimit=12` prevents false `429`s across 2-step WebAuthn + Sudo ceremonies (`#329`, `339f54f81`) |
 | `WebAuthn__RpId` / `UserVerification` | `admin.scripe.org` / `required` | Keep `admin.scripe.org` (`Decision 2`); `AllowedRpIds = ["admin.scripe.org", "scripe.org"]`; `AllowedOrigins` includes `https://auth.scripe.org`; `UserVerification = "required"` aligned across all 7 `appsettings*.json` (`564000da8`) |
-| `Cache__Mode` / `Cache__RedisConnectionString` | `Redis` / `<REDIS_CONNECTION_STRING>` | Required in production for atomic replay, handoff `TryAddAsync`, Sudo, and rate-limit consistency |
+| `Cache__Mode` / `Cache__RedisConnectionString` | `Redis` / `<REDIS_CONNECTION_STRING>` | Required in production for atomic replay, handoff `TryAddAsync`, Sudo, rate-limit consistency, and shared encrypted Data Protection key-ring (`8968bee3b`) |
+| `DataProtection__RedisKey` / `EncryptionKey` / `PreviousEncryptionKeys__0` | `dataprotection:keys` / *(optional `>= 32` chars)* / *(rotation)* | Shared AES-256-GCM encrypted XML key-ring stored in Redis (`SCRIPE:dataprotection:keys`); `EncryptionKey` falls back to HKDF-SHA256 derived `IdEncryption__Key` when omitted; `PreviousEncryptionKeys` enables zero-downtime key rotation (`8968bee3b`, `ba2e85344`) |
+| `IdEncryption__AllowLegacyPlaintextStringFallback` | `false` | Fail-closed class default (`IdEncryptionOptions.cs`, `ba2e85344`); prevents malformed ciphertext fallback |
+| `Verification__CodeLength` / `PasswordResetExpirationMinutes` | `6` (`6..10`) / `10` | Startup & runtime validated OTP policy (`ba2e85344`, `efcacddc8`) |
 
-> **Single-Replica Advisory (`IDataProtectionProvider`):** `TfaService` (`$tfa1$`) and `$h1$` backup codes persist across restarts via `IdEncryption__Key` and `Verification__VerifierKey`. `OidcConsent.Ticket` and `OidcSession` currently use ASP.NET Core `IDataProtectionProvider` without external key-ring persistence — keep `SCRIPE-Backend` at 1 replica until Redis/DB DataProtection key persistence is added (`DEVOPS_CLOUDFLARE_PRODUCTION_HANDOFF_BLUEPRINT.md §0.1 #4`).
+> **Multi-Replica Persistent Data Protection Key-Ring (`8968bee3b` — Single-Replica Limitation Resolved):** `TfaService` (`$tfa1$` AES-GCM) and `$h1$` backup codes persist via `IdEncryption__Key` and `Verification__VerifierKey`. `OidcConsent.Ticket` and `OidcSession` now persist their ASP.NET Core `IDataProtectionProvider` key-ring in shared Redis (`RedisDataProtectionXmlRepository` with `DtdProcessing.Prohibit` + AES-256-GCM `AuthenticatedXmlEncryptor`/`Decryptor` and `PreviousEncryptionKeys` rotation), supporting multi-replica horizontal scaling and zero-downtime rolling restarts cleanly.
 
 ### 3.2 SCRIPE-Frontend (Vercel Next.js Server & Public Env Vars)
 
@@ -102,11 +107,13 @@ After completing **Section 2 (Migrations)**, **Section 3 (Secrets/Env)**, and [`
    - Configure external IdPs per [`REAL_PROVIDER_INTEGRATION_RUNBOOK.md §3`](./REAL_PROVIDER_INTEGRATION_RUNBOOK.md) to register `https://api.scripe.org/api/v1/auth/oidc/callback` (OIDC/OAuth2) and `https://api.scripe.org/api/v1/auth/saml/acs/{providerId}` (SAML SP ACS).
    - Set `Authentication__CentralFederation__EnableCentralOidcGetCallback=true`
    - *Note:* Both probe caveats originally flagged in `REAL_PROVIDER_INTEGRATION_RUNBOOK.md §1.3` (GitHub bare-GET `404` on `/login/oauth/access_token` and Entra `{tenant-id}` placeholder in `Test Connection`) are **resolved in backend commit `56945412d`**. Legacy `POST /api/v1/auth/oidc/callback` remains available as a migration fallback while rejecting anonymous `Purpose == Link` (`913c473b7`).
-4. **Custom-Domain First-Party Session Micro-Relay (Non-2FA & Hybrid-2FA Custom Domains Ready):**
+4. **Custom-Domain First-Party Session Micro-Relay & `ASVS V10.2.2` SSO Login CSRF (Full 14-Mode Parity Ready):**
    - Confirm identical `>= 32`-char secret in `Authentication__CentralFederation__SessionRelayHmacSecret` (BE) and `SCRIPE_SESSION_RELAY_HMAC_SECRET` (FE).
    - Set `Authentication__CentralFederation__EnableCustomDomainFirstPartySessionRelay=true`
-   - *Status:* Custom-domain + hybrid-2FA SSO post-MFA handoff bridging (`#227/#228`) is **complete and verified** (`2d8b207d0`, `3ab7553fb`, `913c473b7`, `fcade6bf8`, `5cb6e7316`, `e3eac6f66`) — both non-2FA and hybrid-2FA custom-domain tenants resolve MFA centrally on `https://auth.scripe.org` before redeeming a tenant-bound single-use `ExternalAuthHandoffTicket` on their custom domain.
-   - *Pre-Global-SSO Advisory:* Before broad public/global SSO activation, evaluate the Category 5 `ASVS V10.2.2` browser state-nonce correlation enhancement (`#310 #2`).
+   - *Verified Capabilities:*
+     - Custom-domain + hybrid-2FA SSO post-MFA handoff bridging (`#227/#228`) is complete (`2d8b207d0`, `3ab7553fb`, `913c473b7`, `fcade6bf8`, `5cb6e7316`, `e3eac6f66`) — both non-2FA and hybrid-2FA custom-domain tenants resolve MFA centrally on `https://auth.scripe.org` before redeeming a tenant-bound single-use `ExternalAuthHandoffTicket`.
+     - `ASVS V10.2.2` first-party SSO Login CSRF protection is active and live-E2E verified (`ead632a6a`, `9ca1916e9`, `ac5955af2`, `f93fc3533`, `a2e951352`, `be2b8783b`, `2f962e2a4`): `POST /api/auth/sso/{bind,consume-binding}` binds `__Host-scripe_sso_nonce` across multi-hop `/sso/continue` continuations (Safari ITP / Firefox ETP safe without third-party cookies), `GET /api/v1/auth/oidc/start` binds `__Host-scripe_oidc_tx`, `POST /api/v1/auth/sso/handoff` enforces mandatory `Origin` (`403 MISSING_CALLER_ORIGIN`) + nonce match (`403 SSO_LOGIN_CSRF_MISMATCH`), cross-tenant/unbound workspace selection fails closed (`FED-WS-01`), and `ITenantDomainRepository` fails closed.
+     - All **14 allowlisted** custom-domain BFF establish modes (`session-establish-modes.ts`, `c081fded9`, `f93fc3533`, `be2b8783b`, `a2e951352`) operate with zero third-party cookies, and `/2fa/verify` scopes `scr.oidc.session` preservation strictly to pending-ticket external SSO (`c081fded9`).
 5. **Decision 2 Mandatory Lock:**
    - **KEEP `Authentication__CentralFederation__EnableCentralNativeAndPasskeyMigration=false`** across all environments until the planned future `"scripe.org"` RP ID migration window is separately approved and scheduled.
 

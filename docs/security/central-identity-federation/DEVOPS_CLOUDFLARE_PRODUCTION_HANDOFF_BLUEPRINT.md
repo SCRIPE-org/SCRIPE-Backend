@@ -13,21 +13,23 @@
 1. **WebAuthn `UserVerification` & Decision 2 Lock (`564000da8`):**
    - `WebAuthn:UserVerification` is `"required"` across all 7 `SCRIPE-Backend/src/Host/API/appsettings*.json` files (`appsettings.json:609`, `appsettings.Production.json:503`, `appsettings.Development.json:84`, `appsettings.local.json:412`, `appsettings.example.json:533`, `appsettings.Oracle.example.json:463`, `appsettings.PostgreSQL.example.json:470`) and `WebAuthnOptions.cs:61`.
    - `Authentication:CentralFederation:EnableCentralNativeAndPasskeyMigration` remains **`false`** across all `appsettings*.json` configs and `CentralFederationOptions.cs:35` (Decision 2).
-2. **Startup Fail-Closed Guards & Relay Hardening (`564000da8`, `e3eac6f66`, `3ab7553fb`, `913c473b7`, `5cb6e7316`):**
-   - `CentralFederationSecretValidator.cs:45-141` fails closed at startup outside `Development`/`Testing` if:
+2. **Startup Fail-Closed Guards, SSO Login CSRF (`ASVS V10.2.2`) & Full Custom-Domain Relay Parity (`564000da8`, `e3eac6f66`, `3ab7553fb`, `913c473b7`, `5cb6e7316`, `ba2e85344`, `efcacddc8`, `c081fded9`, `ead632a6a`, `9ca1916e9`, `ac5955af2`, `f93fc3533`, `be2b8783b`, `a2e951352`):**
+   - `CentralFederationSecretValidator.cs:45-141` & `DataProtectionConfiguration.cs` fail closed at startup outside `Development`/`Testing` if:
      - `RateLimiting:Enabled` is `false`
      - `AllowedHosts` is `"*"`
      - `Saml:SpBaseUrl` or `Saml:IdpEntityId` is missing or placeholder
-     - `EnableCustomDomainFirstPartySessionRelay` is `true` and `SessionRelayHmacSecret` is missing, `< 32` chars, placed in `appsettings.Production.json`, or matches `change-this*`, `SCRIPE_DEV_*`, `*not_for_production*`, or known dev keys (`InternalApiKeyProvider.IsKnownDevelopmentOrPlaceholderKey`).
+     - `EnableCustomDomainFirstPartySessionRelay` is `true` and `SessionRelayHmacSecret` is missing, `< 32` chars, placed in `appsettings.Production.json`, or matches `change-this*`, `SCRIPE_DEV_*`, `*not_for_production*`, or known dev keys (`InternalApiKeyProvider.IsKnownDevelopmentOrPlaceholderKey`)
+     - Neither `Cache:Mode == "Redis"` nor `DataProtection:KeyDirectory` is configured, or the Data Protection key material (`DataProtection:EncryptionKey` or fallback `IdEncryption:Key`) is `< 32` chars or matches dev/placeholder patterns (`8968bee3b`).
    - `RateLimitingConfiguration` (`564000da8`) activates `GlobalLimiter` (`GlobalLimit`/min) and partitions custom-domain relay traffic by HMAC-authenticated `X-Scripe-Session-Relay-Client-Ip` (`SessionRelayAuthenticator.AuthenticatedContextKey == true`), preventing Vercel egress IP bucket collapse.
    - `OidcLoginController.cs:155-271` adds `POST ~/oidc/logout` and blocks subresource/untrusted cross-site `GET ~/oidc/logout` (`403 OIDC_LOGOUT_CSRF_BLOCKED`).
-   - `CookieAuthMiddleware.Relay.cs` (`564000da8`) + `session-relay-hmac.ts`/`session-relay-cookies.ts` (`e3eac6f66`) enforce `X-Scripe-Relay-Refresh-MaxAge: 0` ephemeral cookie parity (`staySignedIn=false`), `cf-connecting-ip`/`x-vercel-forwarded-for`/rightmost non-private `x-forwarded-for` client IP extraction, `host` authority preference, `redirect: "manual"` + 10s `AbortSignal.timeout`, and `502 missing_relay_refresh_token` fail-closed handling.
-   - `3ab7553fb` + `913c473b7` + `5cb6e7316` close custom-domain + hybrid-2FA post-MFA handoff origin binding, tenant origin ownership, and deferred link caller authentication.
+   - **First-Party SSO Login CSRF (`ASVS V10.2.2` — Safari ITP / Firefox ETP Safe):** Next.js `POST /api/auth/sso/bind` & `POST /api/auth/sso/consume-binding` (`f93fc3533`, `a2e951352`) mint & correlate a first-party `__Host-scripe_sso_nonce` (`HttpOnly; Secure; SameSite=Lax`) across multi-hop `/sso/continue` workspace/2FA continuations; Backend `GET /api/v1/auth/oidc/start` (`ead632a6a`, `9ca1916e9`) sets `__Host-scripe_oidc_tx` (dev plain-HTTP `scripe_oidc_tx` gated strictly to `IsDevPlainHttp()`), enforces mandatory `Origin` (`403 MISSING_CALLER_ORIGIN`) + `browserBindingNonce` match (`403 SSO_LOGIN_CSRF_MISMATCH`) on `POST /api/v1/auth/sso/handoff`, fails closed on cross-tenant/unbound workspace selection (`FED-WS-01`), and fails closed when `ITenantDomainRepository` is unavailable (`ac5955af2` aligns `ProcessOidcCallbackCommandValidator` for `CentralStateOnly`).
+   - **Full 14-Mode Custom-Domain BFF Micro-Relay Parity (Zero Third-Party Cookies):** `CookieAuthMiddleware.Relay.cs` (`564000da8`, `c081fded9`) + `session-establish-modes.ts` / `establish/route.ts` / `logout/route.ts` (`f93fc3533`, `be2b8783b`, `a2e951352`) enforce strict allowlisted modes (`400 invalid_establish_mode` for unknown modes) across default `sso-handoff`, `admin-login`, `admin-2fa`, `user-2fa`, `magic-link-verify`, `phone-otp-verify`, `passkey-verify`, `workspace-selection`, `qr-status` (`GET`), `force-change-password`, `change-password`, `impersonate`, `stop-impersonation`, and `revoke-other-sessions`, forwarding `Authorization` & `X-Sudo-Token`, injecting `__Host-scripe_refresh_token` for rotations, enforcing `X-Scripe-Relay-Refresh-MaxAge: 0` ephemeral parity, `cf-connecting-ip`/`x-vercel-forwarded-for`/rightmost non-private `x-forwarded-for`, `host` authority preference, `redirect: "manual"` + 10s timeout, and `502 missing_relay_refresh_token` fail-closed handling. `c081fded9` scopes `/2fa/verify` `scr.oidc.session` preservation strictly to pending-ticket external SSO flows.
+   - **Safe Security Defaults (`ba2e85344`, `efcacddc8`):** `IdEncryptionOptions.AllowLegacyPlaintextStringFallback = false`, `VerificationSettings.PasswordResetExpirationMinutes = 10` & `CodeLength` `6..10` (`ValidateOnStart()` + `OtpService` runtime guard), `TenancySettings` `_scripe-verify` / `nxr_` defaults, and `AssignPermissionsToRoleCommand` Sudo protection.
 3. **Multi-DB Identity Migration Parity (`9aedf12b9`):**
    - Verified `0` errors across `--idempotent` fresh + replay execution on **Oracle 21c XE (`XEPDB1`)** (`IDENTITY` schema casing aligned across EF configs & migrations), **SQL Server 2025 Express** (deferred `EXEC(N'...')` `RpId` backfill), and **PostgreSQL 18**.
-4. **Operational Note — `IDataProtectionProvider` Key Ring Persistence:**
+4. **Multi-Replica Encrypted Shared `IDataProtectionProvider` Key-Ring (`8968bee3b` — Single-Replica Limitation Resolved):**
    - `TfaService.cs` (`$tfa1$`) encrypts via `IIdEncryptionService` (`IdEncryption__Key`, AES-GCM) and `$h1$` backup codes use `Verification__VerifierKey` — both survive container restarts cleanly.
-   - `OidcServerController.cs:64` (`OidcConsent.Ticket`) and `OidcSession` (`AddCookie`) use ASP.NET Core `IDataProtectionProvider` without `PersistKeysTo...` configured. Keep Backend at 1 replica or avoid rolling restarts mid-OIDC-consent until Redis/DB DataProtection key-ring persistence is added.
+   - `OidcServerController.cs` (`OidcConsent.Ticket`) and `OidcSession` (`AddCookie`) now persist their ASP.NET Core `IDataProtectionProvider` key-ring into shared Redis (`"{Cache:InstanceName}{DataProtection:RedisKey}"`, default `SCRIPE:dataprotection:keys`) via `RedisDataProtectionXmlRepository` (`DtdProcessing.Prohibit`, `XmlResolver = null`), encrypted at rest with AES-256-GCM (`AuthenticatedXmlEncryptor`/`Decryptor`, AAD `"scripe:dataprotection:xmlkey:v1"`, zero plaintext `<masterKey>`) using HKDF-SHA256 derived from optional `DataProtection__EncryptionKey` (falling back to `IdEncryption__Key`) plus `DataProtection__PreviousEncryptionKeys` for zero-downtime key rotation. **Multi-replica horizontal scaling and rolling restarts are fully supported with zero session or OIDC consent invalidation.**
 
 ### 0.2 External Production Blockers (DevOps Action Required)
 1. **`[LIVE BLOCKER]` `auth.scripe.org` Missing DNS & Vercel Domain (`ENOTFOUND`):**
@@ -227,15 +229,17 @@ WebAuthn__UserVerification=required
 - **CORS (`Cors:AllowedOrigins`, `appsettings.Production.json:34-43`):**
   - Static origins: `https://scripe.org`, `https://www.scripe.org`, `https://admin.scripe.org`, `https://auth.scripe.org`, `https://scripe.admin.scripe.org`, `https://*.admin.scripe.org` (`AllowCredentials=true`).
   - Dynamic custom domains (`portal.club.com`): evaluated per request via `DynamicVerifiedCorsPolicyProvider` + `VerifiedOriginEvaluator` (60s TTL cache, HTTPS `:443` only, active/verified/non-suspended tenant required, never exposes `X-Scripe-Relay-Refresh-*`).
-- **Cookie Domains & Attributes (`AuthCookiePolicy.cs`, `SudoCookieExtensions.cs`, `CsrfMiddleware.Tokens.cs`):**
+- **Cookie Domains & Attributes (`AuthCookiePolicy.cs`, `SudoCookieExtensions.cs`, `CsrfMiddleware.Tokens.cs`, `OidcClientController.StartAndBinding.cs`, `session-relay-sso-binding.ts`):**
   - **All cookies are host-only (no `Domain=` attribute is emitted).**
   - On `api.scripe.org`:
     - `scripe_refresh_token` (`Branding:CookiePrefix = "scripe"`): `HttpOnly; Secure; SameSite=None; Path=/` (7d if `staySignedIn`, else session)
-    - `scripe.oidc.session`: `HttpOnly; Secure; SameSite=None; Path=/` (30m)
+    - `scripe.oidc.session`: `HttpOnly; Secure; SameSite=None; Path=/` (30m; protected by shared Redis AES-256-GCM Data Protection key-ring `8968bee3b`; `/2fa/verify` preserves only on pending-ticket external SSO flows `c081fded9`)
+    - `__Host-scripe_oidc_tx`: `HttpOnly; Secure; SameSite=Lax; Path=/` (10m OIDC `/start` transaction binding cookie; dev plain-HTTP `scripe_oidc_tx` accepted strictly when `IsDevPlainHttp()` per `9ca1916e9`)
     - `__Host-XSRF-TOKEN`: `Secure; SameSite=None; Path=/` (`HttpOnly=false` for double-submit header `X-CSRF-Token`)
     - `scripe_sudo_token`: `HttpOnly; Secure; SameSite=None; Path=/api`
-  - On `https://{customDomain}` (set by Next.js BFF):
-    - `__Host-scripe_refresh_token`: `HttpOnly; Secure; SameSite=Lax; Path=/` (value: `<admin|user>|<refreshToken>`; persistent 7d when `X-Scripe-Relay-Refresh-MaxAge > 0`, ephemeral session cookie when `0` / omitted)
+  - On `https://auth.scripe.org` & `https://{customDomain}` (set by Next.js BFF):
+    - `__Host-scripe_sso_nonce`: `HttpOnly; Secure; SameSite=Lax; Path=/` (first-party SSO Login CSRF binding nonce managed by `POST /api/auth/sso/{bind,consume-binding}`; survives multi-hop `/sso/continue` continuations and clears on final redemption `f93fc3533`/`a2e951352`)
+    - `__Host-scripe_refresh_token` *(custom domains only)*: `HttpOnly; Secure; SameSite=Lax; Path=/` (value: `<admin|user>|<refreshToken>`; persistent 7d when `X-Scripe-Relay-Refresh-MaxAge > 0`, ephemeral session cookie when `0` / omitted; zero third-party `api.scripe.org` cookies required across all 14 allowlisted establish modes)
 - **Rate Limiting (`RateLimitingConfiguration.cs` & `appsettings.Production.json:74-90`):**
   - `RateLimiting__Enabled=true` (enforced fail-closed outside Dev/Testing)
   - `GlobalLimit=1000` (1m via `GlobalLimiter`), `PerIpLimit=200` (1m), `LoginLimit=10` (5m), **`RateLimiting__PasskeyAuthLimit=12`** (15m; aligned with `RateLimitingSettings` default `12` — each WebAuthn ceremony consumes 2 requests `begin` + `verify` and shares `"passkey-auth"` with Sudo, preventing false `429`s after 2 ceremonies), **`RateLimiting__PublicDiscoveryLimit=60`** (1m per `(endpoint, ResolveClientIp)` on pre-auth `/customization/resolve` and `/oidc/providers/*`, `RateLimitingSettings.cs:60`, `330795b63`), `PasswordResetLimit=5` (`PasswordResetWindowMinutes=15`), `TokenRefreshLimit=20` (1m), `MutationLimit=30` (1m), `ReadLimit=200` (1m), `PerUserLimit=100` (1m), `ExportHeavyLimit=5` (1m), `SignupLimit=3` (1h), `PhoneOtpSendLimit=3` (15m), `QrPollLimit=60` (1m).
@@ -243,18 +247,29 @@ WebAuthn__UserVerification=required
 
 #### F. Mandatory Infrastructure, Crypto & Certificate Secrets (Railway Secret Store Only)
 ```dotenv
-# Persistence & Distributed Cache (Redis REQUIRED in prod for replay/state/handoff atomicity)
+# Persistence & Distributed Cache (Redis REQUIRED in prod for replay/state/handoff & Data Protection key-ring)
 Database__Mode=Single
 Database__Provider=PostgreSql
 Database__ConnectionString=<POSTGRES_CONNECTION_STRING>
 Cache__Mode=Redis
 Cache__RedisConnectionString=<REDIS_CONNECTION_STRING>
 
-# Cryptographic Keys (generate via `scripe secrets generate` — min 32 chars each, unique)
+# Shared Encrypted ASP.NET Core Data Protection Key-Ring (Multi-Replica Safe, 8968bee3b)
+# DataProtection__EncryptionKey is OPTIONAL: when omitted, derives 32B AES-256-GCM key via HKDF-SHA256 from IdEncryption__Key.
+DataProtection__ApplicationName=SCRIPE.Identity
+DataProtection__RedisKey=dataprotection:keys
+DataProtection__DefaultKeyLifetimeDays=90
+# DataProtection__EncryptionKey=<OPTIONAL_DEDICATED_32B_SECRET>
+# DataProtection__PreviousEncryptionKeys__0=<PRIOR_KEY_DURING_ROTATION_WINDOW>
+
+# Cryptographic Keys & Fail-Closed Security Defaults (generate via `scripe secrets generate` — min 32 chars each, unique)
 Jwt__Secret=<32B_BASE64_SECRET>
 IdEncryption__Key=<32B_BASE64_SECRET>
+IdEncryption__AllowLegacyPlaintextStringFallback=false
 Csrf__Secret=<32B_BASE64_SECRET>
 Verification__VerifierKey=<32B_HEX_SECRET>
+Verification__CodeLength=6
+Verification__PasswordResetExpirationMinutes=10
 SignupSecurity__HmacKey=<32B_BASE64_SECRET>
 Security__InternalApiKey=<32B_BASE64_SECRET>
 CustomFields__EncryptionKey=<32B_BASE64_SECRET>
@@ -375,11 +390,28 @@ curl -i -sS "https://api.scripe.org/oidc/logout" \
   -H "Sec-Fetch-Dest: image" \
   -H "Origin: https://evil.example.com" | head -n 15
 
+# Handoff without Origin MUST fail closed 403 MISSING_CALLER_ORIGIN (ead632a6a)
+curl -i -sS -X POST "https://api.scripe.org/api/v1/auth/sso/handoff" \
+  -H "Content-Type: application/json" \
+  -d '{"code":"probe","state":"probe"}' | head -n 15
+
 # Run against https://auth.scripe.org (and each onboarded custom domain e.g. https://portal.club.com)
 for HOST in "https://auth.scripe.org"; do
-  echo "=== Relay Checks: $HOST ==="
-  # GET -> 405 Method Not Allowed (Allow: POST)
+  echo "=== Relay & SSO Nonce Binding Checks: $HOST ==="
+  # GET /api/auth/sso/bind -> 405 Method Not Allowed (Allow: POST); same-origin POST -> 200 + __Host-scripe_sso_nonce
+  curl -i -sS "$HOST/api/auth/sso/bind" | head -n 10
+  curl -i -sS -X POST "$HOST/api/auth/sso/bind" \
+    -H "Origin: $HOST" \
+    -H "Sec-Fetch-Site: same-origin" \
+    -H "Content-Type: application/json" | head -n 15
+  # GET /api/auth/session/establish -> 405 Method Not Allowed (Allow: POST)
   curl -i -sS "$HOST/api/auth/session/establish" | head -n 10
+  # Invalid establish mode -> 400 invalid_establish_mode (f93fc3533)
+  curl -i -sS -X POST "$HOST/api/auth/session/establish" \
+    -H "Origin: $HOST" \
+    -H "Sec-Fetch-Site: same-origin" \
+    -H "Content-Type: application/json" \
+    -d '{"mode":"invalid-mode"}' | head -n 10
   # Cross-site POST -> 403 cross_site_request_forbidden
   curl -i -sS -X POST "$HOST/api/auth/session/establish" \
     -H "Content-Type: application/json" \
