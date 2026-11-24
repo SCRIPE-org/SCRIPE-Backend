@@ -8,7 +8,8 @@ namespace Identity.Application.Queries.Permission;
 /// Shared tenant-scoping filter for permission catalog queries.
 /// Strips <c>PlatformOnly</c> permissions and filters by live tenant feature flags
 /// for tenant-bound, drilled-in, or standing-membership callers while preserving
-/// the full catalog for tenantless host principals.
+/// the full catalog only for authenticated tenantless host principals and
+/// failing closed on null or unauthenticated callers.
 /// </summary>
 internal static class PermissionCatalogTenantScopeHelper
 {
@@ -112,10 +113,12 @@ internal static class PermissionCatalogTenantScopeHelper
         out Guid? activeTenantId
     )
     {
-        if (currentUser is null)
+        if (currentUser is null || !currentUser.IsAuthenticated)
         {
+            // Fail closed when caller identity is missing or unauthenticated rather than
+            // treating null/unauthenticated callers as an authenticated tenantless Host.
             activeTenantId = null;
-            return false;
+            return true;
         }
 
         var tenantId = currentUser.EffectiveTenantId ?? currentUser.TenantId;

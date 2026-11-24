@@ -69,9 +69,16 @@ public sealed class GetPermissionsQueryProjectionTests
         var idEncryption = Substitute.For<IIdEncryptionService>();
         idEncryption.Encrypt(Arg.Any<Guid>()).Returns(call => $"encrypted:{call.Arg<Guid>()}");
 
+        var hostUser = Substitute.For<ICurrentUser>();
+        hostUser.IsAuthenticated.Returns(true);
+        hostUser.TenantId.Returns((Guid?)null);
+        hostUser.EffectiveTenantId.Returns((Guid?)null);
+        hostUser.IsMembershipContext.Returns(false);
+
         var handler = new GetPermissionsQueryHandler(
             new PermissionListProjectionQuery(repository, projections),
-            idEncryption
+            idEncryption,
+            hostUser
         );
 
         var result = await handler.Handle(

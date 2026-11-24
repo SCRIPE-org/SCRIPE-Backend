@@ -37,7 +37,8 @@ public sealed partial class IdentityMenuProvider
                     Route: "/recycle-bin",
                     Icon: "Trash2",
                     SortOrder: 1,
-                    Resource: "recycle_bin"
+                    Resource: "recycle_bin",
+                    FeatureFlag: "Identity.RecycleBin.Enabled"
                 ),
                 new(
                     Slug: "identity-providers",
@@ -46,7 +47,8 @@ public sealed partial class IdentityMenuProvider
                     Route: "/settings/identity-providers",
                     Icon: "Fingerprint",
                     SortOrder: 2,
-                    Resource: "identity_providers"
+                    Resource: "identity_providers",
+                    FeatureFlag: "Identity.IdentityProviders.Enabled"
                 ),
                 new(
                     Slug: "oauth-apps",
@@ -55,7 +57,8 @@ public sealed partial class IdentityMenuProvider
                     Route: "/settings/oauth-apps",
                     Icon: "KeyRound",
                     SortOrder: 3,
-                    Resource: "oauth_apps"
+                    Resource: "oauth_apps",
+                    FeatureFlag: "Identity.OAuthApps.Enabled"
                 ),
                 new(
                     Slug: "customizer-studio",
@@ -65,6 +68,7 @@ public sealed partial class IdentityMenuProvider
                     Icon: "Paintbrush",
                     SortOrder: 4,
                     Resource: "tenant_settings",
+                    FeatureFlag: "Tenancy.Settings.Enabled",
                     RequiresTenantContext: true
                 ),
                 /*

@@ -63,19 +63,23 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
         }
 
         await _idempotencyStore.UpdateReplayAsync(existingReceipt.Id, DateTime.UtcNow, ct);
-        var replayRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+        var leadRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
             "crm.leads",
+            ct
+        );
+        var oppRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.opportunities",
             ct
         );
         var leadDto = CrmLeadDtoMapper.MapToDto(
             cachedLead,
-            replayRestricted,
+            leadRestricted,
             _idEncryption,
             isReplay: true
         );
         var oppDto = CrmOpportunityDtoMapper.MapToDto(
             cachedOpportunity,
-            replayRestricted,
+            oppRestricted,
             _idEncryption,
             isReplay: true
         );

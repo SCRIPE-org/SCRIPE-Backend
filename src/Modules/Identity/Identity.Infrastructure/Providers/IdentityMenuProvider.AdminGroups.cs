@@ -46,7 +46,8 @@ public sealed partial class IdentityMenuProvider
                         Route: "/analytics",
                         Icon: "TrendingUp",
                         SortOrder: 3,
-                        Resource: "analytics"
+                        Resource: "analytics",
+                        FeatureFlag: "Identity.Dashboard.Enabled"
                     ),
                     new(
                         Slug: "audit",

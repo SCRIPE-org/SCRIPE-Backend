@@ -7,7 +7,7 @@ namespace CRM.Application.DTOs.Opportunities;
 /// </summary>
 public sealed record CloseOpportunityRequestDto(
     OpportunityStatus Outcome,
-    DealKind DealKind = DealKind.NewBusiness,
+    DealKind? DealKind = null,
     HqOutcomeKind? HqOutcomeKind = null,
     string? TargetExistingTenantId = null,
     string? LossReasonCode = null,
