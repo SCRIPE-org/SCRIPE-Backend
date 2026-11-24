@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 using Core.Domain.Enums;
 using Core.Domain.Primitives;
 
@@ -18,6 +19,7 @@ public class SentEmailLog : AuditableEntity<Guid>
     /// Recipient email address.
     /// </summary>
     [Required]
+    [AuditRedacted]
     [MaxLength(200)]
     public string To { get; set; } = null!;
 
@@ -32,6 +34,7 @@ public class SentEmailLog : AuditableEntity<Guid>
     /// Email body (HTML).
     /// </summary>
     [Required]
+    [AuditRedacted]
     public string Body { get; set; } = null!;
 
     /// <summary>
@@ -53,6 +56,7 @@ public class SentEmailLog : AuditableEntity<Guid>
     /// <summary>
     /// Error message if delivery failed.
     /// </summary>
+    [AuditRedacted]
     [MaxLength(2000)]
     public string? ErrorMessage { get; set; }
 
@@ -80,12 +84,14 @@ public class SentEmailLog : AuditableEntity<Guid>
     /// <summary>
     /// CC recipients (comma-separated email addresses).
     /// </summary>
+    [AuditRedacted]
     [MaxLength(2000)]
     public string? Cc { get; set; }
 
     /// <summary>
     /// BCC recipients (comma-separated email addresses).
     /// </summary>
+    [AuditRedacted]
     [MaxLength(2000)]
     public string? Bcc { get; set; }
 

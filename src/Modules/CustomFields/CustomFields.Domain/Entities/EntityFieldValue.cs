@@ -37,9 +37,14 @@ public class EntityFieldValue : AuditableEntity<Guid>, ITenantAwareEntity
     public virtual FieldVersion FieldVersionNavigation { get; set; } = null!;
 
     /// <summary>Exactly one Value* column is populated per row, chosen by FieldVersion.ValueType -- same convention as CustomFieldValue.</summary>
+    [AuditRedacted]
     public string? ValueText { get; set; }
+
+    [AuditRedacted]
     public decimal? ValueNumber { get; set; }
     public bool? ValueBoolean { get; set; }
+
+    [AuditRedacted]
     public DateTime? ValueDate { get; set; }
 
     /// <summary>Wave 3.1 Task 3 (ruling R6): the calendar-date column for a true Date value.
@@ -47,6 +52,7 @@ public class EntityFieldValue : AuditableEntity<Guid>, ITenantAwareEntity
     /// this column is new and purely additive. Existing Date rows keep their residue in
     /// ValueDate until a separate, re-runnable data-move command has run; until then,
     /// DateValueTypeHandler.Project reads ValueDateOnly ?? ValueDate.</summary>
+    [AuditRedacted]
     public DateOnly? ValueDateOnly { get; set; }
 
     /// <summary>Wave 3.1 Task 3 (ruling R7): the IANA zone id paired with ValueDate for a
@@ -60,6 +66,7 @@ public class EntityFieldValue : AuditableEntity<Guid>, ITenantAwareEntity
     /// sharing ValueText's 4000-char cap (which would make LongText a no-op label over Text).
     /// No HasMaxLength in the configuration, so Oracle renders CLOB; the app-level cap (10,000
     /// characters) is enforced in LongTextValueTypeHandler.Validate, not at the DB layer.</summary>
+    [AuditRedacted]
     public string? ValueLongText { get; set; }
 
     /// <summary>Wave 3.3 Backend Task A (ruling R2): the ISO 4217 alpha-3 currency code paired

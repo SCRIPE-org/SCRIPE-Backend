@@ -189,7 +189,7 @@ public sealed class SmtpEmailSender : IEmailSender
         {
             _logger.LogWarning(
                 "Email body for subject \"{Subject}\" is {ByteCount} bytes, exceeding the 60KB budget.",
-                subject,
+                safeSubject,
                 bodyByteCount
             );
         }
@@ -204,13 +204,14 @@ public sealed class SmtpEmailSender : IEmailSender
         }
         message.Headers.Add("X-Mailer", "SCRIPE Platform v1.0");
 
+        var maskedRecipient = LogPiiMasker.MaskEmail(safeRecipient);
         try
         {
             await client.SendMailAsync(message, cancellationToken);
             _logger.LogInformation(
                 "Email sent via SMTP from {From} to {To} (CC: {CcCount}, Attachments: {AttCount})",
                 fromEmail,
-                recipient,
+                maskedRecipient,
                 message.CC.Count,
                 message.Attachments.Count
             );
@@ -219,8 +220,8 @@ public sealed class SmtpEmailSender : IEmailSender
         {
             _logger.LogError(
                 "Failed to send email via SMTP to {Recipient}: {Reason}",
-                recipient,
-                ex.Message
+                maskedRecipient,
+                EmailHeaderSanitizer.Sanitize(ex.Message)
             );
             throw;
         }

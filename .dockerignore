@@ -1,4 +1,5 @@
 **/.git
+**/.github
 **/.vs
 **/.vscode
 **/bin/
@@ -6,3 +7,15 @@
 **/*.user
 **/*.suo
 **/TestResults/
+**/.env
+**/.env.*
+!**/.env.example
+**/appsettings.local.json
+**/appsettings.Secrets.json
+**/appsettings.Production.json
+**/appsettings.Development.json
+**/*.pfx
+**/*.pem
+**/*.key
+docs/
+tests/

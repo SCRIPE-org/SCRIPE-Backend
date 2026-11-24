@@ -60,11 +60,11 @@ public sealed class DevEmailSender : IEmailSender
         CancellationToken cancellationToken = default
     )
     {
-        var safeRecipient = EmailHeaderSanitizer.SanitizeAddress(recipient);
+        var maskedRecipient = LogPiiMasker.MaskEmail(recipient);
         var safeSubject = EmailHeaderSanitizer.Sanitize(subject);
         _logger.LogInformation(
             "[DEV EMAIL] To: {Recipient} | Subject: {Subject} | Role: {Role} | CC: {CcCount}, BCC: {BccCount}, Attachments: {AttCount}",
-            safeRecipient,
+            maskedRecipient,
             safeSubject,
             _role,
             cc?.Count() ?? 0,
@@ -92,7 +92,7 @@ public sealed class DevEmailSender : IEmailSender
         CancellationToken cancellationToken = default
     )
     {
-        var safeRecipient = EmailHeaderSanitizer.SanitizeAddress(recipient);
+        var maskedRecipient = LogPiiMasker.MaskEmail(recipient);
         var safeTemplate = EmailHeaderSanitizer.Sanitize(templateName);
         var hasCredential = SensitiveTemplateKeys.Any(k =>
             templateData.TryGetValue(k, out var val) && !string.IsNullOrWhiteSpace(val)
@@ -100,7 +100,7 @@ public sealed class DevEmailSender : IEmailSender
 
         _logger.LogInformation(
             "[DEV EMAIL] To: {Recipient} | Template: {Template} | Role: {Role} | Credential: {CredentialState}",
-            safeRecipient,
+            maskedRecipient,
             safeTemplate,
             _role,
             hasCredential ? "[REDACTED]" : "none"

@@ -26,10 +26,10 @@ public sealed class DevSmsSender : ISmsSender
         CancellationToken cancellationToken = default
     )
     {
-        var safeRecipient = EmailHeaderSanitizer.Sanitize(phoneNumber);
+        var maskedRecipient = LogPiiMasker.MaskPhone(phoneNumber);
         _logger.LogInformation(
             "[DEV SMS] To: {PhoneNumber}, Length: {MessageLength}, Content: [REDACTED]",
-            safeRecipient,
+            maskedRecipient,
             message?.Length ?? 0
         );
         return Task.CompletedTask;

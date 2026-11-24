@@ -98,6 +98,9 @@ public class EmailJobProcessor
         string contextLabel
     )
     {
+        var maskedRecipient = LogPiiMasker.MaskEmail(recipient);
+        var safeContext = EmailHeaderSanitizer.Sanitize(contextLabel);
+
         try
         {
             await sendAction();
@@ -112,9 +115,9 @@ public class EmailJobProcessor
                     ex,
                     "[DEV EMAIL JOB FALLBACK] Suppressing permanent email provider failure ({StatusCode}) for {Recipient} (Role: {Role}, Context: {Context}) in Development.",
                     ex.StatusCode,
-                    recipient,
+                    maskedRecipient,
                     role,
-                    contextLabel
+                    safeContext
                 );
                 return;
             }
@@ -124,9 +127,9 @@ public class EmailJobProcessor
                 "Permanent email delivery failure via {Provider} ({StatusCode}) for {Recipient} (Role: {Role}, Context: {Context}); Hangfire retry skipped.",
                 ex.Provider,
                 ex.StatusCode,
-                recipient,
+                maskedRecipient,
                 role,
-                contextLabel
+                safeContext
             );
             throw;
         }
@@ -139,9 +142,9 @@ public class EmailJobProcessor
                 _logger.LogWarning(
                     ex,
                     "[DEV EMAIL JOB FALLBACK] Suppressing email job exception for {Recipient} (Role: {Role}, Context: {Context}) in Development so background worker does not crash.",
-                    recipient,
+                    maskedRecipient,
                     role,
-                    contextLabel
+                    safeContext
                 );
                 return;
             }
@@ -149,9 +152,9 @@ public class EmailJobProcessor
             _logger.LogError(
                 ex,
                 "Email job dispatch failed for {Recipient} (Role: {Role}, Context: {Context}); Hangfire will retry if attempts remain.",
-                recipient,
+                maskedRecipient,
                 role,
-                contextLabel
+                safeContext
             );
             throw;
         }

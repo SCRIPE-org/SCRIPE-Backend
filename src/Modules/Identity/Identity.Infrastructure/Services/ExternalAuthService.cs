@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Identity.Application.Abstractions;
@@ -152,9 +153,12 @@ public sealed partial class ExternalAuthService : IExternalAuthService
         {
             // Step 1: Verify the token was minted for THIS Facebook application via debug_token.
             var appAccessToken = $"{appId}|{appSecret}";
-            var debugUrl =
-                $"{FacebookDebugTokenEndpoint}?input_token={Uri.EscapeDataString(token)}&access_token={Uri.EscapeDataString(appAccessToken)}";
+            var debugUrl = $"{FacebookDebugTokenEndpoint}?input_token={Uri.EscapeDataString(token)}";
             using var debugRequest = new HttpRequestMessage(HttpMethod.Get, debugUrl);
+            debugRequest.Headers.Authorization = new AuthenticationHeaderValue(
+                "Bearer",
+                appAccessToken
+            );
             using var debugResponse = await _httpClient.SendAsync(debugRequest, ct);
 
             if (!debugResponse.IsSuccessStatusCode)
@@ -199,9 +203,9 @@ public sealed partial class ExternalAuthService : IExternalAuthService
             var debugUserId = TryGetJsonStringOrNumber(data, "user_id");
 
             // Step 2: Fetch user profile from Facebook Graph /me using the verified token.
-            var meUrl =
-                $"{FacebookMeEndpoint}?fields=id,email,first_name,last_name,picture&access_token={Uri.EscapeDataString(token)}";
+            var meUrl = $"{FacebookMeEndpoint}?fields=id,email,first_name,last_name,picture";
             using var meRequest = new HttpRequestMessage(HttpMethod.Get, meUrl);
+            meRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             using var meResponse = await _httpClient.SendAsync(meRequest, ct);
 
             if (!meResponse.IsSuccessStatusCode)

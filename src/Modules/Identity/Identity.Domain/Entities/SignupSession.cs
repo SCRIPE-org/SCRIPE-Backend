@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 using Core.Domain.Enums;
 
 namespace Identity.Domain.Entities;
@@ -71,6 +72,7 @@ public class SignupSession : AuditableEntity<Guid>
     /// NOT the Stripe Checkout Session ID.
     /// </summary>
     [Required]
+    [AuditRedacted]
     [MaxLength(128)]
     public string Ref { get; set; } = string.Empty;
 
@@ -90,6 +92,7 @@ public class SignupSession : AuditableEntity<Guid>
 
     /// <summary>Email address of the signing-up user.</summary>
     [Required]
+    [AuditRedacted]
     [MaxLength(256)]
     public string Email { get; set; } = string.Empty;
 
@@ -126,6 +129,7 @@ public class SignupSession : AuditableEntity<Guid>
     /// The webhook guard checks incoming session IDs against this value (R3).
     /// Null until Stripe session is created.
     /// </summary>
+    [AuditRedacted]
     [MaxLength(255)]
     public string? ActiveCheckoutSessionId { get; set; }
 

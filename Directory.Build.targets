@@ -2,6 +2,15 @@
   <PropertyGroup>
     <NoWarn>$(NoWarn);CA1862;CA1304;CA1861;CA1725;CA1852;CA1812</NoWarn>
   </PropertyGroup>
+  <PropertyGroup Condition="$(MSBuildProjectDirectory.Contains('tests'))">
+    <NoWarn>$(NoWarn);NU1510</NoWarn>
+  </PropertyGroup>
+  <ItemGroup Condition="$(MSBuildProjectDirectory.Contains('tests'))">
+    <PackageReference Remove="System.Formats.Cbor;System.Security.Cryptography.Pkcs;System.Security.Cryptography.Xml" />
+    <PackageReference Include="System.Formats.Cbor" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
+    <PackageReference Include="System.Security.Cryptography.Xml" />
+  </ItemGroup>
   <ItemGroup Condition="Exists('Resources')">
     <Content Include="Resources\**\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
