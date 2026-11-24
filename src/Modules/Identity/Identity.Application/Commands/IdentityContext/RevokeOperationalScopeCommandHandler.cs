@@ -18,6 +18,7 @@ public sealed class RevokeOperationalScopeCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _ids;
     private readonly ILocalizer _l;
+    private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RevokeOperationalScopeCommandHandler"/> class.
@@ -27,7 +28,8 @@ public sealed class RevokeOperationalScopeCommandHandler
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IOperationalScopeCacheStampService? scopeCacheStamp = null
     )
     {
         _grants = grants;
@@ -35,6 +37,7 @@ public sealed class RevokeOperationalScopeCommandHandler
         _currentUser = currentUser;
         _ids = ids;
         _l = localizer;
+        _scopeCacheStamp = scopeCacheStamp;
     }
 
     /// <summary>
@@ -60,6 +63,10 @@ public sealed class RevokeOperationalScopeCommandHandler
         grant.RevokedByAdminId = _currentUser.Id.Value;
         _grants.Update(grant);
         await _unitOfWork.SaveChangesAsync(ct);
+        if (_scopeCacheStamp is not null)
+        {
+            await _scopeCacheStamp.BumpAsync(grant.AdminId, grant.TenantId, ct);
+        }
         return Result.Success();
     }
 }

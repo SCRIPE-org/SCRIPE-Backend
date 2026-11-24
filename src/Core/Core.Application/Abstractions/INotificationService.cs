@@ -29,4 +29,11 @@ public interface INotificationService
     /// Get unread count for a user (used by NotificationHub on connect).
     /// </summary>
     Task<int> GetUnreadCountAsync(Guid userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get unread count for a user explicitly scoped to <paramref name="tenantId"/>
+    /// (null for platform-scoped notifications) so background scopes never mix tenants.
+    /// </summary>
+    Task<int> GetUnreadCountAsync(Guid userId, Guid? tenantId, CancellationToken ct = default) =>
+        GetUnreadCountAsync(userId, ct);
 }

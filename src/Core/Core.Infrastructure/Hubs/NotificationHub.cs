@@ -42,8 +42,9 @@ public sealed class NotificationHub : Hub<INotificationHubClient>
                 userId.Value
             );
 
-            // Push current unread count immediately
-            var count = await _notificationService.GetUnreadCountAsync(userId.Value);
+            // Push current tenant-scoped unread count immediately
+            var tenantId = GetTenantId();
+            var count = await _notificationService.GetUnreadCountAsync(userId.Value, tenantId);
             await Clients.Caller.UnreadCountUpdated(count);
         }
 
@@ -79,5 +80,11 @@ public sealed class NotificationHub : Hub<INotificationHubClient>
             .User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)
             ?.Value;
         return Guid.TryParse(claim, out var id) ? id : null;
+    }
+
+    private Guid? GetTenantId()
+    {
+        var claim = Context.User?.FindFirst("tenantId")?.Value;
+        return Guid.TryParse(claim, out var id) && id != Guid.Empty ? id : null;
     }
 }

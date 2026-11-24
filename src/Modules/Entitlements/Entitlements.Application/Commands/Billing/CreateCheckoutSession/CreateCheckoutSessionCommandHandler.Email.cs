@@ -9,6 +9,56 @@ namespace Entitlements.Application.Commands.Billing.CreateCheckoutSession;
 
 public sealed partial class CreateCheckoutSessionCommandHandler
 {
+    private async Task<Guid> TryResolveEditionPriceIdForCacheAsync(
+        Guid editionId,
+        Currency currency,
+        BillingCycle billingCycle,
+        CancellationToken ct
+    )
+    {
+        try
+        {
+            var priceForCache = await _priceRepo.GetAsync(editionId, currency, billingCycle, ct);
+            return priceForCache?.Id ?? Guid.Empty;
+        }
+        catch
+        {
+            return Guid.Empty;
+        }
+    }
+
+    private static bool ApplyGatewayCheckoutIdentifiers(
+        TenantSubscription subscription,
+        string? gatewayCustomerId,
+        string? sessionId
+    )
+    {
+        var updated = false;
+        if (
+            !string.IsNullOrEmpty(gatewayCustomerId)
+            && string.IsNullOrEmpty(subscription.GatewayCustomerId)
+        )
+        {
+            subscription.GatewayCustomerId = gatewayCustomerId;
+            updated = true;
+        }
+
+        if (
+            !string.IsNullOrWhiteSpace(sessionId)
+            && !string.Equals(
+                subscription.GatewayCheckoutSessionId,
+                sessionId,
+                StringComparison.Ordinal
+            )
+        )
+        {
+            subscription.GatewayCheckoutSessionId = sessionId;
+            updated = true;
+        }
+
+        return updated;
+    }
+
     private CheckoutRequest BuildCheckoutRequest(
         CreateCheckoutSessionCommand request,
         TenantSubscription subscription,

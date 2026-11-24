@@ -198,22 +198,12 @@ public sealed partial class CreateCheckoutSessionCommandHandler
         };
 
         // ── Step 6: Build checkout request ──────────────────────────────────
-        // Resolve EditionPrice ID for GatewayPriceMapping cache (PayPal plan reuse)
-        Guid editionPriceId = Guid.Empty;
-        try
-        {
-            var priceForCache = await _priceRepo.GetAsync(
-                editionId.Value,
-                currency,
-                billingCycle,
-                ct
-            );
-            editionPriceId = priceForCache?.Id ?? Guid.Empty;
-        }
-        catch
-        {
-            // Non-critical — cache lookup fallback will just skip caching for this checkout
-        }
+        var editionPriceId = await TryResolveEditionPriceIdForCacheAsync(
+            editionId.Value,
+            currency,
+            billingCycle,
+            ct
+        );
 
         var checkoutRequest = BuildCheckoutRequest(
             request,
@@ -247,31 +237,13 @@ public sealed partial class CreateCheckoutSessionCommandHandler
             && !string.IsNullOrWhiteSpace(previousCheckoutSessionId)
             && string.Equals(previousCheckoutSessionId, result.SessionId, StringComparison.Ordinal);
 
-        // ── Step 8: Store customer ID and session ID if returned ────────────
-        var subscriptionUpdated = false;
         if (
-            !string.IsNullOrEmpty(result.GatewayCustomerId)
-            && string.IsNullOrEmpty(subscription.GatewayCustomerId)
-        )
-        {
-            subscription.GatewayCustomerId = result.GatewayCustomerId;
-            subscriptionUpdated = true;
-        }
-
-        if (
-            !string.IsNullOrWhiteSpace(result.SessionId)
-            && !string.Equals(
-                subscription.GatewayCheckoutSessionId,
-                result.SessionId,
-                StringComparison.Ordinal
+            ApplyGatewayCheckoutIdentifiers(
+                subscription,
+                result.GatewayCustomerId,
+                result.SessionId
             )
         )
-        {
-            subscription.GatewayCheckoutSessionId = result.SessionId;
-            subscriptionUpdated = true;
-        }
-
-        if (subscriptionUpdated)
         {
             await _unitOfWork.SaveChangesAsync(ct);
         }

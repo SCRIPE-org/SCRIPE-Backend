@@ -64,6 +64,10 @@ public static class ApplicationServiceExtensions
         // ── Request-Scoped Idempotency Context & Engine ────────────────────────
         services.AddScoped<IIdempotencyContext, IdempotencyContext>();
         services.AddScoped(typeof(IdempotencyBehavior<,>));
+        services.AddSingleton<
+            IOperationalScopeCacheStampService,
+            OperationalScopeCacheStampService
+        >();
 
         // ── AstraFlow Mediator 2.4.7 (generated registrations, explicit pipeline) ──
         // ORDERING IS SECURITY-CRITICAL. Post-handler unwinds in reverse.

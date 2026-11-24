@@ -249,10 +249,15 @@ public sealed class NotificationService : INotificationService
                         .Clients.Group($"user_{targetUserId}")
                         .ReceiveNotification(pushDto);
 
-                    var count = await dbContext.UserNotifications.CountAsync(
-                        n => n.UserId == targetUserId && !n.IsRead,
-                        ct
-                    );
+                    var count = await dbContext
+                        .UserNotifications.IgnoreQueryFilters()
+                        .CountAsync(
+                            n =>
+                                n.UserId == targetUserId
+                                && !n.IsRead
+                                && n.TenantId == notification.TenantId,
+                            ct
+                        );
                     await _hubContext
                         .Clients.Group($"user_{targetUserId}")
                         .UnreadCountUpdated(count);
@@ -352,13 +357,23 @@ public sealed class NotificationService : INotificationService
     }
 
     /// <inheritdoc />
-    public async Task<int> GetUnreadCountAsync(Guid userId, CancellationToken ct = default)
+    public Task<int> GetUnreadCountAsync(Guid userId, CancellationToken ct = default) =>
+        GetUnreadCountAsync(userId, tenantId: null, ct);
+
+    /// <inheritdoc />
+    public async Task<int> GetUnreadCountAsync(
+        Guid userId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
     {
         await using var scope = _scopeFactory.CreateAsyncScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<INotificationDbContext>();
-        return await dbContext.UserNotifications.CountAsync(
-            n => n.UserId == userId && !n.IsRead,
-            ct
-        );
+        return await dbContext
+            .UserNotifications.IgnoreQueryFilters()
+            .CountAsync(
+                n => n.UserId == userId && !n.IsRead && n.TenantId == tenantId,
+                ct
+            );
     }
 }
