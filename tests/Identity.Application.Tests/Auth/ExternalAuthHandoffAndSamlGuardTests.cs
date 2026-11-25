@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Text.Json;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
@@ -54,7 +54,8 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
         spy.GetAsync<ExternalAuthHandoffTicket>(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(ci => inner.GetAsync<ExternalAuthHandoffTicket>(ci.ArgAt<string>(0), ci.ArgAt<CancellationToken>(1)));
         spy.TryAddAsync(Arg.Any<string>(), Arg.Any<object>(), Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>())
-            .Returns(ci => {
+            .Returns(ci =>
+            {
                 var k = ci.ArgAt<string>(0); var v = ci.ArgAt<object>(1);
                 var added = keys.TryAdd(k, v);
                 if (added) _ = inner.SetAsync(k, v, ci.ArgAt<TimeSpan?>(2), ci.ArgAt<CancellationToken>(3));
@@ -238,10 +239,13 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
 
     [Theory]
     [InlineData("//evil.example/steal", "/")]
+    [InlineData("///evil.example/steal", "/")]
     [InlineData("/\\evil.example", "/")]
     [InlineData("https://evil.example/phish", "/")]
+    [InlineData("file:///etc/passwd", "/")]
     [InlineData("/safe\r\nHeader: evil", "/")]
     [InlineData("/account/security?tab=linked", "/account/security?tab=linked")]
+    [InlineData("/billing?tab=invoices", "/billing?tab=invoices")]
     public void ReturnPathSanitizer_EnforcesStrictRelativePaths(string input, string expected) =>
         ReturnPathSanitizer.Sanitize(input).Should().Be(expected);
 

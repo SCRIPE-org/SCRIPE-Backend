@@ -1,4 +1,4 @@
-namespace Identity.Application.Abstractions;
+﻿namespace Identity.Application.Abstractions;
 
 /// <summary>
 /// Sanitizes relative post-login/post-link return paths persisted in federation tickets
@@ -22,7 +22,9 @@ public static class ReturnPathSanitizer
             || trimmed.StartsWith("//", StringComparison.Ordinal)
             || trimmed.StartsWith("/\\", StringComparison.Ordinal)
             || trimmed.Contains('\\')
-            || Uri.TryCreate(trimmed, UriKind.Absolute, out _)
+            // On Unix/Linux, .NET parses leading-'/' paths as implicit file:// URIs;
+            // explicit file:// inputs already fail the leading-'/' guard above.
+            || (Uri.TryCreate(trimmed, UriKind.Absolute, out var absoluteUri) && !absoluteUri.IsFile)
         )
         {
             return defaultPath;
