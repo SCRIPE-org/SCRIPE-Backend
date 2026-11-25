@@ -16,6 +16,7 @@ namespace API.Controllers;
 /// <summary>Explicit operational authoring API for RSB blackout truth.</summary>
 [ApiController, ApiVersion("1.0"), Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Venue")]
+[API.Filters.Resource("blackouts")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]

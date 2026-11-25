@@ -21,17 +21,17 @@ namespace API.Extensions;
 ///   8. Localization
 ///   9. Static Files (auth-gated, public asset classes only; see the /api/files branch below)
 ///  10. CORS
-///  11. Background Jobs Dashboard
-///  12. Rate Limiting
-///  13. Response Caching + Cache Headers
-///  14. Cookie Auth (httpOnly refresh token)
-///  15. Authentication
-///  16. CSRF Protection
-///  17. Input Sanitization
-///  18. Authorization
-///  19. Must Change Password
-///  20. Replay Protection
-///  21. Tenant Context Validation
+///  11. Rate Limiting
+///  12. Response Caching + Cache Headers
+///  13. Cookie Auth (httpOnly refresh token)
+///  14. Authentication
+///  15. CSRF Protection
+///  16. Input Sanitization
+///  17. Authorization
+///  18. Must Change Password
+///  19. Replay Protection
+///  20. Tenant Context Validation
+///  21. Background Jobs Dashboard (post-auth)
 ///  22. Field Projection
 ///  23. Request Logging (after auth — includes user info)
 ///  24. Health Check Endpoints
@@ -252,12 +252,6 @@ public static class MiddlewarePipeline
         // Marks verified requests so the geo resolver may trust CF/proxy headers. Fail-closed.
         app.UseCloudflareOriginVerification();
 
-        // Background Jobs Dashboard (accessible at /hangfire)
-        app.UseBackgroundJobsConfiguration(configuration);
-
-        // Register discovered recurring jobs for providers that need explicit scheduling.
-        app.RegisterRecurringJobs(configuration);
-
         // Response caching (supports VaryByQueryKeys in [ResponseCache] attributes)
         app.UseResponseCaching();
 
@@ -281,8 +275,6 @@ public static class MiddlewarePipeline
         // S0.18: Input sanitization — strips HTML tags from JSON string values
         app.UseInputSanitization();
 
-        app.UseAuthorization();
-
         // Global Trusted CIDR allowlist enforcement across ALL backend modules
         app.UseMiddleware<TrustedCidrEnforcementMiddleware>();
 
@@ -290,11 +282,23 @@ public static class MiddlewarePipeline
         // change-password/principal/refresh/logout when JWT contains the "mcp" claim
         app.UseMiddleware<MustChangePasswordMiddleware>();
 
+        // Validate tenant context switching permission (returns 403 if unauthorized) BEFORE
+        // RequireMfaEnrollmentMiddleware and UseAuthorization() so standing TenantMembership
+        // and target-tenant MFA rules evaluate against the resolved X-Tenant-Context.
+        app.UseTenantContextValidation();
+
+        // Mandatory 2FA enrollment wall — enforces "mfa_enroll=true" and target-tenant MFA policy
+        app.UseMiddleware<RequireMfaEnrollmentMiddleware>();
+
+        app.UseAuthorization();
+
+        // Background Jobs Dashboard (/hangfire) & recurring job registration — MUST run AFTER
+        // UseAuthentication() and UseAuthorization() so HangfireDashboardAuthorizationFilter sees the authenticated SuperAdmin user.
+        app.UseBackgroundJobsConfiguration(configuration);
+        app.RegisterRecurringJobs(configuration);
+
         // P6.3: Request replay protection (timestamp + nonce validation)
         app.UseReplayProtection();
-
-        // Validate tenant context switching permission (returns 403 if unauthorized)
-        app.UseTenantContextValidation();
 
         // Unified idempotency header extraction (Idempotency-Key / X-Idempotency-Key) and replay signaling
         app.UseIdempotencyContext();
@@ -319,7 +323,8 @@ public static class MiddlewarePipeline
             ?? new ObservabilityOptions();
         if (observabilityOptions.EnableMetrics)
         {
-            app.MapPrometheusScrapingEndpoint("/metrics");
+            app.MapPrometheusScrapingEndpoint("/metrics")
+                .RequireAuthorization("PlatformAdminPolicy");
         }
 
         // SignalR Hubs (after auth middleware so JWT tokens are validated)

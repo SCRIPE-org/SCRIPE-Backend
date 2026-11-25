@@ -1,5 +1,6 @@
 using Core.Application.Settings;
 using Identity.Application.Abstractions;
+using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
@@ -10,7 +11,7 @@ namespace Identity.Infrastructure.Services;
 
 /// <summary>
 /// <see cref="IExternalRedirectUriValidator"/> backed by platform configuration (<c>Tenancy</c>, <c>Cors:AllowedOrigins</c>),
-/// the verified tenant domain table, the current request origin, and (Development only) <c>localhost</c> / <c>*.localhost</c>.
+/// verified active tenant domains, the current request origin, and (Development only) <c>localhost</c> / <c>*.localhost</c>.
 /// Production only ever accepts <c>https</c>; userinfo (<c>user@host</c>) is always rejected.
 /// </summary>
 public sealed class ExternalRedirectUriValidator : IExternalRedirectUriValidator
@@ -65,23 +66,17 @@ public sealed class ExternalRedirectUriValidator : IExternalRedirectUriValidator
             MatchesOrigin(uri, _tenancy.FrontendBaseUrl)
             || (isDev && MatchesOrigin(uri, _tenancy.DevFrontendBaseUrl))
         )
-            return true;
-
-        var platformDomain = _tenancy.PlatformDomain?.Trim().ToLowerInvariant();
-        if (
-            !string.IsNullOrEmpty(platformDomain)
-            && (
-                host == platformDomain
-                || host.EndsWith("." + platformDomain, StringComparison.Ordinal)
-            )
-        )
         {
             return true;
         }
 
+        if (MatchesPlatformHost(uri, host, _tenancy.PlatformDomain, isDev))
+            return true;
+
         var request = _httpContextAccessor.HttpContext?.Request;
         if (
             request is not null
+            && request.Host.HasValue
             && string.Equals(uri.Scheme, request.Scheme, StringComparison.OrdinalIgnoreCase)
             && string.Equals(
                 uri.Authority,
@@ -97,8 +92,65 @@ public sealed class ExternalRedirectUriValidator : IExternalRedirectUriValidator
         if (corsOrigins.Any(allowed => MatchesCorsEntry(uri, allowed)))
             return true;
 
-        var domain = await _domainRepository.GetByDomainAsync(host, ct);
-        return domain is { IsVerified: true };
+        if (!isDev && !uri.IsDefaultPort)
+            return false;
+
+        var domain = await _domainRepository.GetActiveVerifiedByDomainAsync(host, ct);
+        return IsVerifiedActiveTenantDomain(domain);
+    }
+
+    private static bool IsVerifiedActiveTenantDomain(TenantDomain? domain) =>
+        domain is
+        {
+            IsVerified: true,
+            IsDeleted: false,
+            IsActive: true,
+            Tenant: { IsActive: true, IsDeleted: false, IsSuspended: false }
+        };
+
+    private static bool MatchesPlatformHost(
+        Uri uri,
+        string host,
+        string? rawPlatformDomain,
+        bool isDev
+    )
+    {
+        if (!isDev && !uri.IsDefaultPort)
+            return false;
+
+        var platformDomain = rawPlatformDomain?.Trim().TrimEnd('.').ToLowerInvariant();
+        if (string.IsNullOrEmpty(platformDomain))
+            return false;
+
+        // Support both root ("scripe.org") and workspace-prefixed ("admin.scripe.org") Tenancy:PlatformDomain values.
+        var rootDomain =
+            platformDomain.StartsWith("admin.", StringComparison.Ordinal)
+            && platformDomain.IndexOf('.', "admin.".Length) >= 0
+                ? platformDomain["admin.".Length..]
+                : platformDomain;
+        var adminWorkspaceDomain = $"admin.{rootDomain}";
+
+        if (
+            string.Equals(host, platformDomain, StringComparison.Ordinal)
+            || string.Equals(host, $"auth.{rootDomain}", StringComparison.Ordinal)
+            || string.Equals(host, adminWorkspaceDomain, StringComparison.Ordinal)
+            || string.Equals(host, $"www.{rootDomain}", StringComparison.Ordinal)
+        )
+        {
+            return true;
+        }
+
+        var workspaceSuffix = "." + adminWorkspaceDomain;
+        if (
+            host.Length > workspaceSuffix.Length
+            && host.EndsWith(workspaceSuffix, StringComparison.Ordinal)
+        )
+        {
+            var tenantCode = host[..^workspaceSuffix.Length];
+            return IsValidSingleDnsLabel(tenantCode);
+        }
+
+        return false;
     }
 
     private static bool MatchesOrigin(Uri uri, string? configuredBase) =>
@@ -115,7 +167,7 @@ public sealed class ExternalRedirectUriValidator : IExternalRedirectUriValidator
         if (!entry.Contains('*', StringComparison.Ordinal))
             return MatchesOrigin(uri, entry);
 
-        // Wildcard entries ("https://*.admin.scripe.org") match strict sub-domains on a label boundary only.
+        // Wildcard entries ("https://*.admin.scripe.org") match a single strict sub-domain label only.
         var separator = entry.IndexOf("://", StringComparison.Ordinal);
         if (separator < 0)
             return false;
@@ -125,10 +177,35 @@ public sealed class ExternalRedirectUriValidator : IExternalRedirectUriValidator
         if (!hostPattern.StartsWith("*.", StringComparison.Ordinal))
             return false;
 
-        var suffix = hostPattern[1..].ToLowerInvariant(); // ".admin.scripe.org"
-        return string.Equals(uri.Scheme, scheme, StringComparison.OrdinalIgnoreCase)
-            && uri.IsDefaultPort
-            && uri.Host.ToLowerInvariant().EndsWith(suffix, StringComparison.Ordinal)
-            && uri.Host.Length > suffix.Length;
+        var suffix = hostPattern[1..].ToLowerInvariant();
+        var host = uri.Host.ToLowerInvariant();
+        if (
+            !string.Equals(uri.Scheme, scheme, StringComparison.OrdinalIgnoreCase)
+            || !uri.IsDefaultPort
+            || host.Length <= suffix.Length
+            || !host.EndsWith(suffix, StringComparison.Ordinal)
+        )
+        {
+            return false;
+        }
+
+        var singleLabel = host[..^suffix.Length];
+        return IsValidSingleDnsLabel(singleLabel);
+    }
+
+    private static bool IsValidSingleDnsLabel(string label)
+    {
+        if (string.IsNullOrEmpty(label) || label.Length > 63)
+            return false;
+
+        for (var i = 0; i < label.Length; i++)
+        {
+            var c = label[i];
+            var isAlnum = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+            if ((i == 0 || i == label.Length - 1) ? !isAlnum : (!isAlnum && c != '-'))
+                return false;
+        }
+
+        return true;
     }
 }

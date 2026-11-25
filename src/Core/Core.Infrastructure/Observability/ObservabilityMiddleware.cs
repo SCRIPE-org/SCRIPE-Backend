@@ -83,9 +83,11 @@ public class ObservabilityMiddleware
                 }
 
                 var tenantId =
-                    context.User?.FindFirst("TenantId")?.Value
-                    ?? context.Request.Headers["X-Tenant-ID"].FirstOrDefault();
-                if (tenantId != null)
+                    context.User?.Identity?.IsAuthenticated == true
+                        ? context.User.FindFirst("tenantId")?.Value
+                            ?? context.User.FindFirst("TenantId")?.Value
+                        : null;
+                if (!string.IsNullOrWhiteSpace(tenantId))
                 {
                     activity.SetTag($"{ScripeDiagnostics.MetricsPrefix}.tenant_id", tenantId);
                 }

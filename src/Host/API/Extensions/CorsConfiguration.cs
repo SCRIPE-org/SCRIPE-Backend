@@ -1,3 +1,7 @@
+using API.Security;
+using Microsoft.AspNetCore.Cors.Infrastructure;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
 namespace API.Extensions;
 
 /// <summary>
@@ -106,6 +110,12 @@ public static class CorsConfiguration
             // S0.14: AllowAll policy REMOVED — was a security risk.
             // Use "Development" or "Production" policies instead.
         });
+
+        // GAP-02: Dynamic verified custom-domain CORS policy provider resolves scoped
+        // IVerifiedOriginEvaluator per request from HttpContext.RequestServices.
+        services.Replace(
+            ServiceDescriptor.Singleton<ICorsPolicyProvider, DynamicVerifiedCorsPolicyProvider>()
+        );
 
         return services;
     }

@@ -47,6 +47,7 @@ public sealed class CustomFieldsUserDataAnonymizer(
         Guid subjectId,
         SubjectType subjectType,
         string anonymizedToken,
+        Guid? tenantId,
         CancellationToken ct = default
     )
     {
@@ -58,7 +59,10 @@ public sealed class CustomFieldsUserDataAnonymizer(
             var ownedValueIds = await context
                 .EntityFieldValues.AsNoTracking()
                 .IgnoreQueryFilters()
-                .Where(v => v.OwnerEntityId == subjectId)
+                .Where(v =>
+                    v.OwnerEntityId == subjectId
+                    && (!tenantId.HasValue || v.TenantId == tenantId.Value)
+                )
                 .Select(v => v.Id)
                 .ToListAsync(ct);
 
@@ -72,14 +76,20 @@ public sealed class CustomFieldsUserDataAnonymizer(
 
             var valuesDeleted = await context
                 .EntityFieldValues.IgnoreQueryFilters()
-                .Where(v => v.OwnerEntityId == subjectId)
+                .Where(v =>
+                    v.OwnerEntityId == subjectId
+                    && (!tenantId.HasValue || v.TenantId == tenantId.Value)
+                )
                 .ExecuteDeleteAsync(ct);
 
-            // The legacy pre-Wave-1 table is still dual-written, so a subject's data can live in
+            // The legacy table is still dual-written, so a subject's data can live in
             // either or both. Erasing one and not the other leaves the data recoverable.
             var legacyDeleted = await context
                 .CustomFieldValues.IgnoreQueryFilters()
-                .Where(v => v.OwnerEntityId == subjectId)
+                .Where(v =>
+                    v.OwnerEntityId == subjectId
+                    && (!tenantId.HasValue || v.TenantId == tenantId.Value)
+                )
                 .ExecuteDeleteAsync(ct);
 
             var total = optionsDeleted + valuesDeleted + legacyDeleted;

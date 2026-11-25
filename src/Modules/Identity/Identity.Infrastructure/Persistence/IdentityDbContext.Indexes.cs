@@ -221,6 +221,12 @@ public abstract partial class IdentityDbContext
                 .HasIndex(rp => new { rp.RoleId, rp.PermissionId })
                 .HasFilter("\"IsDeleted\" = 0")
                 .IsUnique();
+
+            modelBuilder
+                .Entity<AdminPasskey>()
+                .HasIndex(p => p.CredentialId)
+                .HasFilter("\"IsDeleted\" = 0")
+                .IsUnique();
         }
         else if (Provider == DatabaseProvider.PostgreSql)
         {
@@ -229,6 +235,18 @@ public abstract partial class IdentityDbContext
                 .HasIndex(rp => new { rp.RoleId, rp.PermissionId })
                 .HasFilter("\"is_deleted\" = false")
                 .IsUnique();
+
+            modelBuilder
+                .Entity<AdminPasskey>()
+                .HasIndex(p => p.CredentialId)
+                .HasFilter("\"is_deleted\" = false")
+                .IsUnique();
+        }
+        else if (Provider == DatabaseProvider.Oracle)
+        {
+            // Oracle does not support EF Core HasFilter SQL on unique indexes; active-only uniqueness is
+            // enforced via function-based unique index IX_ADMIN_PASSKEYS_ACTIVE_CREDENTIAL_ID in Oracle migrations.
+            modelBuilder.Entity<AdminPasskey>().HasIndex(p => p.CredentialId);
         }
     }
 }

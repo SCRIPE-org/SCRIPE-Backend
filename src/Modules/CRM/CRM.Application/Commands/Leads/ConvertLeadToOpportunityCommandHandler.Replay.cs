@@ -63,19 +63,23 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
         }
 
         await _idempotencyStore.UpdateReplayAsync(existingReceipt.Id, DateTime.UtcNow, ct);
-        var replayRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+        var leadRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
             "crm.leads",
+            ct
+        );
+        var oppRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "crm.opportunities",
             ct
         );
         var leadDto = CrmLeadDtoMapper.MapToDto(
             cachedLead,
-            replayRestricted,
+            leadRestricted,
             _idEncryption,
             isReplay: true
         );
         var oppDto = CrmOpportunityDtoMapper.MapToDto(
             cachedOpportunity,
-            replayRestricted,
+            oppRestricted,
             _idEncryption,
             isReplay: true
         );
@@ -89,7 +93,9 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
             request.LeadId,
             OpportunityTitle = request.OpportunityTitle.Trim(),
             request.EstimatedAmount,
-            CurrencyCode = request.CurrencyCode.Trim().ToUpperInvariant(),
+            CurrencyCode = string.IsNullOrWhiteSpace(request.CurrencyCode)
+                ? "SAR"
+                : request.CurrencyCode.Trim().ToUpperInvariant(),
             TargetStageKey = request.TargetStageKey?.Trim(),
             request.TargetCloseDate,
             DealKind = request.DealKind.ToString(),

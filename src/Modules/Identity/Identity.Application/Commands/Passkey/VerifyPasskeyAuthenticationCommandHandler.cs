@@ -6,6 +6,7 @@ using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Distributed;
@@ -42,6 +43,8 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
     private readonly IDistributedCache? _distributedCache;
     private readonly IIdEncryptionService? _idEncryption;
     private readonly ITwoFactorPendingTicketService? _twoFactorTickets;
+    private readonly ISessionIssuerService? _sessionIssuerService;
+    private readonly ISecurityPolicyService? _securityPolicyService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="VerifyPasskeyAuthenticationHandler"/> class.
@@ -65,7 +68,9 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         IMemoryCache? cache = null,
         IDistributedCache? distributedCache = null,
         IIdEncryptionService? idEncryption = null,
-        ITwoFactorPendingTicketService? twoFactorTickets = null
+        ITwoFactorPendingTicketService? twoFactorTickets = null,
+        ISessionIssuerService? sessionIssuerService = null,
+        ISecurityPolicyService? securityPolicyService = null
     )
     {
         _adminRepository = adminRepository;
@@ -87,6 +92,8 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         _distributedCache = distributedCache;
         _idEncryption = idEncryption;
         _twoFactorTickets = twoFactorTickets;
+        _sessionIssuerService = sessionIssuerService;
+        _securityPolicyService = securityPolicyService;
     }
 
     /// <summary>
@@ -117,7 +124,11 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             );
             return Error.Unauthorized(
                 ErrorCodes.InvalidCredentials,
-                "No valid authentication challenge found. Please restart login."
+                IdentityLocalizationFallback.Get(
+                    _l,
+                    "passkey.authChallengeInvalid",
+                    "No valid authentication challenge found. Please restart login."
+                )
             );
         }
 
@@ -196,7 +207,14 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         if (verificationResult.IsFailure)
             return verificationResult.Error;
 
-        return await IssuePasskeyTokenResponseAsync(verificationResult.Value, request, ct);
+        var (verifiedAdmin, adminWithRoles, mfaSatisfied) = verificationResult.Value;
+        return await IssuePasskeyTokenResponseAsync(
+            verifiedAdmin,
+            mfaSatisfied,
+            request,
+            ct,
+            adminWithRoles
+        );
     }
 
     private async Task<AdminPasskey?> FindPasskeyByAnyEncodingAsync(

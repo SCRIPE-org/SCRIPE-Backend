@@ -40,7 +40,9 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
             OwnerTeamId = lead.OwnerTeamId,
             DealKind = request.DealKind,
             EstimatedAmount = request.EstimatedAmount,
-            CurrencyCode = request.CurrencyCode.Trim().ToUpperInvariant(),
+            CurrencyCode = string.IsNullOrWhiteSpace(request.CurrencyCode)
+                ? "SAR"
+                : request.CurrencyCode.Trim().ToUpperInvariant(),
             TargetCloseDate = request.TargetCloseDate,
             Status = OpportunityStatus.Open,
             DirectCreateRationale = request.DirectCreateRationale?.Trim(),

@@ -19,9 +19,9 @@ public sealed class VerificationSettings
     public string VerifierKey { get; set; } = string.Empty;
 
     /// <summary>
-    /// OTP code length (default 6 digits).
+    /// OTP code length (default 6 digits; strictly 6 to 10 digits).
     /// </summary>
-    [Range(4, 10)]
+    [Range(6, 10)]
     public int CodeLength { get; set; } = 6;
 
     /// <summary>

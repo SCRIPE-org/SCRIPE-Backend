@@ -1,8 +1,10 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Analytics.GetLtvByEdition;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
 
@@ -20,18 +22,24 @@ public sealed class GetLtvByEditionQueryHandler
     private readonly IEditionRepository _editionRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ITenantInfoResolver _tenantInfoResolver;
+    private readonly IPermissionChecker? _permissionChecker;
+    private readonly ICurrentUser? _currentUser;
 
     public GetLtvByEditionQueryHandler(
         ISubscriptionRepository subscriptionRepo,
         IEditionRepository editionRepo,
         IIdEncryptionService idEncryption,
-        ITenantInfoResolver tenantInfoResolver
+        ITenantInfoResolver tenantInfoResolver,
+        IPermissionChecker? permissionChecker = null,
+        ICurrentUser? currentUser = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
         _editionRepo = editionRepo;
         _idEncryption = idEncryption;
         _tenantInfoResolver = tenantInfoResolver;
+        _permissionChecker = permissionChecker;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<LtvAnalysisResponse>> Handle(
@@ -39,6 +47,27 @@ public sealed class GetLtvByEditionQueryHandler
         CancellationToken ct
     )
     {
+        if (request.TenantId.HasValue)
+        {
+            var accessError = await EntitlementsTenantAccessGuard.EnsureCanAccessTenantAsync(
+                request.TenantId.Value,
+                _permissionChecker,
+                _currentUser,
+                ct
+            );
+            if (accessError is not null)
+                return accessError;
+        }
+        else
+        {
+            var platformError = EntitlementsTenantAccessGuard.EnsurePlatformScope(
+                _permissionChecker,
+                _currentUser
+            );
+            if (platformError is not null)
+                return platformError;
+        }
+
         var now = DateTime.UtcNow;
         var internalIds = await _tenantInfoResolver.GetInternalTenantIdsAsync(ct);
         var allSubs = (await _subscriptionRepo.GetAllSubscriptionsAsync(ct))

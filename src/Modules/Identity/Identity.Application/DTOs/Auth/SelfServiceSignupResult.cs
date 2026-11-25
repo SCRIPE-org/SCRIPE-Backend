@@ -35,5 +35,6 @@ public sealed record SelfServiceSignupResult(
     Identity.Application.DTOs.Admin.AdminResponse? UserProfile,
     // â”€â”€ checkout mode fields â”€â”€
     string? CheckoutUrl,
-    string? SignupRef
+    string? SignupRef,
+    bool RequireMfaEnrollment = false
 );

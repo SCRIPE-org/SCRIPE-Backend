@@ -22,42 +22,28 @@ public class RestrictedFieldsAuthorizationFilter : IAsyncAuthorizationFilter
     {
         var httpContext = context.HttpContext;
 
-        // Get the endpoint's resource (from route or attribute)
-        var resource = httpContext
-            .GetEndpoint()
-            ?.Metadata.OfType<ResourceAttribute>()
-            .FirstOrDefault()
-            ?.ResourceName;
-
-        if (string.IsNullOrEmpty(resource))
+        // Resolve all canonical resource identifiers uniformly with FieldProjectionMiddleware
+        var resources = EndpointResourceResolver.ResolveAll(httpContext, context.RouteData);
+        if (resources.Count == 0)
         {
-            // Try to infer from controller name
-            resource = context.RouteData.Values["controller"]?.ToString()?.ToLowerInvariant();
+            return;
         }
 
-        if (!string.IsNullOrEmpty(resource))
+        var combined = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var resource in resources)
         {
             var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
                 resource
             );
-            if (restrictedFields.Count > 0)
+            foreach (var field in restrictedFields)
             {
-                httpContext.Items["RestrictedFields"] = restrictedFields;
+                combined.Add(field);
             }
         }
-    }
-}
 
-/// <summary>
-/// Attribute to specify the resource name for restricted fields resolution.
-/// </summary>
-[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
-public class ResourceAttribute : Attribute
-{
-    public string ResourceName { get; }
-
-    public ResourceAttribute(string resourceName)
-    {
-        ResourceName = resourceName;
+        if (combined.Count > 0)
+        {
+            httpContext.Items["RestrictedFields"] = combined;
+        }
     }
 }

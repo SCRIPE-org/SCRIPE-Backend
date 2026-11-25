@@ -4,6 +4,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Application.DataExchange;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Analytics.ExportAnalytics;
@@ -31,6 +32,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/analytics")]
 [BelongsToModule("Entitlements")]
+[API.Filters.Resource("revenue_analytics")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
@@ -303,6 +305,7 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
             _ => ("text/csv", "csv"),
         };
         var timestamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
+        HttpContext.Items[FieldLevelSecurityKeys.SelfEnforced] = true;
         return File(result.Value, contentType, $"analytics-export-{timestamp}.{ext}");
     }
 
@@ -343,6 +346,7 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
             return this.ErrorResult(result.Error);
 
         var timestamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
+        HttpContext.Items[FieldLevelSecurityKeys.SelfEnforced] = true;
         return File(result.Value, "application/pdf", $"analytics-report-{timestamp}.pdf");
     }
 }

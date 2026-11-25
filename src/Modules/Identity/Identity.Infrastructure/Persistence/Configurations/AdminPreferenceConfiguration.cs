@@ -14,7 +14,7 @@ public class AdminPreferenceConfiguration : IEntityTypeConfiguration<AdminPrefer
     /// </summary>
     public void Configure(EntityTypeBuilder<AdminPreference> builder)
     {
-        builder.ToTable("admin_preferences", "identity");
+        builder.ToTable("admin_preferences");
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.SchemaVersion).HasDefaultValue(5);

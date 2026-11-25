@@ -122,11 +122,7 @@ public sealed class DeactivateAccountCommandHandler
         );
         await _unitOfWork.SaveChangesAsync(ct);
 
-        _cache?.Remove(
-            $"admin:principal:{callerId}:{trackedAdmin.TenantId?.ToString() ?? "platform"}"
-        );
-        if (trackedAdmin.TenantId.HasValue)
-            _cache?.Remove($"admin:principal:{callerId}:platform");
+        PrincipalResponseCacheHelper.InvalidateAdmin(_cache, callerId);
 
         if (_revocationCache is not null)
             await _revocationCache.MarkRevokedAsync(callerId, ct);

@@ -21,6 +21,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/finance/recorded-payments")]
 [BelongsToModule("Finance")]
+[API.Filters.Resource("finance.payments")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
@@ -109,6 +110,7 @@ public sealed class RecordedPaymentsController : ControllerBase
     }
 
     [HttpPost("{id}/allocations")]
+    [API.Filters.Resource("finance.payment-allocations")]
     [PermissionRequired("finance.payment-allocations.update")]
     [ProducesResponseType(typeof(PaymentAllocationResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
@@ -129,6 +131,7 @@ public sealed class RecordedPaymentsController : ControllerBase
     }
 
     [HttpPost("{id}/receipts")]
+    [API.Filters.Resource("finance.receipts")]
     [PermissionRequired("finance.receipts.create")]
     [ProducesResponseType(typeof(PaymentReceiptResponse), StatusCodes.Status201Created)]
     public async Task<IActionResult> IssueReceipt(
@@ -148,6 +151,7 @@ public sealed class RecordedPaymentsController : ControllerBase
     }
 
     [HttpPost("{id}/refunds")]
+    [API.Filters.Resource("finance.refunds")]
     [PermissionRequired("finance.refunds.approve")]
     [ProducesResponseType(typeof(PaymentRefundResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]

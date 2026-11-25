@@ -755,7 +755,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("ADMIN_DELEGATIONS", "identity");
+                    b.ToTable("ADMIN_DELEGATIONS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.AdminPasskey", b =>
@@ -1014,7 +1014,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("ADMIN_PREFERENCES", "identity");
+                    b.ToTable("ADMIN_PREFERENCES", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.AdminRole", b =>
@@ -1181,7 +1181,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("ADMIN_SECURITY_PROFILES", "identity");
+                    b.ToTable("ADMIN_SECURITY_PROFILES", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.AdminUserGroup", b =>
@@ -2865,7 +2865,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.HasIndex("TokenHash")
                         .IsUnique();
 
-                    b.ToTable("PERSONAL_ACCESS_TOKENS", "identity");
+                    b.ToTable("PERSONAL_ACCESS_TOKENS", "IDENTITY");
                 });
 
             modelBuilder.Entity("Identity.Domain.Entities.QrLoginSession", b =>

@@ -67,4 +67,10 @@ public sealed class RoleMapDto
     /// <summary>Gets or sets the optimistic concurrency token.</summary>
     [AstraValueConverter(typeof(RoleMaps), nameof(RoleMaps.IdentityBytes))]
     public byte[]? RowVersion { get; set; }
+
+    /// <summary>Gets or sets whether this role is a built-in tenant super admin role.</summary>
+    public bool IsTenantSuperAdmin { get; set; }
+
+    /// <summary>Gets or sets whether direct permission edits on this role are locked.</summary>
+    public bool IsPermissionLocked { get; set; }
 }

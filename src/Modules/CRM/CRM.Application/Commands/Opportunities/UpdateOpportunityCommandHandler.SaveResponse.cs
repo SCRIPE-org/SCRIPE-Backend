@@ -202,4 +202,40 @@ public sealed partial class UpdateOpportunityCommandHandler
 
         return dto;
     }
+
+    private async Task EnsureOpportunityPartyCorrelationIfMissingAsync(
+        Guid tenantId,
+        Guid opportunityId,
+        Guid? partyId,
+        CancellationToken ct
+    )
+    {
+        if (!partyId.HasValue)
+        {
+            return;
+        }
+
+        var hasOppCorrelation = await _correlationRepository.ExistsAsync(
+            "crm.opportunity",
+            opportunityId,
+            partyId.Value,
+            "OpportunityPartyLink",
+            ct
+        );
+
+        if (!hasOppCorrelation)
+        {
+            var oppCorrelation = new CrmPartyOperationCorrelation
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                CrmEntityType = "crm.opportunity",
+                CrmEntityId = opportunityId,
+                PartyId = partyId.Value,
+                CorrelationKind = "OpportunityPartyLink",
+                CorrelatedAtUtc = DateTime.UtcNow,
+            };
+            await _correlationRepository.AddAsync(oppCorrelation, ct);
+        }
+    }
 }

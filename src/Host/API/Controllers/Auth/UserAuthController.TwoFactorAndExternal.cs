@@ -26,6 +26,7 @@ public sealed partial class UserAuthController
     /// </summary>
     [HttpPost("2fa/enable")]
     [Authorize]
+    [EnableRateLimiting("Login")]
     [ProducesResponseType(typeof(Enable2FAResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status403Forbidden)]
@@ -64,7 +65,10 @@ public sealed partial class UserAuthController
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
-        return this.ToIdempotentOkResult(result, new { message = "2FA enabled successfully" });
+        return this.ToIdempotentOkResult(
+            result,
+            new { message = "2FA enabled successfully", refreshRequired = true }
+        );
     }
 
     /// <summary>
@@ -79,14 +83,20 @@ public sealed partial class UserAuthController
     public async Task<IActionResult> Verify2FA([FromBody] Verify2FARequest request)
     {
         var command = new VerifyUser2FACommand(
-            request.Identifier,
+            request.Identifier ?? string.Empty,
             request.Password,
             request.Code,
             request.TwoFactorPendingToken,
-            request.StaySignedIn
+            request.StaySignedIn,
+            request.ReturnOrigin,
+            request.ReturnPath
         );
 
         var result = await _mediator.Send(command);
+        if (result.IsSuccess && result.Value.IsExternalSsoFlow && HttpContext is not null)
+        {
+            HttpContext.Items[API.Security.AuthLogoutScopeHelper.PreserveOidcSessionItemKey] = true;
+        }
 
         return this.ToIdempotentOkResult(result);
     }
@@ -99,14 +109,16 @@ public sealed partial class UserAuthController
     [EnableRateLimiting("Login")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Disable2FA([FromBody] Disable2FARequest request)
     {
         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
             return this.UnauthorizedError("Unauthorized", ErrorCodes.NotAuthenticated);
 
-        var command = new DisableUser2FACommand(id, request.Password);
+        var command = new DisableUser2FACommand(id, request.Password, request.TwoFactorCode);
         var result = await _mediator.Send(command);
 
         if (!result.IsSuccess)
@@ -124,6 +136,7 @@ public sealed partial class UserAuthController
     /// </summary>
     [HttpGet("external-logins")]
     [Authorize]
+    [EnableRateLimiting("read-api")]
     [ProducesResponseType(typeof(IReadOnlyList<ExternalLoginItemDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetExternalLogins(CancellationToken ct = default)
     {
@@ -159,6 +172,7 @@ public sealed partial class UserAuthController
     /// </summary>
     [HttpDelete("external-logins/{externalLoginId}")]
     [Authorize]
+    [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UnlinkExternalAccount(

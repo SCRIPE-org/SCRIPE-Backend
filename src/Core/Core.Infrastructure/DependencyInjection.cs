@@ -312,11 +312,15 @@ public static class DependencyInjection
             ];
             if (!string.IsNullOrEmpty(redisConnection))
             {
+                var instanceName =
+                    configuration[$"{CacheSettings.SectionName}:InstanceName"] ?? "app:";
+
+                services.PostConfigure<CacheSettings>(opts => opts.InstanceName = instanceName);
+
                 services.AddStackExchangeRedisCache(options =>
                 {
                     options.Configuration = redisConnection;
-                    options.InstanceName =
-                        configuration[$"{CacheSettings.SectionName}:InstanceName"] ?? "app:";
+                    options.InstanceName = instanceName;
                 });
 
                 // Register ConnectionMultiplexer for advanced Redis operations (e.g. pattern deletion)
@@ -647,6 +651,18 @@ public static class DependencyInjection
                     // the concrete cache lives in Identity.Infrastructure's own registration.
                     OnTokenValidated = async context =>
                     {
+                        if (
+                            !PluginTokenValidationGuard.IsRequestAllowed(
+                                context.Principal,
+                                context.HttpContext.Request.Path,
+                                out var pluginRejectionReason
+                            )
+                        )
+                        {
+                            context.Fail(pluginRejectionReason);
+                            return;
+                        }
+
                         var accountIdClaim = context
                             .Principal?.FindFirst(ClaimTypes.NameIdentifier)
                             ?.Value;
@@ -679,6 +695,21 @@ public static class DependencyInjection
                                     await revocationCache.IsTokenRevokedAsync(
                                         accountId,
                                         issuedAtUtc,
+                                        context.HttpContext.RequestAborted
+                                    )
+                                )
+                                {
+                                    context.Fail("Token has been revoked.");
+                                    return;
+                                }
+
+                                var jtiClaim =
+                                    context.Principal?.FindFirst(JwtRegisteredClaimNames.Jti)?.Value
+                                    ?? context.Principal?.FindFirst("jti")?.Value;
+                                if (
+                                    !string.IsNullOrWhiteSpace(jtiClaim)
+                                    && await revocationCache.IsJtiRevokedAsync(
+                                        jtiClaim,
                                         context.HttpContext.RequestAborted
                                     )
                                 )

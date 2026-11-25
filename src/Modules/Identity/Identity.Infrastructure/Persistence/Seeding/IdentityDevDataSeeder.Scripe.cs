@@ -41,13 +41,14 @@ public partial class IdentityDevDataSeeder
 
         var allPermissions = await context.Permissions.AsNoTracking().ToListAsync(ct);
         var tenantEligiblePerms = allPermissions
-            .Where(p =>
-                !p.PlatformOnly
-                && !p.Resource.StartsWith("System.", StringComparison.OrdinalIgnoreCase)
-            )
+            .Where(IsScripeInternalEligiblePermission)
             .GroupBy(p => p.Id)
             .Select(g => g.First())
             .ToList();
+        var disallowedPermIds = allPermissions
+            .Where(p => !IsScripeInternalEligiblePermission(p))
+            .Select(p => p.Id)
+            .ToHashSet();
 
         await SyncScripeTenantPermissionsAndSuperRoleAsync(
             context,
@@ -55,30 +56,50 @@ public partial class IdentityDevDataSeeder
             superRoleId,
             scripeAdminId,
             tenantEligiblePerms,
+            disallowedPermIds,
             utcNow,
             ct
         );
 
-        var staffIds = await SeedScripeInternalStaffAsync(
+        var rolesByCode = await EnsureScripeRbacRolesAndPermissionsAsync(
             context,
             scripeTenantId,
-            hashedPassword,
             tenantEligiblePerms,
+            disallowedPermIds,
             utcNow,
             logger,
             ct
         );
 
-        await SeedScripeInternalUserGroupsAsync(
+        await SeedScripeInternalWorkspaceEntryPoliciesAsync(
+            context,
+            rolesByCode,
+            logger,
+            ct
+        );
+
+        var groupsByCode = await SeedScripeInternalUserGroupsAsync(
             context,
             scripeTenantId,
-            [scripeAdminId, .. staffIds],
+            rolesByCode,
             utcNow,
+            logger,
+            ct
+        );
+
+        await SeedScripeInternalStaffAsync(
+            context,
+            scripeTenantId,
+            rolesByCode,
+            groupsByCode,
+            hashedPassword,
+            utcNow,
+            logger,
             ct
         );
 
         logger.LogInformation(
-            "Seeded SCRIPE internal tenant dogfooding team, roles, and non-platform permissions"
+            "Seeded SCRIPE internal tenant 16-role RBAC matrix, 10 user groups, and active permissions"
         );
     }
 

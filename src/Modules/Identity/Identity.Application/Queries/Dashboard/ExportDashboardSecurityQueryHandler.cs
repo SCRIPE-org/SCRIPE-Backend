@@ -2,7 +2,9 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
+using Core.Application.Localization;
 using Core.Domain.Entities;
+using Identity.Application.Services;
 
 namespace Identity.Application.Queries.Dashboard;
 
@@ -16,6 +18,7 @@ public sealed class ExportDashboardSecurityQueryHandler
     private readonly IDataScopeService _dataScopeService;
     private readonly IExportService _exportService;
     private readonly ICurrentUser _currentUser;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
     private const int MaxRows = 10_000;
 
     // Security-relevant event types
@@ -40,17 +43,20 @@ public sealed class ExportDashboardSecurityQueryHandler
     /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
     /// <param name="exportService">Service for rendering exported datasets into CSV, Excel, or PDF files.</param>
     /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="restrictedFieldsResolver">Optional field-level security restricted fields resolver.</param>
     public ExportDashboardSecurityQueryHandler(
         IAuditLogRepository repo,
         IDataScopeService dataScopeService,
         IExportService exportService,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _repo = repo;
         _dataScopeService = dataScopeService;
         _exportService = exportService;
         _currentUser = currentUser;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     /// <summary>
@@ -64,27 +70,68 @@ public sealed class ExportDashboardSecurityQueryHandler
         CancellationToken ct
     )
     {
+        if (!_currentUser.IsAuthenticated)
+            return Result.Failure<ExportResult>(
+                Error.Unauthorized(ErrorCodes.NotAuthenticated, "Authentication is required.")
+            );
+
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && (
+                !_currentUser.HasPermission("security.view")
+                || !_currentUser.HasPermission("audit.export")
+            )
+        )
+        {
+            return Result.Failure<ExportResult>(
+                Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    "Missing required permissions: security.view and audit.export."
+                )
+            );
+        }
+
         var format = (request.Format ?? "csv").ToLowerInvariant();
         if (format is not ("csv" or "excel" or "pdf"))
             return Result.Failure<ExportResult>(
                 Error.Validation("Export.InvalidFormat", "Format must be 'csv', 'excel', or 'pdf'.")
             );
 
-        var tenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("security.view", ct);
+        var securityTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "security.view",
+            ct
+        );
+        var exportTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "audit.export",
+            ct
+        );
+        var tenantIds = AuditExportRedactionHelper.IntersectTenantScopes(
+            securityTenantIds,
+            exportTenantIds
+        );
 
-        // Fetch all events in range, then filter to security-specific ones
-        var filter = new AuditLogFilter
+        IReadOnlyList<AuditLog> pagedItems;
+        if (tenantIds is { Count: 0 })
         {
-            TenantIds = tenantIds,
-            DateFrom = request.DateFrom,
-            DateTo = request.DateTo,
-        };
+            pagedItems = [];
+        }
+        else
+        {
+            // Fetch all events in range, then filter to security-specific ones
+            var filter = new AuditLogFilter
+            {
+                TenantIds = tenantIds,
+                DateFrom = request.DateFrom,
+                DateTo = request.DateTo,
+            };
 
-        var result = await _repo.GetPagedAsync(filter, 1, MaxRows, ct);
+            var result = await _repo.GetPagedAsync(filter, 1, MaxRows, ct);
+            pagedItems = result.Items;
+        }
 
         // Focus on security-relevant events
-        var securityItems = result
-            .Items.Where(a => SecurityEventTypes.Contains(a.EventType) || !a.IsSuccess)
+        var securityItems = pagedItems
+            .Where(a => SecurityEventTypes.Contains(a.EventType) || !a.IsSuccess)
             .ToList();
 
         var rows = securityItems
@@ -196,6 +243,16 @@ public sealed class ExportDashboardSecurityQueryHandler
             TopIPs = topIPs,
             SecurityEvents = securityEvents,
         };
+
+        var restrictedFields = await AuditExportRedactionHelper.ResolveRestrictedFieldsAsync(
+            _restrictedFieldsResolver,
+            _currentUser,
+            ct,
+            "audit",
+            "dashboard",
+            "security"
+        );
+        exportData = AuditExportRedactionHelper.Scrub(exportData, restrictedFields);
 
         var timestamp = DateTime.UtcNow.ToString(
             "yyyyMMdd-HHmmss",

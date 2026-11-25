@@ -70,7 +70,8 @@ public sealed class CompleteSamlLoginCommandHandler
             TwoFactorPendingToken: pending.TwoFactorPendingToken,
             ExpiresAt: pending.ExpiresAt,
             MustChangePassword: pending.MustChangePassword,
-            StaySignedIn: pending.StaySignedIn
+            StaySignedIn: pending.StaySignedIn,
+            RequireMfaEnrollment: pending.RequireMfaEnrollment
         );
     }
 }

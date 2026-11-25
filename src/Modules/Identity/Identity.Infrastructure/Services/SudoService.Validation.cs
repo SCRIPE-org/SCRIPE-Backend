@@ -24,66 +24,31 @@ public sealed partial class SudoService
         CancellationToken ct = default
     )
     {
-        var sessionHash = ResolveCurrentSessionHash();
+        var rawSessionId = ResolveCurrentSessionId();
+        var sessionHash = string.IsNullOrEmpty(rawSessionId)
+            ? null
+            : ComputeSha256Hex(rawSessionId);
         if (string.IsNullOrEmpty(sessionHash))
-        {
-            return new SudoValidationOutcome(
-                IsValid: false,
-                FailureCode: "Identity.SessionContextMissing",
-                FailureMessage: "Active authenticated session claim ('sid' or 'jti') is required to verify Sudo elevation.",
-                MethodUsed: null,
-                ExpiresAtUtc: null
-            );
-        }
+            return InvalidSudoOutcome("Identity.SessionContextMissing", L("sudo.sessionClaimRequired", "Active authenticated session claim ('sid' or 'jti') is required to verify Sudo elevation."));
 
         var rawToken = ResolvePresentedSudoToken(explicitToken);
 
         if (string.IsNullOrWhiteSpace(rawToken))
-        {
-            return new SudoValidationOutcome(
-                IsValid: false,
-                FailureCode: "Identity.SudoRequired",
-                FailureMessage: "Cryptographic X-Sudo-Token or step-up verification ticket is required for this protected operation.",
-                MethodUsed: null,
-                ExpiresAtUtc: null
-            );
-        }
+            return InvalidSudoOutcome("Identity.SudoRequired", L("sudo.required", "Cryptographic X-Sudo-Token or step-up verification ticket is required for this protected operation."));
 
         if (!TryVerifyTokenSignature(rawToken, out var tokenPayload) || tokenPayload is null)
-        {
-            return new SudoValidationOutcome(
-                IsValid: false,
-                FailureCode: "Identity.SudoTokenInvalid",
-                FailureMessage: "Provided Sudo ticket failed cryptographic signature verification.",
-                MethodUsed: null,
-                ExpiresAtUtc: null
-            );
-        }
+            return InvalidSudoOutcome("Identity.SudoTokenInvalid", L("sudo.tokenInvalid", "Provided Sudo ticket failed cryptographic signature verification."));
 
         var now = DateTime.UtcNow;
         if (tokenPayload.ExpiresAtUtc <= now)
-        {
-            return new SudoValidationOutcome(
-                IsValid: false,
-                FailureCode: "Identity.SudoExpired",
-                FailureMessage: "Sudo elevation ticket has expired. Re-verify to continue.",
-                MethodUsed: null,
-                ExpiresAtUtc: null
-            );
-        }
+            return InvalidSudoOutcome("Identity.SudoExpired", L("sudo.expired", "Sudo elevation ticket has expired. Re-verify to continue."));
 
         if (
             tokenPayload.AdminId != adminId
             || !string.Equals(tokenPayload.SessionHash, sessionHash, StringComparison.Ordinal)
         )
         {
-            return new SudoValidationOutcome(
-                IsValid: false,
-                FailureCode: "Identity.SudoSessionMismatch",
-                FailureMessage: "Sudo ticket is bound to a different administrator or authentication session.",
-                MethodUsed: null,
-                ExpiresAtUtc: null
-            );
+            return InvalidSudoOutcome("Identity.SudoSessionMismatch", L("sudo.sessionMismatch", "Sudo ticket is bound to a different administrator or authentication session."));
         }
 
         var cachedRecord = await GetTicketRecordByJtiAsync(tokenPayload.TicketJti, ct);
@@ -105,13 +70,33 @@ public sealed partial class SudoService
             || cachedRecord.ExpiresAtUtc <= now
         )
         {
-            return new SudoValidationOutcome(
-                IsValid: false,
-                FailureCode: "Identity.SudoRevokedOrExpired",
-                FailureMessage: "Sudo ticket is no longer active in distributed session state.",
-                MethodUsed: null,
-                ExpiresAtUtc: null
-            );
+            return InvalidSudoOutcome("Identity.SudoRevokedOrExpired", L("sudo.revokedOrExpired", "Sudo ticket is no longer active in distributed session state."));
+        }
+
+        if (
+            await IsSessionOrAccountRevokedAsync(
+                adminId,
+                rawSessionId!,
+                cachedRecord.IssuedAtUtc,
+                ct
+            )
+        )
+        {
+            await _distributedCache.RemoveAsync(BuildSessionKey(adminId, sessionHash), ct);
+            await _distributedCache.RemoveAsync(BuildTicketKey(tokenPayload.TicketJti), ct);
+            return InvalidSudoOutcome("Identity.SudoRevokedOrExpired", L("sudo.revokedOrExpired", "Sudo ticket is no longer active in distributed session state."));
+        }
+
+        var downgradeOutcome = await ValidateCachedMethodAgainstCurrentPolicyAsync(
+            adminId,
+            sessionHash,
+            tokenPayload.TicketJti,
+            cachedRecord.MethodUsed,
+            ct
+        );
+        if (downgradeOutcome is not null)
+        {
+            return downgradeOutcome;
         }
 
         return new SudoValidationOutcome(
@@ -157,23 +142,54 @@ public sealed partial class SudoService
 
     private string? ResolveCurrentSessionHash()
     {
-        var principal = _httpContextAccessor?.HttpContext?.User;
-        var sessionId =
-            principal?.FindFirst("sid")?.Value
-            ?? principal?.FindFirst(ClaimTypes.Sid)?.Value
-            ?? _currentUser.GetClaim("sid")
-            ?? _currentUser.GetClaim(ClaimTypes.Sid)
-            ?? principal?.FindFirst(JwtRegisteredClaimNames.Jti)?.Value
-            ?? principal?.FindFirst("jti")?.Value
-            ?? _currentUser.GetClaim("jti")
-            ?? _currentUser.GetClaim(JwtRegisteredClaimNames.Jti);
+        var sessionId = ResolveCurrentSessionId();
+        return string.IsNullOrWhiteSpace(sessionId) ? null : ComputeSha256Hex(sessionId);
+    }
 
-        if (string.IsNullOrWhiteSpace(sessionId))
+    private string? ResolveCurrentSessionId()
+    {
+        var principal = _httpContextAccessor?.HttpContext?.User;
+        string? sessionId = FirstNonWhiteSpace(
+            principal?.FindFirst("sid")?.Value,
+            principal?.FindFirst(ClaimTypes.Sid)?.Value,
+            _currentUser.GetClaim("sid"),
+            _currentUser.GetClaim(ClaimTypes.Sid),
+            principal?.FindFirst(JwtRegisteredClaimNames.Jti)?.Value,
+            principal?.FindFirst("jti")?.Value,
+            _currentUser.GetClaim("jti"),
+            _currentUser.GetClaim(JwtRegisteredClaimNames.Jti)
+        );
+
+        return string.IsNullOrWhiteSpace(sessionId) ? null : sessionId.Trim();
+    }
+
+    private async Task<bool> IsSessionOrAccountRevokedAsync(
+        Guid adminId,
+        string rawSessionId,
+        DateTime issuedAtUtc,
+        CancellationToken ct
+    )
+    {
+        if (_accountRevocationCache is null)
+            return false;
+
+        if (await _accountRevocationCache.IsJtiRevokedAsync(rawSessionId, ct))
+            return true;
+
+        return await _accountRevocationCache.IsTokenRevokedAsync(adminId, issuedAtUtc, ct);
+    }
+
+    private static string? FirstNonWhiteSpace(params string?[] candidates)
+    {
+        foreach (var candidate in candidates)
         {
-            return null;
+            if (!string.IsNullOrWhiteSpace(candidate))
+            {
+                return candidate;
+            }
         }
 
-        return ComputeSha256Hex(sessionId.Trim());
+        return null;
     }
 
     private async Task<SudoTicketCacheRecord?> GetActiveSessionRecordAsync(

@@ -4,6 +4,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Application.DataExchange;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Queries.Audit;
 using Microsoft.AspNetCore.Authorization;
@@ -144,6 +145,8 @@ public sealed class AuditController : ControllerBase
     /// <returns>The generated export file stream and metadata.</returns>
     [HttpGet("export")]
     [PermissionRequired("audit.export")]
+    [EnableRateLimiting("export-heavy")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ExportLogs(
@@ -182,6 +185,7 @@ public sealed class AuditController : ControllerBase
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
+        HttpContext.Items[FieldLevelSecurityKeys.SelfEnforced] = true;
         return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
     }
 }

@@ -19,7 +19,7 @@ namespace Identity.Application.Commands.Auth;
 /// 3. Enforces tenant suspension, account active/activated state, <c>LockoutEnd</c>, and user TOTP 2FA via
 ///    a user-bound <see cref="ITwoFactorPendingTicketService"/> ticket.
 /// </summary>
-public sealed class ExternalLoginCommandHandler
+public sealed partial class ExternalLoginCommandHandler
     : IRequestHandler<ExternalLoginCommand, Result<TokenResponse>>
 {
     private readonly IExternalAuthService _externalAuthService;
@@ -30,6 +30,8 @@ public sealed class ExternalLoginCommandHandler
     private readonly ITwoFactorPendingTicketService _pendingTickets;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly ISessionIssuerService? _sessionIssuerService;
+    private readonly IAuditService? _auditService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ExternalLoginCommandHandler"/> class.
@@ -42,7 +44,9 @@ public sealed class ExternalLoginCommandHandler
         IJwtService jwtService,
         ITwoFactorPendingTicketService pendingTickets,
         IIdentityUnitOfWork unitOfWork,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ISessionIssuerService? sessionIssuerService = null,
+        IAuditService? auditService = null
     )
     {
         _externalAuthService = externalAuthService;
@@ -53,6 +57,8 @@ public sealed class ExternalLoginCommandHandler
         _pendingTickets = pendingTickets;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _sessionIssuerService = sessionIssuerService;
+        _auditService = auditService;
     }
 
     /// <summary>
@@ -74,6 +80,7 @@ public sealed class ExternalLoginCommandHandler
 
         if (externalUser is null || string.IsNullOrWhiteSpace(externalUser.ProviderId))
         {
+            await TryLogExternalAttemptAsync(providerName, false, "Invalid external token");
             return Result.Failure<TokenResponse>(
                 Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"])
             );
@@ -166,124 +173,17 @@ public sealed class ExternalLoginCommandHandler
         var gateFailure = ValidateAccountEligibility(user);
         if (gateFailure is not null)
         {
+            await TryLogExternalAttemptAsync(user.Username, false, gateFailure.Message);
             return Result.Failure<TokenResponse>(gateFailure);
         }
 
-        var now = DateTime.UtcNow;
-        var hasUserMutations = false;
-
-        if (shouldCreateLink)
-        {
-            var displayName = BuildDisplayName(externalUser.FirstName, externalUser.LastName);
-            await _externalLoginRepository.AddAsync(
-                new ExternalLogin
-                {
-                    Id = Guid.NewGuid(),
-                    UserId = user.Id,
-                    ProviderName = providerName,
-                    ProviderKey = externalUser.ProviderId,
-                    Email = externalUser.Email,
-                    DisplayName = displayName,
-                    IdentityProviderId = null,
-                    LinkedAt = now,
-                    LastUsedAt = now,
-                },
-                ct
-            );
-            hasUserMutations = true;
-        }
-
-        // Record built-in provider flag on user profile
-        var currentProviders = (AuthProvider)user.Providers;
-        if (!currentProviders.HasFlag(externalUser.Provider))
-        {
-            user.Providers = (int)(currentProviders | externalUser.Provider);
-            hasUserMutations = true;
-        }
-
-        if (externalUser.EmailVerified && !user.IsEmailVerified)
-        {
-            user.IsEmailVerified = true;
-            hasUserMutations = true;
-        }
-
-        // 5. Enforce TOTP 2FA: issue a user-bound pending ticket and withhold session tokens until verified
-        if (user.IsTwoFactorEnabled)
-        {
-            if (hasUserMutations)
-            {
-                await _unitOfWork.SaveChangesAsync(ct);
-            }
-
-            var pendingToken = await _pendingTickets.IssueForUserAsync(
-                user.Id,
-                $"user:external:{providerName}",
-                staySignedIn: false,
-                ct
-            );
-            return TokenResponse.TwoFactorChallenge(pendingToken);
-        }
-
-        // 6. Issue tokens
-        user.LastLoginAt = now;
-
-        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, user.TenantId);
-        var refreshTokenValue = _jwtService.GenerateRefreshToken();
-
-        var refreshToken = new RefreshToken
-        {
-            Id = Guid.NewGuid(),
-            Token = refreshTokenValue,
-            UserId = user.Id,
-            ExpiresAt = now.AddDays(7),
-            DeviceInfo = request.DeviceInfo,
-            IpAddress = request.IpAddress,
-            CreatedAt = now,
-        };
-
-        await _refreshTokenRepository.AddAsync(refreshToken, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        return new TokenResponse(
-            AccessToken: accessToken,
-            RefreshToken: refreshTokenValue,
-            ExpiresAt: now.AddHours(1)
+        return await IssueExternalSessionAsync(
+            user,
+            externalUser,
+            providerName,
+            shouldCreateLink,
+            request,
+            ct
         );
-    }
-
-    private Error? ValidateAccountEligibility(Identity.Domain.Entities.User user)
-    {
-        if (user.Tenant is not null && user.Tenant.IsSuspended)
-        {
-            var isCanceled = user.Tenant.SuspensionType == "Canceled";
-            var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
-            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
-        }
-
-        if (user.Tenant is not null && (!user.Tenant.IsActive || user.Tenant.IsDeleted))
-        {
-            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"]);
-        }
-
-        if (user.IsDeleted || !user.IsActive || !user.IsAccountActivated)
-        {
-            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
-        }
-
-        if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
-        {
-            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
-        }
-
-        return null;
-    }
-
-    private static string? BuildDisplayName(string? firstName, string? lastName)
-    {
-        var combined = string.Join(
-            " ",
-            new[] { firstName, lastName }.Where(part => !string.IsNullOrWhiteSpace(part))
-        );
-        return string.IsNullOrWhiteSpace(combined) ? null : combined;
     }
 }

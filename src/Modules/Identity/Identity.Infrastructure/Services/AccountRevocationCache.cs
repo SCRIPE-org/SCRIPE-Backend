@@ -26,9 +26,12 @@ public sealed class AccountRevocationCache : IAccountRevocationCache
     private static string Key(Guid accountId) => $"account-revocation:{accountId}";
 
     /// <inheritdoc />
-    public async Task MarkRevokedAsync(Guid accountId, CancellationToken ct = default)
+    public async Task<DateTimeOffset> MarkRevokedAsync(
+        Guid accountId,
+        CancellationToken ct = default
+    )
     {
-        await MarkRevokedAtAsync(accountId, DateTime.UtcNow, ct);
+        return await MarkRevokedAtInternalAsync(accountId, DateTime.UtcNow, ct);
     }
 
     /// <inheritdoc />
@@ -38,13 +41,23 @@ public sealed class AccountRevocationCache : IAccountRevocationCache
         CancellationToken ct = default
     )
     {
+        await MarkRevokedAtInternalAsync(accountId, revokedAtUtc, ct);
+    }
+
+    private async Task<DateTimeOffset> MarkRevokedAtInternalAsync(
+        Guid accountId,
+        DateTime revokedAtUtc,
+        CancellationToken ct
+    )
+    {
         var utcCutoff = DateTime.SpecifyKind(revokedAtUtc, DateTimeKind.Utc);
-        await _cache.SetMaxAsync(
+        var persistedMs = await _cache.SetMaxAsync(
             Key(accountId),
             new DateTimeOffset(utcCutoff).ToUnixTimeMilliseconds(),
             _entryLifetime,
             ct
         );
+        return DateTimeOffset.FromUnixTimeMilliseconds(persistedMs);
     }
 
     /// <inheritdoc />
@@ -57,5 +70,60 @@ public sealed class AccountRevocationCache : IAccountRevocationCache
         var revokedAt = await _cache.GetLongAsync(Key(accountId), ct);
         return revokedAt.HasValue
             && revokedAt.Value >= new DateTimeOffset(tokenIssuedAtUtc).ToUnixTimeMilliseconds();
+    }
+
+    /// <inheritdoc />
+    public async Task MarkJtiRevokedAsync(
+        string jti,
+        TimeSpan lifetime,
+        CancellationToken ct = default
+    )
+    {
+        if (string.IsNullOrWhiteSpace(jti))
+        {
+            return;
+        }
+
+        var effectiveLifetime = lifetime > TimeSpan.Zero ? lifetime : TimeSpan.FromMinutes(30);
+        await _cache.SetAsync($"token-jti-revoked:{jti}", "1", effectiveLifetime, ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> IsJtiRevokedAsync(string jti, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(jti))
+        {
+            return false;
+        }
+
+        return await _cache.ExistsAsync($"token-jti-revoked:{jti}", ct);
+    }
+
+    /// <inheritdoc />
+    public async Task BindSessionJtiAsync(
+        Guid refreshTokenId,
+        string jti,
+        TimeSpan lifetime,
+        CancellationToken ct = default
+    )
+    {
+        if (refreshTokenId == Guid.Empty || string.IsNullOrWhiteSpace(jti))
+        {
+            return;
+        }
+
+        var effectiveLifetime = lifetime > TimeSpan.Zero ? lifetime : TimeSpan.FromMinutes(30);
+        await _cache.SetAsync($"session-jti:{refreshTokenId:N}", jti, effectiveLifetime, ct);
+    }
+
+    /// <inheritdoc />
+    public Task<string?> GetSessionJtiAsync(Guid refreshTokenId, CancellationToken ct = default)
+    {
+        if (refreshTokenId == Guid.Empty)
+        {
+            return Task.FromResult<string?>(null);
+        }
+
+        return _cache.GetAsync<string>($"session-jti:{refreshTokenId:N}", ct);
     }
 }

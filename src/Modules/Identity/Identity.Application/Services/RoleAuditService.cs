@@ -47,18 +47,19 @@ public class RoleAuditService : IRoleAuditService
         return Task.CompletedTask;
     }
 
-    /// <summary>Logs permission additions and removals applied to a role.</summary>
+    /// <summary>Logs permission additions, removals, and metadata updates applied to a role.</summary>
     public Task LogPermissionsChangeAsync(
         RolePermissionsAuditEvent evt,
         CancellationToken ct = default
     )
     {
         _logger.LogInformation(
-            "[AUDIT] Role {RoleId} permissions modified by {ModifiedBy}. Added: {AddedCount}, Removed: {RemovedCount}",
+            "[AUDIT] Role {RoleId} permissions modified by {ModifiedBy}. Added: {AddedCount}, Removed: {RemovedCount}, Modified: {ModifiedCount}",
             evt.RoleId,
             evt.ModifiedBy,
             evt.AddedPermissionIds.Count,
-            evt.RemovedPermissionIds.Count
+            evt.RemovedPermissionIds.Count,
+            evt.ModifiedPermissionIds?.Count ?? 0
         );
         return Task.CompletedTask;
     }

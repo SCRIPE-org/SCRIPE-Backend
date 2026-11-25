@@ -55,7 +55,13 @@ public static class SignalRConfiguration
                 options.CloseOnAuthenticationExpiration = true;
             }
         );
-        endpoints.MapHub<NotificationHub>("/hubs/notifications");
+        endpoints.MapHub<NotificationHub>(
+            "/hubs/notifications",
+            options =>
+            {
+                options.CloseOnAuthenticationExpiration = true;
+            }
+        );
 
         // Future hubs can be added here:
         // endpoints.MapHub<ChatHub>("/hubs/chat");

@@ -32,6 +32,8 @@ public sealed partial class CreateAdminCommandHandler
         )>
     > ValidateScopeAndAssignmentsAsync(CreateAdminCommand request, CancellationToken ct)
     {
+        Identity.Domain.Entities.Tenant? resolvedTenant = null;
+
         // 🔒 SECURITY: ENFORCE SCOPE & QUOTA
         if (request.TenantId.HasValue)
         {
@@ -52,8 +54,8 @@ public sealed partial class CreateAdminCommandHandler
             }
 
             // 2. Block admin creation if tenant is suspended
-            var targetTenant = await _tenantRepository.GetByIdAsync(request.TenantId.Value, ct);
-            if (targetTenant != null && targetTenant.IsSuspended)
+            resolvedTenant = await _tenantRepository.GetByIdAsync(request.TenantId.Value, ct);
+            if (resolvedTenant != null && resolvedTenant.IsSuspended)
             {
                 return Error.Validation(ErrorCodes.ValidationFailed, _l["auth.tenantSuspended"]);
             }
@@ -154,12 +156,18 @@ public sealed partial class CreateAdminCommandHandler
 
         // Build tenant code prefix
         string prefix = "system";
-        Identity.Domain.Entities.Tenant? resolvedTenant = null;
         if (request.TenantId.HasValue)
         {
-            resolvedTenant = await _tenantRepository.GetByIdAsync(request.TenantId.Value, ct);
-            if (resolvedTenant != null)
-                prefix = resolvedTenant.Code;
+            resolvedTenant ??= await _tenantRepository.GetByIdAsync(request.TenantId.Value, ct);
+            if (resolvedTenant == null)
+            {
+                return Error.NotFound(
+                    ErrorCodes.NotFound,
+                    _l["entity.notFound", new { entity = _l["fields.tenant"] }]
+                );
+            }
+
+            prefix = resolvedTenant.Code;
         }
         var username = $"{prefix}_{request.Username}";
 
@@ -173,10 +181,11 @@ public sealed partial class CreateAdminCommandHandler
 
         // ===== VALIDATE EMAIL UNIQUENESS (scoped to same tenant) =====
 
-        if (!string.IsNullOrWhiteSpace(request.Email))
+        var trimmedEmail = request.Email?.Trim();
+        if (!string.IsNullOrEmpty(trimmedEmail))
         {
             var existingByEmail = await _adminRepository.GetByEmailAsync(
-                request.Email,
+                trimmedEmail,
                 request.TenantId,
                 ct
             );

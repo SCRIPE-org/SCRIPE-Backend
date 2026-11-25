@@ -1,5 +1,7 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DataExchange;
+using DataTransfer.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -11,6 +13,61 @@ namespace DataTransfer.Infrastructure.Services;
 /// </summary>
 public sealed partial class DataExchangeOrchestrator
 {
+    private static bool MatchesColumnKeyOrAlias(
+        DataExchangeColumnDescriptor col,
+        IReadOnlySet<string> fieldSet
+    ) =>
+        (!string.IsNullOrWhiteSpace(col.Key) && fieldSet.Contains(col.Key))
+        || (
+            col.Aliases is not null
+            && col.Aliases.Any(a => !string.IsNullOrWhiteSpace(a) && fieldSet.Contains(a))
+        );
+
+    private static void AddColumnKeyAndAliases(
+        DataExchangeColumnDescriptor col,
+        ISet<string> target
+    )
+    {
+        if (!string.IsNullOrWhiteSpace(col.Key))
+            target.Add(col.Key);
+        if (col.Aliases is not null)
+        {
+            foreach (var alias in col.Aliases)
+            {
+                if (!string.IsNullOrWhiteSpace(alias))
+                    target.Add(alias);
+            }
+        }
+    }
+
+    private static HashSet<string> ExpandColumnAliases(
+        IEnumerable<string>? fields,
+        IEnumerable<DataExchangeColumnDescriptor> columns
+    )
+    {
+        var expanded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (fields is not null)
+        {
+            foreach (var field in fields)
+            {
+                if (!string.IsNullOrWhiteSpace(field))
+                    expanded.Add(field);
+            }
+        }
+
+        if (expanded.Count == 0)
+            return expanded;
+
+        var initialLookup = new HashSet<string>(expanded, StringComparer.OrdinalIgnoreCase);
+        foreach (var col in columns)
+        {
+            if (MatchesColumnKeyOrAlias(col, initialLookup))
+                AddColumnKeyAndAliases(col, expanded);
+        }
+
+        return expanded;
+    }
+
     private async Task<(
         DataExchangeEntityDescriptor Descriptor,
         HashSet<string> RestrictedFields
@@ -32,14 +89,15 @@ public sealed partial class DataExchangeOrchestrator
             ct
         );
 
-        var filteredColumns = new List<DataExchangeColumnDescriptor>(
-            baseDesc.Columns.Count + customCols.Count
-        );
-        foreach (var col in baseDesc.Columns.Concat(customCols))
+        var allColumns = baseDesc.Columns.Concat(customCols).ToList();
+        var effectiveRestrictedFields = ExpandColumnAliases(flsRestricted, allColumns);
+
+        var filteredColumns = new List<DataExchangeColumnDescriptor>(allColumns.Count);
+        foreach (var col in allColumns)
         {
             if (DataExchangeSecurityPolicy.IsHardDeniedField(col.Key))
                 continue;
-            if (flsRestricted.Contains(col.Key))
+            if (MatchesColumnKeyOrAlias(col, effectiveRestrictedFields))
                 continue;
 
             if (
@@ -63,7 +121,7 @@ public sealed partial class DataExchangeOrchestrator
             filteredColumns.Add(col);
         }
 
-        return (baseDesc with { Columns = filteredColumns }, flsRestricted);
+        return (baseDesc with { Columns = filteredColumns }, effectiveRestrictedFields);
     }
 
     private async Task<(int EstimatedNew, int EstimatedUpdates)> EstimateNetNewInsertsAsync(
@@ -444,17 +502,314 @@ public sealed partial class DataExchangeOrchestrator
 
     private Guid ResolveTenantIdOrEmpty() => _currentUser.EffectiveTenantId ?? Guid.Empty;
 
-    private bool HasPerm(string permission) =>
-        !string.IsNullOrWhiteSpace(permission)
-        && (_currentUser.IsSystemProtectedAdmin || _currentUser.HasPermission(permission));
+    private bool HasPerm(string permission)
+    {
+        if (string.IsNullOrWhiteSpace(permission))
+            return false;
+
+        if (DataExchangeAmbientContext.Current is { } ambient)
+        {
+            if (ambient.IsSystemProtectedAdmin && !ambient.IsMembershipContext)
+                return true;
+
+            var effectivePerms = ambient.EffectivePermissions ?? ambient.Permissions;
+            return effectivePerms.Contains(permission);
+        }
+
+        return _currentUser.IsSystemProtectedAdmin || _currentUser.HasPermission(permission);
+    }
 
     private async Task<bool> IsFeatureEnabledAsync(
         Guid tenantId,
         string featureKey,
         CancellationToken ct
     ) =>
-        _currentUser.IsSystemProtectedAdmin
+        (tenantId == Guid.Empty && _currentUser.IsSystemProtectedAdmin)
         || await _featureChecker.IsEnabledAsync(tenantId, featureKey, ct);
+
+    private async Task<(
+        bool IsAuthorized,
+        DataTransferActorSnapshot Snapshot,
+        string? DenialReason
+    )> RevalidateQueuedActorAsync(
+        DataTransferJob job,
+        DataTransferActorSnapshot snapshot,
+        CancellationToken ct
+    )
+    {
+        if (snapshot.UserId == Guid.Empty)
+            return (false, snapshot, "Queued job is missing a valid initiating actor identity.");
+
+        if (_adminInfoResolver is null)
+        {
+            _logger.LogWarning(
+                "IAdminInfoResolver is not configured; skipping active-admin revalidation for queued job {JobId}.",
+                job.Id
+            );
+        }
+        else if (!await _adminInfoResolver.IsActiveAdminAsync(snapshot.UserId, ct))
+        {
+            return (false, snapshot, "Initiating actor account is inactive or deleted.");
+        }
+
+        var jobTenantId = job.TenantId;
+        var effectiveSnapshot = snapshot;
+        if (jobTenantId.HasValue)
+        {
+            if (
+                effectiveSnapshot.ContextTenantId.HasValue
+                && effectiveSnapshot.ContextTenantId.Value != jobTenantId.Value
+            )
+            {
+                return (
+                    false,
+                    snapshot,
+                    "Queued job tenant does not match the initiating actor context."
+                );
+            }
+
+            if (
+                !effectiveSnapshot.IsMembershipContext
+                && effectiveSnapshot.ClaimTenantId.HasValue
+                && effectiveSnapshot.ClaimTenantId.Value != jobTenantId.Value
+            )
+            {
+                return (
+                    false,
+                    snapshot,
+                    "Queued job tenant does not match the initiating actor home tenant."
+                );
+            }
+
+            if (effectiveSnapshot.ContextTenantId != jobTenantId)
+                effectiveSnapshot = effectiveSnapshot with { ContextTenantId = jobTenantId };
+        }
+        else if (effectiveSnapshot.IsMembershipContext || effectiveSnapshot.ClaimTenantId.HasValue)
+        {
+            return (
+                false,
+                snapshot,
+                "Tenant-scoped or membership-scoped actors cannot execute platform-level jobs."
+            );
+        }
+
+        if (effectiveSnapshot.IsMembershipContext)
+        {
+            if (!jobTenantId.HasValue || jobTenantId.Value == Guid.Empty)
+                return (false, snapshot, "Membership-scoped job requires a valid target tenant.");
+
+            if (_membershipContextResolver is null)
+            {
+                _logger.LogWarning(
+                    "ITenantMembershipContextResolver is not configured; skipping live membership revocation check for queued job {JobId}.",
+                    job.Id
+                );
+            }
+            else
+            {
+                var membership = await _membershipContextResolver.ResolveAsync(
+                    effectiveSnapshot.UserId,
+                    jobTenantId.Value,
+                    ct
+                );
+                if (membership is null)
+                {
+                    return (
+                        false,
+                        snapshot,
+                        "Actor membership access in target tenant has been revoked."
+                    );
+                }
+
+                var snapshotPerms = ToCaseInsensitiveSet(
+                    effectiveSnapshot.EffectivePermissions ?? effectiveSnapshot.Permissions
+                );
+                var livePerms = ToCaseInsensitiveSet(membership.Permissions);
+                var intersectedPerms = IntersectPermissions(snapshotPerms, livePerms);
+
+                effectiveSnapshot = effectiveSnapshot with
+                {
+                    Roles = membership.Roles,
+                    Permissions = intersectedPerms,
+                    EffectivePermissions = intersectedPerms,
+                    PermissionScopes = IntersectPermissionScopes(
+                        effectiveSnapshot.PermissionScopes,
+                        membership.PermissionScopes
+                    ),
+                    RestrictedFields = MergeRestrictedFields(
+                        effectiveSnapshot.RestrictedFields,
+                        membership.RestrictedFields
+                    ),
+                    IsSystemProtectedAdmin = false,
+                    CanViewSensitiveCustomFields = intersectedPerms.Contains(
+                        "custom-fields.view-sensitive"
+                    ),
+                };
+            }
+
+            if (effectiveSnapshot.IsSystemProtectedAdmin)
+                effectiveSnapshot = effectiveSnapshot with { IsSystemProtectedAdmin = false };
+
+            return (true, effectiveSnapshot, null);
+        }
+
+        if (_adminPermissionCache is null)
+        {
+            _logger.LogWarning(
+                "IAdminPermissionCache is not configured; skipping live admin permission intersection for queued job {JobId}.",
+                job.Id
+            );
+        }
+        else
+        {
+            var livePermsRaw = await _adminPermissionCache.GetPermissionsAsync(
+                effectiveSnapshot.UserId,
+                ct
+            );
+            var liveProtected = await _adminPermissionCache.GetIsSystemProtectedAdminAsync(
+                effectiveSnapshot.UserId,
+                ct
+            );
+            var liveRestricted = await _adminPermissionCache.GetRestrictedFieldsAsync(
+                effectiveSnapshot.UserId,
+                ct
+            );
+            var liveScopes = await _adminPermissionCache.GetPermissionScopesAsync(
+                effectiveSnapshot.UserId,
+                ct
+            );
+
+            var snapshotPerms = ToCaseInsensitiveSet(
+                effectiveSnapshot.EffectivePermissions ?? effectiveSnapshot.Permissions
+            );
+            var livePerms = ToCaseInsensitiveSet(livePermsRaw);
+            var intersectedPerms = IntersectPermissions(snapshotPerms, livePerms);
+            var stillProtected = effectiveSnapshot.IsSystemProtectedAdmin && liveProtected;
+
+            effectiveSnapshot = effectiveSnapshot with
+            {
+                IsSystemProtectedAdmin = stillProtected,
+                Permissions = intersectedPerms,
+                EffectivePermissions = intersectedPerms,
+                RestrictedFields = MergeRestrictedFields(
+                    effectiveSnapshot.RestrictedFields,
+                    liveRestricted
+                ),
+                PermissionScopes = IntersectPermissionScopes(
+                    effectiveSnapshot.PermissionScopes,
+                    liveScopes
+                ),
+                CanViewSensitiveCustomFields =
+                    stillProtected || intersectedPerms.Contains("custom-fields.view-sensitive"),
+            };
+        }
+
+        return (true, effectiveSnapshot, null);
+    }
+
+    private static HashSet<string> ToCaseInsensitiveSet(IEnumerable<string>? source) =>
+        source is null
+            ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            : new HashSet<string>(source, StringComparer.OrdinalIgnoreCase);
+
+    private static HashSet<string> IntersectPermissions(
+        IReadOnlySet<string> snapshotPerms,
+        IReadOnlySet<string> livePerms
+    )
+    {
+        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var perm in livePerms)
+        {
+            if (snapshotPerms.Contains(perm))
+                result.Add(perm);
+        }
+        return result;
+    }
+
+    private static Dictionary<string, string>? IntersectPermissionScopes(
+        IReadOnlyDictionary<string, string>? snapshotScopes,
+        IReadOnlyDictionary<string, string>? liveScopes
+    )
+    {
+        if (snapshotScopes is null && liveScopes is null)
+            return null;
+
+        var merged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (liveScopes is not null)
+        {
+            foreach (var (key, value) in liveScopes)
+                merged[key] = value;
+        }
+
+        if (snapshotScopes is not null)
+        {
+            foreach (var (key, value) in snapshotScopes)
+            {
+                if (!merged.TryGetValue(key, out var existing))
+                {
+                    merged[key] = value;
+                }
+                else if (string.Equals(value, "own", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Never widen from "own" to broader scope after queue time.
+                    merged[key] = "own";
+                }
+                else if (
+                    !string.Equals(existing, "own", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(value, "team", StringComparison.OrdinalIgnoreCase)
+                )
+                {
+                    merged[key] = "team";
+                }
+            }
+        }
+
+        return merged;
+    }
+
+    private static Dictionary<string, List<string>>? MergeRestrictedFields(
+        IReadOnlyDictionary<string, List<string>>? snapshotRestricted,
+        IReadOnlyDictionary<string, List<string>>? liveRestricted
+    )
+    {
+        if (snapshotRestricted is null && liveRestricted is null)
+            return null;
+
+        var merged = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        static void AddEntries(
+            Dictionary<string, HashSet<string>> target,
+            IReadOnlyDictionary<string, List<string>>? source
+        )
+        {
+            if (source is null)
+                return;
+
+            foreach (var (resource, fields) in source)
+            {
+                var canonical = PermissionResourceNormalizer.ExtractResource(resource);
+                var key = string.IsNullOrEmpty(canonical) ? resource : canonical;
+                if (!target.TryGetValue(key, out var set))
+                {
+                    set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    target[key] = set;
+                }
+                foreach (var field in fields)
+                {
+                    if (!string.IsNullOrWhiteSpace(field))
+                        set.Add(field);
+                }
+            }
+        }
+
+        AddEntries(merged, snapshotRestricted);
+        AddEntries(merged, liveRestricted);
+
+        return merged.ToDictionary(
+            kv => kv.Key,
+            kv => kv.Value.ToList(),
+            StringComparer.OrdinalIgnoreCase
+        );
+    }
 
     private string ResolvePermissionResource(DataExchangeEntityDescriptor desc)
     {

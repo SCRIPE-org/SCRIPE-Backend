@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
@@ -13,24 +14,37 @@ public sealed class AdminSecurityService : IAdminSecurityService
     /// <inheritdoc />
     public TokenGenerationModel ExtractTokenData(Admin admin)
     {
-        // GetWithRolesAsync projection already filters:
-        //   - !IsDeleted (at SQL level)
-        //   - IsActive   (at SQL level)
-        //   - ExpiresAt   (at SQL level)
-        // So admin.AdminRoles contains ONLY active, non-deleted, non-expired roles.
-        // This now includes both direct roles AND group-inherited roles (merged as synthetic AdminRole entries).
-        var activeRoles = admin.AdminRoles.ToList();
+        var now = DateTime.UtcNow;
+
+        // Defensive active/non-deleted/unexpired filter matching GetWithRolesAsync projection so both
+        // DB-loaded projections and synthetic in-memory Admin graphs honor identical security invariants.
+        var activeRoles = admin
+            .AdminRoles.Where(ar =>
+                ar.IsActive
+                && !ar.IsDeleted
+                && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
+                && ar.Role is { IsDeleted: false, IsActive: true }
+            )
+            .ToList();
 
         // Extract role codes
         var roles = activeRoles.Select(ar => ar.Role.Code).Distinct().ToList();
 
-        // Extract permissions (RolePermissions already filtered !IsDeleted at DB level)
-        var rolePermissions = activeRoles.SelectMany(ar => ar.Role.RolePermissions).ToList();
+        // Preserve role attribution per RolePermission grant before entitlement filtering.
+        var entitledGrants = activeRoles
+            .SelectMany(ar =>
+                ar.Role.RolePermissions.Where(rp =>
+                        !rp.IsDeleted && rp.Permission is { IsDeleted: false, IsActive: true }
+                    )
+                    .Select(rp => (ar.RoleId, RolePermission: rp))
+            )
+            .ToList();
 
-        // Get primary role using Priority (higher = more important)
+        // Get primary role using Priority (0 = highest priority; lower number = higher privilege)
         var primaryAdminRole = activeRoles
             .Where(ar => ar.TenantId.HasValue)
-            .OrderByDescending(ar => ar.Role.Priority)
+            .OrderBy(ar => ar.Role.Priority)
+            .ThenBy(ar => ar.Role.Code, StringComparer.Ordinal)
             .FirstOrDefault();
 
         // Primary source: AdminRole.TenantId (role-scoped tenant)
@@ -52,13 +66,18 @@ public sealed class AdminSecurityService : IAdminSecurityService
                     .ToHashSet()
                 ?? [];
 
-            rolePermissions = rolePermissions
-                .Where(rp => allowedPermissionIds.Contains(rp.PermissionId))
+            entitledGrants = entitledGrants
+                .Where(g =>
+                    allowedPermissionIds.Contains(g.RolePermission.PermissionId)
+                    && !g.RolePermission.Permission.PlatformOnly
+                )
                 .ToList();
         }
 
-        var permissionSet = rolePermissions
-            .Select(rp => $"{rp.Permission.Resource}.{rp.Permission.Action}")
+        var permissionSet = entitledGrants
+            .Select(g =>
+                $"{g.RolePermission.Permission.Resource}.{g.RolePermission.Permission.Action}"
+            )
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         if (admin.ActiveDelegatedPermissions is { Count: > 0 })
@@ -101,11 +120,13 @@ public sealed class AdminSecurityService : IAdminSecurityService
         AdminPermissionCache.RecordDelegationBoundary(admin.Id, admin.NearestDelegationBoundaryUtc);
 
         var permissions = permissionSet.ToList();
-        // For hierarchy path, find highest priority role with InheritToChildren = true
+
+        // For hierarchy path, find highest priority role (lowest numeric Priority) with InheritToChildren = true
         string? hierarchyPath = null;
         var hierarchyRole = activeRoles
             .Where(ar => ar.InheritToChildren && ar.Tenant != null)
-            .OrderByDescending(ar => ar.Role.Priority)
+            .OrderBy(ar => ar.Role.Priority)
+            .ThenBy(ar => ar.Role.Code, StringComparer.Ordinal)
             .FirstOrDefault();
 
         if (hierarchyRole?.Tenant != null)
@@ -113,57 +134,93 @@ public sealed class AdminSecurityService : IAdminSecurityService
             hierarchyPath = hierarchyRole.Tenant.HierarchyPath;
         }
 
-        // Extract restricted fields for field-level security (from role-level assignments)
-        var restrictedFields = activeRoles
-            .SelectMany(ar => ar.Role.RolePermissions)
-            .Where(rp => !string.IsNullOrEmpty(rp.RestrictedFieldsJson))
-            .GroupBy(rp => rp.Permission.Resource.ToLowerInvariant())
-            .ToDictionary(
-                g => g.Key,
-                g =>
-                    g.SelectMany(rp => ParseRestrictedFields(rp.RestrictedFieldsJson))
-                        .Distinct()
-                        .ToList()
-            );
-
-        // ─── Merge Group-Level Restrictions (Additive / Union) ──────
-        // Group restrictions are stored on admin.GroupRestrictions by GetWithRolesAsync.
-        // They UNION with role-level restrictions — never override or reduce.
-        if (admin.GroupRestrictions?.Count > 0)
+        // Build catalog hints from loaded permissions so dotted resources and permission codes resolve without truncation.
+        var codeToResource = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var knownResources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var g in entitledGrants)
         {
-            foreach (var (permissionCode, restrictedFieldsJson) in admin.GroupRestrictions)
+            var p = g.RolePermission.Permission;
+            if (!string.IsNullOrWhiteSpace(p.Resource))
             {
-                // Extract resource from permission code (e.g., "admins.view" -> "admins")
-                var key = permissionCode.Split('.')[0].ToLowerInvariant();
-                var fields = ParseRestrictedFields(restrictedFieldsJson).ToList();
-
-                if (fields.Count == 0)
-                    continue;
-
-                if (restrictedFields.TryGetValue(key, out var existing))
+                var r = p.Resource.Trim().ToLowerInvariant();
+                knownResources.Add(r);
+                if (!string.IsNullOrWhiteSpace(p.Action))
                 {
-                    // Union: add new fields that aren't already restricted
-                    var merged = existing.Union(fields).Distinct().ToList();
-                    restrictedFields[key] = merged;
-                }
-                else
-                {
-                    restrictedFields[key] = fields;
+                    codeToResource[$"{r}.{p.Action.Trim().ToLowerInvariant()}"] = r;
                 }
             }
         }
 
-        // Extract permission scope overrides
-        var permissionScopes = activeRoles
-            .SelectMany(ar => ar.Role.RolePermissions)
-            .Where(rp => !string.IsNullOrEmpty(rp.ScopeOverride))
-            .GroupBy(rp =>
-                $"{rp.Permission.Resource.ToLowerInvariant()}.{rp.Permission.Action.ToLowerInvariant()}"
+        if (admin.Tenant?.TenantPermissions is not null)
+        {
+            foreach (var tp in admin.Tenant.TenantPermissions.Where(tp => !tp.IsDeleted && tp.IsActive && tp.Permission is not null))
+            {
+                var p = tp.Permission!;
+                if (!string.IsNullOrWhiteSpace(p.Resource))
+                {
+                    var r = p.Resource.Trim().ToLowerInvariant();
+                    knownResources.Add(r);
+                    if (!string.IsNullOrWhiteSpace(p.Action))
+                    {
+                        codeToResource[$"{r}.{p.Action.Trim().ToLowerInvariant()}"] = r;
+                    }
+                }
+            }
+        }
+
+        // Multi-role FLS intersection across entitled grants + additive UserGroupRestriction union cap.
+        var restrictedFields = FieldLevelSecurityMergeHelper.ComputeEffectiveRestrictedFields(
+            entitledGrants.Select(g => new RoleFieldRestrictionGrant(
+                g.RoleId,
+                g.RolePermission.Permission.Resource,
+                g.RolePermission.Permission.Action,
+                g.RolePermission.RestrictedFieldsJson
+            )),
+            admin.GroupRestrictions?.Select(gr => new KeyValuePair<string, string>(
+                gr.PermissionCode,
+                gr.RestrictedFieldsJson
+            )),
+            codeToResource,
+            knownResources
+        );
+
+        // Extract permission scope overrides exclusively from active, entitled RolePermissions.
+        // Treat null/empty ScopeOverride as rank 2 ("own_tenant") matching TenantMembershipContextResolver,
+        // so combining an explicit "own" role with an unrestricted (null) role never clamps to "own".
+        var winningScopes = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var rp in entitledGrants.Select(g => g.RolePermission))
+        {
+            var code =
+                $"{rp.Permission.Resource.ToLowerInvariant()}.{rp.Permission.Action.ToLowerInvariant()}";
+            var candidate = string.IsNullOrWhiteSpace(rp.ScopeOverride)
+                ? null
+                : rp.ScopeOverride.Trim();
+
+            if (!winningScopes.TryGetValue(code, out var existing))
+            {
+                winningScopes[code] = candidate;
+                continue;
+            }
+
+            var candidateRank = GetScopeRank(candidate);
+            var existingRank = GetScopeRank(existing);
+            if (
+                candidateRank > existingRank
+                || (candidateRank == existingRank && candidate is null && existing is not null)
             )
-            .ToDictionary(
-                g => g.Key,
-                g => GetWidestScope(g.Select(rp => rp.ScopeOverride!).ToList())
-            );
+            {
+                winningScopes[code] = candidate;
+            }
+        }
+
+        var permissionScopes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (code, scope) in winningScopes)
+        {
+            if (!string.IsNullOrWhiteSpace(scope))
+            {
+                permissionScopes[code] = scope;
+            }
+        }
 
         return new TokenGenerationModel(
             Roles: roles,
@@ -179,47 +236,23 @@ public sealed class AdminSecurityService : IAdminSecurityService
     }
 
     /// <summary>
-    /// Parse restricted fields from JSON string
+    /// Computes precedence rank for a permission scope override.
+    /// Rank: own (1) &lt; own_tenant / null (2) &lt; hierarchy (3) &lt; all_tenants / all / global (4).
     /// </summary>
-    private static IEnumerable<string> ParseRestrictedFields(string? json)
+    private static int GetScopeRank(string? scope)
     {
-        if (string.IsNullOrEmpty(json))
-            return [];
-
-        try
+        if (string.IsNullOrWhiteSpace(scope))
         {
-            return System.Text.Json.JsonSerializer.Deserialize<List<string>>(json) ?? [];
+            return 2;
         }
-        catch
-        {
-            return [];
-        }
-    }
 
-    /// <summary>
-    /// Determines the "widest" scope when multiple scopes are assigned.
-    /// Scope hierarchy: all_tenants > hierarchy > own_tenant > own
-    /// Supports alias: "all" maps to "all_tenants" for backward compatibility.
-    /// </summary>
-    private static string GetWidestScope(List<string> scopes)
-    {
-        var scopePriority = new Dictionary<string, int>
+        return scope.Trim().ToLowerInvariant() switch
         {
-            ["own"] = 1,
-            ["own_tenant"] = 2,
-            ["hierarchy"] = 3,
-            ["all_tenants"] = 4,
-            ["all"] = 4, // Alias for backward compatibility
-            ["global"] = 4, // Alias for backward compatibility
+            "own" => 1,
+            "own_tenant" => 2,
+            "hierarchy" or "context_tenant" => 3,
+            "all_tenants" or "all" or "global" => 4,
+            _ => 0,
         };
-
-        return scopes
-                .Select(s => s?.Trim())
-                .Where(s => !string.IsNullOrEmpty(s))
-                .OrderByDescending(s =>
-                    scopePriority.TryGetValue(s!.ToLowerInvariant(), out var p) ? p : 0
-                )
-                .FirstOrDefault()
-            ?? "own_tenant";
     }
 }

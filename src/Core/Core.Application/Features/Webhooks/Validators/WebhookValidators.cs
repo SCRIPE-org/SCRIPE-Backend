@@ -8,7 +8,13 @@ public sealed class CreateWebhookSubscriptionCommandValidator
 {
     public CreateWebhookSubscriptionCommandValidator()
     {
-        RuleFor(v => v.Url).NotEmpty().MaximumLength(2048);
+        RuleFor(v => v.Url)
+            .NotEmpty()
+            .MaximumLength(2048)
+            .Must(url => WebhookUrlPolicy.IsStructurallyValid(url))
+            .WithMessage(
+                "Webhook URL must be a valid HTTPS URL (localhost and loopback addresses are not allowed)."
+            );
         RuleFor(v => v.Events).NotNull().NotEmpty();
     }
 }
@@ -19,5 +25,12 @@ public sealed class UpdateWebhookSubscriptionCommandValidator
     public UpdateWebhookSubscriptionCommandValidator()
     {
         RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Url)
+            .MaximumLength(2048)
+            .Must(url => WebhookUrlPolicy.IsStructurallyValid(url))
+            .WithMessage(
+                "Webhook URL must be a valid HTTPS URL (localhost and loopback addresses are not allowed)."
+            )
+            .When(v => v.Url != null);
     }
 }

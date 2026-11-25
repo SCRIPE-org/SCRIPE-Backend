@@ -35,6 +35,10 @@ public static class WebhookUrlPolicy
         "127.0.0.1",
         "::1",
         "0.0.0.0",
+        "metadata.google.internal",
+        "metadata.goog",
+        "kubernetes.default.svc",
+        "kubernetes.default.svc.cluster.local",
     };
 
     /// <summary>
@@ -56,6 +60,9 @@ public static class WebhookUrlPolicy
         if (uri.Scheme != Uri.UriSchemeHttps)
             return false;
 
+        if (!string.IsNullOrEmpty(uri.UserInfo))
+            return false;
+
         if (IsAlwaysBlockedHost(uri.Host))
             return false;
 
@@ -64,24 +71,24 @@ public static class WebhookUrlPolicy
 
     /// <summary>
     /// True if <paramref name="host"/> (as returned by <see cref="Uri.Host"/>) matches
-    /// <see cref="AlwaysBlockedHosts"/> or is otherwise a loopback address.
-    ///
-    /// <see cref="Uri.Host"/> returns IPv6 literals WITH their brackets (e.g. "[::1]", not
-    /// "::1") — a plain <see cref="AlwaysBlockedHosts"/> set lookup on the bracketed form
-    /// would silently miss "https://[::1]/...", so the bracket form is stripped before the
-    /// set check. Beyond the exact literals in the set, any other spelling of the IPv6
-    /// loopback address (e.g. the zero-compressed "::1" vs. the fully expanded
-    /// "0:0:0:0:0:0:0:1") is caught by parsing the host as an <see cref="IPAddress"/> and
-    /// checking <see cref="IPAddress.IsLoopback"/> — still zero I/O, unlike the DNS-based
-    /// private-IP sweep that stays delivery-time-only in WebhookDeliveryEngine.
+    /// <see cref="AlwaysBlockedHosts"/> or parses directly to a loopback, private, link-local,
+    /// or reserved IP literal.
     /// </summary>
     private static bool IsAlwaysBlockedHost(string host)
     {
-        var unbracketed = host.Length > 1 && host[0] == '[' && host[^1] == ']' ? host[1..^1] : host;
+        var unbracketed = (
+            host.Length > 1 && host[0] == '[' && host[^1] == ']' ? host[1..^1] : host
+        ).TrimEnd('.');
 
-        if (AlwaysBlockedHosts.Contains(unbracketed))
+        if (
+            AlwaysBlockedHosts.Contains(unbracketed)
+            || unbracketed.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
+        )
+        {
             return true;
+        }
 
-        return IPAddress.TryParse(unbracketed, out var ip) && IPAddress.IsLoopback(ip);
+        return IPAddress.TryParse(unbracketed, out var ip)
+            && (IPAddress.IsLoopback(ip) || PrivateNetworkIpPolicy.IsPrivateOrReservedIp(ip));
     }
 }

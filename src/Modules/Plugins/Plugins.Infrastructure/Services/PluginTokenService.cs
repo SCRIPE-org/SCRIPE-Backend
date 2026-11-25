@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
@@ -88,8 +89,22 @@ public sealed class PluginTokenService : IPluginTokenService
         IEnumerable<string>? permissions = null
     )
     {
+        var issuedAt = DateTimeOffset.UtcNow;
+        var jti = Guid.NewGuid().ToString();
+
         var claims = new List<Claim>
         {
+            // Standard JWT identifiers — enables IAccountRevocationCache JTI and IAT revocation checks
+            new(JwtRegisteredClaimNames.Jti, jti),
+            new(
+                JwtRegisteredClaimNames.Iat,
+                issuedAt.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture),
+                ClaimValueTypes.Integer64
+            ),
+            new(
+                "scripe_iat_ms",
+                issuedAt.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture)
+            ),
             // Standard JWT subject — identifies the plugin installation
             new(ClaimTypes.NameIdentifier, installationId.ToString()),
             // Non-admin marker — prevents plugin tokens from passing [AdminOnly] checks
@@ -110,7 +125,10 @@ public sealed class PluginTokenService : IPluginTokenService
         {
             foreach (var permission in permissions)
             {
-                claims.Add(new Claim("plugin_permission", permission));
+                if (!string.IsNullOrWhiteSpace(permission))
+                {
+                    claims.Add(new Claim("plugin_permission", permission));
+                }
             }
         }
 
@@ -120,7 +138,8 @@ public sealed class PluginTokenService : IPluginTokenService
             issuer: _issuer,
             audience: _audience,
             claims: claims,
-            expires: DateTime.UtcNow.AddHours(1),
+            notBefore: issuedAt.UtcDateTime,
+            expires: issuedAt.UtcDateTime.AddHours(1),
             signingCredentials: credentials
         );
 

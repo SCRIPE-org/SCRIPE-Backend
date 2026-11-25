@@ -30,6 +30,10 @@ public sealed partial class RefreshTokenCommandHandler
     private readonly ILocalizer _l;
     private readonly IMapper _mapper;
     private readonly ITenantRepository? _tenantRepository;
+    private readonly ISessionIssuerService? _sessionIssuerService;
+    private readonly IAuditService? _auditService;
+    private readonly IAuditHubSubscriptionRegistry? _auditHubSubscriptions;
+    private readonly ISudoService? _sudoService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RefreshTokenCommandHandler"/> class.
@@ -46,7 +50,11 @@ public sealed partial class RefreshTokenCommandHandler
         ISubscriptionStatusProvider subscriptionStatusProvider,
         ILocalizer localizer,
         IMapper mapper,
-        ITenantRepository? tenantRepository = null
+        ITenantRepository? tenantRepository = null,
+        ISessionIssuerService? sessionIssuerService = null,
+        IAuditService? auditService = null,
+        IAuditHubSubscriptionRegistry? auditHubSubscriptions = null,
+        ISudoService? sudoService = null
     )
     {
         _refreshTokenRepository = refreshTokenRepository;
@@ -61,6 +69,10 @@ public sealed partial class RefreshTokenCommandHandler
         _l = localizer;
         _mapper = mapper;
         _tenantRepository = tenantRepository;
+        _sessionIssuerService = sessionIssuerService;
+        _auditService = auditService;
+        _auditHubSubscriptions = auditHubSubscriptions;
+        _sudoService = sudoService;
     }
 
     /// <summary>
@@ -111,8 +123,16 @@ public sealed partial class RefreshTokenCommandHandler
             return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
         }
 
-        if (token.ExpiresAt < DateTime.UtcNow)
+        if (
+            token.ExpiresAt < DateTime.UtcNow
+            || (token.AbsoluteExpiresAt.HasValue && token.AbsoluteExpiresAt.Value <= DateTime.UtcNow)
+        )
             return Error.Unauthorized(ErrorCodes.SessionExpired, _l["session.expired"]);
+
+        if (_sessionIssuerService is not null)
+        {
+            return await RotateViaSessionIssuerAsync(token, request, ct);
+        }
 
         string accessToken;
         string newRefreshTokenValue = _jwtService.GenerateRefreshToken();
@@ -123,6 +143,7 @@ public sealed partial class RefreshTokenCommandHandler
         Identity.Application.DTOs.Admin.AdminResponse? userProfile = null;
 
         var isImpersonatedSession = token.ImpersonatorAdminId.HasValue;
+        var now = DateTime.UtcNow;
         var newRefreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
@@ -132,10 +153,13 @@ public sealed partial class RefreshTokenCommandHandler
             // Without this, stop-impersonation would fail after the first refresh.
             ImpersonatorAdminId = token.ImpersonatorAdminId,
             Token = newRefreshTokenValue,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = now,
             ExpiresAt = isImpersonatedSession
                 ? token.ExpiresAt
-                : (token.StaySignedIn ? DateTime.UtcNow.AddDays(7) : DateTime.UtcNow.AddHours(24)),
+                : (token.StaySignedIn ? now.AddDays(7) : now.AddHours(24)),
+            AbsoluteExpiresAt = isImpersonatedSession
+                ? (token.AbsoluteExpiresAt ?? token.ExpiresAt)
+                : (token.AbsoluteExpiresAt ?? (token.StaySignedIn ? now.AddDays(30) : now.AddHours(24))),
             StaySignedIn = !isImpersonatedSession && token.StaySignedIn,
             DeviceInfo = request.DeviceInfo,
             IpAddress = request.IpAddress,
@@ -209,10 +233,26 @@ public sealed partial class RefreshTokenCommandHandler
             return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
         }
 
+        var expiryMinutes = _jwtService.ExpiryMinutes > 0 ? _jwtService.ExpiryMinutes : 30;
+        await SessionJtiBindingHelper.TryBindAsync(
+            _accountRevocationCache,
+            newRefreshToken.Id,
+            accessToken,
+            TimeSpan.FromMinutes(expiryMinutes),
+            ct
+        );
+
+        var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc();
+        if (expiresAt == default)
+        {
+            var minutes = _jwtService.ExpiryMinutes > 0 ? _jwtService.ExpiryMinutes : 30;
+            expiresAt = DateTime.UtcNow.AddMinutes(minutes);
+        }
+
         return new TokenResponse(
             AccessToken: accessToken,
             RefreshToken: newRefreshTokenValue,
-            ExpiresAt: DateTime.UtcNow.AddHours(1),
+            ExpiresAt: expiresAt,
             StaySignedIn: token.StaySignedIn,
             MustChangePassword: mustChangePassword,
             SubscriptionStatus: subscriptionStatus,

@@ -30,6 +30,44 @@ public interface IUserRepository : IRepository<User, Guid>
     Task<User?> GetByIdIgnoreFiltersAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>
+    /// Retrieves a tracked, recovery-eligible user by normalized email across active workspaces,
+    /// including the owning Tenant navigation, for password reset flows.
+    /// </summary>
+    Task<User?> GetByEmailForPasswordResetAsync(
+        string email,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Retrieves a tracked, active user (including owning <see cref="Tenant"/>) by email for
+    /// email-verification workflows, scoped to <paramref name="tenantId"/> when provided and
+    /// prioritizing unverified accounts otherwise.
+    /// </summary>
+    Task<User?> GetByEmailForVerificationAsync(
+        string email,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Retrieves a tracked, active user (including owning <see cref="Tenant"/>) by phone number for
+    /// phone-verification workflows, scoped to <paramref name="tenantId"/> when provided and
+    /// prioritizing unverified accounts otherwise.
+    /// </summary>
+    Task<User?> GetByPhoneForVerificationAsync(
+        string phoneNumber,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Safely attaches a detached <see cref="User"/> without severing tracked navigations,
+    /// marking only mutated password and lockout scalar fields as modified.
+    /// </summary>
+    void MarkPasswordCredentialsUpdated(User user);
+
+    /// <summary>
     /// Loads a tracked, non-deleted user together with its owning Tenant by ID,
     /// bypassing ambient tenant query filters. Used by external login and passwordless 2FA completion.
     /// </summary>

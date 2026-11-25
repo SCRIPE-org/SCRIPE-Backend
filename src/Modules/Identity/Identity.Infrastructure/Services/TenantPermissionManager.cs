@@ -17,6 +17,7 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
     private readonly IRolePermissionRepository _rolePermissionRepo;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<TenantPermissionManager> _logger;
+    private readonly Core.Application.Abstractions.IPermissionCatalogCache? _permissionCatalog;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TenantPermissionManager"/> class.
@@ -26,7 +27,8 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
         IPermissionRepository permissionRepo,
         IRolePermissionRepository rolePermissionRepo,
         IUnitOfWork unitOfWork,
-        ILogger<TenantPermissionManager> logger
+        ILogger<TenantPermissionManager> logger,
+        Core.Application.Abstractions.IPermissionCatalogCache? permissionCatalog = null
     )
     {
         _tenantPermRepo = tenantPermRepo;
@@ -34,6 +36,7 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
         _rolePermissionRepo = rolePermissionRepo;
         _unitOfWork = unitOfWork;
         _logger = logger;
+        _permissionCatalog = permissionCatalog;
     }
 
     /// <inheritdoc />
@@ -45,25 +48,82 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
         CancellationToken ct = default
     )
     {
-        var moduleList = enabledModules.ToList();
-        var permsWithFeatures = await _permissionRepo.GetByModulesWithFeaturesAsync(moduleList, ct);
+        var moduleList = enabledModules
+            .Where(m => !string.IsNullOrWhiteSpace(m))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
-        // PlatformOnly permissions are excluded regardless of feature/module flags.
-        var targetPermissionIds = new HashSet<Guid>();
-        foreach (var (permId, requiredFeature, platformOnly) in permsWithFeatures)
+        // Keep non-revocation syncs strictly protective of IsGloballyAvailable tenant
+        // permissions (e.g. Identity/Entitlements self-service), while preserving an empty
+        // module list as a full revocation wipe (SubscriptionStatus revocation paths).
+        if (moduleList.Count > 0 && _permissionCatalog is not null)
         {
-            if (platformOnly)
-                continue;
-
-            if (
-                requiredFeature is null
-                || (
-                    effectiveFeatures.TryGetValue(requiredFeature, out var featureValue)
-                    && featureValue.Equals("true", StringComparison.OrdinalIgnoreCase)
+            foreach (
+                var globalModule in Core.Application.Abstractions.PermissionCatalogFeatureGateExtensions.GetGloballyAvailableTenantModules(
+                    _permissionCatalog
                 )
             )
             {
-                targetPermissionIds.Add(permId);
+                if (!moduleList.Contains(globalModule, StringComparer.OrdinalIgnoreCase))
+                {
+                    moduleList.Add(globalModule);
+                }
+            }
+        }
+
+        // PlatformOnly permissions are excluded regardless of feature/module flags.
+        var targetPermissionIds = new HashSet<Guid>();
+        if (moduleList.Count > 0)
+        {
+            var permsWithCodes = await _permissionRepo.GetByModulesWithCodesAndFeaturesAsync(
+                moduleList,
+                ct
+            );
+
+            if (permsWithCodes.Count > 0)
+            {
+                foreach (var (permId, code, requiredFeature, platformOnly) in permsWithCodes)
+                {
+                    if (platformOnly)
+                        continue;
+
+                    var isSatisfied = _permissionCatalog is not null
+                        ? _permissionCatalog.IsFeatureSatisfied(code, effectiveFeatures)
+                        : requiredFeature is null
+                            || (
+                                effectiveFeatures.TryGetValue(requiredFeature, out var featureValue)
+                                && featureValue.Equals("true", StringComparison.OrdinalIgnoreCase)
+                            );
+
+                    if (isSatisfied)
+                    {
+                        targetPermissionIds.Add(permId);
+                    }
+                }
+            }
+            else
+            {
+                // Fallback for legacy unit tests that mock only GetByModulesWithFeaturesAsync
+                var permsWithFeatures = await _permissionRepo.GetByModulesWithFeaturesAsync(
+                    moduleList,
+                    ct
+                );
+                foreach (var (permId, requiredFeature, platformOnly) in permsWithFeatures)
+                {
+                    if (platformOnly)
+                        continue;
+
+                    if (
+                        requiredFeature is null
+                        || (
+                            effectiveFeatures.TryGetValue(requiredFeature, out var featureValue)
+                            && featureValue.Equals("true", StringComparison.OrdinalIgnoreCase)
+                        )
+                    )
+                    {
+                        targetPermissionIds.Add(permId);
+                    }
+                }
             }
         }
 

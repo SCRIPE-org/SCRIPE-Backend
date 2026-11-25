@@ -36,6 +36,7 @@ public sealed class ConsumeSignupSessionCommandHandler
     private readonly IMapper _mapper;
     private readonly TenancySettings _tenancySettings;
     private readonly ILogger<ConsumeSignupSessionCommandHandler> _logger;
+    private readonly ISessionIssuerService? _sessionIssuerService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ConsumeSignupSessionCommandHandler"/> class.
@@ -51,7 +52,8 @@ public sealed class ConsumeSignupSessionCommandHandler
         IIdEncryptionService idEncryption,
         IMapper mapper,
         IOptions<TenancySettings> tenancySettings,
-        ILogger<ConsumeSignupSessionCommandHandler> logger
+        ILogger<ConsumeSignupSessionCommandHandler> logger,
+        ISessionIssuerService? sessionIssuerService = null
     )
     {
         _sessions = sessions;
@@ -65,6 +67,7 @@ public sealed class ConsumeSignupSessionCommandHandler
         _mapper = mapper;
         _tenancySettings = tenancySettings.Value;
         _logger = logger;
+        _sessionIssuerService = sessionIssuerService;
     }
 
     /// <summary>
@@ -165,6 +168,46 @@ public sealed class ConsumeSignupSessionCommandHandler
             );
         }
 
+        if (_sessionIssuerService is not null)
+        {
+            var issued = await _sessionIssuerService.IssueAdminSessionAsync(
+                new AdminSessionIssueRequest(
+                    Admin: admin,
+                    PreloadedAdminWithRoles: admin,
+                    StaySignedIn: false,
+                    DeviceInfo: request.DeviceInfo,
+                    IpAddress: request.IpAddress,
+                    CheckPasswordExpiry: false,
+                    RecordLoginActivity: true,
+                    CommitUnitOfWork: true
+                ),
+                ct
+            );
+            if (issued.IsFailure)
+            {
+                return Result.Failure<SignupCompleteResult>(issued.Error);
+            }
+
+            var tokens = issued.Value.Tokens;
+            _logger.LogInformation(
+                "ConsumeSignupSession: JWT issued for TenantId {TenantId}, AdminId {AdminId}",
+                consumed.TenantId,
+                admin.Id
+            );
+
+            return new SignupCompleteResult(
+                AccessToken: tokens.AccessToken ?? string.Empty,
+                RefreshToken: tokens.RefreshToken ?? string.Empty,
+                ExpiresAt: tokens.ExpiresAt,
+                TenantId: _idEncryption.Encrypt(consumed.TenantId.Value),
+                TenantCode: admin.Tenant?.Code ?? admin.TenantId?.ToString() ?? string.Empty,
+                TenantName: string.Empty,
+                RedirectUrl: "/",
+                UserProfile: tokens.UserProfile,
+                RequireMfaEnrollment: tokens.RequireMfaEnrollment
+            );
+        }
+
         var tokenData = _adminSecurityService.ExtractTokenData(admin);
 
         _permissionCache.PrimeCache(
@@ -176,6 +219,7 @@ public sealed class ConsumeSignupSessionCommandHandler
             tokenData.IsSystemProtectedAdmin
         );
 
+        var now = DateTime.UtcNow;
         var accessToken = _jwtService.GenerateAdminToken(
             admin.Id,
             admin.Email,
@@ -190,14 +234,15 @@ public sealed class ConsumeSignupSessionCommandHandler
             Id = Guid.NewGuid(),
             AdminId = admin.Id,
             Token = refreshTokenValue,
-            CreatedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddDays(7),
+            CreatedAt = now,
+            ExpiresAt = now.AddDays(7),
+            AbsoluteExpiresAt = now.AddDays(7),
             DeviceInfo = request.DeviceInfo,
             IpAddress = request.IpAddress,
         };
 
         await _refreshTokenRepository.AddAsync(refreshToken, ct);
-        admin.LastLoginAt = DateTime.UtcNow;
+        admin.LastLoginAt = now;
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation(
@@ -211,7 +256,7 @@ public sealed class ConsumeSignupSessionCommandHandler
         return new SignupCompleteResult(
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
-            ExpiresAt: DateTime.UtcNow.AddHours(1),
+            ExpiresAt: JwtExpiryHelper.ComputeAccessExpiresAtUtc(_jwtService, now),
             TenantId: _idEncryption.Encrypt(consumed.TenantId.Value),
             TenantCode: admin.Tenant?.Code ?? admin.TenantId?.ToString() ?? string.Empty,
             TenantName: string.Empty, // Frontend can call /profile for display name

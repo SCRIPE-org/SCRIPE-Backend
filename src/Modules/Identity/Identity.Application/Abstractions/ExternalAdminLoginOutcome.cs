@@ -15,5 +15,6 @@ public sealed record ExternalAdminLoginOutcome(
     bool StaySignedIn,
     string? SubscriptionStatus,
     string? GracePhase,
-    string? EditionName
+    string? EditionName,
+    bool RequireMfaEnrollment = false
 );

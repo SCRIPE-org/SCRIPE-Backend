@@ -20,13 +20,17 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
     private readonly IDataScopeService _dataScopeService;
     private readonly IAuditHubSubscriptionRegistry _subscriptions;
     private readonly IScopeGrantResolver? _scopeGrantResolver;
+    private readonly IFeatureChecker? _featureChecker;
+    private readonly IPermissionCatalogCache? _permissionCatalog;
 
     public AuditHub(
         ILogger<AuditHub> logger,
         ICurrentUser currentUser,
         IDataScopeService dataScopeService,
         IAuditHubSubscriptionRegistry subscriptions,
-        IScopeGrantResolver? scopeGrantResolver = null
+        IScopeGrantResolver? scopeGrantResolver = null,
+        IFeatureChecker? featureChecker = null,
+        IPermissionCatalogCache? permissionCatalog = null
     )
     {
         _logger = logger;
@@ -34,6 +38,8 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
         _dataScopeService = dataScopeService;
         _subscriptions = subscriptions;
         _scopeGrantResolver = scopeGrantResolver;
+        _featureChecker = featureChecker;
+        _permissionCatalog = permissionCatalog;
     }
 
     /// <summary>
@@ -161,6 +167,20 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
 
     private async Task EnsureTenantAuditAccessAsync(Guid tenantId)
     {
+        if (
+            _featureChecker is not null
+            && _permissionCatalog is not null
+            && !await _permissionCatalog.IsPermissionFeatureEnabledAsync(
+                "audit.view",
+                _featureChecker,
+                tenantId,
+                Context.ConnectionAborted
+            )
+        )
+        {
+            throw new HubException("Audit is not enabled for this tenant.");
+        }
+
         if (!_currentUser.HasPermission("audit.view"))
         {
             throw new HubException(
@@ -197,15 +217,7 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
         }
     }
 
-    private static Guid ParseTenantId(string tenantId)
-    {
-        if (Guid.TryParse(tenantId, out var parsedTenantId))
-        {
-            return parsedTenantId;
-        }
-
-        throw new HubException("A valid tenant ID is required.");
-    }
+    private Guid ParseTenantId(string tenantId) => ParseTenantIdCore(tenantId);
 
     #region LoggerMessages
 

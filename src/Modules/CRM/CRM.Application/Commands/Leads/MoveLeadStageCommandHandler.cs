@@ -133,6 +133,17 @@ public sealed partial class MoveLeadStageCommandHandler
             }
         }
 
+        var flsErr = await CrmWriteFlsGuard.EnsureAllowedAsync(
+            _restrictedFieldsResolver,
+            _currentUser,
+            request,
+            ct
+        );
+        if (flsErr is not null)
+        {
+            return flsErr;
+        }
+
         if (!string.IsNullOrWhiteSpace(request.ExpectedRowVersion))
         {
             var expectedVersion = request.ExpectedRowVersion.Trim();
@@ -237,6 +248,9 @@ public sealed partial class MoveLeadStageCommandHandler
                     "You do not have permission to convert leads into deals."
                 );
             }
+
+            if (await CrmWriteFlsGuard.EnsureSuppliedFieldsAllowedAsync(_restrictedFieldsResolver, _currentUser, "crm.opportunities", ct, ("estimatedAmount", request.EstimatedValue.HasValue), ("title", request.ConvertDealTitle is not null), ("currencyCode", request.Currency is not null)) is { } oppFlsError)
+                return oppFlsError;
 
             var dealError = await ExecuteAtomicDealConversionAsync(
                 lead,

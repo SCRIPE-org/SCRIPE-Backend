@@ -1,3 +1,7 @@
+using Core.Application.Abstractions;
+using Identity.Application.Options;
+using Microsoft.Extensions.Options;
+
 namespace API.Security;
 
 /// <summary>
@@ -17,6 +21,35 @@ namespace API.Security;
 /// </summary>
 public static class CorsOriginValidator
 {
+    /// <summary>
+    /// Evaluates <paramref name="origin"/> against the static allowlist first and falls back to
+    /// dynamic verified custom tenant domains when <c>EnableDynamicVerifiedDomainCorsAndCsrf</c>
+    /// is enabled (<c>GAP-02</c>).
+    /// </summary>
+    public static async Task<bool> IsOriginOrVerifiedDomainAllowedAsync(
+        string? origin,
+        IReadOnlyCollection<string>? allowedOrigins,
+        bool allowDevelopmentLocalhost,
+        IServiceProvider? requestServices,
+        CancellationToken ct = default
+    )
+    {
+        if (string.IsNullOrWhiteSpace(origin))
+            return false;
+
+        var staticAllowed = allowDevelopmentLocalhost
+            ? IsDevelopmentOriginAllowed(origin, allowedOrigins)
+            : IsAllowed(origin, allowedOrigins);
+        if (staticAllowed)
+            return true;
+
+        var federation = requestServices?.GetService<IOptions<CentralFederationOptions>>()?.Value;
+        if (federation is not { Enabled: true, EnableDynamicVerifiedDomainCorsAndCsrf: true })
+            return false;
+
+        var evaluator = requestServices?.GetService<IVerifiedOriginEvaluator>();
+        return evaluator is not null && await evaluator.IsVerifiedOriginAsync(origin, ct);
+    }
     public static bool IsAllowed(string? origin, IReadOnlyCollection<string>? allowedOrigins)
     {
         if (

@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
@@ -43,7 +43,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.AddColumn<string>(
                 name: "ALLOWED_CIDRS_JSON",
-                schema: "identity",
+                schema: "IDENTITY",
                 table: "PERSONAL_ACCESS_TOKENS",
                 type: "VARCHAR2(2048)",
                 maxLength: 2048,
@@ -167,7 +167,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.DropColumn(
                 name: "ALLOWED_CIDRS_JSON",
-                schema: "identity",
+                schema: "IDENTITY",
                 table: "PERSONAL_ACCESS_TOKENS"
             );
 

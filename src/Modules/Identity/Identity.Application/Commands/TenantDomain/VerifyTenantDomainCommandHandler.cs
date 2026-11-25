@@ -31,6 +31,7 @@ public sealed class VerifyTenantDomainCommandHandler
     private readonly TenancySettings _tenancySettings;
     private readonly ICurrentUser? _currentUser;
     private readonly IDataScopeService? _dataScopeService;
+    private readonly IVerifiedOriginEvaluator? _verifiedOriginEvaluator;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="VerifyTenantDomainCommandHandler"/> class.
@@ -43,7 +44,8 @@ public sealed class VerifyTenantDomainCommandHandler
         ILocalizer l,
         IOptions<TenancySettings> tenancySettings,
         ICurrentUser? currentUser = null,
-        IDataScopeService? dataScopeService = null
+        IDataScopeService? dataScopeService = null,
+        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null
     )
     {
         _domainRepo = domainRepo;
@@ -54,6 +56,7 @@ public sealed class VerifyTenantDomainCommandHandler
         _tenancySettings = tenancySettings.Value;
         _currentUser = currentUser;
         _dataScopeService = dataScopeService;
+        _verifiedOriginEvaluator = verifiedOriginEvaluator;
     }
 
     /// <summary>
@@ -108,7 +111,32 @@ public sealed class VerifyTenantDomainCommandHandler
         if (domain == null || domain.TenantId != tenantId)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("domain"));
 
-        // Always execute live DNS verification via public DoH resolvers
+        // Auto-generated platform subdomains are system-managed and never subject to public DoH TXT checks.
+        if (string.Equals(domain.Type, "auto", StringComparison.OrdinalIgnoreCase))
+        {
+            return new TenantDomainResponse(
+                _idEncryption.Encrypt(domain.Id),
+                domain.Domain,
+                domain.Type,
+                domain.IsPrimary,
+                domain.IsVerified,
+                domain.VerificationToken,
+                domain.VerifiedAt,
+                domain.CreatedAt,
+                domain.RedirectTo,
+                domain.RedirectStatusCode
+            );
+        }
+
+        if (!domain.IsActive)
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Disabled domains cannot be verified."
+            );
+        }
+
+        // Always execute live DNS TXT ownership verification via public DoH resolvers
         var verificationResult = await _dnsVerifier.VerifyDomainAsync(
             domain.Domain,
             domain.VerificationToken ?? string.Empty,
@@ -137,6 +165,11 @@ public sealed class VerifyTenantDomainCommandHandler
                 _domainRepo.Update(domain);
                 await _unitOfWork.SaveChangesAsync(ct);
             }
+        }
+
+        if (_verifiedOriginEvaluator is not null)
+        {
+            await _verifiedOriginEvaluator.EvictDomainAsync(domain.Domain, ct);
         }
 
         return new TenantDomainResponse(

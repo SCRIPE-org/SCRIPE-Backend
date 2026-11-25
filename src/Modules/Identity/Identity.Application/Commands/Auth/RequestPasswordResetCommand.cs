@@ -9,7 +9,11 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Command payload record used to request a user password reset.
 /// </summary>
-public sealed record RequestPasswordResetCommand(string Email)
+public sealed record RequestPasswordResetCommand(
+    string Email,
+    string? TenantId = null,
+    string? TenantCode = null
+)
     : ICommand<OtpSendResponse>,
         IInvalidatesCache,
         IIdempotentCommand

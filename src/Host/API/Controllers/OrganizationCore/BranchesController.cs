@@ -20,6 +20,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("OrganizationCore")]
+[API.Filters.Resource("branches")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class BranchesController : ControllerBase
@@ -57,6 +58,7 @@ public class BranchesController : ControllerBase
     /// Restricted in the handler to platform operators; this is an explicit maintenance action.
     /// </summary>
     [HttpPost("search-index/backfill")]
+    [AdminOnly]
     public async Task<IActionResult> BackfillSearchIndex(
         [FromQuery] int batchSize = 200,
         CancellationToken ct = default

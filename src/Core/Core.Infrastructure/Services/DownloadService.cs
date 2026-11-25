@@ -11,7 +11,7 @@ namespace Core.Infrastructure.Services;
 /// <summary>
 /// Download service for serving files with resumable downloads.
 /// </summary>
-public sealed class DownloadService : IDownloadService
+public sealed partial class DownloadService : IDownloadService
 {
     private readonly IFileService _fileService;
     private readonly IWebHostEnvironment _environment;
@@ -160,89 +160,63 @@ public sealed class DownloadService : IDownloadService
             throw new SecurityException($"Rejected rooted or drive-qualified path: '{filePath}'.");
         }
 
-        // Every path this method returns must stay inside the content root — both
-        // resolution strategies below only ever combine into subdirectories of it.
-        var baseDir = Path.GetFullPath(
-            Path.TrimEndingDirectorySeparator(_environment.ContentRootPath)
+        // Enforce strict dual-root confinement:
+        //   1. IFileService schemes MUST resolve strictly inside {ContentRoot}/FileHost/
+        //   2. Chunked Media uploads MUST resolve strictly inside {WebRoot}/uploads/
+        // Arbitrary paths inside ContentRootPath (e.g. appsettings.json) or WebRootPath outside
+        // /uploads/ are rejected with SecurityException.
+        var fileHostRoot = Path.GetFullPath(
+            Path.TrimEndingDirectorySeparator(Path.Combine(_environment.ContentRootPath, "FileHost"))
+                + Path.DirectorySeparatorChar
+        );
+        var webRoot =
+            _environment.WebRootPath ?? Path.Combine(_environment.ContentRootPath, "wwwroot");
+        var uploadsRoot = Path.GetFullPath(
+            Path.TrimEndingDirectorySeparator(Path.Combine(webRoot, "uploads"))
                 + Path.DirectorySeparatorChar
         );
 
-        // IFileService.GetAbsolutePath already owns the one correct, proven mapping from a
-        // stored RequestPath-shaped value back to its real on-disk FileHost/... location —
-        // SaveFileAsync/DeleteFileAsync/FileExistsAsync all rely on it. Resolve through it
-        // here too instead of re-deriving the same mapping a second, divergent way.
-        //
-        // Its scheme matching only recognizes a RequestPath prefix in the exact shape it
-        // was configured with, and every scheme in this app's appsettings.json carries a
-        // leading '/' (e.g. "/api/files/tenant-logos"). DownloadService uniquely feeds it
-        // both shapes, depending on entry point: GET /api/v1/downloads/{*filePath} strips
-        // the leading slash via ASP.NET Core's own catch-all route binding, while the
-        // session flow (CreateDownloadSessionAsync -> ValidateSessionAsync) round-trips
-        // whatever was originally stored, verbatim, through the cache — always WITH a
-        // leading slash, since that is exactly what SaveFileAsync returned. Normalize to the
-        // canonical leading-slash shape here (only for this lookup; the traversal guard
-        // below still runs against the untouched original) so both entry points resolve
-        // identically instead of only the session-flow's shape matching.
         var schemeLookupPath = filePath.StartsWith('/') ? filePath : "/" + filePath;
-        var schemeCandidate = ResolveWithinBaseDir(
+        var schemeCandidate = TryResolveWithinRoot(
             _fileService.GetAbsolutePath(schemeLookupPath),
-            baseDir,
-            filePath
+            fileHostRoot
         );
-        if (File.Exists(schemeCandidate))
+        if (schemeCandidate is not null && File.Exists(schemeCandidate))
         {
             return schemeCandidate;
         }
 
-        // Media's chunked-upload flow (UploadChunkCommand) is a second, older storage
-        // convention IFileService knows nothing about: it writes to
-        // {ContentRoot}/wwwroot/uploads/{tenantId}/{file} and hands back the web-root-relative
-        // public path "/uploads/{tenantId}/{file}" — the plain ASP.NET Core static-file
-        // convention (relative to WebRootPath, not to any IFileService scheme). No scheme
-        // RequestPath matches that shape, so GetAbsolutePath above resolves it to a path that
-        // doesn't exist. Fall back to resolving the same request directly against the web
-        // root before reporting the file as missing.
-        var webRoot =
-            _environment.WebRootPath ?? Path.Combine(_environment.ContentRootPath, "wwwroot");
         var webRootRelative = filePath.Replace('\\', '/').TrimStart('/');
-        var webRootCandidate = ResolveWithinBaseDir(
+        var webRootCandidate = TryResolveWithinRoot(
             Path.Combine(webRoot, webRootRelative),
-            baseDir,
-            filePath
+            uploadsRoot
         );
-
-        return File.Exists(webRootCandidate) ? webRootCandidate : schemeCandidate;
-    }
-
-    /// <summary>
-    /// Canonicalizes <paramref name="candidatePath"/> and guarantees it did not escape
-    /// <paramref name="baseDir"/> (a trailing-separator-qualified content-root path).
-    /// <see cref="IFileService.GetAbsolutePath"/> builds its result with
-    /// <see cref="Path.Combine(string, string)"/>, which never resolves ".." segments, so an
-    /// unresolved traversal sequence would otherwise survive all the way to
-    /// <see cref="File.Exists(string?)"/> / the returned <see cref="FileStream"/> untouched.
-    /// </summary>
-    private static string ResolveWithinBaseDir(
-        string candidatePath,
-        string baseDir,
-        string originalFilePath
-    )
-    {
-        var fullPath = Path.GetFullPath(candidatePath);
-        var baseDirWithoutSeparator = baseDir[..^1];
-
-        var staysWithinBaseDir =
-            fullPath.Equals(baseDirWithoutSeparator, StringComparison.OrdinalIgnoreCase)
-            || fullPath.StartsWith(baseDir, StringComparison.OrdinalIgnoreCase);
-
-        if (!staysWithinBaseDir)
+        if (webRootCandidate is not null && File.Exists(webRootCandidate))
         {
-            throw new SecurityException(
-                $"Path traversal detected. '{originalFilePath}' resolves outside the allowed directory."
-            );
+            return webRootCandidate;
         }
 
-        return fullPath;
+        if (schemeCandidate is not null)
+        {
+            return schemeCandidate;
+        }
+
+        if (webRootCandidate is not null)
+        {
+            return webRootCandidate;
+        }
+
+        throw new SecurityException(
+            $"Path outside allowed storage roots ('FileHost' or 'wwwroot/uploads') detected: '{filePath}'."
+        );
+    }
+
+    private static string? TryResolveWithinRoot(string candidatePath, string allowedRoot)
+    {
+        var resolved = Path.GetFullPath(candidatePath);
+        return resolved.StartsWith(allowedRoot, StringComparison.OrdinalIgnoreCase)
+            ? resolved
+            : null;
     }
 
     private string GetContentType(string filePath)

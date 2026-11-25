@@ -11,5 +11,6 @@ public sealed record SignupCompleteResult(
     string TenantCode,
     string TenantName,
     string RedirectUrl,
-    Identity.Application.DTOs.Admin.AdminResponse? UserProfile
+    Identity.Application.DTOs.Admin.AdminResponse? UserProfile,
+    bool RequireMfaEnrollment = false
 );

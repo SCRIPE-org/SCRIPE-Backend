@@ -36,11 +36,18 @@ public sealed partial class TestIdentityProviderConnectionCommandHandler
             if (!probe.Reached)
                 return Fail($"The {label} endpoint is not reachable: {probe.Error}");
 
-            // OAuth2 endpoints legitimately answer a bare GET with 3xx/400/401/405. Only a server
-            // fault (5xx) or a missing endpoint (404/410) means the configuration is wrong.
+            // OAuth2 endpoints legitimately answer a bare GET with 3xx/400/401/405, and POST-only
+            // token endpoints (such as GitHub's /login/oauth/access_token) also return 404 to bare GET.
+            // Only server faults (5xx), 410 Gone, or 404 on interactive GET endpoints fail the probe.
             if (probe.StatusCode >= 500)
                 return Fail($"The {label} endpoint returned HTTP {probe.StatusCode}.");
-            if (probe.StatusCode is 404 or 410)
+            if (
+                probe.StatusCode == 410
+                || (
+                    probe.StatusCode == 404
+                    && !string.Equals(label, "token", StringComparison.Ordinal)
+                )
+            )
                 return Fail($"The {label} endpoint was not found (HTTP {probe.StatusCode}).");
 
             reachable.Add(label);

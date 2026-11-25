@@ -106,7 +106,7 @@ public class AccountsController : ControllerBase
         var command = new CreateAccountCommand(
             PartyId: request.PartyId,
             CommercialTierCode: request.CommercialTierCode,
-            PreferredCurrencyCode: request.PreferredCurrencyCode ?? "SAR",
+            PreferredCurrencyCode: request.PreferredCurrencyCode,
             CommercialNotes: request.CommercialNotes,
             OwnerUserId: request.OwnerUserId,
             OwnerTeamId: request.OwnerTeamId,

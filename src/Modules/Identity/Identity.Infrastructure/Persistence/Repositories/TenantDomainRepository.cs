@@ -21,12 +21,30 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
     /// <inheritdoc />
     public async Task<TenantDomain?> GetByDomainAsync(string domain, CancellationToken ct = default)
     {
-        var normalized = domain.Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(domain))
+            return null;
+
         return await AsNoTrackingIgnoreFilters()
             .Include(d => d.Tenant)
                 .ThenInclude(t => t.Settings)
             .Where(new TenantDomainByDomainSpec(domain))
-            .Where(d => !d.Tenant.IsDeleted)
+            .Where(d => d.Tenant != null && !d.Tenant.IsDeleted)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<TenantDomain?> GetActiveVerifiedByDomainAsync(
+        string domain,
+        CancellationToken ct = default
+    )
+    {
+        if (string.IsNullOrWhiteSpace(domain))
+            return null;
+
+        return await AsNoTrackingIgnoreFilters()
+            .Include(d => d.Tenant)
+                .ThenInclude(t => t.Settings)
+            .Where(new ActiveVerifiedTenantDomainByDomainSpec(domain))
             .FirstOrDefaultAsync(ct);
     }
 

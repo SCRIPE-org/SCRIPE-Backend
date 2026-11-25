@@ -19,7 +19,7 @@ public sealed class OtpUnusedByEmailSpec : Specification<OtpCode>
     /// <param name="purpose">The numeric OTP purpose code.</param>
     public OtpUnusedByEmailSpec(string email, int purpose)
     {
-        _email = email;
+        _email = email.Trim().ToLowerInvariant();
         _purpose = purpose;
     }
 
@@ -28,5 +28,5 @@ public sealed class OtpUnusedByEmailSpec : Specification<OtpCode>
     /// </summary>
     /// <returns>An expression matching unused <see cref="OtpCode"/> entities.</returns>
     public override Expression<Func<OtpCode, bool>> ToExpression() =>
-        o => o.Email == _email && o.Purpose == _purpose && !o.IsUsed;
+        o => o.Email.ToLower() == _email && o.Purpose == _purpose && !o.IsUsed;
 }

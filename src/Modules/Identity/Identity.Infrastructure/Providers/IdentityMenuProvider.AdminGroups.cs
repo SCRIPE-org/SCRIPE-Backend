@@ -46,7 +46,8 @@ public sealed partial class IdentityMenuProvider
                         Route: "/analytics",
                         Icon: "TrendingUp",
                         SortOrder: 3,
-                        Resource: "analytics"
+                        Resource: "analytics",
+                        FeatureFlag: "Identity.Dashboard.Enabled"
                     ),
                     new(
                         Slug: "audit",
@@ -56,7 +57,7 @@ public sealed partial class IdentityMenuProvider
                         Icon: "ScrollText",
                         SortOrder: 4,
                         Resource: "audit",
-                        RequiresPlatformContext: true
+                        FeatureFlag: "Identity.Audit.Enabled"
                     ),
                     new(
                         Slug: "security",
@@ -66,7 +67,7 @@ public sealed partial class IdentityMenuProvider
                         Icon: "ShieldCheck",
                         SortOrder: 5,
                         Resource: "security",
-                        RequiresPlatformContext: true
+                        FeatureFlag: "Identity.SecurityPage.Enabled"
                     ),
                 }.AsReadOnly()
             ),

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
@@ -24,7 +26,18 @@ public sealed record OidcAuthResult(
     string? TwoFactorPendingToken = null,
     bool StaySignedIn = false,
     bool MustChangePassword = false,
-    bool Linked = false
+    bool Linked = false,
+    bool RequireMfaEnrollment = false,
+    string? ReturnOrigin = null,
+    string? ReturnPath = null,
+    Guid? TargetTenantId = null,
+    string? TargetTenantCode = null,
+    Guid? ExpectedLinkAdminId = null,
+    string? HandoffCode = null,
+    string? HandoffState = null,
+    bool DeferExternalLinkCommit = false,
+    Guid? RawIdentityProviderId = null,
+    [property: JsonIgnore] string? BrowserBindingHash = null
 )
 {
     /// <summary>
@@ -38,6 +51,7 @@ public sealed record OidcAuthResult(
         session.Requires2FA
             ? new OidcAuthResult(
                 RequiresWorkspaceSelection: false,
+                Type: "admin",
                 ProviderName: providerName,
                 Email: email,
                 Requires2FA: true,
@@ -56,6 +70,7 @@ public sealed record OidcAuthResult(
                 GracePhase: session.GracePhase,
                 EditionName: session.EditionName,
                 StaySignedIn: session.StaySignedIn,
-                MustChangePassword: session.MustChangePassword
+                MustChangePassword: session.MustChangePassword,
+                RequireMfaEnrollment: session.RequireMfaEnrollment
             );
 }

@@ -16,6 +16,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/availability")]
 [BelongsToModule("Venue")]
+[API.Filters.Resource("availability-search")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]

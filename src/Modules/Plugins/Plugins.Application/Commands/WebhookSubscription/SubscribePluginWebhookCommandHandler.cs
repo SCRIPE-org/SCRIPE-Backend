@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Features.Webhooks;
 using Plugins.Application.Abstractions;
 
 namespace Plugins.Application.Commands.PluginDataStore;
@@ -32,13 +33,21 @@ public sealed class SubscribePluginWebhookCommandHandler(
                 Error.Validation("Plugin must be active to subscribe to events")
             );
 
+        if (!WebhookUrlPolicy.IsStructurallyValid(request.CallbackUrl))
+            return Result.Failure<Guid>(
+                Error.Validation(
+                    "Webhook.InvalidUrl",
+                    "Webhook callback URL must be a valid HTTPS URL (localhost and loopback addresses are not allowed)."
+                )
+            );
+
         var subscription = new PluginWebhookSubscription
         {
             Id = Guid.NewGuid(),
             PluginInstallationId = request.InstallationId,
             TenantId = request.TenantId,
             EventType = request.EventType,
-            CallbackUrl = request.CallbackUrl,
+            CallbackUrl = request.CallbackUrl.Trim(),
             IsActive = true,
         };
 

@@ -23,7 +23,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Staff Competencies",
                 NameAr: "عرض كفاءات الموظفين",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "staff-competencies",
@@ -33,7 +34,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Create Staff Competencies",
                 NameAr: "إنشاء كفاءات الموظفين",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "staff-competencies",
@@ -43,7 +45,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Update Staff Competencies",
                 NameAr: "تعديل كفاءات الموظفين",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "staff-competencies",
@@ -53,7 +56,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Delete Staff Competencies",
                 NameAr: "حذف كفاءات الموظفين",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             // ── Qualifications ──
             new(
@@ -64,7 +68,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Qualifications",
                 NameAr: "عرض المؤهلات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "qualifications",
@@ -74,7 +79,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Create Qualifications",
                 NameAr: "إنشاء المؤهلات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "qualifications",
@@ -84,7 +90,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Update Qualifications",
                 NameAr: "تعديل المؤهلات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "qualifications",
@@ -94,7 +101,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Delete Qualifications",
                 NameAr: "حذف المؤهلات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             // ── Certifications ──
             new(
@@ -105,7 +113,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Certifications",
                 NameAr: "عرض الشهادات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "certifications",
@@ -115,7 +124,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Create Certifications",
                 NameAr: "إنشاء الشهادات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "certifications",
@@ -125,7 +135,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Update Certifications",
                 NameAr: "تعديل الشهادات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "certifications",
@@ -135,7 +146,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Delete Certifications",
                 NameAr: "حذف الشهادات",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             // ── Staff Availabilities ──
             new(
@@ -146,7 +158,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Staff Availabilities",
                 NameAr: "عرض أوقات توفر الموظفين",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "staff-availabilities",
@@ -156,7 +169,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Create Staff Availabilities",
                 NameAr: "إنشاء أوقات توفر الموظفين",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "staff-availabilities",
@@ -166,7 +180,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Update Staff Availabilities",
                 NameAr: "تعديل أوقات توفر الموظفين",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "staff-availabilities",
@@ -176,7 +191,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Delete Staff Availabilities",
                 NameAr: "حذف أوقات توفر الموظفين",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
         };
 }

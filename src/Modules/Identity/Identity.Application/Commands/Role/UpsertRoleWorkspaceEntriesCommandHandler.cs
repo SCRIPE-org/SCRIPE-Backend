@@ -92,9 +92,9 @@ public sealed class UpsertRoleWorkspaceEntriesCommandHandler
         if (
             await RoleWorkspaceEntryPolicyHelper.ExceedsCallerPriorityAsync(
                 role,
-                _currentUser.Id,
-                _currentUser.IsSystemProtectedAdmin,
+                _currentUser,
                 _adminRepository,
+                _roleRepository,
                 ct
             )
         )

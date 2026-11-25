@@ -44,6 +44,12 @@ public sealed class UpdateUserGroupCommandHandlerTests
         // they were written to test. Tests that target the new escalation checks override this.
         _currentUser.IsSystemProtectedAdmin.Returns(true);
         _currentUser.HasPermissionForTenant(Arg.Any<string>(), Arg.Any<Guid?>()).Returns(true);
+        _unitOfWork
+            .ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => ci.ArgAt<Func<CancellationToken, Task>>(0)(ci.ArgAt<CancellationToken>(1)));
 
         _handler = new UpdateUserGroupCommandHandler(
             _repo,
@@ -517,5 +523,95 @@ public sealed class UpdateUserGroupCommandHandlerTests
         await _roleRepository
             .DidNotReceive()
             .GetWithPermissionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_DeactivatingOwnRestrictingGroup_ForbidsNonProtectedMember_WhileReactivatingSucceeds()
+    {
+        var memberId = Guid.NewGuid();
+        var group = new UserGroup
+        {
+            Id = GroupId,
+            TenantId = TenantId,
+            NameEn = "Old",
+            NameAr = "Old",
+            IsActive = true,
+            AdminUserGroups =
+            [
+                new AdminUserGroup
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = memberId,
+                    UserGroupId = GroupId,
+                },
+            ],
+            UserGroupRestrictions =
+            [
+                new UserGroupRestriction
+                {
+                    Id = Guid.NewGuid(),
+                    UserGroupId = GroupId,
+                    PermissionCode = "crm.opportunities",
+                    RestrictedFieldsJson = "[\"estimatedValue\"]",
+                },
+            ],
+        };
+        _repo.GetByIdAsync(GroupId, Arg.Any<CancellationToken>()).Returns(group);
+        _repo.GetByIdWithDetailsAsync(GroupId, Arg.Any<CancellationToken>()).Returns(group);
+        _roleRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<Role>());
+
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.Id.Returns(memberId);
+
+        var deactivateResult = await _handler.Handle(
+            new UpdateUserGroupCommand("group-id", "Updated EN", "Updated AR", null, null, [], IsActive: false),
+            CancellationToken.None
+        );
+
+        deactivateResult.IsFailure.Should().BeTrue();
+        deactivateResult.Error.Type.Should().Be(ErrorType.Forbidden);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+
+        var reactivateResult = await _handler.Handle(
+            new UpdateUserGroupCommand("group-id", "Updated EN", "Updated AR", null, null, [], IsActive: true),
+            CancellationToken.None
+        );
+
+        reactivateResult.IsSuccess.Should().BeTrue();
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_UnauthorizedTenantCaller_ReturnsNotFoundBeforeRowVersionConcurrencyCheck()
+    {
+        var foreignTenantId = Guid.NewGuid();
+        var group = new UserGroup
+        {
+            Id = GroupId,
+            TenantId = foreignTenantId,
+            NameEn = "Old",
+            NameAr = "Old",
+        };
+        typeof(UserGroup).GetProperty(nameof(UserGroup.RowVersion))?.SetValue(
+            group,
+            new byte[] { 1, 2, 3, 4 }
+        );
+        _repo.GetByIdAsync(GroupId, Arg.Any<CancellationToken>()).Returns(group);
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser
+            .HasPermissionForTenant("user_groups.update", foreignTenantId)
+            .Returns(false);
+
+        var cmd = BuildCommand();
+        cmd.RowVersion = [9, 9, 9, 9];
+
+        var result = await _handler.Handle(cmd, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        _repo.DidNotReceive().Update(Arg.Any<UserGroup>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

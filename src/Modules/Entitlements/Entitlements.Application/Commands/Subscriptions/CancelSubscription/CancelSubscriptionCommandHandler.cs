@@ -35,6 +35,7 @@ public sealed class CancelSubscriptionCommandHandler
     private readonly IFeatureOverrideRepository _overrideRepo;
     private readonly IEditionRepository? _editionRepo;
     private readonly ITenantInfoResolver? _tenantInfoResolver;
+    private readonly IFeatureRepository? _featureRepo;
 
     public CancelSubscriptionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -48,7 +49,8 @@ public sealed class CancelSubscriptionCommandHandler
         IEditionPromotionRepository promoRepo,
         IFeatureOverrideRepository overrideRepo,
         IEditionRepository? editionRepo = null,
-        ITenantInfoResolver? tenantInfoResolver = null
+        ITenantInfoResolver? tenantInfoResolver = null,
+        IFeatureRepository? featureRepo = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -63,6 +65,7 @@ public sealed class CancelSubscriptionCommandHandler
         _overrideRepo = overrideRepo;
         _editionRepo = editionRepo;
         _tenantInfoResolver = tenantInfoResolver;
+        _featureRepo = featureRepo;
     }
 
     public async Task<Result> Handle(CancelSubscriptionCommand request, CancellationToken ct)
@@ -177,8 +180,11 @@ public sealed class CancelSubscriptionCommandHandler
             }
         }
 
-        // Soft-delete all tenant overrides AND their cost adjustments (tracked, not AsNoTracking)
-        var deletedCount = await _overrideRepo.SoftDeleteByTenantAsync(tenantId, ct);
+        // Soft-delete tenant overrides only when revoking the Base subscription (not an AddOn)
+        var deletedCount =
+            tracked.Type == SubscriptionType.AddOn
+                ? 0
+                : await _overrideRepo.SoftDeleteByTenantAsync(tenantId, ct);
 
         await _unitOfWork.SaveChangesAsync(ct);
         _featureCache.InvalidateTenant(tenantId);
@@ -191,6 +197,37 @@ public sealed class CancelSubscriptionCommandHandler
             deletedCount
         );
 
+        if (tracked.Type == SubscriptionType.AddOn && _editionRepo is not null)
+        {
+            var snapshot =
+                await EffectiveFeatureMapBuilder.BuildTenantEffectiveFeaturesAsync(
+                    tenantId,
+                    _subscriptionRepo,
+                    _editionRepo,
+                    _overrideRepo,
+                    _featureRepo,
+                    ct: ct
+                );
+            if (snapshot.BaseEditionId.HasValue)
+            {
+                await _publisher.Publish(
+                    new DomainEventNotification<SubscriptionChangedEvent>(
+                        new SubscriptionChangedEvent(
+                            TenantId: tenantId,
+                            EditionId: snapshot.BaseEditionId,
+                            EditionName: snapshot.BaseEditionName,
+                            EndDate: snapshot.BaseEndDate,
+                            EffectiveFeatures: snapshot.EffectiveFeatures,
+                            SubscriptionStatus: snapshot.SubscriptionStatus,
+                            BundleExpansions: null
+                        )
+                    ),
+                    ct
+                );
+                return Result.Success();
+            }
+        }
+
         // Publish event to clear permissions (no edition active anymore)
         await _publisher.Publish(
             new DomainEventNotification<SubscriptionCanceledEvent>(
@@ -199,7 +236,7 @@ public sealed class CancelSubscriptionCommandHandler
             ct
         );
 
-        // Publish subscription changed event to clear feature permissions
+        // Publish explicit Canceled status to clear feature permissions (fail-closed)
         await _publisher.Publish(
             new DomainEventNotification<SubscriptionChangedEvent>(
                 new SubscriptionChangedEvent(
@@ -208,6 +245,7 @@ public sealed class CancelSubscriptionCommandHandler
                     EditionName: null,
                     EndDate: null,
                     EffectiveFeatures: new Dictionary<string, string>(),
+                    SubscriptionStatus: "Canceled",
                     BundleExpansions: null
                 )
             ),

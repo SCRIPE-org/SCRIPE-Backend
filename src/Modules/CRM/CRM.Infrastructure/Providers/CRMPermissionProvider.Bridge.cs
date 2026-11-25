@@ -19,6 +19,7 @@ public sealed partial class CRMPermissionProvider
                 DescriptionAr: "عرض الخط الزمني لتفاعلات CRM",
                 Category: "CRM Activities",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Activities.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             new(
@@ -30,6 +31,7 @@ public sealed partial class CRMPermissionProvider
                 DescriptionAr: "تسجيل المكالمات والملاحظات والاجتماعات",
                 Category: "CRM Activities",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Activities.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             new(
@@ -41,6 +43,7 @@ public sealed partial class CRMPermissionProvider
                 DescriptionAr: "جدولة وإكمال متابعات الأنشطة",
                 Category: "CRM Activities",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Activities.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             // === 21: crm.communications (HTTP Route/Action) ===
@@ -53,6 +56,7 @@ public sealed partial class CRMPermissionProvider
                 DescriptionAr: "إرسال رسائل بريد أو مراسلات عبر القنوات",
                 Category: "CRM Communications",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             // === 22..23: crm.pipelines (HTTP Route/Action) ===
@@ -65,6 +69,7 @@ public sealed partial class CRMPermissionProvider
                 DescriptionAr: "عرض مراحل وهيكل خطوط البيع",
                 Category: "CRM Configuration",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             new(
@@ -76,6 +81,7 @@ public sealed partial class CRMPermissionProvider
                 DescriptionAr: "تهيئة خطوط البيع والمراحل وشروط الخروج",
                 Category: "CRM Configuration",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: AdminOnlyRole
             ),
             // === 24..25: crm.settings & crm.roles (HTTP Route/Action) ===
@@ -88,6 +94,7 @@ public sealed partial class CRMPermissionProvider
                 DescriptionAr: "تهيئة معايير وقواعد نظام إدارة علاقات العملاء",
                 Category: "CRM Configuration",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: ManagerAndAdminRoles
             ),
             new(
@@ -99,6 +106,7 @@ public sealed partial class CRMPermissionProvider
                 DescriptionAr: "إنشاء وتهيئة أدوار الاعتماد والمراجعة في خطوط البيع وأعضائها وحدود الصلاحية المالية والتفويض البديل",
                 Category: "CRM Configuration",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: ManagerAndAdminRoles
             ),
             new(
@@ -110,6 +118,7 @@ public sealed partial class CRMPermissionProvider
                 DescriptionAr: "إنشاء وتهيئة أدوار المبيعات المخصصة بصلاحيات crm.* وربطها باعتمادات مسارات العمل",
                 Category: "CRM Administration",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: ManagerAndAdminRoles
             ),
             // === 25..26: crm.reports (HTTP Route/Action) ===
@@ -122,6 +131,7 @@ public sealed partial class CRMPermissionProvider
                 DescriptionAr: "عرض لوحات مؤشرات وتحليلات المبيعات",
                 Category: "CRM Reports",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             new(
@@ -133,6 +143,7 @@ public sealed partial class CRMPermissionProvider
                 DescriptionAr: "تصدير بيانات وتقارير المبيعات",
                 Category: "CRM Reports",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: ManagerAndAdminRoles
             ),
             // === 27: provider.sales.fulfillment (HTTP Route/Action - PlatformOnly) ===
@@ -145,6 +156,7 @@ public sealed partial class CRMPermissionProvider
                 DescriptionAr: "بدء إجراءات تسليم العقود وتجهيز اشتراك المنصة للمستأجر",
                 Category: "Platform Operations",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 PlatformOnly: true,
                 DefaultRoles: PlatformCommercialOpsRole
             ),
@@ -158,6 +170,7 @@ public sealed partial class CRMPermissionProvider
                 DescriptionAr: "صلاحية جسر للحقول المخصصة ومراجع الوحدات",
                 Category: "CRM Polymorphic Bridge",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             new(
@@ -169,6 +182,7 @@ public sealed partial class CRMPermissionProvider
                 DescriptionAr: "صلاحية جسر للحقول المخصصة ومراجع الوحدات",
                 Category: "CRM Polymorphic Bridge",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             new(
@@ -180,6 +194,7 @@ public sealed partial class CRMPermissionProvider
                 DescriptionAr: "صلاحية جسر للحقول المخصصة ومراجع الوحدات",
                 Category: "CRM Polymorphic Bridge",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             new(
@@ -191,6 +206,7 @@ public sealed partial class CRMPermissionProvider
                 DescriptionAr: "صلاحية جسر لتحديث الحقول المخصصة لجهات الاتصال",
                 Category: "CRM Polymorphic Bridge",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             new(
@@ -202,6 +218,7 @@ public sealed partial class CRMPermissionProvider
                 DescriptionAr: "صلاحية جسر للحقول المخصصة ومراجع الوحدات",
                 Category: "CRM Polymorphic Bridge",
                 RequiredModule: "CRM",
+                RequiredFeature: "CRM.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
             new(
@@ -213,122 +230,7 @@ public sealed partial class CRMPermissionProvider
                 DescriptionAr: "صلاحية جسر للحقول المخصصة ومراجع الوحدات",
                 Category: "CRM Polymorphic Bridge",
                 RequiredModule: "CRM",
-                DefaultRoles: StandardCrmRoles
-            ),
-            // === Data Exchange Studio (.import / .export) Permissions ===
-            new(
-                Resource: "crm.leads",
-                Action: "import",
-                NameEn: "Import Leads",
-                NameAr: "استيراد العملاء المحتملين",
-                DescriptionEn: "Bulk import commercial leads via Data Exchange Studio",
-                DescriptionAr: "استيراد العملاء المحتملين عبر استوديو تبادل البيانات",
-                Category: "CRM Data Exchange",
-                RequiredModule: "CRM",
-                RequiredFeature: "CRM.DataImport",
-                DefaultRoles: ManagerAndAdminRoles
-            ),
-            new(
-                Resource: "crm.leads",
-                Action: "export",
-                NameEn: "Export Leads",
-                NameAr: "تصدير العملاء المحتملين",
-                DescriptionEn: "Export commercial leads via Data Exchange Studio",
-                DescriptionAr: "تصدير العملاء المحتملين عبر استوديو تبادل البيانات",
-                Category: "CRM Data Exchange",
-                RequiredModule: "CRM",
-                DefaultRoles: StandardCrmRoles
-            ),
-            new(
-                Resource: "crm.accounts",
-                Action: "import",
-                NameEn: "Import Accounts",
-                NameAr: "استيراد الحسابات التجارية",
-                DescriptionEn: "Bulk import commercial accounts via Data Exchange Studio",
-                DescriptionAr: "استيراد الحسابات التجارية عبر استوديو تبادل البيانات",
-                Category: "CRM Data Exchange",
-                RequiredModule: "CRM",
-                RequiredFeature: "CRM.DataImport",
-                DefaultRoles: ManagerAndAdminRoles
-            ),
-            new(
-                Resource: "crm.accounts",
-                Action: "export",
-                NameEn: "Export Accounts",
-                NameAr: "تصدير الحسابات التجارية",
-                DescriptionEn: "Export commercial accounts via Data Exchange Studio",
-                DescriptionAr: "تصدير الحسابات التجارية عبر استوديو تبادل البيانات",
-                Category: "CRM Data Exchange",
-                RequiredModule: "CRM",
-                DefaultRoles: StandardCrmRoles
-            ),
-            new(
-                Resource: "crm.contacts",
-                Action: "import",
-                NameEn: "Import Contacts",
-                NameAr: "استيراد جهات الاتصال",
-                DescriptionEn: "Bulk import commercial contacts via Data Exchange Studio",
-                DescriptionAr: "استيراد جهات الاتصال عبر استوديو تبادل البيانات",
-                Category: "CRM Data Exchange",
-                RequiredModule: "CRM",
-                RequiredFeature: "CRM.DataImport",
-                DefaultRoles: ManagerAndAdminRoles
-            ),
-            new(
-                Resource: "crm.contacts",
-                Action: "export",
-                NameEn: "Export Contacts",
-                NameAr: "تصدير جهات الاتصال",
-                DescriptionEn: "Export commercial contacts via Data Exchange Studio",
-                DescriptionAr: "تصدير جهات الاتصال عبر استوديو تبادل البيانات",
-                Category: "CRM Data Exchange",
-                RequiredModule: "CRM",
-                DefaultRoles: StandardCrmRoles
-            ),
-            new(
-                Resource: "crm.opportunities",
-                Action: "import",
-                NameEn: "Import Opportunities",
-                NameAr: "استيراد الفرص البيعية",
-                DescriptionEn: "Bulk import commercial opportunities via Data Exchange Studio",
-                DescriptionAr: "استيراد الفرص البيعية عبر استوديو تبادل البيانات",
-                Category: "CRM Data Exchange",
-                RequiredModule: "CRM",
-                RequiredFeature: "CRM.DataImport",
-                DefaultRoles: ManagerAndAdminRoles
-            ),
-            new(
-                Resource: "crm.opportunities",
-                Action: "export",
-                NameEn: "Export Opportunities",
-                NameAr: "تصدير الفرص البيعية",
-                DescriptionEn: "Export commercial opportunities via Data Exchange Studio",
-                DescriptionAr: "تصدير الفرص البيعية عبر استوديو تبادل البيانات",
-                Category: "CRM Data Exchange",
-                RequiredModule: "CRM",
-                DefaultRoles: StandardCrmRoles
-            ),
-            new(
-                Resource: "crm.activities",
-                Action: "import",
-                NameEn: "Import Activities",
-                NameAr: "استيراد الأنشطة التجارية",
-                DescriptionEn: "Bulk import CRM timeline activities via Data Exchange Studio",
-                DescriptionAr: "استيراد الأنشطة التجارية عبر استوديو تبادل البيانات",
-                Category: "CRM Data Exchange",
-                RequiredModule: "CRM",
-                RequiredFeature: "CRM.DataImport",
-                DefaultRoles: ManagerAndAdminRoles
-            ),
-            new(
-                Resource: "crm.activities",
-                Action: "export",
-                NameEn: "Export Activities",
-                NameAr: "تصدير الأنشطة التجارية",
-                DescriptionEn: "Export CRM timeline activities via Data Exchange Studio",
-                DescriptionAr: "تصدير الأنشطة التجارية عبر استوديو تبادل البيانات",
-                Category: "CRM Data Exchange",
-                RequiredModule: "CRM",
+                RequiredFeature: "CRM.Activities.Enabled",
                 DefaultRoles: StandardCrmRoles
             ),
         ];

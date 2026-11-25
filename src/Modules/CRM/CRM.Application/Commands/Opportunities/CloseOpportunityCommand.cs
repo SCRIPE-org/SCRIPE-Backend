@@ -11,7 +11,7 @@ namespace CRM.Application.Commands.Opportunities;
 public sealed record CloseOpportunityCommand(
     string OpportunityId,
     OpportunityStatus Outcome,
-    DealKind DealKind = DealKind.NewBusiness,
+    DealKind? DealKind = null,
     HqOutcomeKind? HqOutcomeKind = null,
     string? TargetExistingTenantId = null,
     string? LossReasonCode = null,

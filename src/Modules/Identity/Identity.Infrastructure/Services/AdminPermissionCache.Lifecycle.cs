@@ -1,4 +1,5 @@
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
@@ -108,6 +109,7 @@ public sealed partial class AdminPermissionCache
         _cache.Remove(RestrictedFieldsKey(adminId));
         _cache.Remove(PermissionScopesKey(adminId));
         _cache.Remove(IsSystemProtectedKey(adminId));
+        PrincipalResponseCacheHelper.InvalidateAdmin(_cache, adminId);
         _auditHubSubscriptions?.RequestAdminRevocation(adminId);
 
         _logger.LogDebug("Invalidated permission cache for admin {AdminId}", adminId);
@@ -130,6 +132,7 @@ public sealed partial class AdminPermissionCache
             _globalEvictionSource = new CancellationTokenSource();
         }
 
+        PrincipalResponseCacheHelper.InvalidateAll(_cache);
         _auditHubSubscriptions?.RequestAllRevocation();
         _logger.LogInformation("Invalidated ALL admin permission cache entries");
     }

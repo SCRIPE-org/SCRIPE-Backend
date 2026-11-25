@@ -58,4 +58,10 @@ public sealed class RoleListItemMapDto
 
     /// <summary>Gets or sets whether non-Super-Admin holders are routed to the landing target at startup.</summary>
     public bool IsLandingEnforced { get; set; }
+
+    /// <summary>Gets or sets whether this role is a built-in tenant super admin role.</summary>
+    public bool IsTenantSuperAdmin { get; set; }
+
+    /// <summary>Gets or sets whether direct permission edits on this role are locked.</summary>
+    public bool IsPermissionLocked { get; set; }
 }

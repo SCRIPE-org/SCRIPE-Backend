@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Identity.Application.Commands.Auth;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.ValidateOidcTokenPrincipal;
@@ -55,7 +56,10 @@ public sealed class ValidateOidcTokenPrincipalQueryHandler
             if (admin.LockoutEnd.HasValue && admin.LockoutEnd > now)
             {
                 return Result.Failure(
-                    Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"])
+                    Error.Unauthorized(
+                        ErrorCodes.AccountLocked,
+                        AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+                    )
                 );
             }
 
@@ -96,7 +100,10 @@ public sealed class ValidateOidcTokenPrincipalQueryHandler
             if (user.LockoutEnd.HasValue && user.LockoutEnd > now)
             {
                 return Result.Failure(
-                    Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"])
+                    Error.Unauthorized(
+                        ErrorCodes.AccountLocked,
+                        AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
+                    )
                 );
             }
 

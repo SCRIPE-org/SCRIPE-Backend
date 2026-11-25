@@ -13,6 +13,7 @@ namespace API.Controllers;
 /// <summary>Read-only, source-truth Venue operational attention projection.</summary>
 [ApiController, ApiVersion("1.0"), Route("api/v{version:apiVersion}/venue-attention")]
 [BelongsToModule("Venue")]
+[API.Filters.Resource("venue-attention")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]

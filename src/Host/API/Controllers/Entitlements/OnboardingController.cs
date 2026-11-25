@@ -1,4 +1,5 @@
 ﻿using API.Extensions;
+using API.Security;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Infrastructure.Architecture;
@@ -26,14 +27,16 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/onboarding")]
 [BelongsToModule("Entitlements")]
 [AllowAnonymous]
-[EnableRateLimiting("per-user")]
+[EnableRateLimiting("public-discovery")]
 public class OnboardingController : ControllerBase
 {
     private readonly ISender _mediator;
+    private readonly IConfiguration? _configuration;
 
-    public OnboardingController(ISender mediator)
+    public OnboardingController(ISender mediator, IConfiguration? configuration = null)
     {
         _mediator = mediator;
+        _configuration = configuration;
     }
 
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
@@ -64,6 +67,7 @@ public class OnboardingController : ControllerBase
 
         // Full-graph signup mode applies only when no specific category was requested.
         var includeAllCategories = full && categoryId is null;
+        OnboardingSessionGuard.EnsureSignedSessionCookie(HttpContext, _configuration);
 
         var result = await _mediator.Send(
             new GetOnboardingFlowQuery(categoryId, lang, includeAllCategories),
@@ -165,16 +169,35 @@ public class OnboardingController : ControllerBase
     /// Idempotent: calling twice with the same session+key updates the answer.
     /// </summary>
     [HttpPost("answer")]
+    [EnableRateLimiting("signup-status")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> SubmitAnswer(
         [FromBody] SubmitAnswerRequest request,
         CancellationToken ct = default
     )
     {
+        var sessionRef = request.SessionRef?.Trim() ?? string.Empty;
+        if (HttpContext is not null)
+        {
+            if (
+                !OnboardingSessionGuard.TryValidateSignedSessionCookie(
+                    HttpContext,
+                    _configuration,
+                    out var signedSessionId
+                )
+            )
+            {
+                return this.ForbiddenError("A valid onboarding session is required.");
+            }
+
+            sessionRef = $"{signedSessionId}:{sessionRef}";
+        }
+
         var result = await _mediator.Send(
             new SubmitOnboardingAnswerCommand(
-                request.SessionRef,
+                sessionRef,
                 request.QuestionKey,
                 request.ValueJson
             ),

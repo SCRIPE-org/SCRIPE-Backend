@@ -4,6 +4,7 @@ using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.Connect.ProcessConnectWebhook;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -54,6 +55,7 @@ public class StripeConnectWebhooksController : ControllerBase
     /// Receives Connect-specific webhook events (account.updated, payout.paid, etc.).
     /// </summary>
     [HttpPost]
+    [AllowAnonymous]
     public async Task<IActionResult> HandleConnectWebhook()
     {
         // OWASP A07: Log source IP for audit trail (never log payload body — may contain PII)

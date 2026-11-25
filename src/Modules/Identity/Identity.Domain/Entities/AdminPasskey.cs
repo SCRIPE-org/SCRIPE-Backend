@@ -50,7 +50,7 @@ public class AdminPasskey : AuditableEntity<Guid>, IConcurrencyAwareEntity
     /// Displayed in the passkey management list.
     /// </summary>
     [Required]
-    [MaxLength(100)]
+    [MaxLength(200)]
     public string DeviceName { get; set; } = string.Empty;
 
     /// <summary>
@@ -90,6 +90,14 @@ public class AdminPasskey : AuditableEntity<Guid>, IConcurrencyAwareEntity
     /// <summary>WebAuthn user handle bytes (<c>Fido2User.Id</c>) bound at credential creation.</summary>
     [MaxLength(256)]
     public byte[]? UserHandle { get; set; }
+
+    /// <summary>Relying Party ID (<c>rp.id</c>) bound to this passkey at registration.</summary>
+    [MaxLength(253)]
+    public string? RpId { get; set; }
+
+    /// <summary>Browser origin (<c>scheme://host[:port]</c>) captured during registration.</summary>
+    [MaxLength(255)]
+    public string? RegistrationOrigin { get; set; }
 
     // Navigation
     /// <summary>Navigation property to the administrator who owns this passkey.</summary>

@@ -1,10 +1,8 @@
-using System.Security.Claims;
 using Core.Infrastructure.Security;
 using Identity.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -29,6 +27,10 @@ public static partial class DependencyInjection
         services.AddSingleton<
             Identity.Application.Abstractions.IExternalAuthStateStore,
             Services.ExternalAuthStateStore
+        >();
+        services.AddSingleton<
+            Identity.Application.Abstractions.IExternalAuthHandoffStore,
+            Services.ExternalAuthHandoffStore
         >();
         services.AddSingleton<
             Identity.Application.Abstractions.ITwoFactorPendingTicketService,
@@ -71,7 +73,7 @@ public static partial class DependencyInjection
                 options => ConfigureOidcSessionCookie(options, configuration, environment)
             );
 
-        services.AddAuthorization();
+        services.AddIdentityFallbackAuthorization();
 
         services
             .AddOpenIddict()
@@ -183,7 +185,12 @@ public static partial class DependencyInjection
         options.Cookie.SecurePolicy = environment.IsDevelopment()
             ? CookieSecurePolicy.SameAsRequest
             : CookieSecurePolicy.Always;
-        options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
+        var oidcSessionTimeoutMinutes = configuration.GetValue<int?>(
+            "OpenIddict:SessionTimeoutMinutes"
+        ) ?? configuration.GetValue<int?>("Jwt:ExpiryMinutes");
+        options.ExpireTimeSpan = TimeSpan.FromMinutes(
+            oidcSessionTimeoutMinutes is > 0 ? oidcSessionTimeoutMinutes.Value : 30
+        );
         options.Events = new CookieAuthenticationEvents
         {
             OnSigningIn = context =>
@@ -207,82 +214,5 @@ public static partial class DependencyInjection
                 return Task.CompletedTask;
             },
         };
-    }
-
-    private static async Task ValidateAccountStatusAsync(TokenValidatedContext context)
-    {
-        try
-        {
-            var idClaim = context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            var isAdmin = context.Principal?.FindFirst("admin")?.Value == "true";
-
-            if (string.IsNullOrEmpty(idClaim) || !Guid.TryParse(idClaim, out var id))
-            {
-                context.Fail("Invalid token: missing or invalid ID claim");
-                return;
-            }
-
-            using var scope = context.HttpContext.RequestServices.CreateScope();
-            var dbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-            var ct = context.HttpContext.RequestAborted;
-
-            if (isAdmin)
-            {
-                var adminActive = await dbContext
-                    .Admins.IgnoreQueryFilters()
-                    .AsNoTracking()
-                    .Where(a => a.Id == id && !a.IsDeleted)
-                    .Select(a =>
-                        (bool?)(
-                            a.IsActive
-                            && (
-                                a.TenantId == null
-                                || (
-                                    a.Tenant != null
-                                    && a.Tenant.IsActive
-                                    && !a.Tenant.IsSuspended
-                                    && !a.Tenant.IsDeleted
-                                )
-                            )
-                        )
-                    )
-                    .FirstOrDefaultAsync(ct);
-
-                if (adminActive != true)
-                {
-                    context.Fail(
-                        "Admin no longer exists, is inactive, or belongs to an inactive tenant"
-                    );
-                }
-            }
-            else
-            {
-                var userActive = await dbContext
-                    .Users.IgnoreQueryFilters()
-                    .AsNoTracking()
-                    .Where(u => u.Id == id && !u.IsDeleted)
-                    .Select(u =>
-                        (bool?)(
-                            u.IsActive
-                            && u.Tenant != null
-                            && u.Tenant.IsActive
-                            && !u.Tenant.IsSuspended
-                            && !u.Tenant.IsDeleted
-                        )
-                    )
-                    .FirstOrDefaultAsync(ct);
-
-                if (userActive != true)
-                {
-                    context.Fail(
-                        "User no longer exists, is inactive, or belongs to an inactive tenant"
-                    );
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            context.Fail("Request cancelled");
-        }
     }
 }

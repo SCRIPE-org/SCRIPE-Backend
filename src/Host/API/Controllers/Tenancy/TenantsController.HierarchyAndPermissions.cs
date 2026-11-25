@@ -238,7 +238,10 @@ public sealed partial class TenantsController
         [FromBody] UpdateTenantPermissionsRequest request
     )
     {
-        var command = new UpdateTenantPermissionsCommand(id, request.PermissionIds);
+        var command = new UpdateTenantPermissionsCommand(id, request.PermissionIds)
+        {
+            RowVersion = request.RowVersion,
+        };
         var result = await _mediator.Send(command);
 
         if (!result.IsSuccess)

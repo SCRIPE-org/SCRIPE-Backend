@@ -6,6 +6,7 @@ using Core.Domain.Enums;
 using Core.Domain.Events;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Infrastructure.Persistence;
@@ -55,6 +56,9 @@ public sealed class SignupReconciliationSweepJob : IAutoRegisteredJob
         var editionRepo = scope.ServiceProvider.GetRequiredService<IEditionRepository>();
         var featureCache = scope.ServiceProvider.GetRequiredService<IFeatureCache>();
         var publisher = scope.ServiceProvider.GetRequiredService<IPublisher>();
+        var subscriptionRepo = scope.ServiceProvider.GetService<ISubscriptionRepository>();
+        var overrideRepo = scope.ServiceProvider.GetService<IFeatureOverrideRepository>();
+        var featureRepo = scope.ServiceProvider.GetService<IFeatureRepository>();
 
         // IgnoreQueryFilters: this job runs in its own DI scope (CreateScope, no HttpContext),
         // so EntitlementsDbContext's tenant global filter would otherwise only match
@@ -169,35 +173,67 @@ public sealed class SignupReconciliationSweepJob : IAutoRegisteredJob
 
                     await db.SaveChangesAsync(ct);
 
-                    // Grant permissions — same event the webhook fires
-                    featureCache.InvalidateTenant(subscription.TenantId);
-                    var effectiveFeatures = new Dictionary<string, string>();
-                    var editionWithFeatures = await editionRepo.GetWithFeaturesAsync(
-                        subscription.EditionId,
-                        ct
-                    );
-                    if (editionWithFeatures?.Features != null)
+                    // Grant permissions — same unified effective feature builder as webhooks
+                    if (subscriptionRepo is not null)
                     {
-                        foreach (var ef in editionWithFeatures.Features)
-                        {
-                            if (!string.IsNullOrEmpty(ef.Feature?.Name))
-                                effectiveFeatures[ef.Feature.Name] = ef.Value;
-                        }
+                        featureCache.InvalidateTenant(subscription.TenantId);
+                        var snapshot =
+                            await EffectiveFeatureMapBuilder.BuildTenantEffectiveFeaturesAsync(
+                                subscription.TenantId,
+                                subscriptionRepo,
+                                editionRepo,
+                                overrideRepo,
+                                featureRepo,
+                                fallbackSubscription: subscription,
+                                ct: ct
+                            );
+                        await publisher.Publish(
+                            new DomainEventNotification<SubscriptionChangedEvent>(
+                                new SubscriptionChangedEvent(
+                                    TenantId: subscription.TenantId,
+                                    EditionId: snapshot.BaseEditionId ?? subscription.EditionId,
+                                    EditionName: snapshot.BaseEditionName,
+                                    EndDate: snapshot.BaseEndDate ?? subscription.EndDate,
+                                    EffectiveFeatures: snapshot.EffectiveFeatures,
+                                    SubscriptionStatus: isTrialing ? "Trialing" : "Active"
+                                )
+                            ),
+                            ct
+                        );
                     }
+                    else
+                    {
+                        featureCache.InvalidateTenant(subscription.TenantId);
+                        var editionWithFeatures = await editionRepo.GetWithFeaturesAsync(
+                            subscription.EditionId,
+                            ct
+                        );
+                        var allFeatures = featureRepo is not null
+                            ? await featureRepo.GetAllActiveAsync(ct)
+                            : null;
+                        var overrides = overrideRepo is not null
+                            ? await overrideRepo.GetByTenantAsync(subscription.TenantId, ct)
+                            : null;
+                        var effectiveFeatures = EffectiveFeatureMapBuilder.Build(
+                            editionWithFeatures,
+                            overrides,
+                            allFeatures: allFeatures
+                        );
 
-                    await publisher.Publish(
-                        new DomainEventNotification<SubscriptionChangedEvent>(
-                            new SubscriptionChangedEvent(
-                                TenantId: subscription.TenantId,
-                                EditionId: subscription.EditionId,
-                                EditionName: null,
-                                EndDate: subscription.EndDate,
-                                EffectiveFeatures: effectiveFeatures,
-                                SubscriptionStatus: isTrialing ? "Trialing" : "Active"
-                            )
-                        ),
-                        ct
-                    );
+                        await publisher.Publish(
+                            new DomainEventNotification<SubscriptionChangedEvent>(
+                                new SubscriptionChangedEvent(
+                                    TenantId: subscription.TenantId,
+                                    EditionId: subscription.EditionId,
+                                    EditionName: editionWithFeatures?.Name,
+                                    EndDate: subscription.EndDate,
+                                    EffectiveFeatures: effectiveFeatures,
+                                    SubscriptionStatus: isTrialing ? "Trialing" : "Active"
+                                )
+                            ),
+                            ct
+                        );
+                    }
 
                     await publisher.Publish(
                         new SignupCheckoutCompletedEvent(

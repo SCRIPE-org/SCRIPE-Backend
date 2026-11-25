@@ -739,13 +739,23 @@ public sealed class RoleWorkspaceEntryPolicyTests
             .GetPermissionIdsForTenantAsync(TenantA, Arg.Any<CancellationToken>())
             .Returns(new List<Guid>());
 
+        var assignUnitOfWork = Substitute.For<IIdentityUnitOfWork>();
+        assignUnitOfWork
+            .ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result<bool>>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result<bool>>>>()(CancellationToken.None)
+            );
+
         var assignHandler = new AssignPermissionsToRoleCommandHandler(
             roleRepo,
             permRepo,
             rolePermRepo,
             tenantPermRepo,
             enc,
-            Substitute.For<IIdentityUnitOfWork>(),
+            assignUnitOfWork,
             assignCaller,
             Substitute.For<IRoleAuditService>(),
             guardian,

@@ -2,34 +2,74 @@ using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Compliance;
 using Core.Application.Common;
 using Core.Application.Localization;
+using CoreSubjectType = Core.Application.Abstractions.Compliance.SubjectType;
 
 namespace Compliance.Application.Commands.Dsr;
 
 /// <summary>
 /// Executes the business operations for processing the <see cref="SubmitDsr"/> command.
-/// Integrates with atomic database tracking changes, and ID parameter decryption checks to validate rules, update records, and persist changes.
+/// Enforces tenant quota limits, cross-tenant subject ownership verification, and
+/// protected-administrator safeguards before persisting a Data Subject Request.
 /// </summary>
 public sealed class SubmitDsrCommandHandler(
     IDataSubjectRequestRepository dsrRepo,
     IRegulationProfileRepository regulationRepo,
     IComplianceUnitOfWork uow,
     IIdEncryptionService enc,
-    IFeatureChecker featureChecker
+    IFeatureChecker featureChecker,
+    IDsrSubjectOwnershipVerifier subjectOwnershipVerifier
 ) : IRequestHandler<SubmitDsrCommand, Result<string>>
 {
     public async Task<Result<string>> Handle(SubmitDsrCommand request, CancellationToken ct)
     {
-        // Per-tenant quota only applies when there IS a tenant: a platform/system principal (no
-        // TenantId -- only reachable here as a genuine platform-level caller, since the
-        // feature-check pipeline behavior rejects any other no-tenant caller) is submitting a
-        // GLOBAL DSR, not consuming any one tenant's quota, so Compliance.Dsr.MaxActivePerTenant
-        // doesn't apply to it at all -- mirrors CreateRetentionPolicyCommandHandler. Previously
-        // this coalesced the no-tenant case to a fake Guid.Empty "tenant" at the controller
-        // boundary and checked the quota against THAT, so every no-tenant caller platform-wide
-        // shared one fake quota bucket -- and with the default limit of 0, every global DSR
-        // submission was rejected outright.
+        if (request.TenantId == Guid.Empty)
+        {
+            return Result.Failure<string>(
+                Error.Forbidden(ErrorCodes.Forbidden, "Tenant context is required to submit a DSR.")
+            );
+        }
+
+        if (request.SubjectId == Guid.Empty)
+        {
+            return Result.Failure<string>(
+                Error.Validation(ErrorCodes.InvalidId, "A valid data subject ID is required.")
+            );
+        }
+
+        var ownership = await subjectOwnershipVerifier.VerifySubjectAsync(
+            request.SubjectId,
+            (CoreSubjectType)request.SubjectType,
+            ct
+        );
+
+        if (!ownership.Exists)
+        {
+            return Result.Failure<string>(Error.NotFound("Data subject not found."));
+        }
+
+        if (request.TenantId is { } scopedTenantId && ownership.HomeTenantId != scopedTenantId)
+        {
+            return Result.Failure<string>(Error.NotFound("Data subject not found."));
+        }
+
+        if (
+            ownership.IsProtectedAdmin
+            && request.RequestType is DsrRequestType.Erasure or DsrRequestType.Restriction
+        )
+        {
+            return Result.Failure<string>(
+                Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    "Protected administrators cannot be erased or restricted via DSR."
+                )
+            );
+        }
+
+        // Per-tenant quota only applies when there IS a tenant: a genuine platform-level caller
+        // (TenantId == null) submits a global DSR and is not subject to per-tenant quotas.
         if (request.TenantId is { } tenantId)
         {
             var limit = await featureChecker.GetLimitAsync(

@@ -81,6 +81,14 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
         if (_currentUser.Id is not Guid adminId || adminId == Guid.Empty)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
+        if (_currentUser.IsPersonalAccessToken)
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Personal Access Tokens cannot execute governance escalation or authority delegation actions."
+            );
+        }
+
         var p = request.Payload;
         if (p is null || string.IsNullOrWhiteSpace(p.ActionType))
             return Error.Validation(

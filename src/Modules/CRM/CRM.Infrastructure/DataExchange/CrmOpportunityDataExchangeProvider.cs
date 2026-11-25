@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.DataExchange;
+using CRM.Application.Abstractions;
 using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
 using CRM.Infrastructure.Persistence;
@@ -16,7 +17,9 @@ public sealed partial class CrmOpportunityDataExchangeProvider(
     CRMDbContext db,
     ICrmPipelineRepository pipelineRepository,
     ICrmPartyReadService partyReadService,
-    IFeatureChecker? featureChecker = null
+    IFeatureChecker? featureChecker = null,
+    ICurrentUser? currentUser = null,
+    ICrmRecordVisibilityPolicy? visibilityPolicy = null
 ) : IEntityDataExchangeProvider
 {
     public string EntityKey => "crm.opportunity";
@@ -102,7 +105,7 @@ public sealed partial class CrmOpportunityDataExchangeProvider(
                 DataExchangeColumnType.String,
                 MaxLength: 3,
                 SampleValueEn: "SAR",
-                Aliases: ["currency"]
+                Aliases: ["currency", "currencyCode"]
             ),
             new(
                 "ExpectedCloseDate",
@@ -110,7 +113,7 @@ public sealed partial class CrmOpportunityDataExchangeProvider(
                 "تاريخ الإغلاق المتوقع",
                 DataExchangeColumnType.Date,
                 SampleValueEn: "2026-12-15",
-                Aliases: ["target_close_date", "close_date"]
+                Aliases: ["target_close_date", "close_date", "targetCloseDate"]
             ),
             new(
                 "Rationale",
@@ -118,7 +121,7 @@ public sealed partial class CrmOpportunityDataExchangeProvider(
                 "الملخص التجاري",
                 DataExchangeColumnType.String,
                 MaxLength: 1000,
-                Aliases: ["notes", "description"]
+                Aliases: ["notes", "description", "directCreateRationale"]
             ),
             new(
                 "CompetitorName",

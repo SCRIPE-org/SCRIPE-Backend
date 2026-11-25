@@ -15,7 +15,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "View Blackouts",
                 NameAr: "عرض فترات الإغلاق",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "blackouts",
@@ -25,7 +26,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Create Blackout",
                 NameAr: "إنشاء فترة إغلاق",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "blackouts",
@@ -35,7 +37,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Update Blackout",
                 NameAr: "تعديل فترة إغلاق",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "blackouts",
@@ -45,7 +48,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Delete Blackout",
                 NameAr: "حذف فترة إغلاق",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "maintenance-blocks",
@@ -55,7 +59,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "View Maintenance Blocks",
                 NameAr: "عرض فترات الصيانة",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "maintenance-blocks",
@@ -65,7 +70,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Create Maintenance Block",
                 NameAr: "إنشاء فترة صيانة",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "maintenance-blocks",
@@ -75,7 +81,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Update Maintenance Block",
                 NameAr: "تعديل فترة صيانة",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "maintenance-blocks",
@@ -85,7 +92,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Delete Maintenance Block",
                 NameAr: "حذف فترة صيانة",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             // ── Booking Requests ──
             new(
@@ -96,7 +104,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "View Booking Requests",
                 NameAr: "عرض طلبات الحجز",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "booking-requests",
@@ -106,7 +115,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Create Booking Request",
                 NameAr: "إنشاء طلب حجز",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
         ];
 }

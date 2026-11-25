@@ -22,6 +22,7 @@ public class ComplianceUserDataAnonymizer(
         Guid subjectId,
         SubjectType subjectType,
         string anonymizedToken,
+        Guid? tenantId,
         CancellationToken ct = default
     )
     {
@@ -30,12 +31,13 @@ public class ComplianceUserDataAnonymizer(
 
         try
         {
-            // 1. Anonymize DataSubjectRequests
+            // 1. Anonymize DataSubjectRequests within verified tenant scope
             var dsrsUpdated = await context
                 .DataSubjectRequests.IgnoreQueryFilters()
                 .Where(d =>
                     d.SubjectId == subjectId
                     && d.SubjectType == domainSubjectType
+                    && (!tenantId.HasValue || d.TenantId == tenantId.Value)
                     && !d.SubjectEmail.StartsWith("ANONYMIZED-")
                 )
                 .ExecuteUpdateAsync(
@@ -47,12 +49,13 @@ public class ComplianceUserDataAnonymizer(
 
             fieldsAnonymized += dsrsUpdated * 2;
 
-            // 2. Anonymize ConsentRecords
+            // 2. Anonymize ConsentRecords within verified tenant scope
             var consentsUpdated = await context
                 .ConsentRecords.IgnoreQueryFilters()
                 .Where(c =>
                     c.SubjectId == subjectId
                     && c.SubjectType == domainSubjectType
+                    && (!tenantId.HasValue || c.TenantId == tenantId.Value)
                     && c.IpAddress != null
                     && !c.IpAddress.StartsWith("ANONYMIZED")
                 )

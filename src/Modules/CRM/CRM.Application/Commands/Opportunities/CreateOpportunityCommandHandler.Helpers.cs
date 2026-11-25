@@ -220,7 +220,9 @@ public sealed partial class CreateOpportunityCommandHandler
         {
             Title = request.Title.Trim(),
             request.EstimatedAmount,
-            CurrencyCode = request.CurrencyCode.Trim().ToUpperInvariant(),
+            CurrencyCode = string.IsNullOrWhiteSpace(request.CurrencyCode)
+                ? "SAR"
+                : request.CurrencyCode.Trim().ToUpperInvariant(),
             TargetStageKey = request.TargetStageKey?.Trim(),
             request.TargetCloseDate,
             DealKind = request.DealKind.ToString(),

@@ -132,7 +132,8 @@ public sealed class GetUserGroupByIdQueryHandler
             group.ModifiedAt,
             members,
             roles,
-            restrictions
+            restrictions,
+            group.RowVersion
         );
     }
 }

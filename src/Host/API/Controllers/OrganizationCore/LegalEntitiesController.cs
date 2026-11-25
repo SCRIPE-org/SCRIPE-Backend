@@ -20,6 +20,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("OrganizationCore")]
+[API.Filters.Resource("legal-entities")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class LegalEntitiesController : ControllerBase

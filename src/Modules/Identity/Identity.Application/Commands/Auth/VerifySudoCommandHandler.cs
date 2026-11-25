@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -16,14 +17,20 @@ public sealed class VerifySudoCommandHandler
 {
     private readonly ISudoService _sudoService;
     private readonly ICurrentUser _currentUser;
+    private readonly ILocalizer? _l;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="VerifySudoCommandHandler"/> class.
     /// </summary>
-    public VerifySudoCommandHandler(ISudoService sudoService, ICurrentUser currentUser)
+    public VerifySudoCommandHandler(
+        ISudoService sudoService,
+        ICurrentUser currentUser,
+        ILocalizer? localizer = null
+    )
     {
         _sudoService = sudoService;
         _currentUser = currentUser;
+        _l = localizer;
     }
 
     /// <summary>
@@ -38,7 +45,11 @@ public sealed class VerifySudoCommandHandler
         {
             return Error.Unauthorized(
                 ErrorCodes.NotAuthenticated,
-                "Administrator authentication is required."
+                IdentityLocalizationFallback.Get(
+                    _l,
+                    "sudo.adminAuthRequired",
+                    "Administrator authentication is required."
+                )
             );
         }
 

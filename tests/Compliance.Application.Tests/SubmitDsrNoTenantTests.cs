@@ -5,8 +5,11 @@ using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Compliance;
 using Core.Application.Common;
 using NSubstitute;
+using CoreSubjectType = Core.Application.Abstractions.Compliance.SubjectType;
+using SubjectType = Compliance.Domain.Enums.SubjectType;
 
 namespace Compliance.Application.Tests;
 
@@ -30,6 +33,8 @@ public sealed class SubmitDsrNoTenantTests
     private readonly IComplianceUnitOfWork _unitOfWork = Substitute.For<IComplianceUnitOfWork>();
     private readonly IIdEncryptionService _enc = Substitute.For<IIdEncryptionService>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
+    private readonly IDsrSubjectOwnershipVerifier _ownershipVerifier =
+        Substitute.For<IDsrSubjectOwnershipVerifier>();
     private readonly SubmitDsrCommandHandler _handler;
 
     public SubmitDsrNoTenantTests()
@@ -39,8 +44,16 @@ public sealed class SubmitDsrNoTenantTests
             _regulationRepo,
             _unitOfWork,
             _enc,
-            _featureChecker
+            _featureChecker,
+            _ownershipVerifier
         );
+        _ownershipVerifier
+            .VerifySubjectAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<CoreSubjectType>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(new DsrSubjectOwnershipResult(true, null, false));
         _regulationRepo
             .GetByCodeAsync("GDPR", Arg.Any<CancellationToken>())
             .Returns(
@@ -95,6 +108,13 @@ public sealed class SubmitDsrNoTenantTests
         // tenant's quota check still runs exactly as before (see SubmitDsrQuotaTests for the
         // reject-at-limit path).
         var tenantId = Guid.NewGuid();
+        _ownershipVerifier
+            .VerifySubjectAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<CoreSubjectType>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(new DsrSubjectOwnershipResult(true, tenantId, false));
         _featureChecker
             .GetLimitAsync(
                 tenantId,

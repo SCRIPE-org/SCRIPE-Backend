@@ -20,7 +20,7 @@ namespace API.Controllers.Plugins;
 [Route("plugin-api/v{version:apiVersion}/tokens")]
 [AllowAnonymous]
 [BelongsToModule("Plugins")]
-[EnableRateLimiting("per-user")]
+[EnableRateLimiting("Login")]
 public class PluginAuthController(ISender mediator, IIdEncryptionService idEncryption)
     : ControllerBase
 {

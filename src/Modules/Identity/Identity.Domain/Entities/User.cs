@@ -99,9 +99,9 @@ public class User : AggregateRoot<Guid>, IConcurrencyAwareEntity
     public Guid TenantId { get; set; }
 
     // 2FA Fields
-    /// <summary>Base32-encoded TOTP secret key.</summary>
+    /// <summary>Base32-encoded or encrypted (<c>$tfa1$</c>) TOTP secret key.</summary>
     [AuditRedacted]
-    [MaxLength(100)]
+    [MaxLength(512)]
     public string? TwoFactorSecret { get; set; }
 
     /// <summary>Whether two-factor authentication is enabled for this user.</summary>
@@ -137,6 +137,9 @@ public class User : AggregateRoot<Guid>, IConcurrencyAwareEntity
     /// </summary>
     public bool MustChangePassword { get; set; }
 
+    /// <summary>UTC timestamp of the last password change for expiry policy checks.</summary>
+    public DateTime? PasswordLastChanged { get; set; }
+
     /// <summary>SHA-256 hash of the one-time bulk account activation token.</summary>
     [AuditRedacted]
     [MaxLength(200)]
@@ -144,6 +147,9 @@ public class User : AggregateRoot<Guid>, IConcurrencyAwareEntity
 
     /// <summary>Expiry UTC timestamp for the account setup token.</summary>
     public DateTime? AccountSetupTokenExpiry { get; set; }
+
+    /// <summary>Number of failed validation attempts against the current setup token.</summary>
+    public int AccountSetupTokenFailedAttempts { get; set; }
 
     /// <summary>Navigation property to the owning tenant.</summary>
     public virtual Tenant Tenant { get; set; } = default!;
@@ -200,9 +206,7 @@ public class User : AggregateRoot<Guid>, IConcurrencyAwareEntity
         }
 
         var backupCodes = ValueObjects.BackupCodes.Deserialize(BackupCodesJson);
-        var inputHash = hashBackupCode(rawCode);
-
-        if (backupCodes.Consume(inputHash))
+        if (backupCodes.VerifyAndConsume(rawCode, hashBackupCode))
         {
             BackupCodesJson = backupCodes.Serialize();
             return true;
@@ -218,7 +222,7 @@ public class User : AggregateRoot<Guid>, IConcurrencyAwareEntity
         if (LastTwoFactorCodeUsedAt.HasValue)
         {
             var timeSinceLastUse = DateTime.UtcNow - LastTwoFactorCodeUsedAt.Value;
-            if (timeSinceLastUse.TotalSeconds < 60 && LastTwoFactorCodeUsed == hashedCode)
+            if (timeSinceLastUse.TotalSeconds < 180 && LastTwoFactorCodeUsed == hashedCode)
             {
                 return false; // Code was replayed within 60 seconds
             }
@@ -278,17 +282,11 @@ public class User : AggregateRoot<Guid>, IConcurrencyAwareEntity
     /// delete command actually performs.
     /// </param>
     public void RaiseDeletedEvent(bool wasSoftDeleted = true) =>
-        AddDomainEvent(
-            new Core.Domain.Events.EntityDeletedEvent("identity.user", Id, TenantId, wasSoftDeleted)
-        );
+        AddDomainEvent(new Core.Domain.Events.EntityDeletedEvent("identity.user", Id, TenantId, wasSoftDeleted));
 
-    /// <summary>
-    /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.
-    /// </summary>
+    /// <summary>Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.</summary>
     public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();
 
-    /// <summary>
-    /// Advances the optimistic concurrency token on mutation.
-    /// </summary>
+    /// <summary>Advances the optimistic concurrency token on mutation.</summary>
     public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 }

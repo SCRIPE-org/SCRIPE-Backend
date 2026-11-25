@@ -390,7 +390,8 @@ public sealed class OidcClientAndCallbackSecurityTests
             Substitute.For<IIdentityUnitOfWork>(),
             CreateIdEncryption(),
             cache,
-            CreateLocalizer()
+            CreateLocalizer(),
+            Substitute.For<ITenantDomainRepository>()
         );
 
         // 1. Unverified email must NOT auto-link.
@@ -585,7 +586,7 @@ public sealed class OidcClientAndCallbackSecurityTests
     {
         var cache = CreateCache();
         await cache.SetAsync(
-            "sso-login-selection:tok-1",
+            $"auth:ext-ws-select:{ExternalAuthTokenHash.Hash("tok-1")}",
             new SsoTempLoginData
             {
                 Email = "a@b.c",

@@ -26,9 +26,14 @@ public class CustomFieldValue : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>Id of the host record in its own module (no cross-module FK).</summary>
     public Guid OwnerEntityId { get; set; }
 
+    [AuditRedacted]
     public string? ValueText { get; set; } // Text, Select
+
+    [AuditRedacted]
     public decimal? ValueNumber { get; set; } // Number
     public bool? ValueBoolean { get; set; } // Boolean
+
+    [AuditRedacted]
     public DateTime? ValueDate { get; set; } // Date (residue) and DateTime, stored UTC
 
     /// <summary>Wave 3.1 Task 3 (ruling R6/R7). Both tables get these three columns, not just
@@ -36,8 +41,11 @@ public class CustomFieldValue : AuditableEntity<Guid>, ITenantAwareEntity
     /// (CustomFields:Cutover:Enabled is absent from all appsettings files), so this table
     /// remains the live read source everywhere. See EntityFieldValue's own doc comments on
     /// these same three columns for the full reasoning.</summary>
+    [AuditRedacted]
     public DateOnly? ValueDateOnly { get; set; } // Date (true calendar date)
     public string? ValueTimeZoneId { get; set; } // DateTime's IANA zone id, per value
+
+    [AuditRedacted]
     public string? ValueLongText { get; set; } // LongText, unbounded (CLOB on Oracle)
 
     /// <summary>Wave 3.3 Backend Task A (ruling R2). Same reasoning as EntityFieldValue's own

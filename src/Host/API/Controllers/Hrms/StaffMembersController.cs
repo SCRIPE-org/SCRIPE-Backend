@@ -19,6 +19,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Hrms")]
+[API.Filters.Resource("staff-members")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class StaffMembersController : ControllerBase

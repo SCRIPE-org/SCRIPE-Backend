@@ -119,9 +119,17 @@ public static class DependencyInjection
                 StringComparison.OrdinalIgnoreCase
             );
 
-        if (string.Equals(emailMode, "Dev", StringComparison.OrdinalIgnoreCase))
+        if (
+            string.Equals(emailMode, "Dev", StringComparison.OrdinalIgnoreCase)
+            && (
+                string.IsNullOrWhiteSpace(provider)
+                || provider.Equals("Resend", StringComparison.OrdinalIgnoreCase)
+                || provider.Equals("Smtp", StringComparison.OrdinalIgnoreCase)
+                || provider.Equals("Dev", StringComparison.OrdinalIgnoreCase)
+            )
+        )
         {
-            // Explicit Dev mode always uses DevEmailSender even when base config specifies Provider="Resend".
+            // Explicit Dev mode uses DevEmailSender when base config specifies a valid provider.
             provider = "Dev";
         }
         else if (string.IsNullOrWhiteSpace(provider))
@@ -180,12 +188,19 @@ public static class DependencyInjection
                 Communication.Infrastructure.Services.SmtpEmailSender
             >();
         }
-        else
+        else if (provider.Equals("Dev", StringComparison.OrdinalIgnoreCase) || isDevelopment)
         {
             services.AddScoped<
                 Core.Application.Abstractions.IEmailSender,
                 Communication.Infrastructure.Services.DevEmailSender
             >();
+        }
+        else
+        {
+            throw new InvalidOperationException(
+                $"Unsupported Email:Provider '{provider}' in non-Development environment. "
+                    + "Supported providers are 'Resend', 'Smtp', or 'Dev'."
+            );
         }
 
         // Register SMS service (Dev or Prod based on config)

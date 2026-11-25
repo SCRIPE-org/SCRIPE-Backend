@@ -1,4 +1,6 @@
+using Core.Domain.ReferenceData;
 using Identity.Domain.Entities;
+using Identity.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -9,6 +11,16 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// </summary>
 public static partial class RoleAndAdminSeeder
 {
+    private static bool IsScripeInternalEligiblePermission(Permission permission) =>
+        !permission.PlatformOnly
+        && !permission.Resource.StartsWith("System.", StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(permission.RequiredModule, "Plugins", StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(
+            permission.RequiredModule,
+            "Marketplace",
+            StringComparison.OrdinalIgnoreCase
+        );
+
     private static async Task SyncTenantSuperAdminRolesAsync(
         IdentityDbContext context,
         List<Permission> allPermissions,
@@ -24,13 +36,71 @@ public static partial class RoleAndAdminSeeder
         if (tenantSuperAdminRoles.Count == 0)
             return;
 
+        var tenantIds = tenantSuperAdminRoles.Select(r => r.TenantId!.Value).Distinct().ToList();
+        var tenantMetaById = await context
+            .Tenants.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(t => tenantIds.Contains(t.Id))
+            .Select(t => new
+            {
+                t.Id,
+                t.Code,
+                t.EditionName,
+                t.Kind,
+            })
+            .ToDictionaryAsync(t => t.Id, ct);
+
         var nonPlatformPermissions = allPermissions.Where(p => !p.PlatformOnly).ToList();
+        var scripeEligiblePermissions = allPermissions
+            .Where(IsScripeInternalEligiblePermission)
+            .ToList();
+        var scripeDisallowedIds = allPermissions
+            .Where(p => !IsScripeInternalEligiblePermission(p))
+            .Select(p => p.Id)
+            .ToHashSet();
 
         foreach (var role in tenantSuperAdminRoles)
         {
             var tenantId = role.TenantId!.Value;
+            var isInternalScripe =
+                tenantMetaById.TryGetValue(tenantId, out var meta)
+                && (
+                    meta.Kind == TenantKind.Internal
+                    || string.Equals(
+                        meta.Code,
+                        InternalTenantConstants.ScripeTenantCode,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    || string.Equals(
+                        meta.EditionName,
+                        InternalTenantConstants.ScripeInternalEditionName,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                );
 
-            // 1. Ensure tenant has permissions in TenantPermission pool
+            var targetPermissions = isInternalScripe
+                ? scripeEligiblePermissions
+                : nonPlatformPermissions;
+
+            // 1. Ensure tenant has permissions in TenantPermission pool (and prune disabled/PlatformOnly on SCRIPE internal)
+            if (isInternalScripe && scripeDisallowedIds.Count > 0)
+            {
+                var staleTenantPerms = await context
+                    .Set<TenantPermission>()
+                    .IgnoreQueryFilters()
+                    .Where(tp =>
+                        tp.TenantId == tenantId && scripeDisallowedIds.Contains(tp.PermissionId)
+                    )
+                    .ToListAsync(ct);
+
+                if (staleTenantPerms.Count > 0)
+                {
+                    context.Set<TenantPermission>().RemoveRange(staleTenantPerms);
+                    await context.SaveChangesAsync(ct);
+                    context.ChangeTracker.Clear();
+                }
+            }
+
             var existingTenantPermIds = await context
                 .Set<TenantPermission>()
                 .IgnoreQueryFilters()
@@ -39,7 +109,7 @@ public static partial class RoleAndAdminSeeder
                 .ToHashSetAsync(ct);
 
             var newTenantPerms = new List<TenantPermission>();
-            foreach (var perm in nonPlatformPermissions)
+            foreach (var perm in targetPermissions)
             {
                 if (!existingTenantPermIds.Contains(perm.Id))
                 {
@@ -75,8 +145,14 @@ public static partial class RoleAndAdminSeeder
             {
                 if (isInMemory)
                 {
-                    role.IsPermissionLocked = false;
-                    await context.SaveChangesAsync(ct);
+                    var trackedRole = await context
+                        .Roles.IgnoreQueryFilters()
+                        .FirstOrDefaultAsync(r => r.Id == role.Id, ct);
+                    if (trackedRole != null)
+                    {
+                        trackedRole.IsPermissionLocked = false;
+                        await context.SaveChangesAsync(ct);
+                    }
                 }
                 else
                 {
@@ -90,6 +166,24 @@ public static partial class RoleAndAdminSeeder
                 }
             }
 
+            if (isInternalScripe && scripeDisallowedIds.Count > 0)
+            {
+                var staleRolePerms = await context
+                    .Set<RolePermission>()
+                    .IgnoreQueryFilters()
+                    .Where(rp =>
+                        rp.RoleId == role.Id && scripeDisallowedIds.Contains(rp.PermissionId)
+                    )
+                    .ToListAsync(ct);
+
+                if (staleRolePerms.Count > 0)
+                {
+                    context.Set<RolePermission>().RemoveRange(staleRolePerms);
+                    await context.SaveChangesAsync(ct);
+                    context.ChangeTracker.Clear();
+                }
+            }
+
             var existingRolePermIds = await context
                 .Set<RolePermission>()
                 .IgnoreQueryFilters()
@@ -98,7 +192,7 @@ public static partial class RoleAndAdminSeeder
                 .ToHashSetAsync(ct);
 
             var newRolePerms = new List<RolePermission>();
-            foreach (var perm in nonPlatformPermissions)
+            foreach (var perm in targetPermissions)
             {
                 if (!existingRolePermIds.Contains(perm.Id))
                 {
@@ -136,8 +230,14 @@ public static partial class RoleAndAdminSeeder
             {
                 if (isInMemory)
                 {
-                    role.IsPermissionLocked = true;
-                    await context.SaveChangesAsync(ct);
+                    var trackedRole = await context
+                        .Roles.IgnoreQueryFilters()
+                        .FirstOrDefaultAsync(r => r.Id == role.Id, ct);
+                    if (trackedRole != null)
+                    {
+                        trackedRole.IsPermissionLocked = true;
+                        await context.SaveChangesAsync(ct);
+                    }
                 }
                 else
                 {

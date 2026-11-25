@@ -26,9 +26,9 @@ public class JwtOptions
     public string Audience { get; set; } = "SCRIPE";
 
     /// <summary>
-    /// Access token lifetime in minutes.
+    /// Access token lifetime in minutes (aligned with <c>Jwt:ExpiryMinutes</c> configuration).
     /// </summary>
-    public int ExpiryMinutes { get; set; } = 60;
+    public int ExpiryMinutes { get; set; } = 30;
 
     /// <summary>
     /// Refresh token lifetime in days.

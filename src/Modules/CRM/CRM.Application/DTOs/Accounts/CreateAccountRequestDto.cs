@@ -7,8 +7,8 @@ namespace CRM.Application.DTOs.Accounts;
 /// </summary>
 public sealed record CreateAccountRequestDto(
     string? PartyId = null,
-    string? CommercialTierCode = "Standard",
-    string? PreferredCurrencyCode = "EGP",
+    string? CommercialTierCode = null,
+    string? PreferredCurrencyCode = null,
     string? CommercialNotes = null,
     string? OwnerUserId = null,
     string? OwnerTeamId = null,

@@ -956,7 +956,199 @@ public sealed class CreateAdminCommandHandlerTests
         createdAdmin!.AdminUserGroups.Single().UserGroupId.Should().Be(groupId);
     }
 
-    private CreateAdminCommandHandler CreateHandler()
+    [Fact]
+    public async Task Handle_WhenSendSetupEmailTrue_ResolvesTenantUrlInScopeAndQueuesAccountSetupEmail()
+    {
+        var tenantId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
+        Admin? createdAdmin = null;
+        EmailMessage? queuedMessage = null;
+        var emailQueue = Substitute.For<IEmailQueue>();
+        emailQueue
+            .QueueEmailAsync(
+                Arg.Do<EmailMessage>(m => queuedMessage = m),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ValueTask.CompletedTask);
+
+        _idEncryption.TryDecrypt("role-token").Returns(roleId);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-admin");
+        _tenantRepository
+            .GetByIdAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Tenant
+                {
+                    Id = tenantId,
+                    Code = "AHLY",
+                    Name = "Al-Ahly SC",
+                    IsActive = true,
+                }
+            );
+        _roleRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new List<Role>
+                {
+                    new()
+                    {
+                        Id = roleId,
+                        Code = "MANAGER",
+                        NameEn = "Manager",
+                        NameAr = "Manager",
+                        TenantId = tenantId,
+                    },
+                }
+            );
+        _adminRepository
+            .UsernameExistsAsync("AHLY_coach", null, Arg.Any<CancellationToken>())
+            .Returns(false);
+        _adminRepository
+            .GetByEmailAsync("Invite@Ahly.Test", tenantId, Arg.Any<CancellationToken>())
+            .Returns((Admin?)null);
+        _quotaService
+            .CanCreateAdminAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        _adminRepository
+            .AddAsync(Arg.Do<Admin>(a => createdAdmin = a), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromResult(call.Arg<Admin>()));
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
+        _unitOfWork
+            .ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task<Result<string>>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(call =>
+                call.Arg<Func<CancellationToken, Task<Result<string>>>>()
+                    .Invoke(CancellationToken.None)
+            );
+        _urlResolver
+            .GetTenantUrlAsync(
+                tenantId,
+                "AHLY",
+                Arg.Is<string>(p => p.StartsWith("setup-account?token=", StringComparison.Ordinal)),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns("https://ahly.scripe.org/setup-account?token=resolved");
+
+        var handler = CreateHandler(emailQueue);
+        var result = await handler.Handle(
+            new CreateAdminCommand(
+                Username: "coach",
+                Password: null,
+                FirstName: "Marcel",
+                LastName: "Koller",
+                PhoneNumber: null,
+                Email: "  Invite@Ahly.Test  ",
+                Notes: null,
+                RoleIds: ["role-token"],
+                UserGroupIds: null,
+                TenantId: tenantId,
+                SendSetupEmail: true
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        createdAdmin.Should().NotBeNull();
+        createdAdmin!.Email.Should().Be("Invite@Ahly.Test");
+        createdAdmin.IsAccountActivated.Should().BeFalse();
+        createdAdmin.AccountSetupTokenHash.Should().NotBeNullOrWhiteSpace();
+        queuedMessage.Should().NotBeNull();
+        queuedMessage!.To.Should().Be("invite@ahly.test");
+        queuedMessage.TemplateName.Should().Be("AccountSetup");
+        queuedMessage.SenderRole.Should().Be(EmailSenderRole.Support);
+        queuedMessage.TemplateData!["SetupUrl"].Should().Be(
+            "https://ahly.scripe.org/setup-account?token=resolved"
+        );
+        queuedMessage.TemplateData["TenantName"].Should().Be("Al-Ahly SC");
+    }
+
+    [Fact]
+    public async Task ValidatorAndHandler_WhenSendSetupEmailTrueWithoutValidEmail_RejectsRequest()
+    {
+        var validator = new CreateAdminCommandValidator();
+        var missingEmailCmd = new CreateAdminCommand(
+            Username: "coach",
+            Password: null,
+            FirstName: "Test",
+            LastName: "Admin",
+            PhoneNumber: null,
+            Email: "   ",
+            Notes: null,
+            RoleIds: ["role-token"],
+            UserGroupIds: null,
+            SendSetupEmail: true
+        );
+
+        var validation = validator.Validate(missingEmailCmd);
+        validation.IsValid.Should().BeFalse();
+        validation.Errors.Should().Contain(e => e.PropertyName == nameof(CreateAdminCommand.Email));
+
+        var manualBlankEmail = validator.Validate(
+            missingEmailCmd with
+            {
+                SendSetupEmail = false,
+                Password = "P@ssw0rd!",
+                Email = null,
+            }
+        );
+        manualBlankEmail.IsValid.Should().BeTrue();
+
+        var handler = CreateHandler();
+        var handlerResult = await handler.Handle(missingEmailCmd, CancellationToken.None);
+        handlerResult.IsFailure.Should().BeTrue();
+        handlerResult.Error.Code.Should().Be(ErrorCodes.Required);
+    }
+
+    [Fact]
+    public async Task Handle_WhenTenantDoesNotExist_ReturnsNotFoundError()
+    {
+        var missingTenantId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
+        _idEncryption.TryDecrypt("role-token").Returns(roleId);
+        _roleRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new List<Role>
+                {
+                    new()
+                    {
+                        Id = roleId,
+                        Code = "MANAGER",
+                        NameEn = "Manager",
+                        NameAr = "Manager",
+                        TenantId = missingTenantId,
+                    },
+                }
+            );
+        _tenantRepository
+            .GetByIdAsync(missingTenantId, Arg.Any<CancellationToken>())
+            .Returns((Tenant?)null);
+
+        var handler = CreateHandler();
+        var result = await handler.Handle(
+            new CreateAdminCommand(
+                Username: "orphan",
+                Password: "P@ssw0rd!",
+                FirstName: "Orphan",
+                LastName: "Admin",
+                PhoneNumber: null,
+                Email: null,
+                Notes: null,
+                RoleIds: ["role-token"],
+                UserGroupIds: null,
+                TenantId: missingTenantId,
+                SendSetupEmail: false
+            ),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        result.Error.Type.Should().Be(ErrorType.NotFound);
+    }
+
+    private CreateAdminCommandHandler CreateHandler(IEmailQueue? emailQueue = null)
     {
         return new CreateAdminCommandHandler(
             _adminRepository,
@@ -967,6 +1159,7 @@ public sealed class CreateAdminCommandHandlerTests
             _idEncryption,
             _unitOfWork,
             _passwordValidator,
+            Substitute.For<IPasswordMutationService>(),
             _quotaService,
             _dataScopeService,
             _currentUser,
@@ -974,7 +1167,8 @@ public sealed class CreateAdminCommandHandlerTests
             _urlResolver,
             Microsoft.Extensions.Options.Options.Create(new TenancySettings()),
             _logger,
-            _localizer
+            _localizer,
+            emailQueue
         );
     }
 }

@@ -22,6 +22,7 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
     private readonly ILocalizer _l;
     private readonly ITenantGuardianService? _guardianService;
     private readonly IStaticNavigationCatalogInvalidator? _catalogInvalidator;
+    private readonly IVerifiedOriginEvaluator? _verifiedOriginEvaluator;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateTenantCommandHandler"/>.
@@ -35,6 +36,7 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
     /// <param name="localizer">Localized message provider.</param>
     /// <param name="guardianService">Optional guardian policy service protecting internal tenants.</param>
     /// <param name="catalogInvalidator">Optional static catalog invalidator for tenant activity/hierarchy caches.</param>
+    /// <param name="verifiedOriginEvaluator">Optional custom-domain origin evaluator evicted on tenant activity changes.</param>
     public UpdateTenantCommandHandler(
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
@@ -44,7 +46,8 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         ICurrentUser currentUser,
         ILocalizer localizer,
         ITenantGuardianService? guardianService = null,
-        IStaticNavigationCatalogInvalidator? catalogInvalidator = null
+        IStaticNavigationCatalogInvalidator? catalogInvalidator = null,
+        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -56,6 +59,7 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         _l = localizer;
         _guardianService = guardianService;
         _catalogInvalidator = catalogInvalidator;
+        _verifiedOriginEvaluator = verifiedOriginEvaluator;
     }
 
     /// <summary>
@@ -88,6 +92,19 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
+        // Validate Data Scope BEFORE RowVersion to prevent cross-tenant 409 existence oracles.
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "tenants.update",
+            ct
+        );
+        if (accessibleTenantIds != null)
+        {
+            if (!accessibleTenantIds.Contains(tenant.Id))
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+            }
+        }
+
         if (
             request.RowVersion is { Length: > 0 }
             && tenant.RowVersion is { Length: > 0 }
@@ -102,19 +119,6 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
                     ? "The tenant record was modified by another operation. Please refresh and retry."
                     : conflictMsg
             );
-        }
-
-        // Validate Data Scope
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "tenants.update",
-            ct
-        );
-        if (accessibleTenantIds != null)
-        {
-            if (!accessibleTenantIds.Contains(tenant.Id))
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
-            }
         }
 
         var isInternalTenant = tenant.IsInternal;
@@ -199,6 +203,10 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         if (wasActive != request.IsActive)
         {
             _catalogInvalidator?.InvalidateTenantActivity();
+            if (_verifiedOriginEvaluator is not null)
+            {
+                await _verifiedOriginEvaluator.EvictTenantDomainsAsync(tenant.Id, ct);
+            }
         }
 
         if (wasActive && !request.IsActive)

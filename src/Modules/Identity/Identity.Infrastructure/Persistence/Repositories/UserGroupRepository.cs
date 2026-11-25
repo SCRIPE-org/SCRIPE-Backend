@@ -134,15 +134,21 @@ public partial class UserGroupRepository : Repository<UserGroup, Guid>, IUserGro
     }
 
     /// <summary>
-    /// Retrieves all active user groups that contain the specified administrator.
+    /// Retrieves all active user groups that contain the specified administrator, including group
+    /// field-level restrictions for bulk self-evasion enforcement.
     /// </summary>
     public async Task<IReadOnlyList<UserGroup>> GetGroupsForAdminAsync(
         Guid adminId,
         CancellationToken ct = default
     )
     {
-        return await AsNoTracking()
-            .Where(g => g.AdminUserGroups.Any(aug => aug.AdminId == adminId))
+        return await AsNoTrackingIgnoreFilters()
+            .AsSplitQuery()
+            .Include(g => g.UserGroupRestrictions)
+            .Where(g =>
+                !g.IsDeleted
+                && g.AdminUserGroups.Any(aug => !aug.IsDeleted && aug.AdminId == adminId)
+            )
             .OrderBy(g => g.NameEn)
             .ToListAsync(ct);
     }

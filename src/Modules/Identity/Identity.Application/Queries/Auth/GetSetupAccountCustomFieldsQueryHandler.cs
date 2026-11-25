@@ -3,6 +3,8 @@ using System.Text;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Identity.Application.Services;
+using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Auth;
@@ -17,19 +19,23 @@ public sealed class GetSetupAccountCustomFieldsQueryHandler
 {
     private readonly IAdminRepository _adminRepository;
     private readonly ISetupAccountCustomFieldService _customFieldService;
+    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetSetupAccountCustomFieldsQueryHandler"/>.
     /// </summary>
     /// <param name="adminRepository">Repository for querying administrator entities.</param>
     /// <param name="customFieldService">Service for retrieving account setup custom field definitions.</param>
+    /// <param name="tenantRepository">Optional repository for checking tenant active/suspension state.</param>
     public GetSetupAccountCustomFieldsQueryHandler(
         IAdminRepository adminRepository,
-        ISetupAccountCustomFieldService customFieldService
+        ISetupAccountCustomFieldService customFieldService,
+        ITenantRepository? tenantRepository = null
     )
     {
         _adminRepository = adminRepository;
         _customFieldService = customFieldService;
+        _tenantRepository = tenantRepository;
     }
 
     /// <summary>
@@ -53,7 +59,18 @@ public sealed class GetSetupAccountCustomFieldsQueryHandler
         var tokenHash = HashToken(request.Token);
         var admin = await _adminRepository.GetBySetupTokenHashAsync(tokenHash, ct);
 
-        if (admin == null || admin.IsAccountActivated)
+        if (
+            admin == null
+            || admin.IsAccountActivated
+            || admin.IsDeleted
+            || !admin.IsActive
+            || admin.AccountSetupTokenFailedAttempts >= PasswordResetToken.MaxVerificationAttempts
+            || await AccountSetupSecurityHelper.IsTenantUnavailableAsync(
+                admin,
+                _tenantRepository,
+                ct
+            )
+        )
         {
             return Result.Success<IReadOnlyList<SetupCustomFieldDto>>(
                 Array.Empty<SetupCustomFieldDto>()

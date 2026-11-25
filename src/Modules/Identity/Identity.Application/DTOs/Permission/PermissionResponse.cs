@@ -14,5 +14,6 @@ public sealed record PermissionResponse(
     string? NameEn,
     string? NameAr,
     string? Category,
-    int DisplayOrder
+    int DisplayOrder,
+    bool PlatformOnly = false
 );

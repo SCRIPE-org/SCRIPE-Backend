@@ -20,6 +20,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("OrganizationCore")]
+[API.Filters.Resource("sites")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class SitesController : ControllerBase

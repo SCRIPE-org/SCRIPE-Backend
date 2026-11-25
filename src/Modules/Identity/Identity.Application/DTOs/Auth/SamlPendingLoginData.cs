@@ -45,4 +45,7 @@ public class SamlPendingLoginData
 
     /// <summary>Gets or sets a value indicating whether extended refresh-token persistence was requested.</summary>
     public bool StaySignedIn { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether mandatory MFA enrollment must complete before workspace access.</summary>
+    public bool RequireMfaEnrollment { get; set; }
 }

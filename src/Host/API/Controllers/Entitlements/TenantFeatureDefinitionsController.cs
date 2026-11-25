@@ -28,6 +28,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/tenant-feature-definitions")]
 [BelongsToModule("Entitlements")]
+[API.Filters.Resource("tenant_feature_definitions")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]

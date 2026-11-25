@@ -228,6 +228,7 @@ public sealed partial class DataExchangeOrchestrator
                 entityKeysToVerify.Add(sheet.EntityKey);
         }
 
+        var verifiedDescriptors = new List<(DataExchangeEntityDescriptor Descriptor, string ActionPermission)>();
         foreach (var entityKey in entityKeysToVerify)
         {
             var providerResult = ResolveProviderResult(entityKey);
@@ -267,6 +268,22 @@ public sealed partial class DataExchangeOrchestrator
                     Error.Forbidden(
                         "DataTransfer.Forbidden",
                         $"Missing entity permission '{actionPerm}'."
+                    )
+                );
+            }
+
+            verifiedDescriptors.Add((desc, actionPerm));
+        }
+
+        if (!_currentUser.IsSystemProtectedAdmin && RequiresOwnJobScope(verifiedDescriptors))
+        {
+            var creatorUserId = job.CreatedBy ?? TryParseSnapshotUserId(job.ActorSnapshotJson);
+            if (!creatorUserId.HasValue || creatorUserId.Value != (_currentUser.Id ?? Guid.Empty))
+            {
+                return Result.Failure<DataExchangeStreamFile>(
+                    Error.Forbidden(
+                        "DataTransfer.Forbidden",
+                        "Permission scope 'own' restricts artifact downloads to jobs you created."
                     )
                 );
             }
@@ -470,10 +487,11 @@ public sealed partial class DataExchangeOrchestrator
 
             var rawDesc = await providerResult.Value.GetDescriptorAsync(tenantId, ct);
             var permissionResource = ResolvePermissionResource(rawDesc);
-            var callerRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            var callerRestrictedRaw = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
                 permissionResource,
                 ct
             );
+            var callerRestricted = ExpandColumnAliases(callerRestrictedRaw, rawDesc.Columns);
             var callerAllowedCfKeys = (
                 await _customFieldBridge.GetCustomFieldColumnsAsync(
                     entityKey,
@@ -499,26 +517,48 @@ public sealed partial class DataExchangeOrchestrator
 
             if (callerRestricted.Count > 0)
             {
-                HashSet<string>? creatorRestricted = null;
+                HashSet<string>? creatorRestrictedRaw = null;
+                var normalizedTargetResource =
+                    Core.Application.Abstractions.PermissionResourceNormalizer.ExtractResource(
+                        permissionResource
+                    );
                 if (creatorSnapshot?.RestrictedFields is not null)
                 {
                     foreach (var kv in creatorSnapshot.RestrictedFields)
                     {
+                        var normalizedKey =
+                            Core.Application.Abstractions.PermissionResourceNormalizer.ExtractResource(
+                                kv.Key
+                            );
                         if (
                             string.Equals(
                                 kv.Key,
                                 permissionResource,
                                 StringComparison.OrdinalIgnoreCase
                             )
+                            || (
+                                !string.IsNullOrEmpty(normalizedTargetResource)
+                                && string.Equals(
+                                    normalizedKey,
+                                    normalizedTargetResource,
+                                    StringComparison.OrdinalIgnoreCase
+                                )
+                            )
                         )
                         {
-                            creatorRestricted = kv.Value.ToHashSet(
+                            creatorRestrictedRaw ??= new HashSet<string>(
                                 StringComparer.OrdinalIgnoreCase
                             );
-                            break;
+                            foreach (var f in kv.Value)
+                                creatorRestrictedRaw.Add(f);
                         }
                     }
                 }
+
+                var creatorRestricted =
+                    creatorRestrictedRaw is null
+                        ? null
+                        : ExpandColumnAliases(creatorRestrictedRaw, rawDesc.Columns);
 
                 if (artifactFields is not null)
                 {
@@ -567,20 +607,25 @@ public sealed partial class DataExchangeOrchestrator
                         }
                     }
 
-                    // Standard ImportOnly columns are never exported, so ignore restrictions scoped strictly to them
-                    var importOnlyCols = isRejected
-                        ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-                        : rawDesc
-                            .Columns.Where(c =>
+                    // Standard ImportOnly columns (and any aliases registered on them) are never exported,
+                    // so ignore restrictions scoped strictly to them.
+                    var importOnlyCols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    if (!isRejected)
+                    {
+                        foreach (
+                            var col in rawDesc.Columns.Where(c =>
                                 c.Direction == DataExchangeFieldDirection.ImportOnly
                             )
-                            .Select(c => c.Key)
-                            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                        )
+                        {
+                            AddColumnKeyAndAliases(col, importOnlyCols);
+                        }
+                    }
 
                     foreach (var restrictedKey in callerRestricted)
                     {
                         if (
-                            !importOnlyCols.Contains(restrictedKey)
+                            !HasRestrictedFieldMatch(importOnlyCols, restrictedKey)
                             && (
                                 creatorRestricted is null
                                 || !HasRestrictedFieldMatch(creatorRestricted, restrictedKey)
@@ -809,4 +854,76 @@ public sealed partial class DataExchangeOrchestrator
             EphemeralCredentials: null,
             ProcessedRows: job.ProcessedRows
         );
+
+    private bool RequiresOwnJobScope(
+        IReadOnlyList<(DataExchangeEntityDescriptor Descriptor, string ActionPermission)> verifiedDescriptors
+    )
+    {
+        var scopes = _currentUser.PermissionScopes;
+        if (scopes is null || scopes.Count == 0)
+            return false;
+
+        var candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "datatransfer.jobs",
+            "datatransfer.jobs.view",
+            "datatransfer",
+        };
+        foreach (var (desc, actionPerm) in verifiedDescriptors)
+        {
+            if (!string.IsNullOrWhiteSpace(desc.EntityKey))
+                candidates.Add(desc.EntityKey);
+            candidates.Add(ResolvePermissionResource(desc));
+            if (!string.IsNullOrWhiteSpace(desc.RequiredViewPermission))
+                candidates.Add(desc.RequiredViewPermission);
+            if (!string.IsNullOrWhiteSpace(actionPerm))
+                candidates.Add(actionPerm);
+        }
+
+        var normalizedCandidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var c in candidates)
+        {
+            normalizedCandidates.Add(c);
+            var norm = Core.Application.Abstractions.PermissionResourceNormalizer.ExtractResource(c);
+            if (!string.IsNullOrEmpty(norm))
+                normalizedCandidates.Add(norm);
+        }
+
+        foreach (var (key, value) in scopes)
+        {
+            if (!string.Equals(value, "own", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            var normalizedKey =
+                Core.Application.Abstractions.PermissionResourceNormalizer.ExtractResource(key);
+            if (
+                normalizedCandidates.Contains(key)
+                || (!string.IsNullOrEmpty(normalizedKey) && normalizedCandidates.Contains(normalizedKey))
+            )
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static Guid? TryParseSnapshotUserId(string? actorSnapshotJson)
+    {
+        if (string.IsNullOrWhiteSpace(actorSnapshotJson))
+            return null;
+
+        try
+        {
+            var snap = JsonSerializer.Deserialize<DataTransferActorSnapshot>(
+                actorSnapshotJson,
+                JsonOpts
+            );
+            return snap?.UserId is { } uid && uid != Guid.Empty ? uid : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 }

@@ -5,6 +5,7 @@ using Core.Application.Events;
 using Core.Domain.Events;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
@@ -40,6 +41,8 @@ public sealed class EditionRolloutJob : IAutoRegisteredJob
         var publisher = scope.ServiceProvider.GetRequiredService<IPublisher>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IEntitlementsUnitOfWork>();
         var tenantInfoResolver = scope.ServiceProvider.GetService<ITenantInfoResolver>();
+        var overrideRepo = scope.ServiceProvider.GetService<IFeatureOverrideRepository>();
+        var featureRepo = scope.ServiceProvider.GetService<IFeatureRepository>();
 
         var editions = await editionRepo.GetEditionsWithPendingVersionsAsync(ct);
 
@@ -96,6 +99,8 @@ public sealed class EditionRolloutJob : IAutoRegisteredJob
                         edition,
                         editionRepo,
                         subscriptionRepo,
+                        overrideRepo,
+                        featureRepo,
                         featureCache,
                         publisher,
                         tenantInfoResolver,
@@ -127,6 +132,8 @@ public sealed class EditionRolloutJob : IAutoRegisteredJob
         Edition edition,
         IEditionRepository editionRepo,
         ISubscriptionRepository subscriptionRepo,
+        IFeatureOverrideRepository? overrideRepo,
+        IFeatureRepository? featureRepo,
         IFeatureCache featureCache,
         IPublisher publisher,
         ITenantInfoResolver? tenantInfoResolver,
@@ -136,63 +143,18 @@ public sealed class EditionRolloutJob : IAutoRegisteredJob
         if (edition.IsInternal)
             return;
 
-        var activeSubscriptions = await subscriptionRepo.GetActiveSubscriptionsByEditionAsync(
-            edition.Id,
-            ct
+        var editionWithFeatures = await editionRepo.GetWithFeaturesAsync(edition.Id, ct) ?? edition;
+        await EffectiveFeatureMapBuilder.SyncEditionTenantsAsync(
+            editionWithFeatures,
+            subscriptionRepo,
+            editionRepo,
+            overrideRepo,
+            featureRepo,
+            featureCache,
+            publisher,
+            tenantInfoResolver,
+            assignedByAdminId: Guid.Empty,
+            ct: ct
         );
-
-        var internalIds =
-            tenantInfoResolver != null
-                ? await tenantInfoResolver.GetInternalTenantIdsAsync(ct)
-                : new HashSet<Guid>();
-
-        var commercialSubscriptions = activeSubscriptions
-            .Where(s => !internalIds.Contains(s.TenantId))
-            .ToList();
-
-        if (commercialSubscriptions.Count == 0)
-        {
-            _logger.LogInformation(
-                "No active commercial subscriptions for edition {EditionId}; skipping tenant sync",
-                edition.Id
-            );
-            return;
-        }
-
-        var editionWithFeatures = await editionRepo.GetWithFeaturesAsync(edition.Id, ct);
-        var effectiveFeatures = new Dictionary<string, string>();
-        if (editionWithFeatures != null)
-        {
-            foreach (var ef in editionWithFeatures.Features.Where(f => !f.IsDeleted))
-            {
-                if (!string.IsNullOrEmpty(ef.Feature?.Name))
-                    effectiveFeatures[ef.Feature.Name] = ef.Value;
-            }
-        }
-
-        foreach (var sub in commercialSubscriptions)
-        {
-            featureCache.InvalidateTenant(sub.TenantId);
-
-            await publisher.Publish(
-                new DomainEventNotification<SubscriptionChangedEvent>(
-                    new SubscriptionChangedEvent(
-                        TenantId: sub.TenantId,
-                        EditionId: edition.Id,
-                        EditionName: edition.Name,
-                        EndDate: sub.EndDate,
-                        EffectiveFeatures: effectiveFeatures,
-                        AssignedByAdminId: Guid.Empty,
-                        BundleExpansions: null
-                    )
-                ),
-                ct
-            );
-
-            _logger.LogInformation(
-                "Published SubscriptionChangedEvent for tenant {TenantId} after scheduled rollout",
-                sub.TenantId
-            );
-        }
     }
 }

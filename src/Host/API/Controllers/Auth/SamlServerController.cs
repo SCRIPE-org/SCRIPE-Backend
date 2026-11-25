@@ -35,7 +35,8 @@ namespace API.Controllers;
 public sealed partial class SamlServerController : ControllerBase
 {
     private const string OidcSessionScheme = "OidcSession";
-    private const string ResumeKeyPrefix = "saml-sso-resume:";
+    private const string ResumeKeyPrefix = "auth:saml-idp-resume:";
+    private const string ResumeUsedKeyPrefix = "auth:saml-idp-resume-used:";
     private static readonly TimeSpan ResumeLifetime = TimeSpan.FromMinutes(10);
 
     private readonly ISamlServerService _samlServerService;
@@ -89,11 +90,23 @@ public sealed partial class SamlServerController : ControllerBase
         }
         else if (!string.IsNullOrEmpty(resume) && !Request.Query.ContainsKey("SAMLRequest"))
         {
-            var key = ResumeKeyPrefix + resume;
+            if (string.IsNullOrWhiteSpace(resume))
+            {
+                return this.BadRequestError(
+                    "The SAML sign-in request expired. Please start again from the application."
+                );
+            }
+
+            var hash = Identity.Application.Abstractions.ExternalAuthTokenHash.Hash(resume.Trim());
+            var key = ResumeKeyPrefix + hash;
+            var usedKey = ResumeUsedKeyPrefix + hash;
             var pending = await _cache.GetAsync<SamlPendingSsoRequest>(key, ct);
+            var claimed =
+                pending is not null
+                && await _cache.TryAddAsync(usedKey, "1", ResumeLifetime, ct);
             await _cache.RemoveAsync(key, ct); // single use
 
-            if (pending is null)
+            if (pending is null || !claimed)
             {
                 return this.BadRequestError(
                     "The SAML sign-in request expired. Please start again from the application."

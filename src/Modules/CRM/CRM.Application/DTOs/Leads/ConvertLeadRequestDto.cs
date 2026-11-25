@@ -8,7 +8,7 @@ namespace CRM.Application.DTOs.Leads;
 public sealed record ConvertLeadRequestDto(
     string OpportunityTitle,
     decimal EstimatedAmount,
-    string CurrencyCode = "SAR",
+    string? CurrencyCode = null,
     string? TargetStageKey = null,
     DateTime? TargetCloseDate = null,
     DealKind DealKind = DealKind.NewBusiness,

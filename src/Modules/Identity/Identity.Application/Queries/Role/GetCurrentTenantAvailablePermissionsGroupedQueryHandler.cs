@@ -11,8 +11,8 @@ namespace Identity.Application.Queries.Role;
 /// <summary>
 /// Handler for GetCurrentTenantAvailablePermissionsGroupedQuery.
 /// Returns permissions grouped by Module → Category:
-/// - Super admin (TenantId == null): ALL permissions in catalog
-/// - Tenant admin: only the tenant's assigned permission pool
+/// - Tenantless host (<c>TenantId == null &amp;&amp; !IsMembershipContext</c>): full catalog
+/// - Tenant / drilled-in / membership context: tenant permission pool intersected with live enabled features, excluding <c>PlatformOnly</c>
 /// Used by the Role Detail page. Eliminates all client-side grouping.
 /// </summary>
 public sealed class GetCurrentTenantAvailablePermissionsGroupedQueryHandler
@@ -25,6 +25,8 @@ public sealed class GetCurrentTenantAvailablePermissionsGroupedQueryHandler
     private readonly ITenantPermissionRepository _tenantPermissionRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IMapper _mapper;
+    private readonly IFeatureChecker? _featureChecker;
+    private readonly IPermissionCatalogCache? _permissionCatalog;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetCurrentTenantAvailablePermissionsGroupedQueryHandler"/>.
@@ -33,17 +35,23 @@ public sealed class GetCurrentTenantAvailablePermissionsGroupedQueryHandler
     /// <param name="tenantPermissionRepository">Repository for querying tenant-scoped permission pools.</param>
     /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
+    /// <param name="featureChecker">Live tenant feature flag evaluator.</param>
+    /// <param name="permissionCatalog">In-memory permission definition catalog for multi-feature gates.</param>
     public GetCurrentTenantAvailablePermissionsGroupedQueryHandler(
         IPermissionRepository permissionRepository,
         ITenantPermissionRepository tenantPermissionRepository,
         ICurrentUser currentUser,
-        IMapper mapper
+        IMapper mapper,
+        IFeatureChecker? featureChecker = null,
+        IPermissionCatalogCache? permissionCatalog = null
     )
     {
         _permissionRepository = permissionRepository;
         _tenantPermissionRepository = tenantPermissionRepository;
         _currentUser = currentUser;
         _mapper = mapper;
+        _featureChecker = featureChecker;
+        _permissionCatalog = permissionCatalog;
     }
 
     /// <summary>
@@ -57,34 +65,35 @@ public sealed class GetCurrentTenantAvailablePermissionsGroupedQueryHandler
         CancellationToken ct
     )
     {
-        var tenantId = _currentUser.TenantId;
-
         var allPermissions = await _permissionRepository.GetAllAsync(ct);
 
-        IEnumerable<Identity.Domain.Entities.Permission> permissions;
-
-        if (tenantId == null)
+        IEnumerable<Identity.Domain.Entities.Permission> scopedCandidatePool;
+        if (!PermissionCatalogTenantScopeHelper.TryResolveTenantFilterContext(_currentUser, out var activeTenantId))
         {
-            // Super admin: full catalog MINUS tenant-scoped product modules.
-            // Permissions with RequiredFeature starting with "Modules." belong to
-            // product modules (CRM, HRMS, Accounting, etc.) that require tenant
-            // context. These should only appear in edition feature assignment and
-            // tenant-level permission dialogs — not in platform admin roles.
-            permissions = allPermissions.Where(p =>
-                string.IsNullOrEmpty(p.RequiredFeature)
-                || !p.RequiredFeature.StartsWith("Modules.", StringComparison.OrdinalIgnoreCase)
-            );
+            scopedCandidatePool = allPermissions;
+        }
+        else if (activeTenantId is null)
+        {
+            scopedCandidatePool = [];
         }
         else
         {
-            // Tenant admin: scoped to tenant's permission pool
             var permissionIds = await _tenantPermissionRepository.GetPermissionIdsForTenantAsync(
-                tenantId.Value,
+                activeTenantId.Value,
                 ct
             );
             var permissionIdSet = permissionIds.ToHashSet();
-            permissions = allPermissions.Where(p => permissionIdSet.Contains(p.Id));
+            scopedCandidatePool = allPermissions.Where(p => permissionIdSet.Contains(p.Id));
         }
+
+        IEnumerable<Identity.Domain.Entities.Permission> permissions =
+            await PermissionCatalogTenantScopeHelper.FilterCatalogForCallerAsync(
+                scopedCandidatePool,
+                _currentUser,
+                _featureChecker,
+                _permissionCatalog,
+                ct
+            );
 
         // Apply optional search filter
         if (!string.IsNullOrWhiteSpace(request.Search))

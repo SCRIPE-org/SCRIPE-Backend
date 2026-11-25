@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Account;
+using Identity.Application.Services;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Memory;
@@ -236,11 +237,7 @@ public sealed partial class UpdateAccountDossierCommandHandler
             );
         }
 
-        _cache?.Remove(
-            $"admin:principal:{request.AdminId}:{admin.TenantId?.ToString() ?? "platform"}"
-        );
-        if (admin.TenantId.HasValue)
-            _cache?.Remove($"admin:principal:{request.AdminId}:platform");
+        PrincipalResponseCacheHelper.InvalidateAdmin(_cache, request.AdminId);
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.ProfileUpdated,

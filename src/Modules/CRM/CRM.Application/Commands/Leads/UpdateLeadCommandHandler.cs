@@ -161,6 +161,14 @@ public sealed partial class UpdateLeadCommandHandler
             return Error.NotFound("NotFound", "Lead was not found.");
         }
 
+        if (
+            await CrmWriteFlsGuard.EnsureAllowedAsync(_restrictedFieldsResolver, _currentUser, request, ct)
+            is { } flsErr
+        )
+        {
+            return flsErr;
+        }
+
         if (request.TargetStatus is LeadStatus.Converted or LeadStatus.Disqualified)
         {
             return Error.Validation(

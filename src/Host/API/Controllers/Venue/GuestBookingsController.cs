@@ -4,6 +4,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
+using Core.Infrastructure.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
@@ -79,17 +80,13 @@ public sealed class GuestBookingsController : ControllerBase
             return this.ToIdempotentOkResult(result);
         }
 
+        var expiresAtUtc = new DateTimeOffset(
+            DateTime.SpecifyKind(result.Value.ExpiresAtUtc, DateTimeKind.Utc)
+        );
         Response.Cookies.Append(
             SessionCookieName,
             result.Value.GuestSessionToken,
-            new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = !_env.IsDevelopment(),
-                SameSite = SameSiteMode.Lax,
-                Path = "/",
-                Expires = result.Value.ExpiresAtUtc,
-            }
+            BuildGuestSessionCookieOptions(expiresAtUtc)
         );
 
         // Web session secrecy: credential is held exclusively in HttpOnly cookie, never in browser JS
@@ -178,21 +175,21 @@ public sealed class GuestBookingsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     public IActionResult Logout()
     {
-        if (Request.Cookies.ContainsKey(SessionCookieName))
-        {
-            Response.Cookies.Delete(
-                SessionCookieName,
-                new CookieOptions
-                {
-                    HttpOnly = true,
-                    Secure = !_env.IsDevelopment(),
-                    SameSite = SameSiteMode.Lax,
-                    Path = "/",
-                }
-            );
-        }
+        Response.Cookies.Delete(SessionCookieName, BuildGuestSessionCookieOptions());
 
         return Ok(new { success = true });
+    }
+
+    private CookieOptions BuildGuestSessionCookieOptions(DateTimeOffset? expires = null)
+    {
+        var options = AuthCookiePolicy.CreateHttpOnlyCookieOptions(
+            HttpContext,
+            _env.IsDevelopment(),
+            path: "/",
+            preserveHttpsSecureInDev: true
+        );
+        options.Expires = expires;
+        return options;
     }
 
     private string? ResolveSessionToken()

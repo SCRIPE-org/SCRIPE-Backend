@@ -59,15 +59,27 @@ public partial class SamlClientService
         return _tenantUrlResolver.GetPlatformUrl(string.Empty).TrimEnd('/');
     }
 
-    private (string EntityId, string AcsUrl) ResolveSpUrls(HttpRequest request, Guid providerId)
+    private Result<(string EntityId, string AcsUrl)> ResolveSpUrls(HttpRequest request, Guid providerId)
     {
         var acsPath = AcsRoutePrefix + _idEncryption.Encrypt(providerId);
         var configuredBase = _configuration[SpBaseUrlConfigKey]?.Trim().TrimEnd('/');
         if (!string.IsNullOrEmpty(configuredBase))
-            return (configuredBase, configuredBase + acsPath);
+            return Result.Success((configuredBase, configuredBase + acsPath));
+
+        if (!_allowRequestHostFallback)
+        {
+            return Result.Failure<(string EntityId, string AcsUrl)>(
+                Error.Problem(
+                    "Auth.SamlSpBaseUrlMissing",
+                    "SAML SP base URL (Saml:SpBaseUrl) must be configured outside Development/Testing."
+                )
+            );
+        }
 
         var host = request.Host.Value ?? string.Empty;
-        return ($"https://{host}", $"{request.Scheme}://{host}{acsPath}");
+        return Result.Success<(string EntityId, string AcsUrl)>(
+            ($"https://{host}", $"{request.Scheme}://{host}{acsPath}")
+        );
     }
 
     private Result<Saml2Configuration> BuildConfiguration(
@@ -105,12 +117,13 @@ public partial class SamlClientService
             );
         }
 
-        // Fail closed: an assertion can only be trusted when it is signed by a pinned, parseable IdP certificate.
+        // Fail closed: an assertion can only be trusted when it is signed by a pinned, parseable, currently valid IdP certificate.
         if (
             !SamlCertificateHelper.TryLoadPublicCertificate(
                 provider.SamlCertificate,
                 out var idpCertificate
             )
+            || idpCertificate is null
         )
         {
             return Result.Failure<Saml2Configuration>(
@@ -121,7 +134,25 @@ public partial class SamlClientService
             );
         }
 
-        var spUrls = ResolveSpUrls(request, provider.Id);
+        var nowUtc = DateTime.UtcNow;
+        if (
+            idpCertificate.NotBefore.ToUniversalTime() > nowUtc
+            || idpCertificate.NotAfter.ToUniversalTime() <= nowUtc
+        )
+        {
+            return Result.Failure<Saml2Configuration>(
+                Error.Validation(
+                    "saml_certificate_expired",
+                    "The SAML IdP signing certificate is expired or not yet valid."
+                )
+            );
+        }
+
+        var spUrlsResult = ResolveSpUrls(request, provider.Id);
+        if (spUrlsResult.IsFailure)
+            return Result.Failure<Saml2Configuration>(spUrlsResult.Error);
+
+        var spUrls = spUrlsResult.Value;
         var config = new Saml2Configuration
         {
             Issuer = spUrls.EntityId,

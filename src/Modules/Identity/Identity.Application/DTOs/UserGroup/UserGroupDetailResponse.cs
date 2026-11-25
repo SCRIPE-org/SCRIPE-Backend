@@ -17,5 +17,6 @@ public sealed record UserGroupDetailResponse(
     DateTime? ModifiedAt,
     IReadOnlyList<UserGroupMemberResponse> Members,
     IReadOnlyList<UserGroupRoleResponse> Roles,
-    IReadOnlyList<UserGroupRestrictionResponse> Restrictions
+    IReadOnlyList<UserGroupRestrictionResponse> Restrictions,
+    byte[]? RowVersion = null
 );

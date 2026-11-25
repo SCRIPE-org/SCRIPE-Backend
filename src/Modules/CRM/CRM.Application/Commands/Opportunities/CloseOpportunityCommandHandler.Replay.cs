@@ -100,7 +100,7 @@ public sealed partial class CloseOpportunityCommandHandler
                 closeNotes,
                 closedAtUtc,
                 callerUserId,
-                request.DealKind,
+                request.DealKind ?? opportunity.DealKind,
                 request.HqOutcomeKind,
                 targetExistingTenantId,
                 request.ApprovalEvidenceRef?.Trim()
@@ -248,7 +248,7 @@ public sealed partial class CloseOpportunityCommandHandler
         {
             request.OpportunityId,
             Outcome = request.Outcome.ToString(),
-            DealKind = request.DealKind.ToString(),
+            DealKind = request.DealKind?.ToString(),
             HqOutcomeKind = request.HqOutcomeKind?.ToString(),
             request.TargetExistingTenantId,
             LossReasonCode = request.LossReasonCode?.Trim(),

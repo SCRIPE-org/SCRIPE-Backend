@@ -41,6 +41,15 @@ public class FieldRestrictionEnforcementBehaviorTests
         public string RestrictableResource => "custom-fields";
     }
 
+    private sealed record AliasAndDeferredCommand(
+        [property: RestrictableFieldAlias("ExpectedCloseDate")] DateTime? CloseDate,
+        [property: DeferRestrictedWriteCheckToHandler] decimal? Amount,
+        [property: RestrictableFieldDictionary] Dictionary<string, string?>? CustomFields
+    ) : IRequest<Result<Guid>>, IHasRestrictableFields
+    {
+        public string RestrictableResource => "crm.opportunities";
+    }
+
     // ──────────────────────────────────────────────
     // Helpers
     // ──────────────────────────────────────────────
@@ -243,5 +252,90 @@ public class FieldRestrictionEnforcementBehaviorTests
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
         await next.DidNotReceive()();
+    }
+
+    // ──────────────────────────────────────────────
+    // Attribute semantics: Alias, Dictionary, and Deferred handler check
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public async Task Handle_RestrictableFieldAlias_MapsAliasNameAgainstRestrictedSet()
+    {
+        var resolver = BuildResolver("crm.opportunities", "ExpectedCloseDate");
+        var behavior = BuildBehavior<AliasAndDeferredCommand>(resolver);
+
+        var next = Substitute.For<RequestHandlerDelegate<Result<Guid>>>();
+
+        var result = await behavior.Handle(
+            new AliasAndDeferredCommand(
+                CloseDate: DateTime.UtcNow.AddDays(7),
+                Amount: null,
+                CustomFields: null
+            ),
+            next,
+            CancellationToken.None
+        );
+
+        var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
+        error.Type.Should().Be(ErrorType.Forbidden);
+        await next.DidNotReceive()();
+    }
+
+    [Fact]
+    public async Task Handle_RestrictableFieldDictionary_BlocksRestrictedKeysAndPermitsSafeKeys()
+    {
+        var resolver = BuildResolver("crm.opportunities", "SecretMargin");
+        var behavior = BuildBehavior<AliasAndDeferredCommand>(resolver);
+
+        var blockedNext = Substitute.For<RequestHandlerDelegate<Result<Guid>>>();
+        var blocked = await behavior.Handle(
+            new AliasAndDeferredCommand(
+                CloseDate: null,
+                Amount: null,
+                CustomFields: new Dictionary<string, string?> { ["secretMargin"] = "42%" }
+            ),
+            blockedNext,
+            CancellationToken.None
+        );
+
+        blocked.ShouldBeFailure(ErrorCodes.FieldRestricted).Type.Should().Be(ErrorType.Forbidden);
+        await blockedNext.DidNotReceive()();
+
+        var allowedId = Guid.NewGuid();
+        var allowedNext = Substitute.For<RequestHandlerDelegate<Result<Guid>>>();
+        allowedNext().Returns(Result.Success(allowedId));
+
+        var allowed = await behavior.Handle(
+            new AliasAndDeferredCommand(
+                CloseDate: null,
+                Amount: null,
+                CustomFields: new Dictionary<string, string?> { ["PublicRegion"] = "MENA" }
+            ),
+            allowedNext,
+            CancellationToken.None
+        );
+
+        allowed.ShouldBeSuccess().Should().Be(allowedId);
+        await allowedNext.Received(1)();
+    }
+
+    [Fact]
+    public async Task Handle_DeferRestrictedWriteCheckToHandler_PassesThroughToHandlerDiff()
+    {
+        var resolver = BuildResolver("crm.opportunities", "Amount");
+        var behavior = BuildBehavior<AliasAndDeferredCommand>(resolver);
+
+        var expectedId = Guid.NewGuid();
+        var next = Substitute.For<RequestHandlerDelegate<Result<Guid>>>();
+        next().Returns(Result.Success(expectedId));
+
+        var result = await behavior.Handle(
+            new AliasAndDeferredCommand(CloseDate: null, Amount: 0m, CustomFields: null),
+            next,
+            CancellationToken.None
+        );
+
+        result.ShouldBeSuccess().Should().Be(expectedId);
+        await next.Received(1)();
     }
 }

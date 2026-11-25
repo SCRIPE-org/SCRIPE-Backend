@@ -37,7 +37,7 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
         builder.Property(a => a.PasswordResetTokenExpiry).IsRequired(false);
 
         // 2FA Fields
-        builder.Property(a => a.TwoFactorSecret).HasMaxLength(100);
+        builder.Property(a => a.TwoFactorSecret).HasMaxLength(512);
         builder.Property(a => a.IsTwoFactorEnabled).HasDefaultValue(false);
         builder.Property(a => a.BackupCodesJson).HasMaxLength(2000);
         builder.Property(a => a.LastTwoFactorCodeUsed).HasMaxLength(100);
@@ -66,6 +66,7 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
         });
         // Index for token lookup during account activation
         builder.HasIndex(a => a.AccountSetupTokenHash);
+        builder.Property(a => a.AccountSetupTokenFailedAttempts).HasDefaultValue(0);
         // Index for magic-link token lookup
         builder.HasIndex(a => a.MagicLinkTokenHash);
         // Index for magic-link password-reset token lookup

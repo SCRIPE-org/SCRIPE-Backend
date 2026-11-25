@@ -11,22 +11,24 @@ public interface IUserDataRestrictor
     string ModuleName { get; }
 
     /// <summary>
-    /// Marks the subject's data as restricted — no profiling, analytics, or non-essential processing.
+    /// Marks the subject's data as restricted within the specified tenant scope — no profiling, analytics, or non-essential processing.
     /// Must be idempotent.
     /// </summary>
     Task<RestrictionResult> RestrictUserDataAsync(
         Guid subjectId,
         SubjectType subjectType,
+        Guid? tenantId,
         CancellationToken ct = default
     );
 
     /// <summary>
-    /// Removes the restriction flag — resumes normal processing.
+    /// Removes the restriction flag within the specified tenant scope — resumes normal processing.
     /// Must be idempotent.
     /// </summary>
     Task<RestrictionResult> UnrestrictUserDataAsync(
         Guid subjectId,
         SubjectType subjectType,
+        Guid? tenantId,
         CancellationToken ct = default
     );
 }

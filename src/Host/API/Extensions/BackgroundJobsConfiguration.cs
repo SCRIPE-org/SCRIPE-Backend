@@ -1,3 +1,4 @@
+// FILE-EXCEPTION: file length
 using System.Reflection;
 using Core.Infrastructure.BackgroundJobs;
 using CRM.Infrastructure.BackgroundJobs;
@@ -197,7 +198,7 @@ public static class BackgroundJobsConfiguration
         services.AddHangfireServer(options =>
         {
             options.WorkerCount = Environment.ProcessorCount * 2;
-            options.Queues = ["default", "emails", "critical"];
+            options.Queues = ["critical", "emails", "default"];
         });
     }
 

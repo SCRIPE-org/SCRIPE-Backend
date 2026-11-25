@@ -55,8 +55,8 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
             return await next();
         }
 
-        // The one fully-protected system admin bypasses everything
-        if (_currentUser.IsSystemProtectedAdmin)
+        // Platform-host system-protected admin bypasses tenant feature gates only outside tenant scope
+        if (!_currentUser.TenantId.HasValue && _currentUser.IsSystemProtectedAdmin)
         {
             return await next();
         }
@@ -69,13 +69,14 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
             return await next();
         }
 
-        // Authenticated Platform Admins (no tenant context) may run platform-level identity-provider
-        // management commands. PBAC (identity_providers.*) is still enforced at the controller.
+        // Authenticated Platform Admins (no home tenant and not operating under standing membership)
+        // may run platform-level identity-provider management commands even while X-Tenant-Context
+        // points to a target tenant. PBAC (identity_providers.*) is still enforced at the controller.
         if (
-            !_currentUser.TenantId.HasValue
+            !_currentUser.ClaimTenantId.HasValue
+            && !_currentUser.IsMembershipContext
             && _currentUser.IsAuthenticated
             && _currentUser.IsAdmin
-            && !_currentUser.ClaimTenantId.HasValue
             && IsPlatformLevelFeature(featureRequest.RequiredFeatureName)
         )
         {

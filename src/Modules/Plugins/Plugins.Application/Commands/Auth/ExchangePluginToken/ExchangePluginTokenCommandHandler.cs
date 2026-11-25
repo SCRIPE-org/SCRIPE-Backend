@@ -2,15 +2,17 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Plugins.Application.Abstractions;
+using Plugins.Domain.Enums;
 using Plugins.Domain.Interfaces;
 
 namespace Plugins.Application.Commands.Auth.ExchangePluginToken;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="ExchangePluginToken"/> command.
-/// Integrates with atomic database tracking changes to validate rules, update records, and persist changes.
+/// Exchanges a plugin API key for a short-lived signed plugin JWT after verifying API key
+/// validity, active installation state, owning tenant match, and tenant operational health.
 /// </summary>
 public sealed class ExchangePluginTokenCommandHandler
     : IRequestHandler<ExchangePluginTokenCommand, Result<TokenExchangeResult>>
@@ -18,18 +20,28 @@ public sealed class ExchangePluginTokenCommandHandler
     private readonly IPluginApiKeyRepository _apiKeyRepository;
     private readonly IPluginTokenService _pluginTokenService;
     private readonly IPluginsUnitOfWork _unitOfWork;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
+    private readonly IPluginInstallationRepository? _installationRepository;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="ExchangePluginTokenCommandHandler"/>.
+    /// </summary>
     public ExchangePluginTokenCommandHandler(
         IPluginApiKeyRepository apiKeyRepository,
         IPluginTokenService pluginTokenService,
-        IPluginsUnitOfWork unitOfWork
+        IPluginsUnitOfWork unitOfWork,
+        ITenantInfoResolver? tenantInfoResolver = null,
+        IPluginInstallationRepository? installationRepository = null
     )
     {
         _apiKeyRepository = apiKeyRepository;
         _pluginTokenService = pluginTokenService;
         _unitOfWork = unitOfWork;
+        _tenantInfoResolver = tenantInfoResolver;
+        _installationRepository = installationRepository;
     }
 
+    /// <inheritdoc />
     public async Task<Result<TokenExchangeResult>> Handle(
         ExchangePluginTokenCommand request,
         CancellationToken ct
@@ -41,23 +53,46 @@ public sealed class ExchangePluginTokenCommandHandler
             ct
         );
 
-        if (apiKey is null || !apiKey.IsActive)
+        if (apiKey is null || !apiKey.IsActive || apiKey.IsDeleted)
             return Error.Unauthorized("Invalid or expired plugin API key.");
 
         if (apiKey.ExpiresAt.HasValue && apiKey.ExpiresAt < DateTime.UtcNow)
             return Error.Unauthorized("Plugin API key has expired.");
 
-        // Update last-used timestamp and persist the change
+        var installation =
+            apiKey.PluginInstallation
+            ?? (
+                _installationRepository is not null
+                    ? await _installationRepository.GetByIdAsync(apiKey.PluginInstallationId, ct)
+                    : null
+            );
+
+        if (
+            installation is null
+            || installation.IsDeleted
+            || installation.Status != InstallationStatus.Active
+            || installation.TenantId != apiKey.TenantId
+        )
+        {
+            return Error.Unauthorized("Plugin installation is inactive or invalid.");
+        }
+
+        if (_tenantInfoResolver is not null)
+        {
+            var tenant = await _tenantInfoResolver.GetByIdAsync(apiKey.TenantId, ct);
+            if (tenant is null || tenant.IsDeleted || !tenant.IsActive || tenant.IsSuspended)
+            {
+                return Error.Unauthorized("Tenant is inactive or suspended.");
+            }
+        }
+
         apiKey.LastUsedAt = DateTime.UtcNow;
         await _unitOfWork.SaveChangesAsync(ct);
-
-        // Generate a real signed JWT with plugin-scoped claims.
-        var pluginDefinitionId = apiKey.PluginInstallation?.PluginDefinitionId ?? Guid.Empty;
 
         var accessToken = _pluginTokenService.GeneratePluginToken(
             installationId: apiKey.PluginInstallationId,
             tenantId: apiKey.TenantId,
-            pluginDefinitionId: pluginDefinitionId
+            pluginDefinitionId: installation.PluginDefinitionId
         );
 
         return new TokenExchangeResult(

@@ -30,8 +30,10 @@ public sealed partial class SelfServiceSignupController
     {
         var result = await _mediator.Send(new SendSignupOtpCommand(body.Email), ct);
 
-        // Always 200 — enumeration-safe
-        return result.IsSuccess ? this.ToIdempotentOkResult(result) : Ok(result.Value);
+        // Always 200 — enumeration-safe (avoid reading result.Value when result.IsFailure)
+        return result.IsSuccess
+            ? this.ToIdempotentOkResult(result)
+            : Ok(new OtpSendResponse(true, null, null));
     }
 
     /// <summary>
@@ -56,6 +58,7 @@ public sealed partial class SelfServiceSignupController
     /// </summary>
     [HttpGet("check-subdomain")]
     [AllowAnonymous]
+    [EnableRateLimiting("read-api")]
     [ProducesResponseType(typeof(SubdomainCheckResult), StatusCodes.Status200OK)]
     public async Task<IActionResult> CheckSubdomain(
         [FromQuery] string subdomain,

@@ -92,6 +92,9 @@ public partial class Admin : AggregateRoot<Guid>, IConcurrencyAwareEntity
     /// <summary>Expiry timestamp for the account setup token.</summary>
     public DateTime? AccountSetupTokenExpiry { get; set; }
 
+    /// <summary>Number of failed validation attempts against the current setup token.</summary>
+    public int AccountSetupTokenFailedAttempts { get; set; }
+
     /// <summary>SHA-256 hash of the one-time magic link authentication token.</summary>
     [AuditRedacted]
     [MaxLength(64)]
@@ -131,9 +134,9 @@ public partial class Admin : AggregateRoot<Guid>, IConcurrencyAwareEntity
     /// <summary>Indicates whether two-factor authentication (TOTP) is enforced for this account.</summary>
     public bool IsTwoFactorEnabled { get; set; }
 
-    /// <summary>Base32 encoded secret key used for TOTP code generation.</summary>
+    /// <summary>Base32 encoded or encrypted (<c>$tfa1$</c>) secret key used for TOTP code generation.</summary>
     [AuditRedacted]
-    [MaxLength(100)]
+    [MaxLength(512)]
     public string? TwoFactorSecret { get; set; }
 
     /// <summary>JSON-serialized list of hashed one-time backup recovery codes.</summary>

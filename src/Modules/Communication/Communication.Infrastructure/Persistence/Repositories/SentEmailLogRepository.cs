@@ -130,6 +130,7 @@ public sealed class SentEmailLogRepository
             .Where(log =>
                 !log.IsDeleted
                 && log.Status == EmailDeliveryStatus.Failed
+                && log.SenderRole != EmailSenderRole.Auth
                 && log.RetryCount < 3
                 && (
                     EF.Property<DateTime?>(log, "RetryClaimedAt") == null
@@ -175,6 +176,7 @@ public sealed class SentEmailLogRepository
                 log.Id == emailId
                 && !log.IsDeleted
                 && log.Status == EmailDeliveryStatus.Failed
+                && log.SenderRole != EmailSenderRole.Auth
                 && log.RetryCount == expectedRetryCount
                 && log.RetryCount < 3
                 && (

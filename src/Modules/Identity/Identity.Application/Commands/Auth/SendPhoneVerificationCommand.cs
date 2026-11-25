@@ -9,7 +9,11 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Command payload record used to send a phone verification OTP.
 /// </summary>
-public sealed record SendPhoneVerificationCommand(string PhoneNumber)
+public sealed record SendPhoneVerificationCommand(
+    string PhoneNumber,
+    string? TenantId = null,
+    string? TenantCode = null
+)
     : ICommand<OtpSendResponse>,
         IInvalidatesCache,
         IIdempotentCommand

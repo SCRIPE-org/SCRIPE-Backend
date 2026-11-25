@@ -62,34 +62,37 @@ public sealed class DnsVerificationService : IDnsVerificationService
             verificationToken,
             ct
         );
-        if (txtSuccess)
-        {
-            _logger.LogInformation(
-                "DNS TXT ownership verification succeeded for domain {Domain}. Token matched.",
-                normalizedDomain
-            );
-            return new DnsVerificationResult(true, true, false, txtResolved, null);
-        }
 
+        // Advisory CNAME check for routing diagnostics only. Because the shared CNAME target
+        // (e.g. admin.scripe.org) is identical across tenants, CNAME alone MUST NEVER prove
+        // domain ownership (prevents dangling-CNAME custom domain hijacking).
         var (cnameSuccess, cnameResolved) = await QueryCnameRecordAsync(
             normalizedDomain,
             cnameTarget,
             ct
         );
-        if (cnameSuccess)
+
+        if (txtSuccess)
         {
             _logger.LogInformation(
-                "DNS CNAME routing verification succeeded for domain {Domain}. Target matched: {Target}",
+                "DNS TXT ownership verification succeeded for domain {Domain}. CNAME routing matched: {CnameMatched}",
                 normalizedDomain,
-                cnameTarget
+                cnameSuccess
             );
-            return new DnsVerificationResult(true, false, true, cnameResolved, null);
+            return new DnsVerificationResult(
+                IsVerified: true,
+                TxtRecordFound: true,
+                CnameRecordFound: cnameSuccess,
+                ResolvedValue: txtResolved,
+                FailureReason: null
+            );
         }
 
         _logger.LogWarning(
-            "DNS verification failed for domain {Domain}. TXT at {TxtHost} not matched. CNAME not matched. Found: {TxtFound} / {CnameFound}",
+            "DNS TXT ownership verification failed for domain {Domain}. TXT at {TxtHost} not matched (CNAME matched: {CnameMatched}). Found: {TxtFound} / {CnameFound}",
             normalizedDomain,
             expectedTxtHost,
+            cnameSuccess,
             txtResolved ?? "none",
             cnameResolved ?? "none"
         );
@@ -97,9 +100,9 @@ public sealed class DnsVerificationService : IDnsVerificationService
         return new DnsVerificationResult(
             IsVerified: false,
             TxtRecordFound: false,
-            CnameRecordFound: false,
+            CnameRecordFound: cnameSuccess,
             ResolvedValue: txtResolved ?? cnameResolved,
-            FailureReason: $"Required DNS records not found for {normalizedDomain}. Add TXT record '{expectedTxtHost}' or CNAME pointing to '{cnameTarget}'."
+            FailureReason: $"Required DNS TXT ownership record not matched for {normalizedDomain}. Add exact TXT record '{expectedTxtHost}' with your tenant verification token."
         );
     }
 
@@ -112,6 +115,7 @@ public sealed class DnsVerificationService : IDnsVerificationService
         if (string.IsNullOrWhiteSpace(expectedToken))
             return (false, null);
 
+        var trimmedExpected = expectedToken.Trim();
         var response = await QueryDohAsync(host, "TXT", ct);
         if (response?.Answer is null || response.Answer.Count == 0)
             return (false, null);
@@ -120,14 +124,34 @@ public sealed class DnsVerificationService : IDnsVerificationService
         {
             if (record.Type == 16 && !string.IsNullOrWhiteSpace(record.Data))
             {
-                var cleanData = record.Data.Trim('"', ' ', '\\');
-                if (cleanData.Contains(expectedToken.Trim(), StringComparison.OrdinalIgnoreCase))
+                var cleanData = NormalizeTxtRecordData(record.Data);
+                if (string.Equals(cleanData, trimmedExpected, StringComparison.Ordinal))
                     return (true, cleanData);
             }
         }
 
-        var firstTxt = response.Answer.FirstOrDefault(a => a.Type == 16)?.Data?.Trim('"', ' ');
+        var firstTxt = response
+            .Answer.FirstOrDefault(a => a.Type == 16)
+            ?.Data is { } raw
+            ? NormalizeTxtRecordData(raw)
+            : null;
         return (false, firstTxt);
+    }
+
+    /// <summary>
+    /// Normalizes DoH TXT wire data by joining RFC 1035 multi-chunk quoted segments
+    /// (e.g. <c>"part1" "part2"</c>) and trimming enclosing quotes/whitespace.
+    /// </summary>
+    private static string NormalizeTxtRecordData(string rawData)
+    {
+        var trimmed = rawData.Trim();
+        if (trimmed.StartsWith('"') && trimmed.EndsWith('"') && trimmed.Length >= 2)
+        {
+            // Concatenate adjacent quoted chunks ("a" "b" -> ab) used by DNS TXT responses.
+            return trimmed[1..^1].Replace("\" \"", string.Empty, StringComparison.Ordinal).Trim();
+        }
+
+        return trimmed.Trim('"', ' ');
     }
 
     private async Task<(bool Matched, string? Value)> QueryCnameRecordAsync(

@@ -8,7 +8,7 @@ namespace CRM.Application.DTOs.Opportunities;
 public sealed record CreateOpportunityRequestDto(
     string Title,
     decimal EstimatedAmount,
-    string CurrencyCode = "SAR",
+    string? CurrencyCode = null,
     string? TargetStageKey = null,
     DateTime? TargetCloseDate = null,
     DealKind DealKind = DealKind.NewBusiness,

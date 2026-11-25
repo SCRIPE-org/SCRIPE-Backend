@@ -36,6 +36,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/custom-fields/visibility-rules")]
 [BelongsToModule("CustomFields")]
+[API.Filters.Resource("custom-field-visibility-rules")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]

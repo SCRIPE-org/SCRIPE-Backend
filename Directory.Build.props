@@ -6,6 +6,8 @@
     <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
     <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
     <CodePage>65001</CodePage>
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
     <NoWarn>$(NoWarn);8631;NU1008</NoWarn>
   </PropertyGroup>
   <ItemGroup>

@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Configuration;
@@ -16,6 +17,7 @@ public sealed class GetCurrentTenantBrandingQueryHandler
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ICustomizationRepository _customizationRepository;
+    private readonly ISecurityPolicyService _securityPolicyService;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IConfiguration _configuration;
     private readonly ICurrentUser _currentUser;
@@ -23,14 +25,10 @@ public sealed class GetCurrentTenantBrandingQueryHandler
     /// <summary>
     /// Initializes a new instance of <see cref="GetCurrentTenantBrandingQueryHandler"/>.
     /// </summary>
-    /// <param name="tenantRepository">Repository for querying tenant aggregates and hierarchy relationships.</param>
-    /// <param name="customizationRepository">Repository for querying tenant and system customization settings.</param>
-    /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
-    /// <param name="configuration">Application configuration provider.</param>
-    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     public GetCurrentTenantBrandingQueryHandler(
         ITenantRepository tenantRepository,
         ICustomizationRepository customizationRepository,
+        ISecurityPolicyService securityPolicyService,
         IIdEncryptionService idEncryption,
         IConfiguration configuration,
         ICurrentUser currentUser
@@ -38,6 +36,7 @@ public sealed class GetCurrentTenantBrandingQueryHandler
     {
         _tenantRepository = tenantRepository;
         _customizationRepository = customizationRepository;
+        _securityPolicyService = securityPolicyService;
         _idEncryption = idEncryption;
         _configuration = configuration;
         _currentUser = currentUser;
@@ -59,6 +58,7 @@ public sealed class GetCurrentTenantBrandingQueryHandler
         {
             // System admin — return system branding defaults
             var sysSettings = await _customizationRepository.GetSystemSettingsAsync(ct);
+            var systemPolicy = await _securityPolicyService.GetPasswordPolicyAsync(null, ct);
             return Result<PublicTenantBrandingDto>.Success(
                 new PublicTenantBrandingDto(
                     TenantId: null,
@@ -81,7 +81,8 @@ public sealed class GetCurrentTenantBrandingQueryHandler
                     PrivacyPolicyUrl: sysSettings?.DefaultPrivacyPolicyUrl,
                     DraftBrandingJson: sysSettings?.DraftBrandingJson,
                     SettingsVersion: sysSettings?.SettingsVersion ?? 0,
-                    Mode: "system"
+                    Mode: "system",
+                    PasswordPolicy: systemPolicy
                 )
             );
         }
@@ -90,7 +91,13 @@ public sealed class GetCurrentTenantBrandingQueryHandler
         if (tenant == null)
             return Error.NotFound(ErrorCodes.NotFound, "Tenant not found");
 
-        var settings = tenant.Settings;
+        var settings =
+            tenant.Settings
+            ?? await _securityPolicyService.GetEffectiveTenantSettingsAsync(tenantId.Value, ct);
+        var passwordPolicy = await _securityPolicyService.GetPasswordPolicyAsync(
+            tenantId.Value,
+            ct
+        );
         return Result<PublicTenantBrandingDto>.Success(
             new PublicTenantBrandingDto(
                 TenantId: _idEncryption.Encrypt(tenant.Id),
@@ -124,7 +131,8 @@ public sealed class GetCurrentTenantBrandingQueryHandler
                 IsSafeMode: settings?.IsSafeMode ?? false,
                 DraftBrandingJson: settings?.DraftBrandingJson,
                 SettingsVersion: settings?.SettingsVersion ?? 0,
-                Mode: "my"
+                Mode: "my",
+                PasswordPolicy: passwordPolicy
             )
         );
     }

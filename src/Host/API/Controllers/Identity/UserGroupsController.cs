@@ -21,6 +21,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [AdminOnly]
 [BelongsToModule("Identity")]
+[API.Filters.Resource("user_groups")]
 [EnableRateLimiting("per-user")]
 public sealed partial class UserGroupsController : ControllerBase
 {
@@ -212,7 +213,10 @@ public sealed partial class UserGroupsController : ControllerBase
             request.DescriptionAr,
             request.RoleIds,
             request.IsActive
-        );
+        )
+        {
+            RowVersion = request.RowVersion,
+        };
 
         var result = await _mediator.Send(command);
 

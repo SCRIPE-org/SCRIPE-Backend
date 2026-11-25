@@ -20,5 +20,7 @@ public sealed record RoleListItemResponse(
     IReadOnlyList<string> GroupNamesEn,
     IReadOnlyList<string> GroupNamesAr,
     string? DefaultLandingTarget = null,
-    bool IsLandingEnforced = false
+    bool IsLandingEnforced = false,
+    bool IsTenantSuperAdmin = false,
+    bool IsPermissionLocked = false
 );

@@ -10,6 +10,7 @@ using Identity.Application.DTOs.Auth;
 using Identity.Application.Queries.Signup;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -78,6 +79,7 @@ public sealed partial class SelfServiceSignupController : ControllerBase
     /// </summary>
     [HttpGet("pricing-context")]
     [AllowAnonymous]
+    [EnableRateLimiting("read-api")]
     [ProducesResponseType(typeof(PricingContextResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPricingContext(CancellationToken ct)
     {
@@ -98,6 +100,7 @@ public sealed partial class SelfServiceSignupController : ControllerBase
     /// </summary>
     [HttpGet("categories")]
     [AllowAnonymous]
+    [EnableRateLimiting("read-api")]
     [ProducesResponseType(typeof(IReadOnlyList<PublicCategoryDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetCategories(
         [FromQuery] string? currency = null,
@@ -126,6 +129,7 @@ public sealed partial class SelfServiceSignupController : ControllerBase
     /// </summary>
     [HttpGet("editions")]
     [AllowAnonymous]
+    [EnableRateLimiting("read-api")]
     [ProducesResponseType(typeof(IReadOnlyList<PublicEditionDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetEditions(
         [FromQuery] string? categoryId = null,
@@ -169,6 +173,7 @@ public sealed partial class SelfServiceSignupController : ControllerBase
     /// </summary>
     [HttpGet("recommendation")]
     [AllowAnonymous]
+    [EnableRateLimiting("read-api")]
     [ProducesResponseType(typeof(SignupRecommendationResult), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetRecommendation(
         [FromQuery] string? vertical = null,

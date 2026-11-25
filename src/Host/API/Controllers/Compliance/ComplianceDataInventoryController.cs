@@ -23,6 +23,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/compliance/data-inventory")]
 [BelongsToModule("Compliance")]
+[API.Filters.Resource("compliance_data_inventory")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]

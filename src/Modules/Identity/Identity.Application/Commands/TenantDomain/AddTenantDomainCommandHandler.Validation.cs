@@ -38,20 +38,14 @@ public sealed partial class AddTenantDomainCommandHandler
         if (!Identity.Domain.Entities.TenantDomain.IsValidDomain(domain))
             return Error.Validation(ErrorCodes.ValidationFailed, _l["domain.invalidFormat"]);
 
-        // Platform domain guard: custom domains cannot be or end with the platform domain
-        var platformDomain = _tenancySettings.PlatformDomain?.Trim().ToLowerInvariant();
-        if (!string.IsNullOrWhiteSpace(platformDomain))
+        // Platform and infrastructure host guard: reject platform domain, its subdomains,
+        // CNAME target, and configured IdP/SAML/central-auth hostnames.
+        if (IsReservedPlatformOrAuthHost(domain))
         {
-            if (
-                domain.Equals(platformDomain, StringComparison.OrdinalIgnoreCase)
-                || domain.EndsWith($".{platformDomain}", StringComparison.OrdinalIgnoreCase)
-            )
-            {
-                return Error.Validation(
-                    ErrorCodes.ValidationFailed,
-                    _l["domain.platformDomainNotAllowed"]
-                );
-            }
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["domain.platformDomainNotAllowed"]
+            );
         }
 
         // Uniqueness and soft-delete existence check
@@ -72,12 +66,13 @@ public sealed partial class AddTenantDomainCommandHandler
     }
 
     /// <summary>
-    /// Normalizes the optional redirect target and prevents self or circular redirects.
+    /// Normalizes the optional redirect target and enforces same-tenant ownership plus anti-loop guards.
     /// </summary>
     private async Task<Result<(string? RedirectTo, int? RedirectStatusCode)>> ValidateRedirectAsync(
         string? rawRedirectTo,
         int? rawRedirectStatusCode,
         string domain,
+        Guid tenantId,
         CancellationToken ct
     )
     {
@@ -110,11 +105,24 @@ public sealed partial class AddTenantDomainCommandHandler
                     _l["domain.invalidRedirectDomain"]
                 );
 
-            // Circular redirect guard: check if the target domain exists and already redirects back to this domain
+            // Same-tenant ownership guard (prevents open redirects and cross-tenant phishing redirects)
             var existingTarget = await _domainRepo.GetByDomainAsync(redirectTo, ct: ct);
             if (
-                existingTarget != null
-                && !string.IsNullOrWhiteSpace(existingTarget.RedirectTo)
+                existingTarget is null
+                || existingTarget.IsDeleted
+                || !existingTarget.IsActive
+                || existingTarget.TenantId != tenantId
+            )
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["domain.invalidRedirectDomain"]
+                );
+            }
+
+            // Circular redirect guard
+            if (
+                !string.IsNullOrWhiteSpace(existingTarget.RedirectTo)
                 && existingTarget.RedirectTo.Equals(domain, StringComparison.OrdinalIgnoreCase)
             )
             {
@@ -136,4 +144,53 @@ public sealed partial class AddTenantDomainCommandHandler
 
         return (normalizedRedirectTo, redirectStatusCode);
     }
+
+    private bool IsReservedPlatformOrAuthHost(string normalizedDomain)
+    {
+        var platformDomain = _tenancySettings.PlatformDomain?.Trim().TrimEnd('.').ToLowerInvariant();
+        if (MatchesHostOrSubdomain(normalizedDomain, platformDomain))
+            return true;
+
+        var cnameTarget = _tenancySettings.CnameTarget?.Trim().TrimEnd('.').ToLowerInvariant();
+        if (MatchesHostOrSubdomain(normalizedDomain, cnameTarget))
+            return true;
+
+        if (_configuration is null)
+            return false;
+
+        var configuredValues = new[]
+        {
+            _configuration["CentralFederation:CentralAuthHost"],
+            _configuration["OpenIddict:Issuer"],
+            _configuration["Saml:SpBaseUrl"],
+        };
+
+        foreach (var raw in configuredValues)
+        {
+            var host = ExtractHost(raw);
+            if (MatchesHostOrSubdomain(normalizedDomain, host))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static string? ExtractHost(string? rawUrlOrHost)
+    {
+        if (string.IsNullOrWhiteSpace(rawUrlOrHost))
+            return null;
+
+        var trimmed = rawUrlOrHost.Trim();
+        if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) && !string.IsNullOrWhiteSpace(uri.Host))
+            return uri.Host.TrimEnd('.').ToLowerInvariant();
+
+        return trimmed.TrimEnd('.').ToLowerInvariant();
+    }
+
+    private static bool MatchesHostOrSubdomain(string candidate, string? reservedHost) =>
+        !string.IsNullOrWhiteSpace(reservedHost)
+        && (
+            candidate.Equals(reservedHost, StringComparison.OrdinalIgnoreCase)
+            || candidate.EndsWith($".{reservedHost}", StringComparison.OrdinalIgnoreCase)
+        );
 }

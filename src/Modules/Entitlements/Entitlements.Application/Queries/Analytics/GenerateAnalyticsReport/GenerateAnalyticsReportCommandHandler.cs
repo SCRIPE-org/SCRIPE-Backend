@@ -6,6 +6,7 @@ using Core.Application.DTOs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Analytics.GenerateAnalyticsReport;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Analytics.GenerateAnalyticsReport;
@@ -20,18 +21,21 @@ public sealed class GenerateAnalyticsReportCommandHandler
     private readonly IAnalyticsExportService _exportService;
     private readonly ICurrentUser _currentUser;
     private readonly IPermissionChecker _permissionChecker;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GenerateAnalyticsReportCommandHandler(
         IAnalyticsSnapshotRepository snapshotRepo,
         IAnalyticsExportService exportService,
         ICurrentUser currentUser,
-        IPermissionChecker permissionChecker
+        IPermissionChecker permissionChecker,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _snapshotRepo = snapshotRepo;
         _exportService = exportService;
         _currentUser = currentUser;
         _permissionChecker = permissionChecker;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<byte[]>> Handle(
@@ -110,6 +114,13 @@ public sealed class GenerateAnalyticsReportCommandHandler
                 ))
                 .ToList(),
         };
+
+        var restrictedFields = await AnalyticsExportRedactionHelper.ResolveRestrictedFieldsAsync(
+            _restrictedFieldsResolver,
+            _currentUser,
+            ct
+        );
+        exportData = AnalyticsExportRedactionHelper.Scrub(exportData, restrictedFields);
 
         return Result.Success(await _exportService.GeneratePdfAsync(exportData, ct));
     }

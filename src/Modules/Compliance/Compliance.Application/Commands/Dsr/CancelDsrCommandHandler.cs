@@ -1,3 +1,4 @@
+using Compliance.Application.Common;
 using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
@@ -22,7 +23,7 @@ public sealed class CancelDsrCommandHandler(
         // tenant filter for the background-job callers it's primarily built for; an
         // HTTP-request-path handler like this one must re-check ownership itself.
         var dsr = await dsrRepo.GetWithHistoryForUpdateAsync(request.DsrId, ct);
-        if (dsr is null || dsr.TenantId != currentUser.TenantId)
+        if (dsr is null || !ComplianceTenantScopeHelper.CanAccessDsr(currentUser, dsr.TenantId))
             return Result.Failure(Error.NotFound("DSR not found"));
 
         var cancellableStatuses = new[]

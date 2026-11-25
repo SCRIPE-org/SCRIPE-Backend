@@ -26,6 +26,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/custom-fields/field-groups")]
 [BelongsToModule("CustomFields")]
+[API.Filters.Resource("custom-field-groups")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]

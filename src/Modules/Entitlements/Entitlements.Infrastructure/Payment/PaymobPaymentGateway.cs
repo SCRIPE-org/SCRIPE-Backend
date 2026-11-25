@@ -277,9 +277,10 @@ public class PaymobPaymentGateway : IPaymentGateway
 
             var concatenated = string.Join("", hmacFields);
             var hmacSecret = _client.GetHmac();
-            var computedHmac = ComputeHmacSha512(concatenated, hmacSecret);
+            var computedHash = ComputeHmacSha512Bytes(concatenated, hmacSecret);
+            var signatureBytes = Convert.FromHexString(signatureHeader);
 
-            if (!string.Equals(computedHmac, signatureHeader, StringComparison.OrdinalIgnoreCase))
+            if (!CryptographicOperations.FixedTimeEquals(computedHash, signatureBytes))
             {
                 _logger.LogWarning("Paymob webhook HMAC verification failed");
                 return Task.FromResult(
@@ -673,11 +674,10 @@ public class PaymobPaymentGateway : IPaymentGateway
         };
     }
 
-    private static string ComputeHmacSha512(string data, string secret)
+    private static byte[] ComputeHmacSha512Bytes(string data, string secret)
     {
         using var hmac = new HMACSHA512(Encoding.UTF8.GetBytes(secret));
-        var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(data));
-        return Convert.ToHexStringLower(hash);
+        return hmac.ComputeHash(Encoding.UTF8.GetBytes(data));
     }
 
     /// <inheritdoc />

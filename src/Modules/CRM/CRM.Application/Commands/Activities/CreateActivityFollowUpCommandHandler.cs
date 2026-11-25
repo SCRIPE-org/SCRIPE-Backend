@@ -34,6 +34,7 @@ public sealed partial class CreateActivityFollowUpCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICrmIdempotencyStore? _idempotencyStore;
     private readonly Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? _tenantUserLookupReader;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CreateActivityFollowUpCommandHandler"/> class.
@@ -49,7 +50,8 @@ public sealed partial class CreateActivityFollowUpCommandHandler
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ICrmIdempotencyStore? idempotencyStore = null,
-        Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? tenantUserLookupReader = null
+        Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? tenantUserLookupReader = null,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _activityRepository = activityRepository;
@@ -63,6 +65,7 @@ public sealed partial class CreateActivityFollowUpCommandHandler
         _idEncryption = idEncryption;
         _idempotencyStore = idempotencyStore;
         _tenantUserLookupReader = tenantUserLookupReader;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     /// <summary>
@@ -137,6 +140,17 @@ public sealed partial class CreateActivityFollowUpCommandHandler
         if (accessError != null)
         {
             return accessError;
+        }
+
+        var flsErr = await CrmWriteFlsGuard.EnsureAllowedAsync(
+            _restrictedFieldsResolver,
+            _currentUser,
+            request,
+            ct
+        );
+        if (flsErr is not null)
+        {
+            return flsErr;
         }
 
         var assigneeUserId = callerUserId.Value;

@@ -178,9 +178,54 @@ public sealed partial class DataExchangeOrchestrator
             return false;
 
         var snapshot = ResolveWorkerActorSnapshot(job);
-        IDisposable? ambientScope = snapshot is not null
-            ? DataExchangeAmbientContext.Begin(snapshot)
-            : null;
+        if (snapshot is null)
+        {
+            await SaveFailedJobSafeAsync(
+                job,
+                "Queued job cannot execute without a valid actor security snapshot.",
+                CancellationToken.None
+            );
+            if (job.Kind != DataTransferJobKind.Export)
+            {
+                var (_, leaseSpecs) = ParseJobPlanAndLeases(job);
+                await ReconcileJobLeasesAsync(
+                    leaseSpecs,
+                    job,
+                    state: null,
+                    useZeroConfirmedCount: true,
+                    CancellationToken.None
+                );
+            }
+            return false;
+        }
+
+        var (isActorValid, effectiveSnapshot, denialReason) = await RevalidateQueuedActorAsync(
+            job,
+            snapshot,
+            ct
+        );
+        if (!isActorValid)
+        {
+            await SaveFailedJobSafeAsync(
+                job,
+                denialReason ?? "Actor authorization is no longer valid for this queued job.",
+                CancellationToken.None
+            );
+            if (job.Kind != DataTransferJobKind.Export)
+            {
+                var (_, leaseSpecs) = ParseJobPlanAndLeases(job);
+                await ReconcileJobLeasesAsync(
+                    leaseSpecs,
+                    job,
+                    state: null,
+                    useZeroConfirmedCount: true,
+                    CancellationToken.None
+                );
+            }
+            return false;
+        }
+
+        IDisposable ambientScope = DataExchangeAmbientContext.Begin(effectiveSnapshot);
         var leaseTracker = new LeaseReconciliationTracker();
         try
         {
@@ -294,40 +339,34 @@ public sealed partial class DataExchangeOrchestrator
 
     private static DataTransferActorSnapshot? ResolveWorkerActorSnapshot(DataTransferJob job)
     {
-        DataTransferActorSnapshot? snapshot = null;
-        if (!string.IsNullOrWhiteSpace(job.ActorSnapshotJson))
+        if (string.IsNullOrWhiteSpace(job.ActorSnapshotJson))
+            return null;
+
+        DataTransferActorSnapshot? snapshot;
+        try
+        {
             snapshot = JsonSerializer.Deserialize<DataTransferActorSnapshot>(
                 job.ActorSnapshotJson,
                 JsonOpts
             );
-
-        if (snapshot is not null)
+        }
+        catch (JsonException)
         {
-            if (
-                job.TenantId.HasValue
-                && (snapshot.ContextTenantId ?? snapshot.ClaimTenantId) != job.TenantId
-            )
-                snapshot = snapshot with { ContextTenantId = job.TenantId };
-            return snapshot;
+            return null;
         }
 
-        if (!job.TenantId.HasValue)
+        if (snapshot is null || snapshot.UserId == Guid.Empty)
             return null;
 
-        return new DataTransferActorSnapshot(
-            UserId: job.CreatedBy ?? Guid.Empty,
-            Username: "system-worker",
-            IsAdmin: true,
-            IsSuperAdmin: false,
-            IsSystemProtectedAdmin: false,
-            ClaimTenantId: job.TenantId,
-            ContextTenantId: job.TenantId,
-            TenantHierarchyPath: null,
-            IncludeChildTenants: false,
-            IpAddress: null,
-            UserAgent: "DataTransferWorker",
-            Roles: [],
-            Permissions: []
-        );
+        if (job.TenantId.HasValue)
+        {
+            if (snapshot.ContextTenantId.HasValue && snapshot.ContextTenantId != job.TenantId)
+                return null;
+
+            if (snapshot.ContextTenantId is null)
+                snapshot = snapshot with { ContextTenantId = job.TenantId };
+        }
+
+        return snapshot;
     }
 }

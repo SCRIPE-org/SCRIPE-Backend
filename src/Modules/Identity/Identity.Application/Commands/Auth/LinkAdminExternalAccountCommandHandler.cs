@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Common;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -13,7 +14,8 @@ public sealed class LinkAdminExternalAccountCommandHandler(
     IExternalLoginRepository externalLoginRepo,
     IIdentityProviderRepository idpRepo,
     IIdentityUnitOfWork unitOfWork,
-    IAdminRepository? adminRepo = null
+    IAdminRepository? adminRepo = null,
+    ITenantRepository? tenantRepository = null
 ) : IRequestHandler<LinkAdminExternalAccountCommand, Result<LinkedExternalLoginDto>>
 {
     /// <summary>
@@ -31,25 +33,64 @@ public sealed class LinkAdminExternalAccountCommandHandler(
         if (!idp.EnabledForAdmins)
             return Error.Validation("This identity provider is not enabled for admin accounts");
 
-        if (idp.TenantId.HasValue && adminRepo is not null)
+        if (adminRepo is not null)
         {
             var admin =
                 await adminRepo.GetByIdAsync(request.AdminId, ct)
                 ?? await adminRepo.GetByIdIgnoreFiltersAsync(request.AdminId, ct);
-            if (admin is null)
-                return Error.NotFound("Admin not found");
+            if (idp.TenantId.HasValue)
+            {
+                if (admin is null)
+                    return Error.NotFound("Admin not found");
 
-            if (admin.TenantId != idp.TenantId.Value)
+                if (admin.TenantId != idp.TenantId.Value)
+                    return Error.Forbidden(
+                        "Cannot link an identity provider belonging to another tenant"
+                    );
+            }
+            else if (
+                admin is not null
+                && !await ExternalProviderTenantPolicy.IsProviderAllowedForPrincipalAsync(
+                    providerTenantId: null,
+                    admin.TenantId,
+                    admin.Tenant,
+                    tenantRepository,
+                    ct,
+                    idp.Slug,
+                    idpRepo
+                )
+            )
+            {
                 return Error.Forbidden(
-                    "Cannot link an identity provider belonging to another tenant"
+                    "Global identity providers are disabled for this workspace."
                 );
+            }
         }
 
-        var existing = await externalLoginRepo.GetByProviderAsync(
-            request.ProviderName,
+        var byIdp = await externalLoginRepo.ListByIdentityProviderAndKeyAsync(
+            request.IdentityProviderId,
             request.ProviderKey,
             ct
         );
+        var existing = byIdp.FirstOrDefault();
+        if (existing is null)
+        {
+            var legacyMatch = await externalLoginRepo.GetByProviderAsync(
+                request.ProviderName,
+                request.ProviderKey,
+                ct
+            );
+            if (
+                legacyMatch is not null
+                && (
+                    legacyMatch.IdentityProviderId is null
+                    || legacyMatch.IdentityProviderId == request.IdentityProviderId
+                )
+            )
+            {
+                existing = legacyMatch;
+            }
+        }
         if (existing is not null)
         {
             if (existing.AdminId == request.AdminId)

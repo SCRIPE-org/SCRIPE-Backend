@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Identity.Application.Behaviors;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -11,8 +12,15 @@ namespace Identity.Application.Commands.Auth;
 public sealed record RevokeSessionCommand(Guid AdminId, string TokenId)
     : ICommand,
         IInvalidatesCache,
-        IIdempotentCommand
+        IIdempotentCommand,
+        ISovereignSudoProtectedCommand
 {
+    /// <inheritdoc />
+    public string? StepUpToken { get; init; }
+
+    /// <inheritdoc />
+    public bool EnforceStrictStepUp => true;
+
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 

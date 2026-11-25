@@ -1,7 +1,9 @@
 using API.Extensions;
 using Core.Application.Common;
+using global::Identity.Application.Abstractions;
 using global::Identity.Application.Commands.Auth;
 using global::Identity.Application.DTOs.Auth;
+using global::Identity.Application.Queries.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -15,6 +17,19 @@ public sealed partial class UserAuthController
 {
     private static readonly OtpSendResponse UniformAcceptedOtpResponse = new(true, null, null);
 
+    private (string? TenantId, string? TenantCode) ResolveExplicitTenantHints(
+        string? bodyTenantId,
+        string? bodyTenantCode
+    ) =>
+        (
+            bodyTenantId
+                ?? Request?.Query["tenantId"].FirstOrDefault()
+                ?? Request?.Headers["X-Tenant-Context"].FirstOrDefault(),
+            bodyTenantCode
+                ?? Request?.Query["tenantCode"].FirstOrDefault()
+                ?? Request?.Headers["X-Tenant-Code"].FirstOrDefault()
+        );
+
     /// <summary>
     /// Verify email address with OTP code.
     /// </summary>
@@ -26,7 +41,8 @@ public sealed partial class UserAuthController
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> VerifyEmail([FromBody] VerifyEmailRequest request)
     {
-        var command = new VerifyEmailCommand(request.Email, request.Code);
+        var (tenantId, tenantCode) = ResolveExplicitTenantHints(request.TenantId, request.TenantCode);
+        var command = new VerifyEmailCommand(request.Email, request.Code, tenantId, tenantCode);
         var result = await _mediator.Send(command);
 
         if (!result.IsSuccess)
@@ -46,7 +62,8 @@ public sealed partial class UserAuthController
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> VerifyPhone([FromBody] VerifyPhoneRequest request)
     {
-        var command = new VerifyPhoneCommand(request.PhoneNumber, request.Code);
+        var (tenantId, tenantCode) = ResolveExplicitTenantHints(request.TenantId, request.TenantCode);
+        var command = new VerifyPhoneCommand(request.PhoneNumber, request.Code, tenantId, tenantCode);
         var result = await _mediator.Send(command);
 
         if (!result.IsSuccess)
@@ -70,7 +87,8 @@ public sealed partial class UserAuthController
         [FromBody] SendEmailVerificationRequest request
     )
     {
-        var command = new SendEmailVerificationCommand(request.Email);
+        var (tenantId, tenantCode) = ResolveExplicitTenantHints(request.TenantId, request.TenantCode);
+        var command = new SendEmailVerificationCommand(request.Email, tenantId, tenantCode);
         var result = await _mediator.Send(command);
 
         if (!result.IsSuccess)
@@ -96,7 +114,8 @@ public sealed partial class UserAuthController
         [FromBody] SendPhoneVerificationRequest request
     )
     {
-        var command = new SendPhoneVerificationCommand(request.PhoneNumber);
+        var (tenantId, tenantCode) = ResolveExplicitTenantHints(request.TenantId, request.TenantCode);
+        var command = new SendPhoneVerificationCommand(request.PhoneNumber, tenantId, tenantCode);
         var result = await _mediator.Send(command);
 
         if (!result.IsSuccess)
@@ -105,6 +124,27 @@ public sealed partial class UserAuthController
         }
 
         return Accepted(UniformAcceptedOtpResponse);
+    }
+
+    /// <summary>
+    /// Resolve effective password policy rules for mobile/user recovery or signup forms.
+    /// Falls back safely to system policy defaults when tenant hints are absent, invalid, or inactive.
+    /// </summary>
+    [HttpGet("password-policy")]
+    [AllowAnonymous]
+    [EnableRateLimiting("read-api")]
+    [ProducesResponseType(typeof(PasswordPolicyDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetPasswordPolicy(
+        [FromQuery] string? tenantId = null,
+        [FromQuery] string? tenantCode = null,
+        CancellationToken ct = default
+    )
+    {
+        var result = await _mediator.Send(
+            new GetPublicPasswordPolicyQuery(tenantId, tenantCode),
+            ct
+        );
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -120,7 +160,8 @@ public sealed partial class UserAuthController
         [FromBody] RequestPasswordResetRequest request
     )
     {
-        var command = new RequestPasswordResetCommand(request.Email);
+        var (tenantId, tenantCode) = ResolveExplicitTenantHints(request.TenantId, request.TenantCode);
+        var command = new RequestPasswordResetCommand(request.Email, tenantId, tenantCode);
         var result = await _mediator.Send(command);
 
         if (!result.IsSuccess)
@@ -142,10 +183,13 @@ public sealed partial class UserAuthController
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordWithOtpRequest request)
     {
+        var (tenantId, tenantCode) = ResolveExplicitTenantHints(request.TenantId, request.TenantCode);
         var command = new ResetPasswordWithOtpCommand(
             request.Email,
             request.Code,
-            request.NewPassword
+            request.NewPassword,
+            tenantId,
+            tenantCode
         );
         var result = await _mediator.Send(command);
 

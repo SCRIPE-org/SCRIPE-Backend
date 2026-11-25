@@ -6,5 +6,6 @@ namespace Identity.Application.Abstractions;
 public sealed record OtpVerificationResult(
     bool IsValid,
     string? ErrorMessage = null,
-    int RemainingAttempts = 0
+    int RemainingAttempts = 0,
+    Guid? OtpId = null
 );

@@ -4,7 +4,9 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Options;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -22,6 +24,7 @@ public sealed class InitiateAdminExternalLoginLinkCommandHandler
     private readonly IOidcClientService _oidcClientService;
     private readonly ISamlClientService _samlClientService;
     private readonly ILocalizer _l;
+    private readonly IOptions<CentralFederationOptions>? _federationOptions;
 
     /// <summary>Initializes a new instance of <see cref="InitiateAdminExternalLoginLinkCommandHandler"/>.</summary>
     public InitiateAdminExternalLoginLinkCommandHandler(
@@ -31,7 +34,8 @@ public sealed class InitiateAdminExternalLoginLinkCommandHandler
         IIdEncryptionService idEncryption,
         IOidcClientService oidcClientService,
         ISamlClientService samlClientService,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IOptions<CentralFederationOptions>? federationOptions = null
     )
     {
         _currentUser = currentUser;
@@ -41,6 +45,7 @@ public sealed class InitiateAdminExternalLoginLinkCommandHandler
         _oidcClientService = oidcClientService;
         _samlClientService = samlClientService;
         _l = localizer;
+        _federationOptions = federationOptions;
     }
 
     /// <inheritdoc />
@@ -79,13 +84,28 @@ public sealed class InitiateAdminExternalLoginLinkCommandHandler
 
         if (protocol == "saml")
         {
-            var samlUrl = await _samlClientService.CreateLinkRequestUrlAsync(
-                provider.Id,
-                adminId,
-                homeTenantId,
-                request.RedirectUri,
-                ct
-            );
+            var hasContext =
+                !string.IsNullOrWhiteSpace(request.ReturnOrigin)
+                || !string.IsNullOrWhiteSpace(request.ReturnPath);
+            var samlUrl = hasContext
+                ? await _samlClientService.CreateLinkRequestUrlWithContextAsync(
+                    provider.Id,
+                    adminId,
+                    homeTenantId,
+                    request.RedirectUri,
+                    new ExternalLoginInitiationContext(
+                        ReturnOrigin: request.ReturnOrigin,
+                        ReturnPath: request.ReturnPath
+                    ),
+                    ct
+                )
+                : await _samlClientService.CreateLinkRequestUrlAsync(
+                    provider.Id,
+                    adminId,
+                    homeTenantId,
+                    request.RedirectUri,
+                    ct
+                );
             if (samlUrl.IsFailure)
                 return Result.Failure<InitiateExternalLinkResultDto>(samlUrl.Error);
 
@@ -100,18 +120,42 @@ public sealed class InitiateAdminExternalLoginLinkCommandHandler
 
         try
         {
-            var callbackUrl = string.IsNullOrWhiteSpace(request.RedirectUri)
+            var useCentralCallback = _federationOptions?.Value.IsCentralOidcCallbackActive ?? false;
+            var callbackUrl = useCentralCallback || string.IsNullOrWhiteSpace(request.RedirectUri)
                 ? request.DefaultCallbackUrl
                 : request.RedirectUri!;
+            var linkOrigin =
+                !string.IsNullOrWhiteSpace(request.ReturnOrigin)
+                    ? request.ReturnOrigin
+                    : !string.IsNullOrWhiteSpace(request.RedirectUri)
+                        && Uri.TryCreate(request.RedirectUri, UriKind.Absolute, out var ru)
+                        ? ru.GetLeftPart(UriPartial.Authority)
+                        : null;
 
-            var challenge = await _oidcClientService.CreateChallengeAsync(
-                provider.Id,
-                callbackUrl,
-                ExternalAuthPurposes.Link,
-                adminId,
-                homeTenantId,
-                ct
-            );
+            var challenge =
+                useCentralCallback
+                || !string.IsNullOrWhiteSpace(request.ReturnOrigin)
+                || !string.IsNullOrWhiteSpace(request.ReturnPath)
+                    ? await _oidcClientService.CreateChallengeWithContextAsync(
+                        provider.Id,
+                        callbackUrl,
+                        new ExternalLoginInitiationContext(
+                            ReturnOrigin: linkOrigin,
+                            ReturnPath: request.ReturnPath ?? "/account/security"
+                        ),
+                        ExternalAuthPurposes.Link,
+                        adminId,
+                        homeTenantId,
+                        ct
+                    )
+                    : await _oidcClientService.CreateChallengeAsync(
+                        provider.Id,
+                        callbackUrl,
+                        ExternalAuthPurposes.Link,
+                        adminId,
+                        homeTenantId,
+                        ct
+                    );
 
             return new InitiateExternalLinkResultDto(
                 challenge.AuthorizationUrl,

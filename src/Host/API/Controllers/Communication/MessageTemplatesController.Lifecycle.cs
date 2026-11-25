@@ -1,5 +1,7 @@
 using API.Extensions;
 using Core.Application.Authorization;
+using Core.Application.Emails;
+using Core.Application.Features.Html;
 using Core.Application.Features.MessageTemplates.Commands;
 using Microsoft.AspNetCore.Mvc;
 
@@ -106,11 +108,17 @@ public sealed partial class MessageTemplatesController
                 request.SampleData
             );
 
-            return Ok(new { subject = rendered.Subject, body = rendered.Body });
+            var sanitizedSubject =
+                rendered.Subject != null ? EmailHeaderSanitizer.Sanitize(rendered.Subject) : null;
+            var sanitizedBody = HtmlAllowlistSanitizer.SanitizeEmail(rendered.Body);
+
+            return Ok(new { subject = sanitizedSubject, body = sanitizedBody });
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return this.BadRequestError($"Template rendering error: {ex.Message}");
+            return this.BadRequestError(
+                "Template rendering failed. Verify template syntax and sample variables."
+            );
         }
     }
 }

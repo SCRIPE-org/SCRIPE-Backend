@@ -847,4 +847,96 @@ public sealed class ScripeInternalTenantSeederTests
         repaired.CountryCode.Should().Be(InternalTenantConstants.ScripeCountryCode);
         repaired.TimeZone.Should().Be(InternalTenantConstants.ScripeTimeZone);
     }
+
+    [Fact]
+    public async Task FollowedByRoleAndAdminSeeder_ExcludesPluginsAndMarketplaceFromScripeInternalPool_AndLocksSuperAdminRole()
+    {
+        var dbName = Guid.NewGuid().ToString("N");
+        await using var ctx = IdentityTestDbContextFactory.Create(null, dbName);
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["ASPNETCORE_ENVIRONMENT"] = "Production",
+                    ["SeedDatabase:ScripeTenantAdminInitialPassword"] = "Complex!Pass2026#9",
+                    ["SeedDatabase:SuperAdminInitialPassword"] = "SuperComplex!Pass2026#9",
+                }
+            )
+            .Build();
+
+        var activeCrm = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "crm.leads",
+            Action = "read",
+            RequiredModule = "CRM",
+            PlatformOnly = false,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow,
+        };
+        var pluginsPerm = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "plugins_catalog",
+            Action = "view",
+            RequiredModule = "Plugins",
+            PlatformOnly = false,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow,
+        };
+        var marketplacePerm = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "applistings",
+            Action = "view",
+            RequiredModule = "Marketplace",
+            PlatformOnly = false,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow,
+        };
+        await ctx.Permissions.AddRangeAsync(activeCrm, pluginsPerm, marketplacePerm);
+        await ctx.SaveChangesAsync();
+        ctx.ChangeTracker.Clear();
+
+        var hasher = new SimpleTestPasswordHasher();
+        await ScripeInternalTenantSeeder.SyncAsync(ctx, hasher, config, null, NullLogger.Instance);
+        await RoleAndAdminSeeder.SyncAsync(
+            ctx,
+            hasher,
+            [activeCrm, pluginsPerm, marketplacePerm],
+            NullLogger.Instance,
+            CancellationToken.None,
+            permissionProviders: null,
+            configuration: config
+        );
+
+        var scripeTenant = await ctx
+            .Tenants.IgnoreQueryFilters()
+            .AsNoTracking()
+            .FirstAsync(t => t.Code == InternalTenantConstants.ScripeTenantCode);
+        var scripeRole = await ctx
+            .Roles.IgnoreQueryFilters()
+            .AsNoTracking()
+            .FirstAsync(r =>
+                r.TenantId == scripeTenant.Id
+                && r.Code == InternalTenantConstants.ScripeTenantSuperAdminRoleCode
+            );
+
+        scripeRole.IsPermissionLocked.Should().BeTrue();
+        scripeRole.DefaultLandingTarget.Should().Be("overview");
+
+        var tenantPerms = await ctx
+            .TenantPermissions.IgnoreQueryFilters()
+            .Where(tp => tp.TenantId == scripeTenant.Id && !tp.IsDeleted)
+            .Select(tp => tp.PermissionId)
+            .ToListAsync();
+        tenantPerms.Should().BeEquivalentTo([activeCrm.Id]);
+
+        var rolePerms = await ctx
+            .RolePermissions.IgnoreQueryFilters()
+            .Where(rp => rp.RoleId == scripeRole.Id && !rp.IsDeleted)
+            .Select(rp => rp.PermissionId)
+            .ToListAsync();
+        rolePerms.Should().BeEquivalentTo([activeCrm.Id]);
+    }
 }

@@ -28,6 +28,7 @@ public sealed partial class UpdateAccountCommandHandler
     private readonly ICrmPartyReadService _partyReadService;
     private readonly ICrmIdempotencyStore? _idempotencyStore;
     private readonly CRM.Application.Abstractions.ICrmTenantReferenceGuard? _referenceGuard;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public UpdateAccountCommandHandler(
         ICrmAccountPartyRefRepository accountRepository,
@@ -37,7 +38,8 @@ public sealed partial class UpdateAccountCommandHandler
         IIdEncryptionService idEncryption,
         ICrmPartyReadService partyReadService,
         ICrmIdempotencyStore? idempotencyStore = null,
-        CRM.Application.Abstractions.ICrmTenantReferenceGuard? referenceGuard = null
+        CRM.Application.Abstractions.ICrmTenantReferenceGuard? referenceGuard = null,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _accountRepository = accountRepository;
@@ -48,6 +50,7 @@ public sealed partial class UpdateAccountCommandHandler
         _partyReadService = partyReadService;
         _idempotencyStore = idempotencyStore;
         _referenceGuard = referenceGuard;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<CrmAccountDto>> Handle(
@@ -165,6 +168,17 @@ public sealed partial class UpdateAccountCommandHandler
                 "CRM_ACCOUNT_ACCESS_DENIED",
                 "You do not have permission to modify this account."
             );
+        }
+
+        var flsErr = await CrmWriteFlsGuard.EnsureAllowedAsync(
+            _restrictedFieldsResolver,
+            _currentUser,
+            request,
+            ct
+        );
+        if (flsErr is not null)
+        {
+            return flsErr;
         }
 
         // Concurrency token validation

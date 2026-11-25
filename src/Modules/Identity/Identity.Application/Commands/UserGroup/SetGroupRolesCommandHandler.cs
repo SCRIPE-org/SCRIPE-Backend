@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.UserGroup;
@@ -69,6 +70,14 @@ public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesC
                 _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
             );
 
+        if (!_currentUser.HasPermissionForTenant("user_groups.update", group.TenantId))
+        {
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
+            );
+        }
+
         if (
             request.RowVersion is { Length: > 0 }
             && group.RowVersion is { Length: > 0 }
@@ -85,19 +94,19 @@ public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesC
             );
         }
 
-        if (!_currentUser.HasPermissionForTenant("user_groups.update", group.TenantId))
+        if (
+            !EncryptedIdListResolver.TryResolveAll(
+                request.RoleIds,
+                _idEncryption,
+                out var roleIds
+            )
+        )
         {
-            return Error.NotFound(
-                ErrorCodes.NotFound,
-                _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
+            return Error.Validation(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("role") }]
             );
         }
-
-        var roleIds = request
-            .RoleIds.Select(id => _idEncryption.TryDecrypt(id))
-            .Where(id => id.HasValue && id.Value != Guid.Empty)
-            .Select(id => id!.Value)
-            .ToList();
 
         var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
             _roleRepository,

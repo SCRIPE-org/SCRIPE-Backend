@@ -34,6 +34,9 @@ public sealed class PublishEditionVersionCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly ITenantHierarchyService _hierarchyService;
     private readonly ILogger<PublishEditionVersionCommandHandler> _logger;
+    private readonly IFeatureRepository? _featureRepo;
+    private readonly IFeatureOverrideRepository? _overrideRepo;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public PublishEditionVersionCommandHandler(
         IEditionRepository editionRepo,
@@ -46,7 +49,10 @@ public sealed class PublishEditionVersionCommandHandler
         ILocalizer localizer,
         ICurrentUser currentUser,
         ITenantHierarchyService hierarchyService,
-        ILogger<PublishEditionVersionCommandHandler> logger
+        ILogger<PublishEditionVersionCommandHandler> logger,
+        IFeatureRepository? featureRepo = null,
+        IFeatureOverrideRepository? overrideRepo = null,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _editionRepo = editionRepo;
@@ -60,6 +66,9 @@ public sealed class PublishEditionVersionCommandHandler
         _currentUser = currentUser;
         _hierarchyService = hierarchyService;
         _logger = logger;
+        _featureRepo = featureRepo;
+        _overrideRepo = overrideRepo;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result> Handle(PublishEditionVersionCommand request, CancellationToken ct)
@@ -176,12 +185,17 @@ public sealed class PublishEditionVersionCommandHandler
             if (!Guid.TryParse(featureIdStr, out var featureId))
                 continue;
 
+            // Match soft-deleted EditionFeature rows too so re-enabling updates/undeletes instead of hitting unique index
             var existingFeature = edition.Features.FirstOrDefault(f =>
-                f.FeatureId == featureId && !f.IsDeleted
+                f.FeatureId == featureId
             );
 
             if (existingFeature != null)
             {
+                existingFeature.IsDeleted = false;
+                existingFeature.DeletedAt = null;
+                existingFeature.DeletedBy = null;
+                existingFeature.IsActive = true;
                 existingFeature.Value = value;
             }
             else
@@ -260,66 +274,21 @@ public sealed class PublishEditionVersionCommandHandler
 
     private async Task SyncTenantsOnEditionAsync(Edition edition, CancellationToken ct)
     {
-        var activeSubscriptions = await _subscriptionRepo.GetActiveSubscriptionsByEditionAsync(
-            edition.Id,
+        await EffectiveFeatureMapBuilder.SyncEditionTenantsAsync(
+            edition,
+            _subscriptionRepo,
+            _editionRepo,
+            _overrideRepo,
+            _featureRepo,
+            _featureCache,
+            _publisher,
+            _tenantInfoResolver,
+            _currentUser.Id ?? Guid.Empty,
             ct
         );
 
-        if (activeSubscriptions.Count == 0)
-            return;
-
-        var effectiveFeatures = new Dictionary<string, string>();
-        foreach (var ef in edition.Features.Where(f => !f.IsDeleted))
-        {
-            if (!string.IsNullOrEmpty(ef.Feature?.Name))
-                effectiveFeatures[ef.Feature.Name] = ef.Value;
-        }
-
-        foreach (var sub in activeSubscriptions)
-        {
-            _featureCache.InvalidateTenant(sub.TenantId);
-
-            await _publisher.Publish(
-                new DomainEventNotification<SubscriptionChangedEvent>(
-                    new SubscriptionChangedEvent(
-                        TenantId: sub.TenantId,
-                        EditionId: edition.Id,
-                        EditionName: edition.Name,
-                        EndDate: sub.EndDate,
-                        EffectiveFeatures: effectiveFeatures,
-                        AssignedByAdminId: _currentUser.Id ?? Guid.Empty,
-                        BundleExpansions: null
-                    )
-                ),
-                ct
-            );
-
-            // GAP-M2 FIX: Re-provision QuotaCounter rows with new edition feature limits.
-            // Without this, quota limits (e.g. MaxAdminsPerTenant) don't update after rollout.
-            try
-            {
-                var parentTenantId = await _hierarchyService.GetParentTenantIdAsync(
-                    sub.TenantId,
-                    ct
-                );
-                // VEN-01B: quota provisioning removed from this handler. It now rides the
-                // SubscriptionChangedEvent published above, handled by SubscriptionQuotaProvisioningHandler,
-                // so every lifecycle path provisions instead of only the five that remembered to call it.
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(
-                    ex,
-                    "GAP-M2: Failed to re-provision quota counters for tenant {TenantId} during edition version rollout.",
-                    sub.TenantId
-                );
-                // Non-fatal: permissions will be correct; quotas may lag until next reconciliation job.
-            }
-        }
-
         _logger.LogInformation(
-            "Synced {Count} tenants after edition version rollout for edition {EditionId}",
-            activeSubscriptions.Count,
+            "Synced active subscribers after edition version rollout for edition {EditionId}",
             edition.Id
         );
     }

@@ -58,5 +58,5 @@ public sealed class WebAuthnOptions
     /// <summary>
     /// Authenticator user verification requirement.
     /// </summary>
-    public string UserVerification { get; set; } = "preferred";
+    public string UserVerification { get; set; } = "required";
 }

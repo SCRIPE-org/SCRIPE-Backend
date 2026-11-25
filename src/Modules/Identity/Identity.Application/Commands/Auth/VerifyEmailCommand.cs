@@ -8,7 +8,12 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Command payload record used to verify a user's email address with an OTP code.
 /// </summary>
-public sealed record VerifyEmailCommand(string Email, string Code)
+public sealed record VerifyEmailCommand(
+    string Email,
+    string Code,
+    string? TenantId = null,
+    string? TenantCode = null
+)
     : ICommand,
         IInvalidatesCache,
         IIdempotentCommand

@@ -204,6 +204,7 @@ public sealed class JwtAndImpersonationClaimTests
             Username = "target.admin",
             Email = "target@scripe.test",
             IsActive = true,
+            IsAccountActivated = true,
             TenantId = tenantId,
         };
 
@@ -211,6 +212,7 @@ public sealed class JwtAndImpersonationClaimTests
         adminRepo.GetWithRolesAsync(targetId, Arg.Any<CancellationToken>()).Returns(target);
         currentUser.Id.Returns(callerId);
         currentUser.TenantId.Returns(tenantId);
+        currentUser.TenantHierarchyPath.Returns($"/{tenantId}/");
         currentUser.Username.Returns("caller.admin");
         currentUser.IsAdmin.Returns(true);
         currentUser.Permissions.Returns(["admins.impersonate", "users.view"]);
@@ -542,32 +544,10 @@ public sealed class JwtAndImpersonationClaimTests
     }
 
     [Fact]
-    public async Task ForceChangePasswordCommandHandler_PreservesImpClaim_DuringImpersonatedRotation()
+    public async Task ForceChangePasswordCommandHandler_RefusesImpersonatedCallerAtEntry()
     {
         var adminId = Guid.NewGuid();
         var impersonatorId = Guid.NewGuid();
-        var admin = new Admin
-        {
-            Id = adminId,
-            Username = "first.login.admin",
-            Email = "first@scripe.test",
-            PasswordHash = "old-hash",
-            IsActive = true,
-            IsAccountActivated = true,
-            MustChangePassword = true,
-            TenantId = null,
-        };
-        var expiresAt = DateTime.UtcNow.AddHours(5);
-        var existingRefresh = new RefreshToken
-        {
-            Id = Guid.NewGuid(),
-            AdminId = adminId,
-            ImpersonatorAdminId = impersonatorId,
-            Token = "old-refresh-token",
-            CreatedAt = DateTime.UtcNow.AddMinutes(-5),
-            ExpiresAt = expiresAt,
-            StaySignedIn = true,
-        };
 
         var currentUser = Substitute.For<ICurrentUser>();
         var adminRepo = Substitute.For<IAdminRepository>();
@@ -585,65 +565,9 @@ public sealed class JwtAndImpersonationClaimTests
 
         localizer[Arg.Any<string>(), Arg.Any<object[]>()].Returns(ci => (string)ci[0]);
         localizer[Arg.Any<string>()].Returns(ci => (string)ci[0]);
-        mapper
-            .Map<AdminResponse>(Arg.Any<Admin>())
-            .Returns(ci => CreateAdminResponse(ci.Arg<Admin>()));
         currentUser.Id.Returns(adminId);
-        adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        adminRepo
-            .GetWithRolesAsync(impersonatorId, Arg.Any<CancellationToken>())
-            .Returns(
-                new Admin
-                {
-                    Id = impersonatorId,
-                    Username = "impersonator.admin",
-                    Email = "imp@scripe.test",
-                    IsActive = true,
-                    IsAccountActivated = true,
-                }
-            );
-        passwordHasher.Verify("StrongNew#2026", "old-hash").Returns(false);
-        passwordHasher.Hash("StrongNew#2026").Returns("new-hash");
-        passwordValidator
-            .ValidateAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success());
-        refreshRepo
-            .GetByTokenAsync("old-refresh-token", Arg.Any<CancellationToken>())
-            .Returns(existingRefresh);
-        refreshRepo
-            .TryRevokeAsync(
-                existingRefresh.Id,
-                Arg.Any<string>(),
-                "rotated-refresh-token",
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(true);
-        unitOfWork
-            .ExecuteInTransactionAsync(
-                Arg.Any<Func<CancellationToken, Task<bool>>>(),
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(call =>
-                call.Arg<Func<CancellationToken, Task<bool>>>()(call.Arg<CancellationToken>())
-            );
-        securityService
-            .ExtractTokenData(admin)
-            .Returns(
-                new TokenGenerationModel(
-                    Roles: ["MANAGER"],
-                    Permissions: [],
-                    TenantId: null,
-                    HierarchyPath: "/",
-                    RestrictedFields: new Dictionary<string, List<string>>(),
-                    PermissionScopes: new Dictionary<string, string>(),
-                    IsSystemProtectedAdmin: false
-                )
-            );
-        jwtService
-            .GenerateAdminToken(adminId, admin.Username, null, "/", false, impersonatorId)
-            .Returns("fcp-impersonated-jwt");
-        jwtService.GenerateRefreshToken().Returns("rotated-refresh-token");
+        currentUser.IsImpersonating.Returns(true);
+        currentUser.ImpersonatorAdminId.Returns(impersonatorId);
 
         var handler = new ForceChangePasswordCommandHandler(
             currentUser,
@@ -667,21 +591,10 @@ public sealed class JwtAndImpersonationClaimTests
             CancellationToken.None
         );
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.AccessToken.Should().Be("fcp-impersonated-jwt");
-        jwtService
-            .Received(1)
-            .GenerateAdminToken(adminId, admin.Username, null, "/", false, impersonatorId);
-        await refreshRepo
-            .Received(1)
-            .AddAsync(
-                Arg.Is<RefreshToken>(rt =>
-                    rt.ImpersonatorAdminId == impersonatorId
-                    && rt.ExpiresAt == expiresAt
-                    && !rt.StaySignedIn
-                ),
-                Arg.Any<CancellationToken>()
-            );
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.ImpersonationWriteForbidden);
+        await adminRepo.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default);
+        await refreshRepo.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
     }
 
     [Fact]
@@ -1019,7 +932,7 @@ public sealed class JwtAndImpersonationClaimTests
     [InlineData("revoked")]
     [InlineData("inactive")]
     [InlineData("locked")]
-    public async Task ForceChangePasswordCommandHandler_RejectsImpersonatedRotation_WhenImpersonatorRevokedOrUnhealthy(
+    public async Task ForceChangePasswordCommandHandler_RejectsImpersonatedRefreshToken_RegardlessOfImpersonatorState(
         string failureKind
     )
     {
@@ -1117,13 +1030,7 @@ public sealed class JwtAndImpersonationClaimTests
         );
 
         result.IsFailure.Should().BeTrue();
-        var expectedCode = failureKind switch
-        {
-            "revoked" => ErrorCodes.SessionRevoked,
-            "locked" => ErrorCodes.AccountLocked,
-            _ => ErrorCodes.AccountDeactivated,
-        };
-        result.Error.Code.Should().Be(expectedCode);
+        result.Error.Code.Should().Be(ErrorCodes.ImpersonationWriteForbidden);
         await refreshRepo.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
     }
 }

@@ -41,7 +41,7 @@ public sealed class PlatformHealthController : ControllerBase
     [HttpGet]
     [ProducesResponseType(typeof(PlatformHealthResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ResponseCache(Duration = 10, VaryByHeader = "Authorization")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> GetHealth(CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetPlatformHealthQuery(), ct);

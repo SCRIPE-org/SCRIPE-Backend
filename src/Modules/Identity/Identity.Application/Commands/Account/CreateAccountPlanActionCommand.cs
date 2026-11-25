@@ -2,6 +2,7 @@
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Identity.Application.Behaviors;
 using Identity.Application.DTOs.Account;
 
 namespace Identity.Application.Commands.Account;
@@ -14,8 +15,16 @@ namespace Identity.Application.Commands.Account;
 public sealed record CreateAccountPlanActionCommand(CreateAccountPlanActionRequest Payload)
     : ICommand<AccountPlanDto>,
         IIdempotentCommand,
-        IInvalidatesCache
+        IInvalidatesCache,
+        ISovereignSudoProtectedCommand
 {
+    /// <inheritdoc />
+    public string? StepUpToken { get; init; }
+
+    /// <inheritdoc />
+    public bool EnforceStrictStepUp =>
+        string.Equals(Payload?.ActionType, "RotateSupportPin", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 

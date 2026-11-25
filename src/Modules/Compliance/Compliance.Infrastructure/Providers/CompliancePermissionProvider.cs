@@ -63,7 +63,7 @@ public sealed class CompliancePermissionProvider : IModulePermissionProvider
                 NameAr: "إدارة اللوائح",
                 Category: "Compliance",
                 RequiredModule: "Compliance",
-                RequiredFeature: "Compliance.Regulations.Enabled"
+                RequiredFeature: "Compliance.Enabled"
             ),
             // ── Consent Management ──
             new(

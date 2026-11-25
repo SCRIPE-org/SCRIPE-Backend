@@ -24,6 +24,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v1/editions/{editionId}/promotions")]
 [BelongsToModule("Entitlements")]
+[API.Filters.Resource("editions")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]

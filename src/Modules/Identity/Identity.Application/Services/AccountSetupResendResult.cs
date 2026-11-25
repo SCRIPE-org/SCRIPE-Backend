@@ -1,3 +1,5 @@
+using Core.Application.Common;
+
 namespace Identity.Application.Services;
 
 /// <summary>
@@ -8,5 +10,7 @@ public sealed record AccountSetupResendResult(
     bool EmailSent,
     string MaskedEmail,
     int? CooldownRemainingSeconds,
-    string Message
+    string Message,
+    string? ErrorCode = null,
+    ErrorType ErrorType = ErrorType.Validation
 );

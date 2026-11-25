@@ -13,7 +13,7 @@ public sealed class RegisterUserCommandValidator : AbstractValidator<RegisterUse
     public RegisterUserCommandValidator()
     {
         RuleFor(v => v.Username).NotEmpty().MaximumLength(200);
-        RuleFor(v => v.Password).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.Password).NotEmpty().MaximumLength(128);
         RuleFor(v => v.Email).MaximumLength(200).When(v => v.Email != null);
         RuleFor(v => v.PhoneNumber).MaximumLength(200).When(v => v.PhoneNumber != null);
         RuleFor(v => v.TenantCode).NotEmpty().MaximumLength(200);

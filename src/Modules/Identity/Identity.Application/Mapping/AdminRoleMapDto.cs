@@ -32,4 +32,13 @@ public sealed class AdminRoleMapDto
     /// <summary>Gets or sets the optional UTC expiration timestamp.</summary>
     [AstraValueConverter(typeof(AdminRoleMaps), nameof(AdminRoleMaps.IdentityNullableDateTime))]
     public DateTime? ExpiresAt { get; set; }
+
+    /// <summary>Gets or sets whether this role confers tenant-level super admin status.</summary>
+    public bool IsTenantSuperAdmin { get; set; }
+
+    /// <summary>Gets or sets the role priority rank.</summary>
+    public int Priority { get; set; }
+
+    /// <summary>Gets or sets whether direct permission edits on this role are locked.</summary>
+    public bool IsPermissionLocked { get; set; }
 }

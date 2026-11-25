@@ -30,6 +30,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/tenant-gateways")]
 [ApiVersion("1.0")]
 [BelongsToModule("Entitlements")]
+[API.Filters.Resource("tenant_payment_gateways")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]

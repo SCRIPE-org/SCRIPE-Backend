@@ -18,6 +18,7 @@ public partial class TenantGuardianService
     {
         var role = await _db
             .Roles.AsNoTracking()
+            .IgnoreQueryFilters()
             .FirstOrDefaultAsync(r => r.Id == roleId && !r.IsDeleted, ct);
 
         if (role == null)
@@ -85,6 +86,7 @@ public partial class TenantGuardianService
     {
         var role = await _db
             .Roles.AsNoTracking()
+            .IgnoreQueryFilters()
             .FirstOrDefaultAsync(r => r.Id == roleId && !r.IsDeleted, ct);
 
         if (role == null)
@@ -116,9 +118,18 @@ public partial class TenantGuardianService
         _logger.LogDebug("Recalculating IsLastSuperAdminInTenant for tenant {TenantId}", tenantId);
 
         var superAdmins = await _db
-            .Admins.Where(new AdminByTenantSpec(tenantId))
+            .Admins.IgnoreQueryFilters()
+            .Where(new AdminByTenantSpec(tenantId))
             .Where(new ActiveAndNotDeletedSpec<Admin>())
             .Where(new AdminWithSuperAdminRoleSpec())
+            .Where(a =>
+                a.AdminRoles.Any(ar =>
+                    !ar.IsDeleted
+                    && ar.Role != null
+                    && !ar.Role.IsDeleted
+                    && ar.Role.IsTenantSuperAdmin
+                )
+            )
             .ToListAsync(ct);
 
         var isLast = superAdmins.Count == 1;
@@ -128,8 +139,9 @@ public partial class TenantGuardianService
 
         var superAdminIds = superAdmins.Select(s => s.Id).ToList();
         await _db
-            .Admins.Where(new AdminByTenantSpec(tenantId))
-            .Where(a => !superAdminIds.Contains(a.Id))
+            .Admins.IgnoreQueryFilters()
+            .Where(new AdminByTenantSpec(tenantId))
+            .Where(a => !a.IsDeleted && !superAdminIds.Contains(a.Id))
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.IsLastSuperAdminInTenant, false), ct);
 
         await _db.SaveChangesAsync(ct);

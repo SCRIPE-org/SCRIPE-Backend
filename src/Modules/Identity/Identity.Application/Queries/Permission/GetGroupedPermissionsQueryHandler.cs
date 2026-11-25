@@ -1,5 +1,6 @@
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Identity.Application.DTOs.Permission;
 using Identity.Domain.Interfaces;
@@ -8,27 +9,40 @@ namespace Identity.Application.Queries.Permission;
 
 /// <summary>
 /// Handler for GetGroupedPermissionsQuery.
-/// Returns ALL permissions from the catalog grouped by Module → Category (backend side).
-/// Used by the Permissions page (system admin: full catalog).
+/// Returns permissions from the catalog grouped by Module → Category (backend side):
+/// full catalog for tenantless host callers, and live feature-filtered non-platform
+/// permissions for tenant or standing-membership callers.
 /// </summary>
 public sealed class GetGroupedPermissionsQueryHandler
     : IRequestHandler<GetGroupedPermissionsQuery, Result<List<PermissionModuleGroup>>>
 {
     private readonly IPermissionRepository _permissionRepository;
     private readonly IMapper _mapper;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IFeatureChecker? _featureChecker;
+    private readonly IPermissionCatalogCache? _permissionCatalog;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetGroupedPermissionsQueryHandler"/>.
     /// </summary>
     /// <param name="permissionRepository">Repository for querying permission definitions.</param>
     /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="featureChecker">Live tenant feature flag evaluator.</param>
+    /// <param name="permissionCatalog">In-memory permission definition catalog for multi-feature gates.</param>
     public GetGroupedPermissionsQueryHandler(
         IPermissionRepository permissionRepository,
-        IMapper mapper
+        IMapper mapper,
+        ICurrentUser? currentUser = null,
+        IFeatureChecker? featureChecker = null,
+        IPermissionCatalogCache? permissionCatalog = null
     )
     {
         _permissionRepository = permissionRepository;
         _mapper = mapper;
+        _currentUser = currentUser;
+        _featureChecker = featureChecker;
+        _permissionCatalog = permissionCatalog;
     }
 
     /// <summary>
@@ -44,7 +58,15 @@ public sealed class GetGroupedPermissionsQueryHandler
     {
         var allPermissions = await _permissionRepository.GetAllAsync(ct);
 
-        IEnumerable<Identity.Domain.Entities.Permission> filtered = allPermissions;
+        var scoped = await PermissionCatalogTenantScopeHelper.FilterCatalogForCallerAsync(
+            allPermissions,
+            _currentUser,
+            _featureChecker,
+            _permissionCatalog,
+            ct
+        );
+
+        IEnumerable<Identity.Domain.Entities.Permission> filtered = scoped;
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {

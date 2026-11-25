@@ -62,31 +62,49 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
         // Account-health gates — identical to password login. They run BEFORE the token is
         // consumed so a transient condition (lockout) does not burn the owner's link.
         if (!admin.IsActive || !admin.IsAccountActivated)
+        {
+            await TryLogMagicLinkAttemptAsync(admin.Username, false, "Account deactivated");
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
+        }
 
         if (admin.Tenant is { IsActive: false })
+        {
+            await TryLogMagicLinkAttemptAsync(admin.Username, false, "Tenant deactivated");
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"]);
+        }
 
         if (admin.Tenant?.IsSuspended == true)
+        {
+            await TryLogMagicLinkAttemptAsync(admin.Username, false, "Tenant suspended");
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
+        }
 
         if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
-            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
+        {
+            await TryLogMagicLinkAttemptAsync(admin.Username, false, "Account locked");
+            return Error.Unauthorized(
+                ErrorCodes.AccountLocked,
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+            );
+        }
 
         // Single-use, atomic: ONE conditional UPDATE clears the hash on ALL records sharing it.
         // If it affects no rows the link was already redeemed (replay / concurrent redemption)
         // or expired in the meantime — no session may be minted.
         var consumed = await _adminRepository.TryConsumeMagicLinkTokenAsync(tokenHash, ct);
         if (consumed == 0)
+        {
+            await TryLogMagicLinkAttemptAsync(admin.Username, false, "Magic link invalid or already consumed");
             return Error.Unauthorized(
                 ErrorCodes.InvalidToken,
                 _l["auth.magicLink.invalidOrExpired"]
             );
+        }
 
         // SF-2: a magic link proves inbox access only. Admins that must pass a second factor are
         // parked behind a single-use pending ticket (redeemed via Verify2FACommand, no password);
         // everyone else gets the standard session (7 d / 24 h refresh lifetime, last-login stamp).
-        return await _sessionIssuer.IssueAsync(
+        var issued = await _sessionIssuer.IssueAsync(
             admin,
             TwoFactorSource,
             request.StaySignedIn,
@@ -94,5 +112,22 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
             request.IpAddress,
             ct
         );
+        if (issued.IsSuccess && !issued.Value.Requires2FA)
+        {
+            await TryLogMagicLinkAttemptAsync(admin.Username, true, "Magic link login");
+        }
+
+        return issued;
+    }
+
+    private async Task TryLogMagicLinkAttemptAsync(string identifier, bool success, string reason)
+    {
+        if (_auditService is null)
+            return;
+        try
+        {
+            await _auditService.LogLoginAttemptAsync(identifier, success, true, reason, CancellationToken.None);
+        }
+        catch { }
     }
 }

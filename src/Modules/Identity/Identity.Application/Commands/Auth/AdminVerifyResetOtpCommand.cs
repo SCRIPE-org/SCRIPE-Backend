@@ -9,10 +9,14 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Command payload record used to verify an administrator password reset OTP.
 /// </summary>
-public sealed record AdminVerifyResetOtpCommand(string Email, string Code)
-    : ICommand<AdminVerifyOtpResponse>,
+public sealed record AdminVerifyResetOtpCommand(
+    string Email,
+    string Code,
+    string? Method = null
+) : ICommand<AdminVerifyOtpResponse>,
         IInvalidatesCache,
-        IIdempotentCommand
+        IIdempotentCommand,
+        IContainsSecretsInResponse
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

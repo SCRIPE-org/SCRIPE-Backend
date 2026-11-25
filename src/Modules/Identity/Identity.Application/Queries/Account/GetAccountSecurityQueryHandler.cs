@@ -34,6 +34,7 @@ public sealed class GetAccountSecurityQueryHandler
     private readonly IExternalLoginRepository? _externalLoginRepository;
     private readonly IDownloadService? _downloadService;
     private readonly ILogger<GetAccountSecurityQueryHandler>? _logger;
+    private readonly ISecurityPolicyService? _securityPolicyService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetAccountSecurityQueryHandler"/>.
@@ -52,7 +53,8 @@ public sealed class GetAccountSecurityQueryHandler
         ITenantRepository? tenantRepository = null,
         IExternalLoginRepository? externalLoginRepository = null,
         IDownloadService? downloadService = null,
-        ILogger<GetAccountSecurityQueryHandler>? logger = null
+        ILogger<GetAccountSecurityQueryHandler>? logger = null,
+        ISecurityPolicyService? securityPolicyService = null
     )
     {
         _currentUser = currentUser;
@@ -69,6 +71,7 @@ public sealed class GetAccountSecurityQueryHandler
         _externalLoginRepository = externalLoginRepository;
         _downloadService = downloadService;
         _logger = logger;
+        _securityPolicyService = securityPolicyService;
     }
 
     /// <summary>
@@ -134,15 +137,30 @@ public sealed class GetAccountSecurityQueryHandler
             _currentUser.IpAddress,
             ct
         );
+        var passwordPolicy = _securityPolicyService is not null
+            ? await _securityPolicyService.GetPasswordPolicyAsync(admin.TenantId, ct)
+            : null;
+        var effectiveExpiryDays = passwordPolicy?.ExpiryDays;
         var score = GetAccountContextQueryHandler.ComputeSecurityScore(
             admin,
             passkeys.Count,
-            backupCodesRemaining
+            backupCodesRemaining,
+            effectiveExpiryDays
         );
 
-        int? daysUntilExpiry = admin.PasswordLastChanged.HasValue
-            ? Math.Max(0, 90 - (int)(DateTime.UtcNow - admin.PasswordLastChanged.Value).TotalDays)
-            : null;
+        bool isPasswordExpired =
+            admin.PasswordLastChanged.HasValue
+            && effectiveExpiryDays is > 0
+            && (DateTime.UtcNow - admin.PasswordLastChanged.Value).TotalDays
+                > effectiveExpiryDays.Value;
+        int? daysUntilExpiry =
+            admin.PasswordLastChanged.HasValue && effectiveExpiryDays is > 0
+                ? Math.Max(
+                    0,
+                    effectiveExpiryDays.Value
+                        - (int)(DateTime.UtcNow - admin.PasswordLastChanged.Value).TotalDays
+                )
+                : null;
 
         var isPlatformAdmin = !admin.TenantId.HasValue || admin.TenantId.Value == Guid.Empty;
         var (isTwoFactorFeatureEnabled, isSsoFeatureEnabled, isSecurityPageEnabled) =
@@ -180,7 +198,7 @@ public sealed class GetAccountSecurityQueryHandler
             admin.IsTwoFactorEnabled,
             backupCodesRemaining,
             admin.PasswordLastChanged,
-            daysUntilExpiry == 0,
+            isPasswordExpired || daysUntilExpiry == 0,
             daysUntilExpiry,
             passkeyDtos,
             sudoStatus.IsActive,
@@ -195,7 +213,8 @@ public sealed class GetAccountSecurityQueryHandler
             isTwoFactorFeatureEnabled,
             isSsoFeatureEnabled,
             isSecurityPageEnabled,
-            availableSso
+            availableSso,
+            passwordPolicy
         );
     }
 }

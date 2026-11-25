@@ -852,7 +852,7 @@ public sealed class EntitlementsPermissionProvider : IModulePermissionProvider
                 "Entitlements.OnboardingEngine.Enabled",
                 PlatformOnly: true
             ),
-            // ═══ SIGNUP CONTENT MANAGEMENT (platform's own signup page content) ═══
+            // ═══ SIGNUP CONTENT MANAGEMENT (platform's own signup page content; unflagged global platform ops) ═══
             new(
                 "signup_content",
                 "view",
@@ -863,7 +863,8 @@ public sealed class EntitlementsPermissionProvider : IModulePermissionProvider
                 "Signup Content",
                 "Entitlements",
                 null,
-                PlatformOnly: true
+                PlatformOnly: true,
+                IsGloballyAvailable: true
             ),
             new(
                 "signup_content",
@@ -875,7 +876,8 @@ public sealed class EntitlementsPermissionProvider : IModulePermissionProvider
                 "Signup Content",
                 "Entitlements",
                 null,
-                PlatformOnly: true
+                PlatformOnly: true,
+                IsGloballyAvailable: true
             ),
         }.AsReadOnly();
 }

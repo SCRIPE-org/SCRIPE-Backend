@@ -19,6 +19,17 @@ public interface ITenantPasswordValidator
     Task<Result> ValidateAsync(string password, Guid? tenantId, CancellationToken ct = default);
 
     /// <summary>
+    /// Validates a password against the tenant's security settings and optional principal context
+    /// (username, email, name, tenant code/name) to block personal-identifier passwords.
+    /// </summary>
+    Task<Result> ValidateAsync(
+        string password,
+        Guid? tenantId,
+        PasswordValidationContext? context,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
     /// Checks if a user's password has expired based on tenant settings.
     /// </summary>
     /// <param name="passwordLastChanged">When the password was last changed</param>

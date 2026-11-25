@@ -1,5 +1,3 @@
-using System.Net;
-using System.Net.Sockets;
 using Core.Infrastructure.Services;
 using Identity.Application.Abstractions;
 using Identity.Infrastructure.Services;
@@ -14,7 +12,7 @@ namespace Identity.Infrastructure;
 /// </summary>
 public static partial class DependencyInjection
 {
-    private static void AddIdpConnectionProbe(
+    internal static void AddIdpConnectionProbe(
         this IServiceCollection services,
         IConfiguration configuration
     )
@@ -48,39 +46,6 @@ public static partial class DependencyInjection
     {
         var allowPrivate =
             sp.GetService<IdpConnectionProbeOptions>()?.AllowPrivateNetworks ?? false;
-        return new SocketsHttpHandler
-        {
-            UseProxy = false,
-            AllowAutoRedirect = false,
-            ConnectTimeout = TimeSpan.FromSeconds(5),
-            PooledConnectionLifetime = TimeSpan.FromMinutes(2),
-            // Connect-time validation: DNS rebinding cannot swap in a private address after
-            // pre-flight URL host checks.
-            ConnectCallback = async (context, ct) =>
-            {
-                var addresses = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, ct);
-                if (addresses.Length == 0)
-                    throw new InvalidOperationException(
-                        $"SSRF blocked: no addresses for {context.DnsEndPoint.Host}"
-                    );
-
-                if (!allowPrivate && addresses.Any(WebhookDeliveryEngine.IsPrivateOrReservedIp))
-                    throw new InvalidOperationException(
-                        $"SSRF blocked: {context.DnsEndPoint.Host} resolves to a private or reserved address"
-                    );
-
-                var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
-                try
-                {
-                    await socket.ConnectAsync(addresses[0], context.DnsEndPoint.Port, ct);
-                    return new NetworkStream(socket, ownsSocket: true);
-                }
-                catch
-                {
-                    socket.Dispose();
-                    throw;
-                }
-            },
-        };
+        return SsrfSafeHttpClientHandlerFactory.Create(allowPrivateNetworks: allowPrivate);
     }
 }

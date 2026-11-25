@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Emails;
 using Core.Application.Settings;
 using Core.Domain.Events;
 using Identity.Application.Abstractions;
@@ -22,8 +23,7 @@ namespace Identity.Application.EventHandlers;
 /// The handler is idempotent: a session already Active/Consumed is skipped.
 ///
 /// 3.11: queues the "payment confirmed — finish setting up" email containing the finalize
-/// link (with the existing ref) and, for trials, the "free until {date}" line.
-/// Email is fire-and-forget so it never blocks the webhook acknowledgement.
+/// link (with the existing ref) and, for trials, the "free until {date}" line via <see cref="IEmailQueue"/>.
 /// </summary>
 public sealed class SignupCheckoutCompletedEventHandler
     : INotificationHandler<SignupCheckoutCompletedEvent>
@@ -35,6 +35,8 @@ public sealed class SignupCheckoutCompletedEventHandler
     private readonly TenancySettings _tenancySettings;
     private readonly SignupSettings _signupSettings;
     private readonly ILogger<SignupCheckoutCompletedEventHandler> _logger;
+    private readonly IEmailQueue? _emailQueue;
+    private readonly ITenantUrlResolver? _urlResolver;
 
     public SignupCheckoutCompletedEventHandler(
         ISignupSessionRepository sessions,
@@ -43,7 +45,9 @@ public sealed class SignupCheckoutCompletedEventHandler
         IEmailSender emailSender,
         IOptions<TenancySettings> tenancySettings,
         IOptions<SignupSettings> signupSettings,
-        ILogger<SignupCheckoutCompletedEventHandler> logger
+        ILogger<SignupCheckoutCompletedEventHandler> logger,
+        IEmailQueue? emailQueue = null,
+        ITenantUrlResolver? urlResolver = null
     )
     {
         _sessions = sessions;
@@ -53,6 +57,8 @@ public sealed class SignupCheckoutCompletedEventHandler
         _tenancySettings = tenancySettings.Value;
         _signupSettings = signupSettings.Value;
         _logger = logger;
+        _emailQueue = emailQueue;
+        _urlResolver = urlResolver;
     }
 
     public async Task Handle(SignupCheckoutCompletedEvent notification, CancellationToken ct)
@@ -112,72 +118,95 @@ public sealed class SignupCheckoutCompletedEventHandler
         );
 
         // ── 3.11: "payment confirmed — workspace is live" email with the finalize link ──
+        await QueueCheckoutCompletedEmailAsync(session, notification, ct);
+    }
+
+    private async Task QueueCheckoutCompletedEmailAsync(
+        SignupSession session,
+        SignupCheckoutCompletedEvent notification,
+        CancellationToken ct
+    )
+    {
         var sessionRef = session.Ref;
         var sessionEmail = session.Email;
         var sessionTenantId = session.TenantId;
-        _ = Task.Run(
-            async () =>
+
+        try
+        {
+            Tenant? tenant = null;
+            if (sessionTenantId.HasValue)
             {
-                try
-                {
-                    Tenant? tenant = null;
-                    if (sessionTenantId.HasValue)
-                        tenant = await _tenantRepository.GetByIdAsync(
-                            sessionTenantId.Value,
-                            CancellationToken.None
-                        );
+                tenant = await _tenantRepository.GetByIdAsync(sessionTenantId.Value, ct);
+            }
 
-                    var tenantName = tenant?.Name ?? sessionEmail;
-                    var subdomain = tenant?.Code?.ToLowerInvariant() ?? string.Empty;
-                    var loginUrl =
-                        string.IsNullOrWhiteSpace(subdomain)
-                        || string.IsNullOrWhiteSpace(_tenancySettings.PlatformDomain)
-                            ? $"https://app.{_tenancySettings.PlatformDomain ?? "scripe.org"}"
-                            : $"https://{subdomain}.{_tenancySettings.PlatformDomain}";
+            var tenantName = tenant?.Name ?? sessionEmail;
+            var subdomain = tenant?.Code?.ToLowerInvariant() ?? string.Empty;
+            string loginUrl;
+            if (_urlResolver != null && tenant != null)
+            {
+                loginUrl = await _urlResolver.GetLoginUrlAsync(tenant.Id, tenant.Code, ct);
+            }
+            else
+            {
+                loginUrl =
+                    string.IsNullOrWhiteSpace(subdomain)
+                    || string.IsNullOrWhiteSpace(_tenancySettings.PlatformDomain)
+                        ? $"https://app.{_tenancySettings.PlatformDomain ?? "scripe.org"}"
+                        : $"https://{subdomain}.{_tenancySettings.PlatformDomain}";
+            }
 
-                    var finalizeUrl =
-                        $"{_signupSettings.FrontendBaseUrl.TrimEnd('/')}/signup/finalize?ref={Uri.EscapeDataString(sessionRef)}";
+            var finalizeUrl =
+                $"{_signupSettings.FrontendBaseUrl.TrimEnd('/')}/signup/finalize?ref={Uri.EscapeDataString(sessionRef)}";
 
-                    var data = new Dictionary<string, string>
-                    {
-                        { "AdminName", sessionEmail.Split('@')[0] },
-                        { "TenantName", tenantName },
-                        { "EditionName", string.Empty }, // Entitlements owns edition naming; generic label
-                        { "Subdomain", subdomain },
-                        { "LoginUrl", loginUrl },
-                        { "FinalizeUrl", finalizeUrl },
-                    };
+            var data = new Dictionary<string, string>
+            {
+                { "AdminName", sessionEmail.Split('@')[0] },
+                { "TenantName", tenantName },
+                { "EditionName", string.Empty }, // Entitlements owns edition naming; generic label
+                { "Subdomain", subdomain },
+                { "LoginUrl", loginUrl },
+                { "FinalizeUrl", finalizeUrl },
+            };
 
-                    if (notification.IsTrialing && notification.TrialEndsAt.HasValue)
-                        data["TrialEndsOn"] = notification.TrialEndsAt.Value.ToString(
-                            "MMMM d, yyyy"
-                        );
+            if (notification.IsTrialing && notification.TrialEndsAt.HasValue)
+            {
+                data["TrialEndsOn"] = notification.TrialEndsAt.Value.ToString("MMMM d, yyyy");
+            }
 
-                    await _emailSender
-                        .ForRole(EmailSenderRole.Billing)
-                        .SendTemplatedEmailAsync(
-                            sessionEmail,
-                            "SignupCheckoutCompleted",
-                            data,
-                            CancellationToken.None
-                        );
+            if (_emailQueue != null)
+            {
+                await _emailQueue.QueueEmailAsync(
+                    new EmailMessage(
+                        To: sessionEmail,
+                        Subject: $"Your {tenantName} workspace is live",
+                        Body: string.Empty,
+                        TemplateName: "SignupCheckoutCompleted",
+                        TemplateData: data,
+                        SenderRole: EmailSenderRole.Billing
+                    ),
+                    ct
+                );
+            }
+            else
+            {
+                await _emailSender
+                    .ForRole(EmailSenderRole.Billing)
+                    .SendTemplatedEmailAsync(sessionEmail, "SignupCheckoutCompleted", data, ct);
+            }
 
-                    _logger.LogInformation(
-                        "SignupCheckoutCompleted email sent to {EmailHash} for Tenant {TenantId}.",
-                        sessionEmail.GetHashCode(),
-                        sessionTenantId
-                    );
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(
-                        ex,
-                        "SignupCheckoutCompletedEventHandler: failed to send welcome email for session {SessionId}.",
-                        session.Id
-                    );
-                }
-            },
-            CancellationToken.None
-        );
+            _logger.LogInformation(
+                "SignupCheckoutCompleted email queued for {MaskedEmail} (Tenant {TenantId}).",
+                LogPiiMasker.MaskEmail(sessionEmail),
+                sessionTenantId
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "SignupCheckoutCompletedEventHandler: failed to queue welcome email for session {SessionId}.",
+                session.Id
+            );
+        }
     }
 }

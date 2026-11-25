@@ -19,7 +19,9 @@ namespace Identity.Application.Commands.Auth;
 public sealed record InitiateAdminExternalLoginLinkCommand(
     string IdentityProviderId,
     string? RedirectUri,
-    string DefaultCallbackUrl
+    string DefaultCallbackUrl,
+    string? ReturnOrigin = null,
+    string? ReturnPath = null
 )
     : ICommand<InitiateExternalLinkResultDto>,
         IInvalidatesCache,

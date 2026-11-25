@@ -17,19 +17,12 @@ public sealed class EmailSenderProfile
 /// </summary>
 public sealed class ResendSettings
 {
-    /// <summary>
-    /// Resend API Key (starts with re_).
-    /// </summary>
     public string? ApiKey { get; set; }
-
-    /// <summary>
-    /// Resend Base API URL (defaults to https://api.resend.com).
-    /// </summary>
     public string ApiUrl { get; set; } = "https://api.resend.com";
 }
 
 /// <summary>
-/// Settings specific to the standard SMTP email provider (Google Workspace, Brevo, Postmark, etc.).
+/// Settings specific to the standard SMTP email provider.
 /// </summary>
 public sealed class SmtpSettings
 {
@@ -48,53 +41,29 @@ public sealed class EmailSettings
 {
     public const string SectionName = "Email";
 
-    /// <summary>
-    /// Active email provider: "Resend", "Smtp", or "Dev".
-    /// If omitted, falls back to legacy Mode: "Prod" -> "Resend", "Dev" -> "Dev".
-    /// </summary>
     public string Provider { get; set; } = "Resend";
 
-    /// <summary>
-    /// Default sender name.
-    /// </summary>
     [Required]
     public string FromName { get; set; } = "SCRIPE";
 
-    /// <summary>
-    /// Default sender address.
-    /// </summary>
     [Required]
     [EmailAddress]
     public string FromEmail { get; set; } = "support@mail.scripe.org";
 
-    /// <summary>
-    /// Operational mode ("Prod" or "Dev").
-    /// </summary>
     public string Mode { get; set; } = "Prod";
 
-    /// <summary>
-    /// Delay in minutes before dispatching manual emails.
-    /// </summary>
     public int ManualEmailDelayMinutes { get; set; } = 5;
 
     /// <summary>
-    /// Role-based sender aliases (Auth, Billing, Sales, Ops, Support, etc.).
+    /// Role-based sender aliases (Auth, Billing, Sales, Ops, Support, etc.) using case-insensitive keys.
     /// </summary>
-    public Dictionary<string, EmailSenderProfile> Senders { get; set; } = new();
+    public Dictionary<string, EmailSenderProfile> Senders { get; set; } =
+        new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// Configuration for the Resend provider (HTTPS).
-    /// </summary>
     public ResendSettings Resend { get; set; } = new();
 
-    /// <summary>
-    /// Configuration for the SMTP provider.
-    /// </summary>
     public SmtpSettings Smtp { get; set; } = new();
 
-    // ── Backward-compatible flat properties ──────────────────────────────────
-    // Allows legacy appsettings and flat environment variables (Email__Host, Email__Port, etc.)
-    // to populate Smtp settings automatically without breaking existing environments.
     public string Host
     {
         get => Smtp.Host;
@@ -126,7 +95,7 @@ public sealed class EmailSettings
     }
 
     /// <summary>
-    /// Resolves the sender email and name for the given role profile,
+    /// Resolves the sender email and name for the given role profile (case-insensitively),
     /// falling back to the primary FromEmail and FromName.
     /// </summary>
     public (string Email, string Name) ResolveFrom(string roleName)
@@ -138,6 +107,15 @@ public sealed class EmailSettings
         {
             return (profile.FromEmail, profile.FromName ?? FromName);
         }
+
+        var match = Senders.FirstOrDefault(kvp =>
+            string.Equals(kvp.Key, roleName, StringComparison.OrdinalIgnoreCase)
+        );
+        if (match.Value is not null && !string.IsNullOrWhiteSpace(match.Value.FromEmail))
+        {
+            return (match.Value.FromEmail, match.Value.FromName ?? FromName);
+        }
+
         return (FromEmail, FromName);
     }
 }

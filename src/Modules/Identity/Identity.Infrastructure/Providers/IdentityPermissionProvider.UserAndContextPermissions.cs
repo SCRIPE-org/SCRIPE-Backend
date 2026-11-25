@@ -17,7 +17,8 @@ public sealed partial class IdentityPermissionProvider
                 "عرض قائمة المستخدمين النهائيين (العملاء) ومعلوماتهم الأساسية.",
                 "View Users",
                 "عرض المستخدمين",
-                "User Management"
+                "User Management",
+                RequiredFeature: "Identity.Users.Enabled"
             ),
             new PermissionDefinition(
                 "users",
@@ -56,7 +57,8 @@ public sealed partial class IdentityPermissionProvider
                 "تعديل تفاصيل حساب المستخدم والحالة ومعلومات الملف الشخصي.",
                 "Update User",
                 "تعديل المستخدم",
-                "User Management"
+                "User Management",
+                RequiredFeature: "Identity.Users.Enabled"
             ),
             new PermissionDefinition(
                 "users",
@@ -65,7 +67,8 @@ public sealed partial class IdentityPermissionProvider
                 "حذف حساب مستخدم من النظام (حذف ناعم).",
                 "Delete User",
                 "حذف المستخدم",
-                "User Management"
+                "User Management",
+                RequiredFeature: "Identity.Users.Enabled"
             ),
             new PermissionDefinition(
                 "users",
@@ -74,7 +77,8 @@ public sealed partial class IdentityPermissionProvider
                 "إلغاء قفل حساب مستخدم تم قفله بسبب محاولات تسجيل دخول فاشلة.",
                 "Unlock User",
                 "إلغاء قفل المستخدم",
-                "User Management"
+                "User Management",
+                RequiredFeature: "Identity.Users.Unlock.Enabled"
             ),
             new PermissionDefinition(
                 "users",
@@ -84,7 +88,7 @@ public sealed partial class IdentityPermissionProvider
                 "Reset User Password",
                 "إعادة تعيين كلمة مرور المستخدم",
                 "User Management",
-                RequiredFeature: "Identity.Users.ResetPassword.Enabled"
+                RequiredFeature: "Identity.Users.Enabled"
             ),
             new PermissionDefinition(
                 "users",
@@ -106,7 +110,7 @@ public sealed partial class IdentityPermissionProvider
                 "User Management",
                 RequiredFeature: "Identity.UserGroups.Enabled"
             ),
-            // ═══ PROFILE (2 permissions) ═══
+            // ═══ PROFILE (2 permissions — global self-service across all editions) ═══
             new PermissionDefinition(
                 "profile",
                 "view",
@@ -114,7 +118,8 @@ public sealed partial class IdentityPermissionProvider
                 "عرض ملف المشرف الشخصي وسجل النشاط والحسابات المرتبطة.",
                 "View Profile",
                 "عرض الملف الشخصي",
-                "Profile"
+                "Profile",
+                IsGloballyAvailable: true
             ),
             new PermissionDefinition(
                 "profile",
@@ -123,9 +128,10 @@ public sealed partial class IdentityPermissionProvider
                 "تحديث تفاصيل ملف المشرف الشخصي وكلمة المرور وتفضيلات الإشعارات.",
                 "Update Profile",
                 "تعديل الملف الشخصي",
-                "Profile"
+                "Profile",
+                IsGloballyAvailable: true
             ),
-            // ═══ IDENTITY CONTEXT (tenant context, scoped grants, devices) ═══
+            // ═══ IDENTITY CONTEXT (tenant context, scoped grants, devices — global workspace capability) ═══
             new PermissionDefinition(
                 "identity_context",
                 "switch",
@@ -133,7 +139,8 @@ public sealed partial class IdentityPermissionProvider
                 "تبديل سياق العضوية النشطة للمستأجر للعمليات عبر المستأجرين.",
                 "Switch Tenant Context",
                 "تبديل سياق المستأجر",
-                "Identity Context"
+                "Identity Context",
+                IsGloballyAvailable: true
             ),
             new PermissionDefinition(
                 "identity_context",
@@ -142,7 +149,8 @@ public sealed partial class IdentityPermissionProvider
                 "عرض نطاقات الوصول الفعلية ومنح النطاق النشطة للمشرفين.",
                 "View Scope Grants",
                 "عرض منح النطاق",
-                "Identity Context"
+                "Identity Context",
+                IsGloballyAvailable: true
             ),
             new PermissionDefinition(
                 "identity_context",
@@ -151,7 +159,8 @@ public sealed partial class IdentityPermissionProvider
                 "إصدار أو إلغاء منح النطاق المخصصة للمشرفين.",
                 "Manage Scope Grants",
                 "إدارة منح النطاق",
-                "Identity Context"
+                "Identity Context",
+                IsGloballyAvailable: true
             ),
             new PermissionDefinition(
                 "identity_context",
@@ -160,9 +169,10 @@ public sealed partial class IdentityPermissionProvider
                 "عرض وإلغاء الأجهزة المسجلة للمشرفين والمستخدمين.",
                 "Manage Devices",
                 "إدارة الأجهزة",
-                "Identity Context"
+                "Identity Context",
+                IsGloballyAvailable: true
             ),
-            // ═══ PLATFORM SECURITY (1 permission) ═══
+            // ═══ PLATFORM SECURITY (1 permission — unflagged global platform security operations) ═══
             new PermissionDefinition(
                 "system.security",
                 "manage",
@@ -171,7 +181,8 @@ public sealed partial class IdentityPermissionProvider
                 "Manage Platform Security",
                 "إدارة أمان المنصة",
                 "Security Management",
-                PlatformOnly: true
+                PlatformOnly: true,
+                IsGloballyAvailable: true
             ),
         ];
 }

@@ -19,11 +19,17 @@ public sealed class CreateOpportunityCommandValidator : AbstractValidator<Create
             .GreaterThanOrEqualTo(0)
             .WithMessage("Estimated amount must be greater than or equal to 0.");
 
-        RuleFor(x => x.CurrencyCode)
-            .NotEmpty()
-            .WithMessage("Currency code is required.")
-            .Length(3)
-            .WithMessage("Currency code must be an active 3-character ISO 4217 code.");
+        When(
+            x => x.CurrencyCode is not null,
+            () =>
+            {
+                RuleFor(x => x.CurrencyCode!)
+                    .NotEmpty()
+                    .WithMessage("Currency code cannot be empty when specified.")
+                    .Length(3)
+                    .WithMessage("Currency code must be an active 3-character ISO 4217 code.");
+            }
+        );
 
         RuleFor(x => x.IdempotencyKey)
             .NotEmpty()

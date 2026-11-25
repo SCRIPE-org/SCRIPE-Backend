@@ -44,6 +44,13 @@ public static class IdentityProviderScope
             return (false, null);
         }
 
+        // Tenant admins switched into another tenant via TenantMembership remain bound to
+        // their immutable home ClaimTenantId, never the ambient X-Tenant-Context TenantId.
+        if (user.ClaimTenantId.HasValue)
+        {
+            return (true, user.ClaimTenantId.Value);
+        }
+
         return (true, user.TenantId);
     }
 

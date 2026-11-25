@@ -41,10 +41,41 @@ public interface IRefreshTokenRepository : IRepository<RefreshToken, Guid>
     Task<List<RefreshToken>> GetActiveByAdminIdAsync(Guid adminId, CancellationToken ct = default);
 
     /// <summary>
+    /// Get all tracked active refresh tokens for an admin ordered oldest-first for transactional pruning.
+    /// </summary>
+    Task<List<RefreshToken>> GetActiveTrackedByAdminIdAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Get all active (non-revoked, non-expired) refresh tokens for an end-user.
+    /// </summary>
+    Task<List<RefreshToken>> GetActiveByUserIdAsync(Guid userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get all tracked active refresh tokens for an end-user ordered oldest-first for transactional pruning.
+    /// </summary>
+    Task<List<RefreshToken>> GetActiveTrackedByUserIdAsync(
+        Guid userId,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
     /// Revoke all tokens for an admin except the specified one
     /// </summary>
     Task RevokeAllExceptAsync(
         Guid adminId,
+        string exceptToken,
+        string reason,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Revokes all active refresh tokens for an end-user except the specified token.
+    /// </summary>
+    Task RevokeAllExceptForUserAsync(
+        Guid userId,
         string exceptToken,
         string reason,
         CancellationToken ct = default

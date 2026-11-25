@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Identity.Application.Queries.Menu;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
@@ -122,5 +123,76 @@ public sealed partial class CloneRoleCommandHandler
             item.Resource,
             clonedPermissionCodes
         );
+    }
+
+    private List<RolePermission> BuildClonedRolePermissions(
+        Guid newRoleId,
+        List<RolePermission> sourceRolePermissions,
+        bool isSystemProtected
+    )
+    {
+        return sourceRolePermissions
+            .Select(rp =>
+            {
+                var permCode = $"{rp.Permission!.Resource}.{rp.Permission!.Action}";
+                var scopeOverride = rp.ScopeOverride;
+                if (!isSystemProtected)
+                {
+                    if (
+                        !string.IsNullOrWhiteSpace(scopeOverride)
+                        && AccountScopePolicyHelper.ScopeRank(scopeOverride) >= 3
+                    )
+                    {
+                        scopeOverride = "own_tenant";
+                    }
+                    if (_currentUser.PermissionScopes.TryGetValue(permCode, out var callerScope))
+                    {
+                        if (
+                            string.IsNullOrWhiteSpace(scopeOverride)
+                            || AccountScopePolicyHelper.ScopeRank(scopeOverride)
+                                > AccountScopePolicyHelper.ScopeRank(callerScope)
+                        )
+                        {
+                            scopeOverride = callerScope;
+                        }
+                    }
+                }
+
+                var mergedRestrictions = AccountScopePolicyHelper.ParseStringListJson(
+                    rp.RestrictedFieldsJson
+                );
+                if (!isSystemProtected)
+                {
+                    var callerRestricted = _currentUser
+                        .RestrictedFields.Where(kv =>
+                            string.Equals(
+                                kv.Key,
+                                rp.Permission.Resource,
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
+                        .SelectMany(kv => kv.Value);
+                    mergedRestrictions = RolePermissionAssignmentValidator.NormalizeRestrictedFields(
+                        mergedRestrictions.Concat(callerRestricted)
+                    ) ?? [];
+                }
+
+                var normalized = RolePermissionAssignmentValidator.NormalizeRestrictedFields(
+                    mergedRestrictions
+                );
+                return new RolePermission
+                {
+                    Id = Guid.NewGuid(),
+                    RoleId = newRoleId,
+                    PermissionId = rp.PermissionId,
+                    ScopeOverride = scopeOverride,
+                    RestrictedFieldsJson =
+                        normalized is { Count: > 0 }
+                            ? JsonSerializer.Serialize(normalized)
+                            : null,
+                    IsActive = true,
+                };
+            })
+            .ToList();
     }
 }

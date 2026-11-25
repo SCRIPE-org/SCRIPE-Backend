@@ -75,6 +75,19 @@ public partial class AdminRepository
     }
 
     /// <summary>
+    /// Hard-deletes all user-group memberships for an administrator bypassing change tracking and tenant filters.
+    /// </summary>
+    public async Task<int> RemoveAllUserGroupsAsync(Guid adminId, CancellationToken ct = default)
+    {
+        var context = (IdentityDbContext)Context;
+
+        return await context
+            .AdminUserGroups.IgnoreQueryFilters()
+            .Where(aug => aug.AdminId == adminId)
+            .ExecuteDeleteAsync(ct);
+    }
+
+    /// <summary>
     /// Updates an administrator's tenant placement, super-admin flag, and username directly in the database.
     /// </summary>
     public async Task<int> UpdateDirectAsync(

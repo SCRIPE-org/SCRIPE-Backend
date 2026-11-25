@@ -220,13 +220,21 @@ public partial class SamlServerService : ISamlServerService
     public IActionResult GetMetadata()
     {
         var request = _httpContextAccessor.HttpContext!.Request;
-        var baseUrl = $"{request.Scheme}://{request.Host}";
+        var baseUrlResult = ResolveIdpBaseUrl(request);
+        if (baseUrlResult.IsFailure)
+            throw new InvalidOperationException(baseUrlResult.Error.Message);
+
+        var idpEntityIdResult = ResolveIdpEntityId(request);
+        if (idpEntityIdResult.IsFailure)
+            throw new InvalidOperationException(idpEntityIdResult.Error.Message);
+
+        var baseUrl = baseUrlResult.Value;
         var signingCertificate = SamlCertificateHelper.GetIdpSigningCertificate(
             _configuration,
             _environment
         );
 
-        var config = new Saml2Configuration { Issuer = ResolveIdpEntityId(request) };
+        var config = new Saml2Configuration { Issuer = idpEntityIdResult.Value };
 
         // Publish only the public part so external SPs can verify our assertions.
         var publicCertificate = X509CertificateLoader.LoadCertificate(signingCertificate.RawData);

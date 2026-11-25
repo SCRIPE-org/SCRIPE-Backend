@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Core.Domain.Primitives;
 
@@ -71,28 +73,106 @@ public sealed class BackupCodes : ValueObject
     }
 
     /// <summary>
-    /// Determines whether the specified hashed backup code exists in this collection.
+    /// Determines whether the specified hashed backup code exists in this collection using fixed-time comparison.
     /// </summary>
     /// <param name="hashedCode">The hashed backup code to check.</param>
     /// <returns><c>true</c> if the hashed code is present; otherwise, <c>false</c>.</returns>
-    public bool Contains(string hashedCode)
-    {
-        return _hashedCodes.Contains(hashedCode);
-    }
+    public bool Contains(string hashedCode) => FindFixedTimeMatchIndex(hashedCode) >= 0;
 
     /// <summary>
-    /// Validates and removes the specified hashed backup code so it cannot be reused.
+    /// Validates and removes the specified hashed backup code using fixed-time comparison so it cannot be reused.
     /// </summary>
     /// <param name="hashedCode">The hashed backup code to consume.</param>
     /// <returns><c>true</c> if the code was found and removed; otherwise, <c>false</c>.</returns>
     public bool Consume(string hashedCode)
     {
-        if (_hashedCodes.Contains(hashedCode))
+        var index = FindFixedTimeMatchIndex(hashedCode);
+        if (index >= 0)
         {
-            _hashedCodes.Remove(hashedCode);
+            _hashedCodes.RemoveAt(index);
             return true;
         }
         return false;
+    }
+
+    /// <summary>
+    /// Verifies and consumes a raw backup code against both keyed <c>$h1$</c> HMAC digests and
+    /// legacy unsalted SHA-256 64-hex digests using constant-time byte equality.
+    /// </summary>
+    public bool VerifyAndConsume(string rawCode, Func<string, string> hashBackupCode)
+    {
+        if (string.IsNullOrWhiteSpace(rawCode) || _hashedCodes.Count == 0)
+            return false;
+
+        var primaryHash = hashBackupCode(rawCode);
+        var matchedIndex = FindFixedTimeMatchIndex(primaryHash);
+
+        if (matchedIndex < 0 && _hashedCodes.Any(IsLegacySha256Hex))
+        {
+            var rawSha = ComputeLegacySha256Hex(rawCode);
+            var trimmedSha = ComputeLegacySha256Hex(rawCode.Trim());
+            var normalized = rawCode
+                .Trim()
+                .Replace("-", string.Empty, StringComparison.Ordinal)
+                .Replace(" ", string.Empty, StringComparison.Ordinal)
+                .ToUpperInvariant();
+            var normalizedSha = ComputeLegacySha256Hex(normalized);
+
+            for (var i = 0; i < _hashedCodes.Count; i++)
+            {
+                var candidate = _hashedCodes[i];
+                if (!IsLegacySha256Hex(candidate))
+                    continue;
+
+                if (
+                    FixedTimeEqualsUtf8(candidate, rawSha)
+                    || FixedTimeEqualsUtf8(candidate, trimmedSha)
+                    || FixedTimeEqualsUtf8(candidate, normalizedSha)
+                )
+                {
+                    if (matchedIndex < 0)
+                        matchedIndex = i;
+                }
+            }
+        }
+
+        if (matchedIndex >= 0)
+        {
+            _hashedCodes.RemoveAt(matchedIndex);
+            return true;
+        }
+
+        return false;
+    }
+
+    private int FindFixedTimeMatchIndex(string? candidate)
+    {
+        if (string.IsNullOrEmpty(candidate))
+            return -1;
+
+        var matchedIndex = -1;
+        for (var i = 0; i < _hashedCodes.Count; i++)
+        {
+            if (FixedTimeEqualsUtf8(_hashedCodes[i], candidate) && matchedIndex < 0)
+                matchedIndex = i;
+        }
+        return matchedIndex;
+    }
+
+    private static bool IsLegacySha256Hex(string? hash) =>
+        !string.IsNullOrEmpty(hash) && !hash.StartsWith('$') && hash.Length == 64;
+
+    private static string ComputeLegacySha256Hex(string value) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
+
+    private static bool FixedTimeEqualsUtf8(string? a, string? b)
+    {
+        if (a is null || b is null)
+            return false;
+        var aBytes = Encoding.UTF8.GetBytes(a);
+        var bBytes = Encoding.UTF8.GetBytes(b);
+        return aBytes.Length == bBytes.Length
+            && CryptographicOperations.FixedTimeEquals(aBytes, bBytes);
     }
 
     /// <summary>

@@ -390,7 +390,7 @@ public sealed class RefreshTokenCommandHandlerTests
             .Returns(_ =>
             {
                 transactionCallbackActive.Should().BeTrue();
-                return Task.CompletedTask;
+                return Task.FromResult(DateTimeOffset.UtcNow);
             });
 
         var result = await _handler.Handle(

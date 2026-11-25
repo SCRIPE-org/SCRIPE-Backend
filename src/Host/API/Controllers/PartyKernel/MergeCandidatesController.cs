@@ -21,6 +21,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("PartyKernel")]
+[API.Filters.Resource("merge-candidates")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class MergeCandidatesController : ControllerBase

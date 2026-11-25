@@ -29,12 +29,28 @@ public sealed class GetDsrByIdQueryHandler(
         // request.TenantId collapses to null both for a true super admin AND for an ordinary
         // null-tenant admin (see ComplianceDsrController's `IsSuperAdmin ? null : TenantId`), so
         // the null branch has to re-check the caller directly rather than trust that collapse.
+        var isPlatformCaller =
+            !currentUser.ClaimTenantId.HasValue
+            && !currentUser.EffectiveTenantId.HasValue
+            && !currentUser.IsMembershipContext
+            && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
+
         if (request.TenantId.HasValue)
         {
+            var callerTenantId =
+                currentUser.EffectiveTenantId ?? currentUser.ClaimTenantId ?? currentUser.TenantId;
+            if (
+                !isPlatformCaller
+                && (!callerTenantId.HasValue || callerTenantId.Value != request.TenantId.Value)
+            )
+            {
+                return Result.Failure<DsrDetailResponse>(Error.NotFound("DSR not found"));
+            }
+
             if (dsr.TenantId != request.TenantId.Value)
                 return Result.Failure<DsrDetailResponse>(Error.NotFound("DSR not found"));
         }
-        else if (!currentUser.IsSuperAdmin)
+        else if (!isPlatformCaller)
         {
             return Result.Failure<DsrDetailResponse>(Error.NotFound("DSR not found"));
         }

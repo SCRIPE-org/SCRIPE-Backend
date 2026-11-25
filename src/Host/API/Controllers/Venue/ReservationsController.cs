@@ -23,6 +23,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Venue")]
+[API.Filters.Resource("reservations")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]

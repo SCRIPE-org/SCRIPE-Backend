@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -55,7 +56,9 @@ public sealed class AccountSetupService : IAccountSetupService
                 EmailSent: false,
                 MaskedEmail: maskedEmail,
                 CooldownRemainingSeconds: null,
-                Message: "Account is already activated."
+                Message: "Account is already activated.",
+                ErrorCode: ErrorCodes.OperationConflict,
+                ErrorType: ErrorType.Conflict
             );
         }
 
@@ -66,7 +69,9 @@ public sealed class AccountSetupService : IAccountSetupService
                 EmailSent: false,
                 MaskedEmail: string.Empty,
                 CooldownRemainingSeconds: null,
-                Message: "Admin does not have an email address configured."
+                Message: "Admin does not have an email address configured.",
+                ErrorCode: ErrorCodes.Required,
+                ErrorType: ErrorType.Validation
             );
         }
 
@@ -87,7 +92,9 @@ public sealed class AccountSetupService : IAccountSetupService
                 EmailSent: false,
                 MaskedEmail: maskedEmail,
                 CooldownRemainingSeconds: remaining,
-                Message: $"Your account setup is pending. An activation link was recently sent to {maskedEmail}. Please wait {remaining} seconds before requesting another email."
+                Message: $"Your account setup is pending. An activation link was recently sent to {maskedEmail}. Please wait {remaining} seconds before requesting another email.",
+                ErrorCode: ErrorCodes.RateLimitExceeded,
+                ErrorType: ErrorType.Validation
             );
         }
 
@@ -103,34 +110,48 @@ public sealed class AccountSetupService : IAccountSetupService
                 EmailSent: false,
                 MaskedEmail: maskedEmail,
                 CooldownRemainingSeconds: null,
-                Message: $"Your account setup is pending. An activation link has been sent to {maskedEmail}. The maximum resend limit ({MaxEmailsPerHour} per hour) has been reached. Please check your existing emails or contact your administrator."
+                Message: $"Your account setup is pending. An activation link has been sent to {maskedEmail}. The maximum resend limit ({MaxEmailsPerHour} per hour) has been reached. Please check your existing emails or contact your administrator.",
+                ErrorCode: ErrorCodes.RateLimitExceeded,
+                ErrorType: ErrorType.Validation
             );
         }
 
-        // 3. Generate fresh cryptographically secure 32-byte setup token
+        // 3. Snapshot prior token state so transient email failures never strand existing invite links
+        var previousTokenHash = admin.AccountSetupTokenHash;
+        var previousTokenExpiry = admin.AccountSetupTokenExpiry;
+        var previousFailedAttempts = admin.AccountSetupTokenFailedAttempts;
+
+        // 4. Generate fresh cryptographically secure 32-byte setup token
         var rawToken = AccountSetupSecurityHelper.GenerateSecureToken();
         var tokenHash = AccountSetupSecurityHelper.HashToken(rawToken);
 
         admin.AccountSetupTokenHash = tokenHash;
         admin.AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(24);
+        admin.AccountSetupTokenFailedAttempts = 0;
 
         _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        // 4. Resolve tenant-aware setup URL
-        var setupPath = $"setup-account?token={Uri.EscapeDataString(rawToken)}";
-        var accountSetupUrl =
-            admin.TenantId.HasValue && admin.Tenant != null
-                ? await _urlResolver.GetTenantUrlAsync(
-                    admin.TenantId.Value,
-                    admin.Tenant.Code,
-                    setupPath,
-                    ct
-                )
-                : _urlResolver.GetPlatformUrl(setupPath);
+        // 5. Resolve tenant-aware setup URL and dispatch email (no cooldown/limit penalty on failure)
+        var emailDispatched = await TryResolveAndSendSetupEmailAsync(admin, rawToken, ct);
+        if (!emailDispatched)
+        {
+            admin.AccountSetupTokenHash = previousTokenHash;
+            admin.AccountSetupTokenExpiry = previousTokenExpiry;
+            admin.AccountSetupTokenFailedAttempts = previousFailedAttempts;
+            _adminRepository.Update(admin);
+            await _unitOfWork.SaveChangesAsync(ct);
 
-        // 5. Send activation email (safely caught and logged)
-        var emailDispatched = await TrySendSetupEmailAsync(admin, accountSetupUrl, ct);
+            return new AccountSetupResendResult(
+                Success: false,
+                EmailSent: false,
+                MaskedEmail: maskedEmail,
+                CooldownRemainingSeconds: null,
+                Message: $"Your account setup is pending, but we couldn't send an activation email to {maskedEmail} right now. Please retry shortly or contact your administrator.",
+                ErrorCode: ErrorCodes.ServiceUnavailable,
+                ErrorType: ErrorType.ServiceUnavailable
+            );
+        }
 
         // 6. Record 60-second cooldown
         await _cacheService.SetAsync(
@@ -145,27 +166,38 @@ public sealed class AccountSetupService : IAccountSetupService
 
         return new AccountSetupResendResult(
             Success: true,
-            EmailSent: emailDispatched,
+            EmailSent: true,
             MaskedEmail: maskedEmail,
             CooldownRemainingSeconds: CooldownSeconds,
             Message: $"A fresh activation link has been sent to {maskedEmail}. Please check your inbox to complete your setup."
         );
     }
 
-    private async Task<bool> TrySendSetupEmailAsync(
+    private async Task<bool> TryResolveAndSendSetupEmailAsync(
         Admin admin,
-        string setupUrl,
+        string rawToken,
         CancellationToken ct
     )
     {
         try
         {
+            var setupPath = $"setup-account?token={Uri.EscapeDataString(rawToken)}";
+            var accountSetupUrl =
+                admin.TenantId.HasValue && admin.Tenant != null
+                    ? await _urlResolver.GetTenantUrlAsync(
+                        admin.TenantId.Value,
+                        admin.Tenant.Code,
+                        setupPath,
+                        ct
+                    )
+                    : _urlResolver.GetPlatformUrl(setupPath);
+
             var tenantName = admin.Tenant?.Name ?? "Your Organization";
             var placeholders = new Dictionary<string, string>
             {
                 { "TenantName", tenantName },
                 { "Username", admin.Username },
-                { "SetupUrl", setupUrl },
+                { "SetupUrl", accountSetupUrl },
                 { "ExpiryHours", "24" },
             };
 
@@ -183,8 +215,8 @@ public sealed class AccountSetupService : IAccountSetupService
         {
             _logger.LogError(
                 ex,
-                "Failed to dispatch account setup email to {Email} for admin {AdminId}",
-                admin.Email,
+                "Failed to dispatch account setup email to {MaskedEmail} for admin {AdminId}",
+                AccountSetupSecurityHelper.MaskEmail(admin.Email),
                 admin.Id
             );
             return false;
@@ -214,9 +246,9 @@ public sealed class AccountSetupService : IAccountSetupService
         );
 
         _logger.LogInformation(
-            "Account setup email dispatched for admin {AdminId} ({Email}), attempt {Attempt}/{Max}",
+            "Account setup email dispatched for admin {AdminId} ({MaskedEmail}), attempt {Attempt}/{Max}",
             admin.Id,
-            admin.Email,
+            AccountSetupSecurityHelper.MaskEmail(admin.Email),
             newCount,
             MaxEmailsPerHour
         );

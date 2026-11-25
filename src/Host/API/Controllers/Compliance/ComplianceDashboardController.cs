@@ -20,6 +20,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/compliance/dashboard")]
 [BelongsToModule("Compliance")]
+[API.Filters.Resource("compliance_dashboard")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
@@ -32,7 +33,14 @@ public class ComplianceDashboardController(ISender mediator, ICurrentUser curren
     [ProducesResponseType(typeof(ComplianceDashboardResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetDashboard(CancellationToken ct)
     {
-        var tenantId = currentUser.IsSuperAdmin ? (Guid?)null : currentUser.TenantId;
+        var isPlatformCaller =
+            !currentUser.ClaimTenantId.HasValue
+            && !currentUser.EffectiveTenantId.HasValue
+            && !currentUser.IsMembershipContext
+            && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
+        var tenantId = isPlatformCaller
+            ? (Guid?)null
+            : currentUser.EffectiveTenantId ?? currentUser.TenantId ?? Guid.Empty;
         var result = await mediator.Send(new GetComplianceDashboardQuery(tenantId), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }

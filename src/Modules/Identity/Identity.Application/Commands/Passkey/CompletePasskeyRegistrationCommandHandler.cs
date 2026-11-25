@@ -7,6 +7,7 @@ using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Distributed;
@@ -33,6 +34,8 @@ public sealed class CompletePasskeyRegistrationHandler
     private readonly IMemoryCache? _cache;
     private readonly INotificationService? _notificationService;
     private readonly IDistributedCache? _distributedCache;
+    private readonly ISudoService? _sudoService;
+    private readonly ILocalizer? _l;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CompletePasskeyRegistrationHandler"/> class.
@@ -48,7 +51,9 @@ public sealed class CompletePasskeyRegistrationHandler
         ILogger<CompletePasskeyRegistrationHandler> logger,
         IMemoryCache? cache = null,
         INotificationService? notificationService = null,
-        IDistributedCache? distributedCache = null
+        IDistributedCache? distributedCache = null,
+        ISudoService? sudoService = null,
+        ILocalizer? localizer = null
     )
     {
         _currentUser = currentUser;
@@ -62,6 +67,8 @@ public sealed class CompletePasskeyRegistrationHandler
         _cache = cache;
         _notificationService = notificationService;
         _distributedCache = distributedCache;
+        _sudoService = sudoService;
+        _l = localizer;
     }
 
     /// <summary>
@@ -74,7 +81,15 @@ public sealed class CompletePasskeyRegistrationHandler
     {
         var adminId = _currentUser.Id;
         if (!adminId.HasValue)
-            return Error.Unauthorized(ErrorCodes.Unauthorized, "Authentication required");
+            return Error.Unauthorized(ErrorCodes.Unauthorized, L("auth.notAuthenticated", "Authentication required"));
+
+        if (_currentUser.IsImpersonating)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                L("passkey.impersonationForbidden", "Passkey registration is forbidden while impersonating another administrator.")
+            );
+        }
 
         // Atomically consume the challenge on the first verification attempt to block replay races.
         var consumedChallenge = await PasskeyChallengeStore.ConsumeAtomicallyAsync(
@@ -93,14 +108,14 @@ public sealed class CompletePasskeyRegistrationHandler
             return Result.Failure<PasskeyRegistrationResult>(
                 Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    "No valid registration challenge found. Please restart registration."
+                    L("passkey.registrationChallengeInvalid", "No valid registration challenge found. Please restart registration.")
                 )
             );
         }
 
         // Derive authoritative attachment mode from the server-stored CredentialCreateOptions JSON,
         // ignoring client attestationMode tampering if it conflicts.
-        var serverAttachmentMode = ResolveAttachmentModeFromOptionsJson(
+        var (serverAttachmentMode, resolvedRpId) = ResolveCeremonyMetadataFromOptionsJson(
             consumedChallenge.OptionsJson
         );
 
@@ -125,7 +140,7 @@ public sealed class CompletePasskeyRegistrationHandler
             if (await CredentialExistsAnyEncodingAsync(verified.CredentialId, ct))
             {
                 return Result.Failure<PasskeyRegistrationResult>(
-                    Error.Conflict(ErrorCodes.AlreadyExists, "This passkey is already registered.")
+                    Error.Conflict(ErrorCodes.AlreadyExists, L("passkey.alreadyRegistered", "This passkey is already registered."))
                 );
             }
 
@@ -149,11 +164,17 @@ public sealed class CompletePasskeyRegistrationHandler
                 DeviceType = verified.DeviceType,
                 IsBackedUp = verified.IsBackedUp,
                 UserHandle = adminId.Value.ToByteArray(),
+                RpId = consumedChallenge.RpId ?? resolvedRpId,
+                RegistrationOrigin = consumedChallenge.Origin,
                 LastUsedAt = null,
             };
 
             await _passkeyRepository.AddAsync(passkey, ct);
             await _unitOfWork.SaveChangesAsync(ct);
+
+            // SUDO-01: Clear prior weak-factor Sudo tickets after enrolling a stronger factor.
+            if (_sudoService is not null)
+                await _sudoService.LockAsync(adminId.Value, ct);
 
             await _auditService.LogSecurityEventAsync(
                 AuditEventTypes.PasskeyRegistered,
@@ -221,11 +242,14 @@ public sealed class CompletePasskeyRegistrationHandler
             return Result.Failure<PasskeyRegistrationResult>(
                 Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    "Passkey registration failed. The attestation response was invalid."
+                    L("passkey.registrationFailed", "Passkey registration failed. The attestation response was invalid.")
                 )
             );
         }
     }
+
+    private string L(string key, string fallback) =>
+        IdentityLocalizationFallback.Get(_l, key, fallback);
 
     private async Task<bool> CredentialExistsAnyEncodingAsync(
         byte[] credentialId,
@@ -241,29 +265,31 @@ public sealed class CompletePasskeyRegistrationHandler
             && await _passkeyRepository.CredentialExistsAsync(stdBase64, ct);
     }
 
-    private static string ResolveAttachmentModeFromOptionsJson(string optionsJson)
+    private static (string AttachmentMode, string? RpId) ResolveCeremonyMetadataFromOptionsJson(string optionsJson)
     {
+        var attachmentMode = "hybrid";
+        string? rpId = null;
         try
         {
             using var doc = JsonDocument.Parse(optionsJson);
-            if (
-                doc.RootElement.TryGetProperty("authenticatorSelection", out var sel)
-                && sel.TryGetProperty("authenticatorAttachment", out var attachment)
-                && attachment.ValueKind == JsonValueKind.String
-            )
+            if (doc.RootElement.TryGetProperty("authenticatorSelection", out var sel)
+                && sel.TryGetProperty("authenticatorAttachment", out var att)
+                && att.ValueKind == JsonValueKind.String
+                && att.GetString()?.Trim().ToLowerInvariant() is ("platform" or "cross-platform") and var mode)
             {
-                var value = attachment.GetString()?.Trim().ToLowerInvariant();
-                if (value == "platform")
-                    return "platform";
-                if (value == "cross-platform")
-                    return "cross-platform";
+                attachmentMode = mode;
+            }
+
+            if (doc.RootElement.TryGetProperty("rp", out var rp)
+                && rp.TryGetProperty("id", out var idProp)
+                && idProp.ValueKind == JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(idProp.GetString()))
+            {
+                rpId = idProp.GetString()!.Trim().ToLowerInvariant();
             }
         }
-        catch (JsonException)
-        {
-            // Fall back safely to hybrid when JSON cannot be parsed.
-        }
+        catch (JsonException) { }
 
-        return "hybrid";
+        return (attachmentMode, rpId);
     }
 }

@@ -27,11 +27,17 @@ public partial class UserRepository : Repository<User, Guid>, IUserRepository
     )
     {
         // Tracked intentionally so login handlers can record FailedLoginAttempts.
+        var normalized = identifier.Trim().ToLowerInvariant();
         return await AsQueryable()
             .IgnoreQueryFilters()
             .Include(u => u.Tenant)
             .FirstOrDefaultAsync(
-                u => !u.IsDeleted && (u.Username == identifier || u.Email == identifier),
+                u =>
+                    !u.IsDeleted
+                    && (
+                        u.Username.ToLower() == normalized
+                        || (u.Email != null && u.Email.ToLower() == normalized)
+                    ),
                 ct
             );
     }
@@ -45,9 +51,10 @@ public partial class UserRepository : Repository<User, Guid>, IUserRepository
         CancellationToken ct = default
     )
     {
+        var normalized = email.Trim().ToLowerInvariant();
         var query = AsNoTracking()
             .IgnoreQueryFilters()
-            .Where(u => !u.IsDeleted && u.Email == email);
+            .Where(u => !u.IsDeleted && u.Email != null && u.Email.ToLower() == normalized);
 
         if (tenantId.HasValue)
         {
@@ -55,6 +62,34 @@ public partial class UserRepository : Repository<User, Guid>, IUserRepository
         }
 
         return await query.FirstOrDefaultAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<User?> GetByEmailForPasswordResetAsync(
+        string email,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    )
+    {
+        var normalized = email.Trim().ToLowerInvariant();
+        var query = AsQueryable()
+            .IgnoreQueryFilters()
+            .Include(u => u.Tenant)
+            .Where(u =>
+                !u.IsDeleted
+                && u.IsActive
+                && u.IsAccountActivated
+                && u.Email != null
+                && u.Email.ToLower() == normalized
+                && (u.Tenant == null || (u.Tenant.IsActive && !u.Tenant.IsSuspended && !u.Tenant.IsDeleted))
+            );
+
+        if (tenantId.HasValue)
+        {
+            query = query.Where(u => u.TenantId == tenantId.Value);
+        }
+
+        return await query.OrderBy(u => u.CreatedAt).FirstOrDefaultAsync(ct);
     }
 
     /// <inheritdoc />
@@ -136,12 +171,14 @@ public partial class UserRepository : Repository<User, Guid>, IUserRepository
         CancellationToken ct = default
     )
     {
+        var normalized = email.Trim().ToLowerInvariant();
         return await AsNoTracking()
             .IgnoreQueryFilters()
             .AnyAsync(
                 u =>
                     !u.IsDeleted
-                    && u.Email == email
+                    && u.Email != null
+                    && u.Email.ToLower() == normalized
                     && (!excludeId.HasValue || u.Id != excludeId.Value),
                 ct
             );
@@ -210,5 +247,33 @@ public partial class UserRepository : Repository<User, Guid>, IUserRepository
             query = query.Where(new UserStatusSpec(isActive.Value));
 
         return await query.CountAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public void MarkPasswordCredentialsUpdated(User user)
+    {
+        var trackedLocal = Context.Set<User>().Local.FirstOrDefault(u => u.Id == user.Id);
+        if (trackedLocal is not null && !ReferenceEquals(trackedLocal, user))
+        {
+            trackedLocal.PasswordHash = user.PasswordHash;
+            trackedLocal.PasswordLastChanged = user.PasswordLastChanged;
+            trackedLocal.MustChangePassword = user.MustChangePassword;
+            trackedLocal.FailedLoginAttempts = user.FailedLoginAttempts;
+            trackedLocal.LockoutEnd = user.LockoutEnd;
+            return;
+        }
+
+        var entry = Context.Entry(user);
+        if (entry.State == EntityState.Detached)
+        {
+            user.Tenant = null!;
+            Context.Attach(user);
+            entry = Context.Entry(user);
+            entry.Property(u => u.PasswordHash).IsModified = true;
+            entry.Property(u => u.PasswordLastChanged).IsModified = true;
+            entry.Property(u => u.MustChangePassword).IsModified = true;
+            entry.Property(u => u.FailedLoginAttempts).IsModified = true;
+            entry.Property(u => u.LockoutEnd).IsModified = true;
+        }
     }
 }

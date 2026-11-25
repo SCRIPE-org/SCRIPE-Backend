@@ -74,7 +74,7 @@ public sealed partial class AdminLoginCommandHandler
         var workspaceResults =
             new List<(AdminEntity Admin, bool PwdVerified, bool IsLocked, DateTime? LockedUntil)>();
         var anyChanges = false;
-        var freshlyLockedOut = new List<AdminEntity>();
+        var freshlyLockedOut = new List<(AdminEntity Admin, int LockoutMinutes)>();
 
         foreach (var candidate in allAdmins)
         {
@@ -105,10 +105,11 @@ public sealed partial class AdminLoginCommandHandler
                 // that guard is ever restructured.
                 var wasLockedBefore =
                     candidate.LockoutEnd.HasValue && candidate.LockoutEnd > DateTime.UtcNow;
-                candidate.RecordFailedAttempt(
-                    _securityOptions.MaxFailedAttempts,
-                    _securityOptions.LockoutMinutes
+                var (maxAttempts, lockoutMinutes) = await ResolveEffectiveLockoutAsync(
+                    candidate.TenantId,
+                    ct
                 );
+                candidate.RecordFailedAttempt(maxAttempts, lockoutMinutes);
                 var isLockedAfter =
                     candidate.LockoutEnd.HasValue && candidate.LockoutEnd > DateTime.UtcNow;
                 if (isLockedAfter)
@@ -124,7 +125,7 @@ public sealed partial class AdminLoginCommandHandler
 
                     if (!wasLockedBefore)
                     {
-                        freshlyLockedOut.Add(candidate);
+                        freshlyLockedOut.Add((candidate, lockoutMinutes));
                     }
                 }
                 else
@@ -142,9 +143,9 @@ public sealed partial class AdminLoginCommandHandler
 
         // Alert AFTER the lockout is durable — one workspace can lock out independently of
         // the others matched by this email, so each gets its own alert.
-        foreach (var admin in freshlyLockedOut)
+        foreach (var (admin, lockoutMinutes) in freshlyLockedOut)
         {
-            await SendLockoutAlertAsync(admin, ct);
+            await SendLockoutAlertAsync(admin, lockoutMinutes, ct);
         }
 
         var passwordVerifiedAdmins = workspaceResults
@@ -163,7 +164,15 @@ public sealed partial class AdminLoginCommandHandler
                 "All matching accounts are locked",
                 ct
             );
-            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
+            var earliestLockout = workspaceResults
+                .Where(r => r.IsLocked && r.LockedUntil.HasValue)
+                .OrderBy(r => r.LockedUntil)
+                .Select(r => r.LockedUntil)
+                .FirstOrDefault();
+            return Error.Unauthorized(
+                ErrorCodes.AccountLocked,
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, earliestLockout)
+            );
         }
 
         // ── Security Check: If no password is verified for any workspace, return invalid credentials ──
@@ -257,13 +266,20 @@ public sealed partial class AdminLoginCommandHandler
             })
             .ToList();
 
-        _ = _auditService.LogLoginAttemptAsync(
-            request.Identifier,
-            false,
-            false,
-            $"Hybrid workspace picker — {workspaceResults.Count} total, {passwordVerifiedAdmins.Count} password-verified",
-            ct
-        );
+        try
+        {
+            await _auditService.LogLoginAttemptAsync(
+                request.Identifier,
+                false,
+                false,
+                $"Hybrid workspace picker — {workspaceResults.Count} total, {passwordVerifiedAdmins.Count} password-verified",
+                ct
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to log hybrid workspace picker login audit event");
+        }
 
         return new TokenResponse(
             AccessToken: null!,

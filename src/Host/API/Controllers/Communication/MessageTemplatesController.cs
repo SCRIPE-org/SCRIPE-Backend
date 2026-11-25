@@ -115,8 +115,8 @@ public sealed partial class MessageTemplatesController : ControllerBase
     /// <summary>
     /// Updates an existing message template.
     /// </summary>
-    /// <param name="id">The encrypted template identifier.</param>
-    /// <param name="command">The message template update command payload.</param>
+    /// <param name="id">The encrypted template identifier from the route.</param>
+    /// <param name="request">The message template update request body payload (omits route <c>id</c>).</param>
     /// <returns>No content when the template is updated.</returns>
     [HttpPut("{id}")]
     [PermissionRequired("message-templates.update")]
@@ -124,13 +124,22 @@ public sealed partial class MessageTemplatesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(
         string id,
-        [FromBody] UpdateMessageTemplateCommand command
+        [FromBody] UpdateMessageTemplateRequest request
     )
     {
-        // Ensure the ID matches
-        var updatedCommand = command with
+        var updatedCommand = new UpdateMessageTemplateCommand(
+            Id: id,
+            Subject: request.Subject,
+            Body: request.Body,
+            IsActive: request.IsActive,
+            Description: request.Description,
+            PlaceholderSchema: request.PlaceholderSchema,
+            DesignVariables: request.DesignVariables,
+            Category: request.Category,
+            Tags: request.Tags
+        )
         {
-            Id = id,
+            RowVersion = request.RowVersion,
         };
         var result = await _mediator.Send(updatedCommand);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);

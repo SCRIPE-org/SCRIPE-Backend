@@ -170,9 +170,10 @@ public static class MessageTemplateSeeder
         var welcomeAr = Ar(
             "مرحبًا بك! 🎉",
             "مساحة عملك جاهزة للانطلاق",
-            P("مرحبًا " + Strong("{{Name}}") + "،")
+            P("مرحبًا " + Strong("{{Name}}") + "،", rtl: true)
                 + P(
-                    "أخبار رائعة — تم إنشاء حسابك بنجاح ومساحة عملك جاهزة. إليك بيانات تسجيل الدخول:"
+                    "أخبار رائعة — تم إنشاء حسابك بنجاح ومساحة عملك جاهزة. إليك بيانات تسجيل الدخول:",
+                    rtl: true
                 )
                 + Card(
                     Rows(
@@ -182,9 +183,10 @@ public static class MessageTemplateSeeder
                     "بيانات الحساب",
                     rtl: true
                 )
-                + Button("{{LoginUrl}}", "فتح لوحة التحكم ←")
+                + Button("{{LoginUrl}}", "فتح لوحة التحكم ←", rtl: true)
                 + Muted(
-                    "هل تحتاج إلى مساعدة للبدء؟ ما عليك سوى الرد على هذه الرسالة — يسعدنا مساعدتك."
+                    "هل تحتاج إلى مساعدة للبدء؟ ما عليك سوى الرد على هذه الرسالة — يسعدنا مساعدتك.",
+                    rtl: true
                 ),
             "حسابك جاهز — سجّل دخولك للبدء."
         );
@@ -199,7 +201,7 @@ public static class MessageTemplateSeeder
                 )
                 + Button("{{ResetUrl}}", "Reset Password")
                 + Callout(
-                    "⏳ For your security, this link expires in <strong>{{ExpiryHours}} hour(s)</strong> and can only be used once.",
+                    "⏳ For your security, this link expires in <strong>{{ExpiryMinutes}} minute(s)</strong> and can only be used once.",
                     Tone.Brand
                 )
                 + Muted(
@@ -210,18 +212,20 @@ public static class MessageTemplateSeeder
         var resetAr = Ar(
             "إعادة تعيين كلمة المرور",
             "رابط آمن لاستعادة الوصول إلى حسابك",
-            P("مرحبًا " + Strong("{{Name}}") + "،")
+            P("مرحبًا " + Strong("{{Name}}") + "،", rtl: true)
                 + P(
-                    "تلقينا طلبًا لإعادة تعيين كلمة المرور الخاصة بحسابك. اضغط على الزر أدناه لاختيار كلمة مرور جديدة:"
+                    "تلقينا طلبًا لإعادة تعيين كلمة المرور الخاصة بحسابك. اضغط على الزر أدناه لاختيار كلمة مرور جديدة:",
+                    rtl: true
                 )
-                + Button("{{ResetUrl}}", "إعادة تعيين كلمة المرور")
+                + Button("{{ResetUrl}}", "إعادة تعيين كلمة المرور", rtl: true)
                 + Callout(
-                    "⏳ لحمايتك، تنتهي صلاحية هذا الرابط خلال <strong>{{ExpiryHours}} ساعة/ساعتين/ساعات</strong> ويمكن استخدامه مرة واحدة فقط.",
+                    "⏳ لحمايتك، تنتهي صلاحية هذا الرابط خلال <strong>{{ExpiryMinutes}} دقيقة</strong> ويمكن استخدامه مرة واحدة فقط.",
                     Tone.Brand,
                     rtl: true
                 )
                 + Muted(
-                    "لم تطلب ذلك؟ يمكنك تجاهل هذه الرسالة بأمان — لن يتم تغيير كلمة المرور الخاصة بك."
+                    "لم تطلب ذلك؟ يمكنك تجاهل هذه الرسالة بأمان — لن يتم تغيير كلمة المرور الخاصة بك.",
+                    rtl: true
                 ),
             "إعادة تعيين كلمة المرور — تنتهي صلاحية الرابط قريبًا."
         );
@@ -239,10 +243,10 @@ public static class MessageTemplateSeeder
         var verifyAr = Ar(
             "تأكيد بريدك الإلكتروني",
             "خطوة سريعة واحدة لتأمين حسابك",
-            P("مرحبًا " + Strong("{{Name}}") + "،")
-                + P("يرجى تأكيد أن هذا هو عنوان بريدك الإلكتروني بالضغط على الزر أدناه:")
-                + Button("{{VerificationUrl}}", "تأكيد البريد الإلكتروني")
-                + Muted("إذا لم تقم بإنشاء حساب، يمكنك تجاهل هذه الرسالة بأمان."),
+            P("مرحبًا " + Strong("{{Name}}") + "،", rtl: true)
+                + P("يرجى تأكيد أن هذا هو عنوان بريدك الإلكتروني بالضغط على الزر أدناه:", rtl: true)
+                + Button("{{VerificationUrl}}", "تأكيد البريد الإلكتروني", rtl: true)
+                + Muted("إذا لم تقم بإنشاء حساب، يمكنك تجاهل هذه الرسالة بأمان.", rtl: true),
             "أكّد عنوان بريدك الإلكتروني لتفعيل حسابك."
         );
 
@@ -269,8 +273,8 @@ public static class MessageTemplateSeeder
         var invoiceAr = Ar(
             "فاتورة {{InvoiceNumber}}",
             "إيصال الدفع الخاص بك جاهز",
-            P("مرحبًا " + Strong("{{Name}}") + "،")
-                + P("شكرًا لك على الدفع. إليك ملخص الفاتورة:")
+            P("مرحبًا " + Strong("{{Name}}") + "،", rtl: true)
+                + P("شكرًا لك على الدفع. إليك ملخص الفاتورة:", rtl: true)
                 + Card(
                     Rows(
                         Row("رقم الفاتورة", "{{InvoiceNumber}}", rtl: true),
@@ -280,9 +284,10 @@ public static class MessageTemplateSeeder
                     "ملخص الفاتورة",
                     rtl: true
                 )
-                + Button("{{DownloadUrl}}", "تحميل الفاتورة PDF")
+                + Button("{{DownloadUrl}}", "تحميل الفاتورة PDF", rtl: true)
                 + Muted(
-                    "احتفظ بهذه الرسالة لسجلاتك. لديك سؤال حول الفوترة؟ رُد على الرسالة وسنساعدك."
+                    "احتفظ بهذه الرسالة لسجلاتك. لديك سؤال حول الفوترة؟ رُد على الرسالة وسنساعدك.",
+                    rtl: true
                 ),
             "فاتورتك {{InvoiceNumber}} جاهزة للتحميل."
         );
@@ -308,8 +313,8 @@ public static class MessageTemplateSeeder
         var accountAr = Ar(
             "تم تحديث حسابك",
             "تم إجراء تغيير حديث على حسابك",
-            P("مرحبًا " + Strong("{{Name}}") + "،")
-                + P("نود إعلامك بأن التغيير التالي قد تم على حسابك للتو:")
+            P("مرحبًا " + Strong("{{Name}}") + "،", rtl: true)
+                + P("نود إعلامك بأن التغيير التالي قد تم على حسابك للتو:", rtl: true)
                 + Card(
                     Rows(
                         Row("التغيير", "{{ChangeDescription}}", rtl: true),
@@ -338,9 +343,9 @@ public static class MessageTemplateSeeder
         var sysAr = Ar(
             "{{Title}}",
             "إشعار من منصتك",
-            P("مرحبًا " + Strong("{{Name}}") + "،")
+            P("مرحبًا " + Strong("{{Name}}") + "،", rtl: true)
                 + Card(P("{{Message}}", rtl: true), rtl: true)
-                + Button("{{ActionUrl}}", "{{ActionLabel}}"),
+                + Button("{{ActionUrl}}", "{{ActionLabel}}", rtl: true),
             "{{Title}}"
         );
 
@@ -366,21 +371,22 @@ public static class MessageTemplateSeeder
         var inviteAr = Ar(
             "لقد تمت دعوتك! 🤝",
             "انضم إلى فريقك في {{CompanyName}}",
-            P("مرحبًا " + Strong("{{Name}}") + "،")
+            P("مرحبًا " + Strong("{{Name}}") + "،", rtl: true)
                 + P(
                     "قام "
                         + Strong("{{InviterName}}")
                         + " بدعوتك للانضمام إلى "
                         + Em("{{CompanyName}}")
-                        + ". اقبل الدعوة لإعداد حسابك وبدء التعاون:"
+                        + ". اقبل الدعوة لإعداد حسابك وبدء التعاون:",
+                    rtl: true
                 )
-                + Button("{{InviteUrl}}", "قبول الدعوة")
+                + Button("{{InviteUrl}}", "قبول الدعوة", rtl: true)
                 + Callout(
                     "⏳ تنتهي هذه الدعوة خلال <strong>{{ExpiryDays}} يوم/يومين/أيام</strong>. بعد ذلك ستحتاج إلى طلب دعوة جديدة.",
                     Tone.Brand,
                     rtl: true
                 )
-                + Muted("لم تتوقع هذه الدعوة؟ يمكنك تجاهل هذه الرسالة بأمان."),
+                + Muted("لم تتوقع هذه الدعوة؟ يمكنك تجاهل هذه الرسالة بأمان.", rtl: true),
             "دعاك {{InviterName}} للانضمام إلى {{CompanyName}}."
         );
 
@@ -407,8 +413,8 @@ public static class MessageTemplateSeeder
         var subAr = Ar(
             "اشتراكك سيتجدد قريبًا",
             "تنبيه سريع بخصوص خطتك",
-            P("مرحبًا " + Strong("{{Name}}") + "،")
-                + P("يقترب اشتراكك من تاريخ التجديد. إليك ملخص سريع:")
+            P("مرحبًا " + Strong("{{Name}}") + "،", rtl: true)
+                + P("يقترب اشتراكك من تاريخ التجديد. إليك ملخص سريع:", rtl: true)
                 + Card(
                     Rows(
                         Row("الخطة", "{{PlanName}}", rtl: true),
@@ -418,9 +424,10 @@ public static class MessageTemplateSeeder
                     "ملخص الاشتراك",
                     rtl: true
                 )
-                + Button("{{RenewUrl}}", "إدارة الاشتراك")
+                + Button("{{RenewUrl}}", "إدارة الاشتراك", rtl: true)
                 + Muted(
-                    "لا حاجة لأي إجراء إذا كنت ترغب في الاحتفاظ بخطتك الحالية — سيتم التجديد تلقائيًا."
+                    "لا حاجة لأي إجراء إذا كنت ترغب في الاحتفاظ بخطتك الحالية — سيتم التجديد تلقائيًا.",
+                    rtl: true
                 ),
             "خطتك {{PlanName}} ستتجدد في {{RenewalDate}}."
         );
@@ -444,15 +451,15 @@ public static class MessageTemplateSeeder
         var otpAr = Ar(
             "رمز التحقق الخاص بك",
             "رمز أمان لمرة واحدة لتسجيل دخولك",
-            P("مرحبًا " + Strong("{{Name}}") + "،")
-                + P("استخدم الرمز أدناه لإكمال تسجيل دخولك:")
-                + CodeBox("{{OtpCode}}")
+            P("مرحبًا " + Strong("{{Name}}") + "،", rtl: true)
+                + P("استخدم الرمز أدناه لإكمال تسجيل دخولك:", rtl: true)
+                + CodeBox("{{OtpCode}}", rtl: true)
                 + Callout(
                     "⏳ تنتهي صلاحية هذا الرمز خلال <strong>{{ExpiryMinutes}} دقيقة/دقيقتين/دقائق</strong> ويمكن استخدامه مرة واحدة فقط. لا تشاركه مع أي شخص.",
                     Tone.Brand,
                     rtl: true
                 )
-                + Muted("لم تطلب هذا الرمز؟ قد يحاول شخص ما الوصول إلى حسابك — قم بتأمينه فورًا."),
+                + Muted("لم تطلب هذا الرمز؟ قد يحاول شخص ما الوصول إلى حسابك — قم بتأمينه فورًا.", rtl: true),
             "رمز التحقق لمرة واحدة بالداخل."
         );
 
@@ -480,16 +487,18 @@ public static class MessageTemplateSeeder
         var reportAr = Ar(
             "تقرير {{MonthName}} {{Year}} 📊",
             "إليك أداء منصتك هذا الشهر",
-            P("مرحبًا " + Strong("{{Name}}") + "،")
-                + P("ملخص نشاطك الشهري لـ " + Strong("{{MonthName}} {{Year}}") + " جاهز:")
+            P("مرحبًا " + Strong("{{Name}}") + "،", rtl: true)
+                + P("ملخص نشاطك الشهري لـ " + Strong("{{MonthName}} {{Year}}") + " جاهز:", rtl: true)
                 + Metrics(
+                    rtl: true,
                     ("{{TotalUsers}}", "إجمالي المستخدمين", Tone.Brand),
                     ("+{{NewUsers}}", "مستخدمون جدد", Tone.Success),
                     ("{{TotalEmails}}", "رسائل مرسلة", Tone.Info)
                 )
-                + Button("{{DashboardUrl}}", "عرض لوحة التحكم ←")
+                + Button("{{DashboardUrl}}", "عرض لوحة التحكم ←", rtl: true)
                 + Muted(
-                    "هل تريد رؤى أعمق؟ افتح لوحة التحليلات للاطلاع على الاتجاهات والتفاصيل والتصدير."
+                    "هل تريد رؤى أعمق؟ افتح لوحة التحليلات للاطلاع على الاتجاهات والتفاصيل والتصدير.",
+                    rtl: true
                 ),
             "تقرير نشاطك لشهر {{MonthName}} {{Year}} جاهز."
         );
@@ -502,13 +511,13 @@ public static class MessageTemplateSeeder
         const string schWelcome =
             @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed Hassan""},{""key"":""Username"",""type"":""text"",""required"":true,""sample"":""ahmed.admin""},{""key"":""CompanyName"",""type"":""text"",""required"":true,""sample"":""SCRIPE""},{""key"":""LoginUrl"",""type"":""text"",""required"":false,""sample"":""https://admin.scripe.org/login""}]";
         const string schReset =
-            @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""ResetUrl"",""type"":""text"",""required"":true,""sample"":""https://admin.scripe.org/reset?token=abc""},{""key"":""ExpiryHours"",""type"":""number"",""required"":false,""sample"":""1""}]";
+            @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""ResetUrl"",""type"":""text"",""required"":true,""sample"":""https://admin.scripe.org/reset-password#token=abc""},{""key"":""ExpiryMinutes"",""type"":""number"",""required"":false,""sample"":""15""}]";
         const string schVerify =
             @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""VerificationUrl"",""type"":""text"",""required"":true,""sample"":""https://admin.scripe.org/verify?token=xyz""}]";
         const string schInvoice =
-            @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""InvoiceNumber"",""type"":""text"",""required"":true,""sample"":""INV-2026-001""},{""key"":""Amount"",""type"":""text"",""required"":true,""sample"":""$299.00""},{""key"":""DueDate"",""type"":""date"",""required"":true,""sample"":""2026-03-01""},{""key"":""DownloadUrl"",""type"":""text"",""required"":false,""sample"":""https://admin.scripe.org/invoices/INV-2026-001.pdf""}]";
+            @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""CompanyName"",""type"":""text"",""required"":true,""sample"":""SCRIPE""},{""key"":""InvoiceNumber"",""type"":""text"",""required"":true,""sample"":""INV-2026-001""},{""key"":""Amount"",""type"":""text"",""required"":true,""sample"":""$299.00""},{""key"":""DueDate"",""type"":""date"",""required"":true,""sample"":""2026-03-01""},{""key"":""DownloadUrl"",""type"":""text"",""required"":false,""sample"":""https://admin.scripe.org/invoices/INV-2026-001.pdf""}]";
         const string schInvoiceAr =
-            @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""InvoiceNumber"",""type"":""text"",""required"":true,""sample"":""INV-2026-001""},{""key"":""Amount"",""type"":""text"",""required"":true,""sample"":""299.00 ج.م""},{""key"":""DueDate"",""type"":""date"",""required"":true,""sample"":""2026-03-01""},{""key"":""DownloadUrl"",""type"":""text"",""required"":false,""sample"":""https://admin.scripe.org/invoices/INV-2026-001.pdf""}]";
+            @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""CompanyName"",""type"":""text"",""required"":true,""sample"":""سكرايب""},{""key"":""InvoiceNumber"",""type"":""text"",""required"":true,""sample"":""INV-2026-001""},{""key"":""Amount"",""type"":""text"",""required"":true,""sample"":""299.00 ج.م""},{""key"":""DueDate"",""type"":""date"",""required"":true,""sample"":""2026-03-01""},{""key"":""DownloadUrl"",""type"":""text"",""required"":false,""sample"":""https://admin.scripe.org/invoices/INV-2026-001.pdf""}]";
         const string schAccount =
             @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""ChangeDescription"",""type"":""text"",""required"":true,""sample"":""Your email address was changed""},{""key"":""ChangedAt"",""type"":""text"",""required"":true,""sample"":""Feb 16, 2026 at 3:45 PM""}]";
         const string schAccountAr =

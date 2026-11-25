@@ -92,6 +92,30 @@ public sealed class MediaDownloadAuthorizationRefusalTests
     }
 
     [Fact]
+    [AuthorizationRefusal(
+        typeof(DownloadsController),
+        "embedded low-trust media prefix inside protected documents path requires medias.view"
+    )]
+    public async Task Download_ShouldRefuse_WhenLowTrustSegmentIsEmbeddedInsideProtectedPath()
+    {
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .ForTenant(TenantA)
+            .WithPermissions("medias.create");
+
+        var result = await BuildController(caller)
+            .Download(
+                "api/files/documents/api/files/profile-images/secret.pdf",
+                CancellationToken.None
+            );
+
+        result.Should().BeOfType<ForbidResult>();
+        await _mediator
+            .DidNotReceive()
+            .Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Download_ShouldReachPastTheGate_WithMediasView()
     {
         // Positive control: one permission is the entire difference.

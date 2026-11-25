@@ -1,7 +1,9 @@
 using System.Reflection;
 using Analytics.Infrastructure.Providers;
 using API.Controllers;
+using API.Controllers.DataTransfer;
 using API.Controllers.Marketplace;
+using API.Filters;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
@@ -10,7 +12,9 @@ using global::Identity.Application.Queries.Dashboard;
 using global::Identity.Infrastructure.Persistence.Seeding;
 using Marketplace.Application.Queries;
 using Marketplace.Infrastructure.Providers;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using Venue.Infrastructure.Providers;
 using Xunit;
 
@@ -36,15 +40,15 @@ public sealed class SecurityHardeningContractTests
     }
 
     [Fact]
-    public void DashboardController_GetSubscriptionDashboard_VaryByHeaderIncludesTenantContext()
+    public void DashboardController_GetSubscriptionDashboard_ShouldDisableResponseCaching()
     {
         var cacheAttr = typeof(DashboardController)
             .GetMethod(nameof(DashboardController.GetSubscriptionDashboard))!
             .GetCustomAttribute<ResponseCacheAttribute>();
 
         cacheAttr.Should().NotBeNull();
-        cacheAttr!.VaryByHeader.Should().Contain("Authorization");
-        cacheAttr.VaryByHeader.Should().Contain("X-Tenant-Context");
+        cacheAttr!.NoStore.Should().BeTrue();
+        cacheAttr.Location.Should().Be(ResponseCacheLocation.None);
     }
 
     [Fact]
@@ -159,5 +163,148 @@ public sealed class SecurityHardeningContractTests
             .Single(i => i.Slug == "venue-pricing")
             .FeatureFlag.Should()
             .Be("CatalogPricing.Enabled");
+    }
+
+    [Fact]
+    public void EndpointResourceResolver_ShouldPreferActionResourceOverClassResource_AndDerivePermissionResources()
+    {
+        var actionOverridesClass = new DefaultHttpContext();
+        actionOverridesClass.SetEndpoint(
+            new Endpoint(
+                null,
+                new EndpointMetadataCollection(
+                    new ResourceAttribute("finance.payments"),
+                    new ResourceAttribute("finance.refunds"),
+                    new PermissionRequiredAttribute("finance.refunds.approve")
+                ),
+                "RecordedPayments.Refund"
+            )
+        );
+
+        EndpointResourceResolver.Resolve(actionOverridesClass).Should().Be("finance.refunds");
+        EndpointResourceResolver
+            .ResolveAll(actionOverridesClass)
+            .Should()
+            .BeEquivalentTo(["finance.refunds"]);
+
+        var permissionDerived = new DefaultHttpContext();
+        permissionDerived.SetEndpoint(
+            new Endpoint(
+                null,
+                new EndpointMetadataCollection(
+                    new PermissionRequiredAttribute("finance.receivables.view")
+                ),
+                "CustomerInvoices.Get"
+            )
+        );
+
+        EndpointResourceResolver.Resolve(permissionDerived).Should().Be("finance.receivables");
+
+        var multiPermissionWithMethodResource = new DefaultHttpContext();
+        multiPermissionWithMethodResource.SetEndpoint(
+            new Endpoint(
+                null,
+                new EndpointMetadataCollection(
+                    new ResourceAttribute("parties"),
+                    new ResourceAttribute("party-organizations"),
+                    new PermissionRequiredAttribute("parties.create"),
+                    new PermissionRequiredAttribute("party-organizations.create")
+                ),
+                "Parties.CreateOrganization"
+            )
+        );
+
+        EndpointResourceResolver
+            .Resolve(multiPermissionWithMethodResource)
+            .Should()
+            .Be("party-organizations");
+        EndpointResourceResolver
+            .ResolveAll(multiPermissionWithMethodResource)
+            .Should()
+            .BeEquivalentTo(["party-organizations", "parties"]);
+    }
+
+    [Fact]
+    public void EndpointResourceResolver_ShouldFallbackToControllerOrPath_WithoutRequestServices()
+    {
+        var routeContext = new DefaultHttpContext();
+        var routeData = new RouteData();
+        routeData.Values["controller"] = "Branches";
+
+        EndpointResourceResolver.Resolve(routeContext, routeData).Should().Be("branches");
+
+        var pathContext = new DefaultHttpContext();
+        pathContext.Request.Path = "/api/v1/CustomFields/export";
+
+        EndpointResourceResolver.Resolve(pathContext).Should().Be("customfields");
+    }
+
+    [Fact]
+    public void NonCrmControllersAndBackfillEndpoints_ShouldDeclareExplicitResourceAndAdminOnlyGates()
+    {
+        typeof(BranchesController)
+            .GetCustomAttribute<ResourceAttribute>()
+            ?.ResourceName.Should()
+            .Be("branches");
+        typeof(BranchesController)
+            .GetMethod(nameof(BranchesController.BackfillSearchIndex))!
+            .GetCustomAttribute<AdminOnlyAttribute>()
+            .Should()
+            .NotBeNull();
+
+        typeof(PartiesController)
+            .GetCustomAttribute<ResourceAttribute>()
+            ?.ResourceName.Should()
+            .Be("parties");
+        typeof(PartiesController)
+            .GetMethod(nameof(PartiesController.BackfillSearchIndex))!
+            .GetCustomAttribute<AdminOnlyAttribute>()
+            .Should()
+            .NotBeNull();
+        typeof(PartiesController)
+            .GetMethod(nameof(PartiesController.CreateOrganization))!
+            .GetCustomAttribute<ResourceAttribute>()
+            ?.ResourceName.Should()
+            .Be("party-organizations");
+        typeof(PartiesController)
+            .GetMethod(nameof(PartiesController.CreatePerson))!
+            .GetCustomAttribute<ResourceAttribute>()
+            ?.ResourceName.Should()
+            .Be("party-people");
+
+        typeof(CustomFieldsController)
+            .GetCustomAttribute<ResourceAttribute>()
+            ?.ResourceName.Should()
+            .Be("custom-fields");
+
+        typeof(DataTransferController)
+            .GetCustomAttribute<ResourceAttribute>()
+            ?.ResourceName.Should()
+            .Be("datatransfer.jobs");
+        typeof(DataTransferController)
+            .GetMethod(nameof(DataTransferController.DeletePreset))!
+            .GetCustomAttribute<ResourceAttribute>()
+            ?.ResourceName.Should()
+            .Be("datatransfer.presets");
+
+        typeof(RecordedPaymentsController)
+            .GetCustomAttribute<ResourceAttribute>()
+            ?.ResourceName.Should()
+            .Be("finance.payments");
+        typeof(RecordedPaymentsController)
+            .GetMethod(nameof(RecordedPaymentsController.AllocatePayment))!
+            .GetCustomAttribute<ResourceAttribute>()
+            ?.ResourceName.Should()
+            .Be("finance.payment-allocations");
+        typeof(RecordedPaymentsController)
+            .GetMethod(nameof(RecordedPaymentsController.IssueReceipt))!
+            .GetCustomAttribute<ResourceAttribute>()
+            ?.ResourceName.Should()
+            .Be("finance.receipts");
+        typeof(RecordedPaymentsController)
+            .GetMethod(nameof(RecordedPaymentsController.RefundPayment))!
+            .GetCustomAttribute<ResourceAttribute>()
+            ?.ResourceName.Should()
+            .Be("finance.refunds");
     }
 }

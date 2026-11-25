@@ -19,6 +19,7 @@ public sealed class UpdateTenantDomainCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IVerifiedOriginEvaluator? _verifiedOriginEvaluator;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateTenantDomainCommandHandler"/>.
@@ -28,7 +29,8 @@ public sealed class UpdateTenantDomainCommandHandler
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
-        ILocalizer l
+        ILocalizer l,
+        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null
     )
     {
         _domainRepo = domainRepo;
@@ -36,6 +38,7 @@ public sealed class UpdateTenantDomainCommandHandler
         _idEncryption = idEncryption;
         _currentUser = currentUser;
         _l = l;
+        _verifiedOriginEvaluator = verifiedOriginEvaluator;
     }
 
     /// <summary>
@@ -125,11 +128,24 @@ public sealed class UpdateTenantDomainCommandHandler
                     _l["domain.invalidRedirectDomain"]
                 );
 
-            // Circular redirect guard
+            // Same-tenant ownership guard (prevents open and cross-tenant phishing redirects)
             var existingTarget = await _domainRepo.GetByDomainAsync(redirectTo, ct: ct);
             if (
-                existingTarget != null
-                && !string.IsNullOrWhiteSpace(existingTarget.RedirectTo)
+                existingTarget is null
+                || existingTarget.IsDeleted
+                || !existingTarget.IsActive
+                || existingTarget.TenantId != tenantId
+            )
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    _l["domain.invalidRedirectDomain"]
+                );
+            }
+
+            // Circular redirect guard
+            if (
+                !string.IsNullOrWhiteSpace(existingTarget.RedirectTo)
                 && existingTarget.RedirectTo.Equals(
                     domain.Domain,
                     StringComparison.OrdinalIgnoreCase
@@ -163,6 +179,10 @@ public sealed class UpdateTenantDomainCommandHandler
         try
         {
             await _unitOfWork.SaveChangesAsync(ct);
+            if (_verifiedOriginEvaluator is not null)
+            {
+                await _verifiedOriginEvaluator.EvictDomainAsync(domain.Domain, ct);
+            }
         }
         catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
         {

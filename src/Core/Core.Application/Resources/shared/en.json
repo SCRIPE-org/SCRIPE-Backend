@@ -70,7 +70,10 @@
     "incorrect": "Current password is incorrect",
     "changed": "Password changed successfully",
     "tooCommon": "This password is too common. Please choose a stronger password",
-    "sameAsCurrent": "New password must be different from current password"
+    "sameAsCurrent": "New password must be different from current password",
+    "historyReuse": "You cannot reuse any of your last {count} passwords",
+    "containsPersonalInfo": "Password must not contain your name, email, username, or workspace identifier",
+    "impersonationForbidden": "Password and security credentials cannot be modified while impersonating another administrator"
   },
   "quota": {
     "exceeded": "{resource} quota limit reached ({current}/{max}). Contact your administrator to increase the limit",
@@ -262,7 +265,8 @@
     "notInitiated": "2FA setup has not been initiated",
     "codeRequired": "Two-factor authentication code is required",
     "codeAlreadyUsed": "2FA code already used. Please wait for a new code",
-    "pendingTokenExclusive": "Password cannot be supplied together with a pending 2FA token"
+    "pendingTokenExclusive": "Password cannot be supplied together with a pending 2FA token",
+    "cannotDisableRequiredPolicy": "Two-factor authentication cannot be disabled while your organization security policy requires MFA and no passkey is enrolled"
   },
   "session": {
     "alreadyRevoked": "Session already revoked",
@@ -413,5 +417,13 @@
     "startupPreferencesTooLarge": "Startup preferences exceed the maximum 4000-byte storage limit.",
     "workspaceEntryEnforcedByRole": "This workspace's start page is enforced by an assigned role and cannot be overridden personally.",
     "invalidWorkspaceEntryTarget": "The selected workspace start page is invalid or unavailable in your current context."
+  },
+  "sudo": {
+    "required": "Cryptographic X-Sudo-Token or step-up verification ticket is required for this protected operation.",
+    "sessionClaimRequired": "Active authenticated session claim ('sid' or 'jti') is required to verify Sudo elevation.",
+    "tokenInvalid": "Provided Sudo ticket failed cryptographic signature verification.",
+    "expired": "Sudo elevation ticket has expired. Re-verify to continue.",
+    "sessionMismatch": "Sudo ticket is bound to a different administrator or authentication session.",
+    "revokedOrExpired": "Sudo ticket is no longer active in distributed session state."
   }
 }

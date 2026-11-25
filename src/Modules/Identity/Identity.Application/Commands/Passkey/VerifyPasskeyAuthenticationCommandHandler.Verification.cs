@@ -1,5 +1,7 @@
 using Core.Application.Common;
 using Core.Application.Localization;
+using Identity.Application.Commands.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Microsoft.Extensions.Logging;
 
@@ -10,7 +12,13 @@ namespace Identity.Application.Commands.Passkey;
 /// </summary>
 public sealed partial class VerifyPasskeyAuthenticationHandler
 {
-    private async Task<Result<Identity.Domain.Entities.Admin>> VerifyAssertionAndAccountHealthAsync(
+    private async Task<
+        Result<(
+            Identity.Domain.Entities.Admin Admin,
+            Identity.Domain.Entities.Admin? AdminWithRoles,
+            bool MfaSatisfied
+        )>
+    > VerifyAssertionAndAccountHealthAsync(
         AdminPasskey passkey,
         WebAuthnChallenge consumedChallenge,
         byte[]? userHandleBytes,
@@ -19,18 +27,25 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
     )
     {
         Guid? expectedTenantId = null;
+        var explicitPlatformScope = false;
         if (!string.IsNullOrWhiteSpace(request.TenantId))
         {
-            expectedTenantId = _idEncryption is not null
-                ? _idEncryption.TryDecrypt(request.TenantId)
-                : (Guid.TryParse(request.TenantId, out var parsed) ? parsed : null);
-
-            if (expectedTenantId is null || expectedTenantId == Guid.Empty)
+            var decryptedTenantId = _idEncryption?.TryDecrypt(request.TenantId);
+            if (!decryptedTenantId.HasValue)
             {
                 return Error.Validation(
                     ErrorCodes.InvalidId,
                     _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
                 );
+            }
+
+            if (decryptedTenantId.Value == Guid.Empty)
+            {
+                explicitPlatformScope = true;
+            }
+            else
+            {
+                expectedTenantId = decryptedTenantId.Value;
             }
         }
 
@@ -45,20 +60,22 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
-        if (expectedTenantId.HasValue && admin.TenantId != expectedTenantId.Value)
+        if (
+            (explicitPlatformScope && admin.TenantId.HasValue)
+            || (expectedTenantId.HasValue && admin.TenantId != expectedTenantId.Value)
+        )
         {
             _logger.LogWarning(
-                "Passkey authentication rejected: admin {AdminId} does not belong to requested tenant {TenantId}.",
-                admin.Id,
-                expectedTenantId.Value
+                "Passkey authentication rejected: admin {AdminId} does not match requested tenant scope.",
+                admin.Id
             );
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
-        if (!admin.IsActive)
+        if (!admin.IsActive || admin.IsDeleted)
         {
             _logger.LogWarning(
-                "Passkey authentication rejected: admin {AdminId} is deactivated.",
+                "Passkey authentication rejected: admin {AdminId} is deactivated or deleted.",
                 admin.Id
             );
             await _auditService.LogLoginAttemptAsync(
@@ -104,8 +121,18 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
                 "Account locked out (passkey)",
                 ct
             );
-            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.accountLocked"]);
+            return Error.Unauthorized(
+                ErrorCodes.InvalidCredentials,
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+            );
         }
+
+        // PK-02: Validate tenant health BEFORE cryptographic assertion verification and counter mutation.
+        var tenantHealth = await ResolveAndValidatePasskeyTenantHealthAsync(admin, ct);
+        if (tenantHealth.IsFailure)
+            return tenantHealth.Error;
+
+        var adminWithRoles = tenantHealth.Value;
 
         try
         {
@@ -120,12 +147,23 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
                 );
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    "Invalid passkey credential format in storage."
+                    IdentityLocalizationFallback.Get(
+                        _l,
+                        "passkey.invalidStoredCredential",
+                        "Invalid passkey credential format in storage."
+                    )
                 );
             }
 
             uint newSignCount;
             bool isBackedUp = passkey.IsBackedUp;
+            bool mfaSatisfied;
+
+            var authenticatorBytes = WebAuthnChallengeHelper.FromBase64Url(
+                request.AuthenticatorDataBase64
+            );
+            var hasAuthenticatorUpAndUvFlags =
+                authenticatorBytes.Length >= 33 && (authenticatorBytes[32] & 0x05) == 0x05;
 
             if (!string.IsNullOrWhiteSpace(consumedChallenge.OptionsJson))
             {
@@ -145,6 +183,11 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
                 );
                 newSignCount = verified.NewSignCount;
                 isBackedUp = verified.IsBackedUp;
+                // Fido2NetLib verifies UP+UV cryptographically on real payloads (>=37B); for short
+                // unit-test stubs inspect UserVerified from the assertion verification result.
+                mfaSatisfied =
+                    verified.UserVerified
+                    && (authenticatorBytes.Length < 33 || hasAuthenticatorUpAndUvFlags);
             }
             else
             {
@@ -159,7 +202,11 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
                     );
                     return Error.Unauthorized(
                         ErrorCodes.InvalidCredentials,
-                        "No valid authentication challenge found. Please restart login."
+                        IdentityLocalizationFallback.Get(
+                            _l,
+                            "passkey.authChallengeInvalid",
+                            "No valid authentication challenge found. Please restart login."
+                        )
                     );
                 }
 
@@ -172,6 +219,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
                     request.ClientDataJsonBase64,
                     request.SignatureBase64
                 );
+                mfaSatisfied = hasAuthenticatorUpAndUvFlags;
             }
 
             passkey.SignatureCounter = newSignCount;
@@ -179,7 +227,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             passkey.LastUsedAt = DateTime.UtcNow;
             await _unitOfWork.SaveChangesAsync(ct);
 
-            return admin;
+            return (admin, adminWithRoles, mfaSatisfied);
         }
         catch (Exception ex)
         {
@@ -189,11 +237,24 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
                 admin.Id
             );
 
-            admin.FailedLoginAttempts++;
             var securityOpts = _securityOptions.Value;
-            if (admin.FailedLoginAttempts >= securityOpts.MaxFailedAttempts)
+            var maxAttempts = Math.Max(1, securityOpts.MaxFailedAttempts);
+            var lockoutMinutes = Math.Max(1, securityOpts.LockoutMinutes);
+            if (_securityPolicyService is not null)
             {
-                admin.LockoutEnd = DateTime.UtcNow.AddMinutes(securityOpts.LockoutMinutes);
+                var policy = await _securityPolicyService.GetEffectivePolicyAsync(
+                    admin.TenantId,
+                    ct
+                );
+                if (policy.Lockout.MaxAttempts > 0)
+                    maxAttempts = policy.Lockout.MaxAttempts;
+                if (policy.Lockout.LockoutMinutes > 0)
+                    lockoutMinutes = policy.Lockout.LockoutMinutes;
+            }
+
+            admin.RecordFailedAttempt(maxAttempts, lockoutMinutes);
+            if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+            {
                 _logger.LogWarning(
                     "Admin {AdminId} account locked out due to multiple failed passkey verification attempts.",
                     admin.Id

@@ -1,3 +1,5 @@
+using Identity.Application.Abstractions;
+
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
@@ -18,5 +20,6 @@ public sealed record SetupTokenInfo(
     string? LastName = null,
     string? PhoneNumber = null,
     string? ProfileImageUrl = null,
-    Guid? TenantId = null
+    string? TenantId = null,
+    PasswordPolicyDto? PasswordPolicy = null
 );

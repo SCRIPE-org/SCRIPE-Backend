@@ -145,7 +145,8 @@ public sealed partial class IdentityPermissionProvider
                 "عرض تطبيقات عميل OAuth2 المسجلة وإعداداتها.",
                 "View OAuth Apps",
                 "عرض تطبيقات OAuth",
-                "SSO & Identity"
+                "SSO & Identity",
+                RequiredFeature: "Identity.OAuthApps.Enabled"
             ),
             new PermissionDefinition(
                 "oauth_apps",
@@ -154,7 +155,8 @@ public sealed partial class IdentityPermissionProvider
                 "تسجيل تطبيقات عميل OAuth2 جديدة وإنشاء بيانات الاعتماد.",
                 "Create OAuth App",
                 "إنشاء تطبيق OAuth",
-                "SSO & Identity"
+                "SSO & Identity",
+                RequiredFeature: "Identity.OAuthApps.Enabled"
             ),
             new PermissionDefinition(
                 "oauth_apps",
@@ -163,7 +165,8 @@ public sealed partial class IdentityPermissionProvider
                 "تعديل إعدادات تطبيق OAuth2 وعناوين URI للإعادة التوجيه والنطاقات.",
                 "Update OAuth App",
                 "تعديل تطبيق OAuth",
-                "SSO & Identity"
+                "SSO & Identity",
+                RequiredFeature: "Identity.OAuthApps.Enabled"
             ),
             new PermissionDefinition(
                 "oauth_apps",
@@ -172,7 +175,8 @@ public sealed partial class IdentityPermissionProvider
                 "حذف تطبيق OAuth2 وإبطال جميع الرموز المُصدَرة له.",
                 "Delete OAuth App",
                 "حذف تطبيق OAuth",
-                "SSO & Identity"
+                "SSO & Identity",
+                RequiredFeature: "Identity.OAuthApps.Enabled"
             ),
             // ═══ THEMES (4 permissions) ═══
             // Was dead code (commented out, and gated on "Customization.Themes.Enabled" --

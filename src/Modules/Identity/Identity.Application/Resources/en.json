@@ -28,6 +28,9 @@
     "invalidTenantId": "Invalid tenant identifier.",
     "invalidOtp": "Invalid or expired verification code.",
     "impersonationWriteForbidden": "Personal preferences and pinned workspaces cannot be modified while impersonating another administrator.",
+    "ssoHandoffInvalid": "This sign-in continuation ticket is invalid or has expired. Please try signing in again.",
+    "ssoHandoffStateMismatch": "Sign-in handoff verification failed due to a mismatched security state.",
+    "ssoHandoffDisabled": "Central sign-in handoff is not enabled on this server.",
     "magicLink": {
       "invalidOrExpired": "This sign-in link is invalid or has expired."
     }
@@ -50,7 +53,8 @@
     "internalRollbackForbidden": "Internal company workspaces cannot be rolled back.",
     "internalPermissionsProtected": "Internal company workspace permissions are managed by the platform internal edition and cannot be overwritten directly.",
     "internalDomainProtected": "Primary and auto-generated domains of an internal company workspace cannot be removed.",
-    "internalLocaleImmutable": "Country code and time zone of an internal company workspace are fixed and cannot be modified."
+    "internalLocaleImmutable": "Country code and time zone of an internal company workspace are fixed and cannot be modified.",
+    "require2FaFeatureDisabled": "Two-factor authentication enforcement cannot be enabled because the Identity.2FA.Enabled feature is disabled for this workspace."
   },
   "menu": {
     "systemSlugImmutable": "The slug of a built-in system menu item cannot be modified.",
@@ -66,5 +70,44 @@
     "startupPreferencesTooLarge": "Startup preferences exceed the maximum 4000-byte storage limit.",
     "workspaceEntryEnforcedByRole": "This workspace's start page is enforced by an assigned role and cannot be overridden personally.",
     "invalidWorkspaceEntryTarget": "The selected workspace start page is invalid or unavailable in your current context."
+  },
+  "passkey": {
+    "impersonationForbidden": "Passkey registration is forbidden while impersonating another administrator.",
+    "registrationChallengeInvalid": "No valid registration challenge found. Please restart registration.",
+    "alreadyRegistered": "This passkey is already registered.",
+    "registrationFailed": "Passkey registration failed. The attestation response was invalid.",
+    "authChallengeInvalid": "No valid authentication challenge found. Please restart login.",
+    "invalidStoredCredential": "Invalid passkey credential format in storage.",
+    "removeOwnOnly": "You can only remove your own passkeys.",
+    "renameOwnOnly": "You can only rename your own passkeys.",
+    "unsupportedAttachmentMode": "Passkey attachment mode must be 'platform', 'hybrid', or 'cross-platform'."
+  },
+  "sudo": {
+    "adminAuthRequired": "Administrator authentication is required.",
+    "biometricAdminAuthRequired": "Administrator authentication is required for biometric Sudo verification.",
+    "impersonationForbidden": "Sudo verification is not permitted while impersonating another administrator.",
+    "biometricImpersonationForbidden": "Biometric Sudo verification is forbidden while impersonating another administrator.",
+    "passkeyChallengeInvalid": "No valid Sudo passkey challenge found. Please restart verification.",
+    "challengeTokenMismatch": "Challenge token verification failed. Please restart verification.",
+    "sessionContextMissing": "Current authentication session lacks a valid 'sid' or 'jti' claim required to bind a Sudo ticket.",
+    "sessionClaimRequired": "Active authenticated session claim ('sid' or 'jti') is required to verify Sudo elevation.",
+    "required": "Cryptographic X-Sudo-Token or step-up verification ticket is required for this protected operation.",
+    "requiredForPasskeyRegistration": "Cryptographic Sudo elevation is required before registering a passkey.",
+    "tokenInvalid": "Provided Sudo ticket failed cryptographic signature verification.",
+    "expired": "Sudo elevation ticket has expired. Re-verify to continue.",
+    "sessionMismatch": "Sudo ticket is bound to a different administrator or authentication session.",
+    "revokedOrExpired": "Sudo ticket is no longer active in distributed session state.",
+    "ticketAccountUnavailable": "Sudo ticket is no longer active because the administrator account is unavailable.",
+    "policyDowngradeRefused": "Your elevation factor no longer satisfies your account's mandatory authentication policy. Re-authenticate with your strongest enrolled factor.",
+    "adminAccountInactive": "Administrator account is inactive.",
+    "noEnrolledPasskeys": "No active enrolled passkeys were found for this administrator.",
+    "bruteForceLockedUntil": "Sudo verification is temporarily locked until {lockedUntil} after repeated failed attempts.",
+    "tooManyFailedAttemptsLocked": "Too many failed Sudo verification attempts. Verification locked until {lockedUntil}.",
+    "verificationFailed": "Sudo step-up verification failed. Check your credential and try again.",
+    "invalidMethod": "Sudo method must be 'passkey', 'totp', or 'password'.",
+    "policyRequiresPasskey": "Account security policy requires a FIDO2 Passkey for Sudo step-up. Fallback to a weaker factor is prohibited.",
+    "policyRequiresTwoFactor": "Account or tenant security policy mandates multi-factor step-up (Passkey or TOTP). Password-only Sudo fallback is prohibited.",
+    "factorNotAvailable": "Verification factor '{method}' is not enrolled or permitted under security policy '{policy}'.",
+    "lastCredentialLocked": "Cannot remove the sole enrolled passkey while multi-factor authentication is mandated or no password fallback protects your account."
   }
 }

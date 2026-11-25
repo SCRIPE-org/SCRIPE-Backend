@@ -29,6 +29,7 @@ public sealed partial class CreateSalesActivityCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICrmIdempotencyStore? _idempotencyStore;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CreateSalesActivityCommandHandler"/> class.
@@ -42,7 +43,8 @@ public sealed partial class CreateSalesActivityCommandHandler
         ICRMUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ICrmIdempotencyStore? idempotencyStore = null
+        ICrmIdempotencyStore? idempotencyStore = null,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _activityRepository = activityRepository;
@@ -54,6 +56,7 @@ public sealed partial class CreateSalesActivityCommandHandler
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _idempotencyStore = idempotencyStore;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     /// <summary>
@@ -196,6 +199,17 @@ public sealed partial class CreateSalesActivityCommandHandler
         if (!parentsResult.IsSuccess)
         {
             return parentsResult.Error;
+        }
+
+        var flsErr = await CrmWriteFlsGuard.EnsureAllowedAsync(
+            _restrictedFieldsResolver,
+            _currentUser,
+            request,
+            ct
+        );
+        if (flsErr is not null)
+        {
+            return flsErr;
         }
 
         var (parentLeadId, parentAccountId, parentOppId, linkedPartyId) = parentsResult.Value;

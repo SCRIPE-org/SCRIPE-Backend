@@ -37,6 +37,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/stripe-connect")]
 [BelongsToModule("Entitlements")]
+[API.Filters.Resource("stripe_connect")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]

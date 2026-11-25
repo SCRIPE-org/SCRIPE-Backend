@@ -20,16 +20,19 @@ public sealed class GetAllSubscriptionsQueryHandler
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser? _currentUser;
 
     public GetAllSubscriptionsQueryHandler(
         ISubscriptionRepository subscriptionRepo,
         ITenantInfoResolver tenantInfoResolver,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        ICurrentUser? currentUser = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
         _tenantInfoResolver = tenantInfoResolver;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<List<GlobalSubscriptionItem>>> Handle(
@@ -37,6 +40,34 @@ public sealed class GetAllSubscriptionsQueryHandler
         CancellationToken ct
     )
     {
+        if (_currentUser is null || !_currentUser.IsAuthenticated)
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "Authentication is required.");
+        }
+
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.HasPermission("subscriptions.view")
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Missing required permission: subscriptions.view."
+            );
+        }
+
+        if (
+            _currentUser.ClaimTenantId.HasValue
+            || _currentUser.EffectiveTenantId.HasValue
+            || _currentUser.IsMembershipContext
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Listing all tenant subscriptions requires a platform-scoped administrator context."
+            );
+        }
+
         var internalIds = await _tenantInfoResolver.GetInternalTenantIdsAsync(ct);
         var subscriptions = (await _subscriptionRepo.GetAllSubscriptionsAsync(ct))
             .Where(s =>

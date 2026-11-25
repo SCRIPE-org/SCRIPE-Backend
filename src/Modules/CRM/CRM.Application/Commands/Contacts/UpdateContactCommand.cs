@@ -20,10 +20,11 @@ public sealed record UpdateContactCommand(
     string? OwnerTeamId = null,
     string? ExpectedRowVersion = null,
     string? IdempotencyKey = null
-) : ICommand<CrmContactDto>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+) : ICommand<CrmContactDto>, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } =
         IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
     public string RequiredFeatureName => "CRM.Enabled";
     public string[] CachePrefixesToInvalidate => ["Crm:"];
+    public string RestrictableResource => "crm.contacts";
 }
