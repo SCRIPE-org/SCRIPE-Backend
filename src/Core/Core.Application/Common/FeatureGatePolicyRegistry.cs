@@ -43,6 +43,7 @@ public static class FeatureGatePolicyRegistry
         "CreateSignupCheckoutSessionCommand",
         "Disable2FACommand",
         "DisableUser2FACommand",
+        "Enable2FACommand",
         "EnableUser2FACommand",
         "ExternalLoginCommand",
         "InitiateOidcChallengeCommand",

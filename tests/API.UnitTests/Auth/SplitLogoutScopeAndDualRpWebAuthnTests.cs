@@ -138,7 +138,19 @@ public sealed class SplitLogoutScopeAndDualRpWebAuthnTests
         var apiDir = FindHostApiDirectory();
         apiDir.Should().NotBeNull();
 
-        foreach (var file in new[] { "appsettings.json", "appsettings.Production.json", "appsettings.Development.json" })
+        var filesToVerify = new[]
+        {
+            "appsettings.example.json",
+            "appsettings.json",
+            "appsettings.Production.json",
+            "appsettings.Development.json",
+        }
+            .Where(file => file == "appsettings.example.json" || File.Exists(Path.Combine(apiDir!, file)))
+            .ToArray();
+
+        filesToVerify.Should().Contain("appsettings.example.json");
+
+        foreach (var file in filesToVerify)
         {
             var cfg = new ConfigurationBuilder().AddJsonFile(Path.Combine(apiDir!, file), optional: false).Build();
             cfg.GetValue<bool>("Authentication:CentralFederation:EnableCentralNativeAndPasskeyMigration")

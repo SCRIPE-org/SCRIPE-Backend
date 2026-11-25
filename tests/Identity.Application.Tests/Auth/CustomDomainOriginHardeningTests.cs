@@ -153,11 +153,11 @@ public sealed class CustomDomainOriginHardeningTests
             CancellationToken.None
         );
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Requires2FA.Should().BeTrue();
-        result.Value.ReturnOrigin.Should().BeNull();
-        result.Value.HandoffCode.Should().BeNull();
-        result.Value.HandoffState.Should().BeNull();
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
+        await extSession
+            .DidNotReceiveWithAnyArgs()
+            .CompleteLoginAsync(default, default!, default, default, default, default, default);
         await handoffStore.DidNotReceive().CreateAsync(Arg.Any<ExternalAuthHandoffTicket>(), Arg.Any<CancellationToken>());
     }
 

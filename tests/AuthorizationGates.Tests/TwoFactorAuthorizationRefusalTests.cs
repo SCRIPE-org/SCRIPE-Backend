@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
+using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using NSubstitute;
@@ -27,6 +28,7 @@ public sealed class TwoFactorAuthorizationRefusalTests
     private readonly ITfaService _tfa = Substitute.For<ITfaService>();
     private readonly IIdentityUnitOfWork _uow = Substitute.For<IIdentityUnitOfWork>();
     private readonly IAuditService _audit = Substitute.For<IAuditService>();
+    private readonly ISudoService _sudo = Substitute.For<ISudoService>();
 
     [Fact]
     [AuthorizationRefusal(
@@ -109,6 +111,17 @@ public sealed class TwoFactorAuthorizationRefusalTests
         admins.GetWithRolesAsync(TargetAdminId, Arg.Any<CancellationToken>()).Returns(target);
         admins.GetByIdTrackedIgnoreFiltersAsync(TargetAdminId, Arg.Any<CancellationToken>()).Returns(target);
         _hasher.Verify("wrong-pw", "stored-hash").Returns(false);
+        _sudo
+            .ValidateCurrentSessionElevationAsync(CallerId, null, Arg.Any<CancellationToken>())
+            .Returns(
+                new SudoValidationOutcome(
+                    false,
+                    "Identity.SudoRequired",
+                    "Fresh Sudo elevation is required.",
+                    null,
+                    null
+                )
+            );
 
         var caller = FakeCurrentUser
             .Authenticated()
@@ -119,10 +132,11 @@ public sealed class TwoFactorAuthorizationRefusalTests
         var result = await BuildHandler(caller, admins)
             .Handle(new Disable2FACommand(TargetAdminId, "wrong-pw", "123456"), CancellationToken.None);
 
+        await admins.Received(1).GetByIdTrackedIgnoreFiltersAsync(TargetAdminId, Arg.Any<CancellationToken>());
         result.IsSuccess.Should().BeFalse();
-        result.Error.Code.Should().Be(ErrorCodes.PasswordIncorrect);
+        result.Error.Code.Should().Be("Identity.SudoRequired");
     }
 
     private Disable2FACommandHandler BuildHandler(ICurrentUser caller, IAdminRepository admins) =>
-        new(admins, _hasher, _tfa, _uow, _audit, _l, currentUser: caller);
+        new(admins, _hasher, _tfa, _uow, _audit, _l, currentUser: caller, sudoService: _sudo);
 }
